@@ -90,6 +90,7 @@ You manage the connection from any shell page. It is in one of these states:
 | *Not eligible* | ChatGPT refused plan usage for this account or workspace, or because of a policy such as the serving region ([errors and recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)). Plato learns this only when it first tries to use the plan. | That ChatGPT doesn't allow this account's plan to be used here |
 
 - **Connecting** takes you to ChatGPT to choose an account and workspace and approve, then back to Plato. If you cancel, nothing is connected.
+- **On a server**, ChatGPT can't return you to Plato. Every trip to ChatGPT then ends with you pasting the address ChatGPT left you on into Plato.
 - **Allowing plan usage** (from *Plan usage off*) and **reconnecting** (from *Needs reconnecting*) take you to ChatGPT to approve again, then back to Plato. Reconnecting goes to the same account.
 - *Needs reconnecting* is set only when ChatGPT refuses Plato's access, never on a network failure.
 - **Checking again** (from *Not eligible*) has Plato try the plan once more, for example after a plan change.
@@ -215,5 +216,5 @@ The technical design decides whether the builder runs on an existing agent runti
 
 The technical design resolves these and records any change to F10 or F11 in this document.
 
-1. **Connecting a Plato on a server.** ChatGPT's sign-in returns to the computer you sign in on. A Plato on a server would need you to connect on your own computer and copy the connection over, and ChatGPT can't yet revoke a copied connection on its own ([self-hosted VMs](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms)).
+1. **Connecting a Plato on a server.** ChatGPT's sign-in returns to the computer you sign in on. A Plato on a server would need you to connect on your own computer and copy the connection over, and ChatGPT can't yet revoke a copied connection on its own ([self-hosted VMs](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms)). *Resolved* ([technical design R20](technical-design.md#12-spec-resolutions)): you paste the return address into Plato (F10), pending OpenAI's confirmation.
 2. **Builds while you're away.** If long builds can't run with no browser open, builds pause more often, or you must keep Plato open in a browser.
