@@ -456,6 +456,7 @@ export class ChatGPTConnection {
     const now = this.now()
 
     const result = await this.withLock(id, async () => {
+      const before = existing ? this.store.read(id) : null
       this.store.write(
         id,
         recordFrom(tokens, {
@@ -525,9 +526,11 @@ export class ChatGPTConnection {
           }
         })
       } catch (error) {
-        // A new registration that did not commit must not leave live tokens
-        // in a file nothing refers to.
-        if (!existing) this.store.remove(id)
+        // The file must match the row: a new registration that did not
+        // commit leaves no live tokens behind, and a reauthorization puts
+        // the previous record back.
+        if (before) this.store.write(id, before)
+        else this.store.remove(id)
         throw error
       }
     })
@@ -792,19 +795,21 @@ export class ChatGPTConnection {
     let set = this.inflight.get(registrationId)
     if (!set) this.inflight.set(registrationId, (set = new Set()))
     set.add(controller)
+    // The token the latest call used, so a failure is only recorded while
+    // it is still the saved one.
+    let token: string | null = null
     try {
       // The refresh is not given the abort signal: once the server rotates
       // the refresh token, dropping its response would leave a spent one.
-      let token = await this.accessToken(registrationId)
+      token = await this.accessToken(registrationId)
       throwIfStopped(controller.signal)
       try {
         return await call(token, controller.signal)
       } catch (e) {
-        if (
-          !(e instanceof ProviderError) ||
-          e.kind !== "needs_reconnecting" ||
-          e.diagnostics.status !== 401
-        )
+        // Any rejected session, before the stream (401) or inside it
+        // (`response.failed` with invalid_user), gets one forced refresh
+        // before it can count as terminal (research: Errors).
+        if (!(e instanceof ProviderError) || e.kind !== "needs_reconnecting")
           throw e
         token = await this.accessToken(registrationId, {
           force: true,
@@ -814,7 +819,7 @@ export class ChatGPTConnection {
         return await call(token, controller.signal)
       }
     } catch (e) {
-      this.recordFailure(registrationId, e)
+      await this.recordFailure(registrationId, e, token)
       throw e
     } finally {
       set.delete(controller)
@@ -823,8 +828,35 @@ export class ChatGPTConnection {
     }
   }
 
-  private recordFailure(registrationId: string, e: unknown): void {
-    if (!(e instanceof ProviderError)) return
+  /**
+   * Updates the registration after a failed request, under its lock. A
+   * rejected session or grant is only recorded while `token` is still the
+   * saved access token: a request that used a token a newer sign-in has
+   * since replaced says nothing about that sign-in, so it must not clear or
+   * downgrade it.
+   */
+  private recordFailure(
+    registrationId: string,
+    e: unknown,
+    token: string | null
+  ): Promise<void> {
+    if (!(e instanceof ProviderError)) return Promise.resolve()
+    return this.withLock(registrationId, async () => {
+      // A usage limit or ineligibility is the account's, whichever token
+      // saw it (FR-011). A rejected session or grant is the token's.
+      const aboutToken =
+        e.kind === "needs_reconnecting" || e.kind === "plan_usage_off"
+      if (
+        aboutToken &&
+        token !== null &&
+        this.store.read(registrationId)?.access_token !== token
+      )
+        return
+      this.applyFailure(registrationId, e)
+    })
+  }
+
+  private applyFailure(registrationId: string, e: ProviderError): void {
     switch (e.kind) {
       case "usage_limit":
         this.db

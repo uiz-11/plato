@@ -485,6 +485,60 @@ describe("tokens", () => {
     await expect(chatgpt.accessToken(id)).resolves.toMatch(/^fake-at-/)
   })
 
+  it("refreshes before giving up on a mid-stream invalid user", async () => {
+    const id = await connected()
+    fake.respondWith({ streamError: "subscription_sharing_invalid_user" })
+    await expect(chatgpt.respond(id, { input: [] })).resolves.toMatchObject({
+      outputText: "OK",
+    })
+    expect(chatgpt.store.has(id)).toBe(true)
+    expect(chatgpt.status().state).toBe("connected")
+  })
+
+  it("does not let a stale token's failure undo a newer sign-in", async () => {
+    const id = await connected()
+    fake.respondWith(
+      { error: "subscription_sharing_invalid_user" },
+      { error: "subscription_sharing_invalid_user" }
+    )
+    let release!: () => void
+    fake.tokenGate = new Promise((r) => (release = r))
+    const tokens = () => fake.requestsTo("/api/accounts/oauth/token").length
+    const before = tokens()
+    // The first 401 starts a forced refresh, held at the server.
+    const failing = chatgpt
+      .respond(id, { model: "gpt-fake-1", input: [] })
+      .catch((e: unknown) => e)
+    await until(() => tokens() === before + 1)
+    // Meanwhile the learner reconnects the same account.
+    const { url } = chatgpt.beginAuthorization({
+      redirectUri: REDIRECT,
+      registrationId: id,
+    })
+    const cb = new URL(await fake.authorize(url)).searchParams
+    const signingIn = chatgpt.completeAuthorization(cb)
+    await until(() => tokens() === before + 2)
+    await new Promise((r) => setTimeout(r, 20))
+    release()
+    expect(await signingIn).toMatchObject({ outcome: "connected" })
+    expect(await failing).toMatchObject({ kind: "needs_reconnecting" })
+    // The newer sign-in survives the old request's failure.
+    expect(chatgpt.store.has(id)).toBe(true)
+    expect(chatgpt.status().state).toBe("connected")
+  })
+
+  it("puts the previous credentials back when a reauthorization cannot be saved", async () => {
+    const id = await connected()
+    const before = chatgpt.store.read(id)
+    db.$client.exec(
+      "CREATE TEMP TRIGGER fail_update BEFORE UPDATE ON chatgpt_registration BEGIN SELECT RAISE(ABORT, 'boom'); END"
+    )
+    await expect(
+      signIn({ redirectUri: REDIRECT, registrationId: id })
+    ).rejects.toThrow(/boom/)
+    expect(chatgpt.store.read(id)).toEqual(before)
+  })
+
   it("lets concurrent 401s share one refresh", async () => {
     const id = await connected()
     fake.earliestRefreshSeconds = 60
