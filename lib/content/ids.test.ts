@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { hasIdSuffix, withIdSuffix } from "./ids"
+import { hasIdSuffix, idSlug, withIdSuffix } from "./ids"
 
 describe("course id suffixes", () => {
   it.each([
@@ -28,5 +28,10 @@ describe("course id suffixes", () => {
     expect(withIdSuffix("tides", new Set(["tides-1abc"]), random)).toBe(
       "tides-3ddd"
     )
+  })
+
+  it("strips a suffix to recover the slug", () => {
+    expect(idSlug("tides-7f3k")).toBe("tides")
+    expect(idSlug("orwell-1984")).toBe("orwell-1984")
   })
 })

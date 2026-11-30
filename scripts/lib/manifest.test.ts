@@ -97,7 +97,7 @@ describe("publishCourse", () => {
     ])
   })
 
-  it("keeps an id that already has a suffix", () => {
+  it("replaces a hand-picked suffix with a random one", () => {
     const root = draftRoot()
     renameSync(
       join(root, "courses", "leap-years"),
@@ -112,10 +112,10 @@ describe("publishCourse", () => {
       )
     )
     writeValidAudit(root, "leap-years-2abc")
-    expect(publishCourse(root, "leap-years-2abc", NOW)).toMatchObject({
-      ok: true,
-      entry: { id: "leap-years-2abc" },
-    })
+    expect(
+      publishCourse(root, "leap-years-2abc", NOW, sequence(7, 5, 30, 10))
+    ).toMatchObject({ ok: true, entry: { id: "leap-years-7f4k" } })
+    expect(existsSync(join(root, "courses", "leap-years-2abc"))).toBe(false)
   })
 
   it("never reuses an id or folder that is already taken", () => {

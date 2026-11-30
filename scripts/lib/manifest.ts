@@ -13,7 +13,7 @@ import { dirname, join } from "node:path"
 
 import type { z } from "zod"
 
-import { hasIdSuffix, withIdSuffix } from "@/lib/content/ids"
+import { idSlug, withIdSuffix } from "@/lib/content/ids"
 import { parseContentFile } from "@/lib/content/load"
 import {
   Course,
@@ -56,9 +56,11 @@ export type PublishResult =
  * Runs `course:validate --publish` and, when it passes, appends the course
  * to `published.json`, carrying over its `requestId` (§11.2 stage 4).
  *
- * A draft id without a random suffix gets one first (`ids.ts`): the folder is
- * renamed and `course.yaml`'s `id` rewritten, so `tides` publishes as
- * `tides-7f3k`. The entry carries the final id.
+ * The course always gets a freshly drawn random suffix (`ids.ts`), replacing
+ * any suffix-shaped ending the draft had, so a hand-picked id never stands in
+ * for a random one: the folder is renamed and `course.yaml`'s `id`
+ * rewritten, so `tides` publishes as `tides-7f3k`. The entry carries the
+ * final id.
  */
 export function publishCourse(
   root: string,
@@ -99,24 +101,21 @@ export function publishCourse(
       }
   }
 
-  let finalId = id
-  if (!hasIdSuffix(id)) {
-    const taken = new Set([
-      ...manifest.courses.map((c) => c.id),
-      ...readdirSync(join(root, "courses")),
-    ])
-    finalId = withIdSuffix(id, taken, random)
-    const renamed = renameCourse(root, id, finalId)
-    if (!renamed.ok)
-      return { ok: false, findings: result.findings, message: renamed.message }
-    const again = validateCourse(finalId, { root, publish: true })
-    if (!again.ok) {
-      renamed.undo()
-      return {
-        ok: false,
-        findings: again.findings,
-        message: `"${id}" failed its checks once renamed to "${finalId}"; it is back under "${id}"`,
-      }
+  const taken = new Set([
+    ...manifest.courses.map((c) => c.id),
+    ...readdirSync(join(root, "courses")),
+  ])
+  const finalId = withIdSuffix(idSlug(id), taken, random)
+  const renamed = renameCourse(root, id, finalId)
+  if (!renamed.ok)
+    return { ok: false, findings: result.findings, message: renamed.message }
+  const again = validateCourse(finalId, { root, publish: true })
+  if (!again.ok) {
+    renamed.undo()
+    return {
+      ok: false,
+      findings: again.findings,
+      message: `"${id}" failed its checks once renamed to "${finalId}"; it is back under "${id}"`,
     }
   }
 
@@ -152,13 +151,21 @@ function renameCourse(
       ok: false,
       message: `courses/${from}/course.yaml: expected one line "id: ${from}" to add the random suffix to`,
     }
-  writeFileSync(file, text.replace(line, `id: ${to}`))
+  // Folder first: if the rename fails, nothing has changed yet. If the
+  // rewrite then fails, the folder goes back.
   renameSync(fromDir, toDir)
+  const moved = join(toDir, "course.yaml")
+  try {
+    writeFileSync(moved, text.replace(line, `id: ${to}`))
+  } catch (error) {
+    renameSync(toDir, fromDir)
+    throw error
+  }
   return {
     ok: true,
     undo() {
+      writeFileSync(moved, text)
       renameSync(toDir, fromDir)
-      writeFileSync(file, text)
     },
   }
 }

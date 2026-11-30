@@ -259,6 +259,12 @@ describe("request status", () => {
     ).toEqual({ status: "published" })
   })
 
+  it("is Published once an app build is Done, even without its manifest entry", () => {
+    expect(
+      requestStatus({ id: "r3" }, [], notBuilt, [b("r3", "done", null, 9)])
+    ).toEqual({ status: "published" })
+  })
+
   it("is Not built with the reason of a failed app build", () => {
     expect(
       requestStatus({ id: "r3" }, [], [], [b("r3", "not_built", "Gate", 9)])

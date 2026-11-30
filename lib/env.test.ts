@@ -35,6 +35,15 @@ describe("startupProblems", () => {
     ).toEqual([])
   })
 
+  it("refuses a relative PLATO_BUILT_DIR in production", () => {
+    expect(
+      startupProblems({ ...production(), PLATO_BUILT_DIR: "built" })
+    ).toEqual(['PLATO_BUILT_DIR must be an absolute path, got "built"'])
+    expect(
+      startupProblems({ ...production(), PLATO_BUILT_DIR: join(dir, "built") })
+    ).toEqual([])
+  })
+
   it("passes development with nothing set but content", () => {
     expect(
       startupProblems({ NODE_ENV: "development", PLATO_CONTENT_DIR: content })
@@ -71,6 +80,31 @@ describe("startupWarnings", () => {
     const [warning] = startupWarnings(production())
     expect(warning).toMatch(/not on its own mounted volume/)
     expect(warning).toContain(join(dir, "data"))
+  })
+
+  it("warns when the built courses are off the database's volume", () => {
+    mkdirSync(join(dir, "data"))
+    // Stands in for a mounted volume: a different device from its parent.
+    const env = {
+      ...production(),
+      PLATO_DB_PATH: "/dev/shm/plato-env/plato.db",
+    }
+    mkdirSync("/dev/shm/plato-env", { recursive: true })
+    try {
+      const same = startupWarnings(env)
+      const off = startupWarnings({
+        ...env,
+        PLATO_BUILT_DIR: join(dir, "built"),
+      })
+      if (same.length) return // /dev/shm is not its own mount here
+      expect(off).toEqual([
+        expect.stringMatching(
+          /PLATO_BUILT_DIR .* is not on the database's volume/
+        ),
+      ])
+    } finally {
+      rmSync("/dev/shm/plato-env", { recursive: true, force: true })
+    }
   })
 
   it("says nothing outside production or when the path is invalid", () => {

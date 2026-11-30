@@ -116,19 +116,26 @@ export function contentRoot(
 /**
  * `PLATO_BUILT_DIR` as an absolute path: the root the app publishes built
  * courses into. Defaults to `built/` beside the database, so it shares the
- * database's persistent volume.
+ * database's persistent volume. In production a set value must be absolute.
  */
 export function builtContentRoot(
   env: Record<string, string | undefined> = process.env
 ): string {
   const dir = env.PLATO_BUILT_DIR
-  if (dir) return resolve(dir)
+  if (dir) {
+    // As for PLATO_DB_PATH: the standalone server runs inside the build
+    // output, so a relative path would land off the persistent volume.
+    if (env.NODE_ENV === "production" && !isAbsolute(dir))
+      throw new Error(`PLATO_BUILT_DIR must be an absolute path, got "${dir}"`)
+    return resolve(dir)
+  }
   return join(dirname(resolve(env.PLATO_DB_PATH || "plato.db")), "built")
 }
 
 /** Drops memoized content. For tests. */
 export function clearContentCache(): void {
   clearMemo()
+  builtCache.clear()
   warnedDrafts.clear()
 }
 
@@ -289,47 +296,54 @@ export function readBuiltPublished(
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return []
     throw error
   }
-  // Keyed by the file's stamp: publication replaces the manifest in place
-  // while the process runs.
-  return memo(`built-published\0${root}\0${stamp}`, () => {
-    const entries = readPublished(root, false)
-    entries.forEach((entry, i) => {
-      if (!hasIdSuffix(entry.id))
-        throw new ContentError(displayPath(root, file), [
-          {
-            path: ["courses", i, "id"],
-            message: `"${entry.id}" has no random suffix, which every built course id needs`,
-          },
-        ])
-    })
-    return entries
+  // Publication replaces the manifest while the process runs, so the cache
+  // holds one version per root and re-reads when the file's stamp changes.
+  const production = process.env.NODE_ENV === "production"
+  const cached = builtCache.get(root)
+  if (production && cached?.stamp === stamp) return cached.entries
+  const entries = readPublished(root, false)
+  entries.forEach((entry, i) => {
+    if (!hasIdSuffix(entry.id))
+      throw new ContentError(displayPath(root, file), [
+        {
+          path: ["courses", i, "id"],
+          message: `"${entry.id}" has no random suffix, which every built course id needs`,
+        },
+      ])
+  })
+  if (production) builtCache.set(root, { stamp, entries })
+  return entries
+}
+
+const builtCacheHolder = globalThis as {
+  __platoBuiltCache?: Map<string, { stamp: string; entries: PublishedEntry[] }>
+}
+const builtCache = (builtCacheHolder.__platoBuiltCache ??= new Map())
+
+/**
+ * The built root's entries that are in the catalog: all of them, less any id
+ * the deployed root also publishes. Random suffixes make that vanishingly
+ * unlikely and the app checks before it publishes; if it happens anyway, the
+ * deployed course wins everywhere and the built one is logged and left out,
+ * rather than breaking every page that lists courses.
+ */
+function builtCatalogEntries(roots: CatalogRoots): PublishedEntry[] {
+  const deployed = new Set(readPublished(roots.deployed).map((e) => e.id))
+  return readBuiltPublished(roots.built).filter((entry) => {
+    if (!deployed.has(entry.id)) return true
+    warnOnce(
+      `built\0${roots.built}\0${entry.id}`,
+      `Skipping built course "${entry.id}": a deployed course has the same id.`
+    )
+    return false
   })
 }
 
-/**
- * Every published entry in the catalog: the deployed manifest, then the built
- * one. Throws if an id is in both, which random suffixes make vanishingly
- * unlikely and the app checks before it publishes.
- */
+/** Every published entry in the catalog: the deployed manifest, then the built one. */
 export function catalogPublished(
   roots: CatalogRoots = catalogRoots()
 ): PublishedEntry[] {
-  const deployed = readPublished(roots.deployed)
-  const built = readBuiltPublished(roots.built)
-  const ids = new Set(deployed.map((e) => e.id))
-  built.forEach((entry, i) => {
-    if (ids.has(entry.id))
-      throw new ContentError(
-        displayPath(roots.built, join(roots.built, "published.json")),
-        [
-          {
-            path: ["courses", i, "id"],
-            message: `"${entry.id}" is also a deployed course`,
-          },
-        ]
-      )
-  })
-  return [...deployed, ...built]
+  return [...readPublished(roots.deployed), ...builtCatalogEntries(roots)]
 }
 
 export interface CatalogRoots {
@@ -450,14 +464,20 @@ function isDirectory(path: string): boolean {
   }
 }
 
-// Each broken draft is reported once per distinct error, not on every call.
+// Each skipped course is reported once per distinct error, not on every call.
 const warnedDrafts = new Set<string>()
 
 function warnDraftOnce(root: string, id: string, error: ContentError): void {
-  const key = `${root}\0${id}\0${error.message}`
+  warnOnce(
+    `${root}\0${id}\0${error.message}`,
+    `Skipping draft course "${id}":\n${error.message}`
+  )
+}
+
+function warnOnce(key: string, message: string): void {
   if (warnedDrafts.has(key)) return
   warnedDrafts.add(key)
-  console.warn(`Skipping draft course "${id}":\n${error.message}`)
+  console.warn(message)
 }
 
 function loadById(
@@ -485,13 +505,12 @@ export function listCourses(opts: LoadOptions = {}): LoadedCourse[] {
   const includeDrafts = opts.includeDrafts ?? testHooksEnabled()
   const published = readPublished(root)
   const courses = published.map((entry) => loadById(root, entry.id, entry))
-  if (roots) {
-    catalogPublished(roots) // rejects an id in both roots
-    for (const entry of readBuiltPublished(roots.built))
-      courses.push(loadById(roots.built, entry.id, entry, "built"))
-  }
+  const built = roots ? builtCatalogEntries(roots) : []
+  for (const entry of built)
+    courses.push(loadById(roots!.built, entry.id, entry, "built"))
   if (includeDrafts)
-    for (const id of draftIds(root, published)) {
+    // A draft never shadows a published course, deployed or built.
+    for (const id of draftIds(root, [...published, ...built])) {
       try {
         courses.push(loadById(root, id, null))
       } catch (error) {
@@ -504,17 +523,18 @@ export function listCourses(opts: LoadOptions = {}): LoadedCourse[] {
 
 /**
  * One course, or null when it is unknown (or a draft with drafts off). Without
- * `opts.root`, the deployed root comes first, then the built root's manifest.
+ * `opts.root`, it is found as `listCourses` lists it: a built course in the
+ * catalog, else a deployed course or draft.
  */
 export function getCourse(
   id: string,
   opts: LoadOptions = {}
 ): LoadedCourse | null {
-  const deployed = getRootCourse(id, opts)
-  if (deployed || opts.root) return deployed
-  const built = builtContentRoot()
-  const entry = readBuiltPublished(built).find((p) => p.id === id)
-  return entry ? loadById(built, id, entry, "built") : null
+  if (opts.root) return getRootCourse(id, opts)
+  const roots = catalogRoots()
+  const entry = builtCatalogEntries(roots).find((p) => p.id === id)
+  if (entry) return loadById(roots.built, id, entry, "built")
+  return getRootCourse(id, opts)
 }
 
 function getRootCourse(id: string, opts: LoadOptions): LoadedCourse | null {

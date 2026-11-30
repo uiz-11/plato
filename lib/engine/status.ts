@@ -297,14 +297,16 @@ export type RequestStatusInfo =
  * A request's status (§7.9, spec FR-009, FR-010, FR-022):
  *
  * 1. *Published* if a manifest entry in either catalog root has its
- *    `requestId`.
+ *    `requestId`, or an app build of it is *Done*. A *Done* build whose
+ *    manifest entry is missing (a restore without the built courses) still
+ *    counts, so the request is never handed out to be built again.
  * 2. *Building*, with the build's status, while it has an active build.
  * 3. *Not built*, with its reason, if its latest outcome is one: an app build
  *    that ended *Not built*, or a `not-built.json` entry, whichever is later.
  *    Cancelled builds never count, so cancelling a start-over restores the
  *    previous *Not built* reason.
- * 4. *Not started* otherwise, which covers v1's *Requested*. The operator's
- *    reservation is shown alongside.
+ * 4. *Not started* otherwise, which covers v1's *Requested*, with whether
+ *    the operator holds the request.
  */
 export function requestStatus(
   request: RequestRef,
@@ -315,10 +317,13 @@ export function requestStatus(
   >[],
   builds: readonly RequestBuild[] = []
 ): RequestStatusInfo {
-  if (published.some((p) => p.requestId === request.id)) {
+  const own = builds.filter((b) => b.requestId === request.id)
+  if (
+    published.some((p) => p.requestId === request.id) ||
+    own.some((b) => b.state === "done")
+  ) {
     return { status: "published" }
   }
-  const own = builds.filter((b) => b.requestId === request.id)
   const active = own.find((b) => isActiveBuildState(b.state))
   if (active)
     return { status: "building", build: active.state as ActiveBuildState }

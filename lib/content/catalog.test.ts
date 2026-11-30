@@ -102,12 +102,38 @@ describe("catalog", () => {
     )
   })
 
-  it("rejects an id published in both roots", () => {
+  it("keeps the deployed course when both roots publish an id", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     deployed.writeCourse(makeCourse("both-1abc"))
     deployed.writePublished(["tides", "both-1abc"])
-    publishBuilt("both-1abc")
-    expect(() => catalogPublished()).toThrow('"both-1abc" is also a deployed')
-    expect(() => listCourses()).toThrow('"both-1abc" is also a deployed')
+    publishBuilt("both-1abc", "only-2abc")
+    expect(listCourses().map((c) => [c.id, c.origin])).toEqual([
+      ["tides", "deployed"],
+      ["both-1abc", "deployed"],
+      ["only-2abc", "built"],
+    ])
+    expect(getCourse("both-1abc")?.origin).toBe("deployed")
+    expect(catalogPublished().map((e) => e.id)).toEqual([
+      "tides",
+      "both-1abc",
+      "only-2abc",
+    ])
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain('Skipping built course "both-1abc"')
+  })
+
+  it("never lets a draft shadow a built course", () => {
+    publishBuilt("leap-years-7f3k")
+    deployed.writeCourse(makeCourse("leap-years-7f3k"))
+    deployed.writeCourse(makeCourse("draft-only"))
+    const opts = { includeDrafts: true }
+    expect(listCourses(opts).map((c) => [c.id, c.origin])).toEqual([
+      ["tides", "deployed"],
+      ["leap-years-7f3k", "built"],
+      ["draft-only", "deployed"],
+    ])
+    expect(getCourse("leap-years-7f3k", opts)?.origin).toBe("built")
+    expect(getCourse("draft-only", opts)?.published).toBeNull()
   })
 
   it("sees a new built manifest while the process runs, in production", () => {

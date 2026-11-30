@@ -18,6 +18,11 @@ const ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
  */
 const SUFFIX = /-[0-9](?=[a-z0-9]{0,2}[a-z])[a-z0-9]{3}$/
 
+/** `id` without its random suffix, if it has one. */
+export function idSlug(id: string): string {
+  return id.replace(SUFFIX, "")
+}
+
 /** Whether `id` ends with a random suffix. */
 export function hasIdSuffix(id: string): boolean {
   return SUFFIX.test(id)
