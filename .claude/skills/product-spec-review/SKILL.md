@@ -167,4 +167,6 @@ After the findings are reported, apply each one to the spec. Record each change 
 - the fix needs changes well outside the scope;
 - you judge the finding a false positive.
 
+Before reporting, re-read the diff. Check each fix against every passage stating the same rule and against its source, and fix anything it broke.
+
 Then call ReportFindings again with each finding's `outcome`: `fixed`, `skipped` or `no_change_needed`. After that, give one line per finding. Don't commit.
