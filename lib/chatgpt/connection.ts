@@ -34,7 +34,12 @@ import {
   revokeRefreshToken,
   type RevokeOptions,
 } from "./oauth"
-import { DYNAMIC_CLIENT_ID, isCallbackUri, type Endpoints } from "./provider"
+import {
+  DYNAMIC_CLIENT_ID,
+  isCallbackUri,
+  SCOPES,
+  type Endpoints,
+} from "./provider"
 import {
   chooseModel,
   createResponse,
@@ -442,6 +447,15 @@ export class ChatGPTConnection {
     if (existing && existing.subject !== identity.sub)
       return { outcome: "failed", reason: "different_account" }
 
+    // RFC 6749 lets the token endpoint omit `scope` when the grant is the
+    // one requested. Fall back to the callback's `scope`, then the request.
+    if (!tokens.scopes.length) {
+      const fromCallback = (q.get("scope") ?? "").split(/\s+/).filter(Boolean)
+      tokens = {
+        ...tokens,
+        scopes: fromCallback.length ? fromCallback : [...SCOPES],
+      }
+    }
     const planUsage = grantsPlanUsage(tokens.scopes)
     const id = existing?.id ?? randomUUID()
     const now = this.now()
@@ -614,11 +628,15 @@ export class ChatGPTConnection {
    */
   accessToken(
     registrationId: string,
-    opts: { force?: boolean } = {}
+    opts: { force?: boolean; rejected?: string } = {}
   ): Promise<string> {
     return this.withLock(registrationId, async () => {
       const record = this.store.read(registrationId)
       if (!record) throw new ConnectionUnavailable("not_connected")
+      // Another request already replaced the rejected token while this one
+      // waited for the lock: use the new one rather than refresh again.
+      if (opts.force && opts.rejected && record.access_token !== opts.rejected)
+        return record.access_token
       const now = this.now()
       const due = opts.force || expiresAt(record) - now < REFRESH_MARGIN_MS
       const allowed =
@@ -770,7 +788,10 @@ export class ChatGPTConnection {
           e.diagnostics.status !== 401
         )
           throw e
-        token = await this.accessToken(registrationId, { force: true })
+        token = await this.accessToken(registrationId, {
+          force: true,
+          rejected: token,
+        })
         throwIfStopped(controller.signal)
         return await call(token, controller.signal)
       }

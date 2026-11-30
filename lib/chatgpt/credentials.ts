@@ -7,7 +7,6 @@
 import {
   closeSync,
   chmodSync,
-  existsSync,
   fsyncSync,
   mkdirSync,
   openSync,
@@ -104,6 +103,8 @@ function isRecord(v: unknown): v is CredentialRecord {
   if (typeof v !== "object" || v === null) return false
   const r = v as Record<string, unknown>
   return (
+    typeof r.issuer === "string" &&
+    typeof r.ext_agent_host_id === "string" &&
     typeof r.client_id === "string" &&
     typeof r.subject === "string" &&
     typeof r.access_token === "string" &&
@@ -128,8 +129,9 @@ export class CredentialStore {
     chmodSync(this.dir, 0o700)
   }
 
+  /** A readable record exists: a damaged file counts as none. */
   has(registrationId: string): boolean {
-    return existsSync(this.path(registrationId))
+    return this.read(registrationId) !== null
   }
 
   /** The record, or null when there is none or it cannot be read. */
@@ -164,14 +166,17 @@ export class CredentialStore {
     const tmp = `${file}.${randomToken(6)}.tmp`
     const fd = openSync(tmp, "wx", 0o600)
     try {
-      writeSync(fd, JSON.stringify(record, null, 2) + "\n")
-      fsyncSync(fd)
-    } finally {
-      closeSync(fd)
-    }
-    try {
+      try {
+        const bytes = Buffer.from(JSON.stringify(record, null, 2) + "\n")
+        for (let off = 0; off < bytes.length;)
+          off += writeSync(fd, bytes, off, bytes.length - off)
+        fsyncSync(fd)
+      } finally {
+        closeSync(fd)
+      }
       renameSync(tmp, file)
     } catch (error) {
+      // Never leave live tokens behind in a stray temporary file.
       rmSync(tmp, { force: true })
       throw error
     }

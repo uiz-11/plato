@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, statSync } from "node:fs"
+import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -152,6 +152,18 @@ describe("first registration", () => {
     })
     expect(again).toMatchObject({ outcome: "connected", firstPlanUsage: false })
     expect(chatgpt.status().showPlanNotice).toBe(false)
+  })
+
+  it("reads an omitted token-response scope as the grant (RFC 6749)", async () => {
+    fake.omitScope = true
+    expect(await signIn()).toMatchObject({ outcome: "connected" })
+    const id = chatgpt.activeRegistrationId()!
+    expect(chatgpt.store.read(id)!.scopes).toContain(
+      "chatgpt.tokens.use.direct"
+    )
+    // A declined plan-usage grant still shows through the callback's scope.
+    fake.consent = "no_plan_usage"
+    expect(await signIn()).toMatchObject({ outcome: "plan_usage_off" })
   })
 
   it("leaves Plato not connected when the learner cancels (edge case)", async () => {
@@ -420,6 +432,32 @@ describe("tokens", () => {
       outputText: "OK",
     })
     expect(registration(first).state).toBe("ready")
+  })
+
+  it("lets concurrent 401s share one refresh", async () => {
+    const id = await connected()
+    fake.earliestRefreshSeconds = 60
+    fake.respondWith(
+      { error: "subscription_sharing_invalid_user" },
+      { error: "subscription_sharing_invalid_user" }
+    )
+    const before = fake.requestsTo("/api/accounts/oauth/token").length
+    const results = await Promise.all([
+      chatgpt.respond(id, { model: "gpt-fake-1", input: [] }),
+      chatgpt.respond(id, { model: "gpt-fake-1", input: [] }),
+    ])
+    expect(results.map((r) => r.outputText)).toEqual(["OK", "OK"])
+    expect(fake.requestsTo("/api/accounts/oauth/token")).toHaveLength(
+      before + 1
+    )
+  })
+
+  it("treats a damaged credential file as none", async () => {
+    const id = await connected()
+    writeFileSync(join(dir, "credentials", `${id}.json`), "{")
+    expect(chatgpt.store.has(id)).toBe(false)
+    expect(chatgpt.status().state).toBe("not_connected")
+    expect(() => chatgpt.activate(id)).toThrow(ConnectionUnavailable)
   })
 
   it("does not resend a rejected token when the server defers refresh", async () => {

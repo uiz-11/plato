@@ -128,12 +128,18 @@ export async function verifyIdToken(
   if (header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid)
     throw new IdTokenError("The ID token has an unsupported signing header")
   const jwk = await signingKey(opts.jwksUrl, header.kid, opts.fetch, opts.now)
-  const ok = verify(
-    "RSA-SHA256",
-    Buffer.from(`${parts[0]}.${parts[1]}`),
-    createPublicKey({ key: jwk, format: "jwk" }),
-    Buffer.from(parts[2], "base64url")
-  )
+  let ok: boolean
+  try {
+    ok = verify(
+      "RSA-SHA256",
+      Buffer.from(`${parts[0]}.${parts[1]}`),
+      createPublicKey({ key: jwk, format: "jwk" }),
+      Buffer.from(parts[2], "base64url")
+    )
+  } catch {
+    // A malformed published key, not a crash in the callback.
+    throw new IdTokenError("The ID token's signing key is malformed")
+  }
   if (!ok) throw new IdTokenError("The ID token's signature is invalid")
 
   const p = decodePart(parts[1])

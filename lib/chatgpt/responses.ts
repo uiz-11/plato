@@ -73,7 +73,7 @@ export interface ResponseRequest {
 export function requestBody(req: ResponseRequest): Record<string, unknown> {
   const body = { ...(req as unknown as Record<string, unknown>) }
   for (const field of UNSUPPORTED_FIELDS)
-    if (field in body)
+    if (body[field] !== undefined)
       throw defect(`The request sets ${field}, which plan usage rejects`, field)
   if (typeof body.model !== "string" || !body.model)
     throw defect("The request names no model", "model")
@@ -130,6 +130,7 @@ export async function listModels(
   })
   if (!res.ok) throw await failureOf(res)
   const body: unknown = await res.json().catch(() => null)
+  if (signal?.aborted) throw aborted(requestIdOf(res.headers))
   // A cut-off or malformed catalog says nothing about the account.
   if (!isRecord(body) || !Array.isArray(body.models))
     throw new ProviderError(
@@ -235,6 +236,9 @@ export async function* parseSse(
     const e = flush()
     if (e) yield e
   } finally {
+    // Stopped early (a terminal event, a failure or an abort): close the
+    // connection rather than leave it open behind us.
+    await reader.cancel().catch(() => {})
     reader.releaseLock()
   }
 }

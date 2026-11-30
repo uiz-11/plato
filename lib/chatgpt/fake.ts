@@ -141,6 +141,10 @@ export class FakeChatGPT {
   revokeFailures = 0
   /** Access-token lifetime in seconds. */
   accessTokenSeconds = 3600
+  /** Leave `scope` out of token responses, as RFC 6749 allows. */
+  omitScope = false
+  /** Send `earliest_refresh_at` this many seconds ahead, if set. */
+  earliestRefreshSeconds: number | null = null
   models = [
     { slug: "gpt-fake-1", display_name: "Fake 1", visibility: "list" },
     { slug: "gpt-fake-hidden", display_name: "Hidden", visibility: "hide" },
@@ -423,7 +427,10 @@ export class FakeChatGPT {
       refresh_token: refresh,
       token_type: "Bearer",
       expires_in: this.accessTokenSeconds,
-      scope: scopes.join(" "),
+      ...(this.omitScope ? {} : { scope: scopes.join(" ") }),
+      ...(this.earliestRefreshSeconds !== null
+        ? { earliest_refresh_at: nowS + this.earliestRefreshSeconds }
+        : {}),
       ...(nonce !== null
         ? {
             id_token: this.idToken({

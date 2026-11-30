@@ -17,10 +17,16 @@ import {
 } from "./credentials"
 import { classify, redact } from "./errors"
 import { FakeChatGPT } from "./fake"
-import { clearJwksCache, verifyIdToken } from "./id-token"
+import { clearJwksCache, IdTokenError, verifyIdToken } from "./id-token"
 import { authorizeUrl, pkceChallenge } from "./oauth"
 import { isCallbackUri, providerEndpoints, providerProblem } from "./provider"
-import { cleanSourceUrl, parseSse, requestBody } from "./responses"
+import {
+  cleanSourceUrl,
+  createResponse,
+  listModels,
+  parseSse,
+  requestBody,
+} from "./responses"
 
 // The protocol pieces on their own (tasks T003).
 
@@ -77,6 +83,25 @@ describe("ID-token validation", () => {
     ["session", { sid: "" }, /session/],
   ])("rejects a wrong %s", async (_, over, message) => {
     await expect(verify(fake.idToken(claims(over)))).rejects.toThrow(message)
+  })
+
+  it("rejects a malformed published key without crashing", async () => {
+    const token = fake.idToken(claims())
+    const kid = JSON.parse(
+      Buffer.from(token.split(".")[0], "base64url").toString()
+    ).kid
+    const badKeys: typeof fetch = async () =>
+      Response.json({ keys: [{ kid, kty: "RSA", e: "AQAB" }] })
+    await expect(
+      verifyIdToken(token, {
+        issuer: fake.endpoints.issuer,
+        audience: "oaiapp_1",
+        nonce: "n-1",
+        jwksUrl: "https://keys.test/jwks.json",
+        fetch: badKeys,
+        now,
+      })
+    ).rejects.toThrow(IdTokenError)
   })
 
   it("rejects a tampered payload and an unknown key", async () => {
@@ -198,6 +223,12 @@ describe("server-sent events", () => {
 })
 
 describe("request body", () => {
+  it("ignores unsupported fields left undefined", () => {
+    expect(
+      requestBody({ model: "m", input: [], temperature: undefined } as never)
+    ).toMatchObject({ store: false, stream: true })
+  })
+
   it("forces store false and stream true", () => {
     expect(requestBody({ model: "m", input: [] })).toEqual({
       model: "m",
@@ -205,6 +236,74 @@ describe("request body", () => {
       store: false,
       stream: true,
     })
+  })
+})
+
+describe("stream lifetime", () => {
+  /** A body that stays open after its events, recording a cancel. */
+  function openBody(events: object[], abort?: AbortSignal) {
+    const state = { cancelled: false }
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        for (const e of events)
+          c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(e)}\n\n`))
+        abort?.addEventListener("abort", () =>
+          c.error(new DOMException("Aborted", "AbortError"))
+        )
+      },
+      cancel() {
+        state.cancelled = true
+      },
+    })
+    return { body, state }
+  }
+
+  it("closes the connection after the terminal event", async () => {
+    for (const end of [
+      { type: "response.completed", response: { id: "r", output: [] } },
+      { type: "response.failed", response: { error: { code: "x" } } },
+    ]) {
+      const { body, state } = openBody([end])
+      await createResponse(
+        async () => new Response(body),
+        "https://api.test",
+        "t",
+        {
+          model: "m",
+          input: [],
+        }
+      ).catch(() => {})
+      expect(state.cancelled).toBe(true)
+    }
+  })
+
+  it("reports a model list stopped mid-body as aborted", async () => {
+    const controller = new AbortController()
+    const { body } = openBody([], controller.signal)
+    const pending = listModels(
+      async () => new Response(body),
+      "https://api.test",
+      "t",
+      controller.signal
+    )
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ kind: "aborted" })
+  })
+})
+
+describe("credential writes", () => {
+  it("leaves no temporary file when a write fails", () => {
+    const dir = mkdtempSync(join(tmpdir(), "plato-store-"))
+    try {
+      const store = new CredentialStore(dir)
+      const bad = { refresh_token: BigInt(1) } as unknown as CredentialRecord
+      expect(() =>
+        store.write("4f1c2a8e-0b7d-4c3e-9a51-2d6f8e0b1c3a", bad)
+      ).toThrow()
+      expect(readdirSync(dir)).toEqual([])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
