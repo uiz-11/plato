@@ -106,6 +106,22 @@ describe("startupWarnings", () => {
     ])
   })
 
+  it("warns when the ChatGPT credentials are not on a mounted volume", () => {
+    if (statSync("/dev/shm").dev === statSync("/").dev) return
+    if (statSync(dir).dev !== statSync("/").dev) return // tmp is a mount here
+    const env = { ...production(), PLATO_DB_PATH: "/dev/shm/plato.db" }
+    expect(
+      startupWarnings({ ...env, PLATO_CREDENTIALS_DIR: "/dev/shm/creds" })
+    ).toEqual([])
+    expect(
+      startupWarnings({ ...env, PLATO_CREDENTIALS_DIR: join(dir, "creds") })
+    ).toEqual([
+      expect.stringMatching(
+        /PLATO_CREDENTIALS_DIR .* is not on a mounted volume/
+      ),
+    ])
+  })
+
   it("reports both volumes when neither is mounted", () => {
     if (statSync(dir).dev !== statSync("/").dev) return // tmp is a mount here
     mkdirSync(join(dir, "data"))

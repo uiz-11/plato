@@ -99,6 +99,16 @@ export function pauseReasonOf(error: unknown): PauseReason | null {
   return null
 }
 
+/** A switch, disconnect or cancel stopped the request before it was sent. */
+function throwIfStopped(signal: AbortSignal): void {
+  if (signal.aborted)
+    throw new ProviderError(
+      "aborted",
+      emptyDiagnostics(),
+      "The ChatGPT request was stopped"
+    )
+}
+
 /** What finishing an authorization did (FR-002–FR-005). */
 export type AuthorizationResult =
   /** Unknown, used or expired `state`: the callback is not ours to honour. */
@@ -414,7 +424,10 @@ export class ChatGPTConnection {
       })
     } catch (e) {
       if (e instanceof IdTokenError)
-        return { outcome: "failed", reason: "invalid_id_token" }
+        return {
+          outcome: "failed",
+          reason: e.unavailable ? "provider_error" : "invalid_id_token",
+        }
       throw e
     }
 
@@ -433,7 +446,7 @@ export class ChatGPTConnection {
     const id = existing?.id ?? randomUUID()
     const now = this.now()
 
-    return this.withLock(id, async () => {
+    const result = await this.withLock(id, async () => {
       this.store.write(
         id,
         recordFrom(tokens, {
@@ -497,10 +510,15 @@ export class ChatGPTConnection {
           registrationId: id,
           activated,
           switched: activated && previous !== null && previous !== id,
+          previous,
           firstPlanUsage,
         }
       })
     })
+    // As for `activate`: running work on the replaced account stops (FR-004).
+    const { previous, ...outcome } = result
+    if (outcome.switched && previous) this.stopInference(previous)
+    return outcome
   }
 
   /**
@@ -596,7 +614,7 @@ export class ChatGPTConnection {
    */
   accessToken(
     registrationId: string,
-    opts: { force?: boolean; signal?: AbortSignal } = {}
+    opts: { force?: boolean } = {}
   ): Promise<string> {
     return this.withLock(registrationId, async () => {
       const record = this.store.read(registrationId)
@@ -606,17 +624,26 @@ export class ChatGPTConnection {
       const allowed =
         record.earliest_refresh_at === null ||
         Date.parse(record.earliest_refresh_at) <= now
-      if (!due || (!allowed && expiresAt(record) > now))
+      if (!due) return record.access_token
+      if (!allowed && expiresAt(record) > now) {
+        // The server asked us to wait. A forced refresh follows a rejected
+        // token, so sending that token again would prove nothing.
+        if (opts.force)
+          throw new ProviderError(
+            "temporary",
+            emptyDiagnostics({
+              message: "Refresh deferred by earliest_refresh_at",
+            })
+          )
         return record.access_token
-      return (await this.refresh(registrationId, record, opts.signal))
-        .access_token
+      }
+      return (await this.refresh(registrationId, record)).access_token
     })
   }
 
   private async refresh(
     registrationId: string,
-    record: CredentialRecord,
-    signal?: AbortSignal
+    record: CredentialRecord
   ): Promise<CredentialRecord> {
     let tokens
     try {
@@ -624,8 +651,7 @@ export class ChatGPTConnection {
         this.fetch,
         this.endpoints,
         { clientId: record.client_id, refreshToken: record.refresh_token },
-        this.now,
-        signal
+        this.now
       )
     } catch (e) {
       if (!(e instanceof OAuthError)) throw e
@@ -731,9 +757,10 @@ export class ChatGPTConnection {
     if (!set) this.inflight.set(registrationId, (set = new Set()))
     set.add(controller)
     try {
-      let token = await this.accessToken(registrationId, {
-        signal: controller.signal,
-      })
+      // The refresh is not given the abort signal: once the server rotates
+      // the refresh token, dropping its response would leave a spent one.
+      let token = await this.accessToken(registrationId)
+      throwIfStopped(controller.signal)
       try {
         return await call(token, controller.signal)
       } catch (e) {
@@ -743,10 +770,8 @@ export class ChatGPTConnection {
           e.diagnostics.status !== 401
         )
           throw e
-        token = await this.accessToken(registrationId, {
-          force: true,
-          signal: controller.signal,
-        })
+        token = await this.accessToken(registrationId, { force: true })
+        throwIfStopped(controller.signal)
         return await call(token, controller.signal)
       }
     } catch (e) {

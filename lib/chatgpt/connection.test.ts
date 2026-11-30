@@ -227,6 +227,24 @@ describe("callback validation", () => {
     expect(chatgpt.hasPendingState(late.state)).toBe(false)
   })
 
+  it("reports a JWKS outage as a provider error, not a bad token", async () => {
+    const { url } = chatgpt.beginAuthorization({ redirectUri: REDIRECT })
+    const cb = new URL(await fake.authorize(url)).searchParams
+    const offline = connection(async (input, init) => {
+      if (
+        String(input instanceof Request ? input.url : input).endsWith(
+          "/jwks.json"
+        )
+      )
+        throw new TypeError("fetch failed")
+      return fake.fetch(input, init)
+    })
+    expect(await offline.completeAuthorization(cb)).toEqual({
+      outcome: "failed",
+      reason: "provider_error",
+    })
+  })
+
   it("refuses a non-loopback callback", () => {
     for (const redirectUri of [
       "http://localhost:1455/auth/callback",
@@ -348,6 +366,15 @@ describe("switching accounts", () => {
     expect(chatgpt.store.read(id)!.subject).toBe("user-learner")
   })
 
+  it("stops in-flight inference when a sign-in switches accounts", async () => {
+    const first = await connected()
+    fake.respondWith({ hang: true })
+    const pending = chatgpt.respond(first, { input: [] })
+    await until(() => fake.requestsTo("/v1/responses").length === 1)
+    expect(await signIn()).toMatchObject({ switched: true })
+    await expect(pending).rejects.toMatchObject({ kind: "aborted" })
+  })
+
   it("stops in-flight inference on a switch", async () => {
     const first = await connected()
     const second = await connected()
@@ -367,6 +394,64 @@ describe("switching accounts", () => {
 })
 
 describe("tokens", () => {
+  it("lets a refresh finish when a switch stops the request", async () => {
+    const first = await connected()
+    const second = await connected()
+    chatgpt.activate(first)
+    clock += 56 * 60 * 1000
+    let release!: () => void
+    fake.tokenGate = new Promise((r) => (release = r))
+    const tokenCalls = fake.requestsTo("/api/accounts/oauth/token").length
+    const pending = chatgpt.respond(first, { input: [] })
+    await until(
+      () => fake.requestsTo("/api/accounts/oauth/token").length > tokenCalls
+    )
+    // The server has rotated the refresh token; the switch lands now.
+    chatgpt.activate(second)
+    fake.tokenGate = null
+    release()
+    await expect(pending).rejects.toMatchObject({ kind: "aborted" })
+    expect(fake.requestsTo("/v1/responses")).toHaveLength(0)
+
+    // The rotated token was saved: switching back still works.
+    chatgpt.activate(first)
+    clock += 56 * 60 * 1000
+    await expect(chatgpt.respond(first, { input: [] })).resolves.toMatchObject({
+      outputText: "OK",
+    })
+    expect(registration(first).state).toBe("ready")
+  })
+
+  it("does not resend a rejected token when the server defers refresh", async () => {
+    const id = await connected()
+    const record = chatgpt.store.read(id)!
+    chatgpt.store.write(id, {
+      ...record,
+      earliest_refresh_at: new Date(clock + 10 * 60 * 1000).toISOString(),
+    })
+    fake.respondWith({ error: "subscription_sharing_invalid_user" })
+    await expect(chatgpt.respond(id, { input: [] })).rejects.toMatchObject({
+      kind: "temporary",
+    })
+    expect(fake.requestsTo("/v1/responses")).toHaveLength(1)
+    expect(chatgpt.store.has(id)).toBe(true)
+    expect(chatgpt.status().state).toBe("connected")
+  })
+
+  it("treats an unreadable model catalog as temporary", async () => {
+    const id = await connected()
+    const broken = connection(async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input)
+      return url.endsWith("/v1/models")
+        ? new Response('{"models": [', { status: 200 })
+        : fake.fetch(input, init)
+    })
+    await expect(broken.respond(id, { input: [] })).rejects.toMatchObject({
+      kind: "temporary",
+    })
+    expect(chatgpt.status().state).toBe("connected")
+  })
+
   it("refreshes near expiry, rotates the refresh token and keeps the ID token", async () => {
     const id = await connected()
     const before = chatgpt.store.read(id)!
@@ -670,6 +755,8 @@ describe("Responses contract", () => {
     ["incomplete", { incomplete: "max_output_tokens" }, "failed", 200],
     ["failed without a code", { streamError: "" }, "failed", 200],
     ["interrupted stream", { interrupt: true }, "interrupted", 200],
+    // An unknown code is a failed step, never retried as temporary.
+    ["unknown stream code", { streamError: "invalid_prompt" }, "failed", 200],
   ] as const)("classifies %s", async (_, outcome, kind, status) => {
     const id = await connected()
     fake.respondWith(outcome as never)

@@ -132,6 +132,11 @@ export class FakeChatGPT {
   consent: Consent = "approve"
   /** Failures to answer the next token-endpoint requests with, in order. */
   readonly tokenFailures: { status: number; body?: unknown }[] = []
+  /**
+   * Awaited after the token endpoint has done its work and before it
+   * answers, so a test can act while a rotation is in flight.
+   */
+  tokenGate: Promise<void> | null = null
   /** How many revocation requests fail with 503 before one succeeds. */
   revokeFailures = 0
   /** Access-token lifetime in seconds. */
@@ -187,9 +192,26 @@ export class FakeChatGPT {
   /** `fetch` for every endpoint under `base`. */
   readonly fetch: typeof fetch = async (input, init) => {
     const req = new Request(input, init)
-    if (req.signal.aborted)
-      throw req.signal.reason ?? new DOMException("Aborted", "AbortError")
-    return this.handle(req)
+    const signal = req.signal
+    const reason = () =>
+      signal.reason ?? new DOMException("Aborted", "AbortError")
+    if (signal.aborted) throw reason()
+    // Like real fetch, an abort before the response arrives rejects, even
+    // though the server may already have acted on the request.
+    return new Promise<Response>((resolve, reject) => {
+      const onAbort = () => reject(reason())
+      signal.addEventListener("abort", onAbort, { once: true })
+      this.handle(req).then(
+        (res) => {
+          signal.removeEventListener("abort", onAbort)
+          resolve(res)
+        },
+        (error: unknown) => {
+          signal.removeEventListener("abort", onAbort)
+          reject(error)
+        }
+      )
+    })
   }
 
   /**
@@ -240,8 +262,11 @@ export class FakeChatGPT {
         })
       case "GET /api/accounts/authorize":
         return this.authorizeEndpoint(url.searchParams)
-      case "POST /api/accounts/oauth/token":
-        return this.tokenEndpoint(body ?? {})
+      case "POST /api/accounts/oauth/token": {
+        const res = this.tokenEndpoint(body ?? {})
+        if (this.tokenGate) await this.tokenGate
+        return res
+      }
       case "POST /oauth/revoke":
         return this.revokeEndpoint(body ?? {})
       case "GET /v1/models":

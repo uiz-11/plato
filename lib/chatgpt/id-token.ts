@@ -22,6 +22,13 @@ export interface IdentityClaims {
 
 export class IdTokenError extends Error {
   override name = "IdTokenError"
+  /** The keys could not be fetched: the token may be fine. */
+  constructor(
+    message: string,
+    readonly unavailable = false
+  ) {
+    super(message)
+  }
 }
 
 /** Allowed clock skew, in seconds. */
@@ -50,12 +57,19 @@ async function signingKey(
   let entry = jwksCache.get(jwksUrl)
   if (entry?.keys.has(kid)) return entry.keys.get(kid)!
   if (!entry || now - entry.fetchedAt >= REFETCH_MS) {
-    const res = await fetchImpl(jwksUrl, {
-      headers: { accept: "application/json" },
-    })
-    if (!res.ok)
-      throw new IdTokenError(`JWKS request failed with ${res.status}`)
-    const body = (await res.json()) as { keys?: JsonWebKey[] }
+    let body: { keys?: JsonWebKey[] }
+    try {
+      const res = await fetchImpl(jwksUrl, {
+        headers: { accept: "application/json" },
+      })
+      if (!res.ok) throw new Error(`status ${res.status}`)
+      body = (await res.json()) as { keys?: JsonWebKey[] }
+    } catch (error) {
+      throw new IdTokenError(
+        `The signing keys could not be fetched: ${error instanceof Error ? error.message : String(error)}`,
+        true
+      )
+    }
     const keys = new Map<string, JsonWebKey>()
     for (const k of body.keys ?? [])
       if (typeof k.kid === "string" && k.kty === "RSA") keys.set(k.kid, k)

@@ -1,8 +1,14 @@
-import { mkdtempSync, readdirSync, rmSync } from "node:fs"
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import {
   CredentialStore,
@@ -178,6 +184,12 @@ describe("server-sent events", () => {
     ])
   })
 
+  it("keeps a CRLF split across chunks as one line end", async () => {
+    expect(
+      await all(streamOf('data: {"type":"a",\r', '\ndata: "n":1}\r', "\n\r\n"))
+    ).toEqual([{ type: "a", n: 1 }])
+  })
+
   it("takes the type from the event name when the data has none", async () => {
     expect(await all(streamOf('event: ping\ndata: {"a":1}\n\n'))).toEqual([
       { type: "ping", a: 1 },
@@ -230,20 +242,27 @@ describe("diagnostics", () => {
 })
 
 describe("provider endpoints and test hooks", () => {
-  afterEach(() => vi.unstubAllEnvs())
+  const fake = "http://127.0.0.1:9999"
+  it("uses the fake only with test hooks on and a loopback URL", () => {
+    const openai = "https://auth.openai.com/api/accounts/oauth/token"
+    expect(providerEndpoints({ PLATO_CHATGPT_FAKE_URL: fake }).token).toBe(
+      openai
+    )
+    expect(providerProblem({ PLATO_CHATGPT_FAKE_URL: fake })).toMatch(
+      /PLATO_TEST_HOOKS/
+    )
 
-  it("uses the fake only with test hooks on", () => {
-    vi.stubEnv("PLATO_TEST_HOOKS", "")
-    const env = { PLATO_CHATGPT_FAKE_URL: "http://127.0.0.1:9999" }
-    expect(providerEndpoints(env).token).toBe(
-      "https://auth.openai.com/api/accounts/oauth/token"
+    const hooks = { PLATO_TEST_HOOKS: "1", PLATO_CHATGPT_FAKE_URL: fake }
+    expect(providerEndpoints(hooks).token).toBe(
+      `${fake}/api/accounts/oauth/token`
     )
-    expect(providerProblem(env)).toMatch(/PLATO_CHATGPT_FAKE_URL/)
-    vi.stubEnv("PLATO_TEST_HOOKS", "1")
-    expect(providerEndpoints(env).token).toBe(
-      "http://127.0.0.1:9999/api/accounts/oauth/token"
-    )
-    expect(providerProblem({ ...env, PLATO_TEST_HOOKS: "1" })).toBeNull()
+    expect(providerProblem(hooks)).toBeNull()
+
+    // A URL off the machine is never used, even with test hooks on.
+    const remote = { ...hooks, PLATO_CHATGPT_FAKE_URL: "https://evil.example" }
+    expect(providerEndpoints(remote).token).toBe(openai)
+    expect(providerProblem(remote)).toMatch(/127\.0\.0\.1/)
+
     expect(providerEndpoints({})).toMatchObject({
       issuer: "https://auth.openai.com",
       api: "https://api.openai.com/v1",
@@ -284,6 +303,22 @@ describe("credential store", () => {
     expect(readdirSync(join(dir, "c"))).toEqual([`${id}.json`])
     store.remove(id)
     expect(store.has(id)).toBe(false)
+  })
+
+  it("reads a transferred file that omits optional fields", () => {
+    const store = new CredentialStore(join(dir, "c"))
+    store.write(id, record)
+    const path = join(dir, "c", `${id}.json`)
+    const bare = JSON.parse(readFileSync(path, "utf8"))
+    delete bare.earliest_refresh_at
+    delete bare.id_token
+    delete bare.email
+    writeFileSync(path, JSON.stringify(bare))
+    expect(store.read(id)).toMatchObject({
+      earliest_refresh_at: null,
+      id_token: null,
+      email: null,
+    })
   })
 
   it("refuses an ID that could leave the folder", () => {

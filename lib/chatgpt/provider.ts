@@ -5,8 +5,6 @@
 // `PLATO_CHATGPT_FAKE_URL`, which only takes effect with test hooks on, so a
 // deployed instance always talks to OpenAI (tasks T003).
 
-import { testHooksEnabled } from "../test-hooks"
-
 type Env = Record<string, string | undefined>
 
 /** The app's actual name, sent once as `agent_name_hint` (research). */
@@ -68,23 +66,50 @@ export function endpointsAt(base: string): Endpoints {
 }
 
 /**
- * OpenAI's endpoints, or the fake provider's when test hooks are on and
- * `PLATO_CHATGPT_FAKE_URL` is set. `resource` stays OpenAI's API in both, so
- * a request body is the same whichever provider answers it.
+ * The fake provider's URL, when `env` may use it: test hooks on and an
+ * `http://` loopback address. Browser tests run the production build with
+ * test hooks, so `NODE_ENV` cannot be the guard; the loopback rule keeps a
+ * stray setting from sending codes and tokens off the machine.
+ */
+function fakeUrl(env: Env): string | null {
+  const fake = env.PLATO_CHATGPT_FAKE_URL
+  if (!fake || env.PLATO_TEST_HOOKS !== "1") return null
+  return isLoopbackHttp(fake) ? fake : null
+}
+
+function isLoopbackHttp(url: string): boolean {
+  try {
+    const u = new URL(url)
+    return (
+      u.protocol === "http:" &&
+      (u.hostname === "127.0.0.1" || u.hostname === "localhost")
+    )
+  } catch {
+    return false
+  }
+}
+
+/**
+ * OpenAI's endpoints, or the fake provider's (`fakeUrl`). `resource` stays
+ * OpenAI's API in both, so a request body is the same whichever provider
+ * answers it.
  */
 export function providerEndpoints(env: Env = process.env): Endpoints {
-  const fake = env.PLATO_CHATGPT_FAKE_URL
-  if (fake && testHooksEnabled()) return endpointsAt(fake)
-  return OPENAI
+  const fake = fakeUrl(env)
+  return fake ? endpointsAt(fake) : OPENAI
 }
 
 /** The OAuth `resource`: always OpenAI's API URL, which the token is for. */
 export const RESOURCE = OPENAI.api
 
-/** A start-up problem when the fake provider is configured without test hooks. */
+/** A start-up problem when the fake provider is configured where it may not be used. */
 export function providerProblem(env: Env = process.env): string | null {
-  if (env.PLATO_CHATGPT_FAKE_URL && env.PLATO_TEST_HOOKS !== "1")
+  const fake = env.PLATO_CHATGPT_FAKE_URL
+  if (!fake) return null
+  if (env.PLATO_TEST_HOOKS !== "1")
     return "PLATO_CHATGPT_FAKE_URL is set without PLATO_TEST_HOOKS=1. It is for tests only; unset it."
+  if (!isLoopbackHttp(fake))
+    return `PLATO_CHATGPT_FAKE_URL must be an http://127.0.0.1 or http://localhost address, got "${fake}"`
   return null
 }
 

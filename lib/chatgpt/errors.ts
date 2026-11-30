@@ -112,6 +112,11 @@ const CODE_KINDS: Record<string, FailureKind> = {
   subscription_sharing_route_not_supported: "unsupported",
 }
 
+/** Whether research's error table names `code`. */
+export function isKnownCode(code: string): boolean {
+  return Object.hasOwn(CODE_KINDS, code)
+}
+
 /**
  * The kind of a Responses-layer error code, or of a bare status when there is
  * no code. A `{detail}` admission failure has only its status: `401` is a
@@ -122,7 +127,7 @@ export function classify(
   status: number | null,
   code: string | null
 ): FailureKind {
-  if (code && code in CODE_KINDS) return CODE_KINDS[code]
+  if (code && isKnownCode(code)) return CODE_KINDS[code]
   if (status === null) return "temporary"
   if (status === 401) return "needs_reconnecting"
   if (status === 403) return "not_eligible"

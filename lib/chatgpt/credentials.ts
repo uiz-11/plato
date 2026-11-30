@@ -143,7 +143,15 @@ export class CredentialStore {
     }
     try {
       const value: unknown = JSON.parse(text)
-      return isRecord(value) ? value : null
+      if (!isRecord(value)) return null
+      // A transferred file in OpenAI's guide shape may omit optional fields.
+      return {
+        ...value,
+        email: value.email ?? null,
+        id_token: value.id_token ?? null,
+        earliest_refresh_at: value.earliest_refresh_at ?? null,
+        token_type: value.token_type ?? "Bearer",
+      }
     } catch {
       return null
     }

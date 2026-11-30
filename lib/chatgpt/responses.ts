@@ -10,6 +10,7 @@
 import {
   bodyDiagnostics,
   classify,
+  isKnownCode,
   diagnosticsOf,
   emptyDiagnostics,
   isRecord,
@@ -129,7 +130,18 @@ export async function listModels(
   })
   if (!res.ok) throw await failureOf(res)
   const body: unknown = await res.json().catch(() => null)
-  const models = isRecord(body) && Array.isArray(body.models) ? body.models : []
+  // A cut-off or malformed catalog says nothing about the account.
+  if (!isRecord(body) || !Array.isArray(body.models))
+    throw new ProviderError(
+      "temporary",
+      emptyDiagnostics({
+        status: res.status,
+        shape: "other",
+        requestId: requestIdOf(res.headers),
+        message: "The model catalog could not be read",
+      })
+    )
+  const models = body.models
   return models
     .filter((m): m is Record<string, unknown> => isRecord(m))
     .filter(
@@ -196,7 +208,8 @@ export async function* parseSse(
       if (done) break
       buffer += decoder.decode(value, { stream: true })
       let nl: number
-      while ((nl = buffer.search(/\r\n|\n|\r/)) >= 0) {
+      // A trailing "\r" may be half of a "\r\n" split across chunks: wait.
+      while ((nl = buffer.search(/\r\n|\n|\r(?!$)/)) >= 0) {
         const line = buffer.slice(0, nl)
         buffer = buffer.slice(nl + (buffer.startsWith("\r\n", nl) ? 2 : 1))
         if (line === "") {
@@ -342,7 +355,7 @@ export async function createResponse(
       if (event.type === "response.failed") {
         // A usage limit can arrive here after streaming began (research).
         const d = bodyDiagnostics(response?.error ?? null)
-        throw fail(d.code ? classify(null, d.code) : "failed", d)
+        throw fail(streamKind(d.code), d)
       }
       if (event.type === "response.incomplete") {
         const reason = isRecord(response?.incomplete_details)
@@ -356,7 +369,7 @@ export async function createResponse(
       }
       if (event.type === "error") {
         const d = bodyDiagnostics(isRecord(event.error) ? event.error : event)
-        throw fail(d.code ? classify(null, d.code) : "failed", d)
+        throw fail(streamKind(d.code), d)
       }
     }
   } catch (error) {
@@ -370,6 +383,15 @@ export async function createResponse(
   throw fail("interrupted", {
     message: "The stream ended without response.completed",
   })
+}
+
+/**
+ * A code from `response.failed` or an `error` event. Only known codes get
+ * their recovery; anything else is a failed step, never retried as
+ * temporary (research: Success).
+ */
+function streamKind(code: string | null): ProviderError["kind"] {
+  return code && isKnownCode(code) ? classify(null, code) : "failed"
 }
 
 /** The text of every `output_text` part of the output messages. */
