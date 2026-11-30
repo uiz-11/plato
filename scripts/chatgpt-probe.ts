@@ -307,6 +307,16 @@ async function freshCreds(
 }
 
 type StreamResult = Record<string, unknown>
+
+// The request-ID header name is not documented for this route, so report
+// every header that looks like one.
+function requestIds(headers: Headers): Record<string, string> {
+  const ids: Record<string, string> = {}
+  headers.forEach((value, name) => {
+    if (/request[-_]?id|trace/i.test(name)) ids[name] = value
+  })
+  return ids
+}
 // Provider JSON is untyped here; the probe reports whatever shape arrives.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any
@@ -324,11 +334,11 @@ async function streamResponse(
     },
     body: JSON.stringify({ ...body, store: false, stream: true }),
   })
-  const request_id = res.headers.get("x-request-id")
+  const request_ids = requestIds(res.headers)
   if (res.status !== 200 || !res.body) {
     return {
       http_status: res.status,
-      request_id,
+      request_ids,
       before_stream: true,
       body: (await res.text()).slice(0, 800),
     }
@@ -342,6 +352,7 @@ async function streamResponse(
   let citations = 0
   const citedUrls: string[] = []
   let usage: unknown
+  let responseId: string | undefined
 
   const decoder = new TextDecoder()
   let buf = ""
@@ -365,6 +376,7 @@ async function streamResponse(
       }
       const type = String(ev.type)
       counts[type] = (counts[type] ?? 0) + 1
+      if (type === "response.created") responseId = ev.response?.id
       if (type === "response.output_text.delta") text += ev.delta
       if (type === "response.output_item.done" && ev.item?.type)
         itemTypes.add(ev.item.type)
@@ -404,7 +416,8 @@ async function streamResponse(
 
   return {
     http_status: res.status,
-    request_id,
+    request_ids,
+    response_id: responseId,
     terminal_event: terminal ?? "stream ended without a terminal event",
     success: terminal === "response.completed",
     error,
@@ -443,7 +456,7 @@ async function check() {
   }
   out.models = {
     http_status: m.status,
-    request_id: m.headers.get("x-request-id"),
+    request_ids: requestIds(m.headers),
     listed,
     body: listed.length ? undefined : mBody.slice(0, 500),
   }

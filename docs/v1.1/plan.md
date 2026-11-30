@@ -103,7 +103,7 @@ Persist credentials, build work, and published courses alongside the database. B
 
 ## Provider Findings (T001)
 
-**Reviewed** — 2026-11-30, from OpenAI's published Sign in with ChatGPT docs ([full export](https://developers.openai.com/siwc/llms-full.txt)). No live account has been tested yet. T013 covers the live checks.
+**Reviewed** — 2026-11-30, from OpenAI's published Sign in with ChatGPT docs ([full export](https://developers.openai.com/siwc/llms-full.txt)), with a live check from the learner's computer using `scripts/chatgpt-probe.ts` (see [Live probe](#live-probe-2026-11-30)).
 
 ### Eligibility and deployment
 
@@ -155,8 +155,9 @@ These findings confirm the plan's [ChatGPT connection](#chatgpt-connection) desi
 - The plan-usage docs say only that web search "remains subject to model and account/workspace policy". They neither list it as unsupported nor promise it.
 - On the standard API, the tool is `{"type": "web_search"}`, with `tool_choice: "required"` when a search must run. It accepts `filters.allowed_domains` (up to 100), `external_web_access`, and `search_context_size`. Citations arrive as `url_citation` annotations, and `include: ["web_search_call.action.sources"]` returns every URL consulted. Search context is capped at 128k tokens.
 - OpenAI recommends background mode for long searches, but plan usage rejects `background`. Research therefore runs as several short streamed requests.
-- Whether `filters` and `include` pass the plan-usage route is not documented. An unsupported option fails with `subscription_sharing_unsupported_capability` and names it in `error.param`.
-- `scripts/chatgpt-probe.ts` tests search with a real account (D2).
+- **Confirmed on a live account** — Hosted `web_search` works on plan usage with `gpt-6.2-sol`, including `tool_choice: "required"`, `filters.allowed_domains`, and `include: ["web_search_call.action.sources"]`. Research can use hosted search, with the source-proposal fallback kept for accounts or models that refuse it (`subscription_sharing_unsupported_capability`).
+- A search request used 15,000–19,000 input tokens, compared with 36 tokens for a plain request. Research should keep the number of searches small.
+- Cited URLs can carry `?utm_source=openai`. Remove that parameter before recording a course source.
 
 ### Branding
 
@@ -175,6 +176,16 @@ These findings confirm the plan's [ChatGPT connection](#chatgpt-connection) desi
 | ID | Decision | Owner | Needed by | Fallback |
 | --- | --- | --- | --- | --- |
 | D1 | Test admission from the Fly region with a real Plus or Pro account. | Maintainer | T013 | Move `primary_region` to an admitted region. |
-| D2 | Run `node scripts/chatgpt-probe.ts check` with a real account to see whether hosted web search works, with and without `filters` and `include`. | Maintainer | T006 | Source-proposal fallback. |
 
-`scripts/chatgpt-probe.ts` checks sign-in, declined consent, refresh rotation (`check --refresh`), model listing, one streamed reply, web search, and revocation from the learner's computer. T013 still needs a forced usage limit, if possible, and admission from Fly (D1).
+T013 still needs a forced usage limit, if possible, and admission from Fly (D1).
+
+### Live probe (2026-11-30)
+
+The learner ran `scripts/chatgpt-probe.ts` on their computer with a real account.
+
+- **Sign-in** — Dynamic registration and the code exchange succeeded on `http://127.0.0.1:1455/auth/callback`, and the grant included `chatgpt.tokens.use.direct`.
+- **Models** — The catalog listed ten models, first `gpt-6.2-sol`, then `gpt-6.2-astra` and `gpt-6.1-terra`. The rest are older `gpt-6` and `gpt-5.6` models.
+- **Inference** — A plain streamed request completed in 1.9 seconds, ending with `response.completed`. The stream also sent a `response.metadata` event, which the docs do not describe, so the transport must ignore unknown event types.
+- **Web search** — Both search requests completed in 8–11 seconds with a `web_search_call` and one `url_citation` each.
+- **Request IDs** — No response carried an `x-request-id` header. Diagnostics should record whichever request-ID header is present, falling back to the `response.id` from `response.created`. T003 should confirm the header name.
+- **Not yet exercised** — Declined consent, refresh rotation (`check --refresh`), revocation (`revoke`), a usage limit, and admission from Fly.
