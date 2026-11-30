@@ -74,9 +74,9 @@ These findings confirm the plan's [ChatGPT connection](plan.md#chatgpt-connectio
 
 | ID | Decision | Owner | Needed by | Fallback |
 | --- | --- | --- | --- | --- |
-| D1 | Test admission from the server with a real Plus or Pro account. | Maintainer | T013 | Ship installs on the learner's computer only. |
+| D1 | Test admission from the server with a real Plus or Pro account. | Maintainer | T014 | Ship installs on the learner's computer only. |
 
-T013 still needs a forced usage limit, if possible, and admission from the server (D1).
+T014 still needs a forced usage limit, if possible, and admission from the server (D1).
 
 ## Live probe (2026-11-30)
 

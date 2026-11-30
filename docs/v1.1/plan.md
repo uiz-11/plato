@@ -100,4 +100,4 @@ Use an authenticated shell event stream and refresh from persisted state on reco
 
 ### Deployment and restore
 
-Plato runs on the learner's computer or on a server they run themselves. V1.1 retires the v1 Fly.io configuration (T014). Persist credentials, build work, and published courses alongside the database. Back up a consistent database and published catalog without credentials or unfinished work. Restore both before starting the runner. Missing credentials resolve to *Not connected*.
+Plato runs on the learner's computer or on a server they run themselves. V1.1 retires the v1 Fly.io configuration (T012). Persist credentials, build work, and published courses alongside the database. Back up a consistent database and published catalog without credentials or unfinished work. Restore both before starting the runner. Missing credentials resolve to *Not connected*.
