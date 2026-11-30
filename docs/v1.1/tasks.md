@@ -78,6 +78,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 **Purpose** — Verify the release on the intended deployment and document operational recovery.
 
 - [ ] T012 [P] Add the connect-and-transfer command for server installs and verify the server builds with the transferred session and refreshes it. Document setup and the post-upgrade export in `README.md`. Update backup and restore in `scripts/db-backup.ts` and `scripts/db-restore.ts`. Verify a fresh-volume restore preserves published courses and excludes credentials and unfinished work.
+- [ ] T014 [P] Retire the Fly.io deployment. Remove `fly.toml`. Rewrite the deployment, backup, and restore sections of `README.md` for a server the learner runs: one always-on container from the `Dockerfile`, the database on a persistent volume, the host's own snapshots or scheduled `npm run db:backup` copies, and restore by staging a file and restarting. Leave the v1 docs unchanged as the v1 record. Verify the documented steps with `scripts/docker-drill.sh`.
 - [ ] T013 Pass CI and verify the supported authorization scope. Run the builder evaluation and publish one real app build and one real CLI build. Record course quality, plan usage, and host behavior in `docs/v1.1/plan.md`.
 
 **Release evidence** — Check claim support, blind solving, judge consistency, and gate failures on fixtures. Confirm admission from the server, production display, and restore. Verify SC-001 and SC-006 with T005/T008, SC-002 with T007–T009, SC-003 with T010, SC-004 with T006/T008/T010, and SC-005 with T002/T011.
@@ -88,7 +89,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 | Task | Prerequisites |
 | --- | --- |
-| T001, T002 | None |
+| T001, T002, T014 | None |
 | T003 | T001 protocol findings, T002 |
 | T004 | T002 |
 | T005 | T003 |
@@ -97,8 +98,8 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 | T008 | T005, T006, T007 |
 | T009, T010 | T008 |
 | T011 | T009 |
-| T012 | T001 deployment findings, T009 |
-| T013 | T010–T012 |
+| T012 | T001 deployment findings, T009, T014 |
+| T013 | T010–T012, T014 |
 
 ### User Story Dependencies
 
@@ -110,7 +111,7 @@ Verify the independent test against a fixture before moving to the integrated re
 
 ### Parallel Opportunities
 
-T001 and T002 can start together. After the shared builder is available, T006 and T007 can run in parallel. T009 and T010 can run after T008.
+T001, T002, and T014 can start together. After the shared builder is available, T006 and T007 can run in parallel. T009 and T010 can run after T008.
 
 ## Parallel Example
 
