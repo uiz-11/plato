@@ -1,10 +1,10 @@
 # Plato — Product Specification (v1.1)
 
-*Date: 2026-11-26.* This document describes what v1.1 adds to and changes in [Plato v1](../v1/product-specification.md), from the learner's side. It covers flow and requirements, not how v1.1 is built. Where the two disagree, this document wins. Everything else works as in v1.
+*Date: 2026-11-26.* This document describes what v1.1 adds to and changes in [Plato v1](../v1/spec.md), from the learner's side. It covers flow and requirements, not how v1.1 is built. Where the two disagree, this document wins. Everything else works as in v1.
 
 - **Conventions.** *Italics* mark statuses. **Bold** marks lead-ins, terms and OpenAI's required labels (F10). Actions are described, not named. Other wording, labels and layout are for the wireframes.
 - **References.**
-  - Plato v1: [product specification](../v1/product-specification.md), [technical design](../v1/technical-design.md), [course pipeline](../v1/course-pipeline.md), [wireframes](../v1/wireframes/index.html).
+  - Plato v1: [specification](../v1/spec.md), [implementation plan](../v1/plan.md), [course authoring guide](../v1/course-pipeline.md), [wireframes](../v1/wireframes/index.html).
   - OpenAI, Sign in with ChatGPT: [UI/UX guidelines](https://developers.openai.com/siwc/ui-ux-guidelines), [website sign-in](https://developers.openai.com/siwc/website), [plan usage for open-source apps](https://developers.openai.com/siwc/token-sharing-open-source), [errors and recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery), [profiles and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions), [self-hosted VMs](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms).
 
 ---
@@ -21,9 +21,9 @@ v1.1 adds three things.
 
 ## 2. Principles
 
-v1's principles hold, with one replaced and three added.
+V1.1 updates the rule on AI and prepared course content and adds three principles.
 
-- **v1 principle 2 (replaced). AI works ahead of you, never in your way.** Nothing that learning needs waits on a model. AI runs in the background, or only when you ask for it. Without AI, learning works as in v1.
+- **AI works ahead of you, never in your way.** Nothing that learning needs waits on a model. AI runs in the background, or only when you ask for it. Without AI, learning works as in v1.
 - **9. Your plan, your control.** Plato shows when work uses your ChatGPT plan. It uses no other way of paying, and uses your plan only for work you started.
 - **10. Visible progress.** Long-running work shows where it is, what it is doing, and when it last made progress. Stalled work says so.
 - **11. Continue, don't restart.** Interrupted work picks up where it stopped. At most, the one build step that was running is repeated.
@@ -68,7 +68,7 @@ New and changed terms. Other terms are as in v1.
 ## 5. Journey
 
 1. **Connect** (once): connect your ChatGPT account (F10).
-2. **Request**: describe what you want to learn (v1 F1). When *Connected*, sending the request starts or queues its build.
+2. **Request**: describe what you want to learn in the [v1 request form](../v1/spec.md#request-and-publish-a-course). When *Connected*, sending the request starts or queues its build.
 3. **Build** (in the background): you can follow progress from any shell page, or leave (F11).
 4. **Ready**: the course is *Ready*, as in v1.
 5. **Learn, check, complete, retain**: as in v1.
@@ -110,7 +110,7 @@ Plato follows OpenAI's [UI/UX guidelines](https://developers.openai.com/siwc/ui-
 
 #### Starting a build
 
-- **When *Connected*:** sending a request (v1 F1) starts or queues its build.
+- **When *Connected*:** sending a request starts or queues its build.
 - **Otherwise:** the request is saved as *Not started*, as in v1, and you're told what to fix (F12 rule 1).
 
 You can build any *Not started* request later, with the same rules.
@@ -173,17 +173,17 @@ Every AI feature follows these rules.
 
 ## 9. Changes to v1
 
-v1 [§7 Content quality](../v1/product-specification.md#7-content-quality) and [§8 Content policies](../v1/product-specification.md#8-content-policies) are unchanged.
+The v1 [publication quality checks](../v1/spec.md#publication-quality-and-topic-policies) and [editorial policies](../v1/plan.md#editorial-policies) still apply.
 
 | v1 | Change in v1.1 |
 |---|---|
-| [§1](../v1/product-specification.md#1-overview) "Plato calls no AI model while you use it. Every course is created offline", and [principle 2](../v1/product-specification.md#2-principles) | Replaced by the new principle 2 (§2). Courses can also be built in the app (F11). |
-| [§4](../v1/product-specification.md#4-terms) Course request | *Requested* is renamed *Not started*, the *Building* status is added, and a *Not built* request can be built again after a failed gate (§4, F11). |
-| [§5](../v1/product-specification.md#5-journey) Journey, "Creation (offline)" | Connect, then build in the background (§5). |
-| [F1](../v1/product-specification.md#f1-course-request) Course request | When *Connected*, a request starts a build. Saved requests can be built later, and failed builds started over (F11). |
-| [F2](../v1/product-specification.md#f2-course-creation) Course creation | Done by the course builder (§10), in the app or offline, with the same stages and quality requirements (v1 §7). |
-| [F8](../v1/product-specification.md#f8-today-and-reviews) Today | Shows *Building* requests with their status (F11). |
-| [F9](../v1/product-specification.md#f9-course-page-and-library) Course page and library | The Library shows *Building* requests with their status. |
+| [Prepared course content](../v1/spec.md#request-and-publish-a-course) | Course building can run in the app. Learning still uses prepared content (§2, F11). |
+| [Course request statuses](../v1/spec.md#key-entities) | *Requested* is renamed *Not started*, the *Building* status is added, and a *Not built* request can be built again after a failed gate (§4, F11). |
+| [Request and start a course](../v1/spec.md#user-story-1---request-and-start-a-course-priority-p1) | Connect, then build in the background (§5). |
+| [Course request form](../v1/spec.md#request-and-publish-a-course) | When *Connected*, a request starts a build. Saved requests can be built later, and failed builds started over (F11). |
+| [Offline course creation](../v1/plan.md#operator-workflow) | The course builder runs in the app or offline, with the same stages and quality requirements (§10). |
+| [Today](../v1/spec.md#today-and-spaced-review) | Shows *Building* requests with their status (F11). |
+| [Library](../v1/spec.md#inspect-courses-and-sources) | Shows *Building* requests with their status. |
 | [v1 course pipeline §2](../v1/course-pipeline.md#2-stages) | The course builder replaces the course-creation skill. Every gate gets three attempts, not only Write and Check, and in the app Publish has a new gate (§10). |
 
 ---
@@ -192,7 +192,7 @@ v1 [§7 Content quality](../v1/product-specification.md#7-content-quality) and [
 
 |  | In the app | For the operator |
 |---|---|---|
-| Who starts it | The learner (F11) | The operator, with one command per request. The export, publish and not-built commands stay ([v1 technical design §11.5](../v1/technical-design.md#115-what-the-operator-runs)). |
+| Who starts it | The learner (F11) | The operator, with one command per request. The [v1 export, publish, and not-built commands](../v1/plan.md#operator-workflow) stay available. |
 | Whose AI usage | The app's connected ChatGPT plan | The operator's own ChatGPT connection, separate from the app's |
 | Progress | The build page (F11) | The same stages and activity log, in the terminal |
 | Publishing | At once, when the Publish gate passes | As in v1: a PR, merged when CI is green, then deployed. Until it is deployed, the request stays *Not started*. |
