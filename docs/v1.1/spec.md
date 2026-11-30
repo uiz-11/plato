@@ -1,6 +1,6 @@
 # Feature Specification: Plato v1.1
 
-**Feature Branch:** `codex/plato-v1-1-docs`
+**Feature Branch:** `codex/plato-v1-1-implementation-plan`
 
 **Created:** 2026-11-29
 
@@ -8,7 +8,7 @@
 
 **Baseline:** [Plato v1 specification](../v1/spec.md)
 
-Plato v1.1 lets the learner connect an eligible ChatGPT plan and use it to build a course from a request. The learner can keep using Plato while a build runs, follow its progress from the shell, and open the validated course as soon as it publishes. The app and the command-line operator use the same course builder. Published lessons, reviews, and checkpoints continue to work independently of the ChatGPT connection.
+**Input** — Plato v1.1 lets the learner connect an eligible ChatGPT plan and use it to build a course from a request. The learner can keep using Plato while a build runs, follow its progress from the shell, and open the validated course as soon as it publishes. The app and the command-line operator use the same course builder. Published lessons, reviews, and checkpoints continue to work independently of the ChatGPT connection.
 
 ## User Scenarios & Testing
 
@@ -66,7 +66,7 @@ As an operator, I want to run the same builder from the command line so I can us
 
 **Acceptance Scenarios**
 
-1. **Given** the operator exported a request, **when** the learner tries to build it in the app, **then** the app leaves it with the operator until publication or a *Not built* outcome.
+1. **Given** the operator exported a request, **when** the learner tries to build it in the app, **then** the app leaves it with the operator until publication, a *Not built* outcome, or explicit release.
 2. **Given** an app build is queued, running, or paused, **when** the operator exports requests, **then** that request is excluded.
 3. **Given** an operator build passes its gates, **when** the operator deploys the course through the v1 release process, **then** the request becomes *Published* and the learner can open the course. The operator can verify the same stages and activity in the terminal as the app shows for an in-app build.
 
@@ -76,6 +76,7 @@ As an operator, I want to run the same builder from the command line so I can us
 - A queued build pauses at the front of the queue if the connection is unavailable. A paused build blocks the builds behind it.
 - A stall can occur without a pause. A stage retry shows *Fixing*, and the build’s displayed progress stays at least where it was before the retry.
 - If the usage limit still applies when the learner continues, the build pauses again immediately.
+- A request submitted while the active registration has an observed usage limit is queued and shows the usage-limit message. It pauses for the limit when it reaches the front.
 - Cancelling a start-over restores the previous *Not built* reason. A decline during Key questions does not offer start-over.
 
 ## Requirements
@@ -84,8 +85,8 @@ As an operator, I want to run the same builder from the command line so I can us
 
 #### ChatGPT connection and plan usage
 
-- **FR-001** — The Plato passcode MUST continue to protect the app. The ChatGPT connection MUST be available from every shell page and used only for AI work. Plato MUST support one active account and workspace at a time.
-- **FR-002** — Connecting MUST take the learner to ChatGPT to choose the account and workspace and grant permissions. Before connecting, Plato MUST explain that it receives basic account details such as email and profile and can request permission to use the plan. The connection provides no access to ChatGPT conversations. [OpenAI plan usage](https://developers.openai.com/siwc/token-sharing-open-source)
+- **FR-001** — The Plato passcode MUST continue to protect the app. The ChatGPT connection MUST be available from every shell page and used only for AI work. Plato MUST support one active account and workspace at a time. The learner can select a saved registration or add another.
+- **FR-002** — Connecting a new account or workspace MUST take the learner to ChatGPT to choose the account and workspace and grant permissions. Before connecting, Plato MUST explain that it receives basic account details such as email and profile and can request permission to use the plan. The connection provides no access to ChatGPT conversations. [OpenAI plan usage](https://developers.openai.com/siwc/token-sharing-open-source)
 - **FR-003** — Plato MUST present the connection state and its recovery action.
 
   | State | Behavior |
@@ -96,28 +97,28 @@ As an operator, I want to run the same builder from the command line so I can us
   | *Needs reconnecting* | Explain that ChatGPT no longer accepts the account session and offer to reconnect the same account. A temporary network failure preserves the existing connection state. |
   | *Not eligible* | Explain that ChatGPT refused usage for the account, workspace, or policy when Plato tried the plan. Offer to check again or switch accounts. |
 
-- **FR-004** — A learner can switch from *Connected* or *Not eligible* and can disconnect whenever an account is linked. The current account MUST remain active until the new account connects. Successful switching or disconnecting MUST pause a running build. Before disconnecting, Plato MUST explain the pause, continued access to published courses, and how to remove the app’s grant from ChatGPT settings. [OpenAI accounts and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
-- **FR-005** — Plato MUST show the approved **Continue with ChatGPT** branding and logo. The first time the learner enables plan usage, Plato MUST show a dismissible notice explaining that eligible work uses their plan and that they can manage usage in ChatGPT settings. While *Connected*, each AI entry point MUST show **Using ChatGPT plan** with **Manage usage** linking to [ChatGPT usage settings](https://chatgpt.com/settings/usage). In every other connection state, entry points MUST stay visible and offer the appropriate remedy. [OpenAI UI/UX guidelines](https://developers.openai.com/siwc/ui-ux-guidelines)
-- **FR-006** — Every in-app build MUST start with a learner action. The AI entry points are submitting a request, building a saved request, continuing a paused build, and starting over. An existing build can recover automatically under FR-011 and FR-013. Plato selects an available model automatically and uses the connected plan as its sole billing path. Plato MUST send only the data needed to build the course. This excludes learner progress, notes, and answers.
+- **FR-004** — A learner can switch from *Connected* or *Not eligible* and can disconnect whenever an account is linked. The current account MUST remain active until the new registration is validated and grants plan usage. Successful switching or disconnecting MUST pause a running build. Before disconnecting, Plato MUST explain the pause, continued access to published courses, and how to remove the app’s grant from ChatGPT settings. On disconnect, Plato MUST stop using the session, attempt revocation where supported, and clear local tokens. If revocation is unavailable or unconfirmed, direct the learner to ChatGPT settings. [OpenAI accounts and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
+- **FR-005** — Plato MUST offer plan usage on the first shell visit and in Settings, using the approved **Continue with ChatGPT** branding and logo. The first time the learner enables plan usage, Plato MUST show a dismissible notice explaining that eligible work uses their plan and that they can manage usage in ChatGPT settings. While *Connected*, each AI entry point MUST show **Using ChatGPT plan** with **Manage usage** linking to [ChatGPT usage settings](https://chatgpt.com/settings/usage). In every other connection state, entry points MUST stay visible and offer the appropriate remedy. When Plato runs on a server, ChatGPT cannot return to it, so every action that opens ChatGPT MUST instead explain how to connect from the learner's computer and transfer the session. [OpenAI UI/UX guidelines](https://developers.openai.com/siwc/ui-ux-guidelines)
+- **FR-006** — Every in-app build MUST start with a learner action. The AI entry points are submitting a request, building a saved request, continuing a paused build, and starting over. An existing build can recover automatically under FR-011 and FR-013. Plato MUST verify granted plan-usage permission before inference. Plato selects an available model automatically and uses the connected plan as its sole billing path. Plato MUST send only the data needed to build the course. This excludes learner progress, notes, and answers.
 
 #### Requests, queue, and recovery
 
 - **FR-007** — Sending a v1-style free-text request while *Connected* MUST start or queue a build. Otherwise Plato MUST save the request as *Not started*, explain how to enable building, and allow the learner to build the saved request later.
-- **FR-008** — Plato MUST run one in-app build at a time, in the order the builds were submitted. A paused build keeps its place and blocks later builds. If a queued build reaches the front when the connection is outside *Connected*, Plato MUST pause it and show the reason.
+- **FR-008** — Plato MUST run one in-app build at a time, in the order the builds were submitted. A request can have at most one active build. A paused build keeps its place and blocks later builds. If a queued build reaches the front when the connection is outside *Connected*, Plato MUST pause it and show the reason.
 - **FR-009** — Existing requests that were *Requested* in v1 MUST appear as *Not started*. Previously *Published* and *Not built* requests retain their outcomes. Today and Library MUST show the build status for requests with a *Queued*, *Building*, or *Paused* build. The request status in each case is *Building*. A *Done* build changes the request to *Published* and lets the learner open the course. A *Not built* build changes the request to *Not built* and shows a one-line reason.
-- **FR-010** — A learner MUST be able to cancel a queued, running, or paused build. Before cancelling, Plato MUST warn that usage already spent still counts. Cancellation discards the build, prevents it from later publishing, and restores the request to *Not started* or, for a start-over, its previous *Not built* status and reason. Plato MUST offer start-over only after a gate uses all its attempts. Before a new build starts at Key questions, Plato MUST tell the learner it will use their plan again.
+- **FR-010** — A learner MUST be able to cancel a queued, running, or paused build until publication commits. Before cancelling, Plato MUST warn that usage already spent still counts. Cancellation discards the build, prevents it from later publishing, and restores the request to *Not started* or, for a start-over, its previous *Not built* status and reason. Plato MUST offer start-over only after a gate uses all its attempts. Before a start-over begins at Key questions, Plato MUST tell the learner it will use their plan again.
 - **FR-011** — Plato MUST give each paused build a reason and a recovery action.
 
   | Reason | Recovery |
   | --- | --- |
-  | Plan or app usage limit | Offer **Manage usage** and wait for the learner to continue or cancel. If the limit persists when they continue, pause again immediately. Reconnecting alone leaves this pause in place. |
+  | Plan or app usage limit | Offer **Manage usage** and wait for the learner to continue or cancel. If the limit persists when they continue, pause again immediately. Reconnecting or cancelling the paused build leaves the usage limit in place. Require Continue before sending another model request on the affected registration. |
   | Disconnected, permission off, or access lost | Connect, grant plan usage, or reconnect. Resume automatically when the original account is usable again. |
   | Account or workspace ineligible | Check again or switch accounts. Resume automatically if the original account becomes eligible. |
   | Different account active | Identify the account that started the build. Wait for the learner to continue explicitly before using the new plan. |
   | Extended outage or interrupted step requiring approval to repeat | Explain the interruption and wait for the learner to continue. |
 
-- **FR-012** — When plan usage reaches a limit, all AI entry points MUST use the same message. Explain that the limit may apply to the plan or to Plato, make **Manage usage** the primary action, and omit reset-time estimates. Continue and cancel remain available for existing paused work. For any AI failure, Plato MUST keep the learner’s input and explain the available recovery action. [OpenAI errors and recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)
-- **FR-013** — If a brief outage or restart interrupts a *Building* build, Plato MUST resume automatically when it can continue safely. Plato MUST retain completed work, repeat at most the interrupted step, and log every retry. If replay requires approval, Plato MUST pause until the learner continues. An existing *Paused* build follows its recovery rule in FR-011.
+- **FR-012** — When plan usage reaches a limit, all AI entry points MUST use the same message. Keep the ChatGPT identity visible if the message is compact. Explain that the limit may apply to the plan or to Plato, make **Manage usage** the primary action, and omit reset-time estimates. Continue and cancel remain available for existing paused work. For any AI failure, Plato MUST keep the learner’s input and explain the available recovery action. [OpenAI errors and recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)
+- **FR-013** — If a brief outage or restart interrupts a *Building* build, Plato MUST resume automatically when it can continue safely. Plato MUST retain completed work, repeat at most the interrupted step, and log every retry. If replay requires approval, Plato MUST pause until the learner continues. An existing *Paused* build follows its recovery rule in FR-011. Changing the active registration alone does not clear a requirement for Continue.
 
 #### Progress and learning
 
@@ -138,11 +139,11 @@ As an operator, I want to run the same builder from the command line so I can us
   | Check | Claims evidence, blind-solve results, editorial review, and desktop and phone display checks pass under the [v1 publication rules](../v1/spec.md#publication-quality-and-topic-policies). |
   | Publish | The app checks that the exact course it publishes passes all earlier checks. Operator publication retains the release CI gate. |
 
-- **FR-018** — Each gate MUST have at most three attempts, including the first. Stages can be *Waiting*, *Running*, *Fixing*, *Passed*, or *Failed*. The build MUST end as *Not built* when a gate fails its third attempt or Key questions declines the request. Plato MUST show the one-line reason.
+- **FR-018** — Each gate MUST have at most three attempts, including the first. Stages can be *Waiting*, *Running*, *Fixing*, *Paused*, *Passed*, or *Failed*. The build MUST end as *Not built* when a gate fails its third attempt or Key questions declines the request. Plato MUST show the one-line reason.
 - **FR-019** — The builder MUST persist progress and append to its activity log after each model request or tool use. The operator can see the same stage and log information in the terminal.
 - **FR-020** — In-app builds MUST publish automatically when the Publish gate passes. Once the validated course is openable, Plato MUST show the course as *Ready*, the build as *Done*, and the request as *Published*. Publication requires no operator action or deploy.
 - **FR-021** — The operator MUST be able to invoke the shared builder for a request with one command and use a ChatGPT connection separate from the app’s. The export, publish, and not-built commands MUST remain available. Operator publication uses the v1 PR, CI, and deployment workflow. The request stays *Not started* while an operator-authored course is awaiting deployment. [v1 operator workflow](../v1/plan.md#operator-workflow)
-- **FR-022** — A request MUST be built in only one place at a time. Export excludes requests that have a queued, running, or paused app build. An exported request is unavailable to the app builder until the operator publishes it or marks it *Not built*.
+- **FR-022** — A request MUST be built in only one place at a time. Export excludes requests that have a queued, running, or paused app build. Export reserves the requests it returns. Today and Library MUST show when a request is reserved by the operator. An exported request is unavailable to the app builder until the operator publishes it, marks it *Not built*, or explicitly releases it.
 
 ### Key Entities
 
@@ -168,6 +169,6 @@ As an operator, I want to run the same builder from the command line so I can us
 
 - V1.1 serves one learner on an open-source Plato installation they run themselves. Course building is the only AI feature. Tutor chat, answer polishing, Plato-funded usage, and notifications outside the app are outside this release.
 - Course content follows the v1 editorial policies and quality rules. The operator retains the existing release path. The app publication path is the v1.1 change.
-- **Self-hosted authorization** — Confirm the connection and disconnection experience on a supported server deployment. OpenAI’s documented VM flow authorizes locally and transfers the session. Host-specific revocation is unavailable for transferred sessions in that flow. [OpenAI self-hosted VM guidance](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms)
-- **Background builds and recovery** — Verify that a build can continue after the browser closes and retain completed steps across a restart. The brief-outage threshold, stall threshold, and rules for safely repeating an interrupted step still need to be defined. [OpenAI plan-usage limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
+- **Self-hosted authorization** — Plato on the learner's computer connects in the app. Plato on a server uses OpenAI’s VM flow, which authorizes on the learner's computer and transfers the session. Confirm with OpenAI that the server deployment is eligible before release. Tell the learner that host-specific usage attribution and revocation are unavailable for transferred sessions. [OpenAI self-hosted VM guidance](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms)
+- **Background builds and recovery** — Verify that a build can continue after the browser closes and retain completed steps across a restart. The brief-outage and stall thresholds still need to be defined. [OpenAI plan-usage limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
 - **Publication** — Verify that in-app publication exposes only the validated course, remains consistent after an interruption, and survives a deploy. Exercise concurrent operator export and app start to confirm that each request has one owner.

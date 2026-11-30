@@ -103,6 +103,18 @@ ios/ or android/
 **Structure Decision**: [Document the selected structure and reference the real
 directories captured above]
 
+## Implementation Details
+
+<!--
+  OPTIONAL: Add subsections for the feature-specific topics that need more
+  detail than Technical Context. Include decisions an implementer needs to
+  apply consistently. Explain the rationale when it affects the implementation.
+
+  Link to the spec or supporting design artifacts for details defined there.
+  Leave task sequencing and release checklists in tasks.md. Remove this
+  section when there are no implementation details to add.
+-->
+
 ## Complexity Tracking
 
 > **Fill ONLY if Constitution Check has violations that must be justified**

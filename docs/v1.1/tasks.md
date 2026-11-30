@@ -1,0 +1,135 @@
+# Tasks: Plato v1.1
+
+**Input** — [v1.1 design documents](plan.md#documentation-this-feature)
+
+**Prerequisites** — [Specification](spec.md) and [implementation plan](plan.md)
+
+**Tests** — Each story has an independent check. Verify changed screens with keyboard and accessibility checks on desktop and phone.
+
+**Organization** — Setup and foundations precede the learner and operator stories. Deployment and release checks close the work.
+
+## Format
+
+Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. Story labels map to the specification.
+
+## Path Conventions
+
+Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`, operator commands in `scripts/`, and browser checks in `e2e/`.
+
+## Phase 1 — Setup
+
+**Purpose** — Establish the provider and deployment assumptions for implementation.
+
+- [ ] T001 [P] Confirm with OpenAI that the Fly deployment is eligible. Verify authorization flows, web search availability, and Responses behavior. Record findings and open release decisions in `docs/v1.1/plan.md`.
+
+## Phase 2 — Foundational
+
+**Purpose** — Establish the shared connection, data, and builder components.
+
+- [ ] T002 [P] Add connection, ownership, and checkpoint state in `lib/db/schema.ts`. Support the second catalog root in `lib/content/`. Verify v1 migration, legacy outcomes, and course ID isolation (FR-008–FR-009, FR-020–FR-022).
+- [ ] T003 Implement registration, credential lifecycle, and the Responses contract in `lib/chatgpt/`, with transport in `lib/chatgpt/responses.ts`. Use a fake provider for protocol and failure tests, with test hooks unavailable in production (FR-001–FR-006, FR-011–FR-012).
+- [ ] T004 [P] Implement the shared step store, state machine, and bounded tools in `lib/builder/`, with transitions in `lib/builder/machine.ts`. Verify durable replay and confinement of file and network access (FR-013, FR-017–FR-019).
+
+## Phase 3 — User Story 1 · Connect my ChatGPT plan (Priority: P1)
+
+**Goal** — Connect and manage the account that supplies plan usage.
+
+**Independent Test** — Verify cancelled or declined consent, the first plan-enabled sign-in, a cancelled switch, and access to a published course after disconnect.
+
+### Implementation for User Story 1
+
+- [ ] T005 [US1] Add learner-gated authorization, account selection, and plan-usage controls in the shell and `app/actions/settings.ts`. Verify approved branding, the first-visit offer, the first-use notice, server-install guidance, and connection recovery and disconnect messages (FR-001–FR-005).
+
+## Phase 4 — User Story 2 · Request a course and follow it to publication (Priority: P1)
+
+**Goal** — Build and publish a requested course in the app.
+
+**Independent Test** — Submit two requests. The first finishes with the browser closed, its course opens as *Ready* without a deploy, and the second follows it in queue order.
+
+### Implementation for User Story 2
+
+- [ ] T006 [P] [US2] Implement stage gates, scoped fixes, and audit evidence in `lib/builder/`. Add the fixture evaluation in `scripts/builder-eval.ts`. Evaluate passed and failed fixture builds and verify changes trigger the relevant checks (FR-017–FR-019).
+- [ ] T007 [P] [US2] Implement the runner, recoverable publication, and authenticated event stream in `lib/builds/` and `app/api/builds/events/route.ts`. Verify recovery across publication and one-time notices across tabs (FR-008–FR-009, FR-014, FR-016, FR-020).
+- [ ] T008 [US2] Add request and build actions, progress, and notices in the shell and `app/actions/requests.ts`. Verify disconnected request preservation, operator ownership messaging, accessible live progress, and notices on return to the shell (FR-005–FR-009, FR-014–FR-016, FR-020, FR-022).
+- [ ] T009 [P] [US2] Integrate display verification and protected previews in `scripts/lib/display-check.ts` and `app/dev/preview/[courseId]/page.tsx`. Add Chromium to the `Dockerfile` and size the VM in `fly.toml`. Run the full *Ready* journey with production packaging. Check display isolation, host responsiveness, and event delivery through the deployed proxy (FR-017, FR-020).
+
+## Phase 5 — User Story 3 · Continue an interrupted build (Priority: P1)
+
+**Goal** — Recover saved work and control when the build uses more of the learner’s plan.
+
+**Independent Test** — Interrupt a build after a committed step. Verify recovery after a usage limit, reconnect, account switch, and restart.
+
+### Implementation for User Story 3
+
+- [ ] T010 [US3] Complete pause, resume, cancel, and start-over in `lib/builds/` and `app/actions/requests.ts`. Verify queue blocking, usage-limit behavior across entry points and after cancellation, manual versus automatic recovery, and cancellation before publication (FR-004, FR-008, FR-010–FR-013).
+
+## Phase 6 — User Story 4 · Build a course as the operator (Priority: P2)
+
+**Goal** — Build a reserved request with the operator’s connection and publish through the v1 workflow.
+
+**Independent Test** — Export and build a fixture request with a separate connection. Verify exclusive ownership and publish through the v1 workflow.
+
+### Implementation for User Story 4
+
+- [ ] T011 [US4] Implement reservation, release, and the resumable operator workflow in the pipeline API and `scripts/build-course.ts`. Verify concurrent ownership, repeat export, release to the app, CLI activity, and the existing publication checks (FR-017, FR-019, FR-021–FR-022).
+
+## Phase 7 — Polish & Cross-Cutting Concerns
+
+**Purpose** — Verify the release on the intended deployment and document operational recovery.
+
+- [ ] T012 [P] Add the connect-and-transfer command for server installs and verify the server builds with the transferred session and refreshes it. Document setup and the post-upgrade export in `README.md`. Update backup and restore in `scripts/db-backup.ts` and `scripts/db-restore.ts`. Verify a fresh-volume restore preserves published courses and excludes credentials and unfinished work.
+- [ ] T013 Pass CI and verify the supported authorization scope. Run the builder evaluation and publish one real app build and one real CLI build. Record course quality, plan usage, and host behavior in `docs/v1.1/plan.md`.
+
+**Release evidence** — Check claim support, blind solving, judge consistency, and gate failures on fixtures. Confirm deployment eligibility, production display, and restore. Verify SC-001 and SC-006 with T005/T008, SC-002 with T007–T009, SC-003 with T010, SC-004 with T006/T008/T010, and SC-005 with T002/T011.
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+| Task | Prerequisites |
+| --- | --- |
+| T001, T002 | None |
+| T003 | T001 protocol findings, T002 |
+| T004 | T002 |
+| T005 | T003 |
+| T006 | T004 |
+| T007 | T003, T004 |
+| T008 | T005, T006, T007 |
+| T009, T010 | T008 |
+| T011 | T009 |
+| T012 | T001 deployment findings, T009 |
+| T013 | T010–T012 |
+
+### User Story Dependencies
+
+US2 integrates the connection from US1. US3 uses the build path from US2. US4 uses the shared builder and display checks from US2.
+
+### Within Each User Story
+
+Verify the independent test against a fixture before moving to the integrated release run.
+
+### Parallel Opportunities
+
+T001 and T002 can start together. After the shared builder is available, T006 and T007 can run in parallel. T009 and T010 can run after T008.
+
+## Parallel Example
+
+After T004 and the transport work in T003, one track can implement stage gates in T006 while another implements the runner and publication in T007. T008 integrates both.
+
+## Implementation Strategy
+
+### MVP First
+
+Validate US1 independently to confirm account selection, consent, and disconnect before exercising a live build.
+
+### Incremental Delivery
+
+Validate request-to-publication in US2, then recovery in US3 and the operator workflow in US4. Release after the deployment and real-build checks in T013.
+
+### Parallel Delivery
+
+After T009, operator publication and deployment recovery can be verified separately. T013 joins both tracks with the learner recovery checks.
+
+## Notes
+
+Use the fake provider for repeatable story tests. Real account behavior and deployment eligibility are release evidence.
