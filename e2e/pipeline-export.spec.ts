@@ -75,6 +75,13 @@ test("the endpoint needs the bearer passcode, not the cookie", async ({
     })
     expect(ok.status()).toBe(200)
     expect(await ok.json()).toEqual([])
+    // Reserving is a POST, behind the same gate.
+    expect((await api.post("/api/pipeline/requests")).status()).toBe(401)
+    const reserved = await api.post("/api/pipeline/requests", {
+      headers: { Authorization: `Bearer ${E2E_PASSCODE}` },
+    })
+    expect(reserved.status()).toBe(200)
+    expect(await reserved.json()).toEqual([])
   } finally {
     await api.dispose()
   }

@@ -1,13 +1,17 @@
 import "server-only"
 
 import { requireLearner } from "@/lib/auth/learner"
-import { readNotBuilt, readPublished } from "@/lib/content/load"
+import { catalogPublished, readNotBuilt } from "@/lib/content/load"
 import { getDb } from "@/lib/db/client"
 import { completedLabel } from "@/lib/engine/labels"
 import { completedCount, courseStatus } from "@/lib/engine/status"
-import { todayRows, type RowProgress } from "@/lib/engine/today"
+import {
+  todayRows,
+  type RequestRow,
+  type RowProgress,
+} from "@/lib/engine/today"
 
-import { loadCourseStates, readRequests } from "./load"
+import { loadCourseStates, readRequestBuilds, readRequests } from "./load"
 
 export interface LibraryCourseCard {
   courseId: string
@@ -26,22 +30,24 @@ export interface LibraryView {
   ready: LibraryCourseCard[]
   /** "n of n completed ✓", most recently used first. */
   complete: LibraryCourseCard[]
-  /** *Requested* and *Not built* requests, newest first. */
-  requested: Array<{ id: string; text: string; reason?: string }>
+  /** *Not started*, *Building* and *Not built* requests, newest first. */
+  requested: RequestRow[]
 }
 
 export async function getLibraryView(): Promise<LibraryView> {
   await requireLearner()
   const db = getDb()
-  const { courses, requests } = db.transaction((tx) => ({
+  const { courses, requests, builds } = db.transaction((tx) => ({
     courses: loadCourseStates(tx, { publishedOnly: true }),
     requests: readRequests(tx),
+    builds: readRequestBuilds(tx),
   }))
   const rows = todayRows({
     courses,
     requests,
-    published: readPublished(),
+    published: catalogPublished(),
     notBuilt: readNotBuilt(),
+    builds,
   })
   const cover = new Map(courses.map((c) => [c.course.id, c.course.coverLabel]))
   const card = (r: {

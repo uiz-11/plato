@@ -301,20 +301,48 @@ describe("rows below the card", () => {
     ])
   })
 
-  it("requests that are Requested or Not built, newest first", () => {
+  it("requests that are Not started, Building or Not built, newest first", () => {
     const rows = todayRows({
       courses: [],
       requests: [
         { id: "r1", text: "Old", createdAt: 1 },
         { id: "r2", text: "Built", createdAt: 2 },
         { id: "r3", text: "Refused", createdAt: 3 },
+        { id: "r4", text: "Queued", createdAt: 4 },
+        { id: "r5", text: "Exported", createdAt: 5, operatorReservedAt: 9 },
       ],
       published: [{ requestId: "r2" }],
-      notBuilt: [{ requestId: "r3", reason: "Too broad" }],
+      notBuilt: [
+        {
+          requestId: "r3",
+          reason: "Too broad",
+          decidedAt: "2026-01-01T00:00:00Z",
+        },
+      ],
+      builds: [
+        {
+          requestId: "r4",
+          state: "queued",
+          notBuiltReason: null,
+          finishedAt: null,
+        },
+      ],
     })
     expect(rows.requested).toEqual([
-      { id: "r3", text: "Refused", reason: "Too broad" },
-      { id: "r1", text: "Old" },
+      {
+        id: "r5",
+        text: "Exported",
+        status: "not_started",
+        reservedByOperator: true,
+      },
+      { id: "r4", text: "Queued", status: "building", build: "queued" },
+      { id: "r3", text: "Refused", status: "not_built", reason: "Too broad" },
+      {
+        id: "r1",
+        text: "Old",
+        status: "not_started",
+        reservedByOperator: false,
+      },
     ])
   })
 

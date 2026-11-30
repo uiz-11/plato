@@ -1,6 +1,7 @@
 // Today (§7.8, spec F8, WF-A1, WF-A2): the session line, the card and the
 // rows below it. Everything here is derived on read.
 
+import type { ActiveBuildState } from "@/lib/builder/types"
 import type { NotBuiltEntry, PublishedEntry } from "@/lib/content/schema"
 
 import { addDays, daysBetween, isBackAfterBreak } from "./day"
@@ -11,6 +12,8 @@ import {
   firstOpenCheckpoint,
   nextTarget,
   requestStatus,
+  type RequestBuild,
+  type RequestRef,
   type Target,
 } from "./status"
 import { assembleSession, reviewCount, type CourseCandidate } from "./session"
@@ -67,10 +70,20 @@ export interface TodayInput {
   schedules: readonly ScheduleRow[]
   /** Published courses only. */
   courses: readonly TodayCourse[]
-  requests: ReadonlyArray<{ id: string; text: string; createdAt: number }>
+  requests: ReadonlyArray<RequestRef & { text: string; createdAt: number }>
+  /** Both catalog roots' manifest entries (`catalogPublished`). */
   published: readonly Pick<PublishedEntry, "requestId">[]
-  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "reason">[]
+  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "reason" | "decidedAt">[]
+  /** App builds, for the requests' build statuses (spec FR-009). */
+  builds?: readonly RequestBuild[]
 }
+
+/** A request not yet published, as Today and the Library list it. */
+export type RequestRow = { id: string; text: string } & (
+  | { status: "not_started"; reservedByOperator: boolean }
+  | { status: "building"; build: ActiveBuildState }
+  | { status: "not_built"; reason: string }
+)
 
 /** Lessons completed out of the total, for a course's progress bar. */
 export interface RowProgress {
@@ -89,8 +102,8 @@ export interface TodayView {
   }>
   /** *Ready* rows, newest published first. */
   ready: Array<{ courseId: string; title: string; meta: string }>
-  /** *Requested* and *Not built* requests, newest first. */
-  requested: Array<{ id: string; text: string; reason?: string }>
+  /** *Not started*, *Building* and *Not built* requests, newest first. */
+  requested: RequestRow[]
 }
 
 /** "{n} lessons · {length}" (WF-A1, WF-H1). */
@@ -245,7 +258,10 @@ const newestFirst = (cs: readonly TodayCourse[]) =>
 
 /** The rows below the card (§7.8). */
 export function todayRows(
-  input: Pick<TodayInput, "courses" | "requests" | "published" | "notBuilt">
+  input: Pick<
+    TodayInput,
+    "courses" | "requests" | "published" | "notBuilt" | "builds"
+  >
 ): Omit<TodayView, "card"> {
   const inProgress = input.courses
     .filter((c) => courseStatus(c) === "in_progress")
@@ -272,12 +288,10 @@ export function todayRows(
   }))
   const requested = [...input.requests]
     .sort((a, b) => b.createdAt - a.createdAt)
-    .flatMap((r) => {
-      const s = requestStatus(r.id, input.published, input.notBuilt)
+    .flatMap((r): RequestRow[] => {
+      const s = requestStatus(r, input.published, input.notBuilt, input.builds)
       if (s.status === "published") return []
-      return [
-        { id: r.id, text: r.text, ...(s.reason ? { reason: s.reason } : {}) },
-      ]
+      return [{ id: r.id, text: r.text, ...s }]
     })
   return { inProgress, ready, requested }
 }

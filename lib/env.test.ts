@@ -1,4 +1,10 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -32,6 +38,15 @@ describe("startupProblems", () => {
     expect(startupProblems(production())).toEqual([])
     expect(
       startupProblems({ ...production(), PLATO_TIME_ZONE: "Europe/Berlin" })
+    ).toEqual([])
+  })
+
+  it("refuses a relative PLATO_BUILT_DIR in production", () => {
+    expect(
+      startupProblems({ ...production(), PLATO_BUILT_DIR: "built" })
+    ).toEqual(['PLATO_BUILT_DIR must be an absolute path, got "built"'])
+    expect(
+      startupProblems({ ...production(), PLATO_BUILT_DIR: join(dir, "built") })
     ).toEqual([])
   })
 
@@ -71,6 +86,39 @@ describe("startupWarnings", () => {
     const [warning] = startupWarnings(production())
     expect(warning).toMatch(/not on its own mounted volume/)
     expect(warning).toContain(join(dir, "data"))
+  })
+
+  it("warns when the built courses are not on a mounted volume", () => {
+    // /dev/shm stands in for the database's mounted volume. Nothing is
+    // written: the check only reads devices.
+    if (statSync("/dev/shm").dev === statSync("/").dev) return
+    if (statSync(dir).dev !== statSync("/").dev) return // tmp is a mount here
+    const env = { ...production(), PLATO_DB_PATH: "/dev/shm/plato.db" }
+    expect(startupWarnings(env)).toEqual([])
+    // Its own volume is fine; the container's filesystem is not.
+    expect(
+      startupWarnings({ ...env, PLATO_BUILT_DIR: "/dev/shm/plato-built" })
+    ).toEqual([])
+    expect(
+      startupWarnings({ ...env, PLATO_BUILT_DIR: join(dir, "built") })
+    ).toEqual([
+      expect.stringMatching(/PLATO_BUILT_DIR .* is not on a mounted volume/),
+    ])
+  })
+
+  it("reports both volumes when neither is mounted", () => {
+    if (statSync(dir).dev !== statSync("/").dev) return // tmp is a mount here
+    mkdirSync(join(dir, "data"))
+    const warnings = startupWarnings({
+      ...production(),
+      PLATO_BUILT_DIR: join(dir, "built"),
+    })
+    expect(warnings).toEqual([
+      expect.stringMatching(/^PLATO_DB_PATH .* not on its own mounted volume/),
+      expect.stringMatching(/^PLATO_BUILT_DIR .* not on a mounted volume/),
+    ])
+    // Unset, it follows the database, whose warning covers it.
+    expect(startupWarnings(production())).toHaveLength(1)
   })
 
   it("says nothing outside production or when the path is invalid", () => {

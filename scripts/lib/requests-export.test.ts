@@ -48,7 +48,7 @@ function fakeFetch(body: unknown, status = 200) {
 }
 
 describe("exportRequests", () => {
-  it("writes one file per open request, with the bearer passcode", async () => {
+  it("POSTs to reserve, then writes one file per open request, with the bearer passcode", async () => {
     const out = outDir()
     const get = fakeFetch(REQUESTS)
     const result = await exportRequests({
@@ -64,6 +64,7 @@ describe("exportRequests", () => {
     })
     const [url, init] = get.mock.calls[0]
     expect(String(url)).toBe("https://plato.example/api/pipeline/requests")
+    expect(init?.method).toBe("POST")
     expect(init?.headers).toEqual({ Authorization: "Bearer the-passcode" })
     expect(JSON.parse(readFileSync(join(out, `${A}.json`), "utf8"))).toEqual(
       REQUESTS[0]

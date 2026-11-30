@@ -1,5 +1,12 @@
 import { Badge } from "@/components/ui/badge"
+import type { RequestRow } from "@/lib/engine/today"
 import { cn } from "@/lib/utils"
+
+/** The request's status, or its build's while one is active (spec FR-009). */
+function badge(r: RequestRow): string {
+  if (r.status === "building") return r.build // queued, building or paused
+  return r.status === "not_built" ? "not built" : "not started"
+}
 
 /**
  * A request the learner made (WF-A1, WF-B2, WF-H1): dashed, muted and not
@@ -8,17 +15,12 @@ import { cn } from "@/lib/utils"
  * so it sits in the same grid.
  */
 export function RequestTile({
-  title,
-  reason,
+  request,
   className,
 }: {
-  /** The learner's request text. */
-  title: string
-  /** Set when the request is *Not built* (§7.9). */
-  reason?: string
+  request: RequestRow
   className?: string
 }) {
-  const notBuilt = reason !== undefined
   return (
     <div
       data-slot="request-tile"
@@ -27,11 +29,13 @@ export function RequestTile({
         className
       )}
     >
-      <span className="line-clamp-2 text-sm" title={title}>
-        {title}
+      <span className="line-clamp-2 text-sm" title={request.text}>
+        {request.text}
       </span>
-      {notBuilt && <span className="text-xs">{reason}</span>}
-      <Badge variant="outline">{notBuilt ? "not built" : "requested"}</Badge>
+      {request.status === "not_built" && (
+        <span className="text-xs">{request.reason}</span>
+      )}
+      <Badge variant="outline">{badge(request)}</Badge>
     </div>
   )
 }

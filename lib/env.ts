@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path"
 
 import { readAuthConfig } from "./auth/config"
 import { timeZone } from "./clock"
-import { contentRoot } from "./content/load"
+import { builtContentRoot, contentRoot } from "./content/load"
 import { dbPath } from "./db/client"
 
 type Env = Record<string, string | undefined>
@@ -26,6 +26,7 @@ export function startupProblems(env: Env = process.env): string[] {
   check(() => readAuthConfig(env))
   check(() => timeZone(env))
   check(() => dbPath(env))
+  check(() => builtContentRoot(env))
   const content = contentRoot(env)
   if (!existsSync(join(content, "published.json")))
     problems.push(
@@ -43,17 +44,34 @@ export function startupProblems(env: Env = process.env): string[] {
 export function startupWarnings(env: Env = process.env): string[] {
   if (env.NODE_ENV !== "production") return []
   let path: string
+  let built: string
   try {
     path = resolve(dbPath(env))
+    built = builtContentRoot(env)
   } catch {
     return [] // reported by startupProblems
   }
+  const warnings: string[] = []
   const dir = dirname(path)
   if (!existsSync(dir) || !isMountPoint(dir))
-    return [
-      `PLATO_DB_PATH (${path}) is not on its own mounted volume, so it is lost when the container is replaced. Mount a persistent volume at ${dir}.`,
-    ]
-  return []
+    warnings.push(
+      `PLATO_DB_PATH (${path}) is not on its own mounted volume, so it is lost when the container is replaced. Mount a persistent volume at ${dir}.`
+    )
+  // The courses Plato builds are lost the same way unless they are on a
+  // mounted volume too. The default sits beside the database, so the warning
+  // above covers it; a set PLATO_BUILT_DIR gets its own.
+  if (env.PLATO_BUILT_DIR && deviceOf(built) === statSync("/").dev)
+    warnings.push(
+      `PLATO_BUILT_DIR (${built}) is not on a mounted volume, so the courses Plato builds are lost when the container is replaced. Leave it unset to keep them beside the database, or mount a persistent volume for it.`
+    )
+  return warnings
+}
+
+/** The device of `path`, or of the nearest folder above it that exists. */
+function deviceOf(path: string): number {
+  let d = path
+  while (!existsSync(d) && dirname(d) !== d) d = dirname(d)
+  return statSync(d).dev
 }
 
 /** A directory on a different device from its parent is a mount point. */

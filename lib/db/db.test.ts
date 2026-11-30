@@ -26,6 +26,12 @@ describe("database", () => {
     expect(tables).toEqual([
       "answer_note",
       "attempt",
+      "build",
+      "build_activity",
+      "build_stage",
+      "build_step",
+      "chatgpt_connection",
+      "chatgpt_registration",
       "concept_schedule",
       "course_request",
       "draft",

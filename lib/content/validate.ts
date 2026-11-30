@@ -139,6 +139,7 @@ export function validateCourse(
     out.error("files", base, [], "a course id must be kebab-case")
     return result()
   }
+
   if (!isDir(dir)) {
     out.error("files", base, [], "course folder not found")
     return result()

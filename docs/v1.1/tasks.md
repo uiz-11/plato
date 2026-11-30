@@ -26,7 +26,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 **Purpose** — Establish the shared connection, data, and builder components.
 
-- [ ] T002 [P] Add connection, ownership, and checkpoint state in `lib/db/schema.ts`. Support the second catalog root in `lib/content/`. Verify v1 migration, legacy outcomes, and course ID isolation (FR-008–FR-009, FR-020–FR-022).
+- [x] T002 [P] Add connection, ownership, and checkpoint state in `lib/db/schema.ts`. Support the second catalog root in `lib/content/`. Verify v1 migration, legacy outcomes, and course ID isolation (FR-008–FR-009, FR-020–FR-022).
 - [ ] T003 Implement registration, credential lifecycle, and the Responses contract in `lib/chatgpt/`, with transport in `lib/chatgpt/responses.ts`. Use a fake provider for protocol and failure tests, with test hooks unavailable in production (FR-001–FR-006, FR-011–FR-012).
 - [ ] T004 [P] Implement the shared step store, state machine, and bounded tools in `lib/builder/`, with transitions in `lib/builder/machine.ts`. Verify durable replay and confinement of file and network access (FR-013, FR-017–FR-019).
 
@@ -78,7 +78,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 **Purpose** — Verify the release on the intended deployment and document operational recovery.
 
 - [ ] T012 [P] Retire the Fly.io deployment. Remove `fly.toml`. Rewrite the deployment, backup, and restore sections of `README.md` for a server the learner runs: one always-on container from the `Dockerfile`, the database on a persistent volume, the host's own snapshots or scheduled `npm run db:backup` copies, and restore by staging a file and restarting. Leave the v1 docs unchanged as the v1 record. Verify the documented steps with `scripts/docker-drill.sh`.
-- [ ] T013 [P] Add the connect-and-transfer command for server installs and verify the server builds with the transferred session and refreshes it. Document setup and the post-upgrade export in `README.md`. Update backup and restore in `scripts/db-backup.ts` and `scripts/db-restore.ts`. Verify a fresh-volume restore preserves published courses and excludes credentials and unfinished work.
+- [ ] T013 [P] Add the connect-and-transfer command for server installs and verify the server builds with the transferred session and refreshes it. Document setup and the post-upgrade export in `README.md`. Update backup and restore in `scripts/db-backup.ts` and `scripts/db-restore.ts`, including the built catalog in `PLATO_BUILT_DIR` (T002), whose *Done* builds and learner progress the database refers to. Verify a fresh-volume restore preserves published courses and excludes credentials and unfinished work.
 - [ ] T014 Pass CI and verify the supported authorization scope. Run the builder evaluation and publish one real app build and one real CLI build. Record course quality, plan usage, and host behavior in `docs/v1.1/plan.md`.
 
 **Release evidence** — Check claim support, blind solving, judge consistency, and gate failures on fixtures. Confirm admission from the server, production display, and restore. Verify SC-001 and SC-006 with T005/T008, SC-002 with T007–T009, SC-003 with T010, SC-004 with T006/T008/T010, and SC-005 with T002/T011.
