@@ -20,7 +20,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 **Purpose** — Establish the provider and deployment assumptions for implementation.
 
-- [ ] T001 [P] Confirm with OpenAI that the Fly deployment is eligible. Verify authorization flows, web search availability, and Responses behavior. Record findings and open release decisions in `docs/v1.1/plan.md`.
+- [x] T001 [P] Confirm server installs follow OpenAI's self-hosted VM flow. Verify authorization flows, web search availability, and Responses behavior against OpenAI's docs. Record findings and open release decisions in `docs/v1.1/research.md`.
 
 ## Phase 2 — Foundational
 
@@ -51,7 +51,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 - [ ] T006 [P] [US2] Implement stage gates, scoped fixes, and audit evidence in `lib/builder/`. Add the fixture evaluation in `scripts/builder-eval.ts`. Evaluate passed and failed fixture builds and verify changes trigger the relevant checks (FR-017–FR-019).
 - [ ] T007 [P] [US2] Implement the runner, recoverable publication, and authenticated event stream in `lib/builds/` and `app/api/builds/events/route.ts`. Verify recovery across publication and one-time notices across tabs (FR-008–FR-009, FR-014, FR-016, FR-020).
 - [ ] T008 [US2] Add request and build actions, progress, and notices in the shell and `app/actions/requests.ts`. Verify disconnected request preservation, operator ownership messaging, accessible live progress, and notices on return to the shell (FR-005–FR-009, FR-014–FR-016, FR-020, FR-022).
-- [ ] T009 [P] [US2] Integrate display verification and protected previews in `scripts/lib/display-check.ts` and `app/dev/preview/[courseId]/page.tsx`. Add Chromium to the `Dockerfile` and size the VM in `fly.toml`. Run the full *Ready* journey with production packaging. Check display isolation, host responsiveness, and event delivery through the deployed proxy (FR-017, FR-020).
+- [ ] T009 [P] [US2] Integrate display verification and protected previews in `scripts/lib/display-check.ts` and `app/dev/preview/[courseId]/page.tsx`. Add Chromium to the `Dockerfile` and document the server memory it needs in `README.md`. Run the full *Ready* journey with production packaging. Check display isolation, host responsiveness, and event delivery through the deployed proxy (FR-017, FR-020).
 
 ## Phase 5 — User Story 3 · Continue an interrupted build (Priority: P1)
 
@@ -77,10 +77,11 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 **Purpose** — Verify the release on the intended deployment and document operational recovery.
 
-- [ ] T012 [P] Add the connect-and-transfer command for server installs and verify the server builds with the transferred session and refreshes it. Document setup and the post-upgrade export in `README.md`. Update backup and restore in `scripts/db-backup.ts` and `scripts/db-restore.ts`. Verify a fresh-volume restore preserves published courses and excludes credentials and unfinished work.
-- [ ] T013 Pass CI and verify the supported authorization scope. Run the builder evaluation and publish one real app build and one real CLI build. Record course quality, plan usage, and host behavior in `docs/v1.1/plan.md`.
+- [ ] T012 [P] Retire the Fly.io deployment. Remove `fly.toml`. Rewrite the deployment, backup, and restore sections of `README.md` for a server the learner runs: one always-on container from the `Dockerfile`, the database on a persistent volume, the host's own snapshots or scheduled `npm run db:backup` copies, and restore by staging a file and restarting. Leave the v1 docs unchanged as the v1 record. Verify the documented steps with `scripts/docker-drill.sh`.
+- [ ] T013 [P] Add the connect-and-transfer command for server installs and verify the server builds with the transferred session and refreshes it. Document setup and the post-upgrade export in `README.md`. Update backup and restore in `scripts/db-backup.ts` and `scripts/db-restore.ts`. Verify a fresh-volume restore preserves published courses and excludes credentials and unfinished work.
+- [ ] T014 Pass CI and verify the supported authorization scope. Run the builder evaluation and publish one real app build and one real CLI build. Record course quality, plan usage, and host behavior in `docs/v1.1/plan.md`.
 
-**Release evidence** — Check claim support, blind solving, judge consistency, and gate failures on fixtures. Confirm deployment eligibility, production display, and restore. Verify SC-001 and SC-006 with T005/T008, SC-002 with T007–T009, SC-003 with T010, SC-004 with T006/T008/T010, and SC-005 with T002/T011.
+**Release evidence** — Check claim support, blind solving, judge consistency, and gate failures on fixtures. Confirm admission from the server, production display, and restore. Verify SC-001 and SC-006 with T005/T008, SC-002 with T007–T009, SC-003 with T010, SC-004 with T006/T008/T010, and SC-005 with T002/T011.
 
 ## Dependencies & Execution Order
 
@@ -88,7 +89,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 | Task | Prerequisites |
 | --- | --- |
-| T001, T002 | None |
+| T001, T002, T012 | None |
 | T003 | T001 protocol findings, T002 |
 | T004 | T002 |
 | T005 | T003 |
@@ -97,8 +98,8 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 | T008 | T005, T006, T007 |
 | T009, T010 | T008 |
 | T011 | T009 |
-| T012 | T001 deployment findings, T009 |
-| T013 | T010–T012 |
+| T013 | T001 deployment findings, T009, T012 |
+| T014 | T010–T013 |
 
 ### User Story Dependencies
 
@@ -110,7 +111,7 @@ Verify the independent test against a fixture before moving to the integrated re
 
 ### Parallel Opportunities
 
-T001 and T002 can start together. After the shared builder is available, T006 and T007 can run in parallel. T009 and T010 can run after T008.
+T001, T002, and T012 can start together. After the shared builder is available, T006 and T007 can run in parallel. T009 and T010 can run after T008.
 
 ## Parallel Example
 
@@ -124,12 +125,12 @@ Validate US1 independently to confirm account selection, consent, and disconnect
 
 ### Incremental Delivery
 
-Validate request-to-publication in US2, then recovery in US3 and the operator workflow in US4. Release after the deployment and real-build checks in T013.
+Validate request-to-publication in US2, then recovery in US3 and the operator workflow in US4. Release after the deployment and real-build checks in T014.
 
 ### Parallel Delivery
 
-After T009, operator publication and deployment recovery can be verified separately. T013 joins both tracks with the learner recovery checks.
+After T009, operator publication and deployment recovery can be verified separately. T014 joins both tracks with the learner recovery checks.
 
 ## Notes
 
-Use the fake provider for repeatable story tests. Real account behavior and deployment eligibility are release evidence.
+Use the fake provider for repeatable story tests. Real account behavior and admission from the server are release evidence.
