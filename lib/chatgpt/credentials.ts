@@ -1,0 +1,186 @@
+// Protected credential files, one per saved registration (plan: ChatGPT
+// connection; research: Tokens). They live outside the database so a backup
+// of it carries no credentials, in a folder only the server's user can read.
+// Writes are atomic: a crash leaves the old record or the new one, never a
+// mix of a new access token and a spent refresh token.
+
+import {
+  closeSync,
+  chmodSync,
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeSync,
+} from "node:fs"
+import { dirname, isAbsolute, join, resolve } from "node:path"
+
+import { randomToken, type TokenSet } from "./oauth"
+
+type Env = Record<string, string | undefined>
+
+/**
+ * `PLATO_CREDENTIALS_DIR`, or `credentials/` beside the database. Absolute in
+ * production, as for `PLATO_DB_PATH`.
+ */
+export function credentialsDir(env: Env = process.env): string {
+  const dir = env.PLATO_CREDENTIALS_DIR
+  if (dir) {
+    if (env.NODE_ENV === "production" && !isAbsolute(dir))
+      throw new Error(
+        `PLATO_CREDENTIALS_DIR must be an absolute path, got "${dir}"`
+      )
+    return resolve(dir)
+  }
+  return join(dirname(resolve(env.PLATO_DB_PATH || "plato.db")), "credentials")
+}
+
+/**
+ * One registration's credentials, in the shape OpenAI's guide shows
+ * (research: Tokens). Field names are snake_case so a transferred file reads
+ * the same on both machines.
+ */
+export interface CredentialRecord {
+  issuer: string
+  subject: string
+  email: string | null
+  client_id: string
+  ext_agent_host_id: string
+  id_token: string | null
+  access_token: string
+  refresh_token: string
+  token_type: string
+  expires_in: number
+  scopes: string[]
+  /** ISO time the token response arrived. */
+  saved_at: string
+  /** ISO time before which a refresh is refused, if the server sent one. */
+  earliest_refresh_at: string | null
+}
+
+export function recordFrom(
+  tokens: TokenSet,
+  identity: {
+    issuer: string
+    subject: string
+    email: string | null
+    clientId: string
+    hostId: string
+  },
+  previous?: CredentialRecord | null
+): CredentialRecord {
+  return {
+    issuer: identity.issuer,
+    subject: identity.subject,
+    email: identity.email,
+    client_id: identity.clientId,
+    ext_agent_host_id: identity.hostId,
+    // A refresh returns no ID token; keep the retained one for `id_token_hint`.
+    id_token: tokens.idToken ?? previous?.id_token ?? null,
+    access_token: tokens.accessToken,
+    refresh_token: tokens.refreshToken,
+    token_type: tokens.tokenType,
+    expires_in: tokens.expiresIn,
+    scopes: tokens.scopes,
+    saved_at: new Date(tokens.receivedAt).toISOString(),
+    earliest_refresh_at:
+      tokens.earliestRefreshAt === null
+        ? null
+        : new Date(tokens.earliestRefreshAt).toISOString(),
+  }
+}
+
+/** When the access token expires, in milliseconds since the epoch. */
+export function expiresAt(r: CredentialRecord): number {
+  return Date.parse(r.saved_at) + r.expires_in * 1000
+}
+
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+function isRecord(v: unknown): v is CredentialRecord {
+  if (typeof v !== "object" || v === null) return false
+  const r = v as Record<string, unknown>
+  return (
+    typeof r.client_id === "string" &&
+    typeof r.subject === "string" &&
+    typeof r.access_token === "string" &&
+    typeof r.refresh_token === "string" &&
+    typeof r.saved_at === "string" &&
+    typeof r.expires_in === "number" &&
+    Array.isArray(r.scopes)
+  )
+}
+
+export class CredentialStore {
+  constructor(readonly dir: string) {}
+
+  private path(registrationId: string): string {
+    // Registration IDs are UUIDs; anything else could escape the folder.
+    if (!ID.test(registrationId)) throw new Error("Invalid registration id")
+    return join(this.dir, `${registrationId}.json`)
+  }
+
+  private ensureDir(): void {
+    mkdirSync(this.dir, { recursive: true, mode: 0o700 })
+    chmodSync(this.dir, 0o700)
+  }
+
+  has(registrationId: string): boolean {
+    return existsSync(this.path(registrationId))
+  }
+
+  /** The record, or null when there is none or it cannot be read. */
+  read(registrationId: string): CredentialRecord | null {
+    const file = this.path(registrationId)
+    let text: string
+    try {
+      text = readFileSync(file, "utf8")
+    } catch {
+      return null
+    }
+    try {
+      const value: unknown = JSON.parse(text)
+      return isRecord(value) ? value : null
+    } catch {
+      return null
+    }
+  }
+
+  /** Replaces the record atomically, readable only by this user (`0600`). */
+  write(registrationId: string, record: CredentialRecord): void {
+    this.ensureDir()
+    const file = this.path(registrationId)
+    const tmp = `${file}.${randomToken(6)}.tmp`
+    const fd = openSync(tmp, "wx", 0o600)
+    try {
+      writeSync(fd, JSON.stringify(record, null, 2) + "\n")
+      fsyncSync(fd)
+    } finally {
+      closeSync(fd)
+    }
+    try {
+      renameSync(tmp, file)
+    } catch (error) {
+      rmSync(tmp, { force: true })
+      throw error
+    }
+    // Make the rename durable.
+    try {
+      const dfd = openSync(this.dir, "r")
+      try {
+        fsyncSync(dfd)
+      } finally {
+        closeSync(dfd)
+      }
+    } catch {
+      // Not every platform can fsync a directory.
+    }
+  }
+
+  remove(registrationId: string): void {
+    rmSync(this.path(registrationId), { force: true })
+  }
+}

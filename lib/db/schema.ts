@@ -249,13 +249,15 @@ export const chatgptRegistration = sqliteTable(
   {
     id: text("id").primaryKey(), // UUID; names the credential file
     clientId: text("client_id").notNull(), // the issued `oaiapp_…` client ID
-    subject: text("subject").notNull(), // the ID token's `sub`
-    // The workspace binding; empty for a personal account, so the identity
-    // index below treats every personal sign-in of one `sub` as the same.
-    workspaceId: text("workspace_id").notNull().default(""),
+    // The ID token's `sub`. It names the person, not the workspace: OpenAI
+    // binds each issued client ID to one user and the workspace chosen at
+    // registration, and ID tokens carry no workspace claim. So the client ID
+    // is the registration's identity, and a reauthorization must return the
+    // same `sub` (research: Authorization).
+    subject: text("subject").notNull(),
+    // From the validated ID token, for the account picker and `login_hint`.
     email: text("email"),
     name: text("name"),
-    workspaceName: text("workspace_name"),
     state: text("state").$type<RegistrationState>().notNull().default("ready"),
     // The grant includes `chatgpt.tokens.use.direct` (spec US1, scenario 2).
     planUsage: bool("plan_usage").notNull().default(false),
@@ -266,9 +268,9 @@ export const chatgptRegistration = sqliteTable(
     updatedAt: ms("updated_at").notNull(),
   },
   (t) => [
+    // One registration per issued client, that is per verified identity and
+    // workspace binding (plan).
     uniqueIndex("chatgpt_registration_client").on(t.clientId),
-    // One registration per verified identity and workspace binding (plan).
-    uniqueIndex("chatgpt_registration_identity").on(t.subject, t.workspaceId),
     check("chatgpt_registration_state", oneOf(t.state, REGISTRATION_STATES)),
   ]
 )

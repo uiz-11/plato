@@ -4,6 +4,8 @@ import { existsSync, statSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 
 import { readAuthConfig } from "./auth/config"
+import { credentialsDir } from "./chatgpt/credentials"
+import { providerProblem } from "./chatgpt/provider"
 import { timeZone } from "./clock"
 import { builtContentRoot, contentRoot } from "./content/load"
 import { dbPath } from "./db/client"
@@ -27,6 +29,10 @@ export function startupProblems(env: Env = process.env): string[] {
   check(() => timeZone(env))
   check(() => dbPath(env))
   check(() => builtContentRoot(env))
+  check(() => credentialsDir(env))
+  // The fake ChatGPT provider is for tests only (tasks T003).
+  const provider = providerProblem(env)
+  if (provider) problems.push(provider)
   const content = contentRoot(env)
   if (!existsSync(join(content, "published.json")))
     problems.push(

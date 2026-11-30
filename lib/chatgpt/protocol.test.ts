@@ -1,0 +1,301 @@
+import { mkdtempSync, readdirSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import {
+  CredentialStore,
+  credentialsDir,
+  type CredentialRecord,
+} from "./credentials"
+import { classify, redact } from "./errors"
+import { FakeChatGPT } from "./fake"
+import { clearJwksCache, verifyIdToken } from "./id-token"
+import { authorizeUrl, pkceChallenge } from "./oauth"
+import { isCallbackUri, providerEndpoints, providerProblem } from "./provider"
+import { cleanSourceUrl, parseSse, requestBody } from "./responses"
+
+// The protocol pieces on their own (tasks T003).
+
+describe("ID-token validation", () => {
+  const now = Date.parse("2026-11-30T12:00:00Z")
+  const nowS = now / 1000
+  let fake: FakeChatGPT
+  beforeEach(() => {
+    fake = new FakeChatGPT("https://chatgpt.fake.test", () => now)
+    clearJwksCache()
+  })
+  const claims = (over: Record<string, unknown> = {}) => ({
+    iss: fake.endpoints.issuer,
+    sub: "user-1",
+    aud: ["oaiapp_1"],
+    nonce: "n-1",
+    email: "a@example.com",
+    email_verified: true,
+    iat: nowS,
+    exp: nowS + 3600,
+    ...over,
+  })
+  const verify = (token: string) =>
+    verifyIdToken(token, {
+      issuer: fake.endpoints.issuer,
+      audience: "oaiapp_1",
+      nonce: "n-1",
+      jwksUrl: fake.endpoints.jwks,
+      fetch: fake.fetch,
+      now,
+    })
+
+  it("accepts a valid token and reads its identity", async () => {
+    await expect(verify(fake.idToken(claims({ name: "A" })))).resolves.toEqual({
+      sub: "user-1",
+      email: "a@example.com",
+      emailVerified: true,
+      name: "A",
+      exp: nowS + 3600,
+    })
+    // A string audience and a missing email are fine.
+    await expect(
+      verify(fake.idToken(claims({ aud: "oaiapp_1", email: undefined })))
+    ).resolves.toMatchObject({ email: null, emailVerified: false })
+  })
+
+  it.each([
+    ["issuer", { iss: "https://evil.test" }, /issuer/],
+    ["audience", { aud: ["oaiapp_2"] }, /another client/],
+    ["expiry", { exp: nowS - 60 }, /expired/],
+    ["issue time", { iat: nowS + 600 }, /future/],
+    ["nonce", { nonce: "n-2" }, /nonce/],
+    ["subject", { sub: " " }, /subject/],
+    ["session", { sid: "" }, /session/],
+  ])("rejects a wrong %s", async (_, over, message) => {
+    await expect(verify(fake.idToken(claims(over)))).rejects.toThrow(message)
+  })
+
+  it("rejects a tampered payload and an unknown key", async () => {
+    const [h, , s] = fake.idToken(claims()).split(".")
+    const forged = Buffer.from(
+      JSON.stringify(claims({ sub: "admin" }))
+    ).toString("base64url")
+    await expect(verify(`${h}.${forged}.${s}`)).rejects.toThrow(/signature/)
+    await expect(verify(fake.idToken(claims(), "other-kid"))).rejects.toThrow(
+      /unknown/
+    )
+    await expect(verify("not.a-token")).rejects.toThrow(/malformed/)
+  })
+
+  it("caches keys and refetches at most once a minute for an unknown kid", async () => {
+    await verify(fake.idToken(claims()))
+    await verify(fake.idToken(claims()))
+    await verify(fake.idToken(claims(), "rotated")).catch(() => {})
+    expect(fake.requestsTo("/.well-known/jwks.json")).toHaveLength(1)
+  })
+})
+
+describe("authorize URL", () => {
+  const endpoints = new FakeChatGPT().endpoints
+  const base = {
+    endpoints,
+    redirectUri: "http://127.0.0.1:1455/auth/callback",
+    hostId: "urn:uuid:00000000-0000-4000-8000-000000000000",
+    state: "s",
+    nonce: "n",
+    codeVerifier: "v".repeat(43),
+  }
+
+  it("sends hints only on reauthorization", () => {
+    const first = new URL(
+      authorizeUrl({ ...base, idTokenHint: "t", loginHint: "e" })
+    ).searchParams
+    expect(first.get("client_id")).toBe("dynamic_agent_client")
+    expect(first.has("id_token_hint")).toBe(false)
+    expect(first.has("login_hint")).toBe(false)
+    const again = new URL(
+      authorizeUrl({
+        ...base,
+        clientId: "oaiapp_1",
+        idTokenHint: "t",
+        loginHint: "e",
+      })
+    ).searchParams
+    expect(Object.fromEntries(again)).toMatchObject({
+      client_id: "oaiapp_1",
+      id_token_hint: "t",
+      login_hint: "e",
+      code_challenge: pkceChallenge(base.codeVerifier),
+    })
+    expect(again.has("agent_name_hint")).toBe(false)
+  })
+
+  it("computes the S256 challenge of RFC 7636", () => {
+    expect(pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")).toBe(
+      "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+    )
+  })
+
+  it("accepts only loopback callbacks on /auth/callback", () => {
+    expect(isCallbackUri("http://127.0.0.1:54321/auth/callback")).toBe(true)
+    for (const uri of [
+      "http://localhost:1455/auth/callback",
+      "http://127.0.0.1/auth/callback",
+      "http://127.0.0.1:1455/auth/callback?x=1",
+      "http://127.0.0.1:1455/auth/callback/",
+      "nonsense",
+    ])
+      expect(isCallbackUri(uri)).toBe(false)
+  })
+})
+
+describe("server-sent events", () => {
+  const streamOf = (...chunks: string[]) =>
+    new ReadableStream<Uint8Array>({
+      start(c) {
+        for (const chunk of chunks) c.enqueue(new TextEncoder().encode(chunk))
+        c.close()
+      },
+    })
+  const all = async (s: ReadableStream<Uint8Array>) => {
+    const out = []
+    for await (const e of parseSse(s)) out.push(e)
+    return out
+  }
+
+  it("parses events split across chunks, CRLF lines, comments and [DONE]", async () => {
+    expect(
+      await all(
+        streamOf(
+          ': keep-alive\n\nevent: response.created\r\ndata: {"type":"response.cre',
+          'ated","n":1}\r\n\r\ndata: {"type":"x",\ndata: "n":2}\n\n',
+          "data: [DONE]\n\n",
+          'data: {"type":"tail"}'
+        )
+      )
+    ).toEqual([
+      { type: "response.created", n: 1 },
+      { type: "x", n: 2 },
+      { type: "tail" },
+    ])
+  })
+
+  it("takes the type from the event name when the data has none", async () => {
+    expect(await all(streamOf('event: ping\ndata: {"a":1}\n\n'))).toEqual([
+      { type: "ping", a: 1 },
+    ])
+  })
+})
+
+describe("request body", () => {
+  it("forces store false and stream true", () => {
+    expect(requestBody({ model: "m", input: [] })).toEqual({
+      model: "m",
+      input: [],
+      store: false,
+      stream: true,
+    })
+  })
+})
+
+describe("diagnostics", () => {
+  it("redacts tokens", () => {
+    // A dummy token, built at run time so secret scanners see no literal.
+    const part = (v: unknown) =>
+      Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString(
+        "base64url"
+      )
+    const jwt = [part({ alg: "RS256" }), part({ sub: "1" }), part("sig")].join(
+      "."
+    )
+    const text = redact(`Bearer abc.def ${jwt} refresh_token=fake-rt-123 ok`)
+    expect(text).not.toMatch(/abc\.def|eyJ|fake-rt-123/)
+    expect(text).toContain("ok")
+  })
+
+  it("classifies bare statuses", () => {
+    expect(classify(401, null)).toBe("needs_reconnecting")
+    expect(classify(403, null)).toBe("not_eligible")
+    expect(classify(503, null)).toBe("temporary")
+    expect(classify(null, null)).toBe("temporary")
+    expect(classify(400, null)).toBe("unsupported")
+  })
+
+  it("strips OpenAI's utm_source from cited URLs", () => {
+    expect(cleanSourceUrl("https://a.org/x?utm_source=openai&q=1")).toBe(
+      "https://a.org/x?q=1"
+    )
+    expect(cleanSourceUrl("https://a.org/x?utm_source=news")).toBe(
+      "https://a.org/x?utm_source=news"
+    )
+  })
+})
+
+describe("provider endpoints and test hooks", () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it("uses the fake only with test hooks on", () => {
+    vi.stubEnv("PLATO_TEST_HOOKS", "")
+    const env = { PLATO_CHATGPT_FAKE_URL: "http://127.0.0.1:9999" }
+    expect(providerEndpoints(env).token).toBe(
+      "https://auth.openai.com/api/accounts/oauth/token"
+    )
+    expect(providerProblem(env)).toMatch(/PLATO_CHATGPT_FAKE_URL/)
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    expect(providerEndpoints(env).token).toBe(
+      "http://127.0.0.1:9999/api/accounts/oauth/token"
+    )
+    expect(providerProblem({ ...env, PLATO_TEST_HOOKS: "1" })).toBeNull()
+    expect(providerEndpoints({})).toMatchObject({
+      issuer: "https://auth.openai.com",
+      api: "https://api.openai.com/v1",
+    })
+  })
+})
+
+describe("credential store", () => {
+  let dir: string
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "plato-store-"))
+  })
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+  const record: CredentialRecord = {
+    issuer: "i",
+    subject: "s",
+    email: null,
+    client_id: "oaiapp_1",
+    ext_agent_host_id: "urn:uuid:x",
+    id_token: null,
+    access_token: "a",
+    refresh_token: "r",
+    token_type: "Bearer",
+    expires_in: 3600,
+    scopes: [],
+    saved_at: "2026-11-30T12:00:00.000Z",
+    earliest_refresh_at: null,
+  }
+  const id = "4f1c2a8e-0b7d-4c3e-9a51-2d6f8e0b1c3a"
+
+  it("replaces records atomically and leaves no temporary files", () => {
+    const store = new CredentialStore(join(dir, "c"))
+    expect(store.read(id)).toBeNull()
+    store.write(id, record)
+    store.write(id, { ...record, refresh_token: "r2" })
+    expect(store.read(id)!.refresh_token).toBe("r2")
+    expect(readdirSync(join(dir, "c"))).toEqual([`${id}.json`])
+    store.remove(id)
+    expect(store.has(id)).toBe(false)
+  })
+
+  it("refuses an ID that could leave the folder", () => {
+    expect(() => new CredentialStore(dir).read("../plato")).toThrow(/Invalid/)
+  })
+
+  it("defaults beside the database and must be absolute in production", () => {
+    expect(credentialsDir({ PLATO_DB_PATH: "/data/plato.db" })).toBe(
+      "/data/credentials"
+    )
+    expect(() =>
+      credentialsDir({ NODE_ENV: "production", PLATO_CREDENTIALS_DIR: "creds" })
+    ).toThrow(/absolute/)
+  })
+})
