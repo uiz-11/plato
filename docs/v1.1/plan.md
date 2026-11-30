@@ -1,10 +1,10 @@
 # Implementation Plan: Plato v1.1
 
+**Branch** — `codex/plato-v1-1-implementation-plan` | **Date** — 2026-11-29 | **Spec** — [Plato v1.1](spec.md)
+
+**Input** — [Feature specification](spec.md) and [wireframes](wireframes/index.html)
+
 **Baseline** — `main` at `9ff2c74`
-
-**Status** — Planned
-
-**Input** — [v1.1 specification](spec.md) and [wireframes](wireframes/index.html)
 
 ## Summary
 
@@ -12,12 +12,15 @@ Plato adds optional ChatGPT plan usage for course building. One server-side buil
 
 ## Technical Context
 
-| Area | Approach |
-| --- | --- |
-| Runtime | Existing TypeScript, Node.js 24, and Next.js App Router app on one persistent-volume deployment. |
-| Storage | SQLite holds the queue and build checkpoints. The operator uses a separate SQLite database. Server-only files hold credentials. |
-| Model | Stream Responses API calls using the connected plan. Use a fake provider for repeatable testing. |
-| Verification | Use Vitest for state and persistence, and Playwright and axe for browser journeys, display checks, and accessibility. |
+- **Language/Version** — TypeScript on Node.js 24.
+- **Primary Dependencies** — Next.js App Router, SQLite, and the ChatGPT plan-usage Responses API.
+- **Storage** — An app database, a separate operator database, and protected credential files.
+- **Testing** — Vitest, Playwright, axe, and a fake provider.
+- **Target Platform** — One persistent-volume deployment serving desktop and phone browsers.
+- **Project Type** — One web application with an operator CLI.
+- **Performance Goals** — Keep the learner shell responsive during background builds and display checks.
+- **Constraints** — One in-process app runner and verified provider eligibility for the deployment.
+- **Scale/Scope** — One learner and one active in-app build at a time.
 
 ## Constitution Check
 
@@ -29,17 +32,26 @@ Plato adds optional ChatGPT plan usage for course building. One server-side buil
 
 ### Documentation (this feature)
 
-[Specification](spec.md) · [Wireframes](wireframes/index.html) · [Tasks](tasks.md)
+```text
+docs/v1.1/
+├── spec.md              # Learner and operator requirements
+├── plan.md              # Design decisions
+├── tasks.md             # Implementation and release checks
+└── wireframes/          # Shell and build journeys
+```
 
 ### Source Code (repository root)
 
-| Location | Responsibility |
-| --- | --- |
-| `lib/chatgpt/` | Plan authorization, credential storage, model selection, and Responses transport |
-| `lib/builder/`, `lib/builds/` | Shared builder and persistence, plus the app runner and publication |
-| `lib/db/`, `lib/dal/`, `lib/content/` | Migrations, transactional request ownership, and catalog loading |
-| `app/`, `components/plato/` | Learner-gated connection and build screens, actions, and live updates |
-| `scripts/`, `e2e/` | Operator commands, deployment checks, and browser journeys |
+```text
+app/ and components/plato/  Connection, request, and build UI
+lib/chatgpt/                Authorization and Responses transport
+lib/builder/ and lib/builds/ Shared builder, app runner, and publication
+lib/db/, lib/dal/, lib/content/ Persistence, ownership, and catalog loading
+scripts/                    Operator commands and deployment tooling
+e2e/                        Browser journeys and display checks
+```
+
+**Structure Decision** — Extend the existing Next.js application and reuse the shared builder in the operator CLI.
 
 ## Implementation Details
 

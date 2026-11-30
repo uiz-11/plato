@@ -1,47 +1,77 @@
 # Feature Specification: Plato v1.1
 
-**Feature Branch:** `codex/plato-v1-1-docs`
+**Feature Branch** — `codex/plato-v1-1-implementation-plan`
 
-**Created:** 2026-11-29
+**Created** — 2026-11-29
 
-**Status:** Draft
+**Status** — Draft
 
-**Baseline:** [Plato v1 specification](../v1/spec.md)
+**Baseline** — [Plato v1 specification](../v1/spec.md)
 
-Plato v1.1 lets learners build courses on an eligible ChatGPT plan and follow progress from the shell. In-app builds publish validated courses directly. The operator uses the same builder with the v1 release workflow.
+**Input** — Let learners build courses on an eligible ChatGPT plan and follow progress from the shell. In-app builds publish validated courses directly. The operator uses the same builder with the v1 release workflow.
 
 ## User Scenarios & Testing
 
-### User Story 1 — Connect my ChatGPT plan (P1)
+### User Story 1 — Connect my ChatGPT plan (Priority: P1)
 
 As a learner, I want to control whose ChatGPT plan a build uses.
 
-- Grant plan usage and verify the active registration, usage link, and first-use notice.
-- Sign in without granting plan usage and verify Plato offers a way to enable it later.
-- Disconnect and verify a published course remains usable.
+**Why this priority** — Plan permission is required before Plato can build a course.
 
-### User Story 2 — Request a course and follow it to publication (P1)
+**Independent Test** — Use a fixture account to grant or decline consent, then disconnect and open an existing course.
+
+**Acceptance Scenarios**
+
+1. **Given** the learner grants plan usage for the first time, **when** sign-in completes, **then** Plato shows the active registration, usage link, and first-use notice.
+2. **Given** sign-in completes without plan permission, **when** the learner returns to Plato, **then** they can enable plan usage later.
+3. **Given** the learner disconnects, **when** they open a published course, **then** they can continue learning.
+
+### User Story 2 — Request a course and follow it to publication (Priority: P1)
 
 As a learner, I want to submit a request, follow its build, and open the course when it is ready.
 
-- Submit two requests while connected. The second waits while the first builds, and the first course opens as *Ready* without a deploy.
-- Submit a request while disconnected. The request is saved and can be built after connecting.
-- Leave the shell during a build. The outcome is shown on return.
+**Why this priority** — In-app publication is the main learner outcome of v1.1.
 
-### User Story 3 — Continue an interrupted build (P1)
+**Independent Test** — Submit two fixture requests while connected and verify queue order and publication.
+
+**Acceptance Scenarios**
+
+1. **Given** one build is running, **when** the learner submits another request, **then** it queues and the first course can become *Ready* without a deploy.
+2. **Given** Plato is disconnected, **when** the learner submits a request, **then** Plato saves it so it can be built later.
+3. **Given** a build finishes while the learner is away, **when** they return to the shell, **then** Plato shows the outcome.
+
+### User Story 3 — Continue an interrupted build (Priority: P1)
 
 As a learner, I want to understand a pause and control when the build uses more of my plan.
 
-- Hit a usage limit. The build keeps its place and waits for Continue or Cancel.
-- Restore access to the original registration, then exercise a switch to a different one. Verify automatic recovery for lost access and explicit Continue before switching a build to the new plan.
-- Restart during a build and verify completed work survives. A gate that exhausts its attempts offers start-over with a usage warning.
+**Why this priority** — A safe pause keeps a long-running build usable across interruptions.
 
-### User Story 4 — Build a course as the operator (P2)
+**Independent Test** — Interrupt a build after a committed step, then exercise a usage limit, reconnect, switch, and restart.
+
+**Acceptance Scenarios**
+
+1. **Given** a build hits a usage limit, **when** it pauses, **then** it keeps its queue position and waits for Continue or Cancel.
+2. **Given** a build is waiting on access, **when** its original registration becomes usable, **then** it resumes. Using a different registration requires Continue.
+3. **Given** the server restarts during a build, **when** recovery runs, **then** completed steps are preserved.
+
+### User Story 4 — Build a course as the operator (Priority: P2)
 
 As an operator, I want to build requests with my own ChatGPT connection and publish through the existing release process.
 
-- Export a request and verify the app leaves it with the operator. Requests with active app builds are excluded from export.
-- Build and publish the exported request through the v1 workflow. Verify that the learner can open the course.
+**Why this priority** — Operators need the shared quality gates while retaining the v1 release workflow.
+
+**Independent Test** — Export and build a fixture request with a separate connection, then publish it through the v1 workflow.
+
+**Acceptance Scenarios**
+
+1. **Given** the operator exports a request, **when** the learner tries to build it, **then** ownership stays with the operator.
+2. **Given** a request has an active app build, **when** the operator exports, **then** the request is excluded.
+3. **Given** the operator publishes through the v1 workflow, **when** the release is deployed, **then** the learner can open the course.
+
+### Edge Cases
+
+- Cancelling sign-in preserves the active registration. Reconnecting alone does not clear a usage-limit pause.
+- Cancelling a start-over restores the previous *Not built* outcome. A decline at Key questions does not offer start-over.
 
 ## Requirements
 
