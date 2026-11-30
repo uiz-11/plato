@@ -665,6 +665,44 @@ describe("disconnect", () => {
     expect(fake.lastAuthorize!.has("id_token_hint")).toBe(false)
   })
 
+  it("wins over a sign-in for the same account queued before it", async () => {
+    const id = await connected()
+    clock += 56 * 60 * 1000
+    let release!: () => void
+    fake.tokenGate = new Promise((r) => (release = r))
+    // A refresh holds the account's lock.
+    const refreshing = chatgpt.accessToken(id)
+    await until(() => fake.requestsTo("/api/accounts/oauth/token").length === 2)
+    // A reauthorization finishes and queues on the lock.
+    const { url } = chatgpt.beginAuthorization({
+      redirectUri: REDIRECT,
+      registrationId: id,
+    })
+    const cb = new URL(await fake.authorize(url)).searchParams
+    const signingIn = chatgpt.completeAuthorization(cb)
+    await until(() => fake.requestsTo("/api/accounts/oauth/token").length === 3)
+    await new Promise((r) => setTimeout(r, 20))
+    // Then the learner disconnects.
+    const disconnecting = chatgpt.disconnect()
+    release()
+    await refreshing
+    await signingIn
+    expect(await disconnecting).toEqual({ disconnected: true, revoked: true })
+    expect(chatgpt.activeRegistrationId()).toBeNull()
+    expect(chatgpt.store.has(id)).toBe(false)
+    expect(chatgpt.status().state).toBe("not_connected")
+  })
+
+  it("has nothing to revoke when the tokens are already gone", async () => {
+    const id = await connected()
+    chatgpt.store.remove(id)
+    expect(await chatgpt.disconnect()).toEqual({
+      disconnected: true,
+      revoked: true,
+    })
+    expect(fake.requestsTo("/oauth/revoke")).toHaveLength(0)
+  })
+
   it("clears tokens and reports an unconfirmed revocation", async () => {
     const id = await connected()
     fake.revokeFailures = 10
@@ -716,6 +754,22 @@ describe("Responses contract", () => {
       model: "gpt-fake-1",
     })
     expect(sent.headers.authorization).toMatch(/^Bearer fake-at-/)
+  })
+
+  it("rethrows an error from the caller's event callback unchanged", async () => {
+    const id = await connected()
+    const bug = new TypeError("builder bug")
+    await expect(
+      chatgpt.respond(
+        id,
+        { input: [] },
+        {
+          onEvent: () => {
+            throw bug
+          },
+        }
+      )
+    ).rejects.toBe(bug)
   })
 
   it("lists displayable models in server order", async () => {

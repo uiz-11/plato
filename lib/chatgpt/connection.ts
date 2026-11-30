@@ -7,7 +7,7 @@
 
 import { randomUUID } from "node:crypto"
 
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 
 import type { PauseReason } from "../builder/types"
 import type { Db } from "../db/client"
@@ -570,14 +570,30 @@ export class ChatGPTConnection {
     const id = this.activeRegistrationId()
     if (!id) return { disconnected: false, revoked: false }
     this.stopInference(id)
-    this.db
-      .update(chatgptConnection)
-      .set({ activeRegistrationId: null, updatedAt: this.now() })
-      .where(eq(chatgptConnection.id, 1))
-      .run()
+    const deactivate = () =>
+      this.db
+        .update(chatgptConnection)
+        .set({ activeRegistrationId: null, updatedAt: this.now() })
+        .where(
+          and(
+            eq(chatgptConnection.id, 1),
+            eq(chatgptConnection.activeRegistrationId, id)
+          )
+        )
+        .run()
+    // At once, so nothing new starts on the account while revocation waits.
+    deactivate()
     return this.withLock(id, async () => {
+      // A sign-in for this account queued on the lock before us may have
+      // made it active again with fresh tokens. The learner asked to
+      // disconnect after that, so the disconnect wins: never leave an active
+      // account with its tokens removed.
+      deactivate()
+      this.stopInference(id)
       const record = this.store.read(id)
-      let revoked = false
+      // No tokens left (already cleared or restored without them): there is
+      // nothing to revoke, so nothing for the learner to do in ChatGPT.
+      let revoked = record === null
       if (record)
         try {
           await revokeRefreshToken(

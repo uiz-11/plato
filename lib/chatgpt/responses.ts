@@ -332,9 +332,17 @@ export async function createResponse(
       emptyDiagnostics({ status: res.status, requestId, ...d })
     )
 
+  // An error from the caller's own callback is its bug, not a dropped
+  // stream: rethrow it unchanged so it is never retried as `interrupted`.
+  let callbackError: { error: unknown } | null = null
   try {
     for await (const event of parseSse(res.body)) {
-      opts.onEvent?.(event)
+      try {
+        opts.onEvent?.(event)
+      } catch (error) {
+        callbackError = { error }
+        throw error
+      }
       const response = isRecord(event.response) ? event.response : null
       if (
         event.type === "response.created" &&
@@ -342,6 +350,14 @@ export async function createResponse(
         typeof response?.id === "string"
       )
         requestId = response.id
+      // Completion without its response object is malformed, not a reason
+      // to keep reading and then retry a request that finished.
+      if (event.type === "response.completed" && !response)
+        throw fail("failed", {
+          shape: "other",
+          code: "response.completed",
+          message: "response.completed carried no response",
+        })
       if (event.type === "response.completed" && response) {
         const output = Array.isArray(response.output)
           ? response.output.filter((o): o is Record<string, unknown> =>
@@ -377,6 +393,9 @@ export async function createResponse(
       }
     }
   } catch (error) {
+    // TypeScript cannot see the assignment inside the loop.
+    const fromCallback = callbackError as { error: unknown } | null
+    if (fromCallback) throw fromCallback.error
     if (error instanceof ProviderError) throw error
     if (opts.signal?.aborted) throw aborted(requestId)
     throw fail("interrupted", {

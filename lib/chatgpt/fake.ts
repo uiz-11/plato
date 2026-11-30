@@ -133,8 +133,8 @@ export class FakeChatGPT {
   /** Failures to answer the next token-endpoint requests with, in order. */
   readonly tokenFailures: { status: number; body?: unknown }[] = []
   /**
-   * Awaited after the token endpoint has done its work and before it
-   * answers, so a test can act while a rotation is in flight.
+   * Awaited by the next token request after the endpoint has done its work
+   * and before it answers, so a test can act while a rotation is in flight.
    */
   tokenGate: Promise<void> | null = null
   /** How many revocation requests fail with 503 before one succeeds. */
@@ -268,7 +268,10 @@ export class FakeChatGPT {
         return this.authorizeEndpoint(url.searchParams)
       case "POST /api/accounts/oauth/token": {
         const res = this.tokenEndpoint(body ?? {})
-        if (this.tokenGate) await this.tokenGate
+        // One-shot: only the next token request waits on it.
+        const gate = this.tokenGate
+        this.tokenGate = null
+        if (gate) await gate
         return res
       }
       case "POST /oauth/revoke":

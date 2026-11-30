@@ -135,6 +135,15 @@ describe("ID-token validation", () => {
     await expect(verify("not.a-token")).rejects.toThrow(/malformed/)
   })
 
+  it("treats an unknown key inside the refetch window as unavailable", async () => {
+    await verify(fake.idToken(claims()))
+    const error = await verify(fake.idToken(claims(), "rotated")).catch(
+      (e: unknown) => e
+    )
+    expect(error).toBeInstanceOf(IdTokenError)
+    expect((error as IdTokenError).unavailable).toBe(true)
+  })
+
   it("caches keys and refetches at most once a minute for an unknown kid", async () => {
     await verify(fake.idToken(claims()))
     await verify(fake.idToken(claims()))
@@ -277,6 +286,16 @@ describe("stream lifetime", () => {
     })
     return { body, state }
   }
+
+  it("fails a response.completed without its response", async () => {
+    const { body } = openBody([{ type: "response.completed" }])
+    await expect(
+      createResponse(async () => new Response(body), "https://api.test", "t", {
+        model: "m",
+        input: [],
+      })
+    ).rejects.toMatchObject({ kind: "failed" })
+  })
 
   it("closes the connection after the terminal event", async () => {
     for (const end of [

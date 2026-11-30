@@ -59,7 +59,8 @@ async function signingKey(
 ): Promise<JsonWebKey> {
   let entry = jwksCache.get(jwksUrl)
   if (entry?.keys.has(kid)) return entry.keys.get(kid)!
-  if (!entry || now - entry.fetchedAt >= REFETCH_MS) {
+  const fetched = !entry || now - entry.fetchedAt >= REFETCH_MS
+  if (!entry || fetched) {
     let body: { keys?: JsonWebKey[] }
     try {
       const res = await fetchImpl(jwksUrl, {
@@ -81,7 +82,10 @@ async function signingKey(
     jwksCache.set(jwksUrl, entry)
   }
   const key = entry.keys.get(kid)
-  if (!key) throw new IdTokenError("The ID token's signing key is unknown")
+  // Within the refetch window an unknown key may be a fresh rotation we
+  // cannot see yet: a provider problem, not proof the token is bad.
+  if (!key)
+    throw new IdTokenError("The ID token's signing key is unknown", !fetched)
   return key
 }
 
