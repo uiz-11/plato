@@ -103,7 +103,7 @@ Persist credentials, build work, and published courses alongside the database. B
 
 ## Provider Findings (T001)
 
-**Reviewed** — 2026-11-30, from OpenAI's published Sign in with ChatGPT docs ([full export](https://developers.openai.com/siwc/llms-full.txt)), with a live check from the learner's computer using a one-off probe script (see [Live probe](#live-probe-2026-11-30)).
+**Reviewed** — 2026-11-30, from OpenAI's published Sign in with ChatGPT docs ([full export](https://developers.openai.com/siwc/llms-full.txt)) and one [live check](#live-probe-2026-11-30) with a real account.
 
 ### Eligibility and deployment
 
@@ -181,7 +181,7 @@ T013 still needs a forced usage limit, if possible, and admission from Fly (D1).
 
 ### Live probe (2026-11-30)
 
-The learner ran a one-off probe script (not committed) on their computer with a real account.
+The maintainer ran a one-off probe script on their own computer with a real ChatGPT account.
 
 - **Sign-in** — Dynamic registration and the code exchange succeeded on `http://127.0.0.1:1455/auth/callback`, and the grant included `chatgpt.tokens.use.direct`.
 - **Models** — The catalog listed ten models, first `gpt-6.2-sol`, then `gpt-6.2-astra` and `gpt-6.1-terra`. The rest are older `gpt-6` and `gpt-5.6` models.
