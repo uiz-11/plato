@@ -7,9 +7,9 @@
 ## Eligibility and deployment
 
 - ChatGPT plan usage is available to all open-source apps. The docs cover "open-source and locally hosted apps". Paid or remotely hosted apps must complete OpenAI's [interest form](https://openai.com/form/sign-in-with-chatgpt-interest/). [Overview](https://developers.openai.com/siwc/token-sharing-open-source) · [Quickstart](https://developers.openai.com/siwc/quickstart)
-- **Decision** — A Fly install is a self-hosted VM and uses OpenAI's [self-hosted VM flow](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms), which is written for "an open-source app on a remote virtual machine". The learner creates, pays for, and is the only user of the VM. Plato is not offered as a hosted service, so the interest form for "paid or remotely hosted" apps does not apply, and Plato needs no separate approval from OpenAI.
+- **Decision** — Plato on a separate server the learner owns and runs, such as a machine on their home network, uses OpenAI's [self-hosted VM flow](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms), which is written for "an open-source app on a remote virtual machine". The flow applies to any machine other than the one running the browser, because the `127.0.0.1` callback reaches only the browser's machine. The learner is the only user of the server. Plato is not offered as a hosted service, so the interest form for "paid or remotely hosted" apps does not apply, and Plato needs no separate approval from OpenAI.
 - Plan usage requires a ChatGPT Plus or Pro plan. Plus has a five-hour usage limit shared across every app that uses the plan, Plato included. Pro has no five-hour limit. [Accounts and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions#tracking-usage)
-- Admission can return `403` when a policy such as the permitted serving region blocks the request. The Fly region (`ams` in `fly.toml`) has to be checked against a live account (D1). [Errors and recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery#before-a-stream-opens)
+- Admission can return `403` when a policy such as the permitted serving region blocks the request. Requests from the server's network location have to be checked against a live account (D1). [Errors and recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery#before-a-stream-opens)
 - A transferred session has no host-specific usage attribution, and its plan access cannot be revoked remotely. The spec already says this.
 
 ## Authorization
@@ -24,7 +24,7 @@ These findings confirm the plan's [ChatGPT connection](plan.md#chatgpt-connectio
 - **Validation** — Check the ID token's signature, issuer, audience (the issued client ID), expiry, and nonce. Key identity on `sub` plus the client ID. Plan usage is on only when the token response grants `chatgpt.tokens.use.direct`. `error=access_denied` stops the attempt without a code exchange.
 - **Tokens** — Access tokens last one hour. Refresh tokens last 30 days and rotate on every refresh. Refresh with the issued client ID and `resource`, and omit `scope`. `invalid_grant`, `refresh_token_reused`, and related codes mean the token is unusable: clear it and reauthorize with the saved client ID.
 - **Disconnect** — Revoke the refresh token by form POST. An empty `200` means success, including for an already-invalid token. Retry network failures and `5xx` with backoff, and keep the account, client, and host mapping. OpenAI does not notify the app when a learner disconnects it in ChatGPT settings, so Plato learns of it only from a failed request or refresh.
-- **VM transfer** — The VM keeps its own host ID, and the transfer command sends that ID in the local authorization, as the guide's "use its own host ID" instruction requires. Plato copies the issued client ID, tokens, and metadata over SSH, and from then on only the VM refreshes. Because refresh tokens rotate, the computer that authorized must not keep or refresh the transferred session.
+- **Server transfer** — The server keeps its own host ID, and the transfer command sends that ID in the local authorization, as the guide's "use its own host ID" instruction requires. Plato copies the issued client ID, tokens, and metadata over SSH, and from then on only the server refreshes. Because refresh tokens rotate, the computer that authorized must not keep or refresh the transferred session.
 
 ## Responses behavior
 
@@ -74,9 +74,9 @@ These findings confirm the plan's [ChatGPT connection](plan.md#chatgpt-connectio
 
 | ID | Decision | Owner | Needed by | Fallback |
 | --- | --- | --- | --- | --- |
-| D1 | Test admission from the Fly region with a real Plus or Pro account. | Maintainer | T013 | Move `primary_region` to an admitted region. |
+| D1 | Test admission from the server with a real Plus or Pro account. | Maintainer | T013 | Ship installs on the learner's computer only. |
 
-T013 still needs a forced usage limit, if possible, and admission from Fly (D1).
+T013 still needs a forced usage limit, if possible, and admission from the server (D1).
 
 ## Live probe (2026-11-30)
 
@@ -87,4 +87,4 @@ The maintainer ran a one-off probe script on their own computer with a real Chat
 - **Inference** — A plain streamed request completed in 1.9 seconds, ending with `response.completed`. The stream also sent a `response.metadata` event, which the docs do not describe, so the transport must ignore unknown event types.
 - **Web search** — Both search requests completed in 8–11 seconds with a `web_search_call` and one `url_citation` each.
 - **Request IDs** — No response carried an `x-request-id` header. Diagnostics should record whichever request-ID header is present, falling back to the `response.id` from `response.created`. T003 should confirm the header name.
-- **Not yet exercised** — Declined consent, refresh rotation, revocation, a usage limit, and admission from Fly.
+- **Not yet exercised** — Declined consent, refresh rotation, revocation, a usage limit, and admission from the server.

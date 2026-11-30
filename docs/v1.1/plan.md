@@ -19,7 +19,7 @@ Plato adds optional ChatGPT plan usage for course building. One server-side buil
 - **Target Platform** — One persistent-volume deployment serving desktop and phone browsers.
 - **Project Type** — One web application with an operator CLI.
 - **Performance Goals** — Keep the learner shell responsive during background builds and display checks.
-- **Constraints** — One in-process app runner. Server installs follow OpenAI's self-hosted VM flow. [Provider findings](research.md)
+- **Constraints** — One in-process app runner. Installs on a separate server follow OpenAI's self-hosted VM flow. [Provider findings](research.md)
 - **Scale/Scope** — One learner and one active in-app build at a time.
 
 ## Constitution Check
@@ -62,7 +62,7 @@ Use OpenAI's documented public-client OAuth flow, including loopback callbacks, 
 
 Keep tokens in protected server-side files, separate from app state. Serialize refresh and credential changes, replace rotating tokens atomically, and redact secrets from browser state and diagnostics. Preserve credentials through temporary failures. Follow OpenAI's revocation and reauthorization rules while retaining the saved registration mapping. [Accounts and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
 
-Local installs connect in the app. The callback arrives at `http://127.0.0.1:<port>/auth/callback`, which may not carry the passcode cookie set on `localhost`, so the callback route sits outside the passcode gate and is authenticated by its OAuth state. A server install connects through a command on the learner's computer that authorizes locally and transfers the protected registration over SSH. The command reads the VM's host ID over SSH and sends it in the local authorization. Preserve the VM's host ID on import and let the VM manage refresh. [Self-hosted VM flow](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms) · [Deployment eligibility](https://developers.openai.com/siwc/token-sharing-open-source)
+Local installs connect in the app. The callback arrives at `http://127.0.0.1:<port>/auth/callback`, which may not carry the passcode cookie set on `localhost`, so the callback route sits outside the passcode gate and is authenticated by its OAuth state. A server install connects through a command on the learner's computer that authorizes locally and transfers the protected registration over SSH. The command reads the server's host ID over SSH and sends it in the local authorization. Preserve the server's host ID on import and let the server manage refresh. [Self-hosted VM flow](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms) · [Deployment eligibility](https://developers.openai.com/siwc/token-sharing-open-source)
 
 Apply approved button assets and web sign-in markup, the first-use notice, and the usage controls in FR-005 and FR-012. The spec and provider requirements take precedence over the wireframes. [UI/UX guidelines](https://developers.openai.com/siwc/ui-ux-guidelines) · [Web button markup](https://developers.openai.com/siwc/website#1-add-the-sign-in-button)
 
@@ -84,7 +84,7 @@ Recover from durable work and retry temporary failures with bounded backoff. An 
 
 ### In-app publication
 
-Stage and check the exact course under a separate persistent content root. Reuse audit evidence only for unchanged content. Restrict display previews to authorized build content and isolate them from external requests. Bundle Chromium in the app image and run one display check at a time. Size the VM so the app and one browser fit together.
+Stage and check the exact course under a separate persistent content root. Reuse audit evidence only for unchanged content. Restrict display previews to authorized build content and isolate them from external requests. Bundle Chromium in the app image and run one display check at a time. Document the server memory needed for the app and one browser together.
 
 Use noncolliding IDs across content roots. Make the publication manifest the catalog visibility boundary and serialize its commit with cancellation. Recovery completes or discards an interrupted publication without making a partial course visible or duplicating an entry.
 
