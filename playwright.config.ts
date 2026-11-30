@@ -72,6 +72,8 @@ function server(port: number, dbPath: string | undefined, content: string) {
       HOSTNAME: "127.0.0.1",
       PLATO_DB_PATH: dbPath,
       PLATO_CONTENT_DIR: join(root, content),
+      // Its own empty built catalog, not one shared in the temp folder.
+      PLATO_BUILT_DIR: `${dbPath}.built`,
       PLATO_PASSCODE: E2E_PASSCODE,
       PLATO_COOKIE_SECRET: E2E_COOKIE_SECRET,
       PLATO_TEST_HOOKS: "1",

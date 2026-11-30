@@ -26,7 +26,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 **Purpose** — Establish the shared connection, data, and builder components.
 
-- [ ] T002 [P] Add connection, ownership, and checkpoint state in `lib/db/schema.ts`. Support the second catalog root in `lib/content/`. Verify v1 migration, legacy outcomes, and course ID isolation (FR-008–FR-009, FR-020–FR-022).
+- [x] T002 [P] Add connection, ownership, and checkpoint state in `lib/db/schema.ts`. Support the second catalog root in `lib/content/`. Verify v1 migration, legacy outcomes, and course ID isolation (FR-008–FR-009, FR-020–FR-022).
 - [ ] T003 Implement registration, credential lifecycle, and the Responses contract in `lib/chatgpt/`, with transport in `lib/chatgpt/responses.ts`. Use a fake provider for protocol and failure tests, with test hooks unavailable in production (FR-001–FR-006, FR-011–FR-012).
 - [ ] T004 [P] Implement the shared step store, state machine, and bounded tools in `lib/builder/`, with transitions in `lib/builder/machine.ts`. Verify durable replay and confinement of file and network access (FR-013, FR-017–FR-019).
 

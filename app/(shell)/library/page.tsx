@@ -34,11 +34,7 @@ export default async function LibraryPage() {
         <Section title="Requested">
           {view.requested.map((r) => (
             <li key={r.id}>
-              <RequestTile
-                title={r.text}
-                reason={r.reason}
-                className="h-full"
-              />
+              <RequestTile request={r} className="h-full" />
             </li>
           ))}
         </Section>

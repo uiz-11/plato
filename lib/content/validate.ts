@@ -26,10 +26,13 @@ import {
 } from "./audit"
 import { briefWordCount } from "./derive"
 import {
+  BUILT_ID_PREFIX,
   contentRoot,
   ContentError,
+  isBuiltCourseId,
   loadCourseDir,
   parseContentFile,
+  type CatalogOrigin,
   type LoadedCourse,
 } from "./load"
 import { normalizeAnswer } from "./normalize"
@@ -87,6 +90,12 @@ export type ValidateOptions = {
   root?: string
   /** Also run the publish checks on `_audit/` (§11.3). */
   publish?: boolean
+  /**
+   * Which catalog the course is for. Ids starting with `BUILT_ID_PREFIX` are
+   * reserved for the built catalog, and required there, so the deployed and
+   * built roots never share an id. Defaults to the deployed catalog.
+   */
+  catalog?: CatalogOrigin
 }
 
 class Findings {
@@ -137,6 +146,18 @@ export function validateCourse(
   const dir = join(root, "courses", courseId)
   if (!ID.test(courseId)) {
     out.error("files", base, [], "a course id must be kebab-case")
+    return result()
+  }
+  const built = (opts.catalog ?? "deployed") === "built"
+  if (isBuiltCourseId(courseId) !== built) {
+    out.error(
+      "files",
+      base,
+      [],
+      built
+        ? `a course Plato builds in the app must have an id starting with "${BUILT_ID_PREFIX}"`
+        : `ids starting with "${BUILT_ID_PREFIX}" are reserved for courses Plato builds in the app`
+    )
     return result()
   }
   if (!isDir(dir)) {

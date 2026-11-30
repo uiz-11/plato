@@ -155,8 +155,18 @@ describe("getTodayView", () => {
       .run()
     const view = await getTodayView()
     expect(view.requested).toEqual([
-      { id: "r2", text: "Newer request text" },
-      { id: "r1", text: "Older request text" },
+      {
+        id: "r2",
+        text: "Newer request text",
+        status: "not_started",
+        reservedByOperator: false,
+      },
+      {
+        id: "r1",
+        text: "Older request text",
+        status: "not_started",
+        reservedByOperator: false,
+      },
     ])
   })
 
@@ -221,7 +231,14 @@ describe("getLibraryView", () => {
     expect(view.complete).toEqual([
       expect.objectContaining({ courseId: LEAP, meta: "1 of 1 completed ✓" }),
     ])
-    expect(view.requested).toEqual([{ id: "r1", text: "How do tides work?" }])
+    expect(view.requested).toEqual([
+      {
+        id: "r1",
+        text: "How do tides work?",
+        status: "not_started",
+        reservedByOperator: false,
+      },
+    ])
   })
 
   it("ignores checkpoint retries when deciding Done", async () => {

@@ -11,6 +11,7 @@ import { listCourses, type LoadedCourse } from "@/lib/content/load"
 import type { Db } from "@/lib/db/client"
 import {
   attempt,
+  build,
   conceptSchedule,
   courseRequest,
   lessonProgress,
@@ -19,7 +20,11 @@ import {
   shownUpDay,
 } from "@/lib/db/schema"
 import type { ScheduleRow } from "@/lib/engine/schedule"
-import { lastUsedAt, type LessonProgress } from "@/lib/engine/status"
+import {
+  lastUsedAt,
+  type LessonProgress,
+  type RequestBuild,
+} from "@/lib/engine/status"
 import type { TodayCourse } from "@/lib/engine/today"
 import type { Day, SessionMinutes } from "@/lib/engine/types"
 
@@ -240,8 +245,22 @@ export function readRequests(db: Conn) {
       id: courseRequest.id,
       text: courseRequest.text,
       createdAt: courseRequest.createdAt,
+      operatorReservedAt: courseRequest.operatorReservedAt,
     })
     .from(courseRequest)
+    .all()
+}
+
+/** Every build's outcome, for request statuses (spec FR-009). */
+export function readRequestBuilds(db: Conn): RequestBuild[] {
+  return db
+    .select({
+      requestId: build.requestId,
+      state: build.state,
+      notBuiltReason: build.notBuiltReason,
+      finishedAt: build.finishedAt,
+    })
+    .from(build)
     .all()
 }
 

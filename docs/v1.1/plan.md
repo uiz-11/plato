@@ -86,11 +86,11 @@ Recover from durable work and retry temporary failures with bounded backoff. An 
 
 Stage and check the exact course under a separate persistent content root. Reuse audit evidence only for unchanged content. Restrict display previews to authorized build content and isolate them from external requests. Bundle Chromium in the app image and run one display check at a time. Document the server memory needed for the app and one browser together.
 
-Use noncolliding IDs across content roots. Make the publication manifest the catalog visibility boundary and serialize its commit with cancellation. Recovery completes or discards an interrupted publication without making a partial course visible or duplicating an entry.
+Use noncolliding IDs across content roots: app-built course IDs start with `app-`, and the validator reserves that prefix, so deployed courses cannot use it. Publish into `PLATO_BUILT_DIR`, which defaults to `built/` beside the database on the same volume. Make the publication manifest the catalog visibility boundary and serialize its commit with cancellation. Recovery completes or discards an interrupted publication without making a partial course visible or duplicating an entry.
 
 ### Operator workflow and request ownership
 
-Use one transactional ownership check for export, direct CLI claims, and app builds. Protect operator API routes with the bearer gate. Repeated export or CLI startup can reuse a reservation. Release stops operator work before returning the request to the app.
+Use one transactional ownership check for export, direct CLI claims, and app builds. Database triggers refuse an app build on a reserved request and a reservation on a request with an active app build, so of two racing claims exactly one commits. Protect operator API routes with the bearer gate. Repeated export or CLI startup can reuse a reservation. Release stops operator work before returning the request to the app.
 
 After upgrading from v1, the operator runs export once to reserve requests already in progress. Keep operator credentials and checkpoints separate from the app. The shared builder hands the validated draft and audit evidence to the v1 release workflow. [v1 operator workflow](../v1/plan.md#operator-workflow)
 

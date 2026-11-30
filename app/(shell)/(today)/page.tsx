@@ -59,7 +59,7 @@ export default async function TodayPage() {
               <RowSection title="Requested" gap>
                 {view.requested.map((r) => (
                   <li key={r.id}>
-                    <RequestTile title={r.text} reason={r.reason} />
+                    <RequestTile request={r} />
                   </li>
                 ))}
               </RowSection>

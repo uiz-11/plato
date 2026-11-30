@@ -56,7 +56,7 @@ test("journey 1: request a course, then see it as Requested", async ({
   const tile = requested.locator("[data-slot=request-tile]")
   await expect(tile).toHaveCount(1)
   await expect(tile).toContainText("My mum asked if mRNA vaccines")
-  await expect(tile).toContainText("requested")
+  await expect(tile).toContainText("not started")
 
   // The same request in the Library.
   await page.goto("/library")

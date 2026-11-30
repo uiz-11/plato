@@ -1,0 +1,106 @@
+// The shared builder's vocabulary (spec FR-008–FR-018): build states, the six
+// stages and their statuses, pause reasons, and step kinds. Framework-free, so
+// the app runner, the operator CLI and the database schema share one list.
+//
+// No `@/` imports: drizzle-kit loads this file through `lib/db/schema.ts`.
+
+/** Where a build runs (FR-021). The app and operator keep separate databases. */
+export const BUILD_ORIGINS = ["app", "operator"] as const
+export type BuildOrigin = (typeof BUILD_ORIGINS)[number]
+
+/**
+ * A build's lifecycle. *Queued*, *Building* and *Paused* are active (FR-009);
+ * a request has at most one active build (FR-008). *Cancelled* builds are kept
+ * for their activity log but never count towards the request's status (FR-010).
+ */
+export const BUILD_STATES = [
+  "queued",
+  "building",
+  "paused",
+  "done",
+  "not_built",
+  "cancelled",
+] as const
+export type BuildState = (typeof BUILD_STATES)[number]
+
+export const ACTIVE_BUILD_STATES = [
+  "queued",
+  "building",
+  "paused",
+] as const satisfies readonly BuildState[]
+export type ActiveBuildState = (typeof ACTIVE_BUILD_STATES)[number]
+
+export function isActiveBuildState(s: BuildState): s is ActiveBuildState {
+  return (ACTIVE_BUILD_STATES as readonly BuildState[]).includes(s)
+}
+
+/** The six ordered stages (FR-017). */
+export const BUILD_STAGES = [
+  "key_questions",
+  "scope",
+  "research",
+  "write",
+  "check",
+  "publish",
+] as const
+export type BuildStage = (typeof BUILD_STAGES)[number]
+
+/** A stage's status (FR-018). */
+export const STAGE_STATUSES = [
+  "waiting",
+  "running",
+  "fixing",
+  "paused",
+  "passed",
+  "failed",
+] as const
+export type StageStatus = (typeof STAGE_STATUSES)[number]
+
+/** Each gate has at most three attempts, including the first (FR-018). */
+export const MAX_GATE_ATTEMPTS = 3
+
+/** Why a build is *Paused* (FR-011). */
+export const PAUSE_REASONS = [
+  /** Plan or app usage limit. Waits for Continue. */
+  "usage_limit",
+  /** Disconnected, plan usage off, or access lost. Resumes automatically. */
+  "access_lost",
+  /** Account or workspace ineligible. Resumes automatically. */
+  "not_eligible",
+  /** Another account is active. Waits for Continue. */
+  "different_account",
+  /** Extended outage, or an interrupted step that needs approval to repeat. */
+  "interrupted",
+] as const
+export type PauseReason = (typeof PAUSE_REASONS)[number]
+
+/**
+ * Reasons that wait for the learner's Continue. Changing the active
+ * registration alone never clears them (FR-013).
+ */
+export const CONTINUE_REQUIRED: ReadonlySet<PauseReason> = new Set([
+  "usage_limit",
+  "different_account",
+  "interrupted",
+])
+
+/** A step is one model request or tool use (spec Key Entities). */
+export const STEP_KINDS = ["model", "tool"] as const
+export type StepKind = (typeof STEP_KINDS)[number]
+
+/**
+ * *Running* until its result commits. A step still *Running* when the runner
+ * starts was interrupted; `tries` says how often it has started (FR-013).
+ */
+export const STEP_STATUSES = ["running", "committed"] as const
+export type StepStatus = (typeof STEP_STATUSES)[number]
+
+/** What an activity log entry records (FR-015, FR-019). */
+export const ACTIVITY_KINDS = [
+  "step",
+  "problem",
+  "retry",
+  "fix",
+  "status",
+] as const
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number]

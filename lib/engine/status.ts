@@ -9,6 +9,12 @@ import type {
   PublishedEntry,
 } from "@/lib/content/schema"
 
+import {
+  isActiveBuildState,
+  type ActiveBuildState,
+  type BuildState,
+} from "@/lib/builder/types"
+
 import type { Day, LessonPosition, SelfMark } from "./types"
 
 /** The `lesson_progress` columns the engine reads and writes (§6). */
@@ -41,7 +47,12 @@ export type LessonStatus =
   "not_started" | "in_progress" | "completed" | "skipped"
 export type CheckpointStatus = "locked" | "open" | "done"
 export type CourseStatus = "ready" | "in_progress" | "complete"
-export type RequestStatus = "requested" | "not_built" | "published"
+/**
+ * v1's *Requested* is v1.1's *Not started* (spec FR-009). A request with a
+ * *Queued*, *Building* or *Paused* build is *Building*.
+ */
+export type RequestStatus =
+  "not_started" | "building" | "not_built" | "published"
 
 /** What a session works on inside its course (§7.6). */
 export type Target =
@@ -261,20 +272,74 @@ export function nextTarget(
 
 // --- Requests ---------------------------------------------------------------
 
+/** A request as its status needs it. */
+export interface RequestRef {
+  id: string
+  /** Set while operator export holds the request (spec FR-022). */
+  operatorReservedAt?: number | null
+}
+
+/** A build as its request's status needs it. */
+export interface RequestBuild {
+  requestId: string
+  state: BuildState
+  notBuiltReason: string | null
+  finishedAt: number | null
+}
+
+export type RequestStatusInfo =
+  | { status: "published" }
+  | { status: "building"; build: ActiveBuildState }
+  | { status: "not_built"; reason: string }
+  | { status: "not_started"; reservedByOperator: boolean }
+
 /**
- * *Published* if a manifest entry has its `requestId`; *Not built* (with its
- * reason) if `not-built.json` lists it; *Requested* otherwise (§7.9).
+ * A request's status (§7.9, spec FR-009, FR-010, FR-022):
+ *
+ * 1. *Published* if a manifest entry in either catalog root has its
+ *    `requestId`.
+ * 2. *Building*, with the build's status, while it has an active build.
+ * 3. *Not built*, with its reason, if its latest outcome is one: an app build
+ *    that ended *Not built*, or a `not-built.json` entry, whichever is later.
+ *    Cancelled builds never count, so cancelling a start-over restores the
+ *    previous *Not built* reason.
+ * 4. *Not started* otherwise, which covers v1's *Requested*. The operator's
+ *    reservation is shown alongside.
  */
 export function requestStatus(
-  requestId: string,
+  request: RequestRef,
   published: readonly Pick<PublishedEntry, "requestId">[],
-  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "reason">[]
-): { status: RequestStatus; reason?: string } {
-  if (published.some((p) => p.requestId === requestId)) {
+  notBuilt: readonly Pick<
+    NotBuiltEntry,
+    "requestId" | "reason" | "decidedAt"
+  >[],
+  builds: readonly RequestBuild[] = []
+): RequestStatusInfo {
+  if (published.some((p) => p.requestId === request.id)) {
     return { status: "published" }
   }
-  const nb = notBuilt.find((n) => n.requestId === requestId)
-  return nb
-    ? { status: "not_built", reason: nb.reason }
-    : { status: "requested" }
+  const own = builds.filter((b) => b.requestId === request.id)
+  const active = own.find((b) => isActiveBuildState(b.state))
+  if (active)
+    return { status: "building", build: active.state as ActiveBuildState }
+
+  let latest: { at: number; reason: string } | null = null
+  const consider = (at: number, reason: string) => {
+    if (!latest || at >= latest.at) latest = { at, reason }
+  }
+  for (const n of notBuilt)
+    if (n.requestId === request.id) consider(Date.parse(n.decidedAt), n.reason)
+  for (const b of own)
+    if (b.state === "not_built" && b.notBuiltReason !== null)
+      consider(b.finishedAt ?? 0, b.notBuiltReason)
+  if (latest)
+    return {
+      status: "not_built",
+      reason: (latest as { reason: string }).reason,
+    }
+
+  return {
+    status: "not_started",
+    reservedByOperator: (request.operatorReservedAt ?? null) !== null,
+  }
 }

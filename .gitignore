@@ -50,7 +50,8 @@ next-env.d.ts
 /blob-report/
 /playwright/.cache/
 
-# local databases
+# local databases, and the courses the app builds beside them
+/built/
 *.db
 *.db-shm
 *.db-wal

@@ -40,7 +40,6 @@ import { unified } from "unified"
 import { SKIP, visit } from "unist-util-visit"
 
 import {
-  contentRoot,
   ContentError,
   getCourse,
   type ContentIssue,
@@ -766,10 +765,10 @@ export function getRenderedLesson(
   lessonId: string,
   opts: LoadOptions = {}
 ): RenderedLesson | null {
-  const root = opts.root ?? contentRoot()
-  const course = getCourse(courseId, { ...opts, root })
+  const course = getCourse(courseId, opts)
   if (!course?.lessonsById.has(lessonId)) return null
-  return memo(`rendered\0${root}\0${courseId}\0${lessonId}`, () =>
+  // Keyed by folder: the catalog spans two content roots.
+  return memo(`rendered\0${course.dir}\0${lessonId}`, () =>
     readOnly(renderLesson(course, lessonId))
   )
 }
@@ -779,10 +778,9 @@ export function getRenderedCourse(
   courseId: string,
   opts: LoadOptions = {}
 ): RenderedCourse | null {
-  const root = opts.root ?? contentRoot()
-  const course = getCourse(courseId, { ...opts, root })
+  const course = getCourse(courseId, opts)
   if (!course) return null
-  return memo(`rendered-course\0${root}\0${courseId}`, () => {
+  return memo(`rendered-course\0${course.dir}`, () => {
     const ctx: RenderContext = { sourceNumbers: course.sourceNumbers }
     const file = `courses/${courseId}/course.yaml`
     const { outOfScope, policyNote } = course.course

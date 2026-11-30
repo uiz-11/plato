@@ -15,6 +15,27 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
 
+import {
+  ACTIVITY_KINDS,
+  BUILD_ORIGINS,
+  BUILD_STAGES,
+  BUILD_STATES,
+  PAUSE_REASONS,
+  STAGE_STATUSES,
+  STEP_KINDS,
+  STEP_STATUSES,
+  type ActivityKind,
+  type BuildOrigin,
+  type BuildStage,
+  type BuildState,
+  type PauseReason,
+  type StageStatus,
+  type StepKind,
+  type StepStatus,
+} from "../builder/types"
+import { REGISTRATION_STATES, type RegistrationState } from "../chatgpt/state"
+// Relative, not `@/`: these are values, and drizzle-kit resolves only relative
+// imports. Type-only `@/` imports are erased before it runs.
 import type {
   AttemptContext,
   Confidence,
@@ -28,6 +49,10 @@ import type {
 
 const ms = (name: string) => integer(name)
 const bool = (name: string) => integer(name, { mode: "boolean" })
+
+/** `col IN ('a', 'b')` for a CHECK, from one of the shared value lists. */
+const oneOf = (col: unknown, values: readonly string[]) =>
+  sql`${col} IN (${sql.raw(values.map((v) => `'${v}'`).join(", "))})`
 
 // One row, id 1, seeded by migration 0001 with the defaults.
 export const settings = sqliteTable(
@@ -54,6 +79,10 @@ export const courseRequest = sqliteTable("course_request", {
   id: text("id").primaryKey(), // UUID
   text: text("text").notNull(),
   createdAt: ms("created_at").notNull(),
+  // Set when operator export reserves the request (spec FR-022). While set,
+  // the app cannot build it; a trigger in migration 0003 enforces both
+  // directions, so of two concurrent claims exactly one succeeds (SC-005).
+  operatorReservedAt: ms("operator_reserved_at"),
 })
 
 export const lessonProgress = sqliteTable(
@@ -207,3 +236,217 @@ export const session = sqliteTable(
 export const shownUpDay = sqliteTable("shown_up_day", {
   day: text("day").primaryKey(),
 })
+
+// ---------------------------------------------------------------------------
+// v1.1: the ChatGPT connection (spec FR-001–FR-005). Tokens never live here:
+// they are in protected files keyed by registration id, so a backup of this
+// database carries no credentials (plan: Deployment and restore).
+
+/** A saved account and workspace sign-in. The learner can keep several. */
+export const chatgptRegistration = sqliteTable(
+  "chatgpt_registration",
+  {
+    id: text("id").primaryKey(), // UUID; names the credential file
+    clientId: text("client_id").notNull(), // the issued `oaiapp_…` client ID
+    subject: text("subject").notNull(), // the ID token's `sub`
+    // The workspace binding; empty for a personal account, so the identity
+    // index below treats every personal sign-in of one `sub` as the same.
+    workspaceId: text("workspace_id").notNull().default(""),
+    email: text("email"),
+    name: text("name"),
+    workspaceName: text("workspace_name"),
+    state: text("state").$type<RegistrationState>().notNull().default("ready"),
+    // The grant includes `chatgpt.tokens.use.direct` (spec US1, scenario 2).
+    planUsage: bool("plan_usage").notNull().default(false),
+    // An observed usage limit (FR-011). Kept across reconnects and cancelled
+    // builds; only the learner's Continue clears it.
+    usageLimitedAt: ms("usage_limited_at"),
+    createdAt: ms("created_at").notNull(),
+    updatedAt: ms("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("chatgpt_registration_client").on(t.clientId),
+    // One registration per verified identity and workspace binding (plan).
+    uniqueIndex("chatgpt_registration_identity").on(t.subject, t.workspaceId),
+    check("chatgpt_registration_state", oneOf(t.state, REGISTRATION_STATES)),
+  ]
+)
+
+// One row, id 1, seeded by migration 0003.
+export const chatgptConnection = sqliteTable(
+  "chatgpt_connection",
+  {
+    id: integer("id").primaryKey(),
+    // `urn:uuid:<v4>`, created before this host's first sign-in. A server
+    // install keeps its own when a session is transferred to it.
+    hostId: text("host_id"),
+    // The one active account and workspace (FR-001). Null is *Not connected*.
+    activeRegistrationId: text("active_registration_id").references(
+      () => chatgptRegistration.id,
+      { onDelete: "set null" }
+    ),
+    // The plan-usage offer was shown on a shell visit (FR-005).
+    offerSeenAt: ms("offer_seen_at"),
+    // Plan usage was first enabled; its notice shows until dismissed, once
+    // (FR-005, SC-001).
+    planUsageFirstEnabledAt: ms("plan_usage_first_enabled_at"),
+    planNoticeDismissedAt: ms("plan_notice_dismissed_at"),
+    updatedAt: ms("updated_at").notNull(),
+  },
+  (t) => [check("chatgpt_connection_one_row", sql`${t.id} = 1`)]
+)
+
+// ---------------------------------------------------------------------------
+// v1.1: builds and their checkpoints (spec FR-008–FR-019). The app and the
+// operator CLI each keep these in their own database; the operator's mirrors
+// the requests it exported into its own `course_request`.
+
+export const build = sqliteTable(
+  "build",
+  {
+    id: text("id").primaryKey(), // UUID
+    // Submission order: the queue runs in ascending `seq` (FR-008).
+    seq: integer("seq").notNull(),
+    requestId: text("request_id")
+      .notNull()
+      .references(() => courseRequest.id),
+    origin: text("origin").$type<BuildOrigin>().notNull(),
+    // The registration that started the build (FR-011, *Different account*).
+    registrationId: text("registration_id").references(
+      () => chatgptRegistration.id,
+      { onDelete: "set null" }
+    ),
+    state: text("state").$type<BuildState>().notNull().default("queued"),
+    stage: text("stage").$type<BuildStage>().notNull().default("key_questions"),
+    pauseReason: text("pause_reason").$type<PauseReason>(),
+    // The one-line *Not built* reason (FR-018).
+    notBuiltReason: text("not_built_reason"),
+    // The failed build this one starts over (FR-010). Cancelling it restores
+    // that build's *Not built* outcome, because cancelled builds do not count.
+    startOverOf: text("start_over_of"),
+    // The published course, once *Done* (FR-020).
+    courseId: text("course_id"),
+    // Displayed progress in thousandths. Never decreases (FR-014; trigger).
+    progress: integer("progress").notNull().default(0),
+    createdAt: ms("created_at").notNull(),
+    startedAt: ms("started_at"),
+    // Last forward progress, for the 5-minute stall (FR-015).
+    progressAt: ms("progress_at"),
+    finishedAt: ms("finished_at"),
+    updatedAt: ms("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("build_seq").on(t.seq),
+    // At most one active build per request (FR-008).
+    uniqueIndex("build_one_active_per_request")
+      .on(t.requestId)
+      .where(sql`${t.state} IN ('queued', 'building', 'paused')`),
+    // One in-app build runs at a time (FR-008).
+    uniqueIndex("build_one_running_in_app")
+      .on(sql`(1)`)
+      .where(sql`${t.state} = 'building' AND ${t.origin} = 'app'`),
+    index("build_request").on(t.requestId),
+    check("build_origin", oneOf(t.origin, BUILD_ORIGINS)),
+    check("build_state", oneOf(t.state, BUILD_STATES)),
+    check("build_stage", oneOf(t.stage, BUILD_STAGES)),
+    check(
+      "build_pause_reason",
+      sql`(${t.state} = 'paused') = (${t.pauseReason} IS NOT NULL) AND (${t.pauseReason} IS NULL OR ${oneOf(t.pauseReason, PAUSE_REASONS)})`
+    ),
+    check(
+      "build_not_built_reason",
+      sql`(${t.state} = 'not_built') = (${t.notBuiltReason} IS NOT NULL)`
+    ),
+    check(
+      "build_course",
+      sql`${t.state} <> 'done' OR ${t.courseId} IS NOT NULL`
+    ),
+    check("build_progress", sql`${t.progress} BETWEEN 0 AND 1000`),
+  ]
+)
+
+/** Each build has a row for every stage (FR-017, FR-018). */
+export const buildStage = sqliteTable(
+  "build_stage",
+  {
+    buildId: text("build_id")
+      .notNull()
+      .references(() => build.id, { onDelete: "cascade" }),
+    stage: text("stage").$type<BuildStage>().notNull(),
+    status: text("status").$type<StageStatus>().notNull().default("waiting"),
+    // Gate attempts started, including the first (FR-018).
+    attempts: integer("attempts").notNull().default(0),
+    // What the stage produced, shown once it passes (FR-015).
+    result: text("result", { mode: "json" }).$type<unknown>(),
+    startedAt: ms("started_at"),
+    endedAt: ms("ended_at"),
+    updatedAt: ms("updated_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.buildId, t.stage] }),
+    check("build_stage_stage", oneOf(t.stage, BUILD_STAGES)),
+    check("build_stage_status", oneOf(t.status, STAGE_STATUSES)),
+    check("build_stage_attempts", sql`${t.attempts} BETWEEN 0 AND 3`),
+  ]
+)
+
+/**
+ * The durable checkpoint: one row per model request or tool use (FR-019). A
+ * step's result and the conversation state to continue from commit together
+ * with its activity entry, so recovery repeats at most the step still
+ * *Running* (FR-013).
+ */
+export const buildStep = sqliteTable(
+  "build_step",
+  {
+    buildId: text("build_id")
+      .notNull()
+      .references(() => build.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(), // 1, 2, … within the build
+    stage: text("stage").$type<BuildStage>().notNull(),
+    attempt: integer("attempt").notNull(), // the gate attempt it belongs to
+    kind: text("kind").$type<StepKind>().notNull(),
+    name: text("name").notNull(), // the tool or the model task
+    status: text("status").$type<StepStatus>().notNull().default("running"),
+    // Times started; an interrupted step repeats automatically once (plan).
+    tries: integer("tries").notNull().default(1),
+    // Explicit input history and tool state to replay or continue from.
+    state: text("state", { mode: "json" }).$type<unknown>(),
+    result: text("result", { mode: "json" }).$type<unknown>(),
+    startedAt: ms("started_at").notNull(),
+    committedAt: ms("committed_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.buildId, t.seq] }),
+    check("build_step_stage", oneOf(t.stage, BUILD_STAGES)),
+    check("build_step_kind", oneOf(t.kind, STEP_KINDS)),
+    check("build_step_status", oneOf(t.status, STEP_STATUSES)),
+    check(
+      "build_step_committed",
+      sql`(${t.status} = 'committed') = (${t.committedAt} IS NOT NULL)`
+    ),
+  ]
+)
+
+/**
+ * The activity log, in plain language, never with credentials or account
+ * identifiers (FR-015). Append-only.
+ */
+export const buildActivity = sqliteTable(
+  "build_activity",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    buildId: text("build_id")
+      .notNull()
+      .references(() => build.id, { onDelete: "cascade" }),
+    at: ms("at").notNull(),
+    stage: text("stage").$type<BuildStage>(),
+    stepSeq: integer("step_seq"),
+    kind: text("kind").$type<ActivityKind>().notNull(),
+    message: text("message").notNull(),
+  },
+  (t) => [
+    index("build_activity_build").on(t.buildId, t.id),
+    check("build_activity_kind", oneOf(t.kind, ACTIVITY_KINDS)),
+  ]
+)

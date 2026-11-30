@@ -133,19 +133,43 @@ describe("course and request shapes", () => {
   })
 
   it("renders requests as dashed tiles with nothing to open", () => {
-    const requested = html(<RequestTile title="Climate tipping points" />)
+    const requested = html(
+      <RequestTile
+        request={{
+          id: "r1",
+          text: "Climate tipping points",
+          status: "not_started",
+          reservedByOperator: false,
+        }}
+      />
+    )
     expect(requested).toContain("border-dashed")
     expect(requested).not.toContain("<a ")
     expect(requested).not.toContain("<button")
-    expect(requested).toContain(">requested<")
+    expect(requested).toContain(">not started<")
     const notBuilt = html(
       <RequestTile
-        title="Fix my Wi-Fi"
-        reason="A support request, not a topic to learn"
+        request={{
+          id: "r2",
+          text: "Fix my Wi-Fi",
+          status: "not_built",
+          reason: "A support request, not a topic to learn",
+        }}
       />
     )
     expect(notBuilt).toContain(">not built<")
     expect(notBuilt).toContain("A support request, not a topic to learn")
+  })
+
+  it("shows an active build's own status", () => {
+    for (const build of ["queued", "building", "paused"] as const)
+      expect(
+        html(
+          <RequestTile
+            request={{ id: "r3", text: "Tides", status: "building", build }}
+          />
+        )
+      ).toContain(`>${build}<`)
   })
 })
 

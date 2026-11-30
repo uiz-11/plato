@@ -1,6 +1,6 @@
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 
 import { vi } from "vitest"
 
@@ -45,6 +45,8 @@ export function setupDal(): { db: Db; close: () => void } {
   const t = createTestDb()
   g.__platoDb = t.db
   vi.stubEnv("PLATO_CONTENT_DIR", FIXTURE_CONTENT)
+  // An empty built catalog beside the test database.
+  vi.stubEnv("PLATO_BUILT_DIR", join(dirname(t.path), "built"))
   vi.stubEnv("PLATO_PASSCODE", "")
   vi.stubEnv("PLATO_COOKIE_SECRET", "")
   vi.stubEnv("PLATO_TEST_HOOKS", "")

@@ -31,6 +31,7 @@ With no `PLATO_PASSCODE` set, development has no passcode gate.
 | `PLATO_TIME_ZONE` | no (default `UTC`) | The learner's IANA time zone. A day starts at 04:00 local time. |
 | `PLATO_URL` | operator machine only | The app's URL, for `npm run requests:export` |
 | `PLATO_CONTENT_DIR` | no (default `<app root>/content`) | The content root |
+| `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`) | Where the app publishes the courses it builds. Keep it on the database's volume. Their ids start with `app-`, which deployed courses cannot use. |
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.
