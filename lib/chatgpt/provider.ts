@@ -131,7 +131,6 @@ export function isCallbackUri(uri: string): boolean {
   return (
     url.protocol === "http:" &&
     url.hostname === "127.0.0.1" &&
-    url.port !== "" &&
     url.pathname === CALLBACK_PATH &&
     !url.search &&
     !url.hash

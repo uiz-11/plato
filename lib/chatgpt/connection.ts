@@ -34,12 +34,7 @@ import {
   revokeRefreshToken,
   type RevokeOptions,
 } from "./oauth"
-import {
-  DYNAMIC_CLIENT_ID,
-  isCallbackUri,
-  SCOPES,
-  type Endpoints,
-} from "./provider"
+import { DYNAMIC_CLIENT_ID, isCallbackUri, type Endpoints } from "./provider"
 import {
   chooseModel,
   createResponse,
@@ -447,15 +442,15 @@ export class ChatGPTConnection {
     if (existing && existing.subject !== identity.sub)
       return { outcome: "failed", reason: "different_account" }
 
-    // RFC 6749 lets the token endpoint omit `scope` when the grant is the
-    // one requested. Fall back to the callback's `scope`, then the request.
-    if (!tokens.scopes.length) {
-      const fromCallback = (q.get("scope") ?? "").split(/\s+/).filter(Boolean)
+    // The token response's `scope` decides plan usage. If it is missing,
+    // the callback's `scope` is the next record of the grant. With neither,
+    // the grant is unknown, so plan usage stays off: the learner can grant
+    // it again, but Plato never assumes a permission (research: Validation).
+    if (!tokens.scopes.length)
       tokens = {
         ...tokens,
-        scopes: fromCallback.length ? fromCallback : [...SCOPES],
+        scopes: (q.get("scope") ?? "").split(/\s+/).filter(Boolean),
       }
-    }
     const planUsage = grantsPlanUsage(tokens.scopes)
     const id = existing?.id ?? randomUUID()
     const now = this.now()
@@ -471,63 +466,70 @@ export class ChatGPTConnection {
           hostId: this.hostId(),
         })
       )
-      return this.db.transaction((tx) => {
-        if (existing)
-          tx.update(chatgptRegistration)
-            .set({
-              email: identity.email ?? existing.email,
-              name: identity.name ?? existing.name,
-              // A fresh, validated sign-in: ChatGPT accepts the session again.
-              // An observed usage limit stays until Continue (FR-011).
-              state:
-                existing.state === "not_eligible" ? "not_eligible" : "ready",
-              planUsage,
-              updatedAt: now,
-            })
-            .where(eq(chatgptRegistration.id, id))
-            .run()
-        else
-          tx.insert(chatgptRegistration)
-            .values({
-              id,
-              clientId,
-              subject: identity.sub,
-              email: identity.email,
-              name: identity.name,
-              planUsage,
-              createdAt: now,
-              updatedAt: now,
-            })
-            .run()
+      try {
+        return this.db.transaction((tx) => {
+          if (existing)
+            tx.update(chatgptRegistration)
+              .set({
+                email: identity.email ?? existing.email,
+                name: identity.name ?? existing.name,
+                // A fresh, validated sign-in: ChatGPT accepts the session again.
+                // An observed usage limit stays until Continue (FR-011).
+                state:
+                  existing.state === "not_eligible" ? "not_eligible" : "ready",
+                planUsage,
+                updatedAt: now,
+              })
+              .where(eq(chatgptRegistration.id, id))
+              .run()
+          else
+            tx.insert(chatgptRegistration)
+              .values({
+                id,
+                clientId,
+                subject: identity.sub,
+                email: identity.email,
+                name: identity.name,
+                planUsage,
+                createdAt: now,
+                updatedAt: now,
+              })
+              .run()
 
-        const conn = tx
-          .select()
-          .from(chatgptConnection)
-          .where(eq(chatgptConnection.id, 1))
-          .get()!
-        const previous = conn.activeRegistrationId
-        const activated = previous === null || previous === id || planUsage
-        const firstPlanUsage =
-          planUsage && activated && conn.planUsageFirstEnabledAt === null
-        tx.update(chatgptConnection)
-          .set({
-            ...(activated ? { activeRegistrationId: id } : {}),
-            ...(firstPlanUsage ? { planUsageFirstEnabledAt: now } : {}),
-            updatedAt: now,
-          })
-          .where(eq(chatgptConnection.id, 1))
-          .run()
-        return {
-          outcome: planUsage
-            ? ("connected" as const)
-            : ("plan_usage_off" as const),
-          registrationId: id,
-          activated,
-          switched: activated && previous !== null && previous !== id,
-          previous,
-          firstPlanUsage,
-        }
-      })
+          const conn = tx
+            .select()
+            .from(chatgptConnection)
+            .where(eq(chatgptConnection.id, 1))
+            .get()!
+          const previous = conn.activeRegistrationId
+          const activated = previous === null || previous === id || planUsage
+          const firstPlanUsage =
+            planUsage && activated && conn.planUsageFirstEnabledAt === null
+          tx.update(chatgptConnection)
+            .set({
+              ...(activated ? { activeRegistrationId: id } : {}),
+              ...(firstPlanUsage ? { planUsageFirstEnabledAt: now } : {}),
+              updatedAt: now,
+            })
+            .where(eq(chatgptConnection.id, 1))
+            .run()
+          return {
+            outcome: planUsage
+              ? ("connected" as const)
+              : ("plan_usage_off" as const),
+            registrationId: id,
+            activated,
+            switched: activated && previous !== null && previous !== id,
+            previous,
+            firstPlanUsage,
+          }
+        })
+      } catch (error) {
+        // A new registration that did not commit must not leave live tokens
+        // in a file nothing refers to.
+        if (!existing) this.store.remove(id)
+        throw error
+      }
     })
     // As for `activate`: running work on the replaced account stops (FR-004).
     const { previous, ...outcome } = result

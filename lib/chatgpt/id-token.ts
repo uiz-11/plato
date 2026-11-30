@@ -34,6 +34,9 @@ export class IdTokenError extends Error {
 /** Allowed clock skew, in seconds. */
 const LEEWAY_S = 5
 
+/** The JWKS request gives up after this long (as `AUTH_TIMEOUT_MS`). */
+const JWKS_TIMEOUT_MS = 30_000
+
 /** At most one JWKS fetch per minute for an unknown `kid` (research). */
 const REFETCH_MS = 60_000
 
@@ -61,6 +64,7 @@ async function signingKey(
     try {
       const res = await fetchImpl(jwksUrl, {
         headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(JWKS_TIMEOUT_MS),
       })
       if (!res.ok) throw new Error(`status ${res.status}`)
       body = (await res.json()) as { keys?: JsonWebKey[] }
@@ -148,6 +152,10 @@ export async function verifyIdToken(
   const aud = Array.isArray(p.aud) ? p.aud : [p.aud]
   if (!aud.includes(opts.audience))
     throw new IdTokenError("The ID token is for another client")
+  // OIDC Core 3.1.3.7: with several audiences, or any `azp`, the
+  // authorized party must be this client.
+  if ((aud.length > 1 || p.azp !== undefined) && p.azp !== opts.audience)
+    throw new IdTokenError("The ID token was issued to another client")
   const nowS = opts.now / 1000
   if (typeof p.exp !== "number" || p.exp + LEEWAY_S < nowS)
     throw new IdTokenError("The ID token has expired")

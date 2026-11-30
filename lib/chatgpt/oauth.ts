@@ -134,6 +134,19 @@ function parseTokenSet(body: unknown, now: number): TokenSet {
   }
 }
 
+/**
+ * Every request to the auth server gives up after this long. A refresh runs
+ * under its registration's lock, so a stalled one would otherwise block every
+ * later request, disconnect and sign-in for that account.
+ */
+export const AUTH_TIMEOUT_MS = 30_000
+
+/** The caller's signal, if any, bounded by `AUTH_TIMEOUT_MS`. */
+export function authSignal(signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(AUTH_TIMEOUT_MS)
+  return signal ? AbortSignal.any([signal, timeout]) : timeout
+}
+
 async function postForm(
   fetchImpl: Fetch,
   url: string,
@@ -148,7 +161,7 @@ async function postForm(
         accept: "application/json",
       },
       body: new URLSearchParams(form).toString(),
-      signal,
+      signal: authSignal(signal),
     })
   } catch (error) {
     throw oauthNetworkError(error)
@@ -242,6 +255,7 @@ async function revocationEndpoint(
   try {
     res = await fetchImpl(endpoints.discovery, {
       headers: { accept: "application/json" },
+      signal: authSignal(),
     })
   } catch (error) {
     throw oauthNetworkError(error)

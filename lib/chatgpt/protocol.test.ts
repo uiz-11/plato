@@ -19,7 +19,12 @@ import { classify, redact } from "./errors"
 import { FakeChatGPT } from "./fake"
 import { clearJwksCache, IdTokenError, verifyIdToken } from "./id-token"
 import { authorizeUrl, pkceChallenge } from "./oauth"
-import { isCallbackUri, providerEndpoints, providerProblem } from "./provider"
+import {
+  callbackUri,
+  isCallbackUri,
+  providerEndpoints,
+  providerProblem,
+} from "./provider"
 import {
   cleanSourceUrl,
   createResponse,
@@ -83,6 +88,20 @@ describe("ID-token validation", () => {
     ["session", { sid: "" }, /session/],
   ])("rejects a wrong %s", async (_, over, message) => {
     await expect(verify(fake.idToken(claims(over)))).rejects.toThrow(message)
+  })
+
+  it("requires azp to be this client when there are several audiences", async () => {
+    await expect(
+      verify(fake.idToken(claims({ aud: ["other", "oaiapp_1"], azp: "other" })))
+    ).rejects.toThrow(/another client/)
+    await expect(
+      verify(fake.idToken(claims({ aud: ["other", "oaiapp_1"] })))
+    ).rejects.toThrow(/another client/)
+    await expect(
+      verify(
+        fake.idToken(claims({ aud: ["other", "oaiapp_1"], azp: "oaiapp_1" }))
+      )
+    ).resolves.toMatchObject({ sub: "user-1" })
   })
 
   it("rejects a malformed published key without crashing", async () => {
@@ -167,9 +186,10 @@ describe("authorize URL", () => {
 
   it("accepts only loopback callbacks on /auth/callback", () => {
     expect(isCallbackUri("http://127.0.0.1:54321/auth/callback")).toBe(true)
+    // Port 80 normalises to no port; it is still a loopback callback.
+    expect(isCallbackUri(callbackUri(80))).toBe(true)
     for (const uri of [
       "http://localhost:1455/auth/callback",
-      "http://127.0.0.1/auth/callback",
       "http://127.0.0.1:1455/auth/callback?x=1",
       "http://127.0.0.1:1455/auth/callback/",
       "nonsense",

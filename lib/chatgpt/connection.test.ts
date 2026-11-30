@@ -1,8 +1,15 @@
-import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Db } from "@/lib/db/client"
 import { chatgptConnection, chatgptRegistration } from "@/lib/db/schema"
@@ -164,6 +171,29 @@ describe("first registration", () => {
     // A declined plan-usage grant still shows through the callback's scope.
     fake.consent = "no_plan_usage"
     expect(await signIn()).toMatchObject({ outcome: "plan_usage_off" })
+  })
+
+  it("keeps plan usage off when no scope is reported anywhere", async () => {
+    fake.omitScope = true
+    const { url } = chatgpt.beginAuthorization({ redirectUri: REDIRECT })
+    const cb = new URL(await fake.authorize(url)).searchParams
+    cb.delete("scope")
+    expect(await chatgpt.completeAuthorization(cb)).toMatchObject({
+      outcome: "plan_usage_off",
+      firstPlanUsage: false,
+    })
+  })
+
+  it("removes the credential file when saving a new registration fails", async () => {
+    db.$client.exec(
+      "CREATE TEMP TRIGGER fail_insert BEFORE INSERT ON chatgpt_registration BEGIN SELECT RAISE(ABORT, 'boom'); END"
+    )
+    await expect(signIn()).rejects.toThrow(/boom/)
+    expect(
+      existsSync(join(dir, "credentials"))
+        ? readdirSync(join(dir, "credentials"))
+        : []
+    ).toEqual([])
   })
 
   it("leaves Plato not connected when the learner cancels (edge case)", async () => {
@@ -432,6 +462,27 @@ describe("tokens", () => {
       outputText: "OK",
     })
     expect(registration(first).state).toBe("ready")
+  })
+
+  it("gives up on a stalled auth server and releases the account", async () => {
+    const id = await connected()
+    clock += 56 * 60 * 1000
+    // Every auth request times out at once.
+    const spy = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() =>
+        AbortSignal.abort(new DOMException("t", "TimeoutError"))
+      )
+    try {
+      await expect(chatgpt.accessToken(id)).rejects.toMatchObject({
+        kind: "temporary",
+      })
+    } finally {
+      spy.mockRestore()
+    }
+    expect(chatgpt.store.has(id)).toBe(true)
+    // The lock was released: the next request goes through.
+    await expect(chatgpt.accessToken(id)).resolves.toMatch(/^fake-at-/)
   })
 
   it("lets concurrent 401s share one refresh", async () => {
