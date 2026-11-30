@@ -307,12 +307,12 @@ export type RequestStatusInfo =
  * 1. *Published* if a manifest entry in either catalog root has its
  *    `requestId`.
  * 2. *Building*, with the build's status, while it has an active build.
- *    Otherwise, an app build that is *Done* but whose course is not in the
- *    catalog (gone after a restore, or left out as unusable) makes it *Not
- *    built* with `COURSE_MISSING`, so it stays visible and is never exported
- *    again.
- * 3. *Not built*, with its reason, if its latest outcome is one: an app build
- *    that ended *Not built*, or a `not-built.json` entry, whichever is later.
+ * 3. *Not built*, with the reason of its latest outcome, whichever is later:
+ *    an app build that ended *Not built*, a `not-built.json` entry, or an app
+ *    build that is *Done* but whose course is not in the catalog (gone after
+ *    a restore, or left out as unusable), which gives `COURSE_MISSING`. So
+ *    such a request stays visible and is never exported again, and a later
+ *    outcome still shows.
  *    Cancelled builds never count, so cancelling a start-over restores the
  *    previous *Not built* reason.
  * 4. *Not started* otherwise, which covers v1's *Requested*, with whether
@@ -334,8 +334,6 @@ export function requestStatus(
   const active = own.find((b) => isActiveBuildState(b.state))
   if (active)
     return { status: "building", build: active.state as ActiveBuildState }
-  if (own.some((b) => b.state === "done"))
-    return { status: "not_built", reason: COURSE_MISSING }
 
   let latest: { at: number; reason: string } | null = null
   const consider = (at: number, reason: string) => {
@@ -343,9 +341,13 @@ export function requestStatus(
   }
   for (const n of notBuilt)
     if (n.requestId === request.id) consider(Date.parse(n.decidedAt), n.reason)
-  for (const b of own)
+  for (const b of own) {
     if (b.state === "not_built" && b.notBuiltReason !== null)
       consider(b.finishedAt ?? 0, b.notBuiltReason)
+    // Done, but its course is not in the catalog, or step 1 would have
+    // returned.
+    if (b.state === "done") consider(b.finishedAt ?? 0, COURSE_MISSING)
+  }
   if (latest)
     return {
       status: "not_built",

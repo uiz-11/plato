@@ -73,7 +73,9 @@ export async function exportRequests(
   let response: Response
   try {
     // Redirects are not followed, so the passcode only goes to PLATO_URL.
+    // POST reserves the requests for the operator (spec FR-022).
     response = await get(url, {
+      method: "POST",
       headers: passcode ? { Authorization: `Bearer ${passcode}` } : {},
       redirect: "manual",
     })

@@ -264,6 +264,23 @@ describe("request status", () => {
     expect(
       requestStatus({ id: "r3" }, [], notBuilt, [b("r3", "done", null, 9)])
     ).toEqual({ status: "not_built", reason: COURSE_MISSING })
+    // A later outcome shows: a start-over that failed, or the operator's.
+    expect(
+      requestStatus(
+        { id: "r3" },
+        [],
+        [],
+        [b("r3", "done", null, 9), b("r3", "not_built", "Too broad", 20)]
+      )
+    ).toEqual({ status: "not_built", reason: "Too broad" })
+    expect(
+      requestStatus(
+        { id: "r3" },
+        [],
+        [{ requestId: "r3", reason: "No.", decidedAt: "2026-01-01T00:00:00Z" }],
+        [b("r3", "done", null, 9)]
+      )
+    ).toEqual({ status: "not_built", reason: "No." })
     // Its course in the catalog makes it Published.
     expect(
       requestStatus({ id: "r3" }, [{ requestId: "r3" }], notBuilt, [

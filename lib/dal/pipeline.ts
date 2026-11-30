@@ -20,21 +20,33 @@ export interface OpenRequest {
 }
 
 /**
- * *Not started* requests, oldest first, for `GET /api/pipeline/requests`
- * (§11.1): neither published in either catalog root nor *Not built*, and
- * without an active app build. Export reserves every request it returns, so
- * the app cannot build it until the operator publishes it, marks it *Not
- * built*, or releases it (spec FR-022). A repeat export returns and keeps the
- * same reservations. Reading and reserving share one transaction, and the
- * database refuses a reservation on a request with an active app build, so a
- * racing app build and export cannot both claim a request (SC-005).
+ * *Not started* requests, oldest first (§11.1): neither published in either
+ * catalog root nor *Not built*, and without an active app build. Read-only,
+ * for `GET /api/pipeline/requests`.
  */
 export async function listOpenRequests(): Promise<OpenRequest[]> {
   await requireLearner()
+  return openRequests(false)
+}
+
+/**
+ * The same requests, each reserved for the operator, for `POST
+ * /api/pipeline/requests`, which `requests:export` calls. The app cannot build
+ * a reserved request until the operator publishes it, marks it *Not built*,
+ * or releases it (spec FR-022). A repeat export returns and keeps the same
+ * reservations. Reading and reserving share one transaction, and the database
+ * refuses a reservation on a request with an active app build, so a racing
+ * app build and export cannot both claim a request (SC-005).
+ */
+export async function reserveOpenRequests(): Promise<OpenRequest[]> {
+  await requireLearner()
+  return openRequests(true)
+}
+
+function openRequests(reserve: boolean): OpenRequest[] {
   const published = catalogPublished()
   const notBuilt = readNotBuilt()
-  const db = getDb()
-  const open = db.transaction((tx) => {
+  const open = getDb().transaction((tx) => {
     const builds = readRequestBuilds(tx)
     const rows = readRequests(tx).filter(
       (r) =>
@@ -43,7 +55,7 @@ export async function listOpenRequests(): Promise<OpenRequest[]> {
     const unreserved = rows
       .filter((r) => r.operatorReservedAt === null)
       .map((r) => r.id)
-    if (unreserved.length)
+    if (reserve && unreserved.length)
       tx.update(courseRequest)
         .set({ operatorReservedAt: now() })
         .where(inArray(courseRequest.id, unreserved))

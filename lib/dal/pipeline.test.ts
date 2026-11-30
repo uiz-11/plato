@@ -5,7 +5,7 @@ import type { Db } from "@/lib/db/client"
 import { build, courseRequest } from "@/lib/db/schema"
 import { setNow, setupDal } from "@/test/dal"
 
-import { listOpenRequests } from "./pipeline"
+import { listOpenRequests, reserveOpenRequests } from "./pipeline"
 import { getTodayView } from "./today"
 
 vi.mock("next/headers", () => ({
@@ -51,8 +51,19 @@ const reservedAt = (id: string) =>
     ?.operatorReservedAt
 
 describe("listOpenRequests", () => {
-  it("returns Not started requests and reserves them", async () => {
+  it("lists Not started requests without reserving them", async () => {
     expect((await listOpenRequests()).map((r) => r.id)).toEqual([
+      "r-open",
+      "r-later",
+    ])
+    expect(reservedAt("r-open")).toBeNull()
+    expect(reservedAt("r-later")).toBeNull()
+  })
+})
+
+describe("reserveOpenRequests", () => {
+  it("returns Not started requests and reserves them", async () => {
+    expect((await reserveOpenRequests()).map((r) => r.id)).toEqual([
       "r-open",
       "r-later",
     ])
@@ -62,9 +73,9 @@ describe("listOpenRequests", () => {
   })
 
   it("returns the same requests again and keeps the first reservation", async () => {
-    await listOpenRequests()
+    await reserveOpenRequests()
     setNow("2026-11-25T12:00:00Z")
-    expect((await listOpenRequests()).map((r) => r.id)).toEqual([
+    expect((await reserveOpenRequests()).map((r) => r.id)).toEqual([
       "r-open",
       "r-later",
     ])
@@ -72,7 +83,7 @@ describe("listOpenRequests", () => {
   })
 
   it("then the app cannot build an exported request", async () => {
-    await listOpenRequests()
+    await reserveOpenRequests()
     expect(() =>
       db
         .insert(build)
@@ -89,7 +100,7 @@ describe("listOpenRequests", () => {
   })
 
   it("shows the reservation on Today", async () => {
-    await listOpenRequests()
+    await reserveOpenRequests()
     const rows = (await getTodayView()).requested
     expect(rows.find((r) => r.id === "r-open")).toMatchObject({
       status: "not_started",
