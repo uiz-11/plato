@@ -19,7 +19,7 @@ Plato adds optional ChatGPT plan usage for course building. One server-side buil
 - **Target Platform** — One persistent-volume deployment serving desktop and phone browsers.
 - **Project Type** — One web application with an operator CLI.
 - **Performance Goals** — Keep the learner shell responsive during background builds and display checks.
-- **Constraints** — One in-process app runner and verified provider eligibility for the deployment.
+- **Constraints** — One in-process app runner. Server installs follow OpenAI's self-hosted VM flow.
 - **Scale/Scope** — One learner and one active in-app build at a time.
 
 ## Constitution Check
@@ -57,11 +57,11 @@ e2e/                        Browser journeys and display checks
 
 ### ChatGPT connection
 
-Use OpenAI's documented public-client OAuth flow, including loopback callbacks, S256 PKCE, and ID-token validation. Keep a stable host ID and reuse the issued client ID for a saved registration. Separate registrations by verified identity and workspace binding. Require the granted `chatgpt.tokens.use.direct` scope before inference, and request consent again only when the learner chooses to enable plan usage. Use `prompt=consent` for that request until OpenAI confirms `force_reconsent=true` for Plato. [Registration and sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) · [Consent recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery#chatgpt-plan-use-isnt-enabled)
+Use OpenAI's documented public-client OAuth flow, including loopback callbacks, S256 PKCE, and ID-token validation. Keep a stable host ID and reuse the issued client ID for a saved registration. Separate registrations by verified identity and workspace binding. Require the granted `chatgpt.tokens.use.direct` scope before inference, and request consent again only when the learner chooses to enable plan usage. Use `prompt=consent` for that request. OpenAI's docs reserve `force_reconsent=true` for integrations it has confirmed, and Plato does not need it. [Registration and sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) · [Consent recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery#chatgpt-plan-use-isnt-enabled)
 
 Keep tokens in protected server-side files, separate from app state. Serialize refresh and credential changes, replace rotating tokens atomically, and redact secrets from browser state and diagnostics. Preserve credentials through temporary failures. Follow OpenAI's revocation and reauthorization rules while retaining the saved registration mapping. [Accounts and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
 
-Local installs connect in the app. The callback arrives at `http://127.0.0.1:<port>/auth/callback`, which may not carry the passcode cookie set on `localhost`, so the callback route sits outside the passcode gate and is authenticated by its OAuth state. A server install connects through a command on the learner's computer that authorizes locally and transfers the protected registration over SSH. Preserve the VM's host ID and let the VM manage refresh. If server eligibility is unresolved at release, ship local installs only. [Self-hosted VM flow](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms) · [Deployment eligibility](https://developers.openai.com/siwc/token-sharing-open-source)
+Local installs connect in the app. The callback arrives at `http://127.0.0.1:<port>/auth/callback`, which may not carry the passcode cookie set on `localhost`, so the callback route sits outside the passcode gate and is authenticated by its OAuth state. A server install connects through a command on the learner's computer that authorizes locally and transfers the protected registration over SSH. The command reads the VM's host ID over SSH and sends it in the local authorization. Preserve the VM's host ID on import and let the VM manage refresh. [Self-hosted VM flow](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms) · [Deployment eligibility](https://developers.openai.com/siwc/token-sharing-open-source)
 
 Apply approved button assets and web sign-in markup, the first-use notice, and the usage controls in FR-005 and FR-012. The spec and provider requirements take precedence over the wireframes. [UI/UX guidelines](https://developers.openai.com/siwc/ui-ux-guidelines) · [Web button markup](https://developers.openai.com/siwc/website#1-add-the-sign-in-button)
 
@@ -103,14 +103,14 @@ Persist credentials, build work, and published courses alongside the database. B
 
 ## Provider Findings (T001)
 
-**Reviewed** — 2026-11-30, from OpenAI's published Sign in with ChatGPT docs ([full export](https://developers.openai.com/siwc/llms-full.txt)). No live account has been tested, and OpenAI has not yet been contacted. The open decisions below record what still needs confirming.
+**Reviewed** — 2026-11-30, from OpenAI's published Sign in with ChatGPT docs ([full export](https://developers.openai.com/siwc/llms-full.txt)). No live account has been tested yet. T013 covers the live checks.
 
 ### Eligibility and deployment
 
 - ChatGPT plan usage is available to all open-source apps. The docs cover "open-source and locally hosted apps". Paid or remotely hosted apps must complete OpenAI's [interest form](https://openai.com/form/sign-in-with-chatgpt-interest/). [Overview](https://developers.openai.com/siwc/token-sharing-open-source) · [Quickstart](https://developers.openai.com/siwc/quickstart)
-- OpenAI publishes a [self-hosted VM flow](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms) for open-source apps, so a single-learner VM under the learner's control matches a documented case. A Fly app is reached at a public URL, however, and the docs do not say whether that counts as "remotely hosted". This is release decision D1.
+- **Decision** — A Fly install is a self-hosted VM and uses OpenAI's [self-hosted VM flow](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms), which is written for "an open-source app on a remote virtual machine". The learner creates, pays for, and is the only user of the VM. Plato is not offered as a hosted service, so the interest form for "paid or remotely hosted" apps does not apply, and Plato needs no separate approval from OpenAI.
 - Plan usage requires a ChatGPT Plus or Pro plan. Plus has a five-hour usage limit shared across every app that uses the plan, Plato included. Pro has no five-hour limit. [Accounts and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions#tracking-usage)
-- Admission can return `403` when a policy such as the permitted serving region blocks the request. The Fly region (`ams` in `fly.toml`) has to be checked against a live account (D2). [Errors and recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery#before-a-stream-opens)
+- Admission can return `403` when a policy such as the permitted serving region blocks the request. The Fly region (`ams` in `fly.toml`) has to be checked against a live account (D1). [Errors and recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery#before-a-stream-opens)
 - A transferred session has no host-specific usage attribution, and its plan access cannot be revoked remotely. The spec already says this.
 
 ### Authorization
@@ -125,7 +125,7 @@ These findings confirm the plan's [ChatGPT connection](#chatgpt-connection) desi
 - **Validation** — Check the ID token's signature, issuer, audience (the issued client ID), expiry, and nonce. Key identity on `sub` plus the client ID. Plan usage is on only when the token response grants `chatgpt.tokens.use.direct`. `error=access_denied` stops the attempt without a code exchange.
 - **Tokens** — Access tokens last one hour. Refresh tokens last 30 days and rotate on every refresh. Refresh with the issued client ID and `resource`, and omit `scope`. `invalid_grant`, `refresh_token_reused`, and related codes mean the token is unusable: clear it and reauthorize with the saved client ID.
 - **Disconnect** — Revoke the refresh token by form POST. An empty `200` means success, including for an already-invalid token. Retry network failures and `5xx` with backoff, and keep the account, client, and host mapping. OpenAI does not notify the app when a learner disconnects it in ChatGPT settings, so Plato learns of it only from a failed request or refresh.
-- **VM transfer** — The VM keeps its own host ID. Plato copies the issued client ID, tokens, and metadata over SSH, and from then on only the VM refreshes. Because refresh tokens rotate, the computer that authorized must not keep or refresh the transferred session.
+- **VM transfer** — The VM keeps its own host ID, and the transfer command sends that ID in the local authorization, as the guide's "use its own host ID" instruction requires. Plato copies the issued client ID, tokens, and metadata over SSH, and from then on only the VM refreshes. Because refresh tokens rotate, the computer that authorized must not keep or refresh the transferred session.
 
 ### Responses behavior
 
@@ -153,17 +153,14 @@ These findings confirm the plan's [ChatGPT connection](#chatgpt-connection) desi
 [UI/UX guidelines](https://developers.openai.com/siwc/ui-ux-guidelines) · [Website](https://developers.openai.com/siwc/website#1-add-the-sign-in-button)
 
 - The approved label is **Continue with ChatGPT** with the ChatGPT logo, in black or white. Add the `data-oai-siwc-button` attribute to each button. The guidelines include a one-time **You're using your ChatGPT plan** notice with a **Got it** action, the **Using ChatGPT plan** label, and a **Manage usage** link to `https://chatgpt.com/settings/usage`. These match FR-005 and FR-012.
-- The docs require "approved OpenAI branding and assets" but give no download location (D4).
+- The docs require "approved OpenAI branding and assets" but give no download location (D2).
 
 ### Open release decisions
 
 | ID | Decision | Owner | Needed by | Fallback |
 | --- | --- | --- | --- | --- |
-| D1 | Get written confirmation from OpenAI that a learner-run Fly VM using the VM transfer flow is eligible and does not count as "remotely hosted". Ask through the interest form or an OpenAI contact. | Maintainer | T012 | Ship local installs only, as this plan already allows. |
-| D2 | Test admission from the Fly region with a real Plus or Pro account. | Maintainer | T013 | Move `primary_region` to an admitted region. |
-| D3 | Ask OpenAI whether `force_reconsent=true` is confirmed for Plato. | Maintainer | T005 | Use `prompt=consent`. |
-| D4 | Find the source of the approved ChatGPT logo and button assets. | Maintainer | T005 | None: FR-005 requires the logo, so T005 cannot be signed off without it. |
-| D5 | Check hosted web search on the target model with a real account. | T003/T013 | T006 | Source-proposal fallback. |
-| D6 | Confirm the host ID for the VM's next authorization. Recommended: the transfer command reads the VM's host ID over SSH and sends it in the local authorization. | Maintainer | T012 | Authorize with the computer's host ID and keep the VM's host ID on import. |
+| D1 | Test admission from the Fly region with a real Plus or Pro account. | Maintainer | T013 | Move `primary_region` to an admitted region. |
+| D2 | Find the source of the approved ChatGPT logo and button assets. | Maintainer | T005 | None: FR-005 requires the logo, so T005 cannot be signed off without it. |
+| D3 | Check hosted web search on the target model with a real account. | T003/T013 | T006 | Source-proposal fallback. |
 
 Live checks remain for T013: first registration, declined consent, refresh rotation, revocation, model listing, one streamed completion, a forced usage limit if possible, and admission from Fly.

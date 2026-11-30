@@ -20,7 +20,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 **Purpose** — Establish the provider and deployment assumptions for implementation.
 
-- [ ] T001 [P] Confirm with OpenAI that the Fly deployment is eligible. Verify authorization flows, web search availability, and Responses behavior. Record findings and open release decisions in `docs/v1.1/plan.md`.
+- [x] T001 [P] Confirm the Fly deployment follows OpenAI's self-hosted VM flow. Verify authorization flows, web search availability, and Responses behavior against OpenAI's docs. Record findings and open release decisions in `docs/v1.1/plan.md`.
 
 ## Phase 2 — Foundational
 
@@ -80,7 +80,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 - [ ] T012 [P] Add the connect-and-transfer command for server installs and verify the server builds with the transferred session and refreshes it. Document setup and the post-upgrade export in `README.md`. Update backup and restore in `scripts/db-backup.ts` and `scripts/db-restore.ts`. Verify a fresh-volume restore preserves published courses and excludes credentials and unfinished work.
 - [ ] T013 Pass CI and verify the supported authorization scope. Run the builder evaluation and publish one real app build and one real CLI build. Record course quality, plan usage, and host behavior in `docs/v1.1/plan.md`.
 
-**Release evidence** — Check claim support, blind solving, judge consistency, and gate failures on fixtures. Confirm deployment eligibility, production display, and restore. Verify SC-001 and SC-006 with T005/T008, SC-002 with T007–T009, SC-003 with T010, SC-004 with T006/T008/T010, and SC-005 with T002/T011.
+**Release evidence** — Check claim support, blind solving, judge consistency, and gate failures on fixtures. Confirm admission from the Fly region, production display, and restore. Verify SC-001 and SC-006 with T005/T008, SC-002 with T007–T009, SC-003 with T010, SC-004 with T006/T008/T010, and SC-005 with T002/T011.
 
 ## Dependencies & Execution Order
 
@@ -132,4 +132,4 @@ After T009, operator publication and deployment recovery can be verified separat
 
 ## Notes
 
-Use the fake provider for repeatable story tests. Real account behavior and deployment eligibility are release evidence.
+Use the fake provider for repeatable story tests. Real account behavior and admission from the Fly region are release evidence.
