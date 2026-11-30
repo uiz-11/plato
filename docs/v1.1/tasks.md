@@ -20,7 +20,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 **Purpose** — Establish the provider and deployment assumptions for implementation.
 
-- [ ] T001 [P] Verify plan-usage eligibility, authorization flows, and Responses behavior for the intended deployments. Record findings and open release decisions in `docs/v1.1/plan.md`.
+- [ ] T001 [P] Confirm with OpenAI that the Fly deployment is eligible. Verify authorization flows, web search availability, and Responses behavior. Record findings and open release decisions in `docs/v1.1/plan.md`.
 
 ## Phase 2 — Foundational
 
@@ -38,7 +38,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 ### Implementation for User Story 1
 
-- [ ] T005 [US1] Add learner-gated authorization, account selection, and plan-usage controls in the shell and `app/actions/settings.ts`. Verify approved branding, the first-use notice, and connection recovery and disconnect messages (FR-001–FR-005).
+- [ ] T005 [US1] Add learner-gated authorization, account selection, and plan-usage controls in the shell and `app/actions/settings.ts`. Verify approved branding, the first-visit offer, the first-use notice, server-install guidance, and connection recovery and disconnect messages (FR-001–FR-005).
 
 ## Phase 4 — User Story 2 · Request a course and follow it to publication (Priority: P1)
 
@@ -51,7 +51,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 - [ ] T006 [P] [US2] Implement stage gates, scoped fixes, and audit evidence in `lib/builder/`. Add the fixture evaluation in `scripts/builder-eval.ts`. Evaluate passed and failed fixture builds and verify changes trigger the relevant checks (FR-017–FR-019).
 - [ ] T007 [P] [US2] Implement the runner, recoverable publication, and authenticated event stream in `lib/builds/` and `app/api/builds/events/route.ts`. Verify recovery across publication and one-time notices across tabs (FR-008–FR-009, FR-014, FR-016, FR-020).
 - [ ] T008 [US2] Add request and build actions, progress, and notices in the shell and `app/actions/requests.ts`. Verify disconnected request preservation, operator ownership messaging, accessible live progress, and notices on return to the shell (FR-005–FR-009, FR-014–FR-016, FR-020, FR-022).
-- [ ] T009 [P] [US2] Integrate display verification and protected previews in `scripts/lib/display-check.ts` and `app/dev/preview/[courseId]/page.tsx`. Run the full *Ready* journey with production packaging. Check display isolation, host responsiveness, and event delivery through the deployed proxy (FR-017, FR-020).
+- [ ] T009 [P] [US2] Integrate display verification and protected previews in `scripts/lib/display-check.ts` and `app/dev/preview/[courseId]/page.tsx`. Add Chromium to the `Dockerfile` and size the VM in `fly.toml`. Run the full *Ready* journey with production packaging. Check display isolation, host responsiveness, and event delivery through the deployed proxy (FR-017, FR-020).
 
 ## Phase 5 — User Story 3 · Continue an interrupted build (Priority: P1)
 
@@ -77,7 +77,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 **Purpose** — Verify the release on the intended deployment and document operational recovery.
 
-- [ ] T012 [P] Support secure registration transfer for eligible VMs and document setup in `README.md`. Update backup and restore in `scripts/db-backup.ts` and `scripts/db-restore.ts`. Verify a fresh-volume restore preserves published courses and excludes credentials and unfinished work.
+- [ ] T012 [P] Add the connect-and-transfer command for server installs and verify the server builds with the transferred session and refreshes it. Document setup and the post-upgrade export in `README.md`. Update backup and restore in `scripts/db-backup.ts` and `scripts/db-restore.ts`. Verify a fresh-volume restore preserves published courses and excludes credentials and unfinished work.
 - [ ] T013 Pass CI and verify the supported authorization scope. Run the builder evaluation and publish one real app build and one real CLI build. Record course quality, plan usage, and host behavior in `docs/v1.1/plan.md`.
 
 **Release evidence** — Check claim support, blind solving, judge consistency, and gate failures on fixtures. Confirm deployment eligibility, production display, and restore. Verify SC-001 and SC-006 with T005/T008, SC-002 with T007–T009, SC-003 with T010, SC-004 with T006/T008/T010, and SC-005 with T002/T011.

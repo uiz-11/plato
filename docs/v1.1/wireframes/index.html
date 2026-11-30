@@ -528,7 +528,7 @@
   <p>These wireframes show what changes in the <a href="../spec.md">v1.1 specification</a>. The <a href="../../v1/wireframes/index.html">v1 wireframes</a> cover the rest. Follow the shadcn/ui components where the wireframes differ. Use OpenAI’s exact labels (<b>Continue with ChatGPT</b>, <b>Using ChatGPT plan</b>, <b>Manage usage</b>) and its approved button and logo assets.</p>
   <p><b>Navigation:</b> v1's sidebar gains Settings at the bottom (the ChatGPT connection) and, while a build exists, a build indicator. Each build has its own page.</p>
   <div class="map">
-    <div class="st">Connect<small>once, in Settings</small></div><span class="ar">→</span>
+    <div class="st">Connect<small>first visit or Settings</small></div><span class="ar">→</span>
     <div class="st">Request</div><span class="ar">→</span>
     <div class="st">Build<small>background</small></div><span class="ar">→</span>
     <div class="st">Ready</div><span class="ar">→</span>
@@ -647,10 +647,16 @@
     </figure>
 
     <figure class="d">
-      <figcaption>A3 · First use and disconnect <span>F10 · AlertDialog</span></figcaption>
-      <div class="g2">
+      <figcaption>A3 · First visit, first use and disconnect <span>F10 · AlertDialog</span></figcaption>
+      <div class="g3">
         <div class="thumb">
-          <div class="when">Once, after the first connect</div>
+          <div class="when">First shell visit, until connected or dismissed</div>
+          <div class="t">Build courses with your ChatGPT plan</div>
+          <div class="s">Plato gets your basic account details and can ask to use your plan. It can't see your ChatGPT conversations.</div>
+          <div class="acts"><span class="btn ghost sm">Not now</span><span class="btn sm gpt"><span class="gl"></span>Continue with ChatGPT</span></div>
+        </div>
+        <div class="thumb">
+          <div class="when">Once, after plan usage is first enabled</div>
           <div class="t">You're using your ChatGPT plan</div>
           <div class="s">Eligible usage in Plato counts toward your ChatGPT plan. You can manage it in ChatGPT settings.</div>
           <div class="acts"><span class="btn ghost sm">Manage usage</span><span class="btn sm">Got it</span></div>
@@ -662,6 +668,35 @@
           <div class="acts"><span class="btn ghost sm">Keep connected</span><span class="btn sm destr">Disconnect</span></div>
         </div>
       </div>
+    </figure>
+
+    <figure class="d">
+      <figcaption>A4 · Plato on a server, not connected <span>F10</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / settings</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav on set">⚙ Settings</div></div>
+          <div class="main set">
+            <div class="h">Settings</div>
+            <div class="k">Connections</div>
+            <div class="crow">
+              <span class="logo-sq"><span class="gl"></span></span>
+              <div class="grow"><div class="t">ChatGPT</div><div class="s">Connect from your computer to build courses with your ChatGPT plan</div></div>
+              <span class="stat"><i class="light none"></i>Not connected</span>
+              <span class="ic">⋯</span>
+            </div>
+            <div class="box">
+              <div class="t">Connect from your computer</div>
+              <div class="s">ChatGPT can't return to a server, so sign in on your computer and send the session here.</div>
+              <div class="term"><div><span class="d">$</span> npm run chatgpt:connect -- plato.example.com</div></div>
+              <div class="s">ChatGPT can't show usage or revoke access for this server separately. Disconnect here, then remove Plato in <span class="link">ChatGPT settings</span>.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Connect, Switch account, Allow plan usage and Reconnect open this panel instead of ChatGPT. Status, the menu and Disconnect are as in A1–A3. The first-visit offer links here. Command name is a placeholder.</span></li>
+      </ol>
     </figure>
 
   </div>
@@ -796,7 +831,7 @@
                 <div class="k">Requests</div>
                 <div class="list">
                   <div class="item"><div class="grow"><div>Climate tipping points</div><span class="sd idle">Not started</span></div><span class="ic">⋯</span></div>
-                  <div class="item"><div class="grow"><div>Rust ownership</div><span class="sd idle">Not started</span></div><span class="ic">⋯</span></div>
+                  <div class="item"><div class="grow"><div>Rust ownership</div><span class="sd idle">Not started</span> <span class="s">· With the operator</span></div><span class="ic">⋯</span></div>
                   <div class="item"><div class="grow"><div>History of Rome</div><span class="sd bad">Not built</span></div><span class="chev"></span></div>
                 </div>
               </div>
@@ -805,7 +840,7 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Building and not-built rows open the build page. Not-started rows have ⋯ with Build course, greyed when it can't run (Rust ownership is being built from the command line).</span></li>
+        <li><i class="n">1</i><span>Building and not-built rows open the build page. Not-started rows have ⋯ with Build course, greyed when it can't run. <i>With the operator</i> marks a request the operator has exported.</span></li>
       </ol>
     </figure>
 
