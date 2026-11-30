@@ -7,6 +7,8 @@ description: Review a technical design (TDD) for problems that would make engine
 
 Review a technical design the way the engineer who must build from it tomorrow would. A finding is something that would make them build the wrong thing or get stuck. Every finding names that cost. A change no reader would notice either way is not a finding.
 
+A design records the decisions that are costly to get wrong or to reverse: architecture, data ownership, state machines and their exits, external contracts, trust boundaries, risks and the task split. Details a task can settle while building and testing, such as exact strings, constants, timeouts, file layouts, step-by-step procedures and per-case tests, belong to that task.
+
 | Level | Process | Max findings |
 |---|---|---|
 | `low` | 1 pass, done yourself, over the scope only, problems not cleanups, no verify | 4 |
@@ -86,13 +88,14 @@ Then check the trust boundaries. Flag:
 - a test hook that can be switched on in production;
 - data leaving the system that the spec doesn't allow.
 
-### Angle E: consistency, cleanup and conventions
+### Angle E: consistency, altitude, cleanup and conventions
 Search every use of each name, status, path, constant, ID and cross-reference. Flag:
 - two statements that conflict;
 - a table that disagrees with the prose;
 - a broken reference or link.
 
 Then flag the cleanups:
+- a detail a task can settle, which belongs in that task's "done when" or nowhere;
 - machinery no stated requirement or risk needs;
 - two paths for one job;
 - something stated twice;
@@ -113,6 +116,7 @@ Flag where any of these is missing or wrong:
 - **Risks:** each risk and open question names the task that settles it.
 
 Do **not** flag:
+- a missing detail a task can settle while building, unless two engineers would build incompatible things;
 - wording a reader would understand either way;
 - word-level trims or formatting;
 - the exact names or values of an external contract the design cites;
@@ -146,7 +150,7 @@ At `high` and above, keep a candidate as **PLAUSIBLE** by default. Mark it **REF
 Run **one more finder**, a fresh reviewer who has the verified list. It re-reads the scope looking ONLY for problems not on the list. Focus it on what the first pass misses:
 - a failure path for a step added late;
 - a rename that missed a use;
-- a limit with no value;
+- a limit with neither a value nor a task that sets it;
 - a "done when" that can't be checked.
 
 It surfaces **up to 8 more candidates**, verified as above. If it finds nothing new, it returns an empty sweep. It must not pad.
@@ -178,7 +182,7 @@ If nothing survives, call it with an empty array. Don't also print the findings 
 
 ## Applying fixes (`--fix`)
 
-After the findings are reported, apply each one to the design. Skip a finding, and note why, in any of these cases:
+After the findings are reported, apply each one to the design. Prefer cutting a detail, or moving it to its task, over adding text. Skip a finding, and note why, in any of these cases:
 - the fix would change intended behaviour: it would undo a user decision, change the spec, or add a dependency;
 - the fix needs changes well outside the scope;
 - you judge the finding a false positive.
