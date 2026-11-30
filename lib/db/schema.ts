@@ -20,6 +20,7 @@ import {
   BUILD_ORIGINS,
   BUILD_STAGES,
   BUILD_STATES,
+  MAX_GATE_ATTEMPTS,
   PAUSE_REASONS,
   STAGE_STATUSES,
   STEP_KINDS,
@@ -361,6 +362,12 @@ export const build = sqliteTable(
       "build_course",
       sql`${t.state} <> 'done' OR ${t.courseId} IS NOT NULL`
     ),
+    // An ended build has a finish time, which orders its outcome against
+    // `not-built.json` (§7.9).
+    check(
+      "build_finished",
+      sql`(${t.state} IN ('done', 'not_built', 'cancelled')) = (${t.finishedAt} IS NOT NULL)`
+    ),
     check("build_progress", sql`${t.progress} BETWEEN 0 AND 1000`),
   ]
 )
@@ -386,7 +393,10 @@ export const buildStage = sqliteTable(
     primaryKey({ columns: [t.buildId, t.stage] }),
     check("build_stage_stage", oneOf(t.stage, BUILD_STAGES)),
     check("build_stage_status", oneOf(t.status, STAGE_STATUSES)),
-    check("build_stage_attempts", sql`${t.attempts} BETWEEN 0 AND 3`),
+    check(
+      "build_stage_attempts",
+      sql`${t.attempts} BETWEEN 0 AND ${sql.raw(String(MAX_GATE_ATTEMPTS))}`
+    ),
   ]
 )
 

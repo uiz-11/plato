@@ -136,7 +136,7 @@ export function builtContentRoot(
 export function clearContentCache(): void {
   clearMemo()
   builtCache.clear()
-  warnedDrafts.clear()
+  warned.clear()
 }
 
 // ---------------------------------------------------------------------------
@@ -281,8 +281,8 @@ export function readPublished(
 /**
  * The built root's manifest: the visibility boundary for in-app publication.
  * A course is in the catalog once its entry commits here. A fresh volume has
- * no manifest yet, which is an empty catalog. Every id must end with a random
- * suffix (`ids.ts`).
+ * no manifest yet, which is an empty catalog. An entry whose id has no random
+ * suffix (`ids.ts`) is logged and left out.
  */
 export function readBuiltPublished(
   root: string = builtContentRoot()
@@ -301,15 +301,13 @@ export function readBuiltPublished(
   const production = process.env.NODE_ENV === "production"
   const cached = builtCache.get(root)
   if (production && cached?.stamp === stamp) return cached.entries
-  const entries = readPublished(root, false)
-  entries.forEach((entry, i) => {
-    if (!hasIdSuffix(entry.id))
-      throw new ContentError(displayPath(root, file), [
-        {
-          path: ["courses", i, "id"],
-          message: `"${entry.id}" has no random suffix, which every built course id needs`,
-        },
-      ])
+  const entries = readPublished(root, false).filter((entry) => {
+    if (hasIdSuffix(entry.id)) return true
+    warnOnce(
+      `built-suffix\0${root}\0${entry.id}`,
+      `Skipping built course "${entry.id}": its id has no random suffix.`
+    )
+    return false
   })
   if (production) builtCache.set(root, { stamp, entries })
   return entries
@@ -321,21 +319,35 @@ const builtCacheHolder = globalThis as {
 const builtCache = (builtCacheHolder.__platoBuiltCache ??= new Map())
 
 /**
- * The built root's entries that are in the catalog: all of them, less any id
- * the deployed root also publishes. Random suffixes make that vanishingly
- * unlikely and the app checks before it publishes; if it happens anyway, the
- * deployed course wins everywhere and the built one is logged and left out,
- * rather than breaking every page that lists courses.
+ * The built root's entries that are in the catalog: those whose course loads,
+ * less any id the deployed root also publishes. Random suffixes make a shared
+ * id vanishingly unlikely and the app checks before it publishes; if it
+ * happens anyway, the deployed course wins. A course folder that is missing
+ * or broken, say after a partial restore, is left out too. Each is logged
+ * once rather than breaking every page that lists courses, and `listCourses`,
+ * `getCourse` and `catalogPublished` agree on the result.
  */
 function builtCatalogEntries(roots: CatalogRoots): PublishedEntry[] {
   const deployed = new Set(readPublished(roots.deployed).map((e) => e.id))
   return readBuiltPublished(roots.built).filter((entry) => {
-    if (!deployed.has(entry.id)) return true
-    warnOnce(
-      `built\0${roots.built}\0${entry.id}`,
-      `Skipping built course "${entry.id}": a deployed course has the same id.`
-    )
-    return false
+    if (deployed.has(entry.id)) {
+      warnOnce(
+        `built\0${roots.built}\0${entry.id}`,
+        `Skipping built course "${entry.id}": a deployed course has the same id.`
+      )
+      return false
+    }
+    try {
+      loadById(roots.built, entry.id, entry, "built")
+      return true
+    } catch (error) {
+      if (!(error instanceof ContentError)) throw error
+      warnOnce(
+        `built\0${roots.built}\0${entry.id}\0${error.message}`,
+        `Skipping built course "${entry.id}":\n${error.message}`
+      )
+      return false
+    }
   })
 }
 
@@ -465,7 +477,7 @@ function isDirectory(path: string): boolean {
 }
 
 // Each skipped course is reported once per distinct error, not on every call.
-const warnedDrafts = new Set<string>()
+const warned = new Set<string>()
 
 function warnDraftOnce(root: string, id: string, error: ContentError): void {
   warnOnce(
@@ -475,8 +487,8 @@ function warnDraftOnce(root: string, id: string, error: ContentError): void {
 }
 
 function warnOnce(key: string, message: string): void {
-  if (warnedDrafts.has(key)) return
-  warnedDrafts.add(key)
+  if (warned.has(key)) return
+  warned.add(key)
   console.warn(message)
 }
 

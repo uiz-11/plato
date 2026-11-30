@@ -124,7 +124,12 @@ export function publishCourse(
     ...(requestId ? { requestId } : {}),
     publishedAt: now.toISOString(),
   }
-  writeFileSync(file, formatPublished([...manifest.courses, entry]))
+  try {
+    writeFileSync(file, formatPublished([...manifest.courses, entry]))
+  } catch (error) {
+    renamed.undo() // back to the draft, so publishing can simply run again
+    throw error
+  }
   return { ok: true, entry, findings: result.findings }
 }
 
@@ -144,7 +149,8 @@ function renameCourse(
     return { ok: false, message: `courses/${to} already exists` }
   const file = join(fromDir, "course.yaml")
   const text = readFileSync(file, "utf8")
-  const line = new RegExp(`^id:[ \t]*(["']?)${from}\\1[ \t]*$`, "gm")
+  // `\r?` keeps a CRLF file's line ending.
+  const line = new RegExp(`^id:[ \t]*(["']?)${from}\\1[ \t]*(\r?)$`, "gm")
   const matches = text.match(line) ?? []
   if (matches.length !== 1)
     return {
@@ -156,7 +162,7 @@ function renameCourse(
   renameSync(fromDir, toDir)
   const moved = join(toDir, "course.yaml")
   try {
-    writeFileSync(moved, text.replace(line, `id: ${to}`))
+    writeFileSync(moved, text.replace(line, `id: ${to}$2`))
   } catch (error) {
     renameSync(toDir, fromDir)
     throw error

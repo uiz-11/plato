@@ -2,6 +2,7 @@ import {
   cpSync,
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -10,7 +11,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { hasIdSuffix } from "@/lib/content/ids"
 import { readNotBuilt, readPublished } from "@/lib/content/load"
@@ -22,6 +23,18 @@ import {
   publishCourse,
   recordNotBuilt,
 } from "./manifest"
+
+// Lets a test make the manifest write fail, as a full disk would.
+let failManifestWrite = false
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>()
+  const writeFileSync: typeof fs.writeFileSync = (file, ...rest) => {
+    if (failManifestWrite && String(file).endsWith("published.json"))
+      throw new Error("disk full")
+    return fs.writeFileSync(file, ...rest)
+  }
+  return { ...fs, default: { ...fs, writeFileSync }, writeFileSync }
+})
 
 const FIXTURES = join(process.cwd(), "e2e/fixtures/content")
 const NOW = new Date("2026-11-24T10:00:00.000Z")
@@ -134,6 +147,45 @@ describe("publishCourse", () => {
       sequence(7, 5, 30, 10, 1, 0, 1, 2)
     )
     expect(result.ok && result.entry.id).toBe("leap-years-1abc")
+  })
+
+  it("keeps a CRLF course.yaml's line endings", () => {
+    const root = draftRoot()
+    writeValidAudit(root, "leap-years")
+    const file = join(root, "courses", "leap-years", "course.yaml")
+    writeFileSync(file, readFileSync(file, "utf8").replace(/\n/g, "\r\n"))
+    const result = publishCourse(
+      root,
+      "leap-years",
+      NOW,
+      sequence(7, 5, 30, 10)
+    )
+    expect(result.ok).toBe(true)
+    const text = readFileSync(
+      join(root, "courses", "leap-years-7f4k", "course.yaml"),
+      "utf8"
+    )
+    expect(text).toContain("id: leap-years-7f4k\r\n")
+    expect(text.replace(/\r\n/g, "")).not.toContain("\n")
+  })
+
+  it("puts the draft back when the manifest cannot be written", () => {
+    const root = draftRoot()
+    writeValidAudit(root, "leap-years")
+    const course = join(root, "courses", "leap-years", "course.yaml")
+    const before = readFileSync(course, "utf8")
+    failManifestWrite = true
+    try {
+      expect(() => publishCourse(root, "leap-years", NOW)).toThrow("disk full")
+    } finally {
+      failManifestWrite = false
+    }
+    expect(readFileSync(course, "utf8")).toBe(before)
+    expect(readdirSync(join(root, "courses")).sort()).toEqual([
+      "how-encryption-works",
+      "leap-years",
+    ])
+    expect(readPublished(root)).toEqual([])
   })
 
   it("leaves the draft alone when its id line cannot be rewritten", () => {

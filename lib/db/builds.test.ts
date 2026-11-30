@@ -49,7 +49,10 @@ function addBuild(
       updatedAt: seq,
       ...(state === "paused" ? { pauseReason: "usage_limit" as const } : {}),
       ...(state === "not_built" ? { notBuiltReason: "Gate failed" } : {}),
-      ...(state === "done" ? { courseId: "app-tides" } : {}),
+      ...(state === "done" ? { courseId: "tides-7f3k" } : {}),
+      ...(["done", "not_built", "cancelled"].includes(state)
+        ? { finishedAt: seq }
+        : {}),
       ...extra,
     })
     .run()
@@ -191,13 +194,22 @@ describe("builds", () => {
     ).toThrow(/CHECK/)
   })
 
+  it("has a finish time exactly when it has ended", () => {
+    expect(() =>
+      addBuild("r1", "cancelled", "app", { finishedAt: null })
+    ).toThrow(/CHECK/)
+    expect(() => addBuild("r1", "queued", "app", { finishedAt: 5 })).toThrow(
+      /CHECK/
+    )
+  })
+
   it("never reopens an ended build", () => {
     for (const state of ["done", "not_built", "cancelled"] as const) {
       const id = addBuild("r1", state)
       expect(() =>
         db.$client
           .prepare(
-            "UPDATE build SET state = 'queued', not_built_reason = NULL, course_id = NULL WHERE id = ?"
+            "UPDATE build SET state = 'queued', not_built_reason = NULL, course_id = NULL, finished_at = NULL WHERE id = ?"
           )
           .run(id)
       ).toThrow(/build_already_ended/)

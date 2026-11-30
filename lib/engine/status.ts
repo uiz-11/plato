@@ -272,6 +272,10 @@ export function nextTarget(
 
 // --- Requests ---------------------------------------------------------------
 
+/** The *Not built* reason for a *Done* build whose course is gone. */
+export const COURSE_MISSING =
+  "Its course is missing from this server. Restore the built courses to open it."
+
 /** A request as its status needs it. */
 export interface RequestRef {
   id: string
@@ -297,10 +301,11 @@ export type RequestStatusInfo =
  * A request's status (§7.9, spec FR-009, FR-010, FR-022):
  *
  * 1. *Published* if a manifest entry in either catalog root has its
- *    `requestId`, or an app build of it is *Done*. A *Done* build whose
- *    manifest entry is missing (a restore without the built courses) still
- *    counts, so the request is never handed out to be built again.
+ *    `requestId`.
  * 2. *Building*, with the build's status, while it has an active build.
+ *    Otherwise, an app build that is *Done* but whose course is not in the
+ *    catalog (a restore without the built courses) makes it *Not built* with
+ *    `COURSE_MISSING`, so it stays visible and is never exported again.
  * 3. *Not built*, with its reason, if its latest outcome is one: an app build
  *    that ended *Not built*, or a `not-built.json` entry, whichever is later.
  *    Cancelled builds never count, so cancelling a start-over restores the
@@ -317,16 +322,15 @@ export function requestStatus(
   >[],
   builds: readonly RequestBuild[] = []
 ): RequestStatusInfo {
-  const own = builds.filter((b) => b.requestId === request.id)
-  if (
-    published.some((p) => p.requestId === request.id) ||
-    own.some((b) => b.state === "done")
-  ) {
+  if (published.some((p) => p.requestId === request.id)) {
     return { status: "published" }
   }
+  const own = builds.filter((b) => b.requestId === request.id)
   const active = own.find((b) => isActiveBuildState(b.state))
   if (active)
     return { status: "building", build: active.state as ActiveBuildState }
+  if (own.some((b) => b.state === "done"))
+    return { status: "not_built", reason: COURSE_MISSING }
 
   let latest: { at: number; reason: string } | null = null
   const consider = (at: number, reason: string) => {

@@ -95,11 +95,18 @@ describe("catalog", () => {
     expect(listCourses().map((c) => c.id)).toEqual(["tides"])
   })
 
-  it("rejects a built manifest entry without a random suffix", () => {
-    publishBuilt("leap-years")
-    expect(() => listCourses()).toThrow(
-      '"leap-years" has no random suffix, which every built course id needs'
-    )
+  it("logs and leaves out a built entry without a suffix or a folder", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    publishBuilt("leap-years", "gone-1abc", "kept-2abc")
+    rmSync(join(built.root, "courses", "gone-1abc"), { recursive: true })
+    expect(listCourses().map((c) => c.id)).toEqual(["tides", "kept-2abc"])
+    expect(getCourse("gone-1abc")).toBeNull()
+    expect(catalogPublished().map((e) => e.id)).toEqual(["tides", "kept-2abc"])
+    const messages = warn.mock.calls.map((c) => String(c[0]))
+    expect(messages).toEqual([
+      'Skipping built course "leap-years": its id has no random suffix.',
+      expect.stringContaining('Skipping built course "gone-1abc"'),
+    ])
   })
 
   it("keeps the deployed course when both roots publish an id", () => {

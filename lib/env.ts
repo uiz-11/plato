@@ -56,11 +56,11 @@ export function startupWarnings(env: Env = process.env): string[] {
     return [
       `PLATO_DB_PATH (${path}) is not on its own mounted volume, so it is lost when the container is replaced. Mount a persistent volume at ${dir}.`,
     ]
-  // The courses Plato builds are lost the same way unless they share the
-  // database's volume. The default, beside the database, always does.
-  if (deviceOf(built) !== statSync(dir).dev)
+  // The courses Plato builds are lost the same way unless they are on a
+  // mounted volume too. The default, beside the database, always is.
+  if (deviceOf(built) === statSync("/").dev)
     return [
-      `PLATO_BUILT_DIR (${built}) is not on the database's volume (${dir}), so the courses Plato builds are lost when the container is replaced. Leave it unset, or put it on that volume.`,
+      `PLATO_BUILT_DIR (${built}) is not on a mounted volume, so the courses Plato builds are lost when the container is replaced. Leave it unset to keep them beside the database, or mount a persistent volume for it.`,
     ]
   return []
 }

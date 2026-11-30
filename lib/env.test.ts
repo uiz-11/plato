@@ -1,4 +1,10 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -82,29 +88,22 @@ describe("startupWarnings", () => {
     expect(warning).toContain(join(dir, "data"))
   })
 
-  it("warns when the built courses are off the database's volume", () => {
-    mkdirSync(join(dir, "data"))
-    // Stands in for a mounted volume: a different device from its parent.
-    const env = {
-      ...production(),
-      PLATO_DB_PATH: "/dev/shm/plato-env/plato.db",
-    }
-    mkdirSync("/dev/shm/plato-env", { recursive: true })
-    try {
-      const same = startupWarnings(env)
-      const off = startupWarnings({
-        ...env,
-        PLATO_BUILT_DIR: join(dir, "built"),
-      })
-      if (same.length) return // /dev/shm is not its own mount here
-      expect(off).toEqual([
-        expect.stringMatching(
-          /PLATO_BUILT_DIR .* is not on the database's volume/
-        ),
-      ])
-    } finally {
-      rmSync("/dev/shm/plato-env", { recursive: true, force: true })
-    }
+  it("warns when the built courses are not on a mounted volume", () => {
+    // /dev/shm stands in for the database's mounted volume. Nothing is
+    // written: the check only reads devices.
+    if (statSync("/dev/shm").dev === statSync("/").dev) return
+    if (statSync(dir).dev !== statSync("/").dev) return // tmp is a mount here
+    const env = { ...production(), PLATO_DB_PATH: "/dev/shm/plato.db" }
+    expect(startupWarnings(env)).toEqual([])
+    // Its own volume is fine; the container's filesystem is not.
+    expect(
+      startupWarnings({ ...env, PLATO_BUILT_DIR: "/dev/shm/plato-built" })
+    ).toEqual([])
+    expect(
+      startupWarnings({ ...env, PLATO_BUILT_DIR: join(dir, "built") })
+    ).toEqual([
+      expect.stringMatching(/PLATO_BUILT_DIR .* is not on a mounted volume/),
+    ])
   })
 
   it("says nothing outside production or when the path is invalid", () => {

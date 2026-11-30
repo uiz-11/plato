@@ -24,6 +24,7 @@ CREATE TABLE `build` (
 	CONSTRAINT "build_pause_reason" CHECK(("build"."state" = 'paused') = ("build"."pause_reason" IS NOT NULL) AND ("build"."pause_reason" IS NULL OR "build"."pause_reason" IN ('usage_limit', 'access_lost', 'not_eligible', 'different_account', 'interrupted'))),
 	CONSTRAINT "build_not_built_reason" CHECK(("build"."state" = 'not_built') = ("build"."not_built_reason" IS NOT NULL)),
 	CONSTRAINT "build_course" CHECK("build"."state" <> 'done' OR "build"."course_id" IS NOT NULL),
+	CONSTRAINT "build_finished" CHECK(("build"."state" IN ('done', 'not_built', 'cancelled')) = ("build"."finished_at" IS NOT NULL)),
 	CONSTRAINT "build_progress" CHECK("build"."progress" BETWEEN 0 AND 1000)
 );
 --> statement-breakpoint

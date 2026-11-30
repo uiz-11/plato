@@ -11,6 +11,7 @@ import {
   lessonNumber,
   lessonStatus,
   nextTarget,
+  COURSE_MISSING,
   requestStatus,
   type RequestBuild,
   skippedInSession,
@@ -259,9 +260,15 @@ describe("request status", () => {
     ).toEqual({ status: "published" })
   })
 
-  it("is Published once an app build is Done, even without its manifest entry", () => {
+  it("stays visible as Not built when a Done build's course is missing", () => {
     expect(
       requestStatus({ id: "r3" }, [], notBuilt, [b("r3", "done", null, 9)])
+    ).toEqual({ status: "not_built", reason: COURSE_MISSING })
+    // Its course in the catalog makes it Published.
+    expect(
+      requestStatus({ id: "r3" }, [{ requestId: "r3" }], notBuilt, [
+        b("r3", "done", null, 9),
+      ])
     ).toEqual({ status: "published" })
   })
 
