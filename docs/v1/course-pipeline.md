@@ -1,8 +1,8 @@
 # Plato — Course Pipeline (v1)
 
-*Date: 2026-11-24. Status: reviewed against [technical design §11](technical-design.md#11-offline-course-creation).*
+*Date: 2026-11-24.*
 
-This is the brief for the course-creation skill: what it reads, what it writes, and the gates it must pass. It restates [technical design §11](technical-design.md#11-offline-course-creation) for the skill, and adds the authoring rules learned in the schema trial (T08). Where the two disagree, the technical design wins and this document is fixed.
+This guide defines what the course-creation skill reads and writes and the checks a course must pass. It expands the [operator workflow](plan.md#operator-workflow) with authoring rules and a worked example from the schema trial (T008).
 
 - **Schema of record:** [`lib/content/schema.ts`](../../lib/content/schema.ts) for course content, and [`lib/content/audit.ts`](../../lib/content/audit.ts) for audit evidence. This document summarizes them; the code decides.
 - **Validator of record:** [`lib/content/validate.ts`](../../lib/content/validate.ts), run as `npm run course:validate`.
@@ -21,11 +21,11 @@ The pipeline never writes to the app's database. `.pipeline/` is gitignored; `co
 
 ## 2. Stages
 
-Working files go in `.pipeline/<requestId>/`. Each stage maps to a step of spec F2.
+Working files go in `.pipeline/<requestId>/`.
 
 | Stage | Output | Gate before the next stage |
 |---|---|---|
-| 1. Key questions | `01-questions.yaml`: 3–5 key questions, the spec §8 policies that apply, and a build or not-build decision with a one-line reason | Each question is specific, self-contained and answerable |
+| 1. Key questions | `01-questions.yaml` with 3–5 key questions, applicable [editorial policies](plan.md#editorial-policies), and a build or not-build decision with a one-line reason | Each question is specific, self-contained and answerable |
 | 2. Scope | `02-scope.yaml`: kind (standard or mini), target length (the learner's, or about 5 hours), the module and lesson outline, concepts per lesson, the key-question map, the out-of-scope line and the policy note | Every key question is covered, each concept is in one lesson, and the estimated length fits the target |
 | 3. Research | `03-sources.yaml`, and `03-notes/<source>.md` with section locators and short quotes only | Learner-named sources are used where suitable, then authoritative, open-access and recent ones, balanced across positions when contested |
 | 4. Write | A draft course folder in `content/courses/<id>/` | `course:validate <id> --json` reports no errors |
@@ -35,7 +35,7 @@ Working files go in `.pipeline/<requestId>/`. Each stage maps to a step of spec 
 - **Course id.** The skill chooses it: a short kebab-case slug of the title, unique among published ids forever. It is also the URL.
 - **`requestId`.** Set it to the request's id. `course:publish` copies it into the manifest entry, which is what makes the request *Published*.
 - **Giving up.** If stage 4 or 5 still fails after three attempts, or stage 1 decides not to build, the operator runs `course:not-built`. The learner sees the reason, so it is one plain sentence, such as "A support request, not a topic to learn".
-- **Length.** Lesson reading time is the brief's words ÷ 220, rounded up. Course length is the sum of the lesson and checkpoint estimates in technical design §7.7. Nothing about length is authored.
+- **Length.** Lesson reading time is the brief’s word count divided by 220, rounded up. Plato calculates course length from the lesson and checkpoint estimates. [Course length calculation](../../lib/content/derive.ts)
 
 ## 3. The course folder
 
@@ -85,7 +85,7 @@ Every exercise's `anchor` must be an `::anchor{#id}` in the brief of a lesson th
 - 3–5 key questions; every one advanced by at least one lesson.
 - A mini-course has one module and 1–2 lessons.
 - Every source is cited at least once.
-- Policies (spec §8): `narrow` requires `kind: mini`. `contested` requires at least one `:contested` label and at least two distinct source `position`s. `health-legal-financial-safety`, `skill` and `little-research` require a `policyNote`.
+- **Policy fields** — `narrow` requires `kind: mini`. `contested` requires at least one `:contested` label and at least two distinct source `position` values. `health-legal-financial-safety`, `skill`, and `little-research` require a `policyNote`.
 
 ## 4. Markdown and plain-text fields
 
@@ -200,7 +200,7 @@ The skill writes these in stage 5; `--publish` checks that they parse and cover 
   - `mc`, `scenario`: `{ exercise, options: [{ option, verdict, note? }] }`, a verdict (`defensible` or `indefensible`) on every option. Exactly one may be defensible, and it must be the key.
   - `spot`: the same shape, with a verdict on every sentence ("this is the faulty one") and every fix ("this fixes it").
   - `fill`: `{ exercise, answer }`, the solver's own answer, which must normalize to one of `accepted`.
-- **`review.yaml`:** `findings: [{ area, issue, resolution }]`, with at least one finding per area: `consistency` (terms and notation), `policy` (spec §8) and `copyright` (quotes are brief, full texts are linked). An area with nothing to fix still gets a finding that says so. A finding without a resolution fails.
+- **`review.yaml`** — `findings: [{ area, issue, resolution }]`, with at least one finding per area. Review terms and notation for `consistency`, the [editorial policies](plan.md#editorial-policies) for `policy`, and quote lengths and links to full texts for `copyright`. Record a finding for each area, even when it needs no correction. A finding without a resolution fails.
 
 ## 9. Display check
 
