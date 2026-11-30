@@ -109,6 +109,27 @@ describe("catalog", () => {
     ])
   })
 
+  it("treats a damaged built manifest as empty and keeps deployed courses", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    built.writeFile("published.json", '{ "courses": [')
+    expect(listCourses().map((c) => c.id)).toEqual(["tides"])
+    expect(getCourse("tides")?.origin).toBe("deployed")
+    expect(catalogPublished().map((e) => e.id)).toEqual(["tides"])
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0][0])).toContain(
+      "Skipping every built course"
+    )
+  })
+
+  it("opens one built course without loading the others", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    publishBuilt("good-1abc", "broken-2abc")
+    rmSync(join(built.root, "courses", "broken-2abc"), { recursive: true })
+    expect(getCourse("good-1abc")?.origin).toBe("built")
+    expect(getCourse("tides")?.origin).toBe("deployed")
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   it("keeps the deployed course when both roots publish an id", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     deployed.writeCourse(makeCourse("both-1abc"))

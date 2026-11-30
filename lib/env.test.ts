@@ -106,6 +106,21 @@ describe("startupWarnings", () => {
     ])
   })
 
+  it("reports both volumes when neither is mounted", () => {
+    if (statSync(dir).dev !== statSync("/").dev) return // tmp is a mount here
+    mkdirSync(join(dir, "data"))
+    const warnings = startupWarnings({
+      ...production(),
+      PLATO_BUILT_DIR: join(dir, "built"),
+    })
+    expect(warnings).toEqual([
+      expect.stringMatching(/^PLATO_DB_PATH .* not on its own mounted volume/),
+      expect.stringMatching(/^PLATO_BUILT_DIR .* not on a mounted volume/),
+    ])
+    // Unset, it follows the database, whose warning covers it.
+    expect(startupWarnings(production())).toHaveLength(1)
+  })
+
   it("says nothing outside production or when the path is invalid", () => {
     expect(
       startupWarnings({ ...production(), NODE_ENV: "development" })

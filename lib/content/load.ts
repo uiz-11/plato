@@ -281,8 +281,9 @@ export function readPublished(
 /**
  * The built root's manifest: the visibility boundary for in-app publication.
  * A course is in the catalog once its entry commits here. A fresh volume has
- * no manifest yet, which is an empty catalog. An entry whose id has no random
- * suffix (`ids.ts`) is logged and left out.
+ * no manifest yet, which is an empty catalog. A manifest that does not parse
+ * is logged and treated as empty; an entry whose id has no random suffix
+ * (`ids.ts`) is logged and left out.
  */
 export function readBuiltPublished(
   root: string = builtContentRoot()
@@ -301,7 +302,20 @@ export function readBuiltPublished(
   const production = process.env.NODE_ENV === "production"
   const cached = builtCache.get(root)
   if (production && cached?.stamp === stamp) return cached.entries
-  const entries = readPublished(root, false).filter((entry) => {
+  let manifest: PublishedEntry[]
+  try {
+    manifest = readPublished(root, false)
+  } catch (error) {
+    // The file is on a writable volume: a bad restore or a partial write
+    // must not take the deployed courses down with it.
+    if (!(error instanceof ContentError)) throw error
+    warnOnce(
+      `built-manifest\0${root}\0${stamp}`,
+      `Skipping every built course: ${error.message}`
+    )
+    return []
+  }
+  const entries = manifest.filter((entry) => {
     if (hasIdSuffix(entry.id)) return true
     warnOnce(
       `built-suffix\0${root}\0${entry.id}`,
@@ -327,9 +341,13 @@ const builtCache = (builtCacheHolder.__platoBuiltCache ??= new Map())
  * once rather than breaking every page that lists courses, and `listCourses`,
  * `getCourse` and `catalogPublished` agree on the result.
  */
-function builtCatalogEntries(roots: CatalogRoots): PublishedEntry[] {
+function builtCatalogEntries(
+  roots: CatalogRoots,
+  only?: string
+): PublishedEntry[] {
   const deployed = new Set(readPublished(roots.deployed).map((e) => e.id))
   return readBuiltPublished(roots.built).filter((entry) => {
+    if (only !== undefined && entry.id !== only) return false
     if (deployed.has(entry.id)) {
       warnOnce(
         `built\0${roots.built}\0${entry.id}`,
@@ -544,7 +562,8 @@ export function getCourse(
 ): LoadedCourse | null {
   if (opts.root) return getRootCourse(id, opts)
   const roots = catalogRoots()
-  const entry = builtCatalogEntries(roots).find((p) => p.id === id)
+  // Checks only this id's entry, so opening a course loads no other.
+  const [entry] = builtCatalogEntries(roots, id)
   if (entry) return loadById(roots.built, id, entry, "built")
   return getRootCourse(id, opts)
 }

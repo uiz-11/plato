@@ -51,18 +51,20 @@ export function startupWarnings(env: Env = process.env): string[] {
   } catch {
     return [] // reported by startupProblems
   }
+  const warnings: string[] = []
   const dir = dirname(path)
   if (!existsSync(dir) || !isMountPoint(dir))
-    return [
-      `PLATO_DB_PATH (${path}) is not on its own mounted volume, so it is lost when the container is replaced. Mount a persistent volume at ${dir}.`,
-    ]
+    warnings.push(
+      `PLATO_DB_PATH (${path}) is not on its own mounted volume, so it is lost when the container is replaced. Mount a persistent volume at ${dir}.`
+    )
   // The courses Plato builds are lost the same way unless they are on a
-  // mounted volume too. The default, beside the database, always is.
-  if (deviceOf(built) === statSync("/").dev)
-    return [
-      `PLATO_BUILT_DIR (${built}) is not on a mounted volume, so the courses Plato builds are lost when the container is replaced. Leave it unset to keep them beside the database, or mount a persistent volume for it.`,
-    ]
-  return []
+  // mounted volume too. The default sits beside the database, so the warning
+  // above covers it; a set PLATO_BUILT_DIR gets its own.
+  if (env.PLATO_BUILT_DIR && deviceOf(built) === statSync("/").dev)
+    warnings.push(
+      `PLATO_BUILT_DIR (${built}) is not on a mounted volume, so the courses Plato builds are lost when the container is replaced. Leave it unset to keep them beside the database, or mount a persistent volume for it.`
+    )
+  return warnings
 }
 
 /** The device of `path`, or of the nearest folder above it that exists. */

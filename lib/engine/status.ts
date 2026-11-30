@@ -272,9 +272,13 @@ export function nextTarget(
 
 // --- Requests ---------------------------------------------------------------
 
-/** The *Not built* reason for a *Done* build whose course is gone. */
+/**
+ * The *Not built* reason for a *Done* build whose course is not in the
+ * catalog. The course may be gone after a restore, or present but left out
+ * (`builtCatalogEntries` logs why), so the reason claims neither.
+ */
 export const COURSE_MISSING =
-  "Its course is missing from this server. Restore the built courses to open it."
+  "Its course can't be opened on this server. The server log says why."
 
 /** A request as its status needs it. */
 export interface RequestRef {
@@ -304,8 +308,9 @@ export type RequestStatusInfo =
  *    `requestId`.
  * 2. *Building*, with the build's status, while it has an active build.
  *    Otherwise, an app build that is *Done* but whose course is not in the
- *    catalog (a restore without the built courses) makes it *Not built* with
- *    `COURSE_MISSING`, so it stays visible and is never exported again.
+ *    catalog (gone after a restore, or left out as unusable) makes it *Not
+ *    built* with `COURSE_MISSING`, so it stays visible and is never exported
+ *    again.
  * 3. *Not built*, with its reason, if its latest outcome is one: an app build
  *    that ended *Not built*, or a `not-built.json` entry, whichever is later.
  *    Cancelled builds never count, so cancelling a start-over restores the

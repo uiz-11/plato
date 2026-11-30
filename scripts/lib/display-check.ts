@@ -114,6 +114,8 @@ async function startOnce({
       HOSTNAME: "127.0.0.1",
       PLATO_DB_PATH: join(dbDir, "plato.db"),
       PLATO_CONTENT_DIR: resolve(contentDir),
+      // An empty built catalog of its own, never the operator's.
+      PLATO_BUILT_DIR: join(dbDir, "built"),
       PLATO_PASSCODE: passcode,
       PLATO_COOKIE_SECRET: randomBytes(24).toString("hex"),
       PLATO_TEST_HOOKS: "1",
