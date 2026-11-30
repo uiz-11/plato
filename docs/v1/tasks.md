@@ -86,6 +86,12 @@ Paths are relative to the repository root. The Next.js app lives in `app/`, shar
 - [x] T021 Check new course content at both viewports through `app/dev/preview/[courseId]/page.tsx`, `scripts/course-display-check.ts`, `scripts/content-check.ts`, and `e2e/display-check.spec.ts`. Verify both fixtures pass and an overflowing formula fails. Together with T007, this covers FR-028–FR-032.
 - [x] T022 Add production setup, persistent volume configuration, backup and staged restore, and the CI restart-and-restore drill in `lib/env.ts`, `fly.toml`, `scripts/db-backup.ts`, `scripts/db-restore.ts`, `scripts/docker-drill.sh`, and `README.md`.
 
+### Release verification
+
+- Run lint, type checks, unit tests, the standalone build, and desktop and phone browser tests. Check keyboard operation, focus, reduced motion, and serious or critical axe findings. Simulate a break in study to check the review backlog. [CI workflow](../../.github/workflows/ci.yml)
+- Smoke-test production startup and migrations with an empty catalog. Validate and render new courses at both viewports before release. [Content checks](../../scripts/content-check.ts)
+- Configure `PLATO_DB_PATH`, `PLATO_PASSCODE`, and `PLATO_COOKIE_SECRET`. Keep one instance with daily volume snapshots and verify restart and restore on a persistent volume. A volume failure can lose work recorded since the last snapshot. [Deployment and recovery commands](../../README.md#deployment)
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
