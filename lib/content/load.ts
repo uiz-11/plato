@@ -25,6 +25,7 @@ import {
   readMinutes,
   sourceNumbers,
 } from "./derive"
+import { hasIdSuffix } from "./ids"
 import { clearMemo, memo } from "./memo"
 import {
   Course,
@@ -110,17 +111,6 @@ export function contentRoot(
 ): string {
   const dir = env.PLATO_CONTENT_DIR
   return dir ? resolve(dir) : join(process.cwd(), "content")
-}
-
-/**
- * Courses Plato builds and publishes in the app have ids with this prefix, and
- * deployed courses never do (the validator's `catalog` rule), so the two roots
- * cannot collide and progress keyed by course id stays with its course.
- */
-export const BUILT_ID_PREFIX = "app-"
-
-export function isBuiltCourseId(id: string): boolean {
-  return id.startsWith(BUILT_ID_PREFIX)
 }
 
 /**
@@ -284,8 +274,8 @@ export function readPublished(
 /**
  * The built root's manifest: the visibility boundary for in-app publication.
  * A course is in the catalog once its entry commits here. A fresh volume has
- * no manifest yet, which is an empty catalog. Every id must carry
- * `BUILT_ID_PREFIX`.
+ * no manifest yet, which is an empty catalog. Every id must end with a random
+ * suffix (`ids.ts`).
  */
 export function readBuiltPublished(
   root: string = builtContentRoot()
@@ -304,11 +294,11 @@ export function readBuiltPublished(
   return memo(`built-published\0${root}\0${stamp}`, () => {
     const entries = readPublished(root, false)
     entries.forEach((entry, i) => {
-      if (!isBuiltCourseId(entry.id))
+      if (!hasIdSuffix(entry.id))
         throw new ContentError(displayPath(root, file), [
           {
             path: ["courses", i, "id"],
-            message: `"${entry.id}" must start with "${BUILT_ID_PREFIX}" in the built catalog`,
+            message: `"${entry.id}" has no random suffix, which every built course id needs`,
           },
         ])
     })
@@ -318,7 +308,8 @@ export function readBuiltPublished(
 
 /**
  * Every published entry in the catalog: the deployed manifest, then the built
- * one. Throws if an id is in both, which the id prefix rule prevents.
+ * one. Throws if an id is in both, which random suffixes make vanishingly
+ * unlikely and the app checks before it publishes.
  */
 export function catalogPublished(
   roots: CatalogRoots = catalogRoots()
@@ -513,18 +504,20 @@ export function listCourses(opts: LoadOptions = {}): LoadedCourse[] {
 
 /**
  * One course, or null when it is unknown (or a draft with drafts off). Without
- * `opts.root`, an id with `BUILT_ID_PREFIX` is looked up only in the built
- * root's manifest, and any other id only in the deployed root.
+ * `opts.root`, the deployed root comes first, then the built root's manifest.
  */
 export function getCourse(
   id: string,
   opts: LoadOptions = {}
 ): LoadedCourse | null {
-  if (!opts.root && isBuiltCourseId(id)) {
-    const built = builtContentRoot()
-    const entry = readBuiltPublished(built).find((p) => p.id === id)
-    return entry ? loadById(built, id, entry, "built") : null
-  }
+  const deployed = getRootCourse(id, opts)
+  if (deployed || opts.root) return deployed
+  const built = builtContentRoot()
+  const entry = readBuiltPublished(built).find((p) => p.id === id)
+  return entry ? loadById(built, id, entry, "built") : null
+}
+
+function getRootCourse(id: string, opts: LoadOptions): LoadedCourse | null {
   const root = opts.root ?? contentRoot()
   const includeDrafts = opts.includeDrafts ?? testHooksEnabled()
   const entry = readPublished(root).find((p) => p.id === id)

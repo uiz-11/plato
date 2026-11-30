@@ -66,13 +66,13 @@ describe("checkContent", () => {
   it("passes appended entries, edited drafts and a new course, and lists what is newly published", () => {
     const head = {
       ...BASE,
-      "content/published.json": published("old", "draft", "fresh"),
+      "content/published.json": published("old", "draft-2abc", "fresh-7f3k"),
       "content/courses/draft/course.yaml": "id: draft\ntitle: Edited\n",
-      "content/courses/fresh/course.yaml": "id: fresh\n",
+      "content/courses/fresh-7f3k/course.yaml": "id: fresh-7f3k\n",
     }
     expect(checkContent(tree(BASE), tree(head))).toEqual({
       errors: [],
-      newlyPublished: ["draft", "fresh"],
+      newlyPublished: ["draft-2abc", "fresh-7f3k"],
     })
   })
 
@@ -108,7 +108,7 @@ describe("checkContent", () => {
     ],
     [
       "prepended",
-      { "content/published.json": published("new", "old") },
+      { "content/published.json": published("new-1abc", "old") },
       "content/published.json: entry 1 was changed",
     ],
     [
@@ -157,13 +157,25 @@ describe("checkContent", () => {
 
   it("treats a base without manifests as empty", () => {
     const head = {
-      "content/published.json": published("first"),
-      "content/courses/first/course.yaml": "",
+      "content/published.json": published("first-9xyz"),
+      "content/courses/first-9xyz/course.yaml": "",
     }
     expect(checkContent(tree({}), tree(head))).toEqual({
       errors: [],
-      newlyPublished: ["first"],
+      newlyPublished: ["first-9xyz"],
     })
+  })
+
+  it("requires a random id suffix on newly published courses only", () => {
+    const head = {
+      ...BASE,
+      "content/published.json": published("old", "fresh"),
+      "content/courses/fresh/course.yaml": "id: fresh\n",
+    }
+    // "old" was published before suffixes and keeps its id.
+    expect(checkContent(tree(BASE), tree(head)).errors).toEqual([
+      'content/published.json: "fresh" has no random id suffix. Publish it with `npm run course:publish`, which adds one.',
+    ])
   })
 })
 

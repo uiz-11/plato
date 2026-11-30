@@ -14,10 +14,9 @@ import {
   readBuiltPublished,
 } from "./load"
 import { getRenderedCourse } from "./render"
-import { validateCourse } from "./validate"
 
 // The second catalog root (tasks T002; plan, In-app publication): courses the
-// app publishes live beside the deployed ones, and ids never collide.
+// app publishes live beside the deployed ones.
 
 let deployed: TestContent
 let built: TestContent
@@ -74,98 +73,55 @@ describe("catalog", () => {
   })
 
   it("lists built courses after deployed ones and opens them by id", () => {
-    publishBuilt("app-leap-years")
+    publishBuilt("leap-years-7f3k")
     expect(listCourses().map((c) => [c.id, c.origin])).toEqual([
       ["tides", "deployed"],
-      ["app-leap-years", "built"],
+      ["leap-years-7f3k", "built"],
     ])
-    const course = getCourse("app-leap-years")
+    const course = getCourse("leap-years-7f3k")
     expect(course?.origin).toBe("built")
-    expect(course?.dir).toBe(join(built.root, "courses", "app-leap-years"))
+    expect(course?.dir).toBe(join(built.root, "courses", "leap-years-7f3k"))
     expect(course?.published?.requestId).toBeDefined()
-    expect(getRenderedCourse("app-leap-years")).not.toBeNull()
+    expect(getRenderedCourse("leap-years-7f3k")).not.toBeNull()
     expect(catalogPublished().map((e) => e.id)).toEqual([
       "tides",
-      "app-leap-years",
+      "leap-years-7f3k",
     ])
   })
 
   it("keeps a built course folder out until its manifest entry commits", () => {
-    built.writeCourse(makeCourse("app-staged"))
-    expect(getCourse("app-staged")).toBeNull()
+    built.writeCourse(makeCourse("staged-1abc"))
+    expect(getCourse("staged-1abc")).toBeNull()
     expect(listCourses().map((c) => c.id)).toEqual(["tides"])
   })
 
-  it("looks up each id in its own root only", () => {
-    // A deployed folder with a built id, and a built folder with a deployed id.
-    deployed.writeCourse(makeCourse("app-sneaky"))
-    deployed.writePublished(["tides", "app-sneaky"])
-    built.writeCourse(makeCourse("tides-2"))
-    expect(getCourse("app-sneaky")).toBeNull()
-    expect(getCourse("tides-2")).toBeNull()
-  })
-
-  it("rejects a built manifest entry without the prefix", () => {
+  it("rejects a built manifest entry without a random suffix", () => {
     publishBuilt("leap-years")
     expect(() => listCourses()).toThrow(
-      '"leap-years" must start with "app-" in the built catalog'
+      '"leap-years" has no random suffix, which every built course id needs'
     )
   })
 
   it("rejects an id published in both roots", () => {
-    deployed.writeCourse(makeCourse("app-both"))
-    deployed.writePublished(["tides", "app-both"])
-    publishBuilt("app-both")
-    expect(() => catalogPublished()).toThrow('"app-both" is also a deployed')
+    deployed.writeCourse(makeCourse("both-1abc"))
+    deployed.writePublished(["tides", "both-1abc"])
+    publishBuilt("both-1abc")
+    expect(() => catalogPublished()).toThrow('"both-1abc" is also a deployed')
+    expect(() => listCourses()).toThrow('"both-1abc" is also a deployed')
   })
 
   it("sees a new built manifest while the process runs, in production", () => {
     vi.stubEnv("NODE_ENV", "production")
-    publishBuilt("app-one")
-    expect(listCourses().map((c) => c.id)).toEqual(["tides", "app-one"])
-    publishBuilt("app-one", "app-two")
+    publishBuilt("one-1abc")
+    expect(listCourses().map((c) => c.id)).toEqual(["tides", "one-1abc"])
+    publishBuilt("one-1abc", "two-2abc")
     // Same second and size are possible on fast filesystems; move the mtime.
     const file = join(built.root, "published.json")
     utimesSync(file, new Date(), new Date(Date.now() + 5000))
     expect(listCourses().map((c) => c.id)).toEqual([
       "tides",
-      "app-one",
-      "app-two",
+      "one-1abc",
+      "two-2abc",
     ])
-  })
-})
-
-describe("validator catalog rule", () => {
-  it("reserves the prefix for built courses", () => {
-    deployed.writeCourse(makeCourse("app-tides"))
-    const deployedResult = validateCourse("app-tides", { root: deployed.root })
-    expect(deployedResult.findings).toContainEqual(
-      expect.objectContaining({
-        rule: "files",
-        message: expect.stringContaining("reserved for courses Plato builds"),
-      })
-    )
-  })
-
-  it("requires the prefix in the built catalog", () => {
-    built.writeCourse(makeCourse("tides"))
-    const result = validateCourse("tides", {
-      root: built.root,
-      catalog: "built",
-    })
-    expect(result.ok).toBe(false)
-    expect(result.findings[0].message).toContain('starting with "app-"')
-  })
-
-  it("checks a prefixed built course like any other", () => {
-    deployed.writeCourse(makeCourse("tides"))
-    built.writeCourse(makeCourse("app-tides"))
-    const a = validateCourse("tides", { root: deployed.root })
-    const b = validateCourse("app-tides", {
-      root: built.root,
-      catalog: "built",
-    })
-    const rules = (r: typeof a) => r.findings.map((f) => f.rule).sort()
-    expect(rules(b)).toEqual(rules(a))
   })
 })

@@ -1,7 +1,8 @@
 // npm run course:publish <id>   (§5.6, §11.2 stage 6)
 //
-// Runs `course:validate --publish` and appends the manifest entry. The
-// operator then commits the course and the manifest and opens a PR.
+// Runs `course:validate --publish`, gives a draft id its random suffix
+// (`tides` → `tides-7f3k`, lib/content/ids.ts) and appends the manifest
+// entry. The operator then commits the course and the manifest and opens a PR.
 
 import { contentRoot } from "@/lib/content/load"
 
@@ -23,7 +24,8 @@ if (!result.ok) {
   console.error(`Not published.`)
   process.exit(1)
 }
+const final = result.entry.id
 console.log(
-  `Published "${id}"${result.entry.requestId ? ` for request ${result.entry.requestId}` : ""}.\n` +
-    `Commit courses/${id}/ and published.json, then open a pull request.`
+  `Published "${id}"${final === id ? "" : ` as "${final}"`}${result.entry.requestId ? ` for request ${result.entry.requestId}` : ""}.\n` +
+    `Commit courses/${final}/ and published.json, then open a pull request.`
 )
