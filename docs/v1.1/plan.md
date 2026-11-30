@@ -148,19 +148,33 @@ These findings confirm the plan's [ChatGPT connection](#chatgpt-connection) desi
   | `subscription_sharing_unsupported_capability` (400) | Builder defect. Read `error.param`, and drop hosted search when it names that tool. |
   | `subscription_sharing_route_not_supported` (403) | Builder defect. Fix the method and endpoint. |
 
+### Web search
+
+[Web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) · [Preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
+
+- The plan-usage docs say only that web search "remains subject to model and account/workspace policy". They neither list it as unsupported nor promise it.
+- On the standard API, the tool is `{"type": "web_search"}`, with `tool_choice: "required"` when a search must run. It accepts `filters.allowed_domains` (up to 100), `external_web_access`, and `search_context_size`. Citations arrive as `url_citation` annotations, and `include: ["web_search_call.action.sources"]` returns every URL consulted. Search context is capped at 128k tokens.
+- OpenAI recommends background mode for long searches, but plan usage rejects `background`. Research therefore runs as several short streamed requests.
+- Whether `filters` and `include` pass the plan-usage route is not documented. An unsupported option fails with `subscription_sharing_unsupported_capability` and names it in `error.param`.
+- `scripts/chatgpt-probe.ts` tests search with a real account (D2).
+
 ### Branding
 
 [UI/UX guidelines](https://developers.openai.com/siwc/ui-ux-guidelines) · [Website](https://developers.openai.com/siwc/website#1-add-the-sign-in-button)
 
 - The approved label is **Continue with ChatGPT** with the ChatGPT logo, in black or white. Add the `data-oai-siwc-button` attribute to each button. The guidelines include a one-time **You're using your ChatGPT plan** notice with a **Got it** action, the **Using ChatGPT plan** label, and a **Manage usage** link to `https://chatgpt.com/settings/usage`. These match FR-005 and FR-012.
-- The docs require "approved OpenAI branding and assets" but give no download location (D2).
+- **Assets** — OpenAI's docs pages serve the approved logo as SVG files, with no separate download page:
+  - `https://developers.openai.com/assets/siwc/sign-in-buttons/chatgpt-logo-black.svg`, for the white button
+  - `https://developers.openai.com/assets/siwc/sign-in-buttons/chatgpt-logo-white.svg`, for the black button
+
+  Each is 21 × 21 px. Vendor both files into `public/` instead of linking to OpenAI's site.
+- **Button styling** — The approved buttons on the [website guide](https://developers.openai.com/siwc/website#1-add-the-sign-in-button) are 45 px tall and 242 px wide (shrinking to fit), with a 12 px corner radius, 20 px side padding, a 12 px gap between logo and label, and a 15 px label at weight 500. The black button is `#000` with white text and the white logo. The white button is `#fff` with black text and the black logo. OpenAI's font is "SIWC Inter", which is not published, so fall back to Plato's sans-serif font.
 
 ### Open release decisions
 
 | ID | Decision | Owner | Needed by | Fallback |
 | --- | --- | --- | --- | --- |
 | D1 | Test admission from the Fly region with a real Plus or Pro account. | Maintainer | T013 | Move `primary_region` to an admitted region. |
-| D2 | Find the source of the approved ChatGPT logo and button assets. | Maintainer | T005 | None: FR-005 requires the logo, so T005 cannot be signed off without it. |
-| D3 | Check hosted web search on the target model with a real account. | T003/T013 | T006 | Source-proposal fallback. |
+| D2 | Run `node scripts/chatgpt-probe.ts check` with a real account to see whether hosted web search works, with and without `filters` and `include`. | Maintainer | T006 | Source-proposal fallback. |
 
-Live checks remain for T013: first registration, declined consent, refresh rotation, revocation, model listing, one streamed completion, a forced usage limit if possible, and admission from Fly.
+`scripts/chatgpt-probe.ts` checks sign-in, declined consent, refresh rotation (`check --refresh`), model listing, one streamed reply, web search, and revocation from the learner's computer. T013 still needs a forced usage limit, if possible, and admission from Fly (D1).
