@@ -64,3 +64,5 @@ next-env.d.ts
 
 # course pipeline working files (§11.1)
 /.pipeline/
+# ChatGPT credentials beside a development database (lib/chatgpt/credentials.ts)
+/credentials/

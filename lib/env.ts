@@ -4,6 +4,8 @@ import { existsSync, statSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 
 import { readAuthConfig } from "./auth/config"
+import { credentialsDir } from "./chatgpt/credentials"
+import { providerProblem } from "./chatgpt/provider"
 import { timeZone } from "./clock"
 import { builtContentRoot, contentRoot } from "./content/load"
 import { dbPath } from "./db/client"
@@ -27,6 +29,10 @@ export function startupProblems(env: Env = process.env): string[] {
   check(() => timeZone(env))
   check(() => dbPath(env))
   check(() => builtContentRoot(env))
+  check(() => credentialsDir(env))
+  // The fake ChatGPT provider is for tests only (tasks T003).
+  const provider = providerProblem(env)
+  if (provider) problems.push(provider)
   const content = contentRoot(env)
   if (!existsSync(join(content, "published.json")))
     problems.push(
@@ -64,6 +70,20 @@ export function startupWarnings(env: Env = process.env): string[] {
     warnings.push(
       `PLATO_BUILT_DIR (${built}) is not on a mounted volume, so the courses Plato builds are lost when the container is replaced. Leave it unset to keep them beside the database, or mount a persistent volume for it.`
     )
+  // Likewise the ChatGPT sessions: without them every saved account shows
+  // Not connected after a redeploy.
+  let creds: string | null = null
+  try {
+    creds = env.PLATO_CREDENTIALS_DIR ? credentialsDir(env) : null
+  } catch {
+    // reported by startupProblems
+  }
+  if (creds) {
+    if (deviceOf(creds) === statSync("/").dev)
+      warnings.push(
+        `PLATO_CREDENTIALS_DIR (${creds}) is not on a mounted volume, so ChatGPT sign-ins are lost when the container is replaced. Leave it unset to keep them beside the database, or mount a persistent volume for it.`
+      )
+  }
   return warnings
 }
 

@@ -87,31 +87,23 @@ describe("ChatGPT connection", () => {
   const registration = (
     id: string,
     clientId: string,
-    workspaceId = ""
+    subject = "user-1"
   ): typeof chatgptRegistration.$inferInsert => ({
     id,
     clientId,
-    subject: "user-1",
-    workspaceId,
+    subject,
     createdAt: 1,
     updatedAt: 1,
   })
 
-  it("keeps one registration per identity and workspace", () => {
+  it("keeps one registration per issued client", () => {
     db.insert(chatgptRegistration).values(registration("g1", "oaiapp_1")).run()
-    db.insert(chatgptRegistration)
-      .values(registration("g2", "oaiapp_2", "ws-1"))
-      .run()
+    // The same person in another workspace has another issued client.
+    db.insert(chatgptRegistration).values(registration("g2", "oaiapp_2")).run()
     expect(() =>
       db
         .insert(chatgptRegistration)
-        .values(registration("g3", "oaiapp_3"))
-        .run()
-    ).toThrow(/UNIQUE/)
-    expect(() =>
-      db
-        .insert(chatgptRegistration)
-        .values(registration("g4", "oaiapp_1", "ws-2"))
+        .values(registration("g3", "oaiapp_1", "user-2"))
         .run()
     ).toThrow(/UNIQUE/)
   })
