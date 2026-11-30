@@ -20,7 +20,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 **Purpose** — Establish the provider and deployment assumptions for implementation.
 
-- [x] T001 [P] Confirm the Fly deployment follows OpenAI's self-hosted VM flow. Verify authorization flows, web search availability, and Responses behavior against OpenAI's docs. Record findings and open release decisions in `docs/v1.1/plan.md`.
+- [x] T001 [P] Confirm the Fly deployment follows OpenAI's self-hosted VM flow. Verify authorization flows, web search availability, and Responses behavior against OpenAI's docs. Record findings and open release decisions in `docs/v1.1/research.md`.
 
 ## Phase 2 — Foundational
 
