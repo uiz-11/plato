@@ -1,6 +1,6 @@
 # Plato
 
-A personal learning app for one learner. Courses are written offline by the course pipeline and committed to `content/`. Progress is kept in one SQLite file. The design is in [`docs/v1/technical-design.md`](docs/v1/technical-design.md), and the course pipeline is in [`docs/v1/course-pipeline.md`](docs/v1/course-pipeline.md).
+A personal learning app for one learner. Courses are written offline and committed to `content/`. Progress is kept in one SQLite file. The v1 documentation covers the [product specification](docs/v1/spec.md), [implementation plan and publishing workflow](docs/v1/plan.md), and [task checklist](docs/v1/tasks.md).
 
 ## Development
 
