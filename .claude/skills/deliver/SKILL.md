@@ -53,14 +53,17 @@ Then mark the task `[x]` in `tasks.md` and update README only where operators ne
 
 ## 6. Review-and-fix rounds
 
-- Invoke the `code-review` skill with `--fix`.
+A round is exactly one `code-review --fix` invocation, with its own `ReportFindings` call. Re-reading the diff yourself is never a round, even if it finds something.
+
+- Add each round to the task list as its own item: "Review round 1", "Review round 2", ….
 - After the fixes, rerun the checks from step 5 that the fixes touch.
-- Repeat until a round reports no `important` findings. Note skipped findings and why.
+- A round that fixed anything is followed by another invocation. Don't open the PR until the latest invocation reports 0 `important`.
+- Note each round's counts, and skipped findings with why, for the PR body.
 
 ## 7. Commit and open the PR
 
 - Commit message: one imperative sentence ending in the task ID, as in `Check in-app builds' display in headless Chromium (T009)`, then a short body and the attribution lines.
-- `git push -u origin <branch>`, then `gh pr create --base main` with a body that has **Changes**, **Verification** (with measured numbers) and any known gaps.
+- `git push -u origin <branch>`, then `gh pr create --base main` with a body that has **Changes**, **Verification** (with measured numbers), **Review** (one line per round, such as `R1: 2 important, 2 nit — all fixed`, `R2: 0 important, 3 nit — 2 fixed, 1 skipped (why)`) and any known gaps.
 - Call `mcp__ccd_pr__get_status`; if it doesn't show the PR, call `mcp__ccd_pr__bind_pr`.
 - Turn on Auto-fix: `mcp__ccd_pr__set_monitor` with `auto_fix: true`, `address_comments: true` and the PR URL.
 
@@ -73,7 +76,7 @@ Wait on events, never on a polling loop:
    - All checks pass and the PR is mergeable: go to step 9.
    - A check failed (or a `<ci-monitor-event>` arrives): read the failing logs (`gh run view --log-failed`), fix, run the matching local check, commit, push, then return to 1.
    - Still pending: return to 1.
-3. If `gh event listen` is unavailable, rely on the Auto-fix `<ci-monitor-event>` messages for failures, and tell the user CI is running.
+3. If `gh event listen` fails (such as 403 "Event subscriptions are not enabled for this account"), rely on Auto-fix `<ci-monitor-event>` messages. If Auto-fix (`set_monitor`) was denied too, run `gh run watch <run id> --exit-status` in the background on the head commit's run (`gh run list --commit <sha>`), once per push, and act on its exit as in 2.
 
 Review comments that arrive go through the same fix-commit-push path. Ask the user before acting on a comment that changes scope.
 
