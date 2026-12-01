@@ -1,0 +1,98 @@
+// The shared builder (spec FR-017–FR-019): runs a *Building* build stage by
+// stage until it ends or stops. The app runner and the operator CLI call it
+// with their own database, connection and publisher; both see the same
+// stages and activity log.
+//
+// Errors from a step (provider failures, `StepNeedsApproval`,
+// `BuildNotRunning`, aborts) propagate: the caller decides whether to retry,
+// pause or stop. Committed steps replay on the next call.
+
+import type { Db } from "@/lib/db/client"
+
+import type { BuildSnapshot } from "./machine"
+import type { BuilderModel } from "./model"
+import { STAGES, type DisplayCheck, type Publisher } from "./stages"
+import { applyEvent, loadBuild, StepStore } from "./store"
+import { fetchPublic, type FetchedPage } from "./web"
+import type { Workspace } from "./workspace"
+import { reasonOf } from "./gates"
+
+export interface BuilderDeps {
+  db: Db
+  buildId: string
+  request: { id: string; text: string }
+  model: BuilderModel
+  workspace: Workspace
+  /** Milliseconds since the epoch. */
+  now: () => number
+  publish: Publisher
+  /** Course ids in use in every catalog root. */
+  takenIds: () => ReadonlySet<string>
+  displayCheck?: DisplayCheck | null
+  fetchPage?: (url: string, signal?: AbortSignal) => Promise<FetchedPage>
+  signal?: AbortSignal
+  /** The learner chose Continue on an interrupted step (FR-013). */
+  approveRepeat?: boolean
+}
+
+/**
+ * Runs the build until it is no longer *Building*: *Done*, *Not built*, or
+ * stopped by the caller. Returns the final snapshot.
+ */
+export async function runBuilder(deps: BuilderDeps): Promise<BuildSnapshot> {
+  const store = new StepStore(deps.db, deps.buildId, {
+    now: deps.now,
+    approveRepeat: deps.approveRepeat,
+  })
+  for (;;) {
+    deps.signal?.throwIfAborted()
+    const snap = loadBuild(deps.db, deps.buildId)
+    if (snap.state !== "building") return snap
+    store.beginAttempt()
+    const outcome = await STAGES[snap.stage]({
+      store,
+      model: deps.model,
+      signal: deps.signal,
+      ws: deps.workspace,
+      request: deps.request,
+      attempt: snap.stages[snap.stage].attempts,
+      now: deps.now,
+      fetchPage:
+        deps.fetchPage ?? ((url, signal) => fetchPublic(url, { signal })),
+      displayCheck: deps.displayCheck ?? null,
+      publish: deps.publish,
+      takenIds: deps.takenIds,
+    })
+    const at = deps.now()
+    switch (outcome.type) {
+      case "passed":
+        applyEvent(
+          deps.db,
+          deps.buildId,
+          {
+            type: "gate_passed",
+            result: outcome.result,
+            courseId: outcome.courseId,
+          },
+          at
+        )
+        break
+      case "failed":
+        applyEvent(
+          deps.db,
+          deps.buildId,
+          { type: "gate_failed", reason: reasonOf(outcome.problems) },
+          at
+        )
+        break
+      case "declined":
+        applyEvent(
+          deps.db,
+          deps.buildId,
+          { type: "decline", reason: outcome.reason },
+          at
+        )
+        break
+    }
+  }
+}
