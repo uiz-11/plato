@@ -1,0 +1,455 @@
+// The durable build store (spec FR-013, FR-018, FR-019). Every state change
+// and every committed step lands in one transaction with its activity entry,
+// so a restart finds either the step's result or the step still *Running*.
+//
+// Steps replay by position. A stage attempt runs its code from the top; steps
+// already committed return their saved result without running, so the code
+// takes the same path and only the first unfinished step does real work.
+
+import { and, asc, eq, max, sql } from "drizzle-orm"
+
+import type { Db } from "@/lib/db/client"
+import { build, buildActivity, buildStage, buildStep } from "@/lib/db/schema"
+
+import {
+  initialSnapshot,
+  transition,
+  type BuildEvent,
+  type BuildSnapshot,
+} from "./machine"
+import {
+  BUILD_STAGES,
+  type ActivityKind,
+  type BuildOrigin,
+  type BuildStage,
+  type StepKind,
+} from "./types"
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
+type Conn = Db | Tx
+
+export interface NewBuild {
+  id: string
+  requestId: string
+  origin: BuildOrigin
+  registrationId?: string | null
+  startOverOf?: string | null
+}
+
+/** Queues a build at the back, with a *Waiting* row for every stage. */
+export function createBuild(db: Db, b: NewBuild, at: number): void {
+  db.transaction((tx) => {
+    const last = tx
+      .select({ seq: max(build.seq) })
+      .from(build)
+      .get()?.seq
+    tx.insert(build)
+      .values({ ...b, seq: (last ?? 0) + 1, createdAt: at, updatedAt: at })
+      .run()
+    tx.insert(buildStage)
+      .values(
+        BUILD_STAGES.map((stage) => ({ buildId: b.id, stage, updatedAt: at }))
+      )
+      .run()
+    appendActivity(tx, b.id, at, "status", "Queued")
+  })
+}
+
+export function loadBuild(db: Conn, id: string): BuildSnapshot {
+  const row = db.select().from(build).where(eq(build.id, id)).get()
+  if (!row) throw new Error(`No build ${id}`)
+  const snap = initialSnapshot()
+  for (const s of db
+    .select()
+    .from(buildStage)
+    .where(eq(buildStage.buildId, id))
+    .all())
+    snap.stages[s.stage] = {
+      status: s.status,
+      attempts: s.attempts,
+      result: s.result ?? null,
+    }
+  return {
+    ...snap,
+    state: row.state,
+    stage: row.stage,
+    pauseReason: row.pauseReason,
+    notBuiltReason: row.notBuiltReason,
+    courseId: row.courseId,
+    progress: row.progress,
+  }
+}
+
+/**
+ * Applies one machine event and its activity entry atomically. Throws
+ * `TransitionError` and writes nothing if the event is not allowed.
+ */
+export function applyEvent(
+  db: Db,
+  id: string,
+  event: BuildEvent,
+  at: number
+): BuildSnapshot {
+  return db.transaction((tx) => applyIn(tx, id, event, at))
+}
+
+function applyIn(
+  tx: Tx,
+  id: string,
+  event: BuildEvent,
+  at: number
+): BuildSnapshot {
+  const prev = loadBuild(tx, id)
+  const { next, activity } = transition(prev, event)
+  if (next === prev) return prev
+  const ended = ["done", "not_built", "cancelled"].includes(next.state)
+  tx.update(build)
+    .set({
+      state: next.state,
+      stage: next.stage,
+      pauseReason: next.pauseReason,
+      notBuiltReason: next.notBuiltReason,
+      courseId: next.courseId,
+      progress: next.progress,
+      ...(next.state === "building"
+        ? { startedAt: sql`coalesce(${build.startedAt}, ${at})` }
+        : {}),
+      // Any committed step or state change counts as progress for the
+      // 5-minute stall (FR-015), except pausing.
+      ...(next.state !== "paused" ? { progressAt: at } : {}),
+      ...(ended ? { finishedAt: at } : {}),
+      updatedAt: at,
+    })
+    .where(eq(build.id, id))
+    .run()
+  for (const stage of BUILD_STAGES) {
+    const a = prev.stages[stage]
+    const b = next.stages[stage]
+    if (a === b) continue
+    if (
+      a.status === b.status &&
+      a.attempts === b.attempts &&
+      a.result === b.result
+    )
+      continue
+    const settled = b.status === "passed" || b.status === "failed"
+    tx.update(buildStage)
+      .set({
+        status: b.status,
+        attempts: b.attempts,
+        result: b.result,
+        ...(a.attempts === 0 && b.attempts > 0 ? { startedAt: at } : {}),
+        ...(settled ? { endedAt: at } : {}),
+        updatedAt: at,
+      })
+      .where(and(eq(buildStage.buildId, id), eq(buildStage.stage, stage)))
+      .run()
+  }
+  if (activity) appendActivity(tx, id, at, "status", activity, prev.stage)
+  return next
+}
+
+/** Appends a plain-language entry. Never pass credentials or account IDs. */
+export function appendActivity(
+  db: Conn,
+  buildId: string,
+  at: number,
+  kind: ActivityKind,
+  message: string,
+  stage: BuildStage | null = null,
+  stepSeq: number | null = null
+): void {
+  db.insert(buildActivity)
+    .values({ buildId, at, kind, message, stage, stepSeq })
+    .run()
+}
+
+// ---------------------------------------------------------------------------
+// Steps
+
+export interface StepDef<R> {
+  kind: StepKind
+  /** The tool or model task, such as `web.fetch` or `draft outline`. */
+  name: string
+  /** Input history and tool state, saved so an interrupted step can repeat. */
+  state?: unknown
+  /** Plain-language activity for the committed step (FR-015). */
+  activity: string | ((result: R) => string)
+  /**
+   * Whether an interrupted run may repeat without asking. Repeating costs
+   * plan usage but is otherwise safe for model and tool steps (FR-013).
+   */
+  repeatable?: boolean
+}
+
+export interface StepOutcome<R> {
+  result: R
+  /** The conversation state to continue from, if the step returned one. */
+  state: unknown
+  /** True when the result came from the store, not from running the step. */
+  replayed: boolean
+}
+
+/** An interrupted step needs the learner's Continue before it repeats. */
+export class StepNeedsApproval extends Error {
+  override name = "StepNeedsApproval"
+  constructor(readonly seq: number) {
+    super(`Step ${seq} was interrupted and needs approval to repeat`)
+  }
+}
+
+/** The stage code asked for a different step than the one saved: a defect. */
+export class ReplayMismatch extends Error {
+  override name = "ReplayMismatch"
+}
+
+/** The build is not *Building*, so no new step may run. */
+export class BuildNotRunning extends Error {
+  override name = "BuildNotRunning"
+  constructor(readonly state: string) {
+    super(`The build is ${state}, so no new step may run`)
+  }
+}
+
+/** A value as a JSON column returns it: `undefined` becomes null. */
+function asStored(v: unknown): unknown {
+  return v === undefined ? null : JSON.parse(JSON.stringify(v))
+}
+
+/** An interrupted step repeats automatically once (plan; FR-013). */
+const AUTO_TRIES = 2
+
+export interface StepStoreOptions {
+  now: () => number
+  /**
+   * The learner chose Continue on an *Interrupted* pause, so the next
+   * interrupted step may repeat once more. Used at most once.
+   */
+  approveRepeat?: boolean
+}
+
+/**
+ * Runs the steps of one build's current stage attempt, replaying what is
+ * already committed. One instance per runner process and attempt.
+ */
+export class StepStore {
+  private cursor = 0
+  private stage: BuildStage = BUILD_STAGES[0]
+  private attempt = 0
+  private approved: boolean
+  /** Steps started in this process; running them again is a retry, not a restart. */
+  private readonly live = new Set<number>()
+
+  constructor(
+    private readonly db: Db,
+    readonly buildId: string,
+    private readonly opts: StepStoreOptions
+  ) {
+    this.approved = opts.approveRepeat ?? false
+  }
+
+  /**
+   * Positions the store at the first step of the build's current stage
+   * attempt. Call before running the attempt's code from the top.
+   */
+  beginAttempt(): void {
+    const snap = loadBuild(this.db, this.buildId)
+    this.stage = snap.stage
+    this.attempt = snap.stages[snap.stage].attempts
+    const first = this.db
+      .select({ seq: buildStep.seq })
+      .from(buildStep)
+      .where(
+        and(
+          eq(buildStep.buildId, this.buildId),
+          eq(buildStep.stage, this.stage),
+          eq(buildStep.attempt, this.attempt)
+        )
+      )
+      .orderBy(asc(buildStep.seq))
+      .get()
+    const last = this.db
+      .select({ seq: max(buildStep.seq) })
+      .from(buildStep)
+      .where(eq(buildStep.buildId, this.buildId))
+      .get()?.seq
+    this.cursor = first?.seq ?? (last ?? 0) + 1
+  }
+
+  /**
+   * Runs one step, or returns its saved result. A step still *Running* from
+   * an earlier process was interrupted: it repeats once automatically, then
+   * only after approval (`StepNeedsApproval`). A failure leaves the step
+   * *Running* and logs the problem; calling `run` again repeats it in place,
+   * or replaces it with a different step. New work needs a *Building* build
+   * (`BuildNotRunning`); committed steps replay in any state.
+   */
+  async run<R>(
+    def: StepDef<R>,
+    exec: (state: unknown) => Promise<{ result: R; state?: unknown }>
+  ): Promise<StepOutcome<R>> {
+    if (this.attempt === 0) throw new Error("Call beginAttempt() first")
+    const seq = this.cursor++
+    const where = and(
+      eq(buildStep.buildId, this.buildId),
+      eq(buildStep.seq, seq)
+    )
+    const saved = this.db.select().from(buildStep).where(where).get()
+    const at = () => this.opts.now()
+    const same =
+      !!saved &&
+      saved.stage === this.stage &&
+      saved.attempt === this.attempt &&
+      saved.kind === def.kind &&
+      saved.name === def.name
+
+    // Only a committed step binds the replay: its result was used.
+    if (saved?.status === "committed") {
+      if (!same)
+        throw new ReplayMismatch(
+          `Step ${seq} was saved as ${saved.kind} ${saved.name}, not ${def.kind} ${def.name}`
+        )
+      return {
+        result: saved.result as R,
+        state: saved.state ?? null,
+        replayed: true,
+      }
+    }
+
+    // New work from here on: only a *Building* build may spend usage, so a
+    // paused or cancelled build starts no model request (SC-003).
+    const { state: buildState } = loadBuild(this.db, this.buildId)
+    if (buildState !== "building") throw new BuildNotRunning(buildState)
+
+    if (saved && same) {
+      if (!this.live.has(seq)) {
+        const repeatable = def.repeatable ?? true
+        if (!this.approved && (!repeatable || saved.tries >= AUTO_TRIES))
+          throw new StepNeedsApproval(seq)
+        this.approved = false
+        this.db.transaction((tx) => {
+          tx.update(buildStep)
+            .set({ tries: saved.tries + 1, startedAt: at() })
+            .where(where)
+            .run()
+          appendActivity(
+            tx,
+            this.buildId,
+            at(),
+            "retry",
+            `Repeating ${def.name} after an interruption`,
+            this.stage,
+            seq
+          )
+        })
+      }
+    } else if (saved) {
+      // An unfinished step the code no longer asks for, such as a fallback
+      // after a refused tool. Nothing used its result, so this step replaces it.
+      this.db
+        .update(buildStep)
+        .set({
+          stage: this.stage,
+          attempt: this.attempt,
+          kind: def.kind,
+          name: def.name,
+          tries: 1,
+          state: def.state ?? null,
+          startedAt: at(),
+        })
+        .where(where)
+        .run()
+    } else {
+      this.db
+        .insert(buildStep)
+        .values({
+          buildId: this.buildId,
+          seq,
+          stage: this.stage,
+          attempt: this.attempt,
+          kind: def.kind,
+          name: def.name,
+          state: def.state ?? null,
+          startedAt: at(),
+        })
+        .run()
+    }
+    this.live.add(seq)
+    const input = same ? saved!.state : (def.state ?? null)
+
+    let out: { result: R; state?: unknown }
+    let result: R
+    let state: unknown
+    try {
+      out = await exec(input)
+      // Return what a replay would: the values as stored in JSON.
+      result = asStored(out.result) as R
+      state = out.state === undefined ? input : asStored(out.state)
+    } catch (error) {
+      this.cursor = seq // a retry runs this step again
+      appendActivity(
+        this.db,
+        this.buildId,
+        at(),
+        "problem",
+        `${def.name} did not finish`,
+        this.stage,
+        seq
+      )
+      throw error
+    }
+
+    const message =
+      typeof def.activity === "function"
+        ? def.activity(out.result)
+        : def.activity
+    this.db.transaction((tx) => {
+      const now = at()
+      tx.update(buildStep)
+        .set({
+          status: "committed",
+          result,
+          state,
+          committedAt: now,
+        })
+        .where(and(eq(buildStep.buildId, this.buildId), eq(buildStep.seq, seq)))
+        .run()
+      appendActivity(tx, this.buildId, now, "step", message, this.stage, seq)
+      const snap = loadBuild(tx, this.buildId)
+      if (snap.state === "building") {
+        const committed = tx
+          .select({ n: sql<number>`count(*)` })
+          .from(buildStep)
+          .where(
+            and(
+              eq(buildStep.buildId, this.buildId),
+              eq(buildStep.stage, this.stage),
+              eq(buildStep.attempt, this.attempt),
+              eq(buildStep.status, "committed")
+            )
+          )
+          .get()!.n
+        applyIn(
+          tx,
+          this.buildId,
+          { type: "step", stepsInAttempt: committed },
+          now
+        )
+      }
+    })
+    return { result, state, replayed: false }
+  }
+
+  /** Logs a retry of the step that just failed in this process (FR-013). */
+  noteRetry(reason: string): void {
+    appendActivity(
+      this.db,
+      this.buildId,
+      this.opts.now(),
+      "retry",
+      reason,
+      this.stage,
+      this.cursor
+    )
+  }
+}
