@@ -1,0 +1,268 @@
+// What the shell and the build page show of in-app builds (spec FR-014–
+// FR-016), read from persisted state. The event stream sends these on every
+// change and in full on every reconnect, so a tab never depends on events it
+// missed (plan: Live progress and notices).
+
+import { and, asc, desc, eq, gt, inArray, max, sql } from "drizzle-orm"
+
+import {
+  ACTIVE_BUILD_STATES,
+  BUILD_STAGES,
+  type ActivityKind,
+  type BuildStage,
+  type BuildState,
+  type PauseReason,
+  type StageStatus,
+} from "@/lib/builder/types"
+import type { Db } from "@/lib/db/client"
+import {
+  build,
+  buildActivity,
+  buildStage,
+  courseRequest,
+} from "@/lib/db/schema"
+
+import { shortRequest } from "./notices"
+
+/** A running build with no progress for this long has stalled (FR-015). */
+export const STALL_MS = 5 * 60 * 1000
+
+export interface BuildSummary {
+  id: string
+  requestId: string
+  /** The request, shortened to one line. */
+  request: string
+  state: BuildState
+  stage: BuildStage
+  pauseReason: PauseReason | null
+  notBuiltReason: string | null
+  courseId: string | null
+  /** Thousandths; never decreases within a build (FR-014). */
+  progress: number
+  /** 1 for the build that runs next or now; null once it ended. */
+  queuePosition: number | null
+  createdAt: number
+  startedAt: number | null
+  /** Last forward progress, for "time since progress" (FR-015). */
+  progressAt: number | null
+  finishedAt: number | null
+  /** *Building* with no progress for 5 minutes (FR-015). */
+  stalled: boolean
+}
+
+export interface StageView {
+  stage: BuildStage
+  status: StageStatus
+  attempts: number
+  /** What the stage produced, once it passed (FR-015). */
+  result: unknown
+}
+
+export interface ActivityView {
+  id: number
+  at: number
+  stage: BuildStage | null
+  kind: ActivityKind
+  message: string
+}
+
+export interface BuildDetail extends BuildSummary {
+  /** The full request text (FR-015). */
+  requestText: string
+  stages: StageView[]
+  /** Activity after the cursor the caller passed, oldest first. */
+  activity: ActivityView[]
+}
+
+const summaryColumns = {
+  id: build.id,
+  requestId: build.requestId,
+  text: courseRequest.text,
+  state: build.state,
+  stage: build.stage,
+  pauseReason: build.pauseReason,
+  notBuiltReason: build.notBuiltReason,
+  courseId: build.courseId,
+  progress: build.progress,
+  seq: build.seq,
+  createdAt: build.createdAt,
+  startedAt: build.startedAt,
+  progressAt: build.progressAt,
+  finishedAt: build.finishedAt,
+}
+
+interface SummaryRow {
+  id: string
+  requestId: string
+  text: string
+  state: BuildState
+  stage: BuildStage
+  pauseReason: PauseReason | null
+  notBuiltReason: string | null
+  courseId: string | null
+  progress: number
+  createdAt: number
+  startedAt: number | null
+  progressAt: number | null
+  finishedAt: number | null
+}
+
+function toSummary(
+  r: SummaryRow,
+  position: number | null,
+  at: number
+): BuildSummary {
+  return {
+    id: r.id,
+    requestId: r.requestId,
+    request: shortRequest(r.text),
+    state: r.state,
+    stage: r.stage,
+    pauseReason: r.pauseReason,
+    notBuiltReason: r.notBuiltReason,
+    courseId: r.courseId,
+    progress: r.progress,
+    queuePosition: position,
+    createdAt: r.createdAt,
+    startedAt: r.startedAt,
+    progressAt: r.progressAt,
+    finishedAt: r.finishedAt,
+    stalled:
+      r.state === "building" &&
+      at - (r.progressAt ?? r.startedAt ?? r.createdAt) >= STALL_MS,
+  }
+}
+
+/** Positions in the in-app queue, by build id (FR-008). */
+function queuePositions(db: Db): Map<string, number> {
+  const ids = db
+    .select({ id: build.id })
+    .from(build)
+    .where(
+      and(
+        eq(build.origin, "app"),
+        inArray(build.state, [...ACTIVE_BUILD_STATES])
+      )
+    )
+    .orderBy(asc(build.seq))
+    .all()
+  return new Map(ids.map((r, i) => [r.id, i + 1]))
+}
+
+/** In-app builds that are *Queued*, *Building* or *Paused*, in queue order. */
+export function activeBuilds(db: Db, at: number): BuildSummary[] {
+  const positions = queuePositions(db)
+  return db
+    .select(summaryColumns)
+    .from(build)
+    .innerJoin(courseRequest, eq(courseRequest.id, build.requestId))
+    .where(
+      and(
+        eq(build.origin, "app"),
+        inArray(build.state, [...ACTIVE_BUILD_STATES])
+      )
+    )
+    .orderBy(asc(build.seq))
+    .all()
+    .map((r) => toSummary(r, positions.get(r.id) ?? null, at))
+}
+
+/**
+ * One in-app build for its page, with the activity after `afterActivity`
+ * (0 for all of it). Null for an unknown build.
+ */
+export function buildDetail(
+  db: Db,
+  buildId: string,
+  at: number,
+  afterActivity = 0
+): BuildDetail | null {
+  const row = db
+    .select(summaryColumns)
+    .from(build)
+    .innerJoin(courseRequest, eq(courseRequest.id, build.requestId))
+    .where(and(eq(build.id, buildId), eq(build.origin, "app")))
+    .get()
+  if (!row) return null
+  const stages = new Map(
+    db
+      .select()
+      .from(buildStage)
+      .where(eq(buildStage.buildId, buildId))
+      .all()
+      .map((s) => [s.stage, s])
+  )
+  const activity = db
+    .select({
+      id: buildActivity.id,
+      at: buildActivity.at,
+      stage: buildActivity.stage,
+      kind: buildActivity.kind,
+      message: buildActivity.message,
+    })
+    .from(buildActivity)
+    .where(
+      and(
+        eq(buildActivity.buildId, buildId),
+        gt(buildActivity.id, afterActivity)
+      )
+    )
+    .orderBy(asc(buildActivity.id))
+    .all()
+  return {
+    ...toSummary(row, queuePositions(db).get(buildId) ?? null, at),
+    requestText: row.text,
+    stages: BUILD_STAGES.map((stage) => {
+      const s = stages.get(stage)
+      const status = s?.status ?? "waiting"
+      return {
+        stage,
+        status,
+        attempts: s?.attempts ?? 0,
+        // Results show only after the stage passes (FR-015).
+        result: status === "passed" ? (s?.result ?? null) : null,
+      }
+    }),
+    activity,
+  }
+}
+
+/**
+ * A fingerprint of the builds the stream sends. It changes whenever a build,
+ * its stages or its activity change, so the stream re-reads only then.
+ * Notices are claimed on every poll instead. A stall begins without a write,
+ * so the minute is part of it too.
+ */
+export function buildsVersion(db: Db, at: number): string {
+  const b = db
+    .select({ n: sql<number>`count(*)`, u: max(build.updatedAt) })
+    .from(build)
+    .get()
+  const s = db
+    .select({ u: max(buildStage.updatedAt) })
+    .from(buildStage)
+    .get()
+  const a = db
+    .select({ id: max(buildActivity.id) })
+    .from(buildActivity)
+    .get()
+  return [b?.n, b?.u, s?.u, a?.id, Math.floor(at / 60_000)].join("|")
+}
+
+/** The most recent in-app builds that ended, newest first. */
+export function recentBuilds(db: Db, at: number, limit = 10): BuildSummary[] {
+  return db
+    .select(summaryColumns)
+    .from(build)
+    .innerJoin(courseRequest, eq(courseRequest.id, build.requestId))
+    .where(
+      and(
+        eq(build.origin, "app"),
+        inArray(build.state, ["done", "not_built", "cancelled"])
+      )
+    )
+    .orderBy(desc(build.finishedAt), desc(build.seq))
+    .limit(limit)
+    .all()
+    .map((r) => toSummary(r, null, at))
+}

@@ -35,6 +35,26 @@ describe("build machine", () => {
     })
   })
 
+  it("records a publication recovery found committed, even while paused", () => {
+    const published = { type: "published", courseId: "tides-7f3k" } as const
+    expect(() => transition(run([{ type: "start" }]), published)).toThrow(
+      TransitionError
+    ) // not at Publish
+    const atPublish = run([{ type: "start" }, pass, pass, pass, pass, pass])
+    const paused = run(
+      [{ type: "pause", reason: "different_account" }],
+      atPublish
+    )
+    for (const from of [atPublish, paused])
+      expect(transition(from, published).next).toMatchObject({
+        state: "done",
+        pauseReason: null,
+        courseId: "tides-7f3k",
+        progress: 1000,
+        stages: { publish: { status: "passed" } },
+      })
+  })
+
   it("allows three gate attempts, fixing between them (FR-018)", () => {
     let b = run([{ type: "start" }, pass, fail])
     expect(b.stages.scope).toMatchObject({ status: "fixing", attempts: 2 })

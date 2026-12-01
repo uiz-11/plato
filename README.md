@@ -38,6 +38,8 @@ With no `PLATO_PASSCODE` set, development has no passcode gate.
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.
 
+After migrations, the server starts the build runner. It recovers interrupted builds and publications, then builds queued requests one at a time in the background. Each build works in `builds/<build id>/` beside `PLATO_DB_PATH`, which is removed when the build ends. Backups never need that folder.
+
 ## Deployment
 
 The app runs as **one** container, always on, with the database on a persistent volume. SQLite has one writer, so never run two instances. The `Dockerfile` builds the image, and the server applies database migrations at start-up.

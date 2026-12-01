@@ -33,6 +33,12 @@ export interface BuilderDeps {
   signal?: AbortSignal
   /** The learner chose Continue on an interrupted step (FR-013). */
   approveRepeat?: boolean
+  /**
+   * The step store to run with. A caller that retries after a temporary
+   * failure passes the same store, so the failed step repeats in place as a
+   * retry rather than counting as an interruption (FR-013).
+   */
+  store?: StepStore
 }
 
 /**
@@ -40,10 +46,12 @@ export interface BuilderDeps {
  * stopped by the caller. Returns the final snapshot.
  */
 export async function runBuilder(deps: BuilderDeps): Promise<BuildSnapshot> {
-  const store = new StepStore(deps.db, deps.buildId, {
-    now: deps.now,
-    approveRepeat: deps.approveRepeat,
-  })
+  const store =
+    deps.store ??
+    new StepStore(deps.db, deps.buildId, {
+      now: deps.now,
+      approveRepeat: deps.approveRepeat,
+    })
   for (;;) {
     deps.signal?.throwIfAborted()
     const snap = loadBuild(deps.db, deps.buildId)

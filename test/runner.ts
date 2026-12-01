@@ -1,0 +1,198 @@
+// A runner over a temporary database, catalog and workspace folder, with the
+// builder's fixture model playing every task (tasks T006). For the runner,
+// publication and event-stream tests only.
+
+import { randomUUID } from "node:crypto"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { and, eq } from "drizzle-orm"
+
+import type { BuilderModel } from "@/lib/builder/model"
+import { Workspace } from "@/lib/builder/workspace"
+import {
+  ConnectionUnavailable,
+  type UnavailableReason,
+} from "@/lib/chatgpt/connection"
+import { loadCourseDir, type CatalogRoots } from "@/lib/content/load"
+import type { Db } from "@/lib/db/client"
+import { build, chatgptRegistration, courseRequest } from "@/lib/db/schema"
+import { createTestDb } from "@/test/db"
+import {
+  FixtureModel,
+  fixturePage,
+  type FixtureId,
+  type Knobs,
+} from "@/scripts/lib/builder-eval"
+
+import { enqueueBuild } from "@/lib/builds/queue"
+import { BuildRunner, type RunnerDeps } from "@/lib/builds/runner"
+
+export const FIXTURES = join(process.cwd(), "e2e/fixtures/content")
+
+/** The connection as the runner sees it: one active registration. */
+export class FakeConnection {
+  active: string | null = "r1"
+  /** Why each registration is unusable, if it is. */
+  readonly blocked = new Map<string, UnavailableReason>()
+
+  assertUsable(registrationId: string): void {
+    if (!this.active) throw new ConnectionUnavailable("not_connected")
+    if (registrationId !== this.active)
+      throw new ConnectionUnavailable("different_account")
+    const why = this.blocked.get(registrationId)
+    if (why) throw new ConnectionUnavailable(why)
+  }
+}
+
+/** Runs before each model request; may throw or change the connection. */
+export type ModelHook = (
+  n: number,
+  task: string,
+  buildId: string
+) => void | Promise<void>
+
+export interface Harness {
+  db: Db
+  roots: CatalogRoots
+  workspaces: string
+  conn: FakeConnection
+  runner: BuildRunner
+  /** Model requests so far, across every build. */
+  calls: { buildId: string; task: string }[]
+  hook: { fn: ModelHook | null }
+  clock: { t: number }
+  /** Adds a request for a fixture course and queues its build. */
+  submit: (
+    fixture: FixtureId,
+    knobs?: Knobs,
+    registrationId?: string
+  ) => {
+    requestId: string
+    buildId: string
+  }
+  /** A fresh runner on the same files, as after a restart. */
+  restart: (deps?: Partial<RunnerDeps>) => BuildRunner
+  /** Ticks until nothing can happen. */
+  drain: (runner?: BuildRunner) => Promise<void>
+  close: () => void
+}
+
+export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
+  const t = createTestDb()
+  const dir = mkdtempSync(join(tmpdir(), "plato-runner-"))
+  const roots = { deployed: FIXTURES, built: join(dir, "built") }
+  const workspaces = join(dir, "builds")
+  const conn = new FakeConnection()
+  const clock = { t: Date.parse("2026-12-01T09:00:00Z") }
+  const now = () => ++clock.t
+  const calls: Harness["calls"] = []
+  const hook: Harness["hook"] = { fn: null }
+  const fixtures = new Map<string, { id: FixtureId; knobs: Knobs }>()
+
+  for (const id of ["r1", "r2"])
+    t.db
+      .insert(chatgptRegistration)
+      .values({
+        id,
+        clientId: `oaiapp_${id}`,
+        subject: `user-${id}`,
+        planUsage: true,
+        createdAt: now(),
+        updatedAt: now(),
+      })
+      .run()
+
+  /** The model for the build now running, as a fresh process would make it. */
+  const model = (): BuilderModel => {
+    const row = t.db
+      .select({ id: build.id, requestId: build.requestId })
+      .from(build)
+      .where(and(eq(build.origin, "app"), eq(build.state, "building")))
+      .get()!
+    const f = fixtures.get(row.requestId)!
+    const fixture = loadCourseDir(
+      join(FIXTURES, "courses", f.id),
+      null,
+      FIXTURES
+    )
+    const inner = new FixtureModel(
+      fixture,
+      new Workspace(join(workspaces, row.id)),
+      row.requestId,
+      f.knobs
+    )
+    return {
+      webSearch: false,
+      async respond(task, req, opts) {
+        const registrationId = t.db
+          .select({ r: build.registrationId })
+          .from(build)
+          .where(eq(build.id, row.id))
+          .get()!.r!
+        // As the real connection does before every request (FR-006).
+        conn.assertUsable(registrationId)
+        calls.push({ buildId: row.id, task })
+        await hook.fn?.(calls.length, task, row.id)
+        opts?.signal?.throwIfAborted()
+        return inner.respond(task, req as { input: Record<string, unknown>[] })
+      },
+    }
+  }
+
+  const make = (extra: Partial<RunnerDeps> = {}) =>
+    new BuildRunner({
+      db: t.db,
+      connection: conn,
+      model,
+      roots,
+      workspaces,
+      now,
+      fetchPage: async (url) => fixturePage(url),
+      displayCheck: async () => ({ failures: [] }),
+      sleep: async (ms) => {
+        clock.t += ms
+      },
+      ...deps,
+      ...extra,
+    })
+
+  const h: Harness = {
+    db: t.db,
+    roots,
+    workspaces,
+    conn,
+    runner: make(),
+    calls,
+    hook,
+    clock,
+    submit(fixture, knobs = {}, registrationId = "r1") {
+      const requestId = randomUUID()
+      t.db
+        .insert(courseRequest)
+        .values({
+          id: requestId,
+          text: `Teach me about ${fixture}`,
+          createdAt: now(),
+        })
+        .run()
+      fixtures.set(requestId, { id: fixture, knobs })
+      const buildId = enqueueBuild(t.db, { requestId, registrationId }, now())
+      return { requestId, buildId }
+    },
+    restart(extra) {
+      h.runner = make(extra)
+      return h.runner
+    },
+    async drain(runner = h.runner) {
+      for (let i = 0; i < 100; i++) if (!(await runner.tick())) return
+      throw new Error("The queue never settled")
+    },
+    close() {
+      t.close()
+      rmSync(dir, { recursive: true, force: true })
+    },
+  }
+  return h
+}

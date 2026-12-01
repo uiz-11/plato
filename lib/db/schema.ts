@@ -462,3 +462,46 @@ export const buildActivity = sqliteTable(
     check("build_activity_kind", oneOf(t.kind, ACTIVITY_KINDS)),
   ]
 )
+
+/** What a shell notice reports (spec FR-014). */
+export const NOTICE_KINDS = ["paused", "done", "not_built"] as const
+export type NoticeKind = (typeof NOTICE_KINDS)[number]
+
+/**
+ * A pending shell notice for an in-app build that paused, published or ended
+ * as *Not built* (FR-014). A trigger in migration 0005 adds one in the same
+ * transaction as the state change, so no path that changes a build can miss
+ * it. Notices survive leaving the shell and are shown once across tabs: a
+ * stream claims a notice before sending it, the tab acknowledges it once
+ * shown, and a claim the tab never acknowledged is released (plan: Live
+ * progress and notices).
+ */
+export const buildNotice = sqliteTable(
+  "build_notice",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    buildId: text("build_id")
+      .notNull()
+      .references(() => build.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<NoticeKind>().notNull(),
+    // The reason a *Paused* notice reports. A notice whose build has since
+    // left that pause is stale and never shown.
+    pauseReason: text("pause_reason").$type<PauseReason>(),
+    createdAt: ms("created_at").notNull(),
+    // The event stream that is showing it, and when it claimed it.
+    claimedBy: text("claimed_by"),
+    claimedAt: ms("claimed_at"),
+    // A tab showed it, or it went stale: it is never sent again.
+    shownAt: ms("shown_at"),
+  },
+  (t) => [
+    index("build_notice_pending")
+      .on(t.id)
+      .where(sql`${t.shownAt} IS NULL`),
+    check("build_notice_kind", oneOf(t.kind, NOTICE_KINDS)),
+    check(
+      "build_notice_pause_reason",
+      sql`(${t.kind} = 'paused') = (${t.pauseReason} IS NOT NULL)`
+    ),
+  ]
+)
