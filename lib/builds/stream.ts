@@ -118,7 +118,11 @@ export function buildEventStream(
       closed = true
       if (timer) clearInterval(timer)
       if (beat) clearInterval(beat)
-      releaseNotices(db, streamId)
+      try {
+        releaseNotices(db, streamId)
+      } catch {
+        // The database is closing with the process.
+      }
     },
   })
 }

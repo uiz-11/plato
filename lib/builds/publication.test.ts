@@ -126,6 +126,57 @@ describe("in-app publication", () => {
   })
 })
 
+describe("recovery at start-up", () => {
+  it("leaves alone an active build of a published request that is not at Publish", () => {
+    h = createHarness()
+    const a = h.submit("leap-years")
+    mkdirSync(h.roots.built, { recursive: true })
+    writeFileSync(
+      join(h.roots.built, "published.json"),
+      JSON.stringify({
+        courses: [
+          {
+            id: "leap-years-1abc",
+            requestId: a.requestId,
+            publishedAt: "2026-12-01T00:00:00Z",
+          },
+        ],
+      })
+    )
+    expect(h.runner.recover().completed).toEqual([])
+    expect(loadBuild(h.db, a.buildId).state).toBe("queued")
+  })
+})
+
+describe("a course id taken before Publish", () => {
+  it("ends the build Not built instead of pausing it for good", async () => {
+    withPublisher((real, deps) => async (c) => {
+      // Another catalog root took the id after Scope chose it.
+      mkdirSync(join(deps.roots.built, "courses", c.courseId), {
+        recursive: true,
+      })
+      writeFileSync(
+        join(deps.roots.built, "published.json"),
+        JSON.stringify({
+          courses: [{ id: c.courseId, publishedAt: "2026-12-01T00:00:00Z" }],
+        })
+      )
+      return real(c)
+    })
+    const a = h.submit("leap-years")
+    await h.drain()
+    expect(loadBuild(h.db, a.buildId)).toMatchObject({
+      state: "not_built",
+      notBuiltReason: "Another course already uses this course's id",
+    })
+    expect(
+      readBuiltManifest(h.roots.built).filter(
+        (e) => e.requestId === a.requestId
+      )
+    ).toEqual([])
+  }, 60_000)
+})
+
 describe("cancellation and publication (FR-010)", () => {
   it("a cancel that arrives after the commit is refused, and the build is Done", async () => {
     let cancel: Promise<unknown> | null = null

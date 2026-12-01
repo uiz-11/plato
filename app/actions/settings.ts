@@ -75,6 +75,8 @@ export async function connectChatGPT(input: unknown): Promise<ConnectResult> {
       : req.kind === "new"
         ? undefined
         : activeId
+  if (req.kind !== "account" && req.kind !== "new" && !activeId)
+    throw new Error("No active ChatGPT account")
   const reg = registrations.find((r) => r.id === registrationId)
   if (registrationId !== undefined && !reg)
     throw new Error("Unknown ChatGPT account")

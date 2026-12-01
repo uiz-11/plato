@@ -303,6 +303,9 @@ export function completeCommittedPublications(
     .where(
       and(
         eq(build.origin, "app"),
+        // Only a build at Publish can have committed; `published` is refused
+        // at any other stage, say a start-over of an earlier published request.
+        eq(build.stage, "publish"),
         inArray(build.state, [...ACTIVE_BUILD_STATES])
       )
     )
