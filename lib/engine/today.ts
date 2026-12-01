@@ -346,7 +346,8 @@ export function todayRows(
         },
       ]
     })
-  // Active builds in queue order, the one running or paused first (FR-008).
+  // Active builds in queue order: by submission (`seq`), as the runner takes
+  // them, so the running or paused build is first (FR-008).
   // A row with no in-app build (an operator build) is not in the queue: it
   // goes after the in-app ones.
   const seq = new Map(

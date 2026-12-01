@@ -43,6 +43,11 @@ export interface BuildPageView {
    * from another tab, say), which the page points to instead. Null otherwise.
    */
   laterBuild: string | null
+  /**
+   * For a *Not built* build: the operator built the request since. Operator
+   * builds have no page, so the page says so without a link.
+   */
+  laterByOperator: boolean
   /** The published course, once *Done* (WF-D4). */
   course: { id: string; title: string; meta: string } | null
 }
@@ -97,27 +102,28 @@ export async function getBuildPage(
     canStartOver(db, buildId, readNotBuilt(roots.deployed)) &&
     !catalogPublished(roots).some((p) => p.requestId === row?.requestId)
 
-  const laterBuild =
+  const later =
     detail.state === "not_built" && row
       ? (db
-          .select({ id: build.id })
+          .select({ id: build.id, origin: build.origin })
           .from(build)
           .where(
             and(
               eq(build.requestId, row.requestId),
-              eq(build.origin, "app"),
               ne(build.state, "cancelled"),
               gt(build.seq, row.seq)
             )
           )
           .orderBy(desc(build.seq))
-          .get()?.id ?? null)
+          .get() ?? null)
       : null
+  const laterBuild = later?.origin === "app" ? later.id : null
 
   return {
     detail,
     canStartOver: offerStartOver,
     laterBuild,
+    laterByOperator: later?.origin === "operator",
     connection: status.state,
     accounts,
     startOverOf: row?.startOverOf ?? null,
