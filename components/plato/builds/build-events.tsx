@@ -109,6 +109,11 @@ export function BuildEventsProvider({
   }
   const [detail, setDetail] = useState<BuildDetail | null>(null)
   const seen = useRef(shape(initial))
+  // A server render already shows its builds: the stream need not refresh
+  // again when it reports the same ones.
+  useEffect(() => {
+    seen.current = shape(initial)
+  }, [initial])
   const routerRef = useRef(router)
   useEffect(() => {
     routerRef.current = router

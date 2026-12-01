@@ -156,10 +156,17 @@ export function submitRequest(deps: ActionDeps, text: string): SubmitResult {
       requestId,
       build: { ok: false, reason: "connection", state: reg.state },
     }
-  return {
-    requestId,
-    build: enqueue(deps, requestId, reg),
+  // The request is saved: an unexpected failure to queue must not read as a
+  // failed submission, or a retry would save the learner's words twice. It
+  // stays *Not started*, with Build course on Today.
+  let started: StartResult
+  try {
+    started = enqueue(deps, requestId, reg)
+  } catch (error) {
+    console.error("Couldn't queue the build of a saved request", error)
+    started = { ok: false, reason: "unavailable" }
   }
+  return { requestId, build: started }
 }
 
 /**
@@ -325,8 +332,15 @@ export function canStartOver(db: Db, buildId: string): boolean {
  * the failed build's *Not built* reason.
  */
 export function startOver(deps: ActionDeps, buildId: string): StartResult {
-  if (!canStartOver(deps.db, buildId))
-    return { ok: false, reason: "unavailable" }
+  if (!canStartOver(deps.db, buildId)) {
+    // A start-over already running (a second click, another tab) is the
+    // build to follow, not a refusal.
+    const failed = appBuild(deps.db, buildId)
+    const active = failed ? activeBuildOf(deps.db, failed.requestId) : null
+    return active
+      ? { ok: false, reason: "active", buildId: active }
+      : { ok: false, reason: "unavailable" }
+  }
   const row = appBuild(deps.db, buildId)!
   const { published } = deps.catalog()
   if (published.some((p) => p.requestId === row.requestId))

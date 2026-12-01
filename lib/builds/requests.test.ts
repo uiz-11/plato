@@ -353,6 +353,12 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
     expect(statusOf(r.requestId)).toMatchObject({ status: "building" })
     // The failed build is no longer the latest outcome.
     expect(canStartOver(h.db, built(r))).toBe(false)
+    // A second click follows the start-over already queued.
+    expect(startOver(deps, built(r))).toEqual({
+      ok: false,
+      reason: "active",
+      buildId: again.buildId,
+    })
 
     await cancelAppBuild(deps, again.buildId)
     expect(statusOf(r.requestId)).toEqual({
