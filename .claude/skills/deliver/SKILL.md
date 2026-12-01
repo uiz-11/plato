@@ -1,11 +1,11 @@
 ---
 name: deliver
-description: Take a Plato task from its ID to a merged PR. Use in the plato repo when the user asks to work on a task, such as "work on v1.1 T009" or "do T010". Covers finding the task, settling the design, implementing, verifying, code-review-and-fix rounds, opening the PR, watching CI until green, merging, and notifying the user.
+description: Take a Plato task from its ID to a merge-ready PR. Use in the plato repo when the user asks to work on a task, such as "work on v1.1 T009" or "do T010". Covers finding the task, settling the design, implementing, verifying, code-review-and-fix rounds, opening the PR, watching CI until green, and handing the merge to the user.
 ---
 
-# Plato task: ID to merged PR
+# Plato task: ID to merge-ready PR
 
-The user's request to use this skill is their standing approval to commit, push, open the PR, turn on Auto-fix, and merge once CI is green. Anything else outward-facing still needs asking.
+The user's request to use this skill is their standing approval to commit, push, open the PR, and turn on Auto-fix. Never merge the PR: the user does. Anything else outward-facing still needs asking.
 
 Keep a task list (`update_plan`) through every step below.
 
@@ -66,19 +66,18 @@ Then mark the task `[x]` in `tasks.md` and update README only where operators ne
 
 ## 8. Watch CI until green
 
-The repo has GitHub auto-merge turned off, so merge yourself. Wait on events, never on a polling loop:
+Wait on events, never on a polling loop:
 
 1. Run in the background: `gh event listen --resource <PR URL> --event com.github.pull_request.check_suite.status.changed.v1,com.github.pull_request.state.changed.v1 --timeout 60m`.
 2. Once it reports attaching, and again each time it exits, run `gh pr checks <number>` once.
    - All checks pass and the PR is mergeable: go to step 9.
    - A check failed (or a `<ci-monitor-event>` arrives): read the failing logs (`gh run view --log-failed`), fix, run the matching local check, commit, push, then return to 1.
    - Still pending: return to 1.
-3. If `gh event listen` is unavailable, rely on the Auto-fix `<ci-monitor-event>` messages for failures, and tell the user CI is running and you'll merge on their next message.
+3. If `gh event listen` is unavailable, rely on the Auto-fix `<ci-monitor-event>` messages for failures, and tell the user CI is running.
 
 Review comments that arrive go through the same fix-commit-push path. Ask the user before acting on a comment that changes scope.
 
-## 9. Merge and notify
+## 9. Hand off for merge
 
-- `gh pr merge <number> --merge` (the repo uses merge commits), then `git fetch origin main`.
-- `PushNotification`: one line, such as `T009 merged: PR #51, CI green`.
-- Close with `wrap_up`: what merged, and anything left open, such as skipped review findings or follow-ups.
+- Don't merge. `PushNotification`: one line, such as `T009 ready to merge: PR #51, CI green`.
+- Close with `wrap_up`: the PR link, that it awaits the user's merge, and anything left open, such as skipped review findings or follow-ups.
