@@ -10,4 +10,8 @@ export async function register() {
   // Swap in a staged restore, then migrate (§12.2).
   const { migrateOrExit } = await import("./lib/db/migrate")
   migrateOrExit()
+  // Recover interrupted builds and publications, then work the build queue
+  // in the background (plan: Queue, checkpoints, and recovery).
+  const { startRunner } = await import("./lib/builds/app")
+  startRunner()
 }

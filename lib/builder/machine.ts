@@ -48,6 +48,12 @@ export type BuildEvent =
   | { type: "decline"; reason: string }
   /** A committed step moved the current stage forward (FR-014). */
   | { type: "step"; stepsInAttempt: number }
+  /**
+   * Recovery found the course committed to the catalog, but the build had
+   * not recorded it (plan: In-app publication). Ends the build *Done* from
+   * any active state at Publish: the course is already openable.
+   */
+  | { type: "published"; courseId: string }
   | { type: "cancel" }
 
 export class TransitionError extends Error {
@@ -217,6 +223,17 @@ export function transition(b: BuildSnapshot, e: BuildEvent): Transition {
         next,
         activity: `${label} needs another attempt: ${e.reason}`,
       }
+    }
+    case "published": {
+      if (!isActiveBuildState(b.state) || b.stage !== "publish") refuse()
+      cur.status = "passed"
+      cur.result = { courseId: e.courseId }
+      if (cur.attempts === 0) cur.attempts = 1
+      next.state = "done"
+      next.pauseReason = null
+      next.courseId = e.courseId
+      next.progress = 1000
+      return { next, activity: `${label} passed. The course is ready` }
     }
     case "decline": {
       if (b.state !== "building" || b.stage !== "key_questions") refuse()

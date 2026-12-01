@@ -936,18 +936,36 @@ async function publish(ctx: StageContext): Promise<StageOutcome> {
   )
   if (verified.problems.length)
     return { type: "failed", problems: verified.problems }
-  const done = await codeStep(
-    ctx,
-    "publish the course",
-    "Published the course",
-    () =>
-      ctx.publish({
-        courseId: id,
-        requestId: ctx.request.id,
-        root: ctx.ws.root,
-        hash: verified.hash,
-      })
-  )
+  let done: { courseId: string }
+  try {
+    done = await codeStep(
+      ctx,
+      "publish the course",
+      "Published the course",
+      () =>
+        ctx.publish({
+          courseId: id,
+          requestId: ctx.request.id,
+          root: ctx.ws.root,
+          hash: verified.hash,
+        })
+    )
+  } catch (e) {
+    // Another course took the id after Scope chose it. The id is part of the
+    // checked course, so no repeat can succeed: the gate fails, and its last
+    // attempt ends the build *Not built* rather than pausing it for good.
+    if (e instanceof Error && e.name === "PublishConflict")
+      return {
+        type: "failed",
+        problems: [
+          {
+            message: "Another course already uses this course's id",
+            files: [],
+          },
+        ],
+      }
+    throw e
+  }
   return {
     type: "passed",
     result: { courseId: done.courseId },

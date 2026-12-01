@@ -28,6 +28,7 @@ describe("database", () => {
       "attempt",
       "build",
       "build_activity",
+      "build_notice",
       "build_stage",
       "build_step",
       "chatgpt_connection",

@@ -342,7 +342,7 @@ function untrustedSource(input: string, nth = 0): string {
 const pageQuote = (url: string) =>
   `The page at ${url} states the main fact of its topic.`
 
-function fixturePage(url: string): FetchedPage {
+export function fixturePage(url: string): FetchedPage {
   return {
     url,
     status: 200,
