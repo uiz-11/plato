@@ -13,7 +13,7 @@ import {
 } from "@/lib/builds/view"
 import { canStartOver } from "@/lib/builds/requests"
 import { now } from "@/lib/clock"
-import { getCourse } from "@/lib/content/load"
+import { catalogPublished, getCourse } from "@/lib/content/load"
 import { getDb } from "@/lib/db/client"
 import { build } from "@/lib/db/schema"
 import { plural } from "@/lib/engine/labels"
@@ -48,7 +48,11 @@ export async function getBuildPage(
   const status = getChatGPT().status()
 
   const row = db
-    .select({ r: build.registrationId, startOverOf: build.startOverOf })
+    .select({
+      r: build.registrationId,
+      requestId: build.requestId,
+      startOverOf: build.startOverOf,
+    })
     .from(build)
     .where(eq(build.id, buildId))
     .get()
@@ -76,9 +80,14 @@ export async function getBuildPage(
       }
   }
 
+  // startOver refuses a request published since, so don't offer it.
+  const offerStartOver =
+    canStartOver(db, buildId) &&
+    !catalogPublished().some((p) => p.requestId === row?.requestId)
+
   return {
     detail,
-    canStartOver: canStartOver(db, buildId),
+    canStartOver: offerStartOver,
     connection: status.state,
     accounts,
     startOverOf: row?.startOverOf ?? null,

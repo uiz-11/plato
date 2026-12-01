@@ -30,8 +30,13 @@ export function formatAgo(ms: number): string {
   return `${formatDuration(ms)} ago`
 }
 
-const ordinal = (n: number) =>
-  n === 2 ? "2nd" : n === 3 ? "3rd" : n === 1 ? "1st" : `${n}th`
+/** "1st", "2nd", "3rd", "11th", "21st", "112th". */
+const ordinal = (n: number) => {
+  const tens = n % 100
+  if (tens >= 11 && tens <= 13) return `${n}th`
+  const suffix = ["th", "st", "nd", "rd"][n % 10] ?? "th"
+  return `${n}${suffix}`
+}
 
 /** The line under the title: what the build is doing and for how long. */
 export function statusLine(b: BuildSummary, at: number): string {

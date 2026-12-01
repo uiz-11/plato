@@ -38,7 +38,13 @@ export function useBuildEvents(): BuildEvents {
 /** The build id of a build page's path, if this is one. */
 export function buildIdOf(pathname: string): string | null {
   const m = /^\/builds\/([^/]+)\/?$/.exec(pathname)
-  return m ? decodeURIComponent(m[1]) : null
+  if (!m) return null
+  try {
+    return decodeURIComponent(m[1])
+  } catch {
+    // A malformed escape: the page itself answers with Not found.
+    return null
+  }
 }
 
 /** What changes the shell's server-rendered rows: which builds, and how. */

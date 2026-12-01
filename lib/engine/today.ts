@@ -332,10 +332,20 @@ export function todayRows(
       ]
     })
   // Active builds in queue order, the one running or paused first (FR-008).
-  const seq = new Map(builds.map((b) => [b.id, b.seq ?? 0]))
+  // A row with no in-app build (an operator build) is not in the queue: it
+  // goes after the in-app ones.
+  const seq = new Map(
+    builds.flatMap((b) => (b.id ? [[b.id, b.seq ?? 0] as const] : []))
+  )
+  const order = (r: RequestRow): number =>
+    (r.buildId === undefined ? undefined : seq.get(r.buildId)) ??
+    Number.POSITIVE_INFINITY
   const building = rows
     .filter((r) => r.status === "building")
-    .sort((a, b) => (seq.get(a.buildId) ?? 0) - (seq.get(b.buildId) ?? 0))
+    .sort((a, b) => {
+      const d = order(a) - order(b)
+      return Number.isNaN(d) ? 0 : d
+    })
   const requested = rows.filter((r) => r.status !== "building")
   return { inProgress, ready, builds: building, requested }
 }

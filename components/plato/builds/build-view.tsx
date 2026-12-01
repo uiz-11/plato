@@ -319,7 +319,11 @@ function BuildAlert({
 }) {
   const { pending, run } = useAction()
   const [confirmStart, setConfirmStart] = useState(false)
-  const { handle, dialogs } = useStartBuild()
+  // A failed request has no Build course on Today: start over from here.
+  const { handle, dialogs } = useStartBuild(
+    undefined,
+    "Start over from this page once the connection is fixed."
+  )
   const router = useRouter()
 
   const proceed = () =>

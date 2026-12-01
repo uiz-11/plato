@@ -57,6 +57,14 @@ describe("the status line (WF-D1–D4)", () => {
       "Queued · 2nd in line",
     ],
     [{ state: "queued", startedAt: null }, "Queued · starting next"],
+    [
+      { state: "queued", startedAt: null, queuePosition: 22 },
+      "Queued · 22nd in line",
+    ],
+    [
+      { state: "queued", startedAt: null, queuePosition: 12 },
+      "Queued · 12th in line",
+    ],
     [{ state: "paused", progressAt: 22 * MIN }, "Paused after 22 min"],
     [{ state: "paused", startedAt: null }, "Paused before it started"],
     [{ state: "done", finishedAt: 64 * MIN }, "Built in 1 hr 4 min"],

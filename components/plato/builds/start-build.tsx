@@ -55,11 +55,19 @@ export function ManageUsageButton({
 
 type Dialog = null | { kind: "connection" } | { kind: "usage"; buildId: string }
 
+/** Where the connection dialog says the request builds from later. */
+const BUILD_LATER_FROM_TODAY =
+  "Build it from Today once the connection is fixed."
+
 /**
  * Handles a `StartResult`. `onDone` runs once the learner is finished here:
- * after the toast, or when a dialog closes.
+ * after the toast, or when a dialog closes. `buildLater` tells the learner
+ * where to try again after fixing the connection.
  */
-export function useStartBuild(onDone?: () => void) {
+export function useStartBuild(
+  onDone?: () => void,
+  buildLater: string = BUILD_LATER_FROM_TODAY
+) {
   const router = useRouter()
   const [dialog, setDialog] = useState<Dialog>(null)
 
@@ -112,8 +120,7 @@ export function useStartBuild(onDone?: () => void) {
           <AlertDialogHeader>
             <AlertDialogTitle>Fix your ChatGPT connection</AlertDialogTitle>
             <AlertDialogDescription>
-              Your request is saved. Build it from Today once the connection is
-              fixed.
+              Your request is saved. {buildLater}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
