@@ -93,7 +93,7 @@ expect_requests "a" "a new container on the same volume"
 
 # The cron line: the default path, /data/backups/plato-<timestamp>.db.
 docker exec "$name" npm run db:backup
-backup=$(docker exec "$name" sh -c 'ls /data/backups/plato-*.db' | head -n 1)
+backup=$( (docker exec "$name" sh -c 'ls /data/backups/plato-*.db' || true) | head -n 1)
 backup=${backup##*/}
 [ -n "$backup" ] || { echo "db:backup wrote no file"; exit 1; }
 docker cp "$name:/data/backups/." "$offhost/"

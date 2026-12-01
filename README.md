@@ -85,7 +85,7 @@ git pull && docker build -t plato .
 ```
 
 ```bash
-docker rm -f plato
+docker stop plato && docker rm plato
 ```
 
 Then run the same `docker run` command. It reads the same `~/plato.env`.
