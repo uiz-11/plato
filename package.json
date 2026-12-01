@@ -22,6 +22,7 @@
     "course:not-built": "tsx scripts/course-not-built.ts",
     "content:check": "tsx scripts/content-check.ts",
     "requests:export": "tsx scripts/requests-export.ts",
+    "course:build": "tsx --conditions=react-server scripts/build-course.ts",
     "course:display-check": "tsx scripts/course-display-check.ts",
     "builder:eval": "tsx --conditions=react-server scripts/builder-eval.ts"
   },

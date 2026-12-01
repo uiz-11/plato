@@ -71,7 +71,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 ### Implementation for User Story 4
 
-- [ ] T011 [US4] Implement reservation, release, and the resumable operator workflow in the pipeline API and `scripts/build-course.ts`. Verify concurrent ownership, repeat export, release to the app, CLI activity, and the existing publication checks (FR-017, FR-019, FR-021–FR-022).
+- [x] T011 [US4] Implement reservation, release, and the resumable operator workflow in the pipeline API and `scripts/build-course.ts`. Verify concurrent ownership, repeat export, release to the app, CLI activity, and the existing publication checks (FR-017, FR-019, FR-021–FR-022).
 
 ## Phase 7 — Polish & Cross-Cutting Concerns
 

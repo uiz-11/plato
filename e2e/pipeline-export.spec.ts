@@ -4,7 +4,11 @@ import { join } from "node:path"
 
 import { expect, test } from "@playwright/test"
 
-import { exportRequests } from "../scripts/lib/requests-export"
+import {
+  claimRequest,
+  exportRequests,
+  releaseRequest,
+} from "../scripts/lib/requests-export"
 import { E2E_PASSCODE } from "./auth"
 import { Seed } from "./seed"
 
@@ -98,4 +102,42 @@ test("a Not built reason shows on Today @phone", async ({ page }) => {
   await expect(tile).toContainText("Please reset my password for me")
   await expect(tile).toContainText(NOT_BUILT_REASON)
   await expect(tile).toContainText("Not built")
+})
+
+test("the operator claims a request for course:build, then releases it to the app", async ({
+  page,
+  baseURL,
+}) => {
+  // T011 (spec FR-021, FR-022): the app leaves a claimed request with the
+  // operator until it is released.
+  const ID = "0e7a6c1d-2b3f-4a5e-8d9c-7b6a5f4e3d2c"
+  seed.request(ID, "Rust ownership for a C programmer", 5)
+  const app = { baseUrl: baseURL!, passcode: E2E_PASSCODE }
+  const tile = page
+    .getByRole("region", { name: "Requests" })
+    .locator("[data-slot=request-tile]")
+    .filter({ hasText: "Rust" })
+  const buildItem = page.getByRole("menuitem", { name: "Build course" })
+
+  expect(await claimRequest(app, ID)).toMatchObject({
+    ok: true,
+    request: { id: ID, text: "Rust ownership for a C programmer" },
+  })
+  await page.goto("/")
+  await expect(tile).toContainText("With the operator")
+  await tile.getByRole("button", { name: "Request actions" }).click()
+  await expect(buildItem).toHaveAttribute("aria-disabled", "true")
+  await page.keyboard.press("Escape")
+
+  // A repeat export keeps the claimed request and its reservation.
+  const exported = await exportRequests({ ...app, outDir: out })
+  expect(exported).toMatchObject({ ok: true })
+  expect(readdirSync(out)).toEqual([`${ID}.json`])
+
+  expect(await releaseRequest(app, ID)).toEqual({ ok: true })
+  await page.reload()
+  await expect(tile).toContainText("Not started")
+  await expect(tile).not.toContainText("With the operator")
+  await tile.getByRole("button", { name: "Request actions" }).click()
+  await expect(buildItem).not.toHaveAttribute("aria-disabled", "true")
 })

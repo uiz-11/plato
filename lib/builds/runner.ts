@@ -14,19 +14,11 @@
 import { readdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 
-import { runBuilder } from "@/lib/builder/builder"
-import { TransitionError } from "@/lib/builder/machine"
 import type { BuilderModel } from "@/lib/builder/model"
 import type { DisplayCheck, Publisher } from "@/lib/builder/stages"
-import {
-  appendActivity,
-  applyEvent,
-  loadBuild,
-  StepNeedsApproval,
-  StepStore,
-} from "@/lib/builder/store"
+import { loadBuild } from "@/lib/builder/store"
 import {
   ACTIVE_BUILD_STATES,
   CONTINUE_REQUIRED,
@@ -35,12 +27,16 @@ import {
 import type { FetchedPage } from "@/lib/builder/web"
 import { Workspace } from "@/lib/builder/workspace"
 import { pauseReasonOf } from "@/lib/chatgpt/connection"
-import { ProviderError } from "@/lib/chatgpt/errors"
 import type { CatalogRoots } from "@/lib/content/load"
 import type { Db } from "@/lib/db/client"
-import { build, buildStep, courseRequest } from "@/lib/db/schema"
+import { build, courseRequest } from "@/lib/db/schema"
 
-import { DisplayCheckUnavailable } from "./display"
+import {
+  applyIfAllowed,
+  BRIEF_OUTAGE_MS,
+  defaultSleep,
+  driveBuild,
+} from "./drive"
 import {
   appPublisher,
   cancelBuild,
@@ -53,13 +49,6 @@ import {
   type PublisherDeps,
 } from "./publication"
 import { frontOfQueue } from "./queue"
-
-/** Temporary failures that clear within this window are a brief outage (FR-013). */
-export const BRIEF_OUTAGE_MS = 2 * 60 * 1000
-
-/** Backoff between retries of a temporary failure. */
-const FIRST_RETRY_MS = 1000
-const MAX_RETRY_MS = 30_000
 
 /** How often an idle runner looks again without being poked. */
 const IDLE_MS = 5000
@@ -99,38 +88,6 @@ export interface RunnerDeps {
   outageMs?: number
   idleMs?: number
   log?: Pick<Console, "error">
-}
-
-function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve()
-    const timer = setTimeout(done, ms)
-    signal.addEventListener("abort", done, { once: true })
-    function done() {
-      clearTimeout(timer)
-      signal.removeEventListener("abort", done)
-      resolve()
-    }
-  })
-}
-
-function isAbort(e: unknown, signal: AbortSignal): boolean {
-  if (e instanceof ProviderError) return e.kind === "aborted"
-  return signal.aborted || (e instanceof Error && e.name === "AbortError")
-}
-
-/** Failures that may clear by themselves: retried within the outage window. */
-function isTemporary(e: unknown): boolean {
-  return e instanceof ProviderError && (e.retryable || e.kind === "failed")
-}
-
-/** The account refused hosted web search (research: Web search). */
-function refusedSearch(e: unknown): boolean {
-  return (
-    e instanceof ProviderError &&
-    e.kind === "unsupported" &&
-    /web_search/.test(e.diagnostics.param ?? e.diagnostics.message ?? "")
-  )
 }
 
 export class BuildRunner {
@@ -409,27 +366,9 @@ export class BuildRunner {
   /** Applies an event; false if the build moved on meanwhile. */
   private apply(
     buildId: string,
-    event: Parameters<typeof applyEvent>[2]
+    event: Parameters<typeof applyIfAllowed>[2]
   ): boolean {
-    try {
-      applyEvent(this.deps.db, buildId, event, this.deps.now())
-      return true
-    } catch (error) {
-      if (error instanceof TransitionError) return false
-      throw error
-    }
-  }
-
-  private committedSteps(buildId: string): number {
-    return (
-      this.deps.db
-        .select({ n: sql<number>`count(*)` })
-        .from(buildStep)
-        .where(
-          and(eq(buildStep.buildId, buildId), eq(buildStep.status, "committed"))
-        )
-        .get()?.n ?? 0
-    )
+    return applyIfAllowed(this.deps.db, buildId, event, this.deps.now())
   }
 
   /** Runs one *Building* build until it ends, pauses or is stopped. */
@@ -446,120 +385,42 @@ export class BuildRunner {
       .where(eq(build.id, buildId))
       .get()!
     const registrationId = row.registrationId!
-    let controller = new AbortController()
-    this.current = { buildId, controller }
-    const store = new StepStore(db, buildId, {
-      now,
-      approveRepeat: this.approvals.delete(buildId),
-    })
     const workspace = new Workspace(this.workspaceDir(buildId))
-    const publish = (this.deps.publisher ?? appPublisher)({
-      db,
-      buildId,
-      roots: this.deps.roots,
-      now,
-    })
-
-    let outageSince: number | null = null
-    let delay = FIRST_RETRY_MS
-    let committed = this.committedSteps(buildId)
     try {
-      for (;;) {
-        try {
-          await runBuilder({
-            db,
-            buildId,
-            request: { id: row.requestId, text: row.text },
-            model: this.deps.model(registrationId, {
-              webSearch: !this.noSearch.has(registrationId),
-              build: { workspace, requestId: row.requestId },
-            }),
-            workspace,
-            now,
-            publish,
-            takenIds: () => takenCourseIds(this.deps.roots),
-            displayCheck: this.deps.displayCheck ?? null,
-            fetchPage: this.deps.fetchPage,
-            signal: controller.signal,
-            store,
-          })
-          return
-        } catch (error) {
-          // Cancelled or paused elsewhere, or the runner is stopping: a
-          // stopped build stays *Building* and recovers on the next start.
-          if (this.halted) return
-          if (loadBuild(db, buildId).state !== "building") return
-
-          if (error instanceof StepNeedsApproval) {
-            this.apply(buildId, { type: "pause", reason: "interrupted" })
-            return
-          }
-          // A switch or disconnect stops the request (FR-004); the
-          // connection then says why the build cannot go on.
-          const reason =
-            pauseReasonOf(error) ??
-            (isAbort(error, controller.signal)
-              ? this.unusable(registrationId)
-              : null)
-          if (reason) {
-            this.apply(buildId, { type: "pause", reason })
-            return
-          }
-          if (isAbort(error, controller.signal)) {
-            // Stopped for no lasting reason: carry on.
-            controller = new AbortController()
-            this.current = { buildId, controller }
-            continue
-          }
-          if (refusedSearch(error) && !this.noSearch.has(registrationId)) {
-            this.noSearch.add(registrationId)
-            store.noteRetry(
-              "Retrying without web search, which this account does not offer"
-            )
-            continue
-          }
-          if (isTemporary(error)) {
-            // A committed step since the last failure ends that outage.
-            const nowCommitted = this.committedSteps(buildId)
-            if (nowCommitted !== committed) {
-              committed = nowCommitted
-              outageSince = null
-              delay = FIRST_RETRY_MS
-            }
-            outageSince ??= now()
-            if (now() - outageSince >= this.outageMs) {
-              appendActivity(
-                db,
-                buildId,
-                now(),
-                "problem",
-                "ChatGPT has been unavailable for more than 2 minutes"
-              )
-              this.apply(buildId, { type: "pause", reason: "interrupted" })
-              return
-            }
-            store.noteRetry(
-              "Retrying after a temporary problem reaching ChatGPT"
-            )
-            await this.sleep(delay, controller.signal)
-            delay = Math.min(delay * 2, MAX_RETRY_MS)
-            continue
-          }
-          // A defect or a refusal no retry fixes: wait for the learner.
-          this.log.error(`Build ${buildId} stopped:`, error)
-          appendActivity(
-            db,
-            buildId,
-            now(),
-            "problem",
-            error instanceof DisplayCheckUnavailable
-              ? "The display check could not start its browser"
-              : "The build stopped on an unexpected problem"
-          )
-          this.apply(buildId, { type: "pause", reason: "interrupted" })
-          return
-        }
-      }
+      await driveBuild({
+        db,
+        buildId,
+        request: { id: row.requestId, text: row.text },
+        model: ({ webSearch }) =>
+          this.deps.model(registrationId, {
+            webSearch,
+            build: { workspace, requestId: row.requestId },
+          }),
+        workspace,
+        now,
+        publish: (this.deps.publisher ?? appPublisher)({
+          db,
+          buildId,
+          roots: this.deps.roots,
+          now,
+        }),
+        takenIds: () => takenCourseIds(this.deps.roots),
+        displayCheck: this.deps.displayCheck ?? null,
+        fetchPage: this.deps.fetchPage,
+        approveRepeat: this.approvals.delete(buildId),
+        unusable: () => this.unusable(registrationId),
+        halted: () => this.halted,
+        onController: (controller) => {
+          this.current = { buildId, controller }
+        },
+        noSearch: {
+          has: () => this.noSearch.has(registrationId),
+          add: () => void this.noSearch.add(registrationId),
+        },
+        sleep: this.sleep,
+        outageMs: this.outageMs,
+        log: this.log,
+      })
     } finally {
       this.current = null
       this.cleanUp(buildId)

@@ -29,7 +29,7 @@ With no `PLATO_PASSCODE` set, development has no passcode gate. In-app builds ch
 | `PLATO_DB_PATH` | production (absolute) | The SQLite file. The image sets `/data/plato.db`. Development defaults to `plato.db`. |
 | `PLATO_PASSCODE` (≥ 20 characters), `PLATO_COOKIE_SECRET` | production | The passcode gate, and the pipeline's bearer token |
 | `PLATO_TIME_ZONE` | no (default `UTC`) | The learner's IANA time zone. A day starts at 04:00 local time. |
-| `PLATO_URL` | operator machine only | The app's URL, for `npm run requests:export` |
+| `PLATO_URL` | operator machine only | The app's URL, for `npm run requests:export` and `npm run course:build` |
 | `PLATO_CONTENT_DIR` | no (default `<app root>/content`) | The content root |
 | `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where the app publishes the courses it builds. Keep it on the database's volume. |
 | `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | ChatGPT credential files, one per saved account, readable only by the server's user. Backups of the database never include them. |
@@ -41,6 +41,18 @@ With no `PLATO_PASSCODE` set, development has no passcode gate. In-app builds ch
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.
 
 After migrations, the server starts the build runner. It recovers interrupted builds and publications, then builds queued requests one at a time in the background. Each build works in `builds/<build id>/` beside `PLATO_DB_PATH`, which is removed when the build ends. Backups never need that folder.
+
+## Operator builds
+
+The operator builds a request with the same builder as the app, on their own ChatGPT account. Claiming it keeps the app from building it until the course deploys, it is marked *Not built*, or it is released.
+
+```bash
+npm run course:build -- connect                    # once: sign in with the operator's ChatGPT account
+PLATO_URL=… PLATO_PASSCODE=… npm run course:build -- <request-id>
+PLATO_URL=… PLATO_PASSCODE=… npm run course:build -- release <request-id>
+```
+
+The build prints its stages and activity. Ctrl-C stops it; running it again resumes from the last saved step and continues a paused build. When every gate passes, it runs `course:publish` into `content/`: commit the course and `published.json` and open a pull request. A *Not built* outcome is recorded with `course:not-built`. Its database, credentials and workspaces live in `.pipeline/`. The display check needs `npm run build` and Playwright's Chromium.
 
 ## Deployment
 
