@@ -21,6 +21,7 @@ With no `PLATO_PASSCODE` set, development has no passcode gate. In-app builds ch
 | `npm run e2e` | Playwright against the built standalone server (build first) |
 | `npm run content:check` | The content checks CI runs (§5.6, §11.4) |
 | `npm run db:backup`, `npm run db:restore` | See [Backups](#backups) |
+| `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](#connect-chatgpt) |
 
 ## Environment
 
@@ -32,7 +33,7 @@ With no `PLATO_PASSCODE` set, development has no passcode gate. In-app builds ch
 | `PLATO_URL` | operator machine only | The app's URL, for `npm run requests:export` and `npm run course:build` |
 | `PLATO_CONTENT_DIR` | no (default `<app root>/content`) | The content root |
 | `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where the app publishes the courses it builds. Keep it on the database's volume. |
-| `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | ChatGPT credential files, one per saved account, readable only by the server's user. Backups of the database never include them. |
+| `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | ChatGPT credential files, one per saved account, readable only by the server's user. Backups never include them. |
 | `PLATO_CHROMIUM_PATH` | no (the image sets it) | The browser the display check of in-app builds runs. Defaults to Playwright's Chromium. |
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
 | `PLATO_BUILDER_FIXTURE` | tests only | Builds every request from this e2e fixture course in place of ChatGPT. Refused at start-up without `PLATO_TEST_HOOKS=1`. |
@@ -90,6 +91,29 @@ docker stop plato && docker rm plato
 
 Then run the same `docker run` command. It reads the same `~/plato.env`.
 
+After the first upgrade from v1, run `requests:export` once from the operator machine. It reserves the requests the operator already has in progress, so the app doesn't build them too.
+
+```bash
+PLATO_URL=… PLATO_PASSCODE=… npm run requests:export
+```
+
+### Connect ChatGPT
+
+ChatGPT returns a sign-in only to the browser's own machine, so a server connects from the learner's computer. You need:
+
+- a Plato checkout on your computer, with `npm ci` run;
+- SSH access to the server as a user that can run `docker`, such as a member of the `docker` group.
+
+From the checkout on your computer, run:
+
+```bash
+npm run chatgpt:connect -- you@plato.example.com
+```
+
+Open the address it prints and sign in with ChatGPT. The command signs in with the server's own host ID, sends the session over SSH into the `plato` container, and keeps no copy. From then on only the server uses and refreshes it. Run it again to reconnect. Add `--switch` to add another account or workspace, or `--container <name>` for another container name.
+
+ChatGPT can't show usage or revoke access for the server separately. To remove access, disconnect in Settings, then remove Plato in ChatGPT settings.
+
 ### Server size
 
 Before it publishes a course it built, the app checks the course's display in headless Chromium, one check at a time, which runs beside the server for a few seconds. Give the container at least 1 GB of memory. In tests, the app used about 90 MB idle and peaked near 410 MB during a check of a four-lesson course. Longer courses need more.
@@ -109,16 +133,16 @@ For HTTPS in front of the app, the proxy must:
 Use either or both:
 
 1. **Host snapshots** of the disk or volume behind `plato-data`, if your host or file system takes them.
-2. **Backup files** from `npm run db:backup`. It writes a consistent copy with `VACUUM INTO`, which is safe while the server runs, and checks the copy. Schedule it on the host, for example daily with cron:
+2. **Backups** from `npm run db:backup`. Each is a folder with a consistent copy of the database, `plato.db`, and the courses the app built, `built/`. It leaves out ChatGPT credentials and unfinished builds, so a restored server shows *Not connected*, and those requests as they were before the unfinished build, as after a cancel. It is safe while the server runs. Schedule it on the host, for example daily with cron:
 
    ```bash
    0 3 * * * docker exec plato npm run db:backup
    ```
 
-   Each run writes `/data/backups/plato-<timestamp>.db` on the volume. Delete old ones, for example after 30 days:
+   Each run writes `/data/backups/plato-<timestamp>/` on the volume. Delete old ones, for example after 30 days:
 
    ```bash
-   30 3 * * * docker exec plato find /data/backups -name 'plato-*.db' -mtime +30 -delete
+   30 3 * * * docker exec plato find /data/backups -mindepth 1 -maxdepth 1 -name 'plato-*' -mtime +30 -exec rm -rf {} +
    ```
 
    Copy backups off the server too:
@@ -129,33 +153,43 @@ Use either or both:
 
 Never copy `plato.db` by itself: recent writes may still be in `plato.db-wal`, and a copy of the main file alone leaves them out.
 
-Locally, `npm run db:backup` writes `backups/plato-<timestamp>.db` beside the database, or to the path you pass after `--`.
+Locally, `npm run db:backup` writes `backups/plato-<timestamp>/` beside the database, or to the folder you pass after `--`.
 
 ## Restore
 
-### From a backup file
+### From a backup
 
-`db:restore` checks the backup and stages it as `<PLATO_DB_PATH>.restore`. It refuses a backup made by a newer version of Plato than the one that is running. The server swaps the staged file in at its next start. It folds the current database's WAL into the main file and moves it aside as `plato.db.pre-restore-<timestamp>`, so you can undo the restore. Then it applies any newer migrations to the restored file. The live file is never replaced while the server has it open.
+`db:restore` checks the backup and stages it: the database as `<PLATO_DB_PATH>.restore` and the built courses as `<PLATO_BUILT_DIR>.restore`. It refuses a backup made by a newer version of Plato than the one that is running. The server swaps both in at its next start, before it builds anything. It folds the current database's WAL into the main file and moves it aside as `plato.db.pre-restore-<timestamp>`, and the current courses as `built.pre-restore-<timestamp>`, so you can undo the restore. Then it applies any newer migrations to the restored database. The live files are never replaced while the server has them open. A v1 backup, a lone `.db` file, restores the database and keeps the current built courses.
 
-Restart within an hour of staging. An older staged file is not applied: the server renames it to `plato.db.restore-expired-<timestamp>` and logs a warning, so a forgotten restore can't roll the data back at some later restart. To cancel a staged restore, delete `plato.db.restore`. A restore also works over a corrupt database: if the current file cannot be checkpointed, it is moved aside as it is, with its `-wal` and `-shm` files. If the staged file turns out not to be a database this version can read, the server renames it to `plato.db.restore-rejected-<timestamp>`, logs why, and starts with the current database.
+Restart within an hour of staging. An older staged restore is not applied: the server renames it to `….restore-expired-<timestamp>` and logs a warning, so a forgotten restore can't roll the data back at some later restart. To cancel a staged restore, delete `plato.db.restore` and `built.restore`. A restore also works over a corrupt database: if the current file cannot be checkpointed, it is moved aside as it is, with its `-wal` and `-shm` files. If the staged restore turns out not to be one this version can read, the server renames it to `….restore-rejected-<timestamp>`, logs why, and starts with the current data.
 
-On the server, copy the file onto the volume, stage it, and restart:
+On the server, copy the backup onto the volume, stage it, and restart. This works on a fresh volume too, once the new container has started:
 
 ```bash
-docker cp ./plato-2026-11-25T10-00-00-000Z.db plato:/data/
+docker cp ./plato-backups/plato-2026-11-25T10-00-00-000Z plato:/data/
 ```
 
 ```bash
-docker exec plato npm run db:restore -- /data/plato-2026-11-25T10-00-00-000Z.db
+docker exec plato npm run db:restore -- /data/plato-2026-11-25T10-00-00-000Z
 ```
 
 ```bash
 docker restart plato
 ```
 
-`docker logs plato` shows `Restored the database from /data/plato.db.restore` at start-up. To undo, stage the `pre-restore` file the same way and restart again. When you are sure, delete the `pre-restore` files.
+`docker logs plato` shows `Restored the database from /data/plato.db.restore` at start-up, with the number of built courses. Then [connect ChatGPT](#connect-chatgpt) again. To undo, stage the `pre-restore` database the same way, then move the courses back to be staged with it, and restart:
 
-Locally, run `npm run db:restore -- <file>` with the server stopped or running, then restart it.
+```bash
+docker exec plato npm run db:restore -- /data/plato.db.pre-restore-<timestamp>
+```
+
+```bash
+docker exec plato mv /data/built.pre-restore-<timestamp> /data/built.restore
+```
+
+When you are sure, delete the `pre-restore` files and folders.
+
+Locally, run `npm run db:restore -- <backup>` with the server stopped or running, then restart it.
 
 ### From a host snapshot
 
@@ -163,4 +197,4 @@ Stop the container with `docker stop plato`, restore the snapshot with your host
 
 ### Restore drill
 
-`scripts/docker-drill.sh` runs the steps above in CI against the image: data survives a restart and a new container on the same volume, and a scheduled-style backup, copied off and back, restores with `db:restore` and a restart. Run it locally after `docker build -t plato:ci .`. Do a real drill on your server at least once, and again after any change to this procedure.
+`scripts/docker-drill.sh` runs the steps above in CI against the image: data survives a restart and a new container on the same volume, a scheduled-style backup, copied off and back, restores with `db:restore` and a restart, the server's end of `chatgpt:connect` connects the app, and a backup restored onto a fresh volume keeps the built courses without credentials or unfinished builds. Run it locally after `docker build -t plato:ci .`. Do a real drill on your server at least once, and again after any change to this procedure.

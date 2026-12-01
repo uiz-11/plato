@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 import {
   copyFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -14,17 +15,21 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
+import { builtContentRoot } from "../content/load"
 import { openDb, type Db } from "./client"
 import {
   applyPendingRestore,
+  backup,
   backupDb,
+  builtDirOf,
   checkDbFile,
+  pendingBuiltPath,
   pendingRestorePath,
   RESTORE_MAX_AGE_MS,
   stageRestore,
 } from "./files"
 import { migrate, migrationsFolder } from "./migrate"
-import { courseRequest } from "./schema"
+import { build, buildActivity, courseRequest } from "./schema"
 
 let dir: string
 let path: string
@@ -382,20 +387,248 @@ describe("db:backup and db:restore", () => {
   it("back up to backups/ and stage a restore", () => {
     addRequest(db, "x")
     const out = run("db-backup.ts")
-    const match = out.match(/to (\S+backups\/plato-\S+\.db)\n/)
+    const match = out.match(/to (\S+backups\/plato-[^\s.]+)\n/)
     expect(match).not.toBeNull()
     expect(out).toContain("1 requests")
+    expect(out).toContain("0 built courses")
     expect(run("db-restore.ts", match![1])).toContain("Restart the server")
     // Staged now, not at the backup's time, and with the migrations checked.
     expect(existsSync(pendingRestorePath(path))).toBe(true)
+    expect(existsSync(pendingBuiltPath(join(dir, "built")))).toBe(true)
     db.$client.close()
-    const result = applyPendingRestore(path, { migrationsFolder })
-    expect(result?.status).toBe("restored")
+    const result = applyPendingRestore(path, {
+      migrationsFolder,
+      builtDir: join(dir, "built"),
+    })
+    expect(result).toMatchObject({ status: "restored", courses: 0 })
+  })
+
+  it("restore a v1 backup file, keeping the built catalog", () => {
+    const file = join(dir, "v1.db")
+    backupDb(path, file)
+    expect(run("db-restore.ts", file)).toContain(
+      "no built catalog, so the current one stays"
+    )
   })
 
   it("fail with a message", () => {
     expect(() => run("db-restore.ts", join(dir, "none.db"))).toThrow(
       /Restore failed: .*does not exist/
     )
+  })
+})
+
+describe("backup folders (T013)", () => {
+  const built = () => join(dir, "built")
+  const ids = (root: string) =>
+    (
+      JSON.parse(readFileSync(join(root, "published.json"), "utf8")) as {
+        courses: { id: string }[]
+      }
+    ).courses.map((c) => c.id)
+  /** A published built course: its folder and its manifest entry. */
+  const publish = (root: string, ...courseIds: string[]) => {
+    for (const id of courseIds) {
+      mkdirSync(join(root, "courses", id), { recursive: true })
+      writeFileSync(join(root, "courses", id, "course.yaml"), `id: ${id}\n`)
+    }
+    writeFileSync(
+      join(root, "published.json"),
+      JSON.stringify({
+        courses: courseIds.map((id) => ({
+          id,
+          requestId: "r",
+          publishedAt: "2026-12-01T00:00:00.000Z",
+        })),
+      })
+    )
+  }
+  let seq = 0
+  const addBuild = (
+    state: "done" | "building" | "paused" | "queued",
+    courseId?: string
+  ) => {
+    const id = `b${++seq}`
+    addRequest(db, `req-${id}`)
+    db.insert(build)
+      .values({
+        id,
+        seq,
+        requestId: `req-${id}`,
+        origin: "app",
+        state,
+        createdAt: seq,
+        updatedAt: seq,
+        ...(state === "paused" ? { pauseReason: "usage_limit" as const } : {}),
+        ...(state === "done" ? { courseId, finishedAt: seq } : {}),
+      })
+      .run()
+    return id
+  }
+  /** Every file under `root`, relative. */
+  const files = (root: string): string[] =>
+    readdirSync(root, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => join(e.parentPath, e.name).slice(root.length + 1))
+      .sort()
+
+  it("keeps Done builds and their courses, and leaves out credentials and unfinished work", () => {
+    addBuild("done", "tides-7f3k")
+    const running = addBuild("building")
+    addBuild("paused")
+    db.insert(buildActivity)
+      .values({
+        buildId: running,
+        at: 1,
+        kind: "step",
+        message: "UNFINISHED-WORK-MARKER",
+      })
+      .run()
+    // `waves-2b9q` committed to the manifest while its build was still at
+    // Publish when the database was copied: it stays out with its build.
+    publish(built(), "tides-7f3k", "waves-2b9q")
+    mkdirSync(join(dir, "credentials"))
+    writeFileSync(join(dir, "credentials", "reg.json"), '{"refresh_token":"x"}')
+
+    const dest = join(dir, "backups", "b")
+    expect(backup(path, built(), dest)).toMatchObject({ courses: 1 })
+    expect(files(dest)).toEqual([
+      "built/courses/tides-7f3k/course.yaml",
+      "built/published.json",
+      "plato.db",
+    ])
+    expect(ids(join(dest, "built"))).toEqual(["tides-7f3k"])
+    const copy = openDb(join(dest, "plato.db"))
+    try {
+      expect(copy.select({ state: build.state }).from(build).all()).toEqual([
+        { state: "done" },
+      ])
+      expect(copy.select().from(buildActivity).all()).toEqual([])
+    } finally {
+      copy.$client.close()
+    }
+    // Vacuumed: no freed page still holds the unfinished build.
+    expect(
+      readFileSync(join(dest, "plato.db")).includes("UNFINISHED-WORK-MARKER")
+    ).toBe(false)
+  })
+
+  it("writes an empty catalog when nothing was built, and refuses to overwrite", () => {
+    const dest = join(dir, "b")
+    expect(backup(path, built(), dest)).toMatchObject({ courses: 0 })
+    expect(ids(join(dest, "built"))).toEqual([])
+    expect(() => backup(path, built(), dest)).toThrow(/already exists/)
+  })
+
+  it("restores the database and the built catalog onto a fresh volume", () => {
+    addRequest(db, "kept")
+    addBuild("done", "tides-7f3k")
+    publish(built(), "tides-7f3k")
+    const dest = join(dir, "off-host", "b")
+    backup(path, built(), dest)
+    // A fresh volume: no database, catalog or credentials yet.
+    db.$client.close()
+    const fresh = join(dir, "fresh")
+    mkdirSync(fresh)
+    const freshDb = join(fresh, "plato.db")
+    const freshBuilt = join(fresh, "built")
+    expect(
+      stageRestore(dest, freshDb, migrationsFolder, new Date(), freshBuilt)
+    ).toMatchObject({ courses: 1 })
+    expect(
+      applyPendingRestore(freshDb, { migrationsFolder, builtDir: freshBuilt })
+    ).toMatchObject({ status: "restored", courses: 1, builtPrevious: null })
+    expect(requestIds(freshDb)).toContain("kept")
+    expect(ids(freshBuilt)).toEqual(["tides-7f3k"])
+    expect(existsSync(join(freshBuilt, "courses", "tides-7f3k"))).toBe(true)
+    expect(readdirSync(fresh).sort()).toEqual(["built", "plato.db"])
+  })
+
+  it("moves the live catalog aside with the database", () => {
+    const dest = join(dir, "b")
+    backup(path, built(), dest)
+    publish(built(), "later-1a2b")
+    stageRestore(dest, path, migrationsFolder, new Date(), built())
+    db.$client.close()
+    const result = applyPendingRestore(path, {
+      migrationsFolder,
+      builtDir: built(),
+    })
+    expect(result).toMatchObject({ status: "restored", courses: 0 })
+    const previous = (result as { builtPrevious: string }).builtPrevious
+    expect(previous).toMatch(/built\.pre-restore-/)
+    expect(ids(previous)).toEqual(["later-1a2b"])
+    expect(ids(built())).toEqual([])
+  })
+
+  it("finishes the database when a start stopped after the catalog swap", () => {
+    const dest = join(dir, "b")
+    backup(path, built(), dest)
+    stageRestore(dest, path, migrationsFolder, new Date(), built())
+    // The catalog was swapped, then the start stopped.
+    renameSync(pendingBuiltPath(built()), built())
+    db.$client.close()
+    expect(
+      applyPendingRestore(path, { migrationsFolder, builtDir: built() })
+    ).toMatchObject({ status: "restored", courses: null })
+  })
+
+  it("sets an expired or broken staged catalog aside with its database", () => {
+    const dest = join(dir, "b")
+    publish(built(), "tides-7f3k")
+    addBuild("done", "tides-7f3k")
+    backup(path, built(), dest)
+    db.$client.close()
+    const staged = new Date(Date.now() - RESTORE_MAX_AGE_MS - 1000)
+    stageRestore(dest, path, migrationsFolder, staged, built())
+    expect(
+      applyPendingRestore(path, { migrationsFolder, builtDir: built() })
+    ).toMatchObject({ status: "expired" })
+    expect(existsSync(pendingBuiltPath(built()))).toBe(false)
+    expect(
+      readdirSync(dir).filter((n) => n.startsWith("built.restore-expired-"))
+    ).toHaveLength(1)
+
+    stageRestore(dest, path, migrationsFolder, new Date(), built())
+    rmSync(join(pendingBuiltPath(built()), "courses", "tides-7f3k"), {
+      recursive: true,
+    })
+    expect(
+      applyPendingRestore(path, { migrationsFolder, builtDir: built() })
+    ).toMatchObject({
+      status: "rejected",
+      reason: expect.stringMatching(/missing the course folder of tides-7f3k/),
+    })
+    expect(
+      readdirSync(dir).filter((n) => n.startsWith("built.restore-rejected-"))
+    ).toHaveLength(1)
+    expect(ids(built())).toEqual(["tides-7f3k"])
+  })
+
+  it("refuses to stage a folder with a broken catalog, and clears a stale one", () => {
+    const dest = join(dir, "b")
+    backup(path, built(), dest)
+    writeFileSync(join(dest, "built", "published.json"), "{")
+    expect(() =>
+      stageRestore(dest, path, migrationsFolder, new Date(), built())
+    ).toThrow(/not valid JSON/)
+    expect(existsSync(pendingRestorePath(path))).toBe(false)
+    // A v1 database file stages alone, clearing a catalog left staged.
+    mkdirSync(pendingBuiltPath(built()), { recursive: true })
+    const file = join(dir, "v1.db")
+    backupDb(path, file)
+    expect(
+      stageRestore(file, path, migrationsFolder, new Date(), built())
+    ).toMatchObject({ courses: null })
+    expect(existsSync(pendingBuiltPath(built()))).toBe(false)
+  })
+
+  it("finds the built catalog where the app publishes it", () => {
+    for (const env of [
+      { PLATO_DB_PATH: "/data/plato.db" },
+      { PLATO_DB_PATH: "/data/plato.db", PLATO_BUILT_DIR: "/courses" },
+      {},
+    ])
+      expect(builtDirOf(env)).toBe(builtContentRoot(env))
   })
 })
