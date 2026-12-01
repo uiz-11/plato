@@ -24,6 +24,8 @@ import {
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 
+import { BuildIndicator } from "./builds/build-indicator"
+
 // The shell's navigation (§8.1, §9.4, WF-I): a sidebar on desktop, and on
 // phone a header with "+" for New request and bottom tabs for Today and
 // Library. Both are rendered; CSS at the `md` breakpoint (768px, as in
@@ -142,6 +144,9 @@ export function AppSidebar() {
             <PlusIcon aria-hidden />
             {NEW_REQUEST_LABEL}
           </Link>
+          <div className="mt-2">
+            <BuildIndicator variant="sidebar" />
+          </div>
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>

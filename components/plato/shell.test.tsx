@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { CHECKPOINT_STATUS_DOT, LESSON_STATUS_DOT } from "@/lib/engine/labels"
 
+import { BuildEventsProvider } from "./builds/build-events"
+import { BuildIndicator } from "./builds/build-indicator"
 import { CourseCard } from "./course-card"
 import { CourseRow } from "./course-row"
 import { EmptyIllustration } from "./empty-illustration"
@@ -14,7 +16,12 @@ import { StatusDot } from "./status-dot"
 import { StickyNote } from "./sticky-note"
 
 const pathname = vi.hoisted(() => ({ current: "/" }))
-vi.mock("next/navigation", () => ({ usePathname: () => pathname.current }))
+vi.mock("next/navigation", () => ({
+  usePathname: () => pathname.current,
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  unstable_rethrow: vi.fn(),
+}))
+vi.mock("@/app/actions/requests", () => ({ buildRequest: vi.fn() }))
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(node)
 
@@ -63,6 +70,47 @@ describe("shell nav", () => {
     const header = html(<PhoneHeader />)
     expect(header).toContain('aria-label="New request"')
     expect(header).toContain('href="/new"')
+  })
+
+  it("indicates the build at the front of the queue on every shell page (FR-014)", () => {
+    pathname.current = "/"
+    const b = (id: string, state: "queued" | "building" | "paused") => ({
+      id,
+      requestId: `r-${id}`,
+      request: id,
+      state,
+      stage: "write" as const,
+      pauseReason: state === "paused" ? ("usage_limit" as const) : null,
+      notBuiltReason: null,
+      courseId: null,
+      progress: 0,
+      queuePosition: 1,
+      createdAt: 0,
+      startedAt: 0,
+      progressAt: 0,
+      finishedAt: null,
+      stalled: false,
+    })
+    const sidebar = (builds: ReturnType<typeof b>[]) =>
+      html(
+        <BuildEventsProvider initial={builds}>
+          <SidebarProvider>
+            <AppSidebar />
+          </SidebarProvider>
+        </BuildEventsProvider>
+      )
+    expect(sidebar([])).not.toContain("build-indicator")
+    const out = sidebar([b("b1", "paused"), b("b2", "queued")])
+    expect(out).toMatch(/data-slot="build-indicator"[^>]*>/)
+    expect(out).toContain('href="/builds/b1"')
+    expect(out).toContain("Course paused")
+    expect(out).toContain("+1 queued")
+    const phone = html(
+      <BuildEventsProvider initial={[b("b1", "building")]}>
+        <BuildIndicator variant="phone" />
+      </BuildEventsProvider>
+    )
+    expect(phone).toContain("Course building")
   })
 })
 
@@ -132,7 +180,7 @@ describe("course and request shapes", () => {
     expect(row).toContain('aria-valuenow="17"')
   })
 
-  it("renders requests as dashed tiles with nothing to open", () => {
+  it("renders requests as dashed tiles, with Build course on a Not started one", () => {
     const requested = html(
       <RequestTile
         request={{
@@ -145,8 +193,21 @@ describe("course and request shapes", () => {
     )
     expect(requested).toContain("border-dashed")
     expect(requested).not.toContain("<a ")
-    expect(requested).not.toContain("<button")
-    expect(requested).toContain(">not started<")
+    // ⋯ holds Build course (WF-C1).
+    expect(requested).toContain('aria-label="Request actions"')
+    expect(requested).toContain(">Not started<")
+    expect(requested).not.toContain("With the operator")
+    const reserved = html(
+      <RequestTile
+        request={{
+          id: "r1",
+          text: "Rust ownership",
+          status: "not_started",
+          reservedByOperator: true,
+        }}
+      />
+    )
+    expect(reserved).toContain("With the operator")
     const notBuilt = html(
       <RequestTile
         request={{
@@ -157,19 +218,46 @@ describe("course and request shapes", () => {
         }}
       />
     )
-    expect(notBuilt).toContain(">not built<")
+    expect(notBuilt).toContain(">Not built<")
     expect(notBuilt).toContain("A support request, not a topic to learn")
+    // From the operator's not-built list: no build page to open.
+    expect(notBuilt).not.toContain("<a ")
+    expect(notBuilt).not.toContain("<button")
   })
 
-  it("shows an active build's own status", () => {
-    for (const build of ["queued", "building", "paused"] as const)
-      expect(
-        html(
-          <RequestTile
-            request={{ id: "r3", text: "Tides", status: "building", build }}
-          />
-        )
-      ).toContain(`>${build}<`)
+  it("opens the build page of an active or failed build", () => {
+    for (const [build, word] of [
+      ["queued", "Queued"],
+      ["building", "Building"],
+      ["paused", "Paused"],
+    ] as const) {
+      const out = html(
+        <RequestTile
+          request={{
+            id: "r3",
+            text: "Tides",
+            buildId: "b3",
+            status: "building",
+            build,
+          }}
+        />
+      )
+      expect(out).toContain(`>${word}<`)
+      expect(out).toMatch(/^<a [^>]*href="\/builds\/b3"/)
+    }
+    expect(
+      html(
+        <RequestTile
+          request={{
+            id: "r4",
+            text: "Rome",
+            buildId: "b4",
+            status: "not_built",
+            reason: "Too broad",
+          }}
+        />
+      )
+    ).toContain('href="/builds/b4"')
   })
 })
 

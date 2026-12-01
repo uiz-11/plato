@@ -12,6 +12,7 @@ import type {
 import {
   isActiveBuildState,
   type ActiveBuildState,
+  type BuildOrigin,
   type BuildState,
 } from "@/lib/builder/types"
 
@@ -289,6 +290,12 @@ export interface RequestRef {
 
 /** A build as its request's status needs it. */
 export interface RequestBuild {
+  /** The build's id, so a row can open its build page (WF-C1). */
+  id?: string
+  /** Submission order, for the queue (FR-008). */
+  seq?: number
+  /** Only an in-app build has a build page (WF-C1). */
+  origin?: BuildOrigin
   requestId: string
   state: BuildState
   notBuiltReason: string | null

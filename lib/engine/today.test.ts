@@ -301,7 +301,7 @@ describe("rows below the card", () => {
     ])
   })
 
-  it("requests that are Not started, Building or Not built, newest first", () => {
+  it("requests that are Not started or Not built, newest first, and builds in queue order", () => {
     const rows = todayRows({
       courses: [],
       requests: [
@@ -310,6 +310,7 @@ describe("rows below the card", () => {
         { id: "r3", text: "Refused", createdAt: 3 },
         { id: "r4", text: "Queued", createdAt: 4 },
         { id: "r5", text: "Exported", createdAt: 5, operatorReservedAt: 9 },
+        { id: "r6", text: "Running", createdAt: 6 },
       ],
       published: [{ requestId: "r2" }],
       notBuilt: [
@@ -321,13 +322,41 @@ describe("rows below the card", () => {
       ],
       builds: [
         {
+          id: "b2",
+          seq: 2,
           requestId: "r4",
           state: "queued",
           notBuiltReason: null,
           finishedAt: null,
         },
+        {
+          id: "b1",
+          seq: 1,
+          origin: "app",
+          requestId: "r6",
+          state: "building",
+          notBuiltReason: null,
+          finishedAt: null,
+        },
       ],
     })
+    // Submitted first, so first in the queue, though requested later.
+    expect(rows.builds).toEqual([
+      {
+        id: "r6",
+        text: "Running",
+        buildId: "b1",
+        status: "building",
+        build: "building",
+      },
+      {
+        id: "r4",
+        text: "Queued",
+        buildId: "b2",
+        status: "building",
+        build: "queued",
+      },
+    ])
     expect(rows.requested).toEqual([
       {
         id: "r5",
@@ -335,7 +364,6 @@ describe("rows below the card", () => {
         status: "not_started",
         reservedByOperator: true,
       },
-      { id: "r4", text: "Queued", status: "building", build: "queued" },
       { id: "r3", text: "Refused", status: "not_built", reason: "Too broad" },
       {
         id: "r1",
@@ -346,9 +374,36 @@ describe("rows below the card", () => {
     ])
   })
 
+  it("never links a row to an operator build, which has no build page", () => {
+    const rows = todayRows({
+      courses: [],
+      requests: [{ id: "r1", text: "Rust", createdAt: 1 }],
+      published: [],
+      notBuilt: [],
+      builds: [
+        {
+          id: "op1",
+          seq: 1,
+          origin: "operator",
+          requestId: "r1",
+          state: "building",
+          notBuiltReason: null,
+          finishedAt: null,
+        },
+      ],
+    })
+    expect(rows.builds).toHaveLength(1)
+    expect(rows.builds[0].buildId).toBeUndefined()
+  })
+
   it("todayView combines the card and rows", () => {
     const v = todayView(input())
     expect(v.card.kind).toBe("first-run")
-    expect(v).toMatchObject({ inProgress: [], ready: [], requested: [] })
+    expect(v).toMatchObject({
+      inProgress: [],
+      ready: [],
+      builds: [],
+      requested: [],
+    })
   })
 })

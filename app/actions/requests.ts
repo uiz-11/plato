@@ -1,13 +1,24 @@
 "use server"
 
+import { refresh } from "next/cache"
 import { z } from "zod"
 
 import { requireLearner } from "@/lib/auth/learner"
+import { actionDeps } from "@/lib/builds/app"
+import type { CancelResult } from "@/lib/builds/publication"
 import {
-  insertRequest,
-  REQUEST_MAX_CHARS,
-  REQUEST_MIN_CHARS,
-} from "@/lib/dal/requests"
+  buildSavedRequest,
+  cancelAppBuild,
+  continueBuild as continuePaused,
+  startOver,
+  submitRequest,
+  type ContinueResult,
+  type StartResult,
+} from "@/lib/builds/requests"
+import { REQUEST_MAX_CHARS, REQUEST_MIN_CHARS } from "@/lib/dal/requests"
+
+// The learner's request and build actions (spec FR-006–FR-011; tasks T008).
+// Each is one of the AI entry points in FR-006: nothing builds without one.
 
 const RequestText = z
   .string()
@@ -18,11 +29,17 @@ const RequestText = z
   )
   .max(REQUEST_MAX_CHARS, "Keep it under 2,000 characters.")
 
-export type CreateRequestResult = { ok: true } | { ok: false; error: string }
+const Id = z.string().min(1).max(100)
+
+export type CreateRequestResult =
+  | { ok: true; requestId: string; build: StartResult }
+  | { ok: false; error: string }
 
 /**
- * New request (WF-B1). An invalid length returns an inline error. On success
- * the form shows the toast and goes to Today itself (WF-B2).
+ * *Build course* on New request (WF-B1). An invalid length returns an inline
+ * error. Otherwise the request is saved, then its build starts or queues
+ * while *Connected*; any other state leaves it *Not started*, and `build`
+ * says why so the form can explain (FR-007, WF-B2).
  */
 export async function createRequest(
   text: unknown
@@ -31,6 +48,39 @@ export async function createRequest(
   const parsed = RequestText.safeParse(text)
   if (!parsed.success)
     return { ok: false, error: parsed.error.issues[0].message }
-  await insertRequest(parsed.data)
-  return { ok: true }
+  const { requestId, build } = submitRequest(actionDeps(), parsed.data)
+  refresh()
+  return { ok: true, requestId, build }
+}
+
+/** *Build course* on a saved *Not started* request (WF-C1). */
+export async function buildRequest(requestId: unknown): Promise<StartResult> {
+  await requireLearner()
+  const result = buildSavedRequest(actionDeps(), Id.parse(requestId))
+  refresh()
+  return result
+}
+
+/** *Continue build* on a paused build (FR-011, WF-D2, WF-D3). */
+export async function continueBuild(buildId: unknown): Promise<ContinueResult> {
+  await requireLearner()
+  const result = continuePaused(actionDeps(), Id.parse(buildId))
+  refresh()
+  return result
+}
+
+/** *Cancel build*, after the learner confirmed (FR-010, WF-D4). */
+export async function cancelBuild(buildId: unknown): Promise<CancelResult> {
+  await requireLearner()
+  const result = await cancelAppBuild(actionDeps(), Id.parse(buildId))
+  refresh()
+  return result
+}
+
+/** *Start over* on a failed build, after the learner confirmed (FR-010). */
+export async function startOverBuild(buildId: unknown): Promise<StartResult> {
+  await requireLearner()
+  const result = startOver(actionDeps(), Id.parse(buildId))
+  refresh()
+  return result
 }

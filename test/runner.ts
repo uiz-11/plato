@@ -72,6 +72,8 @@ export interface Harness {
     requestId: string
     buildId: string
   }
+  /** Plays `fixture` for a request queued some other way. */
+  adopt: (requestId: string, fixture: FixtureId, knobs?: Knobs) => void
   /** A fresh runner on the same files, as after a restart. */
   restart: (deps?: Partial<RunnerDeps>) => BuildRunner
   /** Ticks until nothing can happen. */
@@ -180,6 +182,9 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
       fixtures.set(requestId, { id: fixture, knobs })
       const buildId = enqueueBuild(t.db, { requestId, registrationId }, now())
       return { requestId, buildId }
+    },
+    adopt(requestId, fixture, knobs = {}) {
+      fixtures.set(requestId, { id: fixture, knobs })
     },
     restart(extra) {
       h.runner = make(extra)

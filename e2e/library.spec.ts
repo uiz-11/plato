@@ -48,20 +48,24 @@ test("lists Ready courses and open requests", async ({ page }) => {
   await page
     .getByLabel("What do you want to learn, and why?")
     .fill("Climate tipping points, for a curious non-scientist")
-  await page.getByRole("button", { name: "Request course" }).click()
+  await page.getByRole("button", { name: "Build course" }).click()
+  await page.getByRole("button", { name: "Not now" }).click()
   await expect(page).toHaveURL("/")
 
   await page.goto("/library")
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
     "Ready",
-    "Requested",
+    "Requests",
   ])
   const ready = page.getByRole("region", { name: "Ready" })
   await expect(ready.locator("[data-slot=course-card]")).toHaveCount(2)
   const tile = page
-    .getByRole("region", { name: "Requested" })
+    .getByRole("region", { name: "Requests" })
     .locator("[data-slot=request-tile]")
   await expect(tile).toContainText("Climate tipping points")
-  // Nothing to open yet.
+  // Nothing to open yet: only ⋯ with Build course (v1.1 WF-C1).
   await expect(tile.getByRole("link")).toHaveCount(0)
+  await expect(
+    tile.getByRole("button", { name: "Request actions" })
+  ).toBeVisible()
 })

@@ -3,30 +3,38 @@
 import { useState, useTransition } from "react"
 import Link from "next/link"
 import { unstable_rethrow, useRouter } from "next/navigation"
-import { toast } from "sonner"
 
 import { createRequest } from "@/app/actions/requests"
+import { useStartBuild } from "@/components/plato/builds/start-build"
+import { PlanUsage } from "@/components/plato/chatgpt/brand"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import {
+  CONNECTION_STATE_LABEL,
+  type ConnectionState,
+} from "@/lib/chatgpt/state"
 import { cn } from "@/lib/utils"
 
-export const REQUEST_SENT =
-  "Request sent. It'll appear under Ready once it's built."
-
 /**
- * New request (§9.4, WF-B1): one free-text box and no follow-up questions.
- * **Request course** returns to Today with a toast (WF-B2); **Cancel**
- * returns without sending. The length limits are checked by the action, which
- * answers with an inline error.
+ * New request (§9.4, v1.1 WF-B1): one free-text box and no follow-up
+ * questions. **Build course** saves the request and, while *Connected*,
+ * starts or queues its build, then returns to Today with a toast. Otherwise
+ * a dialog says the request is saved and points to Settings (WF-B2, FR-007).
+ * **Cancel** returns without sending. The length limits are checked by the
+ * action, which answers with an inline error.
  */
-export function RequestForm() {
+export function RequestForm({ connection }: { connection: ConnectionState }) {
   const router = useRouter()
+  const { handle, dialogs } = useStartBuild(() => router.push("/"))
   const [text, setText] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  // Saved: a dialog may still be open, but the request must not send twice.
+  const [sent, setSent] = useState(false)
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (sent) return
     startTransition(async () => {
       let result: Awaited<ReturnType<typeof createRequest>>
       try {
@@ -43,8 +51,8 @@ export function RequestForm() {
         setError(result.error)
         return
       }
-      toast.success(REQUEST_SENT)
-      router.push("/")
+      setSent(true)
+      handle(result.build)
     })
   }
 
@@ -84,7 +92,24 @@ export function RequestForm() {
           </p>
         )}
       </div>
-      <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+      <div className="flex flex-col-reverse gap-2 md:flex-row md:items-center md:justify-end">
+        {/* The AI entry point says whose plan it uses, or the remedy (FR-005). */}
+        <div className="text-center md:mr-auto md:text-left">
+          {connection === "connected" ? (
+            <PlanUsage />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              ChatGPT: {CONNECTION_STATE_LABEL[connection]}. Your request is
+              saved to build later.{" "}
+              <Link
+                href="/settings"
+                className="rounded-sm text-foreground underline underline-offset-4 focus-ring"
+              >
+                Go to Settings
+              </Link>
+            </p>
+          )}
+        </div>
         <Link
           href="/"
           className={cn(
@@ -97,12 +122,13 @@ export function RequestForm() {
         <Button
           type="submit"
           size="lg"
-          disabled={pending}
+          disabled={pending || sent}
           className="min-h-11 md:min-h-9"
         >
-          {pending ? "Sending…" : "Request course"}
+          {pending ? "Sending…" : "Build course"}
         </Button>
       </div>
+      {dialogs}
     </form>
   )
 }

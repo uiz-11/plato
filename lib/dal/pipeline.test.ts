@@ -101,7 +101,8 @@ describe("reserveOpenRequests", () => {
 
   it("shows the reservation on Today", async () => {
     await reserveOpenRequests()
-    const rows = (await getTodayView()).requested
+    const view = await getTodayView()
+    const rows = [...view.builds, ...view.requested]
     expect(rows.find((r) => r.id === "r-open")).toMatchObject({
       status: "not_started",
       reservedByOperator: true,

@@ -1,0 +1,361 @@
+// The learner's build actions (spec FR-006–FR-011, FR-022; tasks T008):
+// submitting a request, building a saved one, and continuing, cancelling or
+// starting over a build. Framework-free, so the server actions stay thin and
+// the rules are tested against a real database and runner.
+//
+// Every in-app build starts with one of these learner actions (FR-006). A
+// request is always saved first, so a connection problem never loses the
+// learner's words (FR-007, FR-012).
+
+import { randomUUID } from "node:crypto"
+
+import { and, desc, eq, gt, ne } from "drizzle-orm"
+
+import { applyEvent } from "@/lib/builder/store"
+import { MAX_GATE_ATTEMPTS, type PauseReason } from "@/lib/builder/types"
+import { TransitionError } from "@/lib/builder/machine"
+import type { ConnectionState } from "@/lib/chatgpt/state"
+import type { NotBuiltEntry, PublishedEntry } from "@/lib/content/schema"
+import type { Db } from "@/lib/db/client"
+import { build, buildStage, courseRequest } from "@/lib/db/schema"
+import { requestStatus } from "@/lib/engine/status"
+
+import type { CancelResult } from "./publication"
+import { BuildAlreadyActive, enqueueBuild, RequestReserved } from "./queue"
+
+/** What the actions need of the ChatGPT connection. */
+export interface ActionConnection {
+  status(): {
+    state: ConnectionState
+    active: { id: string; usageLimited: boolean } | null
+  }
+  /** The learner chose Continue after a usage limit (FR-011). */
+  clearUsageLimit(registrationId: string): void
+}
+
+/** What the actions need of the build runner. */
+export interface ActionRunner {
+  /** A build was queued or continued: look at the queue now. */
+  poke(): void
+  /** The learner approved repeating an interrupted step (FR-013). */
+  approveRepeat(buildId: string): void
+  cancel(buildId: string): Promise<CancelResult>
+}
+
+export interface ActionDeps {
+  db: Db
+  connection: ActionConnection
+  runner: ActionRunner
+  /** Both catalog roots' outcomes, for the request's status (FR-009). */
+  catalog: () => {
+    published: readonly Pick<PublishedEntry, "requestId">[]
+    notBuilt: readonly Pick<
+      NotBuiltEntry,
+      "requestId" | "reason" | "decidedAt"
+    >[]
+  }
+  /** Milliseconds since the epoch. */
+  now: () => number
+}
+
+/** Why a build could not start. */
+export type StartRefusal =
+  /** The connection is not *Connected*: fix it in Settings (WF-B2). */
+  | { ok: false; reason: "connection"; state: ConnectionState }
+  /** The operator holds the request (FR-022). */
+  | { ok: false; reason: "reserved" }
+  /** The request already has a queued, running or paused build (FR-008). */
+  | { ok: false; reason: "active"; buildId: string | null }
+  /** Published, not this action's to build, or unknown. */
+  | { ok: false; reason: "unavailable" }
+
+export type StartResult =
+  | {
+      ok: true
+      buildId: string
+      /**
+       * The active registration has an observed usage limit: the build is
+       * queued and pauses for it at the front (Edge Cases, FR-012).
+       */
+      usageLimited: boolean
+    }
+  | StartRefusal
+
+/** The active registration, when the connection may start a build. */
+function usable(
+  deps: ActionDeps
+):
+  | { ok: true; id: string; usageLimited: boolean }
+  | { ok: false; state: ConnectionState } {
+  const { state, active } = deps.connection.status()
+  if (state !== "connected" || !active) return { ok: false, state }
+  return { ok: true, id: active.id, usageLimited: active.usageLimited }
+}
+
+function enqueue(
+  deps: ActionDeps,
+  requestId: string,
+  registration: { id: string; usageLimited: boolean },
+  startOverOf: string | null = null
+): StartResult {
+  let buildId: string
+  try {
+    buildId = enqueueBuild(
+      deps.db,
+      { requestId, registrationId: registration.id, startOverOf },
+      deps.now()
+    )
+  } catch (error) {
+    if (error instanceof RequestReserved)
+      return { ok: false, reason: "reserved" }
+    if (error instanceof BuildAlreadyActive)
+      return {
+        ok: false,
+        reason: "active",
+        buildId: activeBuildOf(deps.db, requestId),
+      }
+    throw error
+  }
+  deps.runner.poke()
+  return { ok: true, buildId, usageLimited: registration.usageLimited }
+}
+
+function activeBuildOf(db: Db, requestId: string): string | null {
+  return (
+    db
+      .select({ id: build.id, state: build.state })
+      .from(build)
+      .where(and(eq(build.requestId, requestId), eq(build.origin, "app")))
+      .orderBy(desc(build.seq))
+      .all()
+      .find((b) => ["queued", "building", "paused"].includes(b.state))?.id ??
+    null
+  )
+}
+
+export interface SubmitResult {
+  requestId: string
+  /** A refusal leaves the request saved as *Not started* (FR-007). */
+  build: StartResult
+}
+
+/**
+ * Saves a request, then starts or queues its build while *Connected*
+ * (FR-007). Otherwise the request stays *Not started* and the refusal says
+ * which connection action builds it later.
+ */
+export function submitRequest(deps: ActionDeps, text: string): SubmitResult {
+  const requestId = randomUUID()
+  deps.db
+    .insert(courseRequest)
+    .values({ id: requestId, text, createdAt: deps.now() })
+    .run()
+  // The request is saved: an unexpected failure to read the connection or to
+  // queue must not read as a failed submission, or a retry would save the
+  // learner's words twice. It stays *Not started*, with Build course on Today.
+  let started: StartResult
+  try {
+    const reg = usable(deps)
+    started = reg.ok
+      ? enqueue(deps, requestId, reg)
+      : { ok: false, reason: "connection", state: reg.state }
+  } catch (error) {
+    console.error("Couldn't queue the build of a saved request", error)
+    started = { ok: false, reason: "unavailable" }
+  }
+  return { requestId, build: started }
+}
+
+/**
+ * *Build course* on a saved *Not started* request (FR-007, WF-C1). A request
+ * the operator holds stays with the operator (FR-022).
+ */
+export function buildSavedRequest(
+  deps: ActionDeps,
+  requestId: string
+): StartResult {
+  const req = deps.db
+    .select()
+    .from(courseRequest)
+    .where(eq(courseRequest.id, requestId))
+    .get()
+  if (!req) return { ok: false, reason: "unavailable" }
+  const { published, notBuilt } = deps.catalog()
+  const builds = deps.db
+    .select({
+      requestId: build.requestId,
+      state: build.state,
+      notBuiltReason: build.notBuiltReason,
+      finishedAt: build.finishedAt,
+    })
+    .from(build)
+    .where(eq(build.requestId, requestId))
+    .all()
+  const s = requestStatus(req, published, notBuilt, builds)
+  if (s.status === "building")
+    return {
+      ok: false,
+      reason: "active",
+      buildId: activeBuildOf(deps.db, requestId),
+    }
+  if (s.status !== "not_started") return { ok: false, reason: "unavailable" }
+  if (s.reservedByOperator) return { ok: false, reason: "reserved" }
+  const reg = usable(deps)
+  if (!reg.ok) return { ok: false, reason: "connection", state: reg.state }
+  return enqueue(deps, requestId, reg)
+}
+
+/** A build the learner acts on: in-app only. */
+function appBuild(db: Db, buildId: string) {
+  return (
+    db
+      .select()
+      .from(build)
+      .where(and(eq(build.id, buildId), eq(build.origin, "app")))
+      .get() ?? null
+  )
+}
+
+export type ContinueResult =
+  | { ok: true }
+  /** The pause resumes by itself once the connection is fixed (FR-011). */
+  | { ok: false; reason: "automatic"; pauseReason: PauseReason }
+  /** No account is active to continue on (WF-D3). */
+  | { ok: false; reason: "connection"; state: ConnectionState }
+  /** The build is no longer paused. */
+  | { ok: false; reason: "not_paused" }
+
+/**
+ * *Continue build* on a paused build (FR-011, FR-013):
+ *
+ * - **Usage limit** — clears the observed limit on the build's registration,
+ *   so the next request tries the plan again. If the limit still applies,
+ *   the runner pauses the build again at once.
+ * - **Different account** — the build continues on the active account's
+ *   plan, as the learner just agreed.
+ * - **Interrupted** — approves repeating the interrupted step.
+ *
+ * Lost access and ineligibility resume by themselves once the original
+ * account is usable again, so they offer Settings instead.
+ */
+export function continueBuild(
+  deps: ActionDeps,
+  buildId: string
+): ContinueResult {
+  const row = appBuild(deps.db, buildId)
+  if (!row || row.state !== "paused" || !row.pauseReason)
+    return { ok: false, reason: "not_paused" }
+  const reason = row.pauseReason
+  if (reason === "access_lost" || reason === "not_eligible")
+    return { ok: false, reason: "automatic", pauseReason: reason }
+
+  const { state, active } = deps.connection.status()
+  if (reason === "different_account" && (state !== "connected" || !active))
+    return { ok: false, reason: "connection", state }
+
+  try {
+    deps.db.transaction(() => {
+      if (reason === "different_account")
+        deps.db
+          .update(build)
+          .set({ registrationId: active!.id, updatedAt: deps.now() })
+          .where(eq(build.id, buildId))
+          .run()
+      applyEvent(deps.db, buildId, { type: "continue" }, deps.now())
+    })
+  } catch (error) {
+    if (error instanceof TransitionError)
+      return { ok: false, reason: "not_paused" }
+    throw error
+  }
+  if (reason === "usage_limit" && row.registrationId)
+    deps.connection.clearUsageLimit(row.registrationId)
+  if (reason === "interrupted") deps.runner.approveRepeat(buildId)
+  deps.runner.poke()
+  return { ok: true }
+}
+
+/**
+ * *Cancel build* (FR-010): discards a queued, running or paused build
+ * unless its publication has committed. The request returns to *Not
+ * started*, or for a start-over to its previous *Not built* outcome.
+ */
+export async function cancelAppBuild(
+  deps: ActionDeps,
+  buildId: string
+): Promise<CancelResult> {
+  if (!appBuild(deps.db, buildId)) return { cancelled: false, reason: "ended" }
+  return deps.runner.cancel(buildId)
+}
+
+/**
+ * Whether a build that ended *Not built* offers start-over (FR-010): only
+ * after a gate used all its attempts, never after Key questions declined
+ * the request, and only while it is still the request's latest outcome.
+ */
+export function canStartOver(
+  db: Db,
+  buildId: string,
+  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[] = []
+): boolean {
+  const row = appBuild(db, buildId)
+  if (!row || row.state !== "not_built") return false
+  // A later `not-built.json` decision is the request's outcome now (a build
+  // wins a tie, as in `requestStatus`).
+  const at = row.finishedAt ?? 0
+  if (
+    notBuilt.some(
+      (n) => n.requestId === row.requestId && Date.parse(n.decidedAt) > at
+    )
+  )
+    return false
+  const failed = db
+    .select({ attempts: buildStage.attempts })
+    .from(buildStage)
+    .where(
+      and(
+        eq(buildStage.buildId, buildId),
+        eq(buildStage.stage, row.stage),
+        eq(buildStage.status, "failed")
+      )
+    )
+    .get()
+  if (!failed || failed.attempts < MAX_GATE_ATTEMPTS) return false
+  // A later build of the same request (not a cancelled one) supersedes it.
+  const later = db
+    .select({ id: build.id })
+    .from(build)
+    .where(
+      and(
+        eq(build.requestId, row.requestId),
+        ne(build.state, "cancelled"),
+        gt(build.seq, row.seq)
+      )
+    )
+    .get()
+  return !later
+}
+
+/**
+ * *Start over* on a failed build (FR-010): a new build of the same request
+ * from Key questions, on the active account's plan. Cancelling it restores
+ * the failed build's *Not built* reason.
+ */
+export function startOver(deps: ActionDeps, buildId: string): StartResult {
+  const { published, notBuilt } = deps.catalog()
+  if (!canStartOver(deps.db, buildId, notBuilt)) {
+    // A start-over already running (a second click, another tab) is the
+    // build to follow, not a refusal.
+    const failed = appBuild(deps.db, buildId)
+    const active = failed ? activeBuildOf(deps.db, failed.requestId) : null
+    return active
+      ? { ok: false, reason: "active", buildId: active }
+      : { ok: false, reason: "unavailable" }
+  }
+  const row = appBuild(deps.db, buildId)!
+  if (published.some((p) => p.requestId === row.requestId))
+    return { ok: false, reason: "unavailable" }
+  const reg = usable(deps)
+  if (!reg.ok) return { ok: false, reason: "connection", state: reg.state }
+  return enqueue(deps, row.requestId, reg, buildId)
+}

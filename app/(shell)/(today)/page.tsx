@@ -1,14 +1,23 @@
 import { CourseRow } from "@/components/plato/course-row"
 import { RequestTile } from "@/components/plato/request-tile"
 import { TodayCard } from "@/components/plato/today-card"
+import { getConnection } from "@/lib/dal/chatgpt"
 import { getTodayView } from "@/lib/dal/today"
 
 // Today (§7.8, §9.4, WF-A1, WF-A2, WF-I1): the shown-up counter, the session
-// card, then the In progress, Ready and Requested rows.
+// card, then the In progress, Ready, Builds and Requests rows (v1.1 WF-C1).
 export default async function TodayPage() {
-  const view = await getTodayView()
+  const [view, connection] = await Promise.all([
+    getTodayView(),
+    getConnection(),
+  ])
+  const connected = connection.state === "connected"
   const hasRows =
-    view.inProgress.length + view.ready.length + view.requested.length > 0
+    view.inProgress.length +
+      view.ready.length +
+      view.builds.length +
+      view.requested.length >
+    0
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-6">
@@ -55,11 +64,20 @@ export default async function TodayPage() {
                 ))}
               </RowSection>
             )}
-            {view.requested.length > 0 && (
-              <RowSection title="Requested" gap>
-                {view.requested.map((r) => (
+            {view.builds.length > 0 && (
+              <RowSection title="Builds" gap>
+                {view.builds.map((r) => (
                   <li key={r.id}>
                     <RequestTile request={r} />
+                  </li>
+                ))}
+              </RowSection>
+            )}
+            {view.requested.length > 0 && (
+              <RowSection title="Requests" gap>
+                {view.requested.map((r) => (
+                  <li key={r.id}>
+                    <RequestTile request={r} connected={connected} />
                   </li>
                 ))}
               </RowSection>
