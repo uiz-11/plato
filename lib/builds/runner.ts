@@ -248,12 +248,23 @@ export class BuildRunner {
         .map((r) => r.id)
     )
     for (const id of completed) this.removeWorkspace(id)
+    let names: string[] = []
     try {
-      for (const name of readdirSync(this.deps.workspaces))
-        if (!active.has(name)) this.removeWorkspace(name)
-    } catch {
+      names = readdirSync(this.deps.workspaces)
+    } catch (error) {
       // No workspaces yet.
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
     }
+    for (const name of names)
+      if (!active.has(name))
+        try {
+          this.removeWorkspace(name)
+        } catch (error) {
+          this.log.error(
+            `Could not remove the workspace of build ${name}:`,
+            error
+          )
+        }
     return { completed, discarded }
   }
 
