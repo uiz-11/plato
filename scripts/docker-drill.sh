@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Restart and restore drill against the Docker image (§12.2, T22).
+# Restart and restore drill against the Docker image (§12.2, T22). It runs the
+# README's Deployment, Backups and Restore steps (v1.1 T012).
 #
 #   scripts/docker-drill.sh [image]   (default plato:ci)
 #
 # Starts the image on a named volume, then checks that:
 #   1. data written to the database survives a container restart, and a
 #      replacement container on the same volume;
-#   2. `db:backup` in the container writes a backup, and `db:restore` plus a
-#      restart puts the database back as it was at the backup.
+#   2. a scheduled-style `npm run db:backup` writes a backup that, copied off
+#      the host and back with `docker cp`, `npm run db:restore` plus a restart
+#      puts back as the database was at the backup.
 # Requests are written straight to SQLite and read back through the pipeline
 # endpoint, so the running server is what is checked.
 set -euo pipefail
@@ -22,14 +24,18 @@ url=http://127.0.0.1:$port
 cleanup() {
   docker rm -f "$name" >/dev/null 2>&1 || true
   docker volume rm "$volume" >/dev/null 2>&1 || true
+  [ -z "${offhost:-}" ] || rm -rf "$offhost"
 }
 trap cleanup EXIT
 cleanup
+offhost=$(mktemp -d)
+# plato.env, as the README writes it.
+printf 'PLATO_PASSCODE=%s\nPLATO_COOKIE_SECRET=%s\nPLATO_TIME_ZONE=UTC\n' \
+  "$passcode" drill-cookie-secret >"$offhost/plato.env"
 
 start() {
-  docker run -d --name "$name" -p "$port:3000" -v "$volume:/data" \
-    -e PLATO_PASSCODE=$passcode -e PLATO_COOKIE_SECRET=drill-cookie-secret \
-    "$image" >/dev/null
+  docker run -d --name "$name" --restart unless-stopped -p "$port:3000" -v "$volume:/data" \
+    --env-file "$offhost/plato.env" "$image" >/dev/null
   wait_ready
 }
 
@@ -85,11 +91,19 @@ docker rm -f "$name" >/dev/null
 start
 expect_requests "a" "a new container on the same volume"
 
-docker exec "$name" node scripts/db-backup.ts /data/backups/drill.db
+# The cron line: the default path, /data/backups/plato-<timestamp>.db.
+docker exec "$name" npm run db:backup
+backup=$(docker exec "$name" sh -c 'ls /data/backups/plato-*.db' | head -n 1)
+backup=${backup##*/}
+[ -n "$backup" ] || { echo "db:backup wrote no file"; exit 1; }
+docker cp "$name:/data/backups/." "$offhost/"
 add_request b
 expect_requests "a b" "a write after the backup"
 
-docker exec "$name" node scripts/db-restore.ts /data/backups/drill.db
+# Restore from the off-host copy, as the README does. It goes into /data/,
+# which exists even on a fresh volume.
+docker cp "$offhost/$backup" "$name:/data/"
+docker exec "$name" npm run db:restore -- "/data/$backup"
 docker restart "$name" >/dev/null
 wait_ready
 docker logs "$name" 2>&1 | grep -q "Restored the database" ||

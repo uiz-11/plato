@@ -56,53 +56,39 @@ The build prints its stages and activity. Ctrl-C stops it; running it again resu
 
 ## Deployment
 
-The app runs as **one** container, always on, with the database on a persistent volume. SQLite has one writer, so never run two instances. The `Dockerfile` builds the image, and the server applies database migrations at start-up.
+Plato runs on a server the learner runs: **one** container from the `Dockerfile`, always on, with everything it keeps on a persistent volume at `/data`. SQLite has one writer, so never run two containers on the volume. The server applies database migrations at start-up.
 
-### Fly.io
+### First start
 
-`fly.toml` describes one machine that never auto-stops, with a volume `plato_data` mounted at `/data` and daily snapshots kept for 30 days.
-
-First deploy:
+On the server, from a checkout of `main`, write the secrets once into `~/plato.env`, outside the checkout (set your own time zone):
 
 ```bash
-fly launch --no-deploy --copy-config    # pick an app name and region; update fly.toml
+printf 'PLATO_PASSCODE=%s\nPLATO_COOKIE_SECRET=%s\nPLATO_TIME_ZONE=UTC\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 32)" > ~/plato.env && chmod 600 ~/plato.env
 ```
 
 ```bash
-fly volumes create plato_data --size 1 --region <region>
+docker build -t plato .
 ```
 
 ```bash
-fly secrets set PLATO_PASSCODE="$(openssl rand -base64 24)" PLATO_COOKIE_SECRET="$(openssl rand -base64 32)"
+docker run -d --name plato --restart unless-stopped -p 3000:3000 -v plato-data:/data --env-file ~/plato.env plato
+```
+
+Keep the passcode from `~/plato.env` in your password manager. You need it to unlock the app and, as `PLATO_PASSCODE`, for the operator commands.
+
+### Upgrades
+
+For new code or operator-built courses, which ship in the image: pull `main` when CI is green, rebuild, and replace the container. The volume keeps the data.
+
+```bash
+git pull && docker build -t plato .
 ```
 
 ```bash
-fly deploy
+docker rm -f plato
 ```
 
-Keep the passcode in your password manager. You need it to unlock the app and, as `PLATO_PASSCODE`, for `requests:export`. Set `PLATO_TIME_ZONE` in `fly.toml` under `[env]`.
-
-Later deploys, for new courses or code: merge to `main` when CI is green, then run `fly deploy`. Content ships in the image, and the database stays on the volume.
-
-Check that the app runs on one machine with the volume attached:
-
-```bash
-fly status
-```
-
-```bash
-fly volumes list
-```
-
-### Other hosts
-
-Run the image with a persistent volume at `/data`, the two secrets, and port 3000:
-
-```bash
-docker run -d --restart unless-stopped -p 3000:3000 -v plato-data:/data -e PLATO_PASSCODE=… -e PLATO_COOKIE_SECRET=… plato
-```
-
-Turn on the provider's daily snapshots for that volume. Run one instance only, and keep it running.
+Then run the same `docker run` command. It reads the same `~/plato.env`.
 
 ### Server size
 
@@ -120,38 +106,30 @@ For HTTPS in front of the app, the proxy must:
 
 ## Backups
 
-There are two kinds of backup:
+Use either or both:
 
-1. **Volume snapshots** are the primary backup. Fly snapshots volumes daily; `fly.toml` keeps them for 30 days. On other hosts, turn on the provider's snapshot feature.
-2. **Backup files**, from `npm run db:backup`, are for manual backups (before a risky change, or to keep a copy off the host) and for restore drills. It writes a consistent copy with `VACUUM INTO`, which is safe while the server runs, and checks the copy.
+1. **Host snapshots** of the disk or volume behind `plato-data`, if your host or file system takes them.
+2. **Backup files** from `npm run db:backup`. It writes a consistent copy with `VACUUM INTO`, which is safe while the server runs, and checks the copy. Schedule it on the host, for example daily with cron:
 
-Locally:
+   ```bash
+   0 3 * * * docker exec plato npm run db:backup
+   ```
 
-```bash
-npm run db:backup                     # backups/plato-<timestamp>.db beside the database
-```
+   Each run writes `/data/backups/plato-<timestamp>.db` on the volume. Delete old ones, for example after 30 days:
 
-```bash
-npm run db:backup -- ~/plato-before-upgrade.db
-```
+   ```bash
+   30 3 * * * docker exec plato find /data/backups -name 'plato-*.db' -mtime +30 -delete
+   ```
 
-On Fly, the image includes the backup and restore scripts, so run them in the container and download the file:
+   Copy backups off the server too:
 
-```bash
-fly ssh console -C "node scripts/db-backup.ts /data/backups/plato-manual.db"
-```
+   ```bash
+   docker cp plato:/data/backups/. ./plato-backups/
+   ```
 
-```bash
-fly sftp get /data/backups/plato-manual.db ./plato-manual.db
-```
+Never copy `plato.db` by itself: recent writes may still be in `plato.db-wal`, and a copy of the main file alone leaves them out.
 
-Backups written to `/data/backups/` stay on the volume, so its snapshots include them. Delete old ones from time to time with `fly ssh console`.
-
-To take an extra volume snapshot now:
-
-```bash
-fly volumes snapshots create <volume id>
-```
+Locally, `npm run db:backup` writes `backups/plato-<timestamp>.db` beside the database, or to the path you pass after `--`.
 
 ## Restore
 
@@ -161,60 +139,28 @@ fly volumes snapshots create <volume id>
 
 Restart within an hour of staging. An older staged file is not applied: the server renames it to `plato.db.restore-expired-<timestamp>` and logs a warning, so a forgotten restore can't roll the data back at some later restart. To cancel a staged restore, delete `plato.db.restore`. A restore also works over a corrupt database: if the current file cannot be checkpointed, it is moved aside as it is, with its `-wal` and `-shm` files. If the staged file turns out not to be a database this version can read, the server renames it to `plato.db.restore-rejected-<timestamp>`, logs why, and starts with the current database.
 
-Locally, with the server stopped or running:
+On the server, copy the file onto the volume, stage it, and restart:
 
 ```bash
-npm run db:restore -- backups/plato-2026-11-25T10-00-00-000Z.db
-```
-
-Then restart the server.
-
-On Fly, upload the file, stage it, and restart the machine:
-
-```bash
-fly ssh sftp shell                    # then: put ./plato-manual.db /data/backups/plato-manual.db
+docker cp ./plato-2026-11-25T10-00-00-000Z.db plato:/data/
 ```
 
 ```bash
-fly ssh console -C "node scripts/db-restore.ts /data/backups/plato-manual.db"
+docker exec plato npm run db:restore -- /data/plato-2026-11-25T10-00-00-000Z.db
 ```
 
 ```bash
-fly machine restart <machine id>
+docker restart plato
 ```
 
-`fly logs` shows `Restored the database from /data/plato.db.restore` at start-up. To undo, stage the `pre-restore` file the same way and restart again. When you are sure, delete the `pre-restore` files.
+`docker logs plato` shows `Restored the database from /data/plato.db.restore` at start-up. To undo, stage the `pre-restore` file the same way and restart again. When you are sure, delete the `pre-restore` files.
 
-### From a volume snapshot
+Locally, run `npm run db:restore -- <file>` with the server stopped or running, then restart it.
 
-A snapshot restores into a new volume. You then move the machine onto that volume:
+### From a host snapshot
 
-```bash
-fly volumes list                                  # the current volume's id
-```
-
-```bash
-fly volumes snapshots list <volume id>            # pick a snapshot
-```
-
-```bash
-fly volumes create plato_data --snapshot-id <snapshot id> --size 1 --region <region>
-```
-
-```bash
-fly machine list                                  # the current machine's id
-```
-
-```bash
-fly machine clone <machine id> --region <region> --attach-volume <new volume id>:/data
-```
-
-```bash
-fly machine destroy <old machine id> --force
-```
-
-Before you destroy the old machine, unlock the new one and check that the data is there. Keep the old volume until you are sure, then remove it with `fly volumes destroy <old volume id>`, which cannot be undone. To get a backup file from a snapshot instead, attach the restored volume to a machine and run `node scripts/db-backup.ts` there with `PLATO_DB_PATH` set to that volume's `plato.db`. Then download the backup with `fly sftp get`. Never copy `plato.db` by itself: recent writes may still be in `plato.db-wal`, and a copy of the main file alone leaves them out.
+Stop the container with `docker stop plato`, restore the snapshot with your host's tools, then `docker start plato`. Unlock the app and check that the data is there.
 
 ### Restore drill
 
-`scripts/docker-drill.sh` runs in CI against the image. It checks that data survives a restart and a new container on the same volume, and that a `db:backup` restores with `db:restore` and a restart. Run it locally after `docker build -t plato:ci .`. Do a real drill on the deployed app at least once, and again after any change to this procedure. Use a manual backup, `db:restore`, a restart, and a check in the app.
+`scripts/docker-drill.sh` runs the steps above in CI against the image: data survives a restart and a new container on the same volume, and a scheduled-style backup, copied off and back, restores with `db:restore` and a restart. Run it locally after `docker build -t plato:ci .`. Do a real drill on your server at least once, and again after any change to this procedure.
