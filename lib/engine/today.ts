@@ -126,7 +126,8 @@ export const readyMeta = (c: TodayCourse) =>
 function rowBuild(
   requestId: string,
   s: RequestStatusInfo,
-  builds: readonly RequestBuild[]
+  builds: readonly RequestBuild[],
+  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[]
 ): string | undefined {
   // An operator build has no build page to open.
   const own = builds.filter(
@@ -136,13 +137,21 @@ function rowBuild(
     return own.find((b) => isActiveBuildState(b.state))?.id
   if (s.status !== "not_built") return undefined
   // The latest build whose outcome is the reason shown.
-  return own
+  const latest = own
     .filter(
       (b) =>
         (b.state === "not_built" && b.notBuiltReason === s.reason) ||
         (b.state === "done" && s.reason === COURSE_MISSING)
     )
-    .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))[0]?.id
+    .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))[0]
+  if (!latest) return undefined
+  // A later `not-built.json` entry gave the reason, even with the same words
+  // (`requestStatus`: a build wins a tie).
+  const at = latest.finishedAt ?? 0
+  const later = notBuilt.some(
+    (n) => n.requestId === requestId && Date.parse(n.decidedAt) > at
+  )
+  return later ? undefined : latest.id
 }
 
 export function todayView(input: TodayInput): TodayView {
@@ -328,7 +337,12 @@ export function todayRows(
       const s = requestStatus(r, input.published, input.notBuilt, builds)
       if (s.status === "published") return []
       return [
-        { id: r.id, text: r.text, buildId: rowBuild(r.id, s, builds), ...s },
+        {
+          id: r.id,
+          text: r.text,
+          buildId: rowBuild(r.id, s, builds, input.notBuilt),
+          ...s,
+        },
       ]
     })
   // Active builds in queue order, the one running or paused first (FR-008).

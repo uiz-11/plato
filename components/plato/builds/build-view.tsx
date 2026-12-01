@@ -94,7 +94,9 @@ export function BuildView({ view }: { view: BuildPageView }) {
             {active && view.connection === "connected" && <PlanUsage />}
           </p>
         </div>
-        {active && <BuildMenu buildId={d.id} />}
+        {active && (
+          <BuildMenu buildId={d.id} startOver={view.startOverOf !== null} />
+        )}
       </header>
 
       <BuildAlert view={view} detail={d} />
@@ -434,6 +436,21 @@ function BuildAlert({
             Start over
           </Button>
         )
+      } else if (view.laterBuild) {
+        // Started over since, from another tab: follow that build.
+        title = "Not built"
+        text = (
+          <>
+            {d.notBuiltReason} This request was{" "}
+            <Link
+              href={`/builds/${view.laterBuild}`}
+              className="rounded-sm underline underline-offset-4 focus-ring"
+            >
+              built again
+            </Link>
+            .
+          </>
+        )
       } else {
         title = "Not built"
         text = (
@@ -541,7 +558,14 @@ function BuildAlert({
 }
 
 /** ⋯ with **Cancel build**, which confirms first (WF-D4). */
-function BuildMenu({ buildId }: { buildId: string }) {
+function BuildMenu({
+  buildId,
+  startOver,
+}: {
+  buildId: string
+  /** A start-over: cancelling restores the earlier *Not built* (FR-010). */
+  startOver: boolean
+}) {
   const [confirm, setConfirm] = useState(false)
   const { pending, run } = useAction()
 
@@ -588,8 +612,10 @@ function BuildMenu({ buildId }: { buildId: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Cancel this build?</AlertDialogTitle>
             <AlertDialogDescription>
-              Usage so far still counts toward your ChatGPT plan. Your request
-              stays saved to build later.
+              Usage so far still counts toward your ChatGPT plan.{" "}
+              {startOver
+                ? "Your request goes back to its earlier Not built result."
+                : "Your request stays saved to build later."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

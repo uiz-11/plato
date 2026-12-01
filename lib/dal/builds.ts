@@ -1,6 +1,6 @@
 import "server-only"
 
-import { eq } from "drizzle-orm"
+import { and, desc, eq, gt, ne } from "drizzle-orm"
 
 import { requireLearner } from "@/lib/auth/learner"
 import { getChatGPT } from "@/lib/chatgpt/app"
@@ -33,6 +33,11 @@ export interface BuildPageView {
   accounts: { startedOn: string | null; activeOn: string | null } | null
   /** The failed build this one starts over, if it does (FR-010). */
   startOverOf: string | null
+  /**
+   * For a *Not built* build: the request's later in-app build (a start-over
+   * from another tab, say), which the page points to instead. Null otherwise.
+   */
+  laterBuild: string | null
   /** The published course, once *Done* (WF-D4). */
   course: { id: string; title: string; meta: string } | null
 }
@@ -52,6 +57,7 @@ export async function getBuildPage(
       r: build.registrationId,
       requestId: build.requestId,
       startOverOf: build.startOverOf,
+      seq: build.seq,
     })
     .from(build)
     .where(eq(build.id, buildId))
@@ -85,9 +91,27 @@ export async function getBuildPage(
     canStartOver(db, buildId) &&
     !catalogPublished().some((p) => p.requestId === row?.requestId)
 
+  const laterBuild =
+    detail.state === "not_built" && row
+      ? (db
+          .select({ id: build.id })
+          .from(build)
+          .where(
+            and(
+              eq(build.requestId, row.requestId),
+              eq(build.origin, "app"),
+              ne(build.state, "cancelled"),
+              gt(build.seq, row.seq)
+            )
+          )
+          .orderBy(desc(build.seq))
+          .get()?.id ?? null)
+      : null
+
   return {
     detail,
     canStartOver: offerStartOver,
+    laterBuild,
     connection: status.state,
     accounts,
     startOverOf: row?.startOverOf ?? null,

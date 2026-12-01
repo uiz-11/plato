@@ -150,18 +150,15 @@ export function submitRequest(deps: ActionDeps, text: string): SubmitResult {
     .insert(courseRequest)
     .values({ id: requestId, text, createdAt: deps.now() })
     .run()
-  const reg = usable(deps)
-  if (!reg.ok)
-    return {
-      requestId,
-      build: { ok: false, reason: "connection", state: reg.state },
-    }
-  // The request is saved: an unexpected failure to queue must not read as a
-  // failed submission, or a retry would save the learner's words twice. It
-  // stays *Not started*, with Build course on Today.
+  // The request is saved: an unexpected failure to read the connection or to
+  // queue must not read as a failed submission, or a retry would save the
+  // learner's words twice. It stays *Not started*, with Build course on Today.
   let started: StartResult
   try {
-    started = enqueue(deps, requestId, reg)
+    const reg = usable(deps)
+    started = reg.ok
+      ? enqueue(deps, requestId, reg)
+      : { ok: false, reason: "connection", state: reg.state }
   } catch (error) {
     console.error("Couldn't queue the build of a saved request", error)
     started = { ok: false, reason: "unavailable" }
