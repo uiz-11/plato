@@ -175,3 +175,20 @@ export function announcement(d: BuildDetail): string {
       return "Build cancelled"
   }
 }
+
+/**
+ * Lines and characters the build page shows of a request before *Show full
+ * request* (#61). `lines` is the `line-clamp-6` in build-view.tsx.
+ */
+export const REQUEST_PREVIEW = { lines: 6, chars: 480 } as const
+
+/**
+ * Whether the build page previews a request instead of showing it all
+ * (#61). Display only: the saved request is never trimmed.
+ */
+export function isLongRequest(text: string): boolean {
+  return (
+    text.length > REQUEST_PREVIEW.chars ||
+    text.split("\n").length > REQUEST_PREVIEW.lines
+  )
+}

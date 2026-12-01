@@ -191,6 +191,54 @@ test("ended builds: Ready opens the course; a failed gate offers start-over", as
   await expect(alert.getByRole("button", { name: "Start over" })).toHaveCount(0)
 })
 
+test("the build page previews a long request and shows a short one in full (#61) @phone", async ({
+  page,
+}) => {
+  const url = `https://example.com/${"a".repeat(300)}`
+  const long = [
+    "How the Roman Republic became an empire.",
+    `I read ${url} and got lost.`,
+    ...Array.from({ length: 10 }, (_, i) => `- Point ${i + 1}`),
+  ].join("\n")
+  seed
+    .request("r-long", long, 30)
+    .request("r-short", "History of Rome in an afternoon", 20)
+    .build("b-long", "r-long", {
+      state: "not_built",
+      stage: "check",
+      stageStatus: "failed",
+      notBuiltReason: "Some claims still didn't match their sources",
+    })
+    .build("b-short", "r-short", {
+      state: "not_built",
+      stage: "check",
+      stageStatus: "failed",
+      notBuiltReason: "Some claims still didn't match their sources",
+    })
+    .noticesShown()
+
+  await page.goto("/builds/b-long")
+  await page.getByText("Your request", { exact: true }).click()
+  const more = page.getByRole("button", { name: "Show full request" })
+  await expect(more).toHaveAttribute("aria-expanded", "false")
+  // A long unbroken string wraps instead of widening the page.
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true)
+  await more.click()
+  await expect(page.getByText("- Point 10")).toBeVisible()
+  await page.getByRole("button", { name: "Show less" }).click()
+
+  await page.goto("/builds/b-short")
+  await page.getByText("Your request", { exact: true }).click()
+  await expect(
+    page.getByText("History of Rome in an afternoon").last()
+  ).toBeVisible()
+  await expect(more).toHaveCount(0)
+})
+
 test("notices show once on the next shell visit, across tabs (FR-014, SC-004)", async ({
   page,
   context,

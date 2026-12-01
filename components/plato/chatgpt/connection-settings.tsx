@@ -83,6 +83,12 @@ const EXPLAIN: Record<Exclude<ConnectionState, "connected">, string> = {
     "ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.",
 }
 
+/**
+ * A message under the row. A `quiet` one only restates the header's status,
+ * so it is read out but not shown (#60).
+ */
+type Message = { text: ReactNode; quiet?: boolean }
+
 /** The message after returning from ChatGPT (`/auth/callback`). */
 const RETURNED: Record<CallbackResult, string> = {
   connected: "Connected to ChatGPT.",
@@ -142,8 +148,10 @@ export function ConnectionSettings({
   const { state, active, registrations, local, hostname } = connection
   const router = useRouter()
   const heading = useRef<HTMLHeadingElement>(null)
-  const [message, setMessage] = useState<ReactNode>(
-    returned ? RETURNED[returned] : null
+  const [message, setMessage] = useState<Message | null>(
+    returned
+      ? { text: RETURNED[returned], quiet: returned === "connected" }
+      : null
   )
   const [picker, setPicker] = useState(false)
   const [confirm, setConfirm] = useState(false)
@@ -155,7 +163,7 @@ export function ConnectionSettings({
     setServerOpen,
   } = useConnect(() => {
     setPicker(false)
-    setMessage("Switched accounts.")
+    setMessage({ text: "Switched accounts." })
   })
   const busy = pending || connecting
 
@@ -191,10 +199,10 @@ export function ConnectionSettings({
   function check() {
     startTransition(async () => {
       try {
-        setMessage(ELIGIBILITY[await checkEligibility()])
+        setMessage({ text: ELIGIBILITY[await checkEligibility()] })
       } catch (err) {
         unstable_rethrow(err)
-        setMessage(ELIGIBILITY.unavailable)
+        setMessage({ text: ELIGIBILITY.unavailable })
       }
     })
   }
@@ -204,15 +212,18 @@ export function ConnectionSettings({
     startTransition(async () => {
       try {
         const { revoked } = await disconnectChatGPT()
+        const done = "Disconnected. Your courses stay available."
         setMessage(
-          revoked && local ? (
-            "Disconnected. Your courses stay available."
-          ) : (
-            <>
-              Disconnected. Your courses stay available. To fully revoke access,
-              remove Plato in <SettingsLink />.
-            </>
-          )
+          revoked && local
+            ? { text: done, quiet: true }
+            : {
+                text: (
+                  <>
+                    <span className="sr-only">{done} </span>
+                    To fully revoke access, remove Plato in <SettingsLink />.
+                  </>
+                ),
+              }
         )
       } catch (err) {
         unstable_rethrow(err)
@@ -374,9 +385,13 @@ export function ConnectionSettings({
           <ServerConnect hostname={hostname} />
         )}
         {remedy && <div>{remedy}</div>}
-        {/* Always rendered, so a new message is announced. */}
-        <div role="status" className="text-sm">
-          {message && <p>{message}</p>}
+        {/* Always rendered, so a new message is announced; out of the
+            layout while it has nothing to show (#60). */}
+        <div
+          role="status"
+          className={cn("text-sm", (!message || message.quiet) && "sr-only")}
+        >
+          {message && <p>{message.text}</p>}
         </div>
       </div>
 

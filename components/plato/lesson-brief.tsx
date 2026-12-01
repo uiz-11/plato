@@ -53,7 +53,10 @@ function GoDeeper({ links }: { links: Link[] }) {
   return (
     <ul className="mt-1.5 flex flex-col gap-1 pl-5 text-xs text-muted-foreground">
       {links.map((l) => (
-        <li key={l.url} className="flex flex-wrap items-center gap-x-1.5">
+        <li
+          key={l.url}
+          className="flex flex-wrap items-center gap-x-1.5 gap-y-1"
+        >
           <a
             href={l.url}
             target="_blank"
