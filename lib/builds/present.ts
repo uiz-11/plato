@@ -170,7 +170,7 @@ export function announcement(d: BuildDetail): string {
     case "done":
       return "Build done. The course is ready"
     case "not_built":
-      return `Not built: ${d.notBuiltReason ?? ""}`.trim()
+      return d.notBuiltReason ? `Not built: ${d.notBuiltReason}` : "Not built"
     case "cancelled":
       return "Build cancelled"
   }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { createContext, useContext, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -57,7 +57,42 @@ type Dialog = null | { kind: "connection" } | { kind: "usage"; buildId: string }
 
 /** Where the connection dialog says the request builds from later. */
 const BUILD_LATER_FROM_TODAY =
-  "Build it from Today once the connection is fixed."
+  "Build it from Today or the Library once the connection is fixed."
+
+interface Hosted {
+  dialog: Dialog
+  buildLater: string
+  onDone?: () => void
+}
+
+/** Opens a dialog in the shell's host, which outlives the caller. */
+const HostCtx = createContext<((h: Hosted) => void) | null>(null)
+
+/**
+ * Keeps start-build dialogs open while the caller unmounts: a request tile
+ * moves from Requests to Builds when the action's refresh lands, which
+ * would otherwise take its usage-limit dialog with it (FR-012).
+ */
+export function StartBuildHost({ children }: { children: React.ReactNode }) {
+  const [hosted, setHosted] = useState<Hosted>({
+    dialog: null,
+    buildLater: BUILD_LATER_FROM_TODAY,
+  })
+  return (
+    <HostCtx.Provider value={setHosted}>
+      {children}
+      <StartBuildDialogs
+        dialog={hosted.dialog}
+        buildLater={hosted.buildLater}
+        dismiss={() => setHosted((h) => ({ ...h, dialog: null }))}
+        close={() => {
+          setHosted((h) => ({ ...h, dialog: null }))
+          hosted.onDone?.()
+        }}
+      />
+    </HostCtx.Provider>
+  )
+}
 
 /**
  * Handles a `StartResult`. `onDone` runs once the learner is finished here:
@@ -69,23 +104,24 @@ export function useStartBuild(
   buildLater: string = BUILD_LATER_FROM_TODAY
 ) {
   const router = useRouter()
-  const [dialog, setDialog] = useState<Dialog>(null)
+  const host = useContext(HostCtx)
+  const [local, setLocal] = useState<Dialog>(null)
 
-  function close() {
-    setDialog(null)
-    onDone?.()
+  function open(dialog: Dialog) {
+    if (host) host({ dialog, buildLater, onDone })
+    else setLocal(dialog)
   }
 
   function handle(result: StartResult) {
     if (result.ok) {
       if (result.usageLimited)
-        return setDialog({ kind: "usage", buildId: result.buildId })
+        return open({ kind: "usage", buildId: result.buildId })
       toast.success(BUILD_QUEUED)
       return onDone?.()
     }
     switch (result.reason) {
       case "connection":
-        return setDialog({ kind: "connection" })
+        return open({ kind: "connection" })
       case "reserved":
         toast.error("The operator is building this request.")
         break
@@ -108,7 +144,35 @@ export function useStartBuild(
     onDone?.()
   }
 
-  const dialogs = (
+  const dialogs = host ? null : (
+    <StartBuildDialogs
+      dialog={local}
+      buildLater={buildLater}
+      dismiss={() => setLocal(null)}
+      close={() => {
+        setLocal(null)
+        onDone?.()
+      }}
+    />
+  )
+
+  return { handle, dialogs }
+}
+
+function StartBuildDialogs({
+  dialog,
+  buildLater,
+  dismiss,
+  close,
+}: {
+  dialog: Dialog
+  buildLater: string
+  /** Closes without running `onDone`: the learner navigates away. */
+  dismiss: () => void
+  /** Closes and runs `onDone`. */
+  close: () => void
+}) {
+  return (
     <>
       <AlertDialog
         open={dialog?.kind === "connection"}
@@ -130,7 +194,7 @@ export function useStartBuild(
             <Link
               href="/settings"
               className={buttonVariants()}
-              onClick={() => setDialog(null)}
+              onClick={dismiss}
             >
               Go to Settings
             </Link>
@@ -154,7 +218,7 @@ export function useStartBuild(
               <Link
                 href={`/builds/${dialog.buildId}`}
                 className={buttonVariants({ variant: "outline" })}
-                onClick={() => setDialog(null)}
+                onClick={dismiss}
               >
                 View build
               </Link>
@@ -165,6 +229,4 @@ export function useStartBuild(
       </AlertDialog>
     </>
   )
-
-  return { handle, dialogs }
 }

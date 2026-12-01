@@ -100,6 +100,13 @@ export function BuildEventsProvider({
   const pathname = usePathname()
   const buildId = buildIdOf(pathname)
   const [builds, setBuilds] = useState(initial)
+  // A server render after an action (refresh) brings newer builds than the
+  // stream may have sent yet, and is all there is without EventSource.
+  const [prevInitial, setPrevInitial] = useState(initial)
+  if (initial !== prevInitial) {
+    setPrevInitial(initial)
+    setBuilds(initial)
+  }
   const [detail, setDetail] = useState<BuildDetail | null>(null)
   const seen = useRef(shape(initial))
   const routerRef = useRef(router)
