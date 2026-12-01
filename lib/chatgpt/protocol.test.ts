@@ -297,6 +297,64 @@ describe("stream lifetime", () => {
     ).rejects.toMatchObject({ kind: "failed" })
   })
 
+  // Issue #62: with hosted search, the plan's completion has no output.
+  it("takes the output from finished items when the completion has none", async () => {
+    const msg = (text: string) => ({
+      type: "message",
+      content: [{ type: "output_text", text }],
+    })
+    const { body } = openBody([
+      {
+        type: "response.output_item.done",
+        output_index: 1,
+        item: msg('{"a":1}'),
+      },
+      {
+        type: "response.output_item.done",
+        output_index: 0,
+        item: { type: "web_search_call", status: "completed" },
+      },
+      { type: "response.completed", response: { id: "r", output: [] } },
+    ])
+    const done = await createResponse(
+      async () => new Response(body),
+      "https://api.test",
+      "t",
+      { model: "m", input: [] }
+    )
+    expect(done.output.map((o) => o.type)).toEqual([
+      "web_search_call",
+      "message",
+    ])
+    expect(done.outputText).toBe('{"a":1}')
+  })
+
+  it("prefers the completion's own output when it has one", async () => {
+    const { body } = openBody([
+      {
+        type: "response.output_item.done",
+        output_index: 0,
+        item: { type: "message", content: [] },
+      },
+      {
+        type: "response.completed",
+        response: {
+          id: "r",
+          output: [
+            { type: "message", content: [{ type: "output_text", text: "x" }] },
+          ],
+        },
+      },
+    ])
+    const done = await createResponse(
+      async () => new Response(body),
+      "https://api.test",
+      "t",
+      { model: "m", input: [] }
+    )
+    expect(done.outputText).toBe("x")
+  })
+
   it("closes the connection after the terminal event", async () => {
     for (const end of [
       { type: "response.completed", response: { id: "r", output: [] } },
