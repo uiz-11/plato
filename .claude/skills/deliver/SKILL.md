@@ -1,0 +1,84 @@
+---
+name: deliver
+description: Take a Plato task from its ID to a merged PR. Use in the plato repo when the user asks to work on a task, such as "work on v1.1 T009" or "do T010". Covers finding the task, settling the design, implementing, verifying, code-review-and-fix rounds, opening the PR, watching CI until green, merging, and notifying the user.
+---
+
+# Plato task: ID to merged PR
+
+The user's request to use this skill is their standing approval to commit, push, open the PR, turn on Auto-fix, and merge once CI is green. Anything else outward-facing still needs asking.
+
+Keep a task list (`update_plan`) through every step below.
+
+## 1. Sync
+
+- `git fetch origin main` then `git merge --ff-only origin/main` on the session's branch. Never work on `main`.
+- If `node_modules` is older than `package-lock.json` or misses packages, run `npm ci`.
+
+## 2. Find the task
+
+- Tasks live in `docs/<version>/tasks.md` (`v1`, `v1.1`, …). The user names the version; if not, use the newest folder with the ID unchecked.
+- Read the task line in full. Its **Verify/Check** sentences are the acceptance criteria.
+- In the same file, read the **Dependencies** table. Every prerequisite must be `[x]`; if not, stop and ask.
+- Read what it cites: FR numbers in `spec.md`, the matching sections of `plan.md`, `research.md`, and `wireframes/` for UI.
+- Grep the repo for the task ID (`grep -rn "T009"`): earlier tasks leave hooks such as "T009 binds the browser".
+- Before writing any Next.js code, read the relevant guide in `node_modules/next/dist/docs/` (AGENTS.md).
+
+## 3. Settle the design
+
+- Read the code the task names and its neighbours, plus how earlier tasks solved similar things (`git log --oneline`, their tests).
+- Decide in line with `plan.md`. Reuse existing modules; put framework-free logic in `lib/`, operator commands in `scripts/`.
+- Ask the user (`AskUserQuestion`) only for product or plan decisions the docs leave open. Decide everything else and state it briefly.
+
+## 4. Implement
+
+- Match the house style: short comments that cite the spec, plan or task ID; tests beside the code (`*.test.ts`); browser checks in `e2e/`.
+- Test-only behaviour sits behind `PLATO_TEST_HOOKS=1`. A new env var gets a `lib/env.ts` start-up check, a test in `lib/env.test.ts`, and a row in README's Environment table.
+- Run `npx prettier --write` on changed files.
+
+## 5. Verify every acceptance criterion
+
+Each Verify/Check sentence needs evidence: a test, or a measured run you report.
+
+| What changed | Run |
+|---|---|
+| Always | `npm run typecheck`, `npm run lint`, `npm test` |
+| UI, routes, server | `npm run build`, then `npm run e2e` (or the affected specs first) |
+| `lib/builder/` | `npm run builder:eval` |
+| Content or its tooling | `npm run content:check` |
+| `Dockerfile`, deployment | `docker build -t plato:ci .` and `scripts/docker-drill.sh plato:ci` |
+
+On macOS, two `lib/env.test.ts` `/dev/shm` tests always fail; CI runs on Linux. Clean up any containers, networks and volumes you create.
+
+Then mark the task `[x]` in `tasks.md` and update README only where operators need it. Keep docs terse.
+
+## 6. Review-and-fix rounds
+
+- Invoke the `code-review` skill with `--fix`.
+- After the fixes, rerun the checks from step 5 that the fixes touch.
+- Repeat until a round reports no `important` findings. Note skipped findings and why.
+
+## 7. Commit and open the PR
+
+- Commit message: one imperative sentence ending in the task ID, as in `Check in-app builds' display in headless Chromium (T009)`, then a short body and the attribution lines.
+- `git push -u origin <branch>`, then `gh pr create --base main` with a body that has **Changes**, **Verification** (with measured numbers) and any known gaps.
+- Call `mcp__ccd_pr__get_status`; if it doesn't show the PR, call `mcp__ccd_pr__bind_pr`.
+- Turn on Auto-fix: `mcp__ccd_pr__set_monitor` with `auto_fix: true`, `address_comments: true` and the PR URL.
+
+## 8. Watch CI until green
+
+The repo has GitHub auto-merge turned off, so merge yourself. Wait on events, never on a polling loop:
+
+1. Run in the background: `gh event listen --resource <PR URL> --event com.github.pull_request.check_suite.status.changed.v1,com.github.pull_request.state.changed.v1 --timeout 60m`.
+2. Once it reports attaching, and again each time it exits, run `gh pr checks <number>` once.
+   - All checks pass and the PR is mergeable: go to step 9.
+   - A check failed (or a `<ci-monitor-event>` arrives): read the failing logs (`gh run view --log-failed`), fix, run the matching local check, commit, push, then return to 1.
+   - Still pending: return to 1.
+3. If `gh event listen` is unavailable, rely on the Auto-fix `<ci-monitor-event>` messages for failures, and tell the user CI is running and you'll merge on their next message.
+
+Review comments that arrive go through the same fix-commit-push path. Ask the user before acting on a comment that changes scope.
+
+## 9. Merge and notify
+
+- `gh pr merge <number> --merge` (the repo uses merge commits), then `git fetch origin main`.
+- `PushNotification`: one line, such as `T009 merged: PR #51, CI green`.
+- Close with `wrap_up`: what merged, and anything left open, such as skipped review findings or follow-ups.
