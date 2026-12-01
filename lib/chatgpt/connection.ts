@@ -476,29 +476,66 @@ export class ChatGPTConnection {
         ...tokens,
         scopes: (q.get("scope") ?? "").split(/\s+/).filter(Boolean),
       }
-    const planUsage = grantsPlanUsage(tokens.scopes)
+    const record = recordFrom(tokens, {
+      issuer: this.endpoints.issuer,
+      subject: identity.sub,
+      email: identity.email,
+      clientId,
+      hostId: this.hostId(),
+    })
+    return this.save(existing, record, identity.name ?? null)
+  }
+
+  /**
+   * Imports a session authorized on the learner's computer for this server
+   * (plan: ChatGPT connection; research: Server transfer). The computer
+   * authorized with this host's ID and validated the ID token, so the record
+   * is saved as a callback's would be. From now on only this host refreshes
+   * it. Run by `chatgpt:connect` in its own process: the server's runner sees
+   * a switch before its next model step (plan: Queue).
+   */
+  async importSession(
+    record: CredentialRecord,
+    name: string | null
+  ): Promise<AuthorizationResult> {
+    if (record.ext_agent_host_id !== this.hostId())
+      throw new Error("The session was authorized for another host")
+    if (record.issuer !== this.endpoints.issuer)
+      throw new Error("The session is from another issuer")
+    const existing = this.db
+      .select()
+      .from(chatgptRegistration)
+      .where(eq(chatgptRegistration.clientId, record.client_id))
+      .get()
+    if (existing && existing.subject !== record.subject)
+      return { outcome: "failed", reason: "different_account" }
+    return this.save(existing, record, name)
+  }
+
+  /**
+   * Saves a validated sign-in's credentials and registration. A new or
+   * switched account only becomes active when it grants plan usage, unless
+   * nothing was active (FR-004; US1 scenario 2).
+   */
+  private async save(
+    existing: Registration | undefined,
+    record: CredentialRecord,
+    name: string | null
+  ): Promise<AuthorizationResult> {
+    const planUsage = grantsPlanUsage(record.scopes)
     const id = existing?.id ?? randomUUID()
     const now = this.now()
 
     const result = await this.withLock(id, async () => {
       const before = existing ? this.store.read(id) : null
-      this.store.write(
-        id,
-        recordFrom(tokens, {
-          issuer: this.endpoints.issuer,
-          subject: identity.sub,
-          email: identity.email,
-          clientId,
-          hostId: this.hostId(),
-        })
-      )
+      this.store.write(id, record)
       try {
         return this.db.transaction((tx) => {
           if (existing)
             tx.update(chatgptRegistration)
               .set({
-                email: identity.email ?? existing.email,
-                name: identity.name ?? existing.name,
+                email: record.email ?? existing.email,
+                name: name ?? existing.name,
                 // A fresh, validated sign-in: ChatGPT accepts the session again.
                 // An observed usage limit stays until Continue (FR-011).
                 state:
@@ -512,16 +549,15 @@ export class ChatGPTConnection {
             tx.insert(chatgptRegistration)
               .values({
                 id,
-                clientId,
-                subject: identity.sub,
-                email: identity.email,
-                name: identity.name,
+                clientId: record.client_id,
+                subject: record.subject,
+                email: record.email,
+                name,
                 planUsage,
                 createdAt: now,
                 updatedAt: now,
               })
               .run()
-
           const conn = tx
             .select()
             .from(chatgptConnection)
@@ -719,6 +755,8 @@ export class ChatGPTConnection {
       )
     } catch (e) {
       if (!(e instanceof OAuthError)) throw e
+      const transferred = this.replacedDuring(registrationId, record)
+      if (transferred) return transferred
       if (e.failure === "unusable") {
         this.markNeedsReconnecting(registrationId)
         throw new ProviderError("needs_reconnecting", e.diagnostics)
@@ -740,9 +778,24 @@ export class ChatGPTConnection {
       },
       record
     )
+    const transferred = this.replacedDuring(registrationId, record)
+    if (transferred) return transferred
     this.store.write(registrationId, next)
     if (!grantsPlanUsage(next.scopes)) this.setPlanUsage(registrationId, false)
     return next
+  }
+
+  /**
+   * The record `chatgpt:connect` saved from its own process while this one
+   * refreshed `record`, outside this process's lock (T013). It is newer than
+   * anything the refresh could save, so it is kept as it is.
+   */
+  private replacedDuring(
+    registrationId: string,
+    record: CredentialRecord
+  ): CredentialRecord | null {
+    const now = this.store.read(registrationId)
+    return now && now.refresh_token !== record.refresh_token ? now : null
   }
 
   /** ChatGPT stopped accepting the session: clear its tokens (FR-003). */

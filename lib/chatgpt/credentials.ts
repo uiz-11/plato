@@ -115,6 +115,19 @@ function isRecord(v: unknown): v is CredentialRecord {
   )
 }
 
+/** A credential record from JSON, such as a transferred one; null if malformed. */
+export function parseRecord(value: unknown): CredentialRecord | null {
+  if (!isRecord(value)) return null
+  // A transferred file in OpenAI's guide shape may omit optional fields.
+  return {
+    ...value,
+    email: value.email ?? null,
+    id_token: value.id_token ?? null,
+    earliest_refresh_at: value.earliest_refresh_at ?? null,
+    token_type: value.token_type ?? "Bearer",
+  }
+}
+
 export class CredentialStore {
   constructor(readonly dir: string) {}
 
@@ -144,16 +157,7 @@ export class CredentialStore {
       return null
     }
     try {
-      const value: unknown = JSON.parse(text)
-      if (!isRecord(value)) return null
-      // A transferred file in OpenAI's guide shape may omit optional fields.
-      return {
-        ...value,
-        email: value.email ?? null,
-        id_token: value.id_token ?? null,
-        earliest_refresh_at: value.earliest_refresh_at ?? null,
-        token_type: value.token_type ?? "Bearer",
-      }
+      return parseRecord(JSON.parse(text))
     } catch {
       return null
     }

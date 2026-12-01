@@ -1,4 +1,5 @@
-// Backup and restore of the SQLite file (§12.2).
+// Backup and restore of the SQLite file and the built catalog (§12.2; v1.1
+// plan: Deployment and restore).
 //
 // Used by the server at start-up (a staged restore) and by `db:backup` and
 // `db:restore`, which also run inside the image with plain `node` (type
@@ -6,6 +7,7 @@
 // and uses no TypeScript-only runtime syntax.
 
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -147,9 +149,155 @@ export function backupDb(src: string, dest: string): DbFileInfo {
   }
 }
 
+/**
+ * `PLATO_BUILT_DIR`, or `built/` beside the database: `builtContentRoot` in
+ * `lib/content/load.ts`, repeated here for the plain-`node` scripts.
+ */
+export function builtDirOf(
+  env: Record<string, string | undefined> = process.env
+): string {
+  if (env.PLATO_BUILT_DIR) return resolve(env.PLATO_BUILT_DIR)
+  return join(dirname(resolve(env.PLATO_DB_PATH || "plato.db")), "built")
+}
+
+/** Builds that are still unfinished work (`ACTIVE_BUILD_STATES`). */
+const ACTIVE_BUILDS = "('queued', 'building', 'paused')"
+
+/** Where a backup folder keeps the database and the built catalog. */
+export const BACKUP_DB = "plato.db"
+export const BACKUP_BUILT = "built"
+
+export interface BackupInfo extends DbFileInfo {
+  /** Published built courses in the backup. */
+  courses: number
+}
+
+/**
+ * Writes a backup folder (plan: Deployment and restore): a consistent copy
+ * of the database without unfinished builds, and the built catalog
+ * (`PLATO_BUILT_DIR`) limited to the courses of its *Done* builds, which
+ * learner progress refers to. Credentials live outside both, so none are
+ * copied. Safe while the server runs: the database is copied first, and a
+ * course is in the manifest before its build is *Done*, so every *Done*
+ * build's course is there when the manifest is read. Refuses to overwrite
+ * `dest`, and removes it if anything fails.
+ */
+export function backup(
+  src: string,
+  builtDir: string,
+  dest: string
+): BackupInfo {
+  if (existsSync(dest)) throw new Error(`${dest} already exists`)
+  mkdirSync(dest, { recursive: true })
+  try {
+    const db = join(dest, BACKUP_DB)
+    backupDb(src, db)
+    const done = withoutUnfinishedWork(db)
+    const courses = copyBuilt(builtDir, join(dest, BACKUP_BUILT), done)
+    return { ...checkDbFile(db), courses }
+  } catch (error) {
+    rmSync(dest, { recursive: true, force: true })
+    throw error
+  }
+}
+
+/**
+ * Deletes unfinished builds from a copy, with their steps, activity and
+ * notices, then vacuums so no deleted page keeps them. Returns the course
+ * ids of *Done* builds. A database from before v1.1 has no builds.
+ */
+function withoutUnfinishedWork(path: string): Set<string> {
+  const db = new Database(path, { fileMustExist: true })
+  try {
+    db.pragma("foreign_keys = ON")
+    const hasBuilds = db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'build'"
+      )
+      .get()
+    if (!hasBuilds) return new Set()
+    db.prepare(`DELETE FROM build WHERE state IN ${ACTIVE_BUILDS}`).run()
+    db.exec("VACUUM")
+    return new Set(
+      db
+        .prepare("SELECT course_id FROM build WHERE state = 'done'")
+        .pluck()
+        .all() as string[]
+    )
+  } finally {
+    db.close()
+  }
+}
+
+interface ManifestEntry {
+  id: string
+}
+
+/** The entries of `<root>/published.json`; none when it is missing. */
+function readManifest(root: string): ManifestEntry[] {
+  const file = join(root, "published.json")
+  if (!existsSync(file)) return []
+  let value: unknown
+  try {
+    value = JSON.parse(readFileSync(file, "utf8"))
+  } catch (error) {
+    throw new Error(`${file} is not valid JSON: ${message(error)}`)
+  }
+  const courses = (value as { courses?: unknown } | null)?.courses
+  if (
+    !Array.isArray(courses) ||
+    !courses.every(
+      (c) =>
+        typeof c === "object" &&
+        c !== null &&
+        typeof (c as ManifestEntry).id === "string" &&
+        /^[a-z0-9][a-z0-9-]*$/.test((c as ManifestEntry).id)
+    )
+  )
+    throw new Error(`${file} is not a course manifest`)
+  return courses as ManifestEntry[]
+}
+
+function writeManifest(root: string, entries: ManifestEntry[]): void {
+  mkdirSync(root, { recursive: true })
+  writeFileSync(
+    join(root, "published.json"),
+    JSON.stringify({ courses: entries }, null, 2) + "\n"
+  )
+}
+
+/** Copies the manifest's courses in `keep` and their folders; returns how many. */
+function copyBuilt(from: string, to: string, keep: Set<string>): number {
+  const entries = readManifest(from).filter(
+    (e) => keep.has(e.id) && existsSync(join(from, "courses", e.id))
+  )
+  for (const e of entries)
+    cpSync(join(from, "courses", e.id), join(to, "courses", e.id), {
+      recursive: true,
+    })
+  writeManifest(to, entries)
+  return entries.length
+}
+
+/** Throws unless `root` holds a manifest whose every course folder is there. */
+function checkBuilt(root: string): number {
+  if (!existsSync(join(root, "published.json")))
+    throw new Error(`${root} has no published.json`)
+  const entries = readManifest(root)
+  for (const e of entries)
+    if (!existsSync(join(root, "courses", e.id)))
+      throw new Error(`${root} is missing the course folder of ${e.id}`)
+  return entries.length
+}
+
 /** Where a restore waits for the next start (`<db>.restore`). */
 export function pendingRestorePath(dbPath: string): string {
   return `${dbPath}.restore`
+}
+
+/** Where a restore's built catalog waits beside the live one. */
+export function pendingBuiltPath(builtDir: string): string {
+  return `${resolve(builtDir)}.restore`
 }
 
 /**
@@ -159,28 +307,50 @@ export function pendingRestorePath(dbPath: string): string {
  * with its WAL folded in. The server swaps it in at its next start, if that is within
  * `RESTORE_MAX_AGE_MS` (`applyPendingRestore`), so the live file is never
  * replaced under a running connection.
+ *
+ * A backup folder (`backup`) also stages its built catalog as
+ * `<builtDir>.restore`, swapped in with the database. A lone database file,
+ * as v1 wrote, leaves the built catalog as it is.
  */
 export function stageRestore(
   backup: string,
   dbPath: string,
   migrationsFolder?: string,
-  now: Date = new Date()
-): { staged: string; info: DbFileInfo } {
-  if (resolve(backup) === resolve(dbPath))
+  now: Date = new Date(),
+  builtDir?: string
+): { staged: string; info: DbFileInfo; courses: number | null } {
+  const folder = existsSync(backup) && statSync(backup).isDirectory()
+  const dbFile = folder ? join(backup, BACKUP_DB) : backup
+  if (resolve(dbFile) === resolve(dbPath))
     throw new Error("The backup is the live database itself")
   const staged = pendingRestorePath(dbPath)
-  if (resolve(backup) === resolve(staged))
+  if (resolve(dbFile) === resolve(staged))
     throw new Error(
       `The backup is the staged file itself; it is already staged, so restart within the hour, or copy it elsewhere and stage that`
     )
-  checkDbFile(backup, migrationsFolder)
-  // Replace an earlier staged file, and any side files it left.
+  if (folder && !builtDir)
+    throw new Error("Restoring a backup folder needs the built catalog's path")
+  checkDbFile(dbFile, migrationsFolder)
+  const builtFrom = join(backup, BACKUP_BUILT)
+  const courses = folder ? checkBuilt(builtFrom) : null
+  // Replace an earlier staged restore, and any side files it left.
   for (const suffix of ["", "-wal", "-shm"])
     rmSync(staged + suffix, { force: true })
-  const info = backupDb(backup, staged)
+  if (builtDir)
+    rmSync(pendingBuiltPath(builtDir), { recursive: true, force: true })
+  if (folder)
+    cpSync(builtFrom, pendingBuiltPath(builtDir!), { recursive: true })
+  let info: DbFileInfo
+  try {
+    info = backupDb(dbFile, staged)
+  } catch (error) {
+    if (folder)
+      rmSync(pendingBuiltPath(builtDir!), { recursive: true, force: true })
+    throw error
+  }
   // Its age counts from staging (`now` is for tests).
   utimesSync(staged, now, now)
-  return { staged, info }
+  return { staged, info, courses }
 }
 
 export type RestoreResult =
@@ -190,6 +360,10 @@ export type RestoreResult =
       previous: string | null
       /** Why the previous database could not be checkpointed, if it could not. */
       previousError?: string | null
+      /** Courses in the restored built catalog; null when none was staged. */
+      courses?: number | null
+      /** Where the previous built catalog went, if it was replaced. */
+      builtPrevious?: string | null
     }
   | { status: "expired"; movedTo: string }
   | { status: "rejected"; movedTo: string; reason: string }
@@ -211,6 +385,11 @@ export type RestoreResult =
  *   the server still starts and the operator can look at the logs. With no
  *   live database it is kept and this throws instead.
  * - Throws if renaming fails.
+ * - With `builtDir`, a built catalog staged beside it (`<builtDir>.restore`)
+ *   is checked with the database, set aside with it, and swapped in just
+ *   before it, the live one moving to `<builtDir>.pre-restore-<stamp>`. A
+ *   swap cut off between the two leaves the database staged, so the next
+ *   start finishes it. A staged catalog without a staged database is ignored.
  *
  * Returns null when nothing is staged.
  */
@@ -222,6 +401,8 @@ export function applyPendingRestore(
     maxAgeMs?: number
     /** How long to wait for another connection's lock (tests shorten it). */
     busyTimeoutMs?: number
+    /** `PLATO_BUILT_DIR`, whose staged catalog is restored with the database. */
+    builtDir?: string
   } = {}
 ): RestoreResult | null {
   const now = options.now ?? new Date()
@@ -233,14 +414,26 @@ export function applyPendingRestore(
   // staged file is the only data there is: apply it whatever its age, and
   // never set it aside, or the server would start on a new, empty database.
   const live = existsSync(dbPath)
+  const builtDir = options.builtDir ? resolve(options.builtDir) : null
+  const builtStaged =
+    builtDir && existsSync(pendingBuiltPath(builtDir))
+      ? pendingBuiltPath(builtDir)
+      : null
+  /** Sets the staged catalog aside with the staged database. */
+  const setAsideBuilt = (as: string) => {
+    if (builtStaged) renameSync(builtStaged, `${builtDir}.${as}-${stamp}`)
+  }
   if (live && now.getTime() - statSync(staged).mtimeMs > maxAgeMs) {
     const movedTo = `${dbPath}.restore-expired-${stamp}`
     renameSync(staged, movedTo)
+    setAsideBuilt("restore-expired")
     return { status: "expired", movedTo }
   }
   let info: DbFileInfo
+  let courses: number | null = null
   try {
     info = checkDbFile(staged, options.migrationsFolder)
+    if (builtStaged) courses = checkBuilt(builtStaged)
     // A WAL beside the staged file would be read as part of it once renamed.
     removeEmptySideFiles(staged)
     if (existsSync(`${staged}-wal`))
@@ -249,6 +442,7 @@ export function applyPendingRestore(
     if (!live) throw error // keep it for the operator; see above
     const movedTo = `${dbPath}.restore-rejected-${stamp}`
     renameSync(staged, movedTo)
+    setAsideBuilt("restore-rejected")
     return { status: "rejected", movedTo, reason: message(error) }
   }
 
@@ -291,10 +485,27 @@ export function applyPendingRestore(
     }
     rmSync(movingMarker(previous), { force: true })
   }
+  // The catalog goes just before the database, which stays staged until
+  // last: a start cut off in between applies the database alone next time.
+  let builtPrevious: string | null = null
+  if (builtStaged && builtDir) {
+    if (existsSync(builtDir)) {
+      builtPrevious = `${builtDir}.pre-restore-${stamp}`
+      renameSync(builtDir, builtPrevious)
+    }
+    renameSync(builtStaged, builtDir)
+  }
   // Never let a stray WAL from another database be read as the restored one's.
   setAsideSideFiles(dbPath, stamp)
   renameSync(staged, dbPath)
-  return { status: "restored", info, previous, previousError }
+  return {
+    status: "restored",
+    info,
+    previous,
+    previousError,
+    courses,
+    builtPrevious,
+  }
 }
 
 /**

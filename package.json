@@ -23,6 +23,7 @@
     "content:check": "tsx scripts/content-check.ts",
     "requests:export": "tsx scripts/requests-export.ts",
     "course:build": "tsx --conditions=react-server scripts/build-course.ts",
+    "chatgpt:connect": "tsx --conditions=react-server scripts/chatgpt-connect.ts",
     "course:display-check": "tsx scripts/course-display-check.ts",
     "builder:eval": "tsx --conditions=react-server scripts/builder-eval.ts"
   },
@@ -69,6 +70,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "hast-util-to-html": "^9.0.7",

@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { migrate as applyMigrations } from "drizzle-orm/better-sqlite3/migrator"
 
 import { dbPath, getDb, type Db } from "./client"
+import { builtContentRoot } from "../content/load"
 import { applyPendingRestore } from "./files"
 
 // Traced into the standalone output by next.config.ts. The standalone server
@@ -25,7 +26,10 @@ export function migrate(db: Db = getDb()): void {
 export function migrateOrExit(): void {
   try {
     const path = dbPath()
-    const restored = applyPendingRestore(path, { migrationsFolder })
+    const restored = applyPendingRestore(path, {
+      migrationsFolder,
+      builtDir: builtContentRoot(),
+    })
     if (restored?.status === "rejected")
       console.error(
         `Did not restore the staged database: ${restored.reason}. It is now ${restored.movedTo}; starting with the current database.`
@@ -37,13 +41,20 @@ export function migrateOrExit(): void {
     else if (restored)
       console.log(
         `Restored the database from ${path}.restore` +
+          (restored.builtPrevious
+            ? `; the previous built catalog is at ${restored.builtPrevious}`
+            : "") +
           (restored.previous
             ? `; the previous database is at ${restored.previous}`
             : "") +
           (restored.previousError
             ? `, as it was: it could not be checkpointed (${restored.previousError})`
             : "") +
-          ` (${restored.info.requests} requests, ${restored.info.attempts} attempts).`
+          ` (${restored.info.requests} requests, ${restored.info.attempts} attempts` +
+          (restored.courses != null
+            ? `, ${restored.courses} built courses`
+            : "") +
+          ")."
       )
   } catch (error) {
     console.error("Database restore failed at start-up:", error)
