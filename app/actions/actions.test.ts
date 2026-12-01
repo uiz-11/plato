@@ -44,7 +44,12 @@ let close: () => void
 let at: number
 const DAY = "2026-11-24"
 
+// The app's connection and runner hold the database they were made with.
+const g = globalThis as { __platoChatgpt?: unknown; __platoRunner?: unknown }
+
 beforeEach(() => {
+  delete g.__platoChatgpt
+  delete g.__platoRunner
   ;({ db, close } = setupDal())
   at = setNow(`${DAY}T12:00:00Z`)
   refresh.mockClear()
@@ -83,10 +88,15 @@ async function redirectOf(p: Promise<unknown>): Promise<string> {
 
 describe("createRequest", () => {
   it("inserts the trimmed text", async () => {
-    await expect(createRequest("  How do vaccines work?  ")).resolves.toEqual({
-      ok: true,
-    })
+    const result = await createRequest("  How do vaccines work?  ")
     const rows = db.select().from(courseRequest).all()
+    // Not connected: saved as *Not started*, with the reason (FR-007).
+    expect(result).toEqual({
+      ok: true,
+      requestId: rows[0].id,
+      build: { ok: false, reason: "connection", state: "not_connected" },
+    })
+    expect(refresh).toHaveBeenCalledOnce()
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({
       text: "How do vaccines work?",
@@ -108,8 +118,8 @@ describe("createRequest", () => {
   })
 
   it("accepts exactly 10 and 2,000 characters", async () => {
-    expect(await createRequest("x".repeat(10))).toEqual({ ok: true })
-    expect(await createRequest("x".repeat(2000))).toEqual({ ok: true })
+    expect(await createRequest("x".repeat(10))).toMatchObject({ ok: true })
+    expect(await createRequest("x".repeat(2000))).toMatchObject({ ok: true })
   })
 
   it("is not a progress event", async () => {

@@ -30,7 +30,9 @@ export interface LibraryView {
   ready: LibraryCourseCard[]
   /** "n of n completed ✓", most recently used first. */
   complete: LibraryCourseCard[]
-  /** *Not started*, *Building* and *Not built* requests, newest first. */
+  /** Requests with an active build, in queue order (WF-C2). */
+  builds: RequestRow[]
+  /** *Not started* and *Not built* requests, newest first. */
   requested: RequestRow[]
 }
 
@@ -83,6 +85,7 @@ export async function getLibraryView(): Promise<LibraryView> {
     ),
     ready: rows.ready.map(card),
     complete,
+    builds: rows.builds,
     requested: rows.requested,
   }
 }

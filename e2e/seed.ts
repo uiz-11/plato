@@ -81,6 +81,11 @@ export class Seed {
       DELETE FROM draft;
       DELETE FROM session;
       DELETE FROM shown_up_day;
+      DELETE FROM build_notice;
+      DELETE FROM build_activity;
+      DELETE FROM build_step;
+      DELETE FROM build_stage;
+      DELETE FROM build;
       DELETE FROM course_request;
       UPDATE settings SET session_minutes = 15, hide_timer = 0;
     `)
@@ -128,6 +133,145 @@ export class Seed {
         "INSERT INTO course_request (id, text, created_at) VALUES (?, ?, ?)"
       )
       .run(id, text, Date.now() - minutesAgo * 60_000)
+    return this
+  }
+
+  /**
+   * An in-app build of `requestId` (T008), as the runner would leave it.
+   * It is inserted queued, then moved to `state` by an update, so the
+   * database records the shell notice a real pause or ending does. A
+   * *Paused* build here waits for Continue or has no account, so the
+   * server's runner leaves it alone, as it does every build behind it.
+   */
+  build(
+    id: string,
+    requestId: string,
+    opts: {
+      state: "queued" | "paused" | "done" | "not_built"
+      stage?: string
+      pauseReason?: string
+      notBuiltReason?: string
+      courseId?: string
+      /** Stages before `stage` passed; `stage` has this status. */
+      stageStatus?: string
+      attempts?: number
+      activity?: string[]
+      minutesAgo?: number
+    }
+  ): this {
+    const stages = [
+      "key_questions",
+      "scope",
+      "research",
+      "write",
+      "check",
+      "publish",
+    ]
+    const stage = opts.stage ?? "key_questions"
+    const t = Date.now() - (opts.minutesAgo ?? 10) * 60_000
+    const seq =
+      (
+        this.db.prepare("SELECT max(seq) AS n FROM build").get() as {
+          n: number | null
+        }
+      ).n ?? 0
+    this.db
+      .prepare(
+        `INSERT INTO build (id, seq, request_id, origin, state, stage, progress,
+           created_at, started_at, progress_at, updated_at)
+         VALUES (?, ?, ?, 'app', 'queued', ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        seq + 1,
+        requestId,
+        stage,
+        stages.indexOf(stage) * 166,
+        t,
+        opts.state === "queued" ? null : t,
+        t,
+        t
+      )
+    const insert = this.db.prepare(
+      `INSERT INTO build_stage (build_id, stage, status, attempts, result, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    for (const [i, s] of stages.entries()) {
+      const before = i < stages.indexOf(stage)
+      const at = s === stage
+      insert.run(
+        id,
+        s,
+        before
+          ? "passed"
+          : at && opts.state !== "queued"
+            ? (opts.stageStatus ??
+              { paused: "paused", done: "passed", not_built: "failed" }[
+                opts.state
+              ])
+            : "waiting",
+        before ? 1 : at && opts.state !== "queued" ? (opts.attempts ?? 1) : 0,
+        before && s === "key_questions"
+          ? JSON.stringify({ questions: ["Q1?", "Q2?", "Q3?"], policies: [] })
+          : null,
+        t
+      )
+    }
+    for (const [i, message] of (opts.activity ?? []).entries())
+      this.db
+        .prepare(
+          `INSERT INTO build_activity (build_id, at, stage, kind, message)
+           VALUES (?, ?, ?, 'status', ?)`
+        )
+        .run(id, t + i * 1000, stage, message)
+    if (opts.state !== "queued")
+      this.db
+        .prepare(
+          `UPDATE build SET state = ?, pause_reason = ?, not_built_reason = ?,
+             course_id = ?, finished_at = ?, updated_at = ? WHERE id = ?`
+        )
+        .run(
+          opts.state,
+          opts.pauseReason ?? null,
+          opts.notBuiltReason ?? null,
+          opts.courseId ?? null,
+          opts.state === "done" || opts.state === "not_built" ? t : null,
+          t,
+          id
+        )
+    return this
+  }
+
+  /**
+   * A build paused for the usage limit at the front of the queue, and one
+   * queued behind it (`b-mrna`, `b-stoic`).
+   */
+  buildQueue(): this {
+    return this.request("r-mrna", "How mRNA vaccines work", 30)
+      .request("r-stoic", "Stoic philosophy for mornings", 20)
+      .build("b-mrna", "r-mrna", {
+        state: "paused",
+        stage: "research",
+        pauseReason: "usage_limit",
+        activity: ["Found 9 sources", "Paused: the usage limit was reached"],
+        minutesAgo: 22,
+      })
+      .build("b-stoic", "r-stoic", { state: "queued" })
+  }
+
+  /** The operator exported the request (FR-022). */
+  reserve(requestId: string): this {
+    this.db
+      .prepare(
+        "UPDATE course_request SET operator_reserved_at = ? WHERE id = ?"
+      )
+      .run(Date.now(), requestId)
+    return this
+  }
+
+  /** Marks every pending shell notice shown. */
+  noticesShown(): this {
+    this.db.exec("UPDATE build_notice SET shown_at = 1 WHERE shown_at IS NULL")
     return this
   }
 

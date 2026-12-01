@@ -1,0 +1,362 @@
+import { eq } from "drizzle-orm"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+
+import { loadBuild } from "@/lib/builder/store"
+import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
+import type { ConnectionState } from "@/lib/chatgpt/state"
+import { readRequestBuilds, readRequests } from "@/lib/dal/load"
+import { build, courseRequest } from "@/lib/db/schema"
+import { requestStatus } from "@/lib/engine/status"
+import { createHarness, type Harness } from "@/test/runner"
+
+import { readBuiltManifest } from "./publication"
+import {
+  buildSavedRequest,
+  cancelAppBuild,
+  canStartOver,
+  continueBuild,
+  startOver,
+  submitRequest,
+  type ActionDeps,
+} from "./requests"
+import { activeBuilds } from "./view"
+
+// The learner's build actions (tasks T008; spec FR-006–FR-011, FR-022).
+
+let h: Harness
+let deps: ActionDeps
+/** The connection's state as Settings shows it. */
+let connState: ConnectionState
+let pokes: number
+
+beforeEach(() => {
+  h = createHarness()
+  connState = "connected"
+  pokes = 0
+  deps = {
+    db: h.db,
+    connection: {
+      status: () => {
+        const id = h.conn.active
+        // Shaped like the real `RegistrationView`, its own `state` included.
+        const active = id
+          ? {
+              id,
+              state: connState,
+              usageLimited: h.conn.blocked.get(id) === "usage_limit",
+            }
+          : null
+        return { state: id ? connState : "not_connected", active }
+      },
+      clearUsageLimit: (id) => {
+        if (h.conn.blocked.get(id) === "usage_limit") h.conn.blocked.delete(id)
+      },
+    },
+    runner: {
+      poke: () => {
+        pokes++
+      },
+      approveRepeat: (id) => h.runner.approveRepeat(id),
+      cancel: (id) => h.runner.cancel(id),
+    },
+    catalog: () => ({
+      published: readBuiltManifest(h.roots.built),
+      notBuilt: [],
+    }),
+    now: () => ++h.clock.t,
+  }
+})
+afterEach(() => h.close())
+
+const state = (id: string) => loadBuild(h.db, id)
+
+function statusOf(requestId: string) {
+  const req = readRequests(h.db).find((r) => r.id === requestId)!
+  return requestStatus(
+    req,
+    readBuiltManifest(h.roots.built),
+    [],
+    readRequestBuilds(h.db)
+  )
+}
+
+const providerError = (kind: ConstructorParameters<typeof ProviderError>[0]) =>
+  new ProviderError(kind, emptyDiagnostics())
+
+/** Submits a request for a fixture course and returns its ids. */
+function submit(
+  fixture: Parameters<Harness["submit"]>[0],
+  knobs?: Parameters<Harness["submit"]>[1]
+) {
+  const r = submitRequest(deps, `Teach me about ${fixture}`)
+  h.adopt(r.requestId, fixture, knobs)
+  return r
+}
+
+function built(r: ReturnType<typeof submit>): string {
+  if (!r.build.ok) throw new Error(`Not queued: ${r.build.reason}`)
+  return r.build.buildId
+}
+
+describe("submitting a request (FR-007, FR-008, SC-002)", () => {
+  it("queues builds in order on the active account and publishes both", async () => {
+    const a = submit("leap-years")
+    const b = submit("how-encryption-works")
+    expect(a.build).toMatchObject({ ok: true, usageLimited: false })
+    expect(pokes).toBe(2)
+    const [first, second] = activeBuilds(h.db, h.clock.t)
+    expect([first.id, first.queuePosition]).toEqual([built(a), 1])
+    expect([second.id, second.state, second.queuePosition]).toEqual([
+      built(b),
+      "queued",
+      2,
+    ])
+    expect(
+      h.db
+        .select()
+        .from(build)
+        .where(eq(build.id, built(a)))
+        .get()!.registrationId
+    ).toBe("r1")
+    expect(statusOf(a.requestId)).toEqual({
+      status: "building",
+      build: "queued",
+    })
+
+    await h.drain()
+    expect(state(built(a)).state).toBe("done")
+    expect(state(built(b)).state).toBe("done")
+    expect(statusOf(b.requestId)).toEqual({ status: "published" })
+  }, 60_000)
+
+  it.each<ConnectionState>([
+    "not_connected",
+    "plan_usage_off",
+    "needs_reconnecting",
+    "not_eligible",
+  ])("saves the request as Not started while %s and says why", (s) => {
+    connState = s
+    if (s === "not_connected") h.conn.active = null
+    const r = submitRequest(deps, "Teach me about tides and the moon")
+    expect(r.build).toEqual({ ok: false, reason: "connection", state: s })
+    // The learner's words are kept (FR-012).
+    expect(
+      h.db
+        .select()
+        .from(courseRequest)
+        .where(eq(courseRequest.id, r.requestId))
+        .get()!.text
+    ).toBe("Teach me about tides and the moon")
+    expect(statusOf(r.requestId)).toEqual({
+      status: "not_started",
+      reservedByOperator: false,
+    })
+    expect(activeBuilds(h.db, h.clock.t)).toEqual([])
+  })
+
+  it("queues under an observed usage limit, which pauses it at the front (Edge Cases)", async () => {
+    h.conn.blocked.set("r1", "usage_limit")
+    const r = submit("leap-years")
+    expect(r.build).toMatchObject({ ok: true, usageLimited: true })
+    await h.drain()
+    expect(state(built(r))).toMatchObject({
+      state: "paused",
+      pauseReason: "usage_limit",
+    })
+    expect(h.calls).toEqual([])
+  })
+})
+
+describe("building a saved request (FR-007, FR-022)", () => {
+  it("builds a Not started request once connected", async () => {
+    h.conn.active = null
+    const r = submit("leap-years")
+    expect(r.build.ok).toBe(false)
+    h.conn.active = "r1"
+    const started = buildSavedRequest(deps, r.requestId)
+    expect(started).toMatchObject({ ok: true, usageLimited: false })
+    await h.drain()
+    expect(statusOf(r.requestId)).toEqual({ status: "published" })
+    // Published: there is nothing left to build.
+    expect(buildSavedRequest(deps, r.requestId)).toEqual({
+      ok: false,
+      reason: "unavailable",
+    })
+  }, 60_000)
+
+  it("refuses a request the operator holds", () => {
+    h.conn.active = null
+    const r = submit("leap-years")
+    h.db
+      .update(courseRequest)
+      .set({ operatorReservedAt: h.clock.t })
+      .where(eq(courseRequest.id, r.requestId))
+      .run()
+    h.conn.active = "r1"
+    expect(buildSavedRequest(deps, r.requestId)).toEqual({
+      ok: false,
+      reason: "reserved",
+    })
+    expect(activeBuilds(h.db, h.clock.t)).toEqual([])
+  })
+
+  it("points at the build a request already has", () => {
+    const r = submit("leap-years")
+    expect(buildSavedRequest(deps, r.requestId)).toEqual({
+      ok: false,
+      reason: "active",
+      buildId: built(r),
+    })
+  })
+
+  it("explains the connection problem and builds nothing", () => {
+    h.conn.active = null
+    const r = submit("leap-years")
+    expect(buildSavedRequest(deps, r.requestId)).toEqual({
+      ok: false,
+      reason: "connection",
+      state: "not_connected",
+    })
+    expect(buildSavedRequest(deps, "no-such-request")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    })
+  })
+})
+
+describe("continuing a paused build (FR-011, FR-013, SC-003)", () => {
+  it("clears a usage limit on Continue and finishes the build", async () => {
+    h.conn.blocked.set("r1", "usage_limit")
+    const r = submit("leap-years")
+    await h.drain()
+    expect(continueBuild(deps, built(r))).toEqual({ ok: true })
+    expect(h.conn.blocked.has("r1")).toBe(false)
+    await h.drain()
+    expect(state(built(r)).state).toBe("done")
+  }, 60_000)
+
+  it("pauses again at once when the limit still applies", async () => {
+    const r = submit("leap-years")
+    h.hook.fn = () => {
+      throw providerError("usage_limit")
+    }
+    await h.drain()
+    expect(state(built(r)).pauseReason).toBe("usage_limit")
+    expect(continueBuild(deps, built(r))).toEqual({ ok: true })
+    await h.drain()
+    expect(state(built(r))).toMatchObject({
+      state: "paused",
+      pauseReason: "usage_limit",
+    })
+    // One request per Continue, no more.
+    expect(h.calls).toHaveLength(2)
+  })
+
+  it("continues on the active account after a switch", async () => {
+    const r = submit("leap-years")
+    h.hook.fn = (n) => {
+      if (n === 2) {
+        h.conn.active = "r2"
+        throw providerError("aborted")
+      }
+    }
+    await h.drain()
+    expect(state(built(r)).pauseReason).toBe("different_account")
+    h.hook.fn = null
+    expect(continueBuild(deps, built(r))).toEqual({ ok: true })
+    expect(
+      h.db
+        .select()
+        .from(build)
+        .where(eq(build.id, built(r)))
+        .get()!.registrationId
+    ).toBe("r2")
+    await h.drain()
+    expect(state(built(r)).state).toBe("done")
+  }, 60_000)
+
+  it("leaves lost access to resume by itself", async () => {
+    const r = submit("leap-years")
+    h.conn.active = null
+    await h.drain()
+    expect(continueBuild(deps, built(r))).toEqual({
+      ok: false,
+      reason: "automatic",
+      pauseReason: "access_lost",
+    })
+    expect(state(built(r)).state).toBe("paused")
+  })
+
+  it("refuses a build that is not paused", () => {
+    const r = submit("leap-years")
+    expect(continueBuild(deps, built(r))).toEqual({
+      ok: false,
+      reason: "not_paused",
+    })
+  })
+})
+
+describe("cancelling (FR-010)", () => {
+  it("discards a queued build and restores Not started", async () => {
+    const r = submit("leap-years")
+    expect(await cancelAppBuild(deps, built(r))).toEqual({ cancelled: true })
+    expect(state(built(r)).state).toBe("cancelled")
+    expect(statusOf(r.requestId)).toEqual({
+      status: "not_started",
+      reservedByOperator: false,
+    })
+    expect(await cancelAppBuild(deps, built(r))).toEqual({
+      cancelled: false,
+      reason: "ended",
+    })
+  })
+})
+
+describe("starting over (FR-010, US3 scenario 4)", () => {
+  it("offers start-over after a gate fails three times, and cancelling it restores the reason", async () => {
+    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    await h.drain()
+    const failed = state(built(r))
+    expect(failed.state).toBe("not_built")
+    expect(canStartOver(h.db, built(r))).toBe(true)
+
+    const again = startOver(deps, built(r))
+    if (!again.ok) throw new Error(again.reason)
+    expect(
+      h.db.select().from(build).where(eq(build.id, again.buildId)).get()!
+        .startOverOf
+    ).toBe(built(r))
+    expect(statusOf(r.requestId)).toMatchObject({ status: "building" })
+    // The failed build is no longer the latest outcome.
+    expect(canStartOver(h.db, built(r))).toBe(false)
+
+    await cancelAppBuild(deps, again.buildId)
+    expect(statusOf(r.requestId)).toEqual({
+      status: "not_built",
+      reason: failed.notBuiltReason,
+    })
+    expect(canStartOver(h.db, built(r))).toBe(true)
+  }, 60_000)
+
+  it("does not offer start-over after Key questions declines", async () => {
+    const r = submit("leap-years", { decline: "Plato does not teach this" })
+    await h.drain()
+    expect(state(built(r)).state).toBe("not_built")
+    expect(canStartOver(h.db, built(r))).toBe(false)
+    expect(startOver(deps, built(r))).toEqual({
+      ok: false,
+      reason: "unavailable",
+    })
+  })
+
+  it("needs a usable connection", async () => {
+    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    await h.drain()
+    h.conn.active = null
+    expect(startOver(deps, built(r))).toEqual({
+      ok: false,
+      reason: "connection",
+      state: "not_connected",
+    })
+  }, 60_000)
+})

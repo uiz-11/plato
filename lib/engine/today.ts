@@ -1,19 +1,21 @@
 // Today (§7.8, spec F8, WF-A1, WF-A2): the session line, the card and the
 // rows below it. Everything here is derived on read.
 
-import type { ActiveBuildState } from "@/lib/builder/types"
+import { isActiveBuildState, type ActiveBuildState } from "@/lib/builder/types"
 import type { NotBuiltEntry, PublishedEntry } from "@/lib/content/schema"
 
 import { addDays, daysBetween, isBackAfterBreak } from "./day"
 import {
   checkpointNumber,
   completedCount,
+  COURSE_MISSING,
   courseStatus,
   firstOpenCheckpoint,
   nextTarget,
   requestStatus,
   type RequestBuild,
   type RequestRef,
+  type RequestStatusInfo,
   type Target,
 } from "./status"
 import { assembleSession, reviewCount, type CourseCandidate } from "./session"
@@ -79,7 +81,15 @@ export interface TodayInput {
 }
 
 /** A request not yet published, as Today and the Library list it. */
-export type RequestRow = { id: string; text: string } & (
+export type RequestRow = {
+  id: string
+  text: string
+  /**
+   * The in-app build whose page the row opens: the active build, or the one
+   * that gave the *Not built* reason (WF-C1).
+   */
+  buildId?: string
+} & (
   | { status: "not_started"; reservedByOperator: boolean }
   | { status: "building"; build: ActiveBuildState }
   | { status: "not_built"; reason: string }
@@ -102,13 +112,35 @@ export interface TodayView {
   }>
   /** *Ready* rows, newest published first. */
   ready: Array<{ courseId: string; title: string; meta: string }>
-  /** *Not started*, *Building* and *Not built* requests, newest first. */
+  /** Requests with a *Queued*, *Building* or *Paused* build, in queue order. */
+  builds: RequestRow[]
+  /** *Not started* and *Not built* requests, newest first. */
   requested: RequestRow[]
 }
 
 /** "{n} lessons · {length}" (WF-A1, WF-H1). */
 export const readyMeta = (c: TodayCourse) =>
   `${plural(completedCount(c).total, "lesson")} · ${c.length}`
+
+/** The build a request row opens, if an in-app build explains its status. */
+function rowBuild(
+  requestId: string,
+  s: RequestStatusInfo,
+  builds: readonly RequestBuild[]
+): string | undefined {
+  const own = builds.filter((b) => b.requestId === requestId && b.id)
+  if (s.status === "building")
+    return own.find((b) => isActiveBuildState(b.state))?.id
+  if (s.status !== "not_built") return undefined
+  // The latest build whose outcome is the reason shown.
+  return own
+    .filter(
+      (b) =>
+        (b.state === "not_built" && b.notBuiltReason === s.reason) ||
+        (b.state === "done" && s.reason === COURSE_MISSING)
+    )
+    .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))[0]?.id
+}
 
 export function todayView(input: TodayInput): TodayView {
   return {
@@ -286,12 +318,21 @@ export function todayRows(
     title: c.course.title,
     meta: readyMeta(c),
   }))
-  const requested = [...input.requests]
+  const builds = input.builds ?? []
+  const rows = [...input.requests]
     .sort((a, b) => b.createdAt - a.createdAt)
     .flatMap((r): RequestRow[] => {
-      const s = requestStatus(r, input.published, input.notBuilt, input.builds)
+      const s = requestStatus(r, input.published, input.notBuilt, builds)
       if (s.status === "published") return []
-      return [{ id: r.id, text: r.text, ...s }]
+      return [
+        { id: r.id, text: r.text, buildId: rowBuild(r.id, s, builds), ...s },
+      ]
     })
-  return { inProgress, ready, requested }
+  // Active builds in queue order, the one running or paused first (FR-008).
+  const seq = new Map(builds.map((b) => [b.id, b.seq ?? 0]))
+  const building = rows
+    .filter((r) => r.status === "building")
+    .sort((a, b) => (seq.get(a.buildId) ?? 0) - (seq.get(b.buildId) ?? 0))
+  const requested = rows.filter((r) => r.status !== "building")
+  return { inProgress, ready, builds: building, requested }
 }

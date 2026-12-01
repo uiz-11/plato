@@ -5,9 +5,14 @@ import { dirname, join, resolve } from "node:path"
 import { connectionModel } from "@/lib/builder/model"
 import { getChatGPT } from "@/lib/chatgpt/app"
 import { now } from "@/lib/clock"
-import { catalogRoots } from "@/lib/content/load"
+import {
+  catalogPublished,
+  catalogRoots,
+  readNotBuilt,
+} from "@/lib/content/load"
 import { dbPath, getDb } from "@/lib/db/client"
 
+import type { ActionDeps } from "./requests"
 import { BuildRunner } from "./runner"
 
 // The app's one build runner (plan: Queue, checkpoints, and recovery), kept on
@@ -42,4 +47,19 @@ export function getRunner(): BuildRunner {
 /** Recovers interrupted builds and publications, then works the queue. */
 export function startRunner(): void {
   getRunner().start()
+}
+
+/** What the learner's build actions use in the app (`./requests`). */
+export function actionDeps(): ActionDeps {
+  const roots = catalogRoots()
+  return {
+    db: getDb(),
+    connection: getChatGPT(),
+    runner: getRunner(),
+    catalog: () => ({
+      published: catalogPublished(roots),
+      notBuilt: readNotBuilt(roots.deployed),
+    }),
+    now,
+  }
 }

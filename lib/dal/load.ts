@@ -255,6 +255,8 @@ export function readRequests(db: Conn) {
 export function readRequestBuilds(db: Conn): RequestBuild[] {
   return db
     .select({
+      id: build.id,
+      seq: build.seq,
       requestId: build.requestId,
       state: build.state,
       notBuiltReason: build.notBuiltReason,

@@ -39,7 +39,8 @@ test("a request made in the app appears in the export", async ({
 
   await page.goto("/new")
   await page.getByLabel("What do you want to learn, and why?").fill(TEXT)
-  await page.getByRole("button", { name: "Request course" }).click()
+  await page.getByRole("button", { name: "Build course" }).click()
+  await page.getByRole("button", { name: "Not now" }).click()
   await expect(page).toHaveURL("/")
 
   const result = await exportRequests({
@@ -91,10 +92,10 @@ test("a Not built reason shows on Today @phone", async ({ page }) => {
   seed.request(NOT_BUILT, "Please reset my password for me")
   await page.goto("/")
   const tile = page
-    .getByRole("region", { name: "Requested" })
+    .getByRole("region", { name: "Requests" })
     .locator("[data-slot=request-tile]")
   await expect(tile).toHaveCount(1)
   await expect(tile).toContainText("Please reset my password for me")
   await expect(tile).toContainText(NOT_BUILT_REASON)
-  await expect(tile).toContainText("not built")
+  await expect(tile).toContainText("Not built")
 })

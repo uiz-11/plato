@@ -72,6 +72,44 @@ const shellScreens: Array<{
   { name: "sources", path: `/courses/${ENC.id}/sources` },
   { name: "settings", path: "/settings" },
   {
+    name: "today, builds",
+    path: "/",
+    seed: (s) => {
+      s.buildQueue()
+      s.request("r-open", "Climate tipping points", 1).noticesShown()
+    },
+  },
+  {
+    name: "build page, paused",
+    path: "/builds/b-mrna",
+    seed: (s) => s.buildQueue().noticesShown(),
+  },
+  {
+    name: "build page, build menu",
+    path: "/builds/b-stoic",
+    seed: (s) => s.buildQueue().noticesShown(),
+    then: async (page) => {
+      await page.getByRole("button", { name: "Build actions" }).click()
+      await expect(page.getByRole("menu")).toBeVisible()
+      await expect(page.getByRole("menu")).toHaveCSS("opacity", "1")
+    },
+  },
+  {
+    name: "build page, not built",
+    path: "/builds/b-fail",
+    seed: (s) =>
+      s
+        .request("r-fail", "History of Rome", 5)
+        .build("b-fail", "r-fail", {
+          state: "not_built",
+          stage: "check",
+          stageStatus: "failed",
+          attempts: 3,
+          notBuiltReason: "Some claims still didn't match their sources",
+        })
+        .noticesShown(),
+  },
+  {
     name: "settings, ChatGPT menu",
     path: "/settings",
     then: async (page) => {
