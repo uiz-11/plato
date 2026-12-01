@@ -129,14 +129,15 @@ function rowBuild(
   builds: readonly RequestBuild[],
   notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[]
 ): string | undefined {
+  const own = builds.filter((b) => b.requestId === requestId)
   // An operator build has no build page to open.
-  const own = builds.filter(
-    (b) => b.requestId === requestId && b.id && b.origin !== "operator"
-  )
+  const page = (b: RequestBuild | undefined) =>
+    b && b.origin !== "operator" ? b.id : undefined
   if (s.status === "building")
-    return own.find((b) => isActiveBuildState(b.state))?.id
+    return page(own.find((b) => isActiveBuildState(b.state)))
   if (s.status !== "not_built") return undefined
-  // The latest build whose outcome is the reason shown.
+  // The latest build whose outcome is the reason shown, of either origin:
+  // a later operator outcome is not the app build's to open.
   const latest = own
     .filter(
       (b) =>
@@ -151,7 +152,7 @@ function rowBuild(
   const later = notBuilt.some(
     (n) => n.requestId === requestId && Date.parse(n.decidedAt) > at
   )
-  return later ? undefined : latest.id
+  return later ? undefined : page(latest)
 }
 
 export function todayView(input: TodayInput): TodayView {

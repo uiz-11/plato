@@ -293,9 +293,22 @@ export async function cancelAppBuild(
  * after a gate used all its attempts, never after Key questions declined
  * the request, and only while it is still the request's latest outcome.
  */
-export function canStartOver(db: Db, buildId: string): boolean {
+export function canStartOver(
+  db: Db,
+  buildId: string,
+  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[] = []
+): boolean {
   const row = appBuild(db, buildId)
   if (!row || row.state !== "not_built") return false
+  // A later `not-built.json` decision is the request's outcome now (a build
+  // wins a tie, as in `requestStatus`).
+  const at = row.finishedAt ?? 0
+  if (
+    notBuilt.some(
+      (n) => n.requestId === row.requestId && Date.parse(n.decidedAt) > at
+    )
+  )
+    return false
   const failed = db
     .select({ attempts: buildStage.attempts })
     .from(buildStage)
@@ -329,7 +342,8 @@ export function canStartOver(db: Db, buildId: string): boolean {
  * the failed build's *Not built* reason.
  */
 export function startOver(deps: ActionDeps, buildId: string): StartResult {
-  if (!canStartOver(deps.db, buildId)) {
+  const { published, notBuilt } = deps.catalog()
+  if (!canStartOver(deps.db, buildId, notBuilt)) {
     // A start-over already running (a second click, another tab) is the
     // build to follow, not a refusal.
     const failed = appBuild(deps.db, buildId)
@@ -339,7 +353,6 @@ export function startOver(deps: ActionDeps, buildId: string): StartResult {
       : { ok: false, reason: "unavailable" }
   }
   const row = appBuild(deps.db, buildId)!
-  const { published } = deps.catalog()
   if (published.some((p) => p.requestId === row.requestId))
     return { ok: false, reason: "unavailable" }
   const reg = usable(deps)
