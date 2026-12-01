@@ -6,6 +6,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
+import { createServer } from "node:http"
+import { type AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -44,6 +46,73 @@ for (const courseId of ["how-encryption-works", "leap-years"])
     expect(result.ok).toBe(true)
     expect(result.items).toBeGreaterThan(0)
   })
+
+// Display isolation (T009; plan: In-app publication).
+test("without test hooks, the preview shows nothing but a granted draft", async () => {
+  test.setTimeout(90_000)
+  const app = await startApp({ contentDir: FIXTURES, testHooks: false })
+  try {
+    for (const query of ["", "?grant=guessed"]) {
+      const res = await fetch(`${app.baseURL}/dev/preview/leap-years${query}`, {
+        headers: app.headers,
+        redirect: "manual",
+      })
+      expect(res.status).toBe(404)
+    }
+  } finally {
+    await app.stop()
+  }
+})
+
+test("the preview may load nothing from outside the app", async ({
+  request,
+}) => {
+  const res = await request.get("/dev/preview/leap-years")
+  expect(res.status()).toBe(200)
+  const policy = res.headers()["content-security-policy"]
+  expect(policy).toContain("default-src 'self'")
+  expect(policy).toContain("connect-src 'self'")
+  expect(policy).not.toContain("unsafe-eval")
+})
+
+test("the display check refuses and reports requests outside the app", async ({
+  browser,
+}) => {
+  // A stand-in preview on one port asking for an image on another: a
+  // different origin, so the browser must not fetch it.
+  let fetched = 0
+  const outside = createServer((_, res) => {
+    fetched++
+    res.writeHead(200, { "content-type": "image/png" }).end()
+  }).listen(0, "127.0.0.1")
+  const preview = createServer((_, res) => {
+    const port = (outside.address() as AddressInfo).port
+    res
+      .writeHead(200, { "content-type": "text/html" })
+      .end(
+        `<!doctype html><main><article data-display-item="l1/brief" data-display-label="Lesson 1 brief"><p>Text</p><img alt="" width="1" height="1" src="http://127.0.0.1:${port}/a.png"></article></main>`
+      )
+  }).listen(0, "127.0.0.1")
+  try {
+    await new Promise((r) => setTimeout(r, 50))
+    const port = (preview.address() as AddressInfo).port
+    const result = await displayCheck({
+      app: { baseURL: `http://127.0.0.1:${port}`, headers: {} },
+      courseId: "leap-years",
+      outDir: null,
+      browser,
+    })
+    expect(fetched).toBe(0)
+    expect(
+      result.failures
+        .filter((f) => f.kind === "external")
+        .map((f) => f.viewport)
+    ).toEqual(["desktop", "phone"])
+  } finally {
+    outside.close()
+    preview.close()
+  }
+})
 
 test.describe("locked", () => {
   test.use(locked)

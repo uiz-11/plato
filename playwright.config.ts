@@ -58,7 +58,10 @@ export default defineConfig({
       reuseExistingServer: false,
       env: { FAKE_CHATGPT_PORT: String(fakePort) },
     },
-    server(port, process.env.PLATO_E2E_DB_PATH, "e2e/fixtures/content"),
+    // Builds every request from the leap-years fixture (T009).
+    server(port, process.env.PLATO_E2E_DB_PATH, "e2e/fixtures/content", {
+      PLATO_BUILDER_FIXTURE: "leap-years",
+    }),
     server(
       emptyPort,
       process.env.PLATO_E2E_EMPTY_DB_PATH,
@@ -67,7 +70,12 @@ export default defineConfig({
   ],
 })
 
-function server(port: number, dbPath: string | undefined, content: string) {
+function server(
+  port: number,
+  dbPath: string | undefined,
+  content: string,
+  extra: Record<string, string> = {}
+) {
   if (!dbPath) throw new Error("No e2e database path")
   return {
     command: "node .next/standalone/server.js",
@@ -90,6 +98,7 @@ function server(port: number, dbPath: string | undefined, content: string) {
       PLATO_CHATGPT_FAKE_URL: `http://127.0.0.1:${fakePort}`,
       // e2e/seed.ts computes learning days in UTC; never inherit the shell's.
       PLATO_TIME_ZONE: "UTC",
+      ...extra,
     },
   }
 }

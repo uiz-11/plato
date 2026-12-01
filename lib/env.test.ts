@@ -50,6 +50,23 @@ describe("startupProblems", () => {
     ).toEqual([])
   })
 
+  it("refuses the fixture builder outside tests (T009)", () => {
+    expect(
+      startupProblems({ ...production(), PLATO_BUILDER_FIXTURE: "leap-years" })
+    ).toEqual([
+      "PLATO_BUILDER_FIXTURE is set without PLATO_TEST_HOOKS=1. It is for tests only; unset it.",
+    ])
+    const tests = { ...production(), PLATO_TEST_HOOKS: "1" }
+    expect(
+      startupProblems({ ...tests, PLATO_BUILDER_FIXTURE: "leap-years" })
+    ).toEqual([])
+    expect(
+      startupProblems({ ...tests, PLATO_BUILDER_FIXTURE: "tides" })
+    ).toEqual([
+      'PLATO_BUILDER_FIXTURE must be one of leap-years, how-encryption-works, got "tides"',
+    ])
+  })
+
   it("passes development with nothing set but content", () => {
     expect(
       startupProblems({ NODE_ENV: "development", PLATO_CONTENT_DIR: content })

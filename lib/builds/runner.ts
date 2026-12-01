@@ -40,6 +40,7 @@ import type { CatalogRoots } from "@/lib/content/load"
 import type { Db } from "@/lib/db/client"
 import { build, buildStep, courseRequest } from "@/lib/db/schema"
 
+import { DisplayCheckUnavailable } from "./display"
 import {
   appPublisher,
   cancelBuild,
@@ -76,8 +77,14 @@ export interface RunnerConnection {
 export interface RunnerDeps {
   db: Db
   connection: RunnerConnection
-  /** The model on a registration's plan. */
-  model: (registrationId: string, opts: { webSearch: boolean }) => BuilderModel
+  /** The model on a registration's plan, for one build. */
+  model: (
+    registrationId: string,
+    opts: {
+      webSearch: boolean
+      build: { workspace: Workspace; requestId: string }
+    }
+  ) => BuilderModel
   roots: CatalogRoots
   /** Where each build's workspace lives, one folder per build. */
   workspaces: string
@@ -465,6 +472,7 @@ export class BuildRunner {
             request: { id: row.requestId, text: row.text },
             model: this.deps.model(registrationId, {
               webSearch: !this.noSearch.has(registrationId),
+              build: { workspace, requestId: row.requestId },
             }),
             workspace,
             now,
@@ -544,7 +552,9 @@ export class BuildRunner {
             buildId,
             now(),
             "problem",
-            "The build stopped on an unexpected problem"
+            error instanceof DisplayCheckUnavailable
+              ? "The display check could not start its browser"
+              : "The build stopped on an unexpected problem"
           )
           this.apply(buildId, { type: "pause", reason: "interrupted" })
           return

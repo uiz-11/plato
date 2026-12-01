@@ -220,9 +220,13 @@ test("notices show once on the next shell visit, across tabs (FR-014, SC-004)", 
   await other.close()
 })
 
-test("a connected request builds: queued from New request, followed live", async ({
+test("a connected request builds to Ready: followed live, display-checked, published without a deploy (T009, FR-020)", async ({
   page,
 }) => {
+  // The server builds every request from the leap-years fixture with the
+  // scripted model (PLATO_BUILDER_FIXTURE), through the real stages, the
+  // display check in headless Chromium, and in-app publication.
+  test.setTimeout(120_000)
   seed.chatgpt({ offerSeen: true })
   await page.goto("/settings")
   await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
@@ -238,29 +242,35 @@ test("a connected request builds: queued from New request, followed live", async
   ).toBeVisible()
   await page
     .getByLabel("What do you want to learn, and why?")
-    .fill("How tides work, for a sailor. About an hour.")
+    .fill("Why we have leap years, for a curious adult. About an hour.")
   await page.getByRole("button", { name: "Build course" }).click()
   await expect(page).toHaveURL("/")
   await expect(page.getByText("Your course is building")).toBeVisible()
-  const row = tiles(builds(page)).filter({ hasText: "How tides work" })
+  const row = tiles(builds(page)).filter({ hasText: "leap years" })
   await expect(row).toBeVisible()
   await row.click()
   await expect(page).toHaveURL(/\/builds\//)
-  await expect(page.locator("[data-slot=build-stages] > li")).toHaveCount(6)
+  const stages = page.locator("[data-slot=build-stages] > li")
+  await expect(stages).toHaveCount(6)
 
-  // The fake provider answers "OK" to everything, so the build cannot pass
-  // Key questions. The page follows it live until it pauses or ends, and
-  // the shell shows its notice once.
-  await expect(page.locator("[data-slot=build-alert]")).toHaveAttribute(
-    "data-tone",
-    /warn|fail/,
-    { timeout: 30_000 }
+  // Followed live over the event stream to the end, with no reload.
+  const alert = page.locator("[data-slot=build-alert]")
+  await expect(alert.getByRole("heading")).toHaveText(
+    `${LEAP.title} is ready`,
+    { timeout: 90_000 }
   )
-  await expect(page.locator("[data-stage=key_questions]")).toHaveAttribute(
-    "data-status",
-    /paused|failed/
-  )
+  for (let i = 0; i < 6; i++)
+    await expect(stages.nth(i)).toHaveAttribute("data-status", "passed")
+  // Check ran the display check on desktop and phone.
+  const check = page.locator("[data-stage=check]")
+  await check.locator("summary").click()
+  await expect(check).toContainText("Display check passed on desktop and phone")
   await expect(
-    page.locator("[data-sonner-toast]").filter({ hasText: "How tides work" })
+    page.locator("[data-sonner-toast]").filter({ hasText: "is ready" })
   ).toBeVisible()
+
+  // The published course opens as Ready.
+  await alert.getByRole("link", { name: "Open course" }).click()
+  await expect(page).toHaveURL(/\/courses\/leap-years-[a-z0-9]+/)
+  await expect(page.getByText(LEAP.title).first()).toBeVisible()
 })

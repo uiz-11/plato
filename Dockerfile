@@ -24,7 +24,20 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
-    PLATO_DB_PATH=/data/plato.db
+    PLATO_DB_PATH=/data/plato.db \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    PLATO_CHROMIUM_PATH=/usr/local/bin/plato-chromium
+# The display check of in-app builds runs headless Chromium (plan: In-app
+# publication). Install the shell build and its system libraries with the
+# playwright-core the app bundles, so the versions match. The wrapper runs
+# the browser at low CPU priority, so the server keeps answering the learner
+# on a one-CPU host.
+RUN --mount=from=deps,source=/app/node_modules/playwright-core,target=/tmp/playwright-core \
+    node /tmp/playwright-core/cli.js install --with-deps --only-shell chromium \
+    && rm -rf /var/lib/apt/lists/* \
+    && shell=$(ls /ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux*/chrome-headless-shell) \
+    && printf '#!/bin/sh\nexec nice -n 15 %s "$@"\n' "$shell" > "$PLATO_CHROMIUM_PATH" \
+    && chmod 755 "$PLATO_CHROMIUM_PATH"
 # The SQLite file lives on a persistent volume mounted at /data.
 RUN mkdir -p /data && chown node:node /data
 # `npm run build` has already copied public/ and .next/static/ beside server.js.
