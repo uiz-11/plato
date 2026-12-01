@@ -21,7 +21,7 @@ import {
 } from "./requests"
 import { activeBuilds } from "./view"
 
-// The learner's build actions (tasks T008; spec FR-006–FR-011, FR-022).
+// The learner's build actions (tasks T008, T010; spec FR-006–FR-013, FR-022).
 
 let h: Harness
 let deps: ActionDeps
@@ -334,6 +334,153 @@ describe("cancelling (FR-010)", () => {
       reason: "ended",
     })
   })
+})
+
+describe("queue blocking (FR-008, FR-010, T010)", () => {
+  it("a paused build blocks the next until it is cancelled", async () => {
+    h.conn.blocked.set("r1", "usage_limit")
+    const a = submit("leap-years")
+    const b = submit("how-encryption-works")
+    await h.drain()
+    expect(state(built(a)).pauseReason).toBe("usage_limit")
+    expect(state(built(b)).state).toBe("queued")
+
+    // Cancelling a paused build restores Not started; the limit stays (FR-011).
+    expect(await cancelAppBuild(deps, built(a))).toEqual({ cancelled: true })
+    expect(statusOf(a.requestId)).toEqual({
+      status: "not_started",
+      reservedByOperator: false,
+    })
+    expect(h.conn.blocked.get("r1")).toBe("usage_limit")
+    await h.drain()
+    expect(state(built(b)).pauseReason).toBe("usage_limit")
+    expect(h.calls).toEqual([])
+
+    expect(continueBuild(deps, built(b))).toEqual({ ok: true })
+    await h.drain()
+    expect(state(built(b)).state).toBe("done")
+    expect(h.calls.every((c) => c.buildId === built(b))).toBe(true)
+  }, 60_000)
+})
+
+describe("the usage limit across entry points (FR-011, FR-012, T010)", () => {
+  it("survives cancellation, and every entry point reports and honours it", async () => {
+    const failed = submit("leap-years", { omitBrief: "leap-rule" })
+    await h.drain()
+    expect(state(built(failed)).state).toBe("not_built")
+    const calls = h.calls.length
+
+    // ChatGPT reported a limit on r1 (the connection records it).
+    h.conn.blocked.set("r1", "usage_limit")
+    const a = submit("how-encryption-works")
+    expect(a.build).toMatchObject({ ok: true, usageLimited: true })
+    await cancelAppBuild(deps, built(a))
+
+    const saved = buildSavedRequest(deps, a.requestId)
+    expect(saved).toMatchObject({ ok: true, usageLimited: true })
+    if (!saved.ok) throw new Error(saved.reason)
+    await h.drain()
+    expect(state(saved.buildId).pauseReason).toBe("usage_limit")
+    await cancelAppBuild(deps, saved.buildId)
+
+    const again = startOver(deps, built(failed))
+    expect(again).toMatchObject({ ok: true, usageLimited: true })
+    if (!again.ok) throw new Error(again.reason)
+    await h.drain()
+    expect(state(again.buildId).pauseReason).toBe("usage_limit")
+    // No entry point sent a model request past the limit.
+    expect(h.calls).toHaveLength(calls)
+  }, 60_000)
+
+  it("Continue on another account's plan pauses at once if that plan is limited", async () => {
+    const r = submit("leap-years")
+    h.hook.fn = (n) => {
+      if (n === 2) {
+        h.conn.active = "r2"
+        throw providerError("aborted")
+      }
+    }
+    await h.drain()
+    h.hook.fn = null
+    h.conn.blocked.set("r2", "usage_limit")
+    const calls = h.calls.length
+    expect(continueBuild(deps, built(r))).toEqual({ ok: true })
+    await h.drain()
+    expect(state(built(r))).toMatchObject({
+      state: "paused",
+      pauseReason: "usage_limit",
+    })
+    expect(h.calls).toHaveLength(calls)
+  })
+})
+
+describe("manual versus automatic recovery (FR-011, FR-013, T010)", () => {
+  it("resumes by itself once an ineligible account becomes eligible", async () => {
+    h.conn.blocked.set("r1", "not_eligible")
+    const r = submit("leap-years")
+    await h.drain()
+    expect(state(built(r)).pauseReason).toBe("not_eligible")
+    expect(continueBuild(deps, built(r))).toEqual({
+      ok: false,
+      reason: "automatic",
+      pauseReason: "not_eligible",
+    })
+    h.conn.blocked.delete("r1")
+    await h.drain()
+    expect(state(built(r)).state).toBe("done")
+  }, 60_000)
+
+  it("resumes by itself when the original account returns after lost access", async () => {
+    const r = submit("leap-years")
+    h.conn.active = null
+    await h.drain()
+    expect(state(built(r)).pauseReason).toBe("access_lost")
+    h.conn.active = "r1"
+    await h.drain()
+    expect(state(built(r)).state).toBe("done")
+  }, 60_000)
+
+  it("turns lost access into a switch when another account connects", async () => {
+    const r = submit("leap-years")
+    h.conn.active = null
+    await h.drain()
+    h.conn.active = "r2"
+    await h.drain()
+    expect(state(built(r)).pauseReason).toBe("different_account")
+  })
+
+  it.each([
+    ["usage_limit", () => providerError("usage_limit")],
+    ["interrupted", () => new Error("defect")],
+  ] as const)(
+    "keeps a %s pause through a disconnect and reconnect until Continue",
+    async (reason, error) => {
+      const log = { error: () => {} }
+      h.restart({ log })
+      const r = submit("leap-years")
+      h.hook.fn = (n) => {
+        if (n === 1) throw error()
+      }
+      await h.drain()
+      expect(state(built(r)).pauseReason).toBe(reason)
+      h.conn.active = null
+      await h.drain()
+      h.conn.active = "r2"
+      await h.drain()
+      h.conn.active = "r1"
+      await h.drain()
+      // Changing the active registration alone does not clear it (FR-013).
+      expect(state(built(r))).toMatchObject({
+        state: "paused",
+        pauseReason: reason,
+      })
+      expect(h.calls).toHaveLength(1)
+      expect(continueBuild(deps, built(r))).toEqual({ ok: true })
+      await h.drain()
+      expect(state(built(r)).state).toBe("done")
+    },
+    60_000
+  )
 })
 
 describe("starting over (FR-010, US3 scenario 4)", () => {

@@ -61,7 +61,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 ### Implementation for User Story 3
 
-- [ ] T010 [US3] Complete pause, resume, cancel, and start-over in `lib/builds/` and `app/actions/requests.ts`. Verify queue blocking, usage-limit behavior across entry points and after cancellation, manual versus automatic recovery, and cancellation before publication (FR-004, FR-008, FR-010–FR-013).
+- [x] T010 [US3] Complete pause, resume, cancel, and start-over in `lib/builds/` and `app/actions/requests.ts`. Verify queue blocking, usage-limit behavior across entry points and after cancellation, manual versus automatic recovery, and cancellation before publication (FR-004, FR-008, FR-010–FR-013).
 
 ## Phase 6 — User Story 4 · Build a course as the operator (Priority: P2)
 
