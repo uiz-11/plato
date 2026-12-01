@@ -196,7 +196,12 @@ export class FakeChatGPT {
   /** `fetch` for every endpoint under `base`. */
   readonly fetch: typeof fetch = async (input, init) => {
     const req = new Request(input, init)
-    const signal = req.signal
+    // The caller's own signal, not `req.signal`: Node links a Request's
+    // signal to its source only weakly, so after garbage collection an abort
+    // never reaches it and a hanging stream never ends.
+    const signal =
+      init?.signal ??
+      (input instanceof Request ? input.signal : new AbortController().signal)
     const reason = () =>
       signal.reason ?? new DOMException("Aborted", "AbortError")
     if (signal.aborted) throw reason()
@@ -205,7 +210,7 @@ export class FakeChatGPT {
     return new Promise<Response>((resolve, reject) => {
       const onAbort = () => reject(reason())
       signal.addEventListener("abort", onAbort, { once: true })
-      this.handle(req).then(
+      this.handle(req, signal).then(
         (res) => {
           signal.removeEventListener("abort", onAbort)
           resolve(res)
@@ -232,7 +237,10 @@ export class FakeChatGPT {
 
   // -------------------------------------------------------------------------
 
-  async handle(req: Request): Promise<Response> {
+  async handle(
+    req: Request,
+    signal: AbortSignal = req.signal
+  ): Promise<Response> {
     const url = new URL(req.url)
     const prefix = new URL(this.base).pathname.replace(/\/+$/, "")
     const path = url.pathname.slice(prefix.length) || "/"
@@ -280,7 +288,7 @@ export class FakeChatGPT {
         return this.withAccess(req, () => json({ models: this.models }))
       case "POST /v1/responses":
         return this.withAccess(req, (token) =>
-          this.responsesEndpoint(body ?? {}, token, req.signal)
+          this.responsesEndpoint(body ?? {}, token, signal)
         )
       default:
         return json(
@@ -698,7 +706,7 @@ export async function serveFake(
         body: chunks.length ? Buffer.concat(chunks) : undefined,
         signal: controller.signal,
       })
-      const res = await fake!.handle(req)
+      const res = await fake!.handle(req, controller.signal)
       outgoing.writeHead(res.status, Object.fromEntries(res.headers))
       if (res.body) {
         const reader = res.body.getReader()
