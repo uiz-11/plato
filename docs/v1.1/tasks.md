@@ -38,7 +38,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 ### Implementation for User Story 1
 
-- [ ] T005 [US1] Add learner-gated authorization, account selection, and plan-usage controls in the shell and `app/actions/settings.ts`. Verify approved branding, the first-visit offer, the first-use notice, server-install guidance, and connection recovery and disconnect messages (FR-001–FR-005).
+- [x] T005 [US1] Add learner-gated authorization, account selection, and plan-usage controls in the shell and `app/actions/settings.ts`. Verify approved branding, the first-visit offer, the first-use notice, server-install guidance, and connection recovery and disconnect messages (FR-001–FR-005).
 
 ## Phase 4 — User Story 2 · Request a course and follow it to publication (Priority: P1)
 

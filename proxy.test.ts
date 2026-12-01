@@ -15,6 +15,8 @@ describe("proxy matcher", () => {
     ["/unlocked", true],
     ["/apiary", true],
     ["/favicon.icox", true],
+    ["/auth/callbackx", true],
+    ["/auth", true],
     ["/_next/staticfoo", true],
     ["/_next/imagefoo", true],
     ["/unlock", false],
@@ -23,6 +25,7 @@ describe("proxy matcher", () => {
     ["/_next/static/chunks/main.js", false],
     ["/_next/image?url=x", false],
     ["/favicon.ico", false],
+    ["/auth/callback?state=s&code=c", false],
   ])("%s → runs: %s", (url, runs) => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(runs)
   })

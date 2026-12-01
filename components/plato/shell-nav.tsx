@@ -2,12 +2,19 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { HouseIcon, LibraryIcon, PlusIcon, type LucideIcon } from "lucide-react"
+import {
+  HouseIcon,
+  LibraryIcon,
+  PlusIcon,
+  SettingsIcon,
+  type LucideIcon,
+} from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -36,6 +43,12 @@ const LIBRARY: NavItem = {
   href: "/library",
   label: "Library",
   icon: LibraryIcon,
+}
+// v1.1: the ChatGPT connection lives here (WF-A).
+const SETTINGS: NavItem = {
+  href: "/settings",
+  label: "Settings",
+  icon: SettingsIcon,
 }
 const NEW_REQUEST_HREF = "/new"
 const NEW_REQUEST_LABEL = "New request"
@@ -89,7 +102,10 @@ function SidebarLink({ item }: { item: NavItem }) {
   )
 }
 
-/** Desktop sidebar: Today and Library, then "+ New request" (WF-A1). */
+/**
+ * Desktop sidebar: Today and Library, then "+ New request" (WF-A1), and
+ * Settings at the bottom (v1.1 WF-A).
+ */
 export function AppSidebar() {
   const newCurrent = useCurrent(NEW_REQUEST_HREF)
   return (
@@ -128,34 +144,53 @@ export function AppSidebar() {
           </Link>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarLink item={SETTINGS} />
+        </SidebarMenu>
+      </SidebarFooter>
     </Sidebar>
   )
 }
 
+/** A 44px header icon link, with a bar as well as the shade when current. */
+function HeaderLink({ href, label, icon: Icon }: NavItem) {
+  const current = useCurrent(href)
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      aria-current={current ? "page" : undefined}
+      className={cn(
+        buttonVariants({ variant: "ghost", size: "icon-lg" }),
+        "relative size-11 focus-visible:ring-ring aria-[current=page]:bg-muted aria-[current=page]:before:absolute aria-[current=page]:before:bottom-1 aria-[current=page]:before:left-1/2 aria-[current=page]:before:h-0.5 aria-[current=page]:before:w-4 aria-[current=page]:before:-translate-x-1/2 aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-foreground"
+      )}
+    >
+      <Icon className="size-5" aria-hidden />
+    </Link>
+  )
+}
+
 /**
- * Phone header: the wordmark and "+" for New request (WF-I1). It keeps the
- * wordmark rather than the page title; pages carry their own heading (§9.4).
+ * Phone header: the wordmark, Settings, and "+" for New request (WF-I1, v1.1
+ * WF-F1). It keeps the wordmark rather than the page title; pages carry
+ * their own heading (§9.4).
  */
 export function PhoneHeader() {
-  const current = useCurrent(NEW_REQUEST_HREF)
   return (
     <header
       data-slot="phone-header"
       className="sticky top-0 z-20 flex h-(--phone-header-h) items-center justify-between border-b bg-background/95 px-2 backdrop-blur supports-backdrop-filter:bg-background/80 md:hidden"
     >
       <Wordmark />
-      <Link
-        href={NEW_REQUEST_HREF}
-        aria-label={NEW_REQUEST_LABEL}
-        aria-current={current ? "page" : undefined}
-        className={cn(
-          buttonVariants({ variant: "ghost", size: "icon-lg" }),
-          // 44px tap target (WF-I). When current, a bar as well as the shade.
-          "relative size-11 focus-visible:ring-ring aria-[current=page]:bg-muted aria-[current=page]:before:absolute aria-[current=page]:before:bottom-1 aria-[current=page]:before:left-1/2 aria-[current=page]:before:h-0.5 aria-[current=page]:before:w-4 aria-[current=page]:before:-translate-x-1/2 aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-foreground"
-        )}
-      >
-        <PlusIcon className="size-5" aria-hidden />
-      </Link>
+      <div className="flex items-center">
+        <HeaderLink {...SETTINGS} />
+        <HeaderLink
+          href={NEW_REQUEST_HREF}
+          label={NEW_REQUEST_LABEL}
+          icon={PlusIcon}
+        />
+      </div>
     </header>
   )
 }

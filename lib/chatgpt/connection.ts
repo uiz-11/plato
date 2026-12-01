@@ -7,7 +7,7 @@
 
 import { randomUUID } from "node:crypto"
 
-import { and, eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 
 import type { PauseReason } from "../builder/types"
 import type { Db } from "../db/client"
@@ -276,6 +276,31 @@ export class ChatGPTConnection {
 
   activeRegistrationId(): string | null {
     return this.connectionRow().activeRegistrationId
+  }
+
+  /** The first-visit offer was answered, so it does not show again (FR-005). */
+  markOfferSeen(): void {
+    this.db
+      .update(chatgptConnection)
+      .set({ offerSeenAt: this.now(), updatedAt: this.now() })
+      .where(
+        and(eq(chatgptConnection.id, 1), isNull(chatgptConnection.offerSeenAt))
+      )
+      .run()
+  }
+
+  /** The learner dismissed the first-use notice; it never shows again (SC-001). */
+  dismissPlanNotice(): void {
+    this.db
+      .update(chatgptConnection)
+      .set({ planNoticeDismissedAt: this.now(), updatedAt: this.now() })
+      .where(
+        and(
+          eq(chatgptConnection.id, 1),
+          isNull(chatgptConnection.planNoticeDismissedAt)
+        )
+      )
+      .run()
   }
 
   // -------------------------------------------------------------------------

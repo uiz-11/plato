@@ -33,8 +33,10 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Everything except /unlock, Next's static files and image optimizer, the
-  // favicon, and /api/* (Route Handlers authenticate themselves).
+  // favicon, /api/* (Route Handlers authenticate themselves), and ChatGPT's
+  // /auth/callback, which its OAuth state authenticates (plan: ChatGPT
+  // connection).
   matcher: [
-    "/((?!unlock$|unlock/|api$|api/|_next/static/|_next/image$|_next/image/|favicon\\.ico$).*)",
+    "/((?!unlock$|unlock/|api$|api/|auth/callback$|_next/static/|_next/image$|_next/image/|favicon\\.ico$).*)",
   ],
 }

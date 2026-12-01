@@ -70,6 +70,16 @@ const shellScreens: Array<{
     },
   },
   { name: "sources", path: `/courses/${ENC.id}/sources` },
+  { name: "settings", path: "/settings" },
+  {
+    name: "settings, ChatGPT menu",
+    path: "/settings",
+    then: async (page) => {
+      await page.getByRole("button", { name: "ChatGPT actions" }).click()
+      await expect(page.getByRole("menu")).toBeVisible()
+      await expect(page.getByRole("menu")).toHaveCSS("opacity", "1")
+    },
+  },
   { name: "not found", path: "/no-such-page" },
 ]
 
