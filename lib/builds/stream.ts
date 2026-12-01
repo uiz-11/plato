@@ -93,7 +93,9 @@ export function buildEventStream(
             }
           }
           if (opts.notices !== false)
-            for (const n of claimNotices(db, streamId, at, opts.bootAt))
+            // Claims compare with the process start in wall-clock time,
+            // which the test clock never shifts.
+            for (const n of claimNotices(db, streamId, Date.now(), opts.bootAt))
               controller.enqueue(frame("notice", n))
         } catch {
           close()

@@ -15,7 +15,8 @@ beforeEach(() => {
 })
 afterEach(() => h.close())
 
-const BOOT = Date.parse("2026-12-01T00:00:00Z")
+// Before both the harness clock and the wall clock the stream claims with.
+const BOOT = Math.min(Date.now(), Date.parse("2026-12-01T09:00:00Z")) - 60_000
 const at = () => h.clock.t
 
 /** A paused build with its notice waiting. */

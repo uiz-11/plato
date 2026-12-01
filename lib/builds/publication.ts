@@ -113,15 +113,34 @@ function writeBuiltManifest(builtRoot: string, entries: PublishedEntry[]) {
   }
 }
 
-/** The entry that published `requestId`, if it committed. */
+/**
+ * The built course `courseId` this build planned for `requestId`, if its
+ * entry committed. Matching the id as well as the request ties the entry to
+ * this build: a start-over of a request whose earlier course left the
+ * catalog plans a new id, so the earlier entry is not its commit. An
+ * unreadable manifest counts as no commit; publishing refuses to write over
+ * it.
+ */
 export function committedEntry(
   builtRoot: string,
-  requestId: string
+  requestId: string,
+  courseId: string | null
 ): PublishedEntry | null {
+  if (!courseId) return null
+  let manifest: PublishedEntry[]
+  try {
+    manifest = readBuiltManifest(builtRoot)
+  } catch (error) {
+    if (error instanceof ContentError) return null
+    throw error
+  }
   return (
-    readBuiltManifest(builtRoot).find((e) => e.requestId === requestId) ?? null
+    manifest.find((e) => e.requestId === requestId && e.id === courseId) ?? null
   )
 }
+
+/** The course id a build plans to publish, from its workspace. */
+export type PlannedCourse = (buildId: string) => string | null
 
 // ---------------------------------------------------------------------------
 // Ids in use
@@ -178,7 +197,9 @@ async function publishLocked(
 ): Promise<{ courseId: string }> {
   const built = deps.roots.built
   const manifest = readBuiltManifest(built)
-  const done = manifest.find((e) => e.requestId === c.requestId)
+  const done = manifest.find(
+    (e) => e.requestId === c.requestId && e.id === c.courseId
+  )
   if (done) return { courseId: done.id }
 
   // Under the lock: a build cancelled before this point never publishes.
@@ -257,11 +278,16 @@ export function cancelBuild(
   db: Db,
   buildId: string,
   roots: CatalogRoots,
-  at: number
+  at: number,
+  planned: PlannedCourse
 ): Promise<CancelResult> {
   return withPublicationLock(roots.built, (): CancelResult => {
     const row = db
-      .select({ requestId: build.requestId, origin: build.origin })
+      .select({
+        requestId: build.requestId,
+        origin: build.origin,
+        stage: build.stage,
+      })
       .from(build)
       .where(
         and(
@@ -271,7 +297,11 @@ export function cancelBuild(
       )
       .get()
     if (!row) return { cancelled: false, reason: "ended" }
-    if (row.origin === "app" && committedEntry(roots.built, row.requestId))
+    if (
+      row.origin === "app" &&
+      row.stage === "publish" &&
+      committedEntry(roots.built, row.requestId, planned(buildId))
+    )
       return { cancelled: false, reason: "published" }
     applyEvent(db, buildId, { type: "cancel" }, at)
     return { cancelled: true }
@@ -283,19 +313,15 @@ export function cancelBuild(
 
 /**
  * Completes publications that committed without the build recording it:
- * each active app build whose request is in the built manifest ends *Done*.
- * Returns the builds it completed.
+ * each active app build at Publish whose planned course is in the built
+ * manifest ends *Done*. Returns the builds it completed.
  */
 export function completeCommittedPublications(
   db: Db,
   roots: CatalogRoots,
-  at: number
+  at: number,
+  planned: PlannedCourse
 ): string[] {
-  const manifest = readBuiltManifest(roots.built)
-  if (!manifest.length) return []
-  const byRequest = new Map(
-    manifest.filter((e) => e.requestId).map((e) => [e.requestId!, e.id])
-  )
   const done: string[] = []
   for (const b of db
     .select({ id: build.id, requestId: build.requestId })
@@ -310,9 +336,9 @@ export function completeCommittedPublications(
       )
     )
     .all()) {
-    const courseId = byRequest.get(b.requestId)
-    if (!courseId) continue
-    applyEvent(db, b.id, { type: "published", courseId }, at)
+    const entry = committedEntry(roots.built, b.requestId, planned(b.id))
+    if (!entry) continue
+    applyEvent(db, b.id, { type: "published", courseId: entry.id }, at)
     done.push(b.id)
   }
   return done

@@ -15,6 +15,7 @@ import {
   readBuiltManifest,
   type PublisherDeps,
 } from "./publication"
+import { enqueueBuild } from "./queue"
 
 // Recoverable in-app publication (tasks T007; spec FR-010, FR-020; plan:
 // In-app publication).
@@ -145,6 +146,56 @@ describe("recovery at start-up", () => {
     )
     expect(h.runner.recover().completed).toEqual([])
     expect(loadBuild(h.db, a.buildId).state).toBe("queued")
+  })
+})
+
+describe("a request with an earlier built entry", () => {
+  function staleEntry(requestId: string) {
+    mkdirSync(h.roots.built, { recursive: true })
+    writeFileSync(
+      join(h.roots.built, "published.json"),
+      JSON.stringify({
+        courses: [
+          {
+            id: "leap-years-9zzz",
+            requestId,
+            publishedAt: "2026-11-01T00:00:00Z",
+          },
+        ],
+      })
+    )
+  }
+
+  it("a start-over can be cancelled, and publishes its own course", async () => {
+    h = createHarness()
+    const a = h.submit("leap-years")
+    // An earlier course for the request left the catalog (Not built).
+    staleEntry(a.requestId)
+    expect(await h.runner.cancel(a.buildId)).toEqual({ cancelled: true })
+    const again = enqueueBuild(
+      h.db,
+      { requestId: a.requestId, registrationId: "r1" },
+      h.clock.t
+    )
+    await h.drain()
+    const snap = loadBuild(h.db, again)
+    expect(snap.state).toBe("done")
+    expect(snap.courseId).not.toBe("leap-years-9zzz")
+    expect(readBuiltManifest(h.roots.built).map((e) => e.id)).toEqual([
+      "leap-years-9zzz",
+      snap.courseId,
+    ])
+  }, 60_000)
+})
+
+describe("an unreadable built manifest", () => {
+  it("does not stop recovery or cancelling", async () => {
+    h = createHarness()
+    const a = h.submit("leap-years")
+    mkdirSync(h.roots.built, { recursive: true })
+    writeFileSync(join(h.roots.built, "published.json"), '{ "courses": [')
+    expect(h.runner.recover()).toEqual({ completed: [], discarded: [] })
+    expect(await h.runner.cancel(a.buildId)).toEqual({ cancelled: true })
   })
 })
 

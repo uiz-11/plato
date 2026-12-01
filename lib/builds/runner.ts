@@ -157,7 +157,13 @@ export class BuildRunner {
     if (!this.stopped) return
     this.stopped = false
     this.halted = false
-    this.recover()
+    try {
+      this.recover()
+    } catch (error) {
+      // The queue still runs; what recovery could not finish waits for the
+      // front of the queue to reach it.
+      this.log.error("Build recovery failed:", error)
+    }
     this.loop = this.work()
   }
 
@@ -199,7 +205,8 @@ export class BuildRunner {
       this.deps.db,
       buildId,
       this.deps.roots,
-      this.deps.now()
+      this.deps.now(),
+      this.planned
     )
     if (result.cancelled) {
       if (this.current?.buildId === buildId) this.current.controller.abort()
@@ -220,7 +227,12 @@ export class BuildRunner {
    */
   recover(): { completed: string[]; discarded: string[] } {
     const { db, roots } = this.deps
-    const completed = completeCommittedPublications(db, roots, this.deps.now())
+    const completed = completeCommittedPublications(
+      db,
+      roots,
+      this.deps.now(),
+      this.planned
+    )
     const discarded = discardUncommitted(roots.built, this.publishing())
     const active = new Set(
       db
@@ -264,6 +276,10 @@ export class BuildRunner {
     }
     return ids
   }
+
+  /** The course id a build's workspace plans to publish. */
+  private readonly planned = (buildId: string) =>
+    plannedCourseId(this.workspaceDir(buildId))
 
   private workspaceDir(buildId: string): string {
     return join(this.deps.workspaces, buildId)
@@ -323,7 +339,11 @@ export class BuildRunner {
 
     // Its course committed before the build could record it (recovery).
     if (front.stage === "publish") {
-      const entry = committedEntry(this.deps.roots.built, front.requestId)
+      const entry = committedEntry(
+        this.deps.roots.built,
+        front.requestId,
+        this.planned(front.id)
+      )
       if (entry) {
         this.apply(front.id, { type: "published", courseId: entry.id })
         this.cleanUp(front.id)
