@@ -1,0 +1,207 @@
+import { rmSync } from "node:fs"
+
+import { expect, test, type Page } from "@playwright/test"
+
+import { fakeChatGPTURL } from "./auth"
+import { LEAP, Seed } from "./seed"
+
+// US1 · Connect my ChatGPT plan (tasks T005; spec FR-001–FR-005, SC-001),
+// against the fake provider (e2e/fake-chatgpt.ts): the first-visit offer,
+// cancelled and declined consent, the first-use notice, a cancelled switch
+// and disconnect. A server install is in chatgpt-server.spec.ts.
+
+type Control = {
+  reset?: boolean
+  consent?: "approve" | "deny" | "no_plan_usage"
+  account?: { sub: string; email: string }
+}
+
+/** Scripts the learner's next choices on ChatGPT. */
+async function onChatGPT(control: Control) {
+  const res = await fetch(fakeChatGPTURL, {
+    method: "POST",
+    body: JSON.stringify(control),
+  })
+  expect(res.ok).toBe(true)
+}
+
+const connections = (page: Page) =>
+  page.getByRole("region", { name: "Connections" })
+const status = (page: Page) =>
+  connections(page).locator("[data-slot=connection-status]")
+const message = (page: Page) => connections(page).getByRole("status")
+
+/** Opens the ⋯ menu and picks an item. */
+async function menu(page: Page, item: string) {
+  await page.getByRole("button", { name: "ChatGPT actions" }).click()
+  await page.getByRole("menuitem", { name: item }).click()
+}
+
+const notice = (page: Page) =>
+  page.getByRole("alertdialog", { name: "You're using your ChatGPT plan" })
+
+/**
+ * Back from ChatGPT: Settings, with focus on the ChatGPT heading (WF-G), or
+ * first the one-time notice when plan usage was just enabled.
+ */
+async function returned(
+  page: Page,
+  says: string,
+  { firstUse = false }: { firstUse?: boolean } = {}
+) {
+  await expect(page).toHaveURL("/settings")
+  if (firstUse) {
+    await expect(notice(page)).toContainText("counts toward your ChatGPT plan")
+    await notice(page).getByRole("button", { name: "Got it" }).click()
+    await expect(notice(page)).toHaveCount(0)
+  } else
+    await expect(
+      page.getByRole("heading", { name: "ChatGPT", exact: true })
+    ).toBeFocused()
+  await expect(message(page)).toHaveText(says)
+}
+
+async function connect(page: Page) {
+  await page.goto("/settings")
+  await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
+  await returned(page, "Connected to ChatGPT.", { firstUse: true })
+}
+
+let seed: Seed
+test.beforeEach(async () => {
+  seed = new Seed().reset().chatgpt({ offerSeen: false })
+  await onChatGPT({ reset: true })
+})
+test.afterEach(() => {
+  seed.reset().close()
+})
+
+test("first visit: cancelled consent, then connected with the notice once @phone", async ({
+  page,
+}) => {
+  await page.goto("/")
+  const offer = page.getByRole("alertdialog", {
+    name: "Build courses with your ChatGPT plan",
+  })
+  await expect(offer).toContainText("can't see your ChatGPT conversations")
+
+  await onChatGPT({ consent: "deny" })
+  await offer.getByRole("button", { name: /Continue with ChatGPT/ }).click()
+  await returned(page, "ChatGPT sign-in was cancelled. Nothing changed.")
+  await expect(status(page)).toHaveText("Not connected")
+
+  // The offer was answered; it doesn't come back.
+  await page.goto("/")
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(offer).toHaveCount(0)
+
+  await onChatGPT({ consent: "approve" })
+  await page.goto("/settings")
+  await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
+  await returned(page, "Connected to ChatGPT.", { firstUse: true })
+  await expect(status(page)).toHaveText("Connected")
+  await expect(connections(page)).toContainText("learner@example.com")
+  await expect(
+    connections(page).getByRole("link", { name: /Manage usage/ })
+  ).toHaveAttribute("href", "https://chatgpt.com/settings/usage")
+  await expect(connections(page)).toContainText("Using ChatGPT plan")
+
+  // Shown once (SC-001).
+  await page.reload()
+  await expect(status(page)).toHaveText("Connected")
+  await expect(notice(page)).toHaveCount(0)
+})
+
+test("declined plan usage shows Plan usage off, then allows it (US1 scenario 2)", async ({
+  page,
+}) => {
+  await onChatGPT({ consent: "no_plan_usage" })
+  await page.goto("/settings")
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: /Continue with ChatGPT/ })
+    .click()
+  await returned(page, "Signed in. Plan usage stays off until you allow it.")
+  await expect(status(page)).toHaveText("Plan usage off")
+  await expect(connections(page)).not.toContainText("Using ChatGPT plan")
+
+  await onChatGPT({ consent: "approve" })
+  await connections(page)
+    .getByRole("button", { name: "Allow plan usage" })
+    .click()
+  await returned(page, "Connected to ChatGPT.", { firstUse: true })
+  await expect(status(page)).toHaveText("Connected")
+})
+
+test("a cancelled switch keeps the active account", async ({ page }) => {
+  seed.chatgpt({ offerSeen: true })
+  await connect(page)
+
+  await onChatGPT({
+    consent: "deny",
+    account: { sub: "user-work", email: "work@example.com" },
+  })
+  await menu(page, "Switch account")
+  const picker = page.getByRole("dialog", { name: "Switch account" })
+  await picker.getByRole("button", { name: /Continue with ChatGPT/ }).click()
+  await returned(page, "ChatGPT sign-in was cancelled. Nothing changed.")
+  await expect(connections(page)).toContainText("learner@example.com")
+  await expect(status(page)).toHaveText("Connected")
+
+  // Signing in without plan usage doesn't switch either (FR-004).
+  await onChatGPT({ consent: "no_plan_usage" })
+  await menu(page, "Switch account")
+  await picker.getByRole("button", { name: /Continue with ChatGPT/ }).click()
+  await returned(
+    page,
+    "Plan usage wasn't allowed, so your current account stays active."
+  )
+  await expect(connections(page)).toContainText("learner@example.com")
+})
+
+test("disconnect keeps published courses usable (US1 scenario 3) @phone", async ({
+  page,
+}) => {
+  seed.chatgpt({ offerSeen: true })
+  await connect(page)
+
+  await menu(page, "Disconnect")
+  const confirm = page.getByRole("alertdialog", { name: "Disconnect ChatGPT?" })
+  await expect(confirm).toContainText("courses stay")
+  await confirm.getByRole("button", { name: "Disconnect" }).click()
+  await expect(message(page)).toHaveText(
+    "Disconnected. Your courses stay available."
+  )
+  await expect(status(page)).toHaveText("Not connected")
+
+  await page.goto(`/courses/${LEAP.id}/syllabus`)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "leap years"
+  )
+  await page.goto("/")
+  await page
+    .getByRole("button", { name: /^Start/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(/\/session\//)
+})
+
+test("a restore without tokens reconnects the same account", async ({
+  page,
+}) => {
+  seed.chatgpt({ offerSeen: true })
+  await connect(page)
+  // A restore brings back the database but never the credentials.
+  rmSync(`${process.env.PLATO_E2E_DB_PATH}.credentials`, {
+    recursive: true,
+    force: true,
+  })
+  await page.reload()
+  await expect(status(page)).toHaveText("Not connected")
+
+  await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
+  const picker = page.getByRole("dialog", { name: "Choose a ChatGPT account" })
+  await picker.getByRole("button", { name: /learner@example\.com/ }).click()
+  await returned(page, "Connected to ChatGPT.")
+  expect(seed.chatgptRegistrations()).toBe(1)
+})

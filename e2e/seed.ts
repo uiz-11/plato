@@ -84,6 +84,33 @@ export class Seed {
       DELETE FROM course_request;
       UPDATE settings SET session_minutes = 15, hide_timer = 0;
     `)
+    return this.chatgpt({ offerSeen: true })
+  }
+
+  /**
+   * Forgets every ChatGPT account (T005). Specs other than the connection's
+   * keep the first-visit offer answered, so it never covers their pages.
+   */
+  /** Saved ChatGPT registrations. */
+  chatgptRegistrations(): number {
+    return (
+      this.db
+        .prepare("SELECT count(*) AS n FROM chatgpt_registration")
+        .get() as {
+        n: number
+      }
+    ).n
+  }
+
+  chatgpt({ offerSeen }: { offerSeen: boolean }): this {
+    this.db.exec(`
+      UPDATE chatgpt_connection SET
+        active_registration_id = NULL,
+        offer_seen_at = ${offerSeen ? Date.now() : "NULL"},
+        plan_usage_first_enabled_at = NULL,
+        plan_notice_dismissed_at = NULL;
+      DELETE FROM chatgpt_registration;
+    `)
     return this
   }
 

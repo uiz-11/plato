@@ -1,0 +1,122 @@
+import type { ComponentProps } from "react"
+import Image from "next/image"
+
+import { MANAGE_USAGE_URL } from "@/lib/chatgpt/provider"
+import { cn } from "@/lib/utils"
+
+// OpenAI's approved Sign in with ChatGPT branding (spec FR-005; research:
+// Branding): the vendored logo, the Continue with ChatGPT button and the
+// Using ChatGPT plan label with its Manage usage link.
+
+/** The ChatGPT logo in black, or white on dark, following the theme. */
+export function ChatGPTLogo({
+  className,
+  invert = false,
+}: {
+  className?: string
+  /** White on a light theme, as on the black button. */
+  invert?: boolean
+}) {
+  const img = "size-[21px] shrink-0"
+  return (
+    <>
+      <Image
+        unoptimized
+        src="/chatgpt-logo-black.svg"
+        alt=""
+        width={21}
+        height={21}
+        className={cn(
+          img,
+          invert ? "hidden dark:block" : "dark:hidden",
+          className
+        )}
+      />
+      <Image
+        unoptimized
+        src="/chatgpt-logo-white.svg"
+        alt=""
+        width={21}
+        height={21}
+        className={cn(
+          img,
+          invert ? "dark:hidden" : "hidden dark:block",
+          className
+        )}
+      />
+    </>
+  )
+}
+
+/**
+ * The approved button: black with the white logo (white on a dark theme),
+ * 45px tall, up to 242px wide. It says it opens ChatGPT (WF-G).
+ */
+export function ContinueWithChatGPT({
+  className,
+  opensChatGPT = true,
+  ...props
+}: Omit<ComponentProps<"button">, "children"> & {
+  /** False on a server install, where it opens Settings instead. */
+  opensChatGPT?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      data-oai-siwc-button=""
+      className={cn(
+        "inline-flex h-[45px] w-full max-w-[242px] min-w-0 shrink items-center justify-center gap-3 rounded-[12px] bg-black px-5 text-[15px] font-medium whitespace-nowrap text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-offset-2 disabled:opacity-50 dark:bg-white dark:text-black",
+        className
+      )}
+      {...props}
+    >
+      <ChatGPTLogo invert />
+      <span>
+        Continue with ChatGPT
+        {opensChatGPT && <span className="sr-only"> (opens ChatGPT)</span>}
+      </span>
+    </button>
+  )
+}
+
+/** A link to ChatGPT usage settings, in a new tab (FR-005, FR-012). */
+export function ManageUsageLink({
+  className,
+  children = "Manage usage",
+}: {
+  className?: string
+  children?: React.ReactNode
+}) {
+  return (
+    <a
+      href={MANAGE_USAGE_URL}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(
+        "rounded-sm underline underline-offset-4 focus-ring",
+        className
+      )}
+    >
+      {children}
+      <span className="sr-only"> (opens ChatGPT)</span>
+    </a>
+  )
+}
+
+/** *Using ChatGPT plan · Manage usage*, at each connected AI entry point (FR-005). */
+export function PlanUsage({ className }: { className?: string }) {
+  return (
+    <span
+      data-slot="plan-usage"
+      className={cn(
+        "inline-flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground",
+        className
+      )}
+    >
+      <ChatGPTLogo className="size-3.5" />
+      <span>Using ChatGPT plan</span>
+      <span aria-hidden>·</span>
+      <ManageUsageLink className="text-foreground" />
+    </span>
+  )
+}

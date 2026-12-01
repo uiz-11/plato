@@ -1,15 +1,19 @@
+import { ConnectionPrompts } from "@/components/plato/chatgpt/connection-prompts"
 import {
   AppSidebar,
   PhoneHeader,
   PhoneTabs,
 } from "@/components/plato/shell-nav"
 import { SidebarProvider } from "@/components/ui/sidebar"
+import { getConnection } from "@/lib/dal/chatgpt"
 
 // Shell chrome (§8.1): the sidebar on desktop; on phone, a header with "+"
-// for New request and bottom tabs for Today and Library (WF-I).
-export default function ShellLayout({
+// for New request and bottom tabs for Today and Library (WF-I). Every shell
+// page can show the one-time ChatGPT prompts (spec FR-005).
+export default async function ShellLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const connection = await getConnection()
   return (
     // The sidebar never collapses, so Cmd/Ctrl+B stays the browser's.
     <SidebarProvider keyboardShortcut={false}>
@@ -33,6 +37,15 @@ export default function ShellLayout({
         </main>
         <PhoneTabs />
       </div>
+      <ConnectionPrompts
+        offer={
+          !connection.offerSeen &&
+          connection.state === "not_connected" &&
+          connection.registrations.length === 0
+        }
+        notice={connection.showPlanNotice}
+        local={connection.local}
+      />
     </SidebarProvider>
   )
 }

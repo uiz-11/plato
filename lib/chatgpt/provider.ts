@@ -29,6 +29,9 @@ export const SCOPES = [
 /** ChatGPT Settings → Usage, the target of every **Manage usage** link (FR-005). */
 export const MANAGE_USAGE_URL = "https://chatgpt.com/settings/usage"
 
+/** ChatGPT Settings, where the learner removes Plato's grant (FR-004). */
+export const CHATGPT_SETTINGS_URL = "https://chatgpt.com/settings"
+
 /** The callback path. Only the port of `http://127.0.0.1:<port>` may vary. */
 export const CALLBACK_PATH = "/auth/callback"
 
