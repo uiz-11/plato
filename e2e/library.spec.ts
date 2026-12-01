@@ -39,7 +39,9 @@ test("groups courses and requests by status @phone", async ({ page }) => {
     .getByRole("region", { name: "Complete" })
     .getByRole("link", { name: new RegExp(LEAP.title) })
     .click()
-  await expect(page).toHaveURL(`/courses/${LEAP.id}`)
+  // The course page redirects to its Syllabus, so wait for where it lands;
+  // the bare course URL shows only for a moment and a slow run misses it.
+  await expect(page).toHaveURL(`/courses/${LEAP.id}/syllabus`)
 })
 
 test("lists Ready courses and open requests", async ({ page }) => {
