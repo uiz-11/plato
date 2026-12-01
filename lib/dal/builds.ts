@@ -31,6 +31,8 @@ export interface BuildPageView {
    * never in the activity log (FR-015).
    */
   accounts: { startedOn: string | null; activeOn: string | null } | null
+  /** The failed build this one starts over, if it does (FR-010). */
+  startOverOf: string | null
   /** The published course, once *Done* (WF-D4). */
   course: { id: string; title: string; meta: string } | null
 }
@@ -45,13 +47,14 @@ export async function getBuildPage(
   if (!detail) return null
   const status = getChatGPT().status()
 
+  const row = db
+    .select({ r: build.registrationId, startOverOf: build.startOverOf })
+    .from(build)
+    .where(eq(build.id, buildId))
+    .get()
   let accounts: BuildPageView["accounts"] = null
   if (detail.state === "paused" && detail.pauseReason === "different_account") {
-    const registrationId = db
-      .select({ r: build.registrationId })
-      .from(build)
-      .where(eq(build.id, buildId))
-      .get()?.r
+    const registrationId = row?.r
     const label = (id: string | null | undefined) => {
       const r = status.registrations.find((x) => x.id === id)
       return r ? (r.email ?? r.name) : null
@@ -78,6 +81,7 @@ export async function getBuildPage(
     canStartOver: canStartOver(db, buildId),
     connection: status.state,
     accounts,
+    startOverOf: row?.startOverOf ?? null,
     course,
   }
 }

@@ -29,9 +29,12 @@ export function RequestForm({ connection }: { connection: ConnectionState }) {
   const [text, setText] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  // Saved: a dialog may still be open, but the request must not send twice.
+  const [sent, setSent] = useState(false)
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (sent) return
     startTransition(async () => {
       let result: Awaited<ReturnType<typeof createRequest>>
       try {
@@ -48,6 +51,7 @@ export function RequestForm({ connection }: { connection: ConnectionState }) {
         setError(result.error)
         return
       }
+      setSent(true)
       handle(result.build)
     })
   }
@@ -118,7 +122,7 @@ export function RequestForm({ connection }: { connection: ConnectionState }) {
         <Button
           type="submit"
           size="lg"
-          disabled={pending}
+          disabled={pending || sent}
           className="min-h-11 md:min-h-9"
         >
           {pending ? "Sending…" : "Build course"}

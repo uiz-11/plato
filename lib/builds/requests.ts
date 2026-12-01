@@ -125,7 +125,7 @@ function activeBuildOf(db: Db, requestId: string): string | null {
     db
       .select({ id: build.id, state: build.state })
       .from(build)
-      .where(eq(build.requestId, requestId))
+      .where(and(eq(build.requestId, requestId), eq(build.origin, "app")))
       .orderBy(desc(build.seq))
       .all()
       .find((b) => ["queued", "building", "paused"].includes(b.state))?.id ??
@@ -246,7 +246,7 @@ export function continueBuild(
     return { ok: false, reason: "automatic", pauseReason: reason }
 
   const { state, active } = deps.connection.status()
-  if (reason === "different_account" && !active)
+  if (reason === "different_account" && (state !== "connected" || !active))
     return { ok: false, reason: "connection", state }
 
   try {

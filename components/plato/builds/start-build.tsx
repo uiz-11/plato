@@ -90,7 +90,7 @@ export function useStartBuild(onDone?: () => void) {
               onClick: () => router.push(`/builds/${id}`),
             },
           })
-        }
+        } else toast("This request is already building.")
         break
       case "unavailable":
         toast.error("This request can't be built now.")

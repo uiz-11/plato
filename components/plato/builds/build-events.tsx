@@ -114,11 +114,12 @@ export function BuildEventsProvider({
       ackTimer = null
       const ack = pendingAck
       pendingAck = []
-      if (ack.length)
+      // The route takes at most 100 ids per request.
+      for (let i = 0; i < ack.length; i += 100)
         void fetch(EVENTS, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ack }),
+          body: JSON.stringify({ ack: ack.slice(i, i + 100) }),
           keepalive: true,
         }).catch(() => {
           // Unacknowledged notices come back on the next visit.

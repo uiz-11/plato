@@ -275,6 +275,30 @@ describe("continuing a paused build (FR-011, FR-013, SC-003)", () => {
     expect(state(built(r)).state).toBe("done")
   }, 60_000)
 
+  it("does not move a different-account build onto an account that cannot run it", async () => {
+    const r = submit("leap-years")
+    h.hook.fn = (n) => {
+      if (n === 2) {
+        h.conn.active = "r2"
+        throw providerError("aborted")
+      }
+    }
+    await h.drain()
+    connState = "needs_reconnecting"
+    expect(continueBuild(deps, built(r))).toEqual({
+      ok: false,
+      reason: "connection",
+      state: "needs_reconnecting",
+    })
+    expect(
+      h.db
+        .select()
+        .from(build)
+        .where(eq(build.id, built(r)))
+        .get()!.registrationId
+    ).toBe("r1")
+  })
+
   it("leaves lost access to resume by itself", async () => {
     const r = submit("leap-years")
     h.conn.active = null

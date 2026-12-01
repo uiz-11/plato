@@ -76,6 +76,7 @@ export function BuildView({ view }: { view: BuildPageView }) {
   const d: BuildDetail = live && live.id === view.detail.id ? live : view.detail
   const now = useNow()
   const active = ACTIVE.has(d.state)
+  const logs = activityByStage(d.activity)
 
   return (
     <>
@@ -113,7 +114,7 @@ export function BuildView({ view }: { view: BuildPageView }) {
               key={s.stage}
               stage={s}
               current={s.stage === d.stage}
-              log={activityByStage(d.activity).get(s.stage) ?? []}
+              log={logs.get(s.stage) ?? []}
             />
           ))}
         </ol>
@@ -447,7 +448,21 @@ function BuildAlert({
       break
     case "cancelled":
       title = "Cancelled"
-      text = "Your request is saved to build later."
+      // Cancelling a start-over restores the earlier outcome (FR-010).
+      text = view.startOverOf ? (
+        <>
+          Your request is back to its{" "}
+          <Link
+            href={`/builds/${view.startOverOf}`}
+            className="rounded-sm underline underline-offset-4 focus-ring"
+          >
+            earlier Not built result
+          </Link>
+          .
+        </>
+      ) : (
+        "Your request is saved to build later."
+      )
       break
   }
 
@@ -503,7 +518,10 @@ function BuildAlert({
                   () => startOverBuild(d.id),
                   (r) => {
                     handle(r)
-                    if (r.ok) router.push(`/builds/${r.buildId}`)
+                    // A usage-limit dialog links to the new build itself;
+                    // navigating now would unmount it.
+                    if (r.ok && !r.usageLimited)
+                      router.push(`/builds/${r.buildId}`)
                   }
                 )
               }}

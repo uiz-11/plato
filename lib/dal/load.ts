@@ -257,6 +257,7 @@ export function readRequestBuilds(db: Conn): RequestBuild[] {
     .select({
       id: build.id,
       seq: build.seq,
+      origin: build.origin,
       requestId: build.requestId,
       state: build.state,
       notBuiltReason: build.notBuiltReason,

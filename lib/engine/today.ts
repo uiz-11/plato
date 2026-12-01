@@ -128,7 +128,10 @@ function rowBuild(
   s: RequestStatusInfo,
   builds: readonly RequestBuild[]
 ): string | undefined {
-  const own = builds.filter((b) => b.requestId === requestId && b.id)
+  // An operator build has no build page to open.
+  const own = builds.filter(
+    (b) => b.requestId === requestId && b.id && b.origin !== "operator"
+  )
   if (s.status === "building")
     return own.find((b) => isActiveBuildState(b.state))?.id
   if (s.status !== "not_built") return undefined

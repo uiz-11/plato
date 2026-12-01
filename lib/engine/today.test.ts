@@ -332,6 +332,7 @@ describe("rows below the card", () => {
         {
           id: "b1",
           seq: 1,
+          origin: "app",
           requestId: "r6",
           state: "building",
           notBuiltReason: null,
@@ -371,6 +372,28 @@ describe("rows below the card", () => {
         reservedByOperator: false,
       },
     ])
+  })
+
+  it("never links a row to an operator build, which has no build page", () => {
+    const rows = todayRows({
+      courses: [],
+      requests: [{ id: "r1", text: "Rust", createdAt: 1 }],
+      published: [],
+      notBuilt: [],
+      builds: [
+        {
+          id: "op1",
+          seq: 1,
+          origin: "operator",
+          requestId: "r1",
+          state: "building",
+          notBuiltReason: null,
+          finishedAt: null,
+        },
+      ],
+    })
+    expect(rows.builds).toHaveLength(1)
+    expect(rows.builds[0].buildId).toBeUndefined()
   })
 
   it("todayView combines the card and rows", () => {
