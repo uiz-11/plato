@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { rmSync } from "node:fs"
 
 import Database from "better-sqlite3"
 
@@ -61,7 +62,7 @@ export class Seed {
   private db: Database.Database
   private lastNoteAt = 0
 
-  constructor(path = process.env.PLATO_E2E_DB_PATH!) {
+  constructor(private readonly path = process.env.PLATO_E2E_DB_PATH!) {
     this.db = new Database(path, { fileMustExist: true })
     this.db.pragma("busy_timeout = 5000")
   }
@@ -70,8 +71,13 @@ export class Seed {
     this.db.close()
   }
 
-  /** Clears all progress and requests, and sets the length back to 15. */
+  /**
+   * Clears all progress, requests and courses the app built, and sets the
+   * length back to 15.
+   */
   reset(): this {
+    // The server's PLATO_BUILT_DIR (playwright.config.ts).
+    rmSync(`${this.path}.built`, { recursive: true, force: true })
     this.db.exec(`
       DELETE FROM lesson_progress;
       DELETE FROM guess_answer;

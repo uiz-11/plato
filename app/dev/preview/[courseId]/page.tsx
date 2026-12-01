@@ -8,8 +8,19 @@ import { BeyondLesson, LessonBrief } from "@/components/plato/lesson-brief"
 import type { ExerciseItem } from "@/components/plato/player/exercise"
 import { GuessUnit } from "@/components/plato/player/lesson-steps"
 import { requireLearner } from "@/lib/auth/learner"
-import { getCourse } from "@/lib/content/load"
-import { getRenderedLesson, type RenderedOptions } from "@/lib/content/render"
+import { grantedCourseDir } from "@/lib/builds/preview"
+import {
+  ContentError,
+  getCourse,
+  loadCourseDir,
+  type LoadedCourse,
+} from "@/lib/content/load"
+import {
+  getRenderedLesson,
+  renderLesson,
+  type RenderedLesson,
+  type RenderedOptions,
+} from "@/lib/content/render"
 import { testHooksEnabled } from "@/lib/test-hooks"
 
 import { PreviewExercise, PreviewRecall, PreviewRuntime } from "./preview-items"
@@ -30,15 +41,23 @@ export const metadata: Metadata = { title: "Display check preview" }
  * Each item is a `[data-display-item]` the check measures. It reads no
  * learner data and records nothing, but course content is the learner's to
  * see, so it is gated like every page.
+ *
+ * With `?grant=`, it shows the build draft the app's display check granted
+ * (`lib/builds/preview.ts`), read afresh for each check. Without one, it
+ * shows the catalog's courses and drafts, with test hooks only.
  */
 export default async function PreviewPage(
   props: PageProps<"/dev/preview/[courseId]">
 ) {
-  if (!testHooksEnabled()) notFound()
   await requireLearner()
   const { courseId } = await props.params
-  const course = getCourse(courseId, { includeDrafts: true })
-  if (!course) notFound()
+  const { grant } = await props.searchParams
+  const preview = previewCourse(
+    courseId,
+    typeof grant === "string" ? grant : undefined
+  )
+  if (!preview) notFound()
+  const { course, renderedLesson } = preview
   const ctx: ContentContext = { courseId, surface: "player" }
 
   return (
@@ -49,9 +68,7 @@ export default async function PreviewPage(
         className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-6"
       >
         {course.lessons.map(({ lesson }, n) => {
-          const rendered = getRenderedLesson(courseId, lesson.id, {
-            includeDrafts: true,
-          })
+          const rendered = renderedLesson(lesson.id)
           if (!rendered) throw new Error(`No lesson ${courseId}:${lesson.id}`)
           const number = n + 1
           const guessPicks = Object.fromEntries(
@@ -157,6 +174,47 @@ export default async function PreviewPage(
         })}
       </main>
     </PreviewRuntime>
+  )
+}
+
+function previewCourse(
+  courseId: string,
+  grant: string | undefined
+): {
+  course: LoadedCourse
+  renderedLesson: (lessonId: string) => RenderedLesson | null
+} | null {
+  const granted = grantedCourseDir(grant, courseId)
+  if (granted) {
+    // Read afresh for each check, and once per check: the draft changes
+    // between fixes, not while it is checked.
+    let course: LoadedCourse
+    try {
+      course = granted.memo("course", () =>
+        loadCourseDir(granted.dir, null, granted.root, "built")
+      )
+    } catch (error) {
+      if (error instanceof ContentError) return null
+      throw error
+    }
+    return {
+      course,
+      renderedLesson: (lessonId) =>
+        course.lessonsById.has(lessonId)
+          ? granted.memo(`lesson\0${lessonId}`, () =>
+              renderLesson(course, lessonId)
+            )
+          : null,
+    }
+  }
+  if (!testHooksEnabled()) return null
+  const course = getCourse(courseId, { includeDrafts: true })
+  return (
+    course && {
+      course,
+      renderedLesson: (lessonId) =>
+        getRenderedLesson(courseId, lessonId, { includeDrafts: true }),
+    }
   )
 }
 

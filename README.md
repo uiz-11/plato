@@ -12,7 +12,7 @@ npm run dev                # http://localhost:3000, database at ./plato.db
 npm run dev:fixtures       # the same, with the e2e fixture courses
 ```
 
-With no `PLATO_PASSCODE` set, development has no passcode gate.
+With no `PLATO_PASSCODE` set, development has no passcode gate. In-app builds check each course in headless Chromium: outside the image, install it once with `npx playwright install chromium`.
 
 | Command | What it does |
 |---|---|
@@ -33,7 +33,9 @@ With no `PLATO_PASSCODE` set, development has no passcode gate.
 | `PLATO_CONTENT_DIR` | no (default `<app root>/content`) | The content root |
 | `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where the app publishes the courses it builds. Keep it on the database's volume. |
 | `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | ChatGPT credential files, one per saved account, readable only by the server's user. Backups of the database never include them. |
+| `PLATO_CHROMIUM_PATH` | no (the image sets it) | The browser the display check of in-app builds runs. Defaults to Playwright's Chromium. |
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
+| `PLATO_BUILDER_FIXTURE` | tests only | Builds every request from this e2e fixture course in place of ChatGPT. Refused at start-up without `PLATO_TEST_HOOKS=1`. |
 | `PLATO_CHATGPT_FAKE_URL` | tests only | Points ChatGPT sign-in and Responses at the fake provider. Must be an `http://127.0.0.1` or `http://localhost` address; ignored, and refused at start-up, otherwise or without `PLATO_TEST_HOOKS=1`. |
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.
@@ -89,6 +91,20 @@ docker run -d --restart unless-stopped -p 3000:3000 -v plato-data:/data -e PLATO
 ```
 
 Turn on the provider's daily snapshots for that volume. Run one instance only, and keep it running.
+
+### Server size
+
+Before it publishes a course it built, the app checks the course's display in headless Chromium, one check at a time, which runs beside the server for a few seconds. Give the container at least 1 GB of memory. In tests, the app used about 90 MB idle and peaked near 410 MB during a check of a four-lesson course. Longer courses need more.
+
+One CPU core is enough. While a build checks its course, the shell can pause for up to about two seconds. The browser runs at low CPU priority.
+
+### Reverse proxy
+
+For HTTPS in front of the app, the proxy must:
+
+- forward the `Host` header with its port, such as nginx's `proxy_set_header Host $http_host;`, or the app refuses form submissions;
+- pass `/api/builds/events` through unbuffered. The app sends `X-Accel-Buffering: no`, which nginx honors. Configure other proxies to stop buffering `text/event-stream`;
+- allow idle reads longer than 15 seconds, the stream's keep-alive interval.
 
 ## Backups
 

@@ -2,7 +2,7 @@ import "server-only"
 
 import { dirname, join, resolve } from "node:path"
 
-import { connectionModel } from "@/lib/builder/model"
+import { connectionModel, type BuilderModel } from "@/lib/builder/model"
 import { getChatGPT } from "@/lib/chatgpt/app"
 import { now } from "@/lib/clock"
 import {
@@ -11,9 +11,16 @@ import {
   readNotBuilt,
 } from "@/lib/content/load"
 import { dbPath, getDb } from "@/lib/db/client"
+import {
+  FixtureModel,
+  fixturePage,
+  loadFixture,
+} from "@/scripts/lib/builder-fixture"
 
+import { appDisplayCheck } from "./display"
+import { builderFixture } from "./fixture-hook"
 import type { ActionDeps } from "./requests"
-import { BuildRunner } from "./runner"
+import { BuildRunner, type RunnerDeps } from "./runner"
 
 // The app's one build runner (plan: Queue, checkpoints, and recovery), kept on
 // globalThis so dev reloads and separately bundled routes and actions share
@@ -40,8 +47,21 @@ export function getRunner(): BuildRunner {
     roots: catalogRoots(),
     workspaces: workspacesDir(),
     now,
+    displayCheck: appDisplayCheck(),
+    ...fixtureBuilder(),
   })
   return g.__platoRunner
+}
+
+/** Test hooks only: build from an e2e fixture instead of ChatGPT. */
+function fixtureBuilder(): Partial<RunnerDeps> {
+  const id = builderFixture()
+  if (!id) return {}
+  return {
+    model: (_registrationId, { build }): BuilderModel =>
+      new FixtureModel(loadFixture(id), build.workspace, build.requestId, {}),
+    fetchPage: async (url) => fixturePage(url),
+  }
 }
 
 /** Recovers interrupted builds and publications, then works the queue. */

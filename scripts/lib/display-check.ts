@@ -7,11 +7,13 @@
 //   sideways. Inline math, tables and figures must fit the column;
 // - a `.katex-error`;
 // - a figure that did not render;
-// - console errors and uncaught page errors.
+// - console errors and uncaught page errors;
+// - a request to anything but the app, which the browser refuses.
 //
 // Each failing element gets a screenshot in `outDir`, for the pipeline to
 // inspect. `startApp` runs the standalone server with test hooks on, so the
-// preview route exists.
+// preview route exists. The app checks its own drafts with a preview grant
+// instead (`lib/builds/display.ts`).
 
 import { spawn, type ChildProcess } from "node:child_process"
 import { randomBytes } from "node:crypto"
@@ -20,7 +22,9 @@ import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 
-import { chromium, type Browser, type Page } from "@playwright/test"
+// playwright-core, not @playwright/test: the app runs this in production,
+// and loads it only for a check.
+import type { Browser, Page } from "playwright-core"
 
 // The phone has touch but not `isMobile`: with it, Chromium zooms out a page
 // that is too wide, which moves the elements a screenshot should show. The
@@ -38,6 +42,7 @@ export type FailureKind =
   | "overflow"
   | "katex-error"
   | "console"
+  | "external"
   | "load"
 
 export type DisplayFailure = {
@@ -72,11 +77,13 @@ export const SERVER = ".next/standalone/server.js"
 
 /**
  * Starts the standalone server (`npm run build` first) on a free port with
- * test hooks on, a throwaway database, and `contentDir` as its content.
+ * test hooks on (unless `testHooks` is false), a throwaway database, and
+ * `contentDir` as its content.
  */
 export async function startApp(opts: {
   contentDir: string
   repo?: string
+  testHooks?: boolean
 }): Promise<App> {
   // The free port is released before the server binds it, so another
   // process can take it in between: try again on a fresh one.
@@ -94,9 +101,11 @@ class PortTaken extends Error {}
 async function startOnce({
   contentDir,
   repo = process.cwd(),
+  testHooks = true,
 }: {
   contentDir: string
   repo?: string
+  testHooks?: boolean
 }): Promise<App> {
   const server = join(repo, SERVER)
   if (!existsSync(server))
@@ -118,7 +127,7 @@ async function startOnce({
       PLATO_BUILT_DIR: join(dbDir, "built"),
       PLATO_PASSCODE: passcode,
       PLATO_COOKIE_SECRET: randomBytes(24).toString("hex"),
-      PLATO_TEST_HOOKS: "1",
+      PLATO_TEST_HOOKS: testHooks ? "1" : "",
       PLATO_TIME_ZONE: "UTC",
     },
   })
@@ -194,37 +203,93 @@ function kill(child: ChildProcess): Promise<void> {
 }
 
 /**
+ * Launches the headless Chromium the check uses: `PLATO_CHROMIUM_PATH` if
+ * set (the image's low-priority wrapper), else Playwright's own. A
+ * container's /dev/shm is small, so the browser keeps its shared memory in
+ * /tmp.
+ */
+export async function launchBrowser(): Promise<Browser> {
+  const { chromium } = await import("playwright-core")
+  return chromium.launch({
+    executablePath: process.env.PLATO_CHROMIUM_PATH || undefined,
+    args: ["--disable-dev-shm-usage"],
+  })
+}
+
+/**
  * Checks one course on a running app. Screenshots go in `outDir`, which is
- * emptied first so it holds only this run's.
+ * emptied first so it holds only this run's; with no `outDir`, none are
+ * taken.
  */
 export async function displayCheck({
   app,
   courseId,
   outDir,
+  grant,
   browser: shared,
+  signal,
 }: {
   app: Pick<App, "baseURL" | "headers">
   courseId: string
-  outDir: string
+  outDir: string | null
+  /** A preview grant for a build's draft (`lib/builds/preview.ts`). */
+  grant?: string
   /** Reuse a browser across courses; one is launched otherwise. */
   browser?: Browser
+  /** Closes the browser this call launched, which ends the check. */
+  signal?: AbortSignal
 }): Promise<DisplayCheckResult> {
-  rmSync(outDir, { recursive: true, force: true })
-  mkdirSync(outDir, { recursive: true })
-  const browser = shared ?? (await chromium.launch())
+  if (outDir) {
+    rmSync(outDir, { recursive: true, force: true })
+    mkdirSync(outDir, { recursive: true })
+  }
+  signal?.throwIfAborted()
+  const browser = shared ?? (await launchBrowser())
+  const abort = () => void browser.close()
+  if (!shared) {
+    // An abort while the browser started fired no listener: check again.
+    if (signal?.aborted) await browser.close()
+    signal?.addEventListener("abort", abort, { once: true })
+  }
+  const origin = new URL(app.baseURL).origin
   const failures: DisplayFailure[] = []
   let items = 0
   try {
     for (const vp of VIEWPORTS) {
+      signal?.throwIfAborted()
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
         hasTouch: vp.touch,
         colorScheme: "light",
         extraHTTPHeaders: app.headers,
+        // The passcode goes with every request, so nothing may leave the app.
+        serviceWorkers: "block",
       })
+      const external = new Set<string>()
+      await context.route(
+        (url) => url.origin !== origin,
+        (route) => {
+          external.add(route.request().url())
+          return route.abort("blockedbyclient")
+        }
+      )
       try {
         const page = await context.newPage()
-        const result = await checkViewport(page, app.baseURL, courseId, vp)
+        const result = await checkViewport(
+          page,
+          app.baseURL,
+          courseId,
+          vp,
+          grant
+        )
+        for (const url of external)
+          result.failures.push({
+            kind: "external",
+            item: null,
+            label: "page",
+            detail: `the page asked for ${url.length > 120 ? `${url.slice(0, 117)}…` : url}, outside the app`,
+            mark: null,
+          })
         items = Math.max(items, result.items)
         // On a phone each item's action bar is pinned to the bottom of the
         // window, over whatever scrolls under it. Unpinned, it keeps its
@@ -237,7 +302,7 @@ export async function displayCheck({
         let n = 0
         for (const f of result.failures) {
           let screenshot: string | null = null
-          if (f.mark !== null || f.kind === "page-scroll") {
+          if (outDir && (f.mark !== null || f.kind === "page-scroll")) {
             const file = join(
               outDir,
               `${vp.name}-${String(++n).padStart(2, "0")}-${slug(f.item ?? "page")}-${f.kind}.png`
@@ -266,7 +331,11 @@ export async function displayCheck({
         await context.close()
       }
     }
+  } catch (error) {
+    signal?.throwIfAborted()
+    throw error
   } finally {
+    signal?.removeEventListener("abort", abort)
     if (!shared) await browser.close()
   }
   return { courseId, ok: failures.length === 0, items, failures }
@@ -291,15 +360,20 @@ async function checkViewport(
   page: Page,
   baseURL: string,
   courseId: string,
-  vp: (typeof VIEWPORTS)[number]
+  vp: (typeof VIEWPORTS)[number],
+  grant?: string
 ): Promise<{ items: number; failures: Found[] }> {
   const errors: string[] = []
   page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text())
+    // A request the check refused is reported as `external` instead.
+    if (msg.type() === "error" && !msg.text().includes("ERR_BLOCKED_BY_CLIENT"))
+      errors.push(msg.text())
   })
   page.on("pageerror", (error) => errors.push(error.message))
 
-  const url = `${baseURL}/dev/preview/${encodeURIComponent(courseId)}`
+  const url = `${baseURL}/dev/preview/${encodeURIComponent(courseId)}${
+    grant ? `?grant=${encodeURIComponent(grant)}` : ""
+  }`
   const res = await page.goto(url, { waitUntil: "networkidle" })
   if (!res || res.status() !== 200)
     return {
@@ -309,9 +383,11 @@ async function checkViewport(
           kind: "load",
           item: null,
           label: "page",
-          detail: `${url} answered ${res?.status() ?? "nothing"}${
+          detail: `${url.replace(/grant=[^&]+/, "grant=…")} answered ${res?.status() ?? "nothing"}${
             res?.status() === 404
-              ? ": no such course, or test hooks are off"
+              ? grant
+                ? ": no such draft, or the grant ended"
+                : ": no such course, or test hooks are off"
               : ""
           }`,
           mark: null,
