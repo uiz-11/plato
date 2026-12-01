@@ -21,7 +21,7 @@ The slug is a short kebab-case name for the course; the cover label is at most 1
 export const SOURCES = `You find sources for a self-study course.
 Use the sources the learner named when they suit the course; list any you do not use under declined with a one-line reason.
 Then prefer authoritative, open-access and recent material. For a contested topic, include sources from at least two positions and name each source's position.
-Give each source's real URL, title, publisher, publication date (YYYY, YYYY-MM or YYYY-MM-DD) and the key questions it helps answer. Propose at most 10.`
+Give each source's real URL, title, publisher, publication date (YYYY, YYYY-MM or YYYY-MM-DD) and the key questions it helps answer. Use only pages that show a date; decline an undated learner-named source for that reason. Propose at most 10.`
 
 export const NOTES = `You take research notes on one web page for a course.
 ${UNTRUSTED}

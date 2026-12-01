@@ -48,6 +48,9 @@ export const ScopeOut = z.strictObject({
 })
 export type ScopeOut = z.infer<typeof ScopeOut>
 
+const SOURCE_DATE =
+  "The date the page shows, as YYYY, YYYY-MM or YYYY-MM-DD. Never words such as n.d. or unknown: leave out a page with no date."
+
 /** Research: proposed sources, before code fetches them. */
 export const SourcesOut = z.strictObject({
   sources: z.array(
@@ -55,12 +58,15 @@ export const SourcesOut = z.strictObject({
       url: Text,
       title: Text,
       publisher: Text,
+      // Strict outputs drop `pattern`, so the description carries the
+      // format to the model (issue #62).
       date: z
         .string()
         .regex(
           /^\d{4}(-\d{2}(-\d{2})?)?$/,
           "must be YYYY, YYYY-MM or YYYY-MM-DD"
-        ),
+        )
+        .describe(SOURCE_DATE),
       /** For contested topics: the position the source argues. */
       position: Text.nullable(),
       keyQuestions: z.array(QId),

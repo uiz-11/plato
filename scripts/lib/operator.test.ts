@@ -124,6 +124,12 @@ async function run(
     resumed?: boolean
     /** Ctrl-C during this model request. */
     stopAt?: number
+    /** Sees each request and may change its answer. */
+    tap?: (
+      task: string,
+      req: Parameters<FixtureModel["respond"]>[1],
+      res: Awaited<ReturnType<FixtureModel["respond"]>>
+    ) => Awaited<ReturnType<FixtureModel["respond"]>>
   } = {}
 ) {
   const lines: string[] = []
@@ -149,7 +155,9 @@ async function run(
             stop.abort()
             throw new DOMException("Stopped", "AbortError")
           }
-          return m.respond(...args)
+          const res = m.respond(...args)
+          const tap = opts.tap
+          return tap ? res.then((r) => tap(args[0], args[1], r)) : res
         },
       }
     },
@@ -257,6 +265,41 @@ describe("an operator build", () => {
     // The resumed run shows the stages so far, then only new activity.
     expect(resumed.lines[0]).toMatch(/Key questions +passed\n  Scope +passed/)
     expect(resumed.lines.join("\n")).not.toMatch(/Queued/)
+  })
+
+  // Issue #62: a malformed "find sources" answer ended the build as Not
+  // built, and the retries were never told what was wrong.
+  it("tells the retry what was malformed, and a valid answer goes on to Write", async () => {
+    const prepared = prepare()
+    if (prepared.kind !== "run") throw new Error(prepared.kind)
+    const inputs: string[] = []
+    const { snap, lines } = await run(prepared.buildId, {
+      tap: (task, req, res) => {
+        if (task !== "find sources") return res
+        inputs.push(JSON.stringify(req.input))
+        if (inputs.length > 1) return res
+        // An undated page, and the answer split by a search.
+        const text = JSON.stringify(res.output).replace(
+          /\\"date\\":\\"[^"\\]*\\"/g,
+          '\\"date\\":\\"n.d.\\"'
+        )
+        return {
+          output: [
+            {
+              type: "message",
+              content: [{ type: "output_text", text: "Searching." }],
+            },
+            ...JSON.parse(text),
+          ],
+        }
+      },
+    })
+    expect(snap.state).toBe("done")
+    expect(inputs).toHaveLength(2)
+    expect(inputs[1]).toMatch(
+      /sources\.0\.date must be YYYY, YYYY-MM or YYYY-MM-DD/
+    )
+    expect(lines.join("\n")).toMatch(/Find sources: the answer was malformed/)
   })
 
   it("leaves a Not built request to course:not-built", () => {
