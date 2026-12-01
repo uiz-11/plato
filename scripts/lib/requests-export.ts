@@ -1,6 +1,6 @@
 // `requests:export` (§11.1): fetches the open course requests from the app and
 // writes one file per request to `.pipeline/requests/<id>.json`, the course
-// pipeline's input. It only reads from the app.
+// pipeline's input. Exporting reserves the requests (spec FR-022).
 
 import {
   mkdirSync,
@@ -27,14 +27,9 @@ export type ExportResult =
   | { ok: true; written: string[]; removed: string[] }
   | { ok: false; message: string }
 
-export interface ExportOptions {
-  /** `PLATO_URL`: the app's base URL, which may include a path prefix. */
-  baseUrl: string
-  /** `PLATO_PASSCODE`, sent as a bearer token. Omit when the gate is off. */
-  passcode?: string
+export interface ExportOptions extends Connection {
   /** Where the request files go, usually `.pipeline/requests`. */
   outDir: string
-  fetch?: typeof fetch
 }
 
 const FILE = /^[0-9a-f-]{36}\.json$/i
@@ -54,7 +49,72 @@ export function endpointUrl(baseUrl: string): URL | null {
   }
 }
 
-const fail = (message: string): ExportResult => ({ ok: false, message })
+const fail = (message: string): { ok: false; message: string } => ({
+  ok: false,
+  message,
+})
+
+interface Connection {
+  /** `PLATO_URL`: the app's base URL, which may include a path prefix. */
+  baseUrl: string
+  /** `PLATO_PASSCODE`, sent as a bearer token. Omit when the gate is off. */
+  passcode?: string
+  fetch?: typeof fetch
+}
+
+type Called =
+  { ok: true; response: Response; url: URL } | { ok: false; message: string }
+
+/**
+ * Calls a pipeline endpoint. Redirects are not followed, so the passcode only
+ * goes to PLATO_URL. A 401 or a redirect is a failure; other statuses are the
+ * caller's to read.
+ */
+async function call(
+  { baseUrl, passcode, fetch: get = fetch }: Connection,
+  method: "POST" | "DELETE",
+  path = ""
+): Promise<Called> {
+  const base = endpointUrl(baseUrl)
+  if (!base)
+    return { ok: false, message: `PLATO_URL is not an http(s) URL: ${baseUrl}` }
+  const url = path ? new URL(`${base.pathname}/${path}`, base) : base
+  let response: Response
+  try {
+    response = await get(url, {
+      method,
+      headers: passcode ? { Authorization: `Bearer ${passcode}` } : {},
+      redirect: "manual",
+    })
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    return { ok: false, message: `Could not reach ${url}: ${reason}` }
+  }
+  if (response.status >= 300 && response.status < 400) {
+    const location = response.headers.get("location")
+    const target = location ? new URL(location, url).href : "another URL"
+    return {
+      ok: false,
+      message: `${url} redirected (${response.status}) to ${target}. Set PLATO_URL to the app's final address.`,
+    }
+  }
+  if (response.status === 401)
+    return {
+      ok: false,
+      message: `${url} refused the passcode (401). Check PLATO_PASSCODE.`,
+    }
+  return { ok: true, response, url }
+}
+
+/** The error message a pipeline endpoint gave, or its status line. */
+async function refusal(response: Response, url: URL): Promise<string> {
+  const body = (await response.json().catch(() => null)) as {
+    error?: unknown
+  } | null
+  return typeof body?.error === "string"
+    ? body.error
+    : `${url} answered ${response.status} ${response.statusText}`.trim()
+}
 
 /**
  * Writes `<outDir>/<id>.json` (`{ id, text, createdAt }`) for each open
@@ -66,32 +126,11 @@ const fail = (message: string): ExportResult => ({ ok: false, message })
 export async function exportRequests(
   options: ExportOptions
 ): Promise<ExportResult> {
-  const { baseUrl, passcode, outDir, fetch: get = fetch } = options
-  const url = endpointUrl(baseUrl)
-  if (!url) return fail(`PLATO_URL is not an http(s) URL: ${baseUrl}`)
-
-  let response: Response
-  try {
-    // Redirects are not followed, so the passcode only goes to PLATO_URL.
-    // POST reserves the requests for the operator (spec FR-022).
-    response = await get(url, {
-      method: "POST",
-      headers: passcode ? { Authorization: `Bearer ${passcode}` } : {},
-      redirect: "manual",
-    })
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
-    return fail(`Could not reach ${url}: ${reason}`)
-  }
-  if (response.status >= 300 && response.status < 400) {
-    const location = response.headers.get("location")
-    const target = location ? new URL(location, url).href : "another URL"
-    return fail(
-      `${url} redirected (${response.status}) to ${target}. Set PLATO_URL to the app's final address.`
-    )
-  }
-  if (response.status === 401)
-    return fail(`${url} refused the passcode (401). Check PLATO_PASSCODE.`)
+  const { outDir } = options
+  // POST reserves the requests for the operator (spec FR-022).
+  const called = await call(options, "POST")
+  if (!called.ok) return called
+  const { response, url } = called
   if (!response.ok)
     return fail(
       `${url} answered ${response.status} ${response.statusText}`.trim()
@@ -129,4 +168,42 @@ export async function exportRequests(
       `Could not write to ${outDir} (${written.length} of ${parsed.data.length} written, nothing removed): ${reason}`
     )
   }
+}
+
+// ---------------------------------------------------------------------------
+// One request, for `course:build` (spec FR-021, FR-022)
+
+export type ClaimResult =
+  { ok: true; request: OpenRequest } | { ok: false; message: string }
+
+/**
+ * Reserves one request for the operator and returns it. A request the
+ * operator already holds is returned again; one with an app build, or
+ * already published or *Not built*, is refused.
+ */
+export async function claimRequest(
+  options: Connection,
+  id: string
+): Promise<ClaimResult> {
+  const called = await call(options, "POST", encodeURIComponent(id))
+  if (!called.ok) return called
+  const { response, url } = called
+  if (!response.ok) return fail(await refusal(response, url))
+  const parsed = OpenRequests.element.safeParse(
+    await response.json().catch(() => undefined)
+  )
+  if (!parsed.success || parsed.data.id !== id.toLowerCase())
+    return fail(`${url} did not return the request`)
+  return { ok: true, request: parsed.data }
+}
+
+/** Returns a request to the app (spec FR-022). */
+export async function releaseRequest(
+  options: Connection,
+  id: string
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const called = await call(options, "DELETE", encodeURIComponent(id))
+  if (!called.ok) return called
+  const { response, url } = called
+  return response.ok ? { ok: true } : fail(await refusal(response, url))
 }

@@ -11,7 +11,12 @@ import { join } from "node:path"
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { endpointUrl, exportRequests } from "./requests-export"
+import {
+  claimRequest,
+  endpointUrl,
+  exportRequests,
+  releaseRequest,
+} from "./requests-export"
 
 const A = "11111111-1111-4111-8111-111111111111"
 const B = "22222222-2222-4222-8222-222222222222"
@@ -208,5 +213,56 @@ describe("endpointUrl", () => {
   it("refuses non-http URLs", () => {
     expect(endpointUrl("file:///etc/passwd")).toBeNull()
     expect(endpointUrl("not a url")).toBeNull()
+  })
+})
+
+describe("claimRequest and releaseRequest", () => {
+  const app = (get: typeof fetch) => ({
+    baseUrl: "https://plato.example/prefix",
+    passcode: "the-passcode",
+    fetch: get,
+  })
+
+  it("POSTs to claim one request under any path prefix", async () => {
+    const get = fakeFetch(REQUESTS[0])
+    expect(await claimRequest(app(get), A)).toEqual({
+      ok: true,
+      request: REQUESTS[0],
+    })
+    const [url, init] = get.mock.calls[0]
+    expect(String(url)).toBe(
+      `https://plato.example/prefix/api/pipeline/requests/${A}`
+    )
+    expect(init).toMatchObject({
+      method: "POST",
+      headers: { Authorization: "Bearer the-passcode" },
+      redirect: "manual",
+    })
+  })
+
+  it("passes on the app's refusal", async () => {
+    const get = fakeFetch(
+      { error: "The app is building this request", reason: "app_build" },
+      409
+    )
+    expect(await claimRequest(app(get), A)).toEqual({
+      ok: false,
+      message: "The app is building this request",
+    })
+  })
+
+  it("refuses an answer for another request", async () => {
+    const result = await claimRequest(app(fakeFetch(REQUESTS[1])), A)
+    expect(result).toMatchObject({ ok: false })
+  })
+
+  it("DELETEs to release", async () => {
+    const get = fakeFetch({ released: A })
+    expect(await releaseRequest(app(get), A)).toEqual({ ok: true })
+    expect(get.mock.calls[0][1]?.method).toBe("DELETE")
+    expect(await releaseRequest(app(fakeFetch({}, 401)), A)).toEqual({
+      ok: false,
+      message: expect.stringMatching(/refused the passcode/),
+    })
   })
 })
