@@ -1,12 +1,16 @@
 "use client"
 
-import { useEffect, useState, useTransition } from "react"
+import { useEffect, useId, useRef, useState, useTransition } from "react"
 import Link from "next/link"
 import { unstable_rethrow, useRouter } from "next/navigation"
 import {
   CheckIcon,
   CircleIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CirclePauseIcon,
   EllipsisIcon,
+  InfoIcon,
   LoaderCircleIcon,
   PauseIcon,
   XIcon,
@@ -19,6 +23,7 @@ import {
   startOverBuild,
 } from "@/app/actions/requests"
 import { PlanUsage } from "@/components/plato/chatgpt/brand"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogContent,
@@ -40,6 +45,7 @@ import {
   currentActivity,
   formatAgo,
   formatDuration,
+  isLongRequest,
   STAGE_LABELS,
   stageStatusText,
   stageSummary,
@@ -68,8 +74,8 @@ function useNow(): number {
 
 const ACTIVE = new Set(["queued", "building", "paused"])
 
-/** 44px tall on phone (WF-I). */
-const TAP = "min-h-11 md:min-h-9"
+/** 44px tall on phone (WF-I); the standard button size from md up (#64). */
+const TAP = "min-h-11 md:min-h-0"
 
 export function BuildView({ view }: { view: BuildPageView }) {
   const live = useBuildEvents().detail
@@ -127,9 +133,58 @@ export function BuildView({ view }: { view: BuildPageView }) {
         <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground focus-ring">
           Your request
         </summary>
-        <p className="mt-2 whitespace-pre-wrap">{d.requestText}</p>
+        <RequestText text={d.requestText} />
       </details>
     </>
+  )
+}
+
+/**
+ * The saved request: in full when short, else a preview with a toggle
+ * (#61). Display only; long unbroken strings wrap.
+ */
+function RequestText({ text }: { text: string }) {
+  const [full, setFull] = useState(false)
+  const long = isLongRequest(text)
+  // Whether the clamp hides anything at this width: a long request that
+  // still fits gets no toggle.
+  const [clipped, setClipped] = useState(long)
+  const ref = useRef<HTMLParagraphElement>(null)
+  const id = useId()
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !long || full) return
+    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [long, full])
+  return (
+    <div className="mt-2 flex flex-col items-start gap-1">
+      <p
+        ref={ref}
+        id={id}
+        className={cn(
+          "w-full [overflow-wrap:anywhere] whitespace-pre-wrap",
+          // REQUEST_PREVIEW.lines
+          long && !full && "line-clamp-6"
+        )}
+      >
+        {text}
+      </p>
+      {long && (clipped || full) && (
+        <Button
+          variant="link"
+          aria-expanded={full}
+          aria-controls={id}
+          onClick={() => setFull(!full)}
+          className="h-auto min-h-11 px-0 md:min-h-0"
+        >
+          {full ? "Show less" : "Show full request"}
+        </Button>
+      )}
+    </div>
   )
 }
 
@@ -506,36 +561,42 @@ function BuildAlert({
       break
   }
 
-  const Icon =
-    tone === "done"
-      ? CheckIcon
-      : tone === "fail"
-        ? XIcon
-        : tone === "warn"
-          ? PauseIcon
-          : CircleIcon
+  const Icon = {
+    info: InfoIcon,
+    warn: CirclePauseIcon,
+    done: CircleCheckIcon,
+    fail: CircleAlertIcon,
+  }[tone]
   return (
-    <section
-      aria-labelledby="build-alert"
-      data-slot="build-alert"
-      data-tone={tone}
-      className={cn(
-        "flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-start",
-        tone === "warn" && "border-amber-500/50 bg-amber-500/5",
-        tone === "done" && "border-emerald-600/40 bg-emerald-600/5",
-        tone === "fail" && "border-destructive/40 bg-destructive/5"
-      )}
-    >
-      <Icon aria-hidden className="size-5 shrink-0" />
-      <div className="flex flex-1 flex-col gap-1">
-        <h2 id="build-alert" className="font-semibold">
-          {title}
-        </h2>
-        {text && <p className="text-sm">{text}</p>}
-      </div>
-      {actions && (
-        <div className="flex flex-wrap gap-2 sm:justify-end">{actions}</div>
-      )}
+    <>
+      {/* shadcn/ui's Alert (#64). A lasting page state, not an
+          interruption: a region, not role=alert. */}
+      <Alert
+        role="region"
+        aria-labelledby="build-alert"
+        data-slot="build-alert"
+        data-tone={tone}
+        variant={tone === "fail" ? "destructive" : "default"}
+        className={cn(
+          tone === "warn" && "border-amber-500/50",
+          tone === "done" && "border-emerald-600/40"
+        )}
+      >
+        <Icon aria-hidden />
+        <AlertTitle>
+          <h2 id="build-alert">{title}</h2>
+        </AlertTitle>
+        {text && (
+          <AlertDescription className="[overflow-wrap:anywhere]">
+            {text}
+          </AlertDescription>
+        )}
+        {actions && (
+          <div className="mt-2 flex flex-wrap gap-2 group-has-[>svg]/alert:col-start-2">
+            {actions}
+          </div>
+        )}
+      </Alert>
 
       <AlertDialog open={confirmStart} onOpenChange={setConfirmStart}>
         <AlertDialogContent>
@@ -572,7 +633,7 @@ function BuildAlert({
         </AlertDialogContent>
       </AlertDialog>
       {dialogs}
-    </section>
+    </>
   )
 }
 

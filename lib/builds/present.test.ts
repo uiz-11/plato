@@ -5,6 +5,8 @@ import {
   announcement,
   formatAgo,
   formatDuration,
+  isLongRequest,
+  REQUEST_PREVIEW,
   stageStatusText,
   stageSummary,
   statusLine,
@@ -161,5 +163,18 @@ describe("announcements (WF-G)", () => {
     expect(
       announcement(detail({ state: "not_built", notBuiltReason: "Too broad" }))
     ).toBe("Not built: Too broad")
+  })
+})
+
+describe("isLongRequest (#61)", () => {
+  it("shows short requests in full", () => {
+    expect(isLongRequest("History of Rome in an afternoon")).toBe(false)
+    expect(isLongRequest("a\nb\nc\nd\ne\nf")).toBe(false)
+    expect(isLongRequest("x".repeat(REQUEST_PREVIEW.chars))).toBe(false)
+  })
+
+  it("previews many lines or many characters", () => {
+    expect(isLongRequest("a\nb\nc\nd\ne\nf\ng")).toBe(true)
+    expect(isLongRequest("x".repeat(REQUEST_PREVIEW.chars + 1))).toBe(true)
   })
 })

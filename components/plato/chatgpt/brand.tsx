@@ -50,27 +50,33 @@ export function ChatGPTLogo({
 
 /**
  * The approved button: black with the white logo (white on a dark theme),
- * 45px tall, up to 242px wide. It says it opens ChatGPT (WF-G).
+ * 45px tall, up to 242px wide. `sm` matches a standard button beside it
+ * (#59). It says it opens ChatGPT (WF-G).
  */
 export function ContinueWithChatGPT({
   className,
   opensChatGPT = true,
+  size = "default",
   ...props
 }: Omit<ComponentProps<"button">, "children"> & {
   /** False on a server install, where it opens Settings instead. */
   opensChatGPT?: boolean
+  size?: "default" | "sm"
 }) {
   return (
     <button
       type="button"
       data-oai-siwc-button=""
       className={cn(
-        "inline-flex h-[45px] w-full max-w-[242px] min-w-0 shrink items-center justify-center gap-3 rounded-[12px] bg-black px-5 text-[15px] font-medium whitespace-nowrap text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-offset-2 disabled:opacity-50 dark:bg-white dark:text-black",
+        "inline-flex w-full max-w-[242px] min-w-0 shrink items-center justify-center bg-black font-medium whitespace-nowrap text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-offset-2 disabled:opacity-50 dark:bg-white dark:text-black",
+        size === "sm"
+          ? "h-8 max-w-none gap-1.5 rounded-lg px-2.5 text-sm sm:w-auto"
+          : "h-[45px] gap-3 rounded-[12px] px-5 text-[15px]",
         className
       )}
       {...props}
     >
-      <ChatGPTLogo invert />
+      <ChatGPTLogo invert className={size === "sm" ? "size-4" : undefined} />
       <span>
         Continue with ChatGPT
         {opensChatGPT && <span className="sr-only"> (opens ChatGPT)</span>}

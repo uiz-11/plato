@@ -89,10 +89,17 @@ export function ConnectionPrompts({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:items-center">
-            <Button variant="ghost" onClick={notNow}>
+            {/* One size for both (#59); 44px tall on phone (WF-I). */}
+            <Button
+              variant="ghost"
+              onClick={notNow}
+              className="min-h-11 md:min-h-0"
+            >
               Not now
             </Button>
             <ContinueWithChatGPT
+              size="sm"
+              className="min-h-11 md:min-h-0"
               onClick={accept}
               disabled={pending}
               opensChatGPT={local}

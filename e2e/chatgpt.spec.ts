@@ -65,6 +65,7 @@ async function connect(page: Page) {
   await page.goto("/settings")
   await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
   await returned(page, "Connected to ChatGPT.", { firstUse: true })
+  await expect(message(page)).toHaveClass(/sr-only/)
 }
 
 let seed: Seed
@@ -173,6 +174,8 @@ test("disconnect keeps published courses usable (US1 scenario 3) @phone", async 
     "Disconnected. Your courses stay available."
   )
   await expect(status(page)).toHaveText("Not connected")
+  // Read out, not shown: the header already says it (#60).
+  await expect(message(page)).toHaveClass(/sr-only/)
 
   await page.goto(`/courses/${LEAP.id}/syllabus`)
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
