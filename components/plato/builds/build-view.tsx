@@ -47,6 +47,7 @@ import {
 } from "@/lib/builds/present"
 import type { ActivityView, BuildDetail, StageView } from "@/lib/builds/view"
 import type { BuildPageView } from "@/lib/dal/builds"
+import { COURSE_MISSING } from "@/lib/engine/status"
 import { cn } from "@/lib/utils"
 
 import { useBuildEvents } from "./build-events"
@@ -155,7 +156,10 @@ function Announcer({ detail }: { detail: BuildDetail }) {
 function Progress({ detail, now }: { detail: BuildDetail; now: number }) {
   const latest = currentActivity(detail)
   const progressAt = detail.progressAt ?? detail.startedAt ?? detail.createdAt
-  const problem = [...detail.activity]
+  // Only the current stage's problems: an earlier stage's are resolved.
+  const problem = [
+    ...(activityByStage(detail.activity).get(detail.stage) ?? []),
+  ]
     .reverse()
     .find((a) => a.kind === "problem" || a.kind === "retry")
   return (
@@ -336,6 +340,8 @@ function BuildAlert({
           toast.error("Connect ChatGPT in Settings to continue.")
         else if (!r.ok && r.reason === "automatic")
           toast("This build resumes by itself once ChatGPT is fixed.")
+        else if (!r.ok && r.reason === "not_paused")
+          toast("This build is no longer paused.")
       }
     )
   const continueButton = (
@@ -408,6 +414,15 @@ function BuildAlert({
       }
       break
     case "done":
+      if (!view.course && view.detail.state === "done") {
+        // Done, but its course is not in the catalog: the request shows
+        // *Not built* with COURSE_MISSING, so the page must not say ready.
+        // (A build the stream just finished waits for the server's render.)
+        tone = "fail"
+        title = "Not built"
+        text = COURSE_MISSING
+        break
+      }
       tone = "done"
       title = view.course
         ? `${view.course.title} is ready`
@@ -577,6 +592,7 @@ function BuildMenu({
         if (r.cancelled) toast("Build cancelled. Your request is saved.")
         else if (r.reason === "published")
           toast("The course was already published.")
+        else if (r.reason === "ended") toast("This build has already ended.")
       }
     )
   }

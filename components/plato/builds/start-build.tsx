@@ -137,7 +137,7 @@ export function useStartBuild(
         } else toast("This request is already building.")
         break
       case "unavailable":
-        toast.error("This request can't be built now.")
+        toast.error("This request can't be built now. Your request is saved.")
         break
     }
     router.refresh()
