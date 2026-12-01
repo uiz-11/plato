@@ -72,6 +72,8 @@ export interface ToolContext {
   workspace: Workspace
   /** Only these tools may run, whatever the model asks for. */
   allowed: readonly ToolName[]
+  /** Paths `workspace_write` may change; all paths when omitted (scoped fixes). */
+  writable?: (path: string) => boolean
   web?: FetchOptions
 }
 
@@ -148,6 +150,11 @@ export async function runTool(
         }
       }
       case "workspace_write": {
+        if (ctx.writable && !ctx.writable(str("path")))
+          return fail(
+            `${str("path")} is outside this task's files`,
+            `Refused a change outside the task's files`
+          )
         ctx.workspace.write(str("path"), str("content"))
         return {
           ok: true,

@@ -1,0 +1,968 @@
+// The six stages (spec FR-017). One call runs one attempt of the current
+// stage from the top: committed steps replay, so code takes the same path
+// after a restart. Each attempt ends with its gate, recorded as a step. A
+// failed attempt saves its problems, and the next attempt fixes only those
+// (FR-018).
+
+import { stringify } from "yaml"
+
+import { cleanSourceUrl } from "@/lib/chatgpt/responses"
+import { withIdSuffix } from "@/lib/content/ids"
+import { normalizeAnswer } from "@/lib/content/normalize"
+import type { Exercise } from "@/lib/content/schema"
+import { validateCourse } from "@/lib/content/validate"
+
+import {
+  CHECKED_PATH,
+  checkPlan,
+  loadDraft,
+  passagesCiting,
+  quoteFound,
+  readIndex,
+  solverBriefs,
+  solverQuestion,
+  writeAudit,
+  writeIndex,
+  courseHash,
+  type CheckPlan,
+  type ClaimEntry,
+  type SolveEntry,
+} from "./evidence"
+import {
+  findingProblem,
+  keyQuestionsGate,
+  learnerSourcesGate,
+  learnerUrls,
+  researchGate,
+  sameUrl,
+  scopeGate,
+  writeGate,
+  DEFAULT_BUDGET_MINUTES,
+  type Problem,
+} from "./gates"
+import {
+  codeStep,
+  jsonTask,
+  MalformedOutput,
+  toolLoop,
+  type TaskContext,
+} from "./model"
+import {
+  ClaimsOut,
+  KeyQuestionsOut,
+  NotesOut,
+  ReviewOut,
+  ScopeOut,
+  SolveOut,
+  SourcesOut,
+  type KeptSource,
+} from "./outputs"
+import * as P from "./prompts"
+import type { BuildStage } from "./types"
+import { WebError, type FetchedPage } from "./web"
+import type { Workspace } from "./workspace"
+
+/** Desktop and phone display checks of a draft (T009 binds the browser). */
+export type DisplayCheck = (
+  root: string,
+  courseId: string,
+  signal?: AbortSignal
+) => Promise<{ failures: { lesson: string | null; message: string }[] }>
+
+/**
+ * Makes the checked course openable (in-app) or hands it to the v1 release
+ * workflow (operator). Must be idempotent: an interrupted publish repeats.
+ * The builder applies *Done* only after it returns, so the caller must
+ * serialize the commit with cancellation (plan: In-app publication; T007).
+ */
+export type Publisher = (course: {
+  courseId: string
+  requestId: string
+  /** The content root holding `courses/<courseId>/`. */
+  root: string
+  hash: string
+}) => Promise<{ courseId: string }>
+
+export interface StageContext extends TaskContext {
+  ws: Workspace
+  request: { id: string; text: string }
+  /** The current stage attempt, from 1. */
+  attempt: number
+  /** Milliseconds since the epoch. */
+  now: () => number
+  fetchPage: (url: string, signal?: AbortSignal) => Promise<FetchedPage>
+  displayCheck: DisplayCheck | null
+  publish: Publisher
+  /** Course ids in use in every catalog root. */
+  takenIds: () => ReadonlySet<string>
+}
+
+export type StageOutcome =
+  | { type: "passed"; result: unknown; courseId?: string }
+  | { type: "failed"; problems: Problem[] }
+  | { type: "declined"; reason: string }
+
+/** Proposed sources the builder fetches, at most. */
+export const MAX_SOURCES = 10
+/** The most page text a notes or claims task sees. */
+const PAGE_CHARS = 60_000
+/** Model turns for writing a course, and for one fix. */
+const WRITE_TURNS = 40
+const FIX_TURNS = 20
+
+// ---------------------------------------------------------------------------
+// Workspace records
+
+const STAGE_FILES = {
+  keyQuestions: "stages/key-questions.json",
+  scope: "stages/scope.json",
+  sources: "stages/sources.json",
+  course: "stages/course.json",
+} as const
+
+const readJson = <T>(ws: Workspace, path: string): T =>
+  JSON.parse(ws.read(path)) as T
+const writeJson = (ws: Workspace, path: string, v: unknown) =>
+  ws.write(path, JSON.stringify(v, null, 1))
+
+const gateFile = (stage: BuildStage, attempt: number) =>
+  `gates/${stage}-${attempt}.json`
+
+/** The problems the previous attempt of `stage` failed with. */
+function previousProblems(ctx: StageContext, stage: BuildStage): Problem[] {
+  if (ctx.attempt < 2) return []
+  const path = gateFile(stage, ctx.attempt - 1)
+  return ctx.ws.files().has(path) ? readJson<Problem[]>(ctx.ws, path) : []
+}
+
+/** Runs a gate as a step, records its problems, and runs `onPass` if none. */
+async function gate(
+  ctx: StageContext,
+  stage: BuildStage,
+  label: string,
+  check: () => Problem[] | Promise<Problem[]>,
+  onPass: () => void = () => {}
+): Promise<Problem[]> {
+  return codeStep(
+    ctx,
+    `check ${label}`,
+    (p: Problem[]) =>
+      p.length
+        ? `The ${label} check found ${p.length} ${p.length === 1 ? "problem" : "problems"}`
+        : `Passed the ${label} check`,
+    async () => {
+      const problems = await check()
+      writeJson(ctx.ws, gateFile(stage, ctx.attempt), problems)
+      if (!problems.length) onPass()
+      return problems
+    }
+  )
+}
+
+/**
+ * A malformed answer as a problem, rethrowing anything else. Recorded as the
+ * attempt's problems so the retry hears about it; a replay throws the same
+ * `MalformedOutput` from the committed step, so the record is stable.
+ */
+function malformed(
+  ctx: StageContext,
+  stage: BuildStage,
+  e: unknown
+): Problem[] {
+  if (!(e instanceof MalformedOutput)) throw e
+  const problems = [{ message: e.message, files: [] }]
+  writeJson(ctx.ws, gateFile(stage, ctx.attempt), problems)
+  return problems
+}
+
+/** A malformed answer inside a stage that keeps going: no record yet. */
+function malformedHere(e: unknown): Problem[] {
+  if (e instanceof MalformedOutput) return [{ message: e.message, files: [] }]
+  throw e
+}
+
+const problemList = (problems: readonly Problem[]) =>
+  problems.map((p) => `- ${p.message}`).join("\n")
+
+const retryNote = (problems: readonly Problem[]) =>
+  problems.length
+    ? `\n\nAn earlier answer had these problems. Fix them:\n${problemList(problems)}`
+    : ""
+
+const host = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "")
+  } catch {
+    return url
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Key questions
+
+async function keyQuestions(ctx: StageContext): Promise<StageOutcome> {
+  let out: KeyQuestionsOut
+  try {
+    ;({ value: out } = await jsonTask(ctx, {
+      task: "draft key questions",
+      activity: (v) =>
+        v.decision === "decline"
+          ? "Decided the request cannot be built as a course"
+          : `Drafted ${v.questions.length} key questions`,
+      instructions: P.KEY_QUESTIONS,
+      input: `The learner's request:\n${P.untrusted("request", ctx.request.text)}${retryNote(previousProblems(ctx, "key_questions"))}`,
+      schema: KeyQuestionsOut,
+    }))
+  } catch (e) {
+    return { type: "failed", problems: malformed(ctx, "key_questions", e) }
+  }
+  if (out.decision === "decline")
+    return { type: "declined", reason: out.reason }
+  const problems = await gate(
+    ctx,
+    "key_questions",
+    "key questions",
+    () => keyQuestionsGate(out),
+    () => writeJson(ctx.ws, STAGE_FILES.keyQuestions, out)
+  )
+  return problems.length
+    ? { type: "failed", problems }
+    : {
+        type: "passed",
+        result: { questions: out.questions, policies: out.policies },
+      }
+}
+
+// ---------------------------------------------------------------------------
+// Scope
+
+async function scope(ctx: StageContext): Promise<StageOutcome> {
+  const kq = readJson<KeyQuestionsOut>(ctx.ws, STAGE_FILES.keyQuestions)
+  const budget = kq.timeBudgetMinutes ?? DEFAULT_BUDGET_MINUTES
+  const prev = previousProblems(ctx, "scope")
+  let out: ScopeOut
+  try {
+    ;({ value: out } = await jsonTask(ctx, {
+      task: "outline the course",
+      activity: (v) =>
+        `Outlined ${v.modules.flatMap((m) => m.lessons).length} lessons in ${v.modules.length} ${v.modules.length === 1 ? "module" : "modules"}`,
+      instructions: P.SCOPE,
+      input:
+        [
+          `Course title: ${kq.title}`,
+          `Time budget: ${budget} minutes`,
+          `Topic policies: ${kq.policies.join(", ") || "none"}`,
+          `Key questions:\n${kq.questions.map((q, i) => `q${i + 1}. ${q}`).join("\n")}`,
+        ].join("\n\n") + retryNote(prev),
+      schema: ScopeOut,
+    }))
+  } catch (e) {
+    return { type: "failed", problems: malformed(ctx, "scope", e) }
+  }
+  const problems = await gate(
+    ctx,
+    "scope",
+    "scope",
+    () => scopeGate(out, kq),
+    () => writeJson(ctx.ws, STAGE_FILES.scope, out)
+  )
+  if (problems.length) return { type: "failed", problems }
+  const { courseId } = await codeStep(
+    ctx,
+    "choose course id",
+    (r: { courseId: string }) => `Named the course ${r.courseId}`,
+    () => {
+      const courseId = withIdSuffix(out.slug, ctx.takenIds())
+      writeJson(ctx.ws, STAGE_FILES.course, { courseId })
+      return { courseId }
+    }
+  )
+  return {
+    type: "passed",
+    result: {
+      courseId,
+      kind: out.kind,
+      lessons: out.modules.flatMap((m) => m.lessons.map((l) => l.title)),
+      outOfScope: out.outOfScope,
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Research
+
+function sourceIds(urls: readonly string[]): string[] {
+  const used = new Set<string>()
+  return urls.map((u) => {
+    const base = `src-${
+      host(u)
+        .split(".")
+        .slice(0, -1)
+        .join("-")
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "web"
+    }`
+    let id = base
+    for (let n = 2; used.has(id); n++) id = `${base}-${n}`
+    used.add(id)
+    return id
+  })
+}
+
+async function research(ctx: StageContext): Promise<StageOutcome> {
+  const kq = readJson<KeyQuestionsOut>(ctx.ws, STAGE_FILES.keyQuestions)
+  const sc = readJson<ScopeOut>(ctx.ws, STAGE_FILES.scope)
+  const named = learnerUrls(ctx.request.text)
+  const search = ctx.model.webSearch
+  let proposed: SourcesOut
+  try {
+    ;({ value: proposed } = await jsonTask(ctx, {
+      task: "find sources",
+      activity: (v) => `Proposed ${v.sources.length} sources`,
+      instructions: P.SOURCES,
+      input:
+        [
+          `Course: ${kq.title}`,
+          `Topic policies: ${kq.policies.join(", ") || "none"}`,
+          `Key questions:\n${kq.questions.map((q, i) => `q${i + 1}. ${q}`).join("\n")}`,
+          `Lessons: ${sc.modules.flatMap((m) => m.lessons.map((l) => l.title)).join("; ")}`,
+          `Sources the learner named: ${named.length ? named.join(" ") : "none"}`,
+          search
+            ? "Search the web for current sources."
+            : "Propose sources you are confident exist at the given URL; each will be fetched and checked.",
+        ].join("\n\n") + retryNote(previousProblems(ctx, "research")),
+      schema: SourcesOut,
+      ...(search
+        ? {
+            tools: [{ type: "web_search" }],
+            include: ["web_search_call.action.sources"],
+          }
+        : {}),
+    }))
+  } catch (e) {
+    return { type: "failed", problems: malformed(ctx, "research", e) }
+  }
+
+  // Learner-named sources first (FR-017), then the rest, de-duplicated.
+  // Search citations carry OpenAI's utm_source, which courses must not keep.
+  const isNamed = (u: string) => named.some((n) => sameUrl(n, u))
+  const clean = proposed.sources.map((s) => ({
+    ...s,
+    url: cleanSourceUrl(s.url),
+  }))
+  const ordered = [
+    ...clean.filter((s) => isNamed(s.url)),
+    ...clean.filter((s) => !isNamed(s.url)),
+  ]
+    .filter((s, i, all) => all.findIndex((t) => t.url === s.url) === i)
+    .slice(0, MAX_SOURCES)
+  const ids = sourceIds(ordered.map((s) => s.url))
+
+  const kept: KeptSource[] = []
+  for (const [i, s] of ordered.entries()) {
+    const id = ids[i]
+    const textPath = `sources/${id}.txt`
+    const page = await codeStep(
+      ctx,
+      "fetch source",
+      (r: { ok: boolean; error?: string }) =>
+        r.ok
+          ? `Fetched ${host(s.url)}`
+          : `Could not use ${host(s.url)}: ${r.error}`,
+      async () => {
+        try {
+          const p = await ctx.fetchPage(s.url, ctx.signal)
+          ctx.ws.write(textPath, p.text.slice(0, PAGE_CHARS * 2))
+          return { ok: true }
+        } catch (e) {
+          if (e instanceof WebError) return { ok: false, error: e.message }
+          throw e
+        }
+      }
+    )
+    if (!page.ok) continue
+    let notes: NotesOut
+    try {
+      ;({ value: notes } = await jsonTask(ctx, {
+        task: "take notes",
+        activity: (v) => `Took ${v.notes.length} notes from ${host(s.url)}`,
+        instructions: P.NOTES,
+        input: `Key questions:\n${kq.questions.map((q, j) => `q${j + 1}. ${q}`).join("\n")}\n\n${P.untrusted(s.url, ctx.ws.read(textPath).slice(0, PAGE_CHARS))}`,
+        schema: NotesOut,
+      }))
+    } catch (e) {
+      if (e instanceof MalformedOutput) continue
+      throw e
+    }
+    // Keep only notes whose quote is on the page (plan: Shared course builder).
+    const text = ctx.ws.read(textPath)
+    const verified = notes.notes.filter((n) => quoteFound(n.quote, text))
+    if (!verified.length) continue
+    const notesPath = `sources/${id}.notes.md`
+    ctx.ws.write(
+      notesPath,
+      `# ${s.title} (${s.url})\n\n` +
+        verified
+          .map((n) => `- ${n.point}\n  - ${n.locator}: "${n.quote}"`)
+          .join("\n") +
+        "\n"
+    )
+    kept.push({
+      id,
+      url: s.url,
+      title: s.title,
+      publisher: s.publisher,
+      date: s.date,
+      position: s.position,
+      keyQuestions: s.keyQuestions,
+      learnerNamed: isNamed(s.url),
+      textPath,
+      notesPath,
+    })
+  }
+
+  const year = new Date(ctx.now()).getUTCFullYear()
+  const problems = await gate(
+    ctx,
+    "research",
+    "sources",
+    () => [
+      ...learnerSourcesGate(named, proposed),
+      ...researchGate(kept, kq, sc, year),
+    ],
+    () => writeJson(ctx.ws, STAGE_FILES.sources, kept)
+  )
+  return problems.length
+    ? { type: "failed", problems }
+    : {
+        type: "passed",
+        result: {
+          sources: kept.map((s) => ({
+            title: s.title,
+            publisher: s.publisher,
+          })),
+        },
+      }
+}
+
+// ---------------------------------------------------------------------------
+// Write
+
+interface Plan {
+  kq: KeyQuestionsOut
+  scope: ScopeOut
+  sources: KeptSource[]
+  courseId: string
+}
+
+function readPlan(ws: Workspace): Plan {
+  return {
+    kq: readJson(ws, STAGE_FILES.keyQuestions),
+    scope: readJson(ws, STAGE_FILES.scope),
+    sources: readJson(ws, STAGE_FILES.sources),
+    courseId: readJson<{ courseId: string }>(ws, STAGE_FILES.course).courseId,
+  }
+}
+
+const expectations = (ctx: StageContext, p: Plan) => ({
+  courseId: p.courseId,
+  requestId: ctx.request.id,
+  kq: p.kq,
+  scope: p.scope,
+  sources: p.sources,
+})
+
+const courseDir = (courseId: string) => `courses/${courseId}/`
+
+/** Paths a course folder may hold; the validator rejects anything else. */
+const COURSE_PATH =
+  /^(course\.yaml|lessons\/[a-z0-9]+(-[a-z0-9]+)*\.(yaml|md)|assets\/[A-Za-z0-9_][A-Za-z0-9._-]*\.svg)$/
+
+/**
+ * Write tools: only course files, never audit evidence or stray files,
+ * which no fix could remove. A fix may change only `files`.
+ */
+function courseTools(ctx: StageContext, courseId: string, files?: string[]) {
+  const base = courseDir(courseId)
+  return {
+    workspace: ctx.ws,
+    allowed: ["workspace_list", "workspace_read", "workspace_write"] as const,
+    writable: (path: string) =>
+      files
+        ? files.includes(path)
+        : path.startsWith(base) && COURSE_PATH.test(path.slice(base.length)),
+  }
+}
+
+function planBrief(ctx: StageContext, p: Plan): string {
+  const asOf = new Date(ctx.now()).toISOString().slice(0, 7)
+  return [
+    `Course folder: ${courseDir(p.courseId)}`,
+    `Course id: ${p.courseId}`,
+    `requestId: ${ctx.request.id}`,
+    `asOf: "${asOf}"`,
+    `title: ${p.kq.title}`,
+    `Policies: [${p.kq.policies.join(", ")}]`,
+    `Key questions:\n${p.kq.questions.map((q, i) => `q${i + 1}: ${q}`).join("\n")}`,
+    `Scope (follow it exactly):\n${JSON.stringify(p.scope, null, 1)}`,
+    `Sources (use these ids and URLs; read the notes files before writing):\n${stringify(
+      p.sources.map((s) => ({
+        id: s.id,
+        url: s.url,
+        title: s.title,
+        publisher: s.publisher,
+        date: s.date,
+        position: s.position,
+        notes: s.notesPath,
+      }))
+    )}`,
+  ].join("\n\n")
+}
+
+/**
+ * A scoped fix: the model sees the problems that name files and may change
+ * only those files.
+ */
+async function fix(
+  ctx: StageContext,
+  p: Plan,
+  problems: Problem[]
+): Promise<void> {
+  const fixable = problems.filter((x) => x.files.length)
+  const allowed = [...new Set(fixable.flatMap((x) => x.files))]
+  await toolLoop(ctx, {
+    task: "fix the course",
+    instructions: P.FIX,
+    input: [
+      planBrief(ctx, p),
+      `Problems:\n${problemList(fixable)}`,
+      `You may change only: ${allowed.join(", ")}`,
+    ].join("\n\n"),
+    tools: courseTools(ctx, p.courseId, allowed),
+    maxTurns: FIX_TURNS,
+  })
+}
+
+async function write(ctx: StageContext): Promise<StageOutcome> {
+  const p = readPlan(ctx.ws)
+  const prev = previousProblems(ctx, "write")
+  try {
+    // Fix the named files; with nothing to point at (a malformed answer),
+    // write again from the top.
+    if (!prev.some((x) => x.files.length))
+      await toolLoop(ctx, {
+        task: "write the course",
+        instructions: P.WRITE,
+        input: planBrief(ctx, p),
+        tools: courseTools(ctx, p.courseId),
+        maxTurns: WRITE_TURNS,
+      })
+    else await fix(ctx, p, prev)
+  } catch (e) {
+    return { type: "failed", problems: malformed(ctx, "write", e) }
+  }
+  const problems = await gate(ctx, "write", "draft", () =>
+    writeGate(ctx.ws, expectations(ctx, p))
+  )
+  return problems.length
+    ? { type: "failed", problems }
+    : { type: "passed", result: { courseId: p.courseId } }
+}
+
+// ---------------------------------------------------------------------------
+// Check
+
+const lessonFiles = (courseId: string, lessonId: string) => [
+  `${courseDir(courseId)}lessons/${lessonId}.yaml`,
+  `${courseDir(courseId)}lessons/${lessonId}.md`,
+]
+
+/** What the Check stage plans to (re)run: only evidence whose content changed. */
+interface CheckTodo {
+  plan: CheckPlan
+  claims: string[]
+  solve: string[]
+  review: boolean
+  display: boolean
+}
+
+function solveProblems(
+  x: Exercise,
+  out: SolveOut
+): { entry: SolveEntry | null; problems: string[] } {
+  if (x.type === "short") return { entry: null, problems: [] }
+  if (x.type === "fill") {
+    if (!out.answer)
+      return { entry: null, problems: ["the solver gave no answer"] }
+    const ok = x.accepted.some(
+      (a) => normalizeAnswer(a) === normalizeAnswer(out.answer!)
+    )
+    return {
+      entry: { exercise: x.id, answer: out.answer },
+      problems: ok
+        ? []
+        : [`the solver answered "${out.answer}", which is not accepted`],
+    }
+  }
+  const groups =
+    x.type === "spot"
+      ? [
+          { label: "sentence", list: x.sentences, key: x.faulty },
+          { label: "fix", list: x.fixes, key: x.correctFix },
+        ]
+      : [{ label: "option", list: x.options, key: x.correct }]
+  const verdicts = new Map(out.verdicts.map((v) => [v.option, v]))
+  const problems: string[] = []
+  for (const g of groups) {
+    const missing = g.list.filter((o) => !verdicts.has(o.id))
+    if (missing.length) {
+      problems.push(
+        `the solver gave no verdict on ${missing.map((o) => o.id).join(", ")}`
+      )
+      continue
+    }
+    const defensible = g.list.filter(
+      (o) => verdicts.get(o.id)!.verdict === "defensible"
+    )
+    if (defensible.length !== 1)
+      problems.push(
+        `${defensible.length} ${g.label}s are defensible from the brief; exactly one must be`
+      )
+    else if (defensible[0].id !== g.key)
+      problems.push(
+        `the brief supports ${defensible[0].id}, not the key ${g.key}`
+      )
+  }
+  const entry: SolveEntry = {
+    exercise: x.id,
+    options: groups.flatMap((g) =>
+      g.list.map((o) => {
+        const v = verdicts.get(o.id)
+        return {
+          option: o.id,
+          verdict: v?.verdict ?? "indefensible",
+          ...(v?.note ? { note: v.note } : {}),
+        }
+      })
+    ),
+  }
+  return { entry, problems }
+}
+
+async function check(ctx: StageContext): Promise<StageOutcome> {
+  const p = readPlan(ctx.ws)
+  const id = p.courseId
+  const prev = previousProblems(ctx, "check")
+  // Only problems that name files can be fixed; the rest just rerun.
+  if (prev.some((x) => x.files.length)) {
+    try {
+      await fix(ctx, p, prev)
+    } catch (e) {
+      return { type: "failed", problems: malformed(ctx, "check", e) }
+    }
+    // A fix must keep the draft valid before anything is rechecked.
+    const broken = await gate(ctx, "check", "fixed draft", () =>
+      writeGate(ctx.ws, expectations(ctx, p))
+    )
+    if (broken.length) return { type: "failed", problems: broken }
+  }
+
+  const sources = new Map(p.sources.map((s) => [s.id, s]))
+  const sourceText = (sid: string) => {
+    const s = sources.get(sid)
+    return s && ctx.ws.files().has(s.textPath) ? ctx.ws.read(s.textPath) : ""
+  }
+
+  // Decide once, as a step, what to recheck: a replay must take the same path.
+  const todo = await codeStep(
+    ctx,
+    "plan checks",
+    (t: CheckTodo) =>
+      `Planned checks: ${t.claims.length} claim sets and ${t.solve.length} exercises to check, ${t.plan.claims.length - t.claims.length + t.plan.solve.length - t.solve.length} unchanged`,
+    (): CheckTodo => {
+      const c = loadDraft(ctx.ws, id)
+      const plan = checkPlan(ctx.ws, c, sourceText)
+      const index = readIndex(ctx.ws)
+      return {
+        plan,
+        claims: plan.claims
+          .filter((x) => index.claims[x.key]?.hash !== x.hash)
+          .map((x) => x.key),
+        solve: plan.solve
+          .filter((x) => index.solve[x.exercise]?.hash !== x.hash)
+          .map((x) => x.exercise),
+        review: index.review?.hash !== plan.courseHash,
+        display: index.display?.hash !== plan.courseHash,
+      }
+    }
+  )
+
+  const c = loadDraft(ctx.ws, id)
+  const index = readIndex(ctx.ws)
+  const problems: Problem[] = []
+
+  // Claims: each cited source re-read from its saved text, not the notes.
+  for (const key of todo.claims) {
+    const item = todo.plan.claims.find((x) => x.key === key)!
+    const files = lessonFiles(id, item.lesson)
+    const brief = c.lessonsById.get(item.lesson)!.brief
+    const s = sources.get(item.source)
+    let out: ClaimsOut
+    try {
+      ;({ value: out } = await jsonTask(ctx, {
+        task: "check claims",
+        activity: (v) =>
+          `Checked ${v.claims.length} claims in ${item.lesson} against ${s ? host(s.url) : item.source}`,
+        instructions: P.CLAIMS,
+        input: [
+          `Passages citing ${item.source}:\n${P.untrusted("lesson", passagesCiting(brief, ctx.ws.read(files[0]), item.source).join("\n\n"))}`,
+          `Source text:\n${P.untrusted(s?.url ?? item.source, sourceText(item.source).slice(0, PAGE_CHARS))}`,
+        ].join("\n\n"),
+        schema: ClaimsOut,
+      }))
+    } catch (e) {
+      problems.push(...malformedHere(e).map((x) => ({ ...x, files })))
+      continue
+    }
+    const text = sourceText(item.source)
+    const bad: string[] = []
+    const entries: ClaimEntry[] = []
+    for (const cl of out.claims) {
+      if (cl.verdict === "unsupported")
+        bad.push(`"${cl.claim}" is not supported by ${item.source}`)
+      else if (
+        cl.verdict === "confirmed" &&
+        !(cl.quote && quoteFound(cl.quote, text))
+      )
+        bad.push(`"${cl.claim}" has no supporting text in ${item.source}`)
+      else
+        entries.push({
+          lesson: item.lesson,
+          claim: cl.claim,
+          source: item.source,
+          locator: cl.locator,
+          verdict: cl.verdict,
+        })
+    }
+    if (!out.claims.length)
+      bad.push(`no claim citing ${item.source} could be checked`)
+    if (bad.length)
+      problems.push(
+        ...bad.map((m) => ({ message: `${item.lesson}: ${m}`, files }))
+      )
+    else index.claims[key] = { hash: item.hash, entries }
+  }
+
+  // Blind solves: the solver sees the rendered briefs and the question, never the key.
+  for (const exId of todo.solve) {
+    const item = todo.plan.solve.find((x) => x.exercise === exId)!
+    const x = c.lessons
+      .flatMap((l) => l.lesson.exercises)
+      .find((e) => e.id === exId)!
+    const teaching = c.lessons
+      .filter(({ lesson }) =>
+        lesson.concepts.some((k) => x.concepts.includes(k.id))
+      )
+      .map(({ lesson }) => lesson.id)
+    const files = [
+      ...new Set([
+        `${courseDir(id)}lessons/${item.lesson}.yaml`,
+        ...teaching.flatMap((l) => lessonFiles(id, l)),
+      ]),
+    ]
+    let out: SolveOut
+    try {
+      ;({ value: out } = await jsonTask(ctx, {
+        task: "blind-solve an exercise",
+        activity: `Blind-solved ${exId}`,
+        instructions: P.SOLVE,
+        input: `Lesson text:\n${P.untrusted("brief", solverBriefs(c, x))}\n\n${solverQuestion(c, x)}`,
+        schema: SolveOut,
+      }))
+    } catch (e) {
+      problems.push(...malformedHere(e).map((m) => ({ ...m, files })))
+      continue
+    }
+    const r = solveProblems(x, out)
+    if (r.problems.length)
+      problems.push(
+        ...r.problems.map((m) => ({ message: `${exId}: ${m}`, files }))
+      )
+    else if (r.entry) index.solve[exId] = { hash: item.hash, entry: r.entry }
+  }
+
+  // The editorial review covers the whole course, so any change reruns it.
+  if (todo.review) {
+    let out: ReviewOut | null = null
+    try {
+      ;({ value: out } = await jsonTask(ctx, {
+        task: "review the course",
+        activity: (v) =>
+          `Reviewed the course: ${v.findings.filter((f) => !f.resolution).length} changes needed`,
+        instructions: P.REVIEW,
+        input: [
+          `Topic policies: ${p.kq.policies.join(", ") || "none"}`,
+          P.untrusted(
+            "course.yaml",
+            ctx.ws.read(`${courseDir(id)}course.yaml`)
+          ),
+          ...c.lessons.map(({ lesson, brief }) =>
+            P.untrusted(`lesson ${lesson.id}`, brief)
+          ),
+        ].join("\n\n"),
+        schema: ReviewOut,
+      }))
+    } catch (e) {
+      problems.push(...malformedHere(e))
+    }
+    if (out) {
+      const open = out.findings.filter((f) => !f.resolution)
+      for (const f of open)
+        problems.push({
+          message: `Review (${f.area}): ${f.issue}`,
+          files:
+            f.lesson && c.lessonsById.has(f.lesson)
+              ? lessonFiles(id, f.lesson)
+              : [`${courseDir(id)}course.yaml`],
+        })
+      if (!open.length)
+        index.review = {
+          hash: todo.plan.courseHash,
+          findings: out.findings.map((f) => ({
+            area: f.area,
+            issue: f.issue,
+            resolution: f.resolution!,
+          })),
+        }
+    }
+  }
+  writeIndex(ctx.ws, index)
+  writeAudit(ctx.ws, c, todo.plan, index)
+
+  // The validator's publish checks, then the display check, once the
+  // evidence is complete.
+  if (!problems.length) {
+    const v = validateCourse(id, { root: ctx.ws.root, publish: true })
+    problems.push(
+      ...v.findings
+        .filter((f) => f.level === "error")
+        .map((f) => findingProblem(f, id))
+    )
+  }
+  if (!problems.length && todo.display && ctx.displayCheck) {
+    const display = await codeStep(
+      ctx,
+      "check display",
+      (r: { failures: unknown[] }) =>
+        r.failures.length
+          ? `Display check found ${r.failures.length} problems`
+          : "Display check passed on desktop and phone",
+      () => ctx.displayCheck!(ctx.ws.root, id, ctx.signal)
+    )
+    for (const f of display.failures)
+      problems.push({
+        message: `Display: ${f.message}`,
+        files:
+          f.lesson && c.lessonsById.has(f.lesson)
+            ? lessonFiles(id, f.lesson)
+            : [],
+      })
+    if (!display.failures.length) {
+      index.display = { hash: todo.plan.courseHash }
+      writeIndex(ctx.ws, index)
+    }
+  }
+
+  const final = await gate(
+    ctx,
+    "check",
+    "checks",
+    () => problems,
+    () =>
+      writeJson(ctx.ws, CHECKED_PATH, {
+        courseId: id,
+        hash: todo.plan.courseHash,
+      })
+  )
+  return final.length
+    ? { type: "failed", problems: final }
+    : {
+        type: "passed",
+        result: {
+          claims: todo.plan.claims.length,
+          exercises: todo.plan.solve.length,
+          rechecked: {
+            claims: todo.claims.length,
+            exercises: todo.solve.length,
+          },
+        },
+      }
+}
+
+// ---------------------------------------------------------------------------
+// Publish
+
+async function publish(ctx: StageContext): Promise<StageOutcome> {
+  const p = readPlan(ctx.ws)
+  const id = p.courseId
+  // The exact course that publishes is the one Check passed (FR-017).
+  const verified = await codeStep(
+    ctx,
+    "verify the checked course",
+    (r: { problems: Problem[] }) =>
+      r.problems.length
+        ? "The course differs from the checked one"
+        : "Confirmed the course is the one checked",
+    () => {
+      const problems: Problem[] = []
+      const checked = ctx.ws.files().has(CHECKED_PATH)
+        ? readJson<{ courseId: string; hash: string }>(ctx.ws, CHECKED_PATH)
+        : null
+      const hash = courseHash(ctx.ws, id)
+      if (!checked || checked.courseId !== id || checked.hash !== hash)
+        problems.push({
+          message: "The course changed after it was checked",
+          files: [],
+        })
+      const v = validateCourse(id, { root: ctx.ws.root, publish: true })
+      problems.push(
+        ...v.findings
+          .filter((f) => f.level === "error")
+          .map((f) => findingProblem(f, id))
+      )
+      writeJson(ctx.ws, gateFile("publish", ctx.attempt), problems)
+      return { problems, hash }
+    }
+  )
+  if (verified.problems.length)
+    return { type: "failed", problems: verified.problems }
+  const done = await codeStep(
+    ctx,
+    "publish the course",
+    "Published the course",
+    () =>
+      ctx.publish({
+        courseId: id,
+        requestId: ctx.request.id,
+        root: ctx.ws.root,
+        hash: verified.hash,
+      })
+  )
+  return {
+    type: "passed",
+    result: { courseId: done.courseId },
+    courseId: done.courseId,
+  }
+}
+
+export const STAGES: Record<
+  BuildStage,
+  (ctx: StageContext) => Promise<StageOutcome>
+> = {
+  key_questions: keyQuestions,
+  scope,
+  research,
+  write,
+  check,
+  publish,
+}
