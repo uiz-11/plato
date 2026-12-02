@@ -380,10 +380,13 @@ function BuildAlert({
 }) {
   const { pending, run } = useAction()
   const [confirmStart, setConfirmStart] = useState(false)
+  // A start-over that keeps the passed stages is a retry, not a restart.
+  const resumeAt = view.startOverAt ? STAGE_LABELS[view.startOverAt] : null
+  const startLabel = resumeAt ? "Try again" : "Start over"
   // A failed request has no Build course on Today: start over from here.
   const { handle, dialogs } = useStartBuild(
     undefined,
-    "Start over from this page once the connection is fixed."
+    "Try again from this page once the connection is fixed."
   )
   const router = useRouter()
 
@@ -503,7 +506,7 @@ function BuildAlert({
             disabled={pending}
             className={TAP}
           >
-            Start over
+            {startLabel}
           </Button>
         )
       } else if (view.laterBuild) {
@@ -601,16 +604,18 @@ function BuildAlert({
       <AlertDialog open={confirmStart} onOpenChange={setConfirmStart}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Start over?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {resumeAt ? `Try ${resumeAt} again?` : "Start over?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {view.startOverAt
-                ? `This keeps the stages that passed, tries ${STAGE_LABELS[view.startOverAt]} again, and uses your ChatGPT plan again.`
+              {resumeAt
+                ? `This keeps the stages that passed and picks up at ${resumeAt}. It uses your ChatGPT plan again.`
                 : "This rebuilds the course from the beginning and uses your ChatGPT plan again."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <Button variant="outline" onClick={() => setConfirmStart(false)}>
-              Keep it
+              Not now
             </Button>
             <Button
               disabled={pending}
@@ -628,7 +633,7 @@ function BuildAlert({
                 )
               }}
             >
-              Start over
+              {startLabel}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
