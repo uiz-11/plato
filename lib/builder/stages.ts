@@ -30,6 +30,7 @@ import {
 } from "./evidence"
 import {
   findingProblem,
+  stuckProblems,
   keyQuestionsGate,
   learnerSourcesGate,
   learnerUrls,
@@ -558,11 +559,14 @@ async function fix(
   ctx: StageContext,
   stage: BuildStage,
   p: Plan,
-  problems: Problem[]
+  problems: Problem[],
+  /** Problems a fix in this attempt already tried, such as a repair. */
+  triedNow: readonly Problem[] = []
 ): Promise<void> {
   const fixable = problems.filter((x) => x.files.length)
   const allowed = [...new Set(fixable.flatMap((x) => x.files))]
   const earlier = earlierProblems(ctx, stage)
+  const { stuck, rest } = stuckProblems(fixable, [...earlier, ...triedNow])
   await toolLoop(ctx, {
     task: "fix the course",
     instructions: P.FIX,
@@ -573,7 +577,12 @@ async function fix(
             `Problems earlier attempts worked on (keep those changes; the current problems below come first):\n${problemList(earlier)}`,
           ]
         : []),
-      `Problems:\n${problemList(fixable)}`,
+      ...(stuck.length
+        ? [
+            `These came back after an earlier fix, so fixing does not work. Replace instead:\n${stuck.map((x) => `- ${x.message}\n  Replace: ${x.replace}`).join("\n")}`,
+          ]
+        : []),
+      ...(rest.length ? [`Problems:\n${problemList(rest)}`] : []),
       `You may change only: ${allowed.join(", ")}`,
     ].join("\n\n"),
     tools: courseTools(ctx, p.courseId, allowed),
@@ -710,13 +719,15 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     : draftProblems()
   // A format slip is repaired here rather than costing the attempt (issue
   // #62: a policyNote fix on the last attempt ended the build).
+  const repaired: Problem[] = []
   for (let repair = 1; broken.length; repair++) {
     if (repair > DRAFT_REPAIRS || !broken.some((x) => x.files.length)) {
       if (!fixed) writeJson(ctx.ws, gateFile("check", ctx.attempt), broken)
       return { type: "failed", problems: broken }
     }
     try {
-      await fix(ctx, "check", p, broken)
+      await fix(ctx, "check", p, broken, repaired)
+      repaired.push(...broken)
     } catch (e) {
       return { type: "failed", problems: malformed(ctx, "check", e) }
     }
@@ -804,7 +815,12 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       bad.push(`no claim citing ${item.source} could be checked`)
     if (bad.length)
       problems.push(
-        ...bad.map((m) => ({ message: `${item.lesson}: ${m}`, files }))
+        ...bad.map((m) => ({
+          message: `${item.lesson}: ${m}`,
+          files,
+          subject: `claims ${item.lesson} ${item.source}`,
+          replace: `Delete the sentences in ${item.lesson} that cite ${item.source} for these claims, or cite another source that states them.`,
+        }))
       )
     else index.claims[key] = { hash: item.hash, entries }
   }
@@ -842,7 +858,12 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     const r = solveProblems(x, out)
     if (r.problems.length)
       problems.push(
-        ...r.problems.map((m) => ({ message: `${exId}: ${m}`, files }))
+        ...r.problems.map((m) => ({
+          message: `${exId}: ${m}`,
+          files,
+          subject: `exercise ${exId}`,
+          replace: `Replace exercise ${exId} with a new one (same id, pool and concepts) on a point the brief states plainly, whose options are clearly right or wrong from the brief.`,
+        }))
       )
     else if (r.entry) index.solve[exId] = { hash: item.hash, entry: r.entry }
   }
@@ -880,6 +901,9 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
             f.lesson && c.lessonsById.has(f.lesson)
               ? lessonFiles(id, f.lesson)
               : [`${courseDir(id)}course.yaml`],
+          subject: `review ${f.area} ${f.lesson ?? "course"}`,
+          replace:
+            "Rewrite the passage this finding is about, or remove it if the course does not need it.",
         })
       if (!open.length)
         index.review = {

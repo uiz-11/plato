@@ -8,6 +8,7 @@ import {
   reasonOf,
   researchGate,
   scopeGate,
+  stuckProblems,
 } from "./gates"
 import type { KeptSource, KeyQuestionsOut, ScopeOut } from "./outputs"
 
@@ -227,5 +228,28 @@ describe("findingProblem", () => {
     expect(f([])).toBe(
       "lessons/a.yaml: Invalid input: expected object, received string"
     )
+  })
+})
+
+describe("stuckProblems (issue #62)", () => {
+  const p = (subject: string, replace = "Replace it") => ({
+    message: subject,
+    files: ["f"],
+    subject,
+    replace,
+  })
+
+  it("replaces only subjects an earlier attempt already tried to fix", () => {
+    const { stuck, rest } = stuckProblems(
+      [p("exercise e-a"), p("exercise e-b")],
+      [p("exercise e-a"), p("review policy course")]
+    )
+    expect(stuck.map((x) => x.subject)).toEqual(["exercise e-a"])
+    expect(rest.map((x) => x.subject)).toEqual(["exercise e-b"])
+  })
+
+  it("fixes a problem with no subject again", () => {
+    const plain = { message: "m", files: ["f"] }
+    expect(stuckProblems([plain], [plain]).stuck).toEqual([])
   })
 })

@@ -30,6 +30,9 @@ export interface Knobs {
   omitBrief?: string
   /** The blind solver defends a wrong option of this exercise once. */
   solveWrongOnce?: string
+  /** The blind solver defends a wrong option of this exercise twice, so
+   *  fixing it does not work and the last attempt replaces it (issue #62). */
+  solveWrongTwice?: string
   /** The claim check finds no support in this lesson once. */
   claimUnsupportedOnce?: string
   /** These source URLs fail to load. */
@@ -299,7 +302,9 @@ export class FixtureModel implements BuilderModel {
       .find((e) => e.type !== "short" && input.endsWith(solverQuestion(c, e)))
     if (!x) throw new Error("The fixture model cannot find the exercise")
     const wrong =
-      this.knobs.solveWrongOnce === x.id && this.once(`solve:${x.id}`)
+      (this.knobs.solveWrongOnce === x.id && this.once(`solve:${x.id}`)) ||
+      (this.knobs.solveWrongTwice === x.id &&
+        (this.once(`solve:${x.id}`) || this.once(`solve2:${x.id}`)))
     return answer(x, wrong)
   }
 }

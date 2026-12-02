@@ -598,6 +598,29 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
     expect(input(3)).toContain("Problems earlier attempts worked on")
   }, 60_000)
 
+  // Issue #62: a problem a fix could not clear is replaced, not fixed again.
+  it("replaces an exercise that one fix could not clear", async () => {
+    const r = submit("leap-years", { solveWrongTwice: "e-tropical-recall" })
+    await h.drain()
+    const b = state(built(r))
+    expect(b.state).toBe("done")
+    expect(b.stages.check.attempts).toBe(3)
+    const fixes = h.db
+      .select({ attempt: buildStep.attempt, state: buildStep.state })
+      .from(buildStep)
+      .where(
+        and(
+          eq(buildStep.buildId, built(r)),
+          eq(buildStep.name, "fix the course")
+        )
+      )
+      .all()
+    const input = (a: number) =>
+      JSON.stringify(fixes.find((f) => f.attempt === a)!.state)
+    expect(input(2)).not.toContain("Replace exercise")
+    expect(input(3)).toContain("Replace exercise e-tropical-recall")
+  }, 60_000)
+
   it("begins at Key questions when the failed build's files are gone", async () => {
     const r = submit("leap-years", { omitBrief: "leap-rule" })
     await h.drain()
