@@ -38,9 +38,15 @@ export interface Knobs {
   tamperAfterCheck?: boolean
   /** Write also tries to put a stray file in the course folder. */
   strayFile?: boolean
+  /** The first fix also breaks a YAML file it may change; a later fix
+   *  allowed to change it repairs it (issue #62). */
+  breakYamlOnFix?: boolean
   /** The model request with this number fails once, as a dropped stream. */
   failRequest?: number
 }
+
+/** What `breakYamlOnFix` adds: a duplicate key, which YAML refuses. */
+const BROKEN = "\nid: a-second-id\n"
 
 /** Plays every builder task from a fixture course. */
 export class FixtureModel implements BuilderModel {
@@ -149,6 +155,30 @@ export class FixtureModel implements BuilderModel {
             call(`fix-${i}`, "workspace_write", {
               path: p,
               content: `${this.ws.read(p).trimEnd()}\n\n:general[This restates the section above in other words.]\n`,
+            })
+          )
+        // Repair a lesson or course YAML that a fix broke.
+        for (const p of allowed.filter((p) => p.endsWith(".yaml"))) {
+          const yaml = this.ws.files().has(p) ? this.ws.read(p) : ""
+          if (yaml.includes(BROKEN))
+            calls.push(
+              call(`repair-${p}`, "workspace_write", {
+                path: p,
+                content: yaml.replace(BROKEN, ""),
+              })
+            )
+        }
+        const target = allowed.find((p) => p.endsWith(".yaml"))
+        if (
+          this.knobs.breakYamlOnFix &&
+          target &&
+          calls.length &&
+          this.once("break")
+        )
+          calls.push(
+            call("break", "workspace_write", {
+              path: target,
+              content: this.ws.read(target) + BROKEN,
             })
           )
         return calls.length

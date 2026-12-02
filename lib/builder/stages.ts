@@ -109,6 +109,8 @@ const PAGE_CHARS = 60_000
 /** Model turns for writing a course, and for one fix. */
 const WRITE_TURNS = 40
 const FIX_TURNS = 20
+/** Fixes within one Check attempt for a draft that fails the format. */
+const DRAFT_REPAIRS = 2
 
 // ---------------------------------------------------------------------------
 // Workspace records
@@ -668,18 +670,36 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   const p = readPlan(ctx.ws)
   const id = p.courseId
   const prev = previousProblems(ctx, "check")
+  const draftProblems = () => writeGate(ctx.ws, expectations(ctx, p))
   // Only problems that name files can be fixed; the rest just rerun.
-  if (prev.some((x) => x.files.length)) {
+  const fixed = prev.some((x) => x.files.length)
+  if (fixed) {
     try {
       await fix(ctx, p, prev)
     } catch (e) {
       return { type: "failed", problems: malformed(ctx, "check", e) }
     }
-    // A fix must keep the draft valid before anything is rechecked.
-    const broken = await gate(ctx, "check", "fixed draft", () =>
-      writeGate(ctx.ws, expectations(ctx, p))
-    )
-    if (broken.length) return { type: "failed", problems: broken }
+  }
+  // The draft must be valid before anything is checked: a fix may break it,
+  // and a start-over carries the latest draft (FR-010). Without a fix the
+  // files are as the last step left them, so this reads them without a step
+  // and replays the same way.
+  let broken = fixed
+    ? await gate(ctx, "check", "fixed draft", draftProblems)
+    : draftProblems()
+  // A format slip is repaired here rather than costing the attempt (issue
+  // #62: a policyNote fix on the last attempt ended the build).
+  for (let repair = 1; broken.length; repair++) {
+    if (repair > DRAFT_REPAIRS || !broken.some((x) => x.files.length)) {
+      if (!fixed) writeJson(ctx.ws, gateFile("check", ctx.attempt), broken)
+      return { type: "failed", problems: broken }
+    }
+    try {
+      await fix(ctx, p, broken)
+    } catch (e) {
+      return { type: "failed", problems: malformed(ctx, "check", e) }
+    }
+    broken = await gate(ctx, "check", "repaired draft", draftProblems)
   }
 
   const sources = new Map(p.sources.map((s) => [s.id, s]))

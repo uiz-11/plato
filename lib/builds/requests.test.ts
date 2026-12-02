@@ -8,7 +8,7 @@ import { loadBuild } from "@/lib/builder/store"
 import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
 import type { ConnectionState } from "@/lib/chatgpt/state"
 import { readRequestBuilds, readRequests } from "@/lib/dal/load"
-import { build, courseRequest } from "@/lib/db/schema"
+import { build, buildStep, courseRequest } from "@/lib/db/schema"
 import { requestStatus } from "@/lib/engine/status"
 import { createHarness, type Harness } from "@/test/runner"
 
@@ -557,6 +557,25 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
     expect(tasks[0]).toBe("write the course")
     // The start-over ended, so the failed build's files went.
     expect(existsSync(join(h.workspaces, built(r)))).toBe(false)
+  }, 60_000)
+
+  // Issue #62: a Check fix broke course.yaml on the last attempt.
+  it("repairs a draft a fix broke without spending an attempt", async () => {
+    const r = submit("leap-years", {
+      claimUnsupportedOnce: "leap-rule",
+      breakYamlOnFix: true,
+    })
+    await h.drain()
+    const done = state(built(r))
+    expect(done.state).toBe("done")
+    expect(done.stages.check.attempts).toBe(2)
+    const steps = h.db
+      .select({ name: buildStep.name, result: buildStep.result })
+      .from(buildStep)
+      .where(eq(buildStep.buildId, built(r)))
+      .all()
+      .map((s) => s.name)
+    expect(steps).toContain("check repaired draft")
   }, 60_000)
 
   it("begins at Key questions when the failed build's files are gone", async () => {
