@@ -335,6 +335,10 @@ export async function createResponse(
   // An error from the caller's own callback is its bug, not a dropped
   // stream: rethrow it unchanged so it is never retried as `interrupted`.
   let callbackError: { error: unknown } | null = null
+  // Output items as they finish. With hosted search the plan's
+  // `response.completed` carries an empty `output` (issue #62, measured on
+  // a live account), so these stand in for it.
+  const streamed: { index: number; item: Record<string, unknown> }[] = []
   try {
     for await (const event of parseSse(res.body)) {
       try {
@@ -358,12 +362,23 @@ export async function createResponse(
           code: "response.completed",
           message: "response.completed carried no response",
         })
+      if (event.type === "response.output_item.done" && isRecord(event.item))
+        streamed.push({
+          index:
+            typeof event.output_index === "number"
+              ? event.output_index
+              : Number.MAX_SAFE_INTEGER, // last, in arrival order
+          item: event.item,
+        })
       if (event.type === "response.completed" && response) {
-        const output = Array.isArray(response.output)
+        const completed = Array.isArray(response.output)
           ? response.output.filter((o): o is Record<string, unknown> =>
               isRecord(o)
             )
           : []
+        const output = completed.length
+          ? completed
+          : streamed.sort((a, b) => a.index - b.index).map((s) => s.item)
         return {
           response,
           output,

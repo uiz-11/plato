@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto"
 
 import { and, asc, eq, inArray } from "drizzle-orm"
 
-import { createBuild } from "@/lib/builder/store"
+import { createBuild, type CarriedStages } from "@/lib/builder/store"
 import { ACTIVE_BUILD_STATES } from "@/lib/builder/types"
 import type { Db } from "@/lib/db/client"
 import { build } from "@/lib/db/schema"
@@ -33,6 +33,8 @@ export interface EnqueueOptions {
   registrationId: string
   /** The failed build this one starts over (FR-010). */
   startOverOf?: string | null
+  /** For a start-over: the stages it keeps and where it begins. */
+  carry?: CarriedStages | null
 }
 
 /**
@@ -40,8 +42,12 @@ export interface EnqueueOptions {
  * operator reserved and a second active build, so of two racing claims
  * exactly one commits (SC-005).
  */
-export function enqueueBuild(db: Db, opts: EnqueueOptions, at: number): string {
-  const id = randomUUID()
+export function enqueueBuild(
+  db: Db,
+  opts: EnqueueOptions,
+  at: number,
+  id: string = randomUUID()
+): string {
   try {
     createBuild(
       db,
@@ -52,7 +58,8 @@ export function enqueueBuild(db: Db, opts: EnqueueOptions, at: number): string {
         registrationId: opts.registrationId,
         startOverOf: opts.startOverOf ?? null,
       },
-      at
+      at,
+      opts.carry ?? null
     )
   } catch (error) {
     const msg = error instanceof Error ? error.message : ""

@@ -13,6 +13,8 @@ import { build, buildActivity, buildStage, buildStep } from "@/lib/db/schema"
 
 import {
   initialSnapshot,
+  progressAt,
+  STAGE_LABELS,
   transition,
   type BuildEvent,
   type BuildSnapshot,
@@ -36,22 +38,73 @@ export interface NewBuild {
   startOverOf?: string | null
 }
 
-/** Queues a build at the back, with a *Waiting* row for every stage. */
-export function createBuild(db: Db, b: NewBuild, at: number): void {
+/**
+ * A start-over that keeps the stages the failed build passed (FR-010): the
+ * new build begins at `stage`, and each earlier stage keeps its result.
+ */
+export interface CarriedStages {
+  stage: BuildStage
+  passed: Partial<Record<BuildStage, { attempts: number; result: unknown }>>
+}
+
+/**
+ * Queues a build at the back, with a *Waiting* row for every stage, or
+ * *Passed* for the stages a start-over carries.
+ */
+export function createBuild(
+  db: Db,
+  b: NewBuild,
+  at: number,
+  carry: CarriedStages | null = null
+): void {
   db.transaction((tx) => {
     const last = tx
       .select({ seq: max(build.seq) })
       .from(build)
       .get()?.seq
     tx.insert(build)
-      .values({ ...b, seq: (last ?? 0) + 1, createdAt: at, updatedAt: at })
+      .values({
+        ...b,
+        seq: (last ?? 0) + 1,
+        ...(carry
+          ? { stage: carry.stage, progress: progressAt(0, carry.stage) }
+          : {}),
+        createdAt: at,
+        updatedAt: at,
+      })
       .run()
     tx.insert(buildStage)
       .values(
-        BUILD_STAGES.map((stage) => ({ buildId: b.id, stage, updatedAt: at }))
+        BUILD_STAGES.map((stage) => {
+          const kept = carry?.passed[stage]
+          return kept
+            ? {
+                buildId: b.id,
+                stage,
+                status: "passed" as const,
+                attempts: kept.attempts,
+                result: kept.result,
+                startedAt: at,
+                endedAt: at,
+                updatedAt: at,
+              }
+            : { buildId: b.id, stage, updatedAt: at }
+        })
       )
       .run()
     appendActivity(tx, b.id, at, "status", "Queued")
+    if (carry) {
+      const kept = BUILD_STAGES.filter((s) => carry.passed[s])
+        .map((s) => STAGE_LABELS[s])
+        .join(", ")
+      appendActivity(
+        tx,
+        b.id,
+        at,
+        "status",
+        `Kept ${kept} from the earlier build; starting at ${STAGE_LABELS[carry.stage]}`
+      )
+    }
   })
 }
 

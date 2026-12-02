@@ -14,6 +14,7 @@ import { and, asc, eq } from "drizzle-orm"
 
 import { runBuilder } from "@/lib/builder/builder"
 import { loadDraft } from "@/lib/builder/evidence"
+import { UNCONFIRMED } from "@/lib/builder/unresolved"
 import { applyEvent, createBuild } from "@/lib/builder/store"
 import { BUILD_STAGES } from "@/lib/builder/types"
 import type { BuildSnapshot } from "@/lib/builder/machine"
@@ -347,6 +348,49 @@ export const SCENARIOS: Scenario[] = [
         ...fail(
           checkSteps(r, 2, "blind-solve an exercise").length === want.exercises,
           `rechecked ${checkSteps(r, 2, "blind-solve an exercise").length} exercises, not ${want.exercises}`
+        ),
+      ]
+    },
+  },
+  {
+    name: "What no fix clears publishes marked on the last attempt",
+    fixture: "how-encryption-works",
+    knobs: {
+      neverFixed: {
+        exercise: "e-one-way-recall",
+        claimsOf: "signatures",
+        review: true,
+      },
+    },
+    expect: (r) => {
+      if (!r.snap.courseId) return passedAll(r)
+      const draft = loadDraft(r.ws, r.snap.courseId)
+      const x = draft.lessons
+        .flatMap((l) => l.lesson.exercises)
+        .find((e) => e.id === "e-one-way-recall")
+      const audit = (name: string) =>
+        r.ws.read(`courses/${r.snap.courseId}/_audit/${name}`)
+      return [
+        ...passedAll(r),
+        ...fail(
+          r.snap.stages.check.attempts === 3,
+          `Check made ${r.snap.stages.check.attempts} attempts, not 3`
+        ),
+        ...fail(
+          x?.unresolved === true,
+          "the exercise is not marked unresolved"
+        ),
+        ...fail(
+          draft.lessonsById.get("signatures")!.brief.includes(UNCONFIRMED),
+          "the unconfirmed claims are not labelled uncertain"
+        ),
+        ...fail(
+          audit("claims.yaml").includes("labelled-uncertain"),
+          "the claims audit does not record the label"
+        ),
+        ...fail(
+          audit("review.yaml").includes("open: true"),
+          "the open review finding is not kept as a note"
         ),
       ]
     },

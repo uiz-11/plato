@@ -1103,7 +1103,15 @@ function masterySummary(
     )
     .all()
     .flatMap((a) => (a.exerciseId ? [{ ...a, exerciseId: a.exerciseId }] : []))
-  const { right, total } = checkpointScore(mod, attempts)
+  const { right, total } = checkpointScore(
+    mod,
+    attempts,
+    new Set(
+      mod.checkpoint.filter(
+        (id) => lessonWithExercise(cp, id).exercise.unresolved
+      )
+    )
+  )
   const schedules = new Map(
     tx
       .select()
@@ -1462,6 +1470,8 @@ function applyCheckpointEvent(
           .where(eq(draft.key, shortDraftKey(cp.course.id, exercise.id)))
           .run()
 
+      // An unresolved exercise is shown but never scored (FR-017).
+      if (exercise.unresolved) return { position: { ...pos, answered: env.id } }
       // A review event for each tagged concept completed before today (R5).
       // The version cursor belongs to reviews and does not move.
       const schedules = new Map(
@@ -1626,7 +1636,12 @@ function applyLessonEvent(
       })
       .where(where)
       .run()
-    const conceptsOf = new Map(lesson.exercises.map((e) => [e.id, e.concepts]))
+    // An unresolved exercise does not count toward the first interval (FR-017).
+    const conceptsOf = new Map(
+      lesson.exercises
+        .filter((e) => !e.unresolved)
+        .map((e) => [e.id, e.concepts])
+    )
     const results = tx
       .select({
         exerciseId: attempt.exerciseId,
@@ -1762,7 +1777,10 @@ function applyLessonEvent(
           .where(eq(draft.key, shortDraftKey(courseId, exercise.id)))
           .run()
       // Recall exercises set only the first interval, at completion (R5).
-      const grown = recallQueueAfter(queue, position.index, marked)
+      // An unresolved one is never scored, so never retried (FR-017).
+      const grown = exercise.unresolved
+        ? null
+        : recallQueueAfter(queue, position.index, marked)
       tx.update(lessonProgress)
         .set({
           position,

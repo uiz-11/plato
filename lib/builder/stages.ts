@@ -26,10 +26,12 @@ import {
   courseHash,
   type CheckPlan,
   type ClaimEntry,
+  type ReviewEntry,
   type SolveEntry,
 } from "./evidence"
 import {
   findingProblem,
+  stuckProblems,
   keyQuestionsGate,
   learnerSourcesGate,
   learnerUrls,
@@ -58,7 +60,12 @@ import {
   type KeptSource,
 } from "./outputs"
 import * as P from "./prompts"
-import type { BuildStage } from "./types"
+import { MAX_GATE_ATTEMPTS, type BuildStage } from "./types"
+import {
+  labelUncertain,
+  labelUncertainYaml,
+  markUnresolved,
+} from "./unresolved"
 import { WebError, type FetchedPage } from "./web"
 import type { Workspace } from "./workspace"
 
@@ -109,6 +116,8 @@ const PAGE_CHARS = 60_000
 /** Model turns for writing a course, and for one fix. */
 const WRITE_TURNS = 40
 const FIX_TURNS = 20
+/** Fixes within one Check attempt for a draft that fails the format. */
+const DRAFT_REPAIRS = 2
 
 // ---------------------------------------------------------------------------
 // Workspace records
@@ -119,6 +128,21 @@ const STAGE_FILES = {
   sources: "stages/sources.json",
   course: "stages/course.json",
 } as const
+
+/**
+ * Stages a start-over can begin at (FR-010), with the workspace paths each
+ * one writes. Those are cleared so the stage starts clean; earlier stages'
+ * files are kept. Key questions has nothing before it, and Publish cannot
+ * fix what it fails on (the checked course, the id Scope chose).
+ */
+export const RESUMABLE: Partial<Record<BuildStage, readonly string[]>> = {
+  scope: [STAGE_FILES.scope, STAGE_FILES.course],
+  research: ["sources", STAGE_FILES.sources],
+  write: ["courses"],
+  // Check fixes the draft in place and keeps evidence by content, so the
+  // latest draft carries over and only changed lessons are checked again.
+  check: [],
+}
 
 const readJson = <T>(ws: Workspace, path: string): T =>
   JSON.parse(ws.read(path)) as T
@@ -523,19 +547,48 @@ function planBrief(ctx: StageContext, p: Plan): string {
  * A scoped fix: the model sees the problems that name files and may change
  * only those files.
  */
+/**
+ * Problems from attempts before the previous one, so a fix sees what was
+ * already fixed and does not undo it (issue #62: a fix flipped an answer
+ * key back and forth across attempts).
+ */
+function earlierProblems(ctx: StageContext, stage: BuildStage): Problem[] {
+  const out: Problem[] = []
+  for (let a = 1; a < ctx.attempt - 1; a++) {
+    const path = gateFile(stage, a)
+    if (ctx.ws.files().has(path)) out.push(...readJson<Problem[]>(ctx.ws, path))
+  }
+  return out
+}
+
 async function fix(
   ctx: StageContext,
+  stage: BuildStage,
   p: Plan,
-  problems: Problem[]
+  problems: Problem[],
+  /** Problems a fix in this attempt already tried, such as a repair. */
+  triedNow: readonly Problem[] = []
 ): Promise<void> {
   const fixable = problems.filter((x) => x.files.length)
   const allowed = [...new Set(fixable.flatMap((x) => x.files))]
+  const earlier = earlierProblems(ctx, stage)
+  const { stuck, rest } = stuckProblems(fixable, [...earlier, ...triedNow])
   await toolLoop(ctx, {
     task: "fix the course",
     instructions: P.FIX,
     input: [
       planBrief(ctx, p),
-      `Problems:\n${problemList(fixable)}`,
+      ...(earlier.length
+        ? [
+            `Problems earlier attempts worked on (keep those changes; the current problems below come first):\n${problemList(earlier)}`,
+          ]
+        : []),
+      ...(stuck.length
+        ? [
+            `These came back after an earlier fix, so fixing does not work. Replace instead:\n${stuck.map((x) => `- ${x.message}\n  Replace: ${x.replace}`).join("\n")}`,
+          ]
+        : []),
+      ...(rest.length ? [`Problems:\n${problemList(rest)}`] : []),
       `You may change only: ${allowed.join(", ")}`,
     ].join("\n\n"),
     tools: courseTools(ctx, p.courseId, allowed),
@@ -557,7 +610,7 @@ async function write(ctx: StageContext): Promise<StageOutcome> {
         tools: courseTools(ctx, p.courseId),
         maxTurns: WRITE_TURNS,
       })
-    else await fix(ctx, p, prev)
+    else await fix(ctx, "write", p, prev)
   } catch (e) {
     return { type: "failed", problems: malformed(ctx, "write", e) }
   }
@@ -653,18 +706,38 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   const p = readPlan(ctx.ws)
   const id = p.courseId
   const prev = previousProblems(ctx, "check")
+  const draftProblems = () => writeGate(ctx.ws, expectations(ctx, p))
   // Only problems that name files can be fixed; the rest just rerun.
-  if (prev.some((x) => x.files.length)) {
+  const fixed = prev.some((x) => x.files.length)
+  if (fixed) {
     try {
-      await fix(ctx, p, prev)
+      await fix(ctx, "check", p, prev)
     } catch (e) {
       return { type: "failed", problems: malformed(ctx, "check", e) }
     }
-    // A fix must keep the draft valid before anything is rechecked.
-    const broken = await gate(ctx, "check", "fixed draft", () =>
-      writeGate(ctx.ws, expectations(ctx, p))
-    )
-    if (broken.length) return { type: "failed", problems: broken }
+  }
+  // The draft must be valid before anything is checked: a fix may break it,
+  // and a start-over carries the latest draft (FR-010). Without a fix the
+  // files are as the last step left them, so this reads them without a step
+  // and replays the same way.
+  let broken = fixed
+    ? await gate(ctx, "check", "fixed draft", draftProblems)
+    : draftProblems()
+  // A format slip is repaired here rather than costing the attempt (issue
+  // #62: a policyNote fix on the last attempt ended the build).
+  const repaired: Problem[] = []
+  for (let repair = 1; broken.length; repair++) {
+    if (repair > DRAFT_REPAIRS || !broken.some((x) => x.files.length)) {
+      if (!fixed) writeJson(ctx.ws, gateFile("check", ctx.attempt), broken)
+      return { type: "failed", problems: broken }
+    }
+    try {
+      await fix(ctx, "check", p, broken, repaired)
+      repaired.push(...broken)
+    } catch (e) {
+      return { type: "failed", problems: malformed(ctx, "check", e) }
+    }
+    broken = await gate(ctx, "check", "repaired draft", draftProblems)
   }
 
   const sources = new Map(p.sources.map((s) => [s.id, s]))
@@ -698,8 +771,12 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   )
 
   const c = loadDraft(ctx.ws, id)
-  const index = readIndex(ctx.ws)
+  let index = readIndex(ctx.ws)
   const problems: Problem[] = []
+  // What the last attempt may publish unresolved instead of failing
+  // (FR-017); anything else that fails keeps the build from publishing.
+  const left: Leftovers = { claims: [], exercises: [], findings: null }
+  let blocking = false
 
   // Claims: each cited source re-read from its saved text, not the notes.
   for (const key of todo.claims) {
@@ -722,6 +799,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       }))
     } catch (e) {
       problems.push(...malformedHere(e).map((x) => ({ ...x, files })))
+      blocking = true
       continue
     }
     const text = sourceText(item.source)
@@ -746,11 +824,28 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     }
     if (!out.claims.length)
       bad.push(`no claim citing ${item.source} could be checked`)
-    if (bad.length)
+    if (bad.length) {
+      const unconfirmed = out.claims
+        .filter((cl) => !entries.some((e) => e.claim === cl.claim))
+        .map((cl) => cl.claim)
+      left.claims.push({
+        key,
+        lesson: item.lesson,
+        source: item.source,
+        entries,
+        unconfirmed: unconfirmed.length
+          ? unconfirmed
+          : [`The passages citing ${item.source}`],
+      })
       problems.push(
-        ...bad.map((m) => ({ message: `${item.lesson}: ${m}`, files }))
+        ...bad.map((m) => ({
+          message: `${item.lesson}: ${m}`,
+          files,
+          subject: `claims ${item.lesson} ${item.source}`,
+          replace: `Delete the sentences in ${item.lesson} that cite ${item.source} for these claims, or cite another source that states them.`,
+        }))
       )
-    else index.claims[key] = { hash: item.hash, entries }
+    } else index.claims[key] = { hash: item.hash, entries }
   }
 
   // Blind solves: the solver sees the rendered briefs and the question, never the key.
@@ -781,12 +876,20 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       }))
     } catch (e) {
       problems.push(...malformedHere(e).map((m) => ({ ...m, files })))
+      left.exercises.push({ id: exId, lesson: item.lesson })
       continue
     }
     const r = solveProblems(x, out)
     if (r.problems.length)
+      left.exercises.push({ id: exId, lesson: item.lesson })
+    if (r.problems.length)
       problems.push(
-        ...r.problems.map((m) => ({ message: `${exId}: ${m}`, files }))
+        ...r.problems.map((m) => ({
+          message: `${exId}: ${m}`,
+          files,
+          subject: `exercise ${exId}`,
+          replace: `Replace exercise ${exId} with a new one (same id, pool and concepts) on a point the brief states plainly, whose options are clearly right or wrong from the brief.`,
+        }))
       )
     else if (r.entry) index.solve[exId] = { hash: item.hash, entry: r.entry }
   }
@@ -814,9 +917,16 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       }))
     } catch (e) {
       problems.push(...malformedHere(e))
+      blocking = true
     }
     if (out) {
       const open = out.findings.filter((f) => !f.resolution)
+      if (open.length)
+        left.findings = out.findings.map((f) =>
+          f.resolution
+            ? { area: f.area, issue: f.issue, resolution: f.resolution }
+            : { area: f.area, issue: f.issue, open: true as const }
+        )
       for (const f of open)
         problems.push({
           message: `Review (${f.area}): ${f.issue}`,
@@ -824,6 +934,9 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
             f.lesson && c.lessonsById.has(f.lesson)
               ? lessonFiles(id, f.lesson)
               : [`${courseDir(id)}course.yaml`],
+          subject: `review ${f.area} ${f.lesson ?? "course"}`,
+          replace:
+            "Rewrite the passage this finding is about, or remove it if the course does not need it.",
         })
       if (!open.length)
         index.review = {
@@ -839,6 +952,33 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   writeIndex(ctx.ws, index)
   writeAudit(ctx.ws, c, todo.plan, index)
 
+  // The last attempt publishes what it could not fix, marked (FR-017):
+  // unconfirmed claims labelled uncertain, unsolvable exercises unscored,
+  // open review findings kept as notes. A format error never gets here.
+  const settled =
+    ctx.attempt >= MAX_GATE_ATTEMPTS &&
+    problems.length > 0 &&
+    !blocking &&
+    canSettle(ctx.ws, id, left)
+      ? await codeStep(
+          ctx,
+          "mark what stays unresolved",
+          (m: Settled) =>
+            `Publishing with ${[
+              m.claims && `${m.claims} claim sets labelled uncertain`,
+              m.exercises && `${m.exercises} exercises not scored`,
+              m.findings && `${m.findings} review notes open`,
+            ]
+              .filter(Boolean)
+              .join(", ")}`,
+          () => settle(ctx.ws, c, todo.plan, id, left)
+        )
+      : null
+  if (settled) {
+    problems.length = 0
+    index = readIndex(ctx.ws)
+  }
+
   // The validator's publish checks, then the display check, once the
   // evidence is complete.
   if (!problems.length) {
@@ -849,7 +989,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
         .map((f) => findingProblem(f, id))
     )
   }
-  if (!problems.length && todo.display && ctx.displayCheck) {
+  if (!problems.length && (todo.display || settled) && ctx.displayCheck) {
     const display = await codeStep(
       ctx,
       "check display",
@@ -881,7 +1021,8 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     () =>
       writeJson(ctx.ws, CHECKED_PATH, {
         courseId: id,
-        hash: todo.plan.courseHash,
+        // Marking what stays unresolved changed the course after the plan.
+        hash: settled?.hash ?? todo.plan.courseHash,
       })
   )
   return final.length
@@ -895,8 +1036,107 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
             claims: todo.claims.length,
             exercises: todo.solve.length,
           },
+          ...(settled
+            ? {
+                unresolved: {
+                  claims: settled.claims,
+                  exercises: settled.exercises,
+                  findings: settled.findings,
+                },
+              }
+            : {}),
         },
       }
+}
+
+/** What Check's fixes left unresolved, by kind. */
+interface Leftovers {
+  claims: {
+    key: string
+    lesson: string
+    source: string
+    /** The claims the source confirmed. */
+    entries: ClaimEntry[]
+    unconfirmed: string[]
+  }[]
+  exercises: { id: string; lesson: string }[]
+  /** Every review finding, when any is open. */
+  findings: ReviewEntry[] | null
+}
+
+interface Settled {
+  claims: number
+  exercises: number
+  findings: number
+  /** The course hash once marked, which the checks now cover. */
+  hash: string
+}
+
+const briefPath = (courseId: string, lessonId: string) =>
+  `${courseDir(courseId)}lessons/${lessonId}.md`
+
+const lessonYamlPath = (courseId: string, lessonId: string) =>
+  `${courseDir(courseId)}lessons/${lessonId}.yaml`
+
+/** Whether every unconfirmed claim has a passage to label. */
+function canSettle(ws: Workspace, id: string, left: Leftovers): boolean {
+  return left.claims.every(
+    (x) =>
+      labelUncertain(ws.read(briefPath(id, x.lesson)), x.source).count +
+        labelUncertainYaml(ws.read(lessonYamlPath(id, x.lesson)), x.source)
+          .count >
+      0
+  )
+}
+
+/** Marks the leftovers in the draft and its evidence, then rewrites the audit. */
+function settle(
+  ws: Workspace,
+  c: ReturnType<typeof loadDraft>,
+  plan: CheckPlan,
+  id: string,
+  left: Leftovers
+): Settled {
+  const index = readIndex(ws)
+  for (const x of left.claims) {
+    // Every passage citing the source: the claim may be in either file.
+    const path = briefPath(id, x.lesson)
+    ws.write(path, labelUncertain(ws.read(path), x.source).md)
+    const yamlPath = lessonYamlPath(id, x.lesson)
+    ws.write(yamlPath, labelUncertainYaml(ws.read(yamlPath), x.source).yaml)
+    index.claims[x.key] = {
+      // Never reused: the brief changed under it.
+      hash: "",
+      entries: [
+        ...x.entries,
+        ...x.unconfirmed.map((claim) => ({
+          lesson: x.lesson,
+          claim,
+          source: x.source,
+          locator: "not found in the source",
+          verdict: "labelled-uncertain" as const,
+        })),
+      ],
+    }
+  }
+  const exercises = [...new Map(left.exercises.map((x) => [x.id, x])).values()]
+  for (const x of exercises) {
+    const path = lessonYamlPath(id, x.lesson)
+    const yaml = markUnresolved(ws.read(path), x.id)
+    if (yaml === null) throw new Error(`No exercise ${x.id} in ${path}`)
+    ws.write(path, yaml)
+    delete index.solve[x.id]
+  }
+  if (left.findings)
+    index.review = { hash: plan.courseHash, findings: left.findings }
+  writeIndex(ws, index)
+  writeAudit(ws, c, plan, index)
+  return {
+    claims: left.claims.length,
+    exercises: exercises.length,
+    findings: left.findings?.filter((f) => f.open).length ?? 0,
+    hash: courseHash(ws, id),
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -166,7 +166,7 @@ export function ExerciseCard({
       />
     )
   }
-  return (
+  const card = (
     <AutoExercise
       exercise={exercise}
       nodes={item.nodes}
@@ -177,6 +177,16 @@ export function ExerciseCard({
       onAnswer={onAnswer}
       onNext={onNext}
     />
+  )
+  if (!exercise.unresolved) return card
+  return (
+    <div className="flex flex-1 flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        This question&rsquo;s answer may be ambiguous, so it doesn&rsquo;t count
+        toward your progress.
+      </p>
+      {card}
+    </div>
   )
 }
 

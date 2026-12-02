@@ -188,15 +188,18 @@ export interface CheckpointAttempt {
 /**
  * The checkpoint score (WF-G2: "7 of 10 right"): first attempts that were
  * correct, counting a short answer as right when self-marked `full`, over the
- * number of exercises. Retries never count.
+ * number of exercises. Retries never count, nor do `unscored` (unresolved,
+ * FR-017) exercises.
  */
 export function checkpointScore(
   module: Pick<Module, "checkpoint">,
-  attempts: readonly CheckpointAttempt[]
+  attempts: readonly CheckpointAttempt[],
+  unscored: ReadonlySet<string> = new Set()
 ): { right: number; total: number } {
+  const scored = module.checkpoint.filter((id) => !unscored.has(id))
   const first = new Map<string, CheckpointAttempt>()
   for (const a of attempts) {
-    if (a.isRetry || !module.checkpoint.includes(a.exerciseId)) continue
+    if (a.isRetry || !scored.includes(a.exerciseId)) continue
     const seen = first.get(a.exerciseId)
     if (!seen || a.answeredAt < seen.answeredAt) first.set(a.exerciseId, a)
   }
@@ -204,7 +207,7 @@ export function checkpointScore(
   for (const a of first.values()) {
     if (a.correct === true || a.selfMark === "full") right++
   }
-  return { right, total: module.checkpoint.length }
+  return { right, total: scored.length }
 }
 
 // --- Courses ----------------------------------------------------------------

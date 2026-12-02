@@ -30,17 +30,30 @@ export interface Knobs {
   omitBrief?: string
   /** The blind solver defends a wrong option of this exercise once. */
   solveWrongOnce?: string
+  /** The blind solver defends a wrong option of this exercise twice, so
+   *  fixing it does not work and the last attempt replaces it (issue #62). */
+  solveWrongTwice?: string
   /** The claim check finds no support in this lesson once. */
   claimUnsupportedOnce?: string
+  /** No fix clears these, so Check's last attempt publishes them marked
+   *  (FR-017): the solver always defends a wrong option of `exercise`, the
+   *  claim check never confirms `claimsOf`, the review never resolves. */
+  neverFixed?: { exercise: string; claimsOf: string; review: true }
   /** These source URLs fail to load. */
   unreachable?: string[]
   /** The display check edits the course: what Publish must catch. */
   tamperAfterCheck?: boolean
   /** Write also tries to put a stray file in the course folder. */
   strayFile?: boolean
+  /** The first fix also breaks a YAML file it may change; a later fix
+   *  allowed to change it repairs it (issue #62). */
+  breakYamlOnFix?: boolean
   /** The model request with this number fails once, as a dropped stream. */
   failRequest?: number
 }
+
+/** What `breakYamlOnFix` adds: a duplicate key, which YAML refuses. */
+const BROKEN = "\nid: a-second-id\n"
 
 /** Plays every builder task from a fixture course. */
 export class FixtureModel implements BuilderModel {
@@ -151,6 +164,30 @@ export class FixtureModel implements BuilderModel {
               content: `${this.ws.read(p).trimEnd()}\n\n:general[This restates the section above in other words.]\n`,
             })
           )
+        // Repair a lesson or course YAML that a fix broke.
+        for (const p of allowed.filter((p) => p.endsWith(".yaml"))) {
+          const yaml = this.ws.files().has(p) ? this.ws.read(p) : ""
+          if (yaml.includes(BROKEN))
+            calls.push(
+              call(`repair-${p}`, "workspace_write", {
+                path: p,
+                content: yaml.replace(BROKEN, ""),
+              })
+            )
+        }
+        const target = allowed.find((p) => p.endsWith(".yaml"))
+        if (
+          this.knobs.breakYamlOnFix &&
+          target &&
+          calls.length &&
+          this.once("break")
+        )
+          calls.push(
+            call("break", "workspace_write", {
+              path: target,
+              content: this.ws.read(target) + BROKEN,
+            })
+          )
         return calls.length
           ? { output: calls }
           : { output: [message("Nothing to change.")] }
@@ -160,8 +197,9 @@ export class FixtureModel implements BuilderModel {
         const lesson = this.lessonOfPassages(input)
         if (
           lesson &&
-          lesson === this.knobs.claimUnsupportedOnce &&
-          this.once(`claim:${lesson}`)
+          ((lesson === this.knobs.claimUnsupportedOnce &&
+            this.once(`claim:${lesson}`)) ||
+            lesson === this.knobs.neverFixed?.claimsOf)
         )
           return json({
             claims: [
@@ -191,7 +229,10 @@ export class FixtureModel implements BuilderModel {
           findings: ["consistency", "policy", "copyright"].map((area) => ({
             area,
             issue: "Checked.",
-            resolution: "Nothing to change.",
+            resolution:
+              this.knobs.neverFixed && area === "policy"
+                ? null
+                : "Nothing to change.",
             lesson: null,
           })),
         })
@@ -269,7 +310,10 @@ export class FixtureModel implements BuilderModel {
       .find((e) => e.type !== "short" && input.endsWith(solverQuestion(c, e)))
     if (!x) throw new Error("The fixture model cannot find the exercise")
     const wrong =
-      this.knobs.solveWrongOnce === x.id && this.once(`solve:${x.id}`)
+      (this.knobs.solveWrongOnce === x.id && this.once(`solve:${x.id}`)) ||
+      (this.knobs.solveWrongTwice === x.id &&
+        (this.once(`solve:${x.id}`) || this.once(`solve2:${x.id}`))) ||
+      this.knobs.neverFixed?.exercise === x.id
     return answer(x, wrong)
   }
 }

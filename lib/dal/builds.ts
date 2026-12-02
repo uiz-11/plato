@@ -1,6 +1,12 @@
 import "server-only"
 
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+
 import { and, desc, eq, gt, ne } from "drizzle-orm"
+
+import { RESUMABLE } from "@/lib/builder/stages"
+import type { BuildStage } from "@/lib/builder/types"
 
 import { requireLearner } from "@/lib/auth/learner"
 import { getChatGPT } from "@/lib/chatgpt/app"
@@ -11,6 +17,7 @@ import {
   type BuildDetail,
   type BuildSummary,
 } from "@/lib/builds/view"
+import { workspacesDir } from "@/lib/builds/app"
 import { canStartOver } from "@/lib/builds/requests"
 import { now } from "@/lib/clock"
 import {
@@ -28,6 +35,11 @@ export interface BuildPageView {
   detail: BuildDetail
   /** Start-over is offered: a gate used all its attempts (FR-010). */
   canStartOver: boolean
+  /**
+   * Where a start-over begins: the stage that failed, keeping the ones that
+   * passed; null for Key questions (FR-010).
+   */
+  startOverAt: BuildStage | null
   /** The connection's state now, for the alert's recovery action. */
   connection: ConnectionState
   /**
@@ -102,6 +114,15 @@ export async function getBuildPage(
     canStartOver(db, buildId, readNotBuilt(roots.deployed)) &&
     !catalogPublished(roots).some((p) => p.requestId === row?.requestId)
 
+  // As `startOver` decides it: the failed stage resumes when it can and the
+  // failed build's files are still there.
+  const startOverAt =
+    offerStartOver &&
+    RESUMABLE[detail.stage] &&
+    existsSync(join(workspacesDir(), buildId))
+      ? detail.stage
+      : null
+
   const later =
     detail.state === "not_built" && row
       ? (db
@@ -122,6 +143,7 @@ export async function getBuildPage(
   return {
     detail,
     canStartOver: offerStartOver,
+    startOverAt,
     laterBuild,
     laterByOperator: later?.origin === "operator",
     connection: status.state,

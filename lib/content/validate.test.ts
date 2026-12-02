@@ -115,6 +115,15 @@ type Mutation = [
 ]
 
 const MUTATIONS: Mutation[] = [
+  [
+    "a short answer is marked unresolved",
+    "exercises",
+    (e) =>
+      e.yaml(sym, (d) => {
+        ex(d, "e-kerckhoffs-recall").unresolved = true
+      }),
+    "a short answer is never blind-solved",
+  ],
   // Schema
   [
     "a lesson key is misspelled",
@@ -853,6 +862,25 @@ describe("structure checks: each mutation of the fixture fails", () => {
     expect(files).toEqual([`courses/${MAIN}/${sym}`, `courses/${MAIN}/${hash}`])
   })
 
+  // Issue #62: lesson problems hid behind a broken course.yaml.
+  it("still checks the lessons when course.yaml fails the schema", () => {
+    const root = copyFixtures()
+    const e = editor(root, MAIN)
+    e.yaml(course, (d) => {
+      d.title = ""
+    })
+    e.yaml(sym, (d) => {
+      d.title = ""
+    })
+    const files = errors(validateCourse(MAIN, { root }).findings).map(
+      (f) => f.file
+    )
+    expect(files).toEqual([
+      `courses/${MAIN}/${course}`,
+      `courses/${MAIN}/${sym}`,
+    ])
+  })
+
   it("allows prices in plain text, and backticks in source titles", () => {
     const root = copyFixtures()
     const e = editor(root, MAIN)
@@ -1070,6 +1098,34 @@ describe("publish checks (--publish)", () => {
   it("a course with complete audit evidence passes", () => {
     const root = copyFixtures()
     writeValidAudit(root, MINI)
+    expect(
+      errors(validateCourse(MINI, { root, publish: true }).findings)
+    ).toEqual([])
+  })
+
+  it("an unresolved exercise needs no blind-solve entry, and an open finding no resolution (FR-017)", () => {
+    const root = copyFixtures()
+    writeValidAudit(root, MINI)
+    const e = editor(root, MINI)
+    e.yaml("lessons/leap-rule.yaml", (d) => {
+      ex(d, "x-leap-drift").unresolved = true
+    })
+    e.yaml(solveFile, (d) => {
+      // Whatever the solver said, an unresolved exercise is not scored.
+      for (const o of entry(d, "x-leap-drift").options) o.verdict = "defensible"
+    })
+    e.yaml(reviewFile, (d) => {
+      delete d.findings[0].resolution
+      d.findings[0].open = true
+    })
+    expect(
+      errors(validateCourse(MINI, { root, publish: true }).findings)
+    ).toEqual([])
+    e.yaml(solveFile, (d) => {
+      d.exercises = d.exercises.filter(
+        (x: Data) => x.exercise !== "x-leap-drift"
+      )
+    })
     expect(
       errors(validateCourse(MINI, { root, publish: true }).findings)
     ).toEqual([])

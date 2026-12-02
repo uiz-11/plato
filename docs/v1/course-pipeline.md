@@ -1,6 +1,6 @@
 # Plato — Course Pipeline (v1)
 
-*Date: 2026-11-24.*
+_Date: 2026-11-24._
 
 This guide defines what the course-creation skill reads and writes and the checks a course must pass. It expands the [operator workflow](plan.md#operator-workflow) with authoring rules and a worked example from the schema trial (T008).
 
@@ -23,17 +23,17 @@ The pipeline never writes to the app's database. `.pipeline/` is gitignored; `co
 
 Working files go in `.pipeline/<requestId>/`.
 
-| Stage | Output | Gate before the next stage |
-|---|---|---|
-| 1. Key questions | `01-questions.yaml` with 3–5 key questions, applicable [editorial policies](plan.md#editorial-policies), and a build or not-build decision with a one-line reason | Each question is specific, self-contained and answerable |
-| 2. Scope | `02-scope.yaml`: kind (standard or mini), target length (the learner's, or about 5 hours), the module and lesson outline, concepts per lesson, the key-question map, the out-of-scope line and the policy note | Every key question is covered, each concept is in one lesson, and the estimated length fits the target |
-| 3. Research | `03-sources.yaml`, and `03-notes/<source>.md` with section locators and short quotes only | Learner-named sources are used where suitable, then authoritative, open-access and recent ones, balanced across positions when contested |
-| 4. Write | A draft course folder in `content/courses/<id>/` | `course:validate <id> --json` reports no errors |
-| 5. Check | `_audit/claims.yaml`, `_audit/blind-solve.yaml`, `_audit/review.yaml`, and a passing display check | `course:validate <id> --publish` reports no errors, and the display check passes |
-| 6. Publish (operator) | `course:publish <id>` appends the manifest entry; the operator opens a PR | CI is green |
+| Stage                 | Output                                                                                                                                                                                                         | Gate before the next stage                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Key questions      | `01-questions.yaml` with 3–5 key questions, applicable [editorial policies](plan.md#editorial-policies), and a build or not-build decision with a one-line reason                                              | Each question is specific, self-contained and answerable                                                                                 |
+| 2. Scope              | `02-scope.yaml`: kind (standard or mini), target length (the learner's, or about 5 hours), the module and lesson outline, concepts per lesson, the key-question map, the out-of-scope line and the policy note | Every key question is covered, each concept is in one lesson, and the estimated length fits the target                                   |
+| 3. Research           | `03-sources.yaml`, and `03-notes/<source>.md` with section locators and short quotes only                                                                                                                      | Learner-named sources are used where suitable, then authoritative, open-access and recent ones, balanced across positions when contested |
+| 4. Write              | A draft course folder in `content/courses/<id>/`                                                                                                                                                               | `course:validate <id> --json` reports no errors                                                                                          |
+| 5. Check              | `_audit/claims.yaml`, `_audit/blind-solve.yaml`, `_audit/review.yaml`, and a passing display check                                                                                                             | `course:validate <id> --publish` reports no errors, and the display check passes                                                         |
+| 6. Publish (operator) | `course:publish <id>` appends the manifest entry; the operator opens a PR                                                                                                                                      | CI is green                                                                                                                              |
 
 - **Course id.** The skill chooses it: a short kebab-case slug of the title, unique among published ids forever. It is also the URL.
-- **`requestId`.** Set it to the request's id. `course:publish` copies it into the manifest entry, which is what makes the request *Published*.
+- **`requestId`.** Set it to the request's id. `course:publish` copies it into the manifest entry, which is what makes the request _Published_.
 - **Giving up.** If stage 4 or 5 still fails after three attempts, or stage 1 decides not to build, the operator runs `course:not-built`. The learner sees the reason, so it is one plain sentence, such as "A support request, not a topic to learn".
 - **Length.** Lesson reading time is the brief’s word count divided by 220, rounded up. Plato calculates course length from the lesson and checkpoint estimates. [Course length calculation](../../lib/content/derive.ts)
 
@@ -65,16 +65,16 @@ The schema and validator enforce all of this; the list is here so the skill can 
 - 2–3 guesses with 3–4 options, each placed once in the brief with `::guess{#id}`.
 - Misconceptions, each placed once with `::misconception{#id}`, and each id unique across the course.
 - `whyThisMatters`; `keyQuestions` (at least one); a `hook` on every lesson except the course's last.
-- `beyond`: *Simplified* entries (one per analogy block, at least) and *Not covered* entries, with 2–3 Go deeper links in total and at most one `recommended`.
+- `beyond`: _Simplified_ entries (one per analogy block, at least) and _Not covered_ entries, with 2–3 Go deeper links in total and at most one `recommended`.
 - A brief of 700–1,800 words (a warning, not an error).
 
 Exercise pools:
 
-| Pool | Where it appears | Concepts it may tag | Types |
-|---|---|---|---|
-| `recall` | step 4 of its lesson | exactly one, from its own lesson | all five |
-| `review` | spaced review | exactly one, from its own lesson | all but `short` |
-| `checkpoint` | its module's checkpoint only | any from its module's lessons | all five |
+| Pool         | Where it appears             | Concepts it may tag              | Types           |
+| ------------ | ---------------------------- | -------------------------------- | --------------- |
+| `recall`     | step 4 of its lesson         | exactly one, from its own lesson | all five        |
+| `review`     | spaced review                | exactly one, from its own lesson | all but `short` |
+| `checkpoint` | its module's checkpoint only | any from its module's lessons    | all five        |
 
 A checkpoint lists 6–12 exercise ids (4–12 in a mini-course), all from the `checkpoint` pool, each used by one checkpoint only, covering every lesson of the module. Put checkpoint exercises in the YAML of a lesson of their module, usually the last.
 
@@ -91,11 +91,11 @@ Every exercise's `anchor` must be an `::anchor{#id}` in the brief of a lesson th
 
 Fields are one of three kinds. Using Markdown in a plain-text field is a validation error, because the app would show it literally (§8).
 
-| Kind | Fields | Allows |
-|---|---|---|
-| **Brief** (`.md` file) | the whole brief | everything in §5 |
-| **Inline Markdown** (`Md`) | `whyThisMatters`; recall `prompt`, `answer`; guess `prompt`, `why`; every option `text`; misconception `belief`, `correction`; simplified `text`; exercise `prompt`, `scenario`, `explanation`; course `outOfScope`, `policyNote` | `$…$` math, `*emphasis*`, `` `code` ``, `:cite[…]` and content labels; no block elements |
-| **Plain text** | titles; key question `text`; concept `statement`; `hook.text`; link `title`, `adds`; not-covered `topic`, `why`; short-answer `sample`, `checklist`; source fields | words only. Write math out ("16 times stronger", "one over the wavelength to the fourth power") |
+| Kind                       | Fields                                                                                                                                                                                                                            | Allows                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Brief** (`.md` file)     | the whole brief                                                                                                                                                                                                                   | everything in §5                                                                                |
+| **Inline Markdown** (`Md`) | `whyThisMatters`; recall `prompt`, `answer`; guess `prompt`, `why`; every option `text`; misconception `belief`, `correction`; simplified `text`; exercise `prompt`, `scenario`, `explanation`; course `outOfScope`, `policyNote` | `$…$` math, `*emphasis*`, `` `code` ``, `:cite[…]` and content labels; no block elements        |
+| **Plain text**             | titles; key question `text`; concept `statement`; `hook.text`; link `title`, `adds`; not-covered `topic`, `why`; short-answer `sample`, `checklist`; source fields                                                                | words only. Write math out ("16 times stronger", "one over the wavelength to the fourth power") |
 
 A literal dollar sign in Markdown is `\$`, because `$` starts inline math. In plain text a dollar sign is just a dollar sign, and `\$` is an error. The validator reads `$…$` the way Pandoc does: no space just inside the dollars, and no digit right after the closing one. So `$n$` is math, while "$5 to $10" and "$5-$10" are prices.
 
@@ -105,16 +105,16 @@ Source titles may keep backticks, because they reproduce the source's own title.
 
 A brief is CommonMark plus GFM tables, `$…$` and `$$…$$` math, fenced code, `##` and `###` headings, and the directives below. Anything else, including raw HTML, Markdown images and footnotes, is an error.
 
-| Directive | What it does |
-|---|---|
-| `# Title` | The brief heading. Exactly once, as the first line. |
-| `:cite[src-a,src-b]` | Citation chips for those sources. |
+| Directive                                       | What it does                                                                                                                                                                                |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `# Title`                                       | The brief heading. Exactly once, as the first line.                                                                                                                                         |
+| `:cite[src-a,src-b]`                            | Citation chips for those sources.                                                                                                                                                           |
 | `:uncertain[…]`, `:general[…]`, `:contested[…]` | The wrapped text, followed by a content label. Use `:general[…]` for a sentence that needs no source (a summary, a calculation), and `:uncertain[…]` for a claim the sources do not settle. |
-| `::anchor{#id}` | A jump target for exercises' "In the brief". On its own line. |
-| `::guess{#id}` | The "Your guess" box. Place it after the setup and before the answer. |
-| `::misconception{#id}` | The "You might think …" box. |
-| `:::analogy{#id}` … `:::` | An analogy block. A `simplified` entry must reference it with `analogy: <id>` and say where it breaks down. |
-| `::figure{src="x.svg" alt="…" caption="…"}` | An SVG from `assets/`, inlined so it takes the text colour. |
+| `::anchor{#id}`                                 | A jump target for exercises' "In the brief". On its own line.                                                                                                                               |
+| `::guess{#id}`                                  | The "Your guess" box. Place it after the setup and before the answer.                                                                                                                       |
+| `::misconception{#id}`                          | The "You might think …" box.                                                                                                                                                                |
+| `:::analogy{#id}` … `:::`                       | An analogy block. A `simplified` entry must reference it with `analogy: <id>` and say where it breaks down.                                                                                 |
+| `::figure{src="x.svg" alt="…" caption="…"}`     | An SVG from `assets/`, inlined so it takes the text colour.                                                                                                                                 |
 
 **Citations.** Every paragraph and list item outside an analogy block needs a `:cite` or a content label, including short lead-in sentences ("The rule has three parts.") and the sentence before a display equation. Headings, tables, display math and code blocks do not. One `:cite` at the end of the paragraph covers it.
 
@@ -135,12 +135,14 @@ The trial tripped on each of these (§8). The validator now names the likely cau
    ```
 
    Use `|-` (keep line breaks, drop the final newline). Markdown joins the lines, so wrap where you like.
+
 2. **Keep flow mappings for short, comma-free values.** In `{ id: x, text: Red, or blue }` the comma ends the text and `or blue` becomes a key. If an option has a comma or a colon, write it one key per line:
 
    ```yaml
    - id: x-sky-violet-both
      text: Sunlight has less violet than blue, and our eyes respond less to violet
    ```
+
 3. **Quote values that look like numbers, dates or booleans** when they are text: `text: "2400"`, `asOf: "2026-11"`, `date: "2024"`. The loader keeps unquoted numbers as their source text, but quoting says what you mean.
 4. **Backslashes are literal in block scalars and plain scalars**, so TeX needs no escaping there: `$\lambda$`. Inside double quotes it must be `"$\\lambda$"`; avoid double-quoted TeX.
 5. **Unknown keys are errors.** Every object is strict, so a misspelled key fails instead of being dropped.
@@ -196,11 +198,11 @@ The structure checks catch structure, not meaning. Before stage 5, re-read each 
 The skill writes these in stage 5; `--publish` checks that they parse and cover the content. Their schemas are in [`lib/content/audit.ts`](../../lib/content/audit.ts).
 
 - **`claims.yaml`:** `claims: [{ lesson, claim, source, locator, verdict }]`, with entries covering every source each lesson cites. `verdict` is `confirmed`, `labelled-uncertain` or `removed`. Verification re-reads the source at the locator in a separate pass, not the stage 3 notes.
-- **`blind-solve.yaml`:** `exercises: [...]`, one entry per auto-marked exercise (every type but `short`), from a solver that saw only the rendered brief text, never the YAML.
+- **`blind-solve.yaml`:** `exercises: [...]`, one entry per auto-marked exercise (every type but `short`), from a solver that saw only the rendered brief text, never the YAML. An exercise marked `unresolved: true` needs none: it is shown with a note and never scored ([FR-017](../v1.1/spec.md)).
   - `mc`, `scenario`: `{ exercise, options: [{ option, verdict, note? }] }`, a verdict (`defensible` or `indefensible`) on every option. Exactly one may be defensible, and it must be the key.
   - `spot`: the same shape, with a verdict on every sentence ("this is the faulty one") and every fix ("this fixes it").
   - `fill`: `{ exercise, answer }`, the solver's own answer, which must normalize to one of `accepted`.
-- **`review.yaml`** — `findings: [{ area, issue, resolution }]`, with at least one finding per area. Review terms and notation for `consistency`, the [editorial policies](plan.md#editorial-policies) for `policy`, and quote lengths and links to full texts for `copyright`. Record a finding for each area, even when it needs no correction. A finding without a resolution fails.
+- **`review.yaml`** — `findings: [{ area, issue, resolution }]`, with at least one finding per area. Review terms and notation for `consistency`, the [editorial policies](plan.md#editorial-policies) for `policy`, and quote lengths and links to full texts for `copyright`. Record a finding for each area, even when it needs no correction. A finding without a resolution fails unless it has `open: true` (published as a note, [FR-017](../v1.1/spec.md)).
 
 ## 9. Display check
 
@@ -248,11 +250,17 @@ exercises:
       away from the Sun.
     prompt: Where does the blue light you see come from?
     options:
-      - { id: e-rayleigh-recall-scattered, text: Sunlight scattered towards you by air molecules }
+      - {
+          id: e-rayleigh-recall-scattered,
+          text: Sunlight scattered towards you by air molecules,
+        }
       - id: e-rayleigh-recall-sea
         text: Light reflected from the oceans
         misconception: m-ocean
-      - { id: e-rayleigh-recall-glow, text: Air molecules glowing blue on their own }
+      - {
+          id: e-rayleigh-recall-glow,
+          text: Air molecules glowing blue on their own,
+        }
     correct: e-rayleigh-recall-scattered
     explanation: Air molecules scatter short wavelengths out of the sunbeam in every direction, including towards you.
     anchor: a-rayleigh
@@ -267,7 +275,7 @@ The matching part of the brief: an anchor, cited paragraphs, display math, an an
 
 ::anchor{#a-rayleigh}
 
-Air is mostly nitrogen and oxygen molecules, … This is called *Rayleigh scattering*, after the physicist who worked out its rules in the 1870s. :cite[src-wiki-rayleigh]
+Air is mostly nitrogen and oxygen molecules, … This is called _Rayleigh scattering_, after the physicist who worked out its rules in the 1870s. :cite[src-wiki-rayleigh]
 
 The key rule is that the strength of the scattering depends steeply on wavelength. :cite[src-wiki-rayleigh]
 
@@ -294,17 +302,17 @@ beyond:
         The ripple analogy treats light as a simple wave meeting a small
         obstacle. It breaks down for the real mechanism: …
       analogy: an-ripples
-      links: [ … ]
+      links: […]
 ```
 
 ### 10.2 What the trial found
 
 Written against the technical design alone, the example tripped on five things before it passed. What they were, and what changed:
 
-| Trip | Change |
-|---|---|
-| `{ id: …, text: Sunlight has less violet than blue, and … }`: the comma split the text, and the error said only "Unrecognized key" | The loader now adds a hint when a key with spaces follows a comma in a `{ … }` mapping (§6, rule 2) |
-| A lead-in sentence before display math had no citation | None: the rule is right. §5 now says lead-ins count |
-| `$1/\lambda^4$` in a concept `statement` and a link's `adds`, which the app shows as plain text. The validator passed it | New `markdown` check: math, escaped dollars, code spans and citation directives are errors in plain-text fields (§4) |
-| `statement: … strongly: halving …` failed YAML parsing with a message about compact mappings | YAML errors of the kinds prose causes now end with a hint about block scalars (§6, rule 1) |
-| An exercise about the Moon's black sky tagged the sunset concept | None possible in the validator; §7.2 now asks for a meaning pass before stage 5 |
+| Trip                                                                                                                               | Change                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `{ id: …, text: Sunlight has less violet than blue, and … }`: the comma split the text, and the error said only "Unrecognized key" | The loader now adds a hint when a key with spaces follows a comma in a `{ … }` mapping (§6, rule 2)                  |
+| A lead-in sentence before display math had no citation                                                                             | None: the rule is right. §5 now says lead-ins count                                                                  |
+| `$1/\lambda^4$` in a concept `statement` and a link's `adds`, which the app shows as plain text. The validator passed it           | New `markdown` check: math, escaped dollars, code spans and citation directives are errors in plain-text fields (§4) |
+| `statement: … strongly: halving …` failed YAML parsing with a message about compact mappings                                       | YAML errors of the kinds prose causes now end with a hint about block scalars (§6, rule 1)                           |
+| An exercise about the Moon's black sky tagged the sunset concept                                                                   | None possible in the validator; §7.2 now asks for a meaning pass before stage 5                                      |

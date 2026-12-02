@@ -21,7 +21,7 @@ The slug is a short kebab-case name for the course; the cover label is at most 1
 export const SOURCES = `You find sources for a self-study course.
 Use the sources the learner named when they suit the course; list any you do not use under declined with a one-line reason.
 Then prefer authoritative, open-access and recent material. For a contested topic, include sources from at least two positions and name each source's position.
-Give each source's real URL, title, publisher, publication date (YYYY, YYYY-MM or YYYY-MM-DD) and the key questions it helps answer. Propose at most 10.`
+Give each source's real URL, title, publisher, publication date (YYYY, YYYY-MM or YYYY-MM-DD) and the key questions it helps answer. Use only pages that show a date; decline an undated learner-named source for that reason. Propose at most 10.`
 
 export const NOTES = `You take research notes on one web page for a course.
 ${UNTRUSTED}
@@ -41,7 +41,9 @@ Teach only what the research notes support. When you are done, reply with a one-
 
 export const FIX = `You fix specific problems in a Plato course in the build workspace. Change only the files you are allowed to change, and only what the problems require; keep everything else as it is.
 ${UNTRUSTED}
-Follow the course rules: cite or label every paragraph, keep ids stable unless a problem is about an id, and keep exactly one defensible option per exercise. Remove or label as :uncertain[…] a claim its source does not support. When you are done, reply with a one-line summary.`
+Follow the course rules: cite or label every paragraph, keep ids stable unless a problem is about an id, and keep exactly one defensible option per exercise. Remove or label as :uncertain[…] a claim its source does not support.
+When a blind solver defends an option other than the key, do not just change the key: make the brief state what the exercise tests, and make every other option clearly wrong from the brief.
+Do not undo changes made for earlier attempts' problems unless a current problem requires it. When you are done, reply with a one-line summary.`
 
 export const CLAIMS = `You check one lesson's claims against one source's saved text.
 ${UNTRUSTED}
@@ -53,7 +55,8 @@ For options, sentences or fixes, give a verdict on every id: defensible if the l
 
 export const REVIEW = `You are the editor of a course before publication. Review it for consistency of terms and notation, the editorial policies (balanced positions on contested topics, educational framing and referral to professionals for health, legal, financial or safety topics, disclosed limits for skill and little-research topics) and copyright (quotes under 40 words, no reproduced full texts).
 ${UNTRUSTED}
-Record at least one finding per area, even when nothing needs to change; then the resolution says so. When something must change, set resolution to null and name the lesson (or null for course.yaml).`
+Record at least one finding per area, even when nothing needs to change; then the resolution says so. When something must change, set resolution to null and name the lesson (or null for course.yaml).
+Require a change only for an error the course text itself can fix: inconsistent terms or notation, a missing policy disclosure or framing, or a copyright problem. The course cannot add sources, read code or verify anything beyond its researched sources, so a limit of the evidence that the course discloses is not an error. Suggestions that would improve a correct course get a resolution saying they are optional.`
 
 /** Wraps data; it cannot close its own wrapper or forge another one. */
 export const untrusted = (label: string, text: string) =>

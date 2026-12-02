@@ -9,10 +9,16 @@
 
 import { randomUUID } from "node:crypto"
 
-import { and, desc, eq, gt, ne } from "drizzle-orm"
+import { and, desc, eq, gt, ne, notInArray } from "drizzle-orm"
 
-import { applyEvent } from "@/lib/builder/store"
-import { MAX_GATE_ATTEMPTS, type PauseReason } from "@/lib/builder/types"
+import { applyEvent, loadBuild, type CarriedStages } from "@/lib/builder/store"
+import {
+  ACTIVE_BUILD_STATES,
+  BUILD_STAGES,
+  MAX_GATE_ATTEMPTS,
+  type BuildStage,
+  type PauseReason,
+} from "@/lib/builder/types"
 import { TransitionError } from "@/lib/builder/machine"
 import type { ConnectionState } from "@/lib/chatgpt/state"
 import type { NotBuiltEntry, PublishedEntry } from "@/lib/content/schema"
@@ -40,6 +46,12 @@ export interface ActionRunner {
   /** The learner approved repeating an interrupted step (FR-013). */
   approveRepeat(buildId: string): void
   cancel(buildId: string): Promise<CancelResult>
+  /**
+   * Copies a failed build's workspace for a start-over at `stage`; false if
+   * it cannot (FR-010). `dropWorkspace` undoes it if the build is not queued.
+   */
+  carryWorkspace(fromId: string, toId: string, stage: BuildStage): boolean
+  dropWorkspace(buildId: string): void
 }
 
 export interface ActionDeps {
@@ -98,14 +110,17 @@ function enqueue(
   registration: { id: string; usageLimited: boolean },
   startOverOf: string | null = null
 ): StartResult {
-  let buildId: string
+  const buildId = randomUUID()
+  const carry = startOverOf ? carriedStages(deps, startOverOf, buildId) : null
   try {
-    buildId = enqueueBuild(
+    enqueueBuild(
       deps.db,
-      { requestId, registrationId: registration.id, startOverOf },
-      deps.now()
+      { requestId, registrationId: registration.id, startOverOf, carry },
+      deps.now(),
+      buildId
     )
   } catch (error) {
+    if (carry) deps.runner.dropWorkspace(buildId)
     if (error instanceof RequestReserved)
       return { ok: false, reason: "reserved" }
     if (error instanceof BuildAlreadyActive)
@@ -298,6 +313,24 @@ export function canStartOver(
   buildId: string,
   notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[] = []
 ): boolean {
+  return startOverOpen(db, buildId, notBuilt, false)
+}
+
+/**
+ * Whether a *Not built* build's workspace stays for a start-over to keep its
+ * passed stages (FR-010): as `canStartOver`, but also while a start-over of
+ * it is queued, running or paused, since cancelling that one offers it again.
+ */
+export function keepsStartOverFiles(db: Db, buildId: string): boolean {
+  return startOverOpen(db, buildId, [], true)
+}
+
+function startOverOpen(
+  db: Db,
+  buildId: string,
+  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[],
+  whileActive: boolean
+): boolean {
   const row = appBuild(db, buildId)
   if (!row || row.state !== "not_built") return false
   // A later `not-built.json` decision is the request's outcome now (a build
@@ -328,7 +361,9 @@ export function canStartOver(
     .where(
       and(
         eq(build.requestId, row.requestId),
-        ne(build.state, "cancelled"),
+        whileActive
+          ? notInArray(build.state, ["cancelled", ...ACTIVE_BUILD_STATES])
+          : ne(build.state, "cancelled"),
         gt(build.seq, row.seq)
       )
     )
@@ -337,9 +372,33 @@ export function canStartOver(
 }
 
 /**
+ * The stages a start-over keeps (FR-010): those the failed build passed
+ * before the stage that failed, with their files copied to `toId`'s
+ * workspace. Null when it must begin at Key questions: the failure was there
+ * or at Publish, or the failed build's files are gone.
+ */
+function carriedStages(
+  deps: ActionDeps,
+  fromId: string,
+  toId: string
+): CarriedStages | null {
+  const failed = loadBuild(deps.db, fromId)
+  const stage = failed.stage
+  if (!deps.runner.carryWorkspace(fromId, toId, stage)) return null
+  const passed: CarriedStages["passed"] = {}
+  for (const s of BUILD_STAGES.slice(0, BUILD_STAGES.indexOf(stage))) {
+    const { attempts, result } = failed.stages[s]
+    passed[s] = { attempts, result }
+  }
+  return { stage, passed }
+}
+
+/**
  * *Start over* on a failed build (FR-010): a new build of the same request
- * from Key questions, on the active account's plan. Cancelling it restores
- * the failed build's *Not built* reason.
+ * on the active account's plan. It keeps the stages the failed build passed
+ * and begins at the one that failed, with fresh attempts; from Key questions
+ * when it cannot. Cancelling it restores the failed build's *Not built*
+ * reason.
  */
 export function startOver(deps: ActionDeps, buildId: string): StartResult {
   const { published, notBuilt } = deps.catalog()

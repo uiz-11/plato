@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  findingProblem,
   keyQuestionsGate,
   learnerSourcesGate,
   learnerUrls,
   reasonOf,
   researchGate,
   scopeGate,
+  stuckProblems,
 } from "./gates"
 import type { KeptSource, KeyQuestionsOut, ScopeOut } from "./outputs"
 
@@ -198,5 +200,56 @@ describe("reasonOf", () => {
     expect(r).not.toContain("\n")
     expect(r.length).toBeLessThan(200)
     expect(r.endsWith("(and 1 more problem)")).toBe(true)
+  })
+})
+
+// Issue #62: "expected array, received object" without a field left the
+// fixer guessing for all three attempts.
+describe("findingProblem", () => {
+  const f = (path: (string | number)[]) =>
+    findingProblem(
+      {
+        level: "error",
+        rule: "schema",
+        file: "courses/c/lessons/a.yaml",
+        path,
+        message: "Invalid input: expected object, received string",
+      },
+      "c"
+    ).message
+
+  it("names the YAML field the finding is about", () => {
+    expect(f(["concepts", 2, "recallPrompts", 0])).toBe(
+      "lessons/a.yaml concepts[2].recallPrompts[0]: Invalid input: expected object, received string"
+    )
+  })
+
+  it("leaves a finding with no path as it was", () => {
+    expect(f([])).toBe(
+      "lessons/a.yaml: Invalid input: expected object, received string"
+    )
+  })
+})
+
+describe("stuckProblems (issue #62)", () => {
+  const p = (subject: string, replace = "Replace it") => ({
+    message: subject,
+    files: ["f"],
+    subject,
+    replace,
+  })
+
+  it("replaces only subjects an earlier attempt already tried to fix", () => {
+    const { stuck, rest } = stuckProblems(
+      [p("exercise e-a"), p("exercise e-b")],
+      [p("exercise e-a"), p("review policy course")]
+    )
+    expect(stuck.map((x) => x.subject)).toEqual(["exercise e-a"])
+    expect(rest.map((x) => x.subject)).toEqual(["exercise e-b"])
+  })
+
+  it("fixes a problem with no subject again", () => {
+    const plain = { message: "m", files: ["f"] }
+    expect(stuckProblems([plain], [plain]).stuck).toEqual([])
   })
 })

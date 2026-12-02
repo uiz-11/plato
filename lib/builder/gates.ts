@@ -15,7 +15,34 @@ export interface Problem {
   message: string
   /** Workspace paths a fix may change; empty when no file can fix it. */
   files: string[]
+  /**
+   * What the problem is about, stable across attempts, such as
+   * `exercise e-x`. The same subject failing again after a fix means fixing
+   * does not work: the fix replaces it instead (issue #62).
+   */
+  subject?: string
+  /** How to replace the subject when fixing it did not work. */
+  replace?: string
 }
+
+/**
+ * Splits problems into those whose subject an earlier attempt already
+ * tried to fix (issue #62: unsolvable by fixing, so replaced) and the rest.
+ */
+export function stuckProblems(
+  problems: readonly Problem[],
+  earlier: readonly Problem[]
+): { stuck: Problem[]; rest: Problem[] } {
+  const tried = new Set(earlier.map((x) => x.subject).filter(Boolean))
+  const stuck = problems.filter(
+    (x) => x.replace && x.subject && tried.has(x.subject)
+  )
+  return { stuck, rest: problems.filter((x) => !stuck.includes(x)) }
+}
+
+/** The replacement for a validator finding that a fix did not clear. */
+const REPLACE_FIELD =
+  "Rewrite this field from scratch so it follows the course format."
 
 /** The one-line reason a gate failed, shown if it was the last attempt. */
 export function reasonOf(problems: readonly Problem[]): string {
@@ -203,9 +230,20 @@ export function filesOfFinding(f: Finding, courseId: string): string[] {
   return [`courses/${courseId}/course.yaml`]
 }
 
+/** `concepts[2].statement`: where in the YAML a finding is. */
+const yamlPath = (path: Finding["path"]) =>
+  path
+    .map((k, i) => (typeof k === "number" ? `[${k}]` : i ? `.${k}` : k))
+    .join("")
+
+// The YAML path tells the fixer which field to change (issue #62).
 export const findingProblem = (f: Finding, courseId: string): Problem => ({
-  message: `${f.file.replace(`courses/${courseId}/`, "")}: ${f.message}`,
+  message: `${f.file.replace(`courses/${courseId}/`, "")}${
+    f.path.length ? ` ${yamlPath(f.path)}` : ""
+  }: ${f.message}`,
   files: filesOfFinding(f, courseId),
+  subject: `format ${f.file} ${yamlPath(f.path)}`,
+  replace: REPLACE_FIELD,
 })
 
 /** The draft passes structural validation and follows the agreed scope. */
