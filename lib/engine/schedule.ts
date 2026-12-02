@@ -187,7 +187,8 @@ export type ReviewVersion =
 
 /**
  * A concept's review versions: its recall prompts, then the `review` exercises
- * that tag it, each in authored order. The validator allows a `review`
+ * that tag it, each in authored order. An unresolved exercise is never one:
+ * reviews are scored (FR-017). The validator allows a `review`
  * exercise exactly one concept (§5.5), so no exercise is a version of two
  * concepts and none can appear twice in one review block.
  */
@@ -205,7 +206,10 @@ export function reviewVersions(
       index,
     })),
     ...lesson.exercises
-      .filter((e) => e.pool === "review" && e.concepts.includes(conceptId))
+      .filter(
+        (e) =>
+          e.pool === "review" && !e.unresolved && e.concepts.includes(conceptId)
+      )
       .map((e) => ({ kind: "exercise" as const, exerciseId: e.id })),
   ]
 }

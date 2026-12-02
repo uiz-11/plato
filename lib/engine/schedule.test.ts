@@ -386,6 +386,20 @@ describe("version rotation", () => {
     ])
   })
 
+  it("never offers an unresolved exercise (FR-017)", () => {
+    const marked = {
+      ...lesson,
+      exercises: lesson.exercises.map((e) =>
+        e.id === "e1" ? { ...e, unresolved: true as const } : e
+      ),
+    }
+    expect(reviewVersions(marked, "c1")).toEqual([
+      { kind: "prompt", index: 0 },
+      { kind: "prompt", index: 1 },
+      { kind: "exercise", exerciseId: "e4" },
+    ])
+  })
+
   it("rotates by the cursor and never repeats a version twice in a row", () => {
     const versions = reviewVersions(lesson, "c1")
     let r = row()

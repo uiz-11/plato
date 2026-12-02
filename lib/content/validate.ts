@@ -837,6 +837,13 @@ class CourseChecks {
           else seen.set(n, a)
         })
       }
+      if (e.type === "short" && e.unresolved)
+        out.error(
+          "exercises",
+          file,
+          [...path, "unresolved"],
+          "a short answer is never blind-solved, so it cannot be unresolved"
+        )
       if (e.type === "short" && e.pool === "review")
         out.error(
           "exercises",
@@ -1498,6 +1505,8 @@ function checkBlindSolve(
     }
     seen.add(entry.exercise)
     const e = x.exercise
+    // Published unresolved: whatever the solver said, it is not scored.
+    if (e.unresolved) return
     if (e.type === "short") {
       out.error(
         "audit",
@@ -1592,7 +1601,7 @@ function checkBlindSolve(
     }
   })
   for (const [id, { exercise }] of v.exercises)
-    if (exercise.type !== "short" && !seen.has(id))
+    if (exercise.type !== "short" && !exercise.unresolved && !seen.has(id))
       out.error(
         "audit",
         file,
@@ -1603,7 +1612,7 @@ function checkBlindSolve(
 
 function checkReview(audit: ReviewAudit, file: string, out: Findings) {
   audit.findings.forEach((f, i) => {
-    if (!f.resolution)
+    if (!f.resolution && !f.open)
       out.error(
         "audit",
         file,

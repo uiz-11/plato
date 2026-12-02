@@ -26,6 +26,7 @@ import {
   courseHash,
   type CheckPlan,
   type ClaimEntry,
+  type ReviewEntry,
   type SolveEntry,
 } from "./evidence"
 import {
@@ -59,7 +60,12 @@ import {
   type KeptSource,
 } from "./outputs"
 import * as P from "./prompts"
-import type { BuildStage } from "./types"
+import { MAX_GATE_ATTEMPTS, type BuildStage } from "./types"
+import {
+  labelUncertain,
+  labelUncertainYaml,
+  markUnresolved,
+} from "./unresolved"
 import { WebError, type FetchedPage } from "./web"
 import type { Workspace } from "./workspace"
 
@@ -765,8 +771,12 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   )
 
   const c = loadDraft(ctx.ws, id)
-  const index = readIndex(ctx.ws)
+  let index = readIndex(ctx.ws)
   const problems: Problem[] = []
+  // What the last attempt may publish unresolved instead of failing
+  // (FR-017); anything else that fails keeps the build from publishing.
+  const left: Leftovers = { claims: [], exercises: [], findings: null }
+  let blocking = false
 
   // Claims: each cited source re-read from its saved text, not the notes.
   for (const key of todo.claims) {
@@ -789,6 +799,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       }))
     } catch (e) {
       problems.push(...malformedHere(e).map((x) => ({ ...x, files })))
+      blocking = true
       continue
     }
     const text = sourceText(item.source)
@@ -813,7 +824,19 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     }
     if (!out.claims.length)
       bad.push(`no claim citing ${item.source} could be checked`)
-    if (bad.length)
+    if (bad.length) {
+      const unconfirmed = out.claims
+        .filter((cl) => !entries.some((e) => e.claim === cl.claim))
+        .map((cl) => cl.claim)
+      left.claims.push({
+        key,
+        lesson: item.lesson,
+        source: item.source,
+        entries,
+        unconfirmed: unconfirmed.length
+          ? unconfirmed
+          : [`The passages citing ${item.source}`],
+      })
       problems.push(
         ...bad.map((m) => ({
           message: `${item.lesson}: ${m}`,
@@ -822,7 +845,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
           replace: `Delete the sentences in ${item.lesson} that cite ${item.source} for these claims, or cite another source that states them.`,
         }))
       )
-    else index.claims[key] = { hash: item.hash, entries }
+    } else index.claims[key] = { hash: item.hash, entries }
   }
 
   // Blind solves: the solver sees the rendered briefs and the question, never the key.
@@ -853,9 +876,12 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       }))
     } catch (e) {
       problems.push(...malformedHere(e).map((m) => ({ ...m, files })))
+      left.exercises.push({ id: exId, lesson: item.lesson })
       continue
     }
     const r = solveProblems(x, out)
+    if (r.problems.length)
+      left.exercises.push({ id: exId, lesson: item.lesson })
     if (r.problems.length)
       problems.push(
         ...r.problems.map((m) => ({
@@ -891,9 +917,16 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       }))
     } catch (e) {
       problems.push(...malformedHere(e))
+      blocking = true
     }
     if (out) {
       const open = out.findings.filter((f) => !f.resolution)
+      if (open.length)
+        left.findings = out.findings.map((f) =>
+          f.resolution
+            ? { area: f.area, issue: f.issue, resolution: f.resolution }
+            : { area: f.area, issue: f.issue, open: true as const }
+        )
       for (const f of open)
         problems.push({
           message: `Review (${f.area}): ${f.issue}`,
@@ -919,6 +952,33 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   writeIndex(ctx.ws, index)
   writeAudit(ctx.ws, c, todo.plan, index)
 
+  // The last attempt publishes what it could not fix, marked (FR-017):
+  // unconfirmed claims labelled uncertain, unsolvable exercises unscored,
+  // open review findings kept as notes. A format error never gets here.
+  const settled =
+    ctx.attempt >= MAX_GATE_ATTEMPTS &&
+    problems.length > 0 &&
+    !blocking &&
+    canSettle(ctx.ws, id, left)
+      ? await codeStep(
+          ctx,
+          "mark what stays unresolved",
+          (m: Settled) =>
+            `Publishing with ${[
+              m.claims && `${m.claims} claim sets labelled uncertain`,
+              m.exercises && `${m.exercises} exercises not scored`,
+              m.findings && `${m.findings} review notes open`,
+            ]
+              .filter(Boolean)
+              .join(", ")}`,
+          () => settle(ctx.ws, c, todo.plan, id, left)
+        )
+      : null
+  if (settled) {
+    problems.length = 0
+    index = readIndex(ctx.ws)
+  }
+
   // The validator's publish checks, then the display check, once the
   // evidence is complete.
   if (!problems.length) {
@@ -929,7 +989,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
         .map((f) => findingProblem(f, id))
     )
   }
-  if (!problems.length && todo.display && ctx.displayCheck) {
+  if (!problems.length && (todo.display || settled) && ctx.displayCheck) {
     const display = await codeStep(
       ctx,
       "check display",
@@ -961,7 +1021,8 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     () =>
       writeJson(ctx.ws, CHECKED_PATH, {
         courseId: id,
-        hash: todo.plan.courseHash,
+        // Marking what stays unresolved changed the course after the plan.
+        hash: settled?.hash ?? todo.plan.courseHash,
       })
   )
   return final.length
@@ -975,8 +1036,107 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
             claims: todo.claims.length,
             exercises: todo.solve.length,
           },
+          ...(settled
+            ? {
+                unresolved: {
+                  claims: settled.claims,
+                  exercises: settled.exercises,
+                  findings: settled.findings,
+                },
+              }
+            : {}),
         },
       }
+}
+
+/** What Check's fixes left unresolved, by kind. */
+interface Leftovers {
+  claims: {
+    key: string
+    lesson: string
+    source: string
+    /** The claims the source confirmed. */
+    entries: ClaimEntry[]
+    unconfirmed: string[]
+  }[]
+  exercises: { id: string; lesson: string }[]
+  /** Every review finding, when any is open. */
+  findings: ReviewEntry[] | null
+}
+
+interface Settled {
+  claims: number
+  exercises: number
+  findings: number
+  /** The course hash once marked, which the checks now cover. */
+  hash: string
+}
+
+const briefPath = (courseId: string, lessonId: string) =>
+  `${courseDir(courseId)}lessons/${lessonId}.md`
+
+const lessonYamlPath = (courseId: string, lessonId: string) =>
+  `${courseDir(courseId)}lessons/${lessonId}.yaml`
+
+/** Whether every unconfirmed claim has a passage to label. */
+function canSettle(ws: Workspace, id: string, left: Leftovers): boolean {
+  return left.claims.every(
+    (x) =>
+      labelUncertain(ws.read(briefPath(id, x.lesson)), x.source).count +
+        labelUncertainYaml(ws.read(lessonYamlPath(id, x.lesson)), x.source)
+          .count >
+      0
+  )
+}
+
+/** Marks the leftovers in the draft and its evidence, then rewrites the audit. */
+function settle(
+  ws: Workspace,
+  c: ReturnType<typeof loadDraft>,
+  plan: CheckPlan,
+  id: string,
+  left: Leftovers
+): Settled {
+  const index = readIndex(ws)
+  for (const x of left.claims) {
+    // Every passage citing the source: the claim may be in either file.
+    const path = briefPath(id, x.lesson)
+    ws.write(path, labelUncertain(ws.read(path), x.source).md)
+    const yamlPath = lessonYamlPath(id, x.lesson)
+    ws.write(yamlPath, labelUncertainYaml(ws.read(yamlPath), x.source).yaml)
+    index.claims[x.key] = {
+      // Never reused: the brief changed under it.
+      hash: "",
+      entries: [
+        ...x.entries,
+        ...x.unconfirmed.map((claim) => ({
+          lesson: x.lesson,
+          claim,
+          source: x.source,
+          locator: "not found in the source",
+          verdict: "labelled-uncertain" as const,
+        })),
+      ],
+    }
+  }
+  const exercises = [...new Map(left.exercises.map((x) => [x.id, x])).values()]
+  for (const x of exercises) {
+    const path = lessonYamlPath(id, x.lesson)
+    const yaml = markUnresolved(ws.read(path), x.id)
+    if (yaml === null) throw new Error(`No exercise ${x.id} in ${path}`)
+    ws.write(path, yaml)
+    delete index.solve[x.id]
+  }
+  if (left.findings)
+    index.review = { hash: plan.courseHash, findings: left.findings }
+  writeIndex(ws, index)
+  writeAudit(ws, c, plan, index)
+  return {
+    claims: left.claims.length,
+    exercises: exercises.length,
+    findings: left.findings?.filter((f) => f.open).length ?? 0,
+    hash: courseHash(ws, id),
+  }
 }
 
 // ---------------------------------------------------------------------------

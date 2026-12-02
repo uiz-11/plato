@@ -73,7 +73,8 @@ export const REVIEW_AREAS = ["consistency", "policy", "copyright"] as const
  * `review.yaml`: the review's findings, covering every area: consistency of
  * terms and notation, policy compliance (spec §8) and copyright. An area with
  * nothing to fix still gets a finding that says so. A finding without a
- * resolution fails the publish check.
+ * resolution fails the publish check unless it is marked open: one the build
+ * could not resolve and published as a note (spec FR-017).
  */
 export const ReviewAudit = z.strictObject({
   findings: z.array(
@@ -82,6 +83,10 @@ export const ReviewAudit = z.strictObject({
       issue: Text,
       // Optional here so the validator can say which finding is unresolved.
       resolution: z.string().trim().optional(),
+      // YAML booleans stay text when content is read (`load.ts`).
+      open: z
+        .preprocess((v) => (v === "true" ? true : v), z.literal(true))
+        .optional(),
     })
   ),
 })

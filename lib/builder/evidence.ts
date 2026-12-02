@@ -44,7 +44,9 @@ export type SolveEntry =
 export interface ReviewEntry {
   area: "consistency" | "policy" | "copyright"
   issue: string
-  resolution: string
+  resolution?: string
+  /** Not resolved by the build; published as a note (FR-017). */
+  open?: true
 }
 
 /** Evidence by the hash of what it covers. Only passing evidence is kept. */
@@ -90,7 +92,8 @@ export function citedSources(brief: string): string[] {
   return [...out]
 }
 
-const cites = (text: string, source: string) =>
+/** Whether `text` has a `:cite[…]` naming `source`. */
+export const cites = (text: string, source: string) =>
   [...text.matchAll(/:cite\[([^\]]*)\]/g)].some((m) =>
     m[1].split(",").some((id) => id.trim() === source)
   )

@@ -110,6 +110,16 @@ describe("checkpoint score", () => {
       ])
     ).toEqual({ right: 2, total: 6 })
   })
+
+  it("leaves unscored (unresolved) exercises out of both counts", () => {
+    expect(
+      checkpointScore(
+        { checkpoint: ["x1", "x2", "x3"] },
+        [a("x1"), a("x2"), a("x3", { correct: false })],
+        new Set(["x2"])
+      )
+    ).toEqual({ right: 1, total: 2 })
+  })
 })
 
 describe("course status", () => {

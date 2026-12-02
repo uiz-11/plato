@@ -35,6 +35,10 @@ export interface Knobs {
   solveWrongTwice?: string
   /** The claim check finds no support in this lesson once. */
   claimUnsupportedOnce?: string
+  /** No fix clears these, so Check's last attempt publishes them marked
+   *  (FR-017): the solver always defends a wrong option of `exercise`, the
+   *  claim check never confirms `claimsOf`, the review never resolves. */
+  neverFixed?: { exercise: string; claimsOf: string; review: true }
   /** These source URLs fail to load. */
   unreachable?: string[]
   /** The display check edits the course: what Publish must catch. */
@@ -193,8 +197,9 @@ export class FixtureModel implements BuilderModel {
         const lesson = this.lessonOfPassages(input)
         if (
           lesson &&
-          lesson === this.knobs.claimUnsupportedOnce &&
-          this.once(`claim:${lesson}`)
+          ((lesson === this.knobs.claimUnsupportedOnce &&
+            this.once(`claim:${lesson}`)) ||
+            lesson === this.knobs.neverFixed?.claimsOf)
         )
           return json({
             claims: [
@@ -224,7 +229,10 @@ export class FixtureModel implements BuilderModel {
           findings: ["consistency", "policy", "copyright"].map((area) => ({
             area,
             issue: "Checked.",
-            resolution: "Nothing to change.",
+            resolution:
+              this.knobs.neverFixed && area === "policy"
+                ? null
+                : "Nothing to change.",
             lesson: null,
           })),
         })
@@ -304,7 +312,8 @@ export class FixtureModel implements BuilderModel {
     const wrong =
       (this.knobs.solveWrongOnce === x.id && this.once(`solve:${x.id}`)) ||
       (this.knobs.solveWrongTwice === x.id &&
-        (this.once(`solve:${x.id}`) || this.once(`solve2:${x.id}`)))
+        (this.once(`solve:${x.id}`) || this.once(`solve2:${x.id}`))) ||
+      this.knobs.neverFixed?.exercise === x.id
     return answer(x, wrong)
   }
 }

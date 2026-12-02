@@ -72,6 +72,14 @@ const exerciseBase = {
   prompt: Md,
   explanation: Md,
   anchor: Id,
+  /**
+   * The build could not make the key defensible from the brief (spec
+   * FR-017): shown with a note, never scored.
+   */
+  // Content YAML keeps booleans as their text (`load.ts`).
+  unresolved: z
+    .preprocess((v) => (v === "true" ? true : v), z.literal(true))
+    .optional(),
 }
 
 export const Exercise = z.discriminatedUnion("type", [
