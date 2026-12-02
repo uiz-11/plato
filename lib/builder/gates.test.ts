@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  findingProblem,
   keyQuestionsGate,
   learnerSourcesGate,
   learnerUrls,
@@ -198,5 +199,33 @@ describe("reasonOf", () => {
     expect(r).not.toContain("\n")
     expect(r.length).toBeLessThan(200)
     expect(r.endsWith("(and 1 more problem)")).toBe(true)
+  })
+})
+
+// Issue #62: "expected array, received object" without a field left the
+// fixer guessing for all three attempts.
+describe("findingProblem", () => {
+  const f = (path: (string | number)[]) =>
+    findingProblem(
+      {
+        level: "error",
+        rule: "schema",
+        file: "courses/c/lessons/a.yaml",
+        path,
+        message: "Invalid input: expected object, received string",
+      },
+      "c"
+    ).message
+
+  it("names the YAML field the finding is about", () => {
+    expect(f(["concepts", 2, "recallPrompts", 0])).toBe(
+      "lessons/a.yaml concepts[2].recallPrompts[0]: Invalid input: expected object, received string"
+    )
+  })
+
+  it("leaves a finding with no path as it was", () => {
+    expect(f([])).toBe(
+      "lessons/a.yaml: Invalid input: expected object, received string"
+    )
   })
 })

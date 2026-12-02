@@ -853,6 +853,25 @@ describe("structure checks: each mutation of the fixture fails", () => {
     expect(files).toEqual([`courses/${MAIN}/${sym}`, `courses/${MAIN}/${hash}`])
   })
 
+  // Issue #62: lesson problems hid behind a broken course.yaml.
+  it("still checks the lessons when course.yaml fails the schema", () => {
+    const root = copyFixtures()
+    const e = editor(root, MAIN)
+    e.yaml(course, (d) => {
+      d.title = ""
+    })
+    e.yaml(sym, (d) => {
+      d.title = ""
+    })
+    const files = errors(validateCourse(MAIN, { root }).findings).map(
+      (f) => f.file
+    )
+    expect(files).toEqual([
+      `courses/${MAIN}/${course}`,
+      `courses/${MAIN}/${sym}`,
+    ])
+  })
+
   it("allows prices in plain text, and backticks in source titles", () => {
     const root = copyFixtures()
     const e = editor(root, MAIN)

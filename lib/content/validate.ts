@@ -174,6 +174,10 @@ function load(
   } catch (error) {
     if (!(error instanceof ContentError)) throw error
     out.fromContentError(error)
+    // Still check the lessons there are, so one run reports them too
+    // (issue #62: they surfaced only after course.yaml was fixed).
+    for (const name of lessonYamls(dir))
+      checkLessonFile(root, dir, base, name.slice(0, -".yaml".length), out)
     checkStrayFiles(dir, base, null, out)
     return null
   }
@@ -200,30 +204,7 @@ function load(
     })
   )
 
-  for (const lessonId of listed) {
-    const yaml = join(dir, "lessons", `${lessonId}.yaml`)
-    const file = `${base}/lessons/${lessonId}.yaml`
-    try {
-      const lesson = parseContentFile(Lesson, root, yaml, "yaml")
-      if (lesson.id !== lessonId)
-        out.error(
-          "schema",
-          file,
-          ["id"],
-          `${quote(lesson.id)} does not match the file name ${quote(lessonId)}`
-        )
-    } catch (error) {
-      if (!(error instanceof ContentError)) throw error
-      out.fromContentError(error)
-    }
-    if (!existsSync(join(dir, "lessons", `${lessonId}.md`)))
-      out.error(
-        "schema",
-        `${base}/lessons/${lessonId}.md`,
-        [],
-        "file not found: every lesson needs a brief"
-      )
-  }
+  for (const lessonId of listed) checkLessonFile(root, dir, base, lessonId, out)
 
   checkStrayFiles(dir, base, listed, out)
   if (out.errorCount) return null
@@ -241,6 +222,47 @@ const COURSE_ENTRIES: Record<string, "file" | "dir"> = {
   lessons: "dir",
   assets: "dir",
   [AUDIT_DIR]: "dir",
+}
+
+/** `<id>.yaml` names in the course's `lessons/` folder. */
+function lessonYamls(dir: string): string[] {
+  const lessons = join(dir, "lessons")
+  if (!isDir(lessons)) return []
+  return readdirSync(lessons)
+    .filter((n) => n.endsWith(".yaml") && ID.test(n.slice(0, -5)))
+    .sort()
+}
+
+/** One lesson's YAML against the schema, and its brief exists. */
+function checkLessonFile(
+  root: string,
+  dir: string,
+  base: string,
+  lessonId: string,
+  out: Findings
+) {
+  const yaml = join(dir, "lessons", `${lessonId}.yaml`)
+  const file = `${base}/lessons/${lessonId}.yaml`
+  try {
+    const lesson = parseContentFile(Lesson, root, yaml, "yaml")
+    if (lesson.id !== lessonId)
+      out.error(
+        "schema",
+        file,
+        ["id"],
+        `${quote(lesson.id)} does not match the file name ${quote(lessonId)}`
+      )
+  } catch (error) {
+    if (!(error instanceof ContentError)) throw error
+    out.fromContentError(error)
+  }
+  if (!existsSync(join(dir, "lessons", `${lessonId}.md`)))
+    out.error(
+      "schema",
+      `${base}/lessons/${lessonId}.md`,
+      [],
+      "file not found: every lesson needs a brief"
+    )
 }
 
 /**

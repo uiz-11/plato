@@ -203,8 +203,17 @@ export function filesOfFinding(f: Finding, courseId: string): string[] {
   return [`courses/${courseId}/course.yaml`]
 }
 
+/** `concepts[2].statement`: where in the YAML a finding is. */
+const yamlPath = (path: Finding["path"]) =>
+  path
+    .map((k, i) => (typeof k === "number" ? `[${k}]` : i ? `.${k}` : k))
+    .join("")
+
+// The YAML path tells the fixer which field to change (issue #62).
 export const findingProblem = (f: Finding, courseId: string): Problem => ({
-  message: `${f.file.replace(`courses/${courseId}/`, "")}: ${f.message}`,
+  message: `${f.file.replace(`courses/${courseId}/`, "")}${
+    f.path.length ? ` ${yamlPath(f.path)}` : ""
+  }: ${f.message}`,
   files: filesOfFinding(f, courseId),
 })
 
