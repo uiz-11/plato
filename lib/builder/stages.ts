@@ -540,18 +540,39 @@ function planBrief(ctx: StageContext, p: Plan): string {
  * A scoped fix: the model sees the problems that name files and may change
  * only those files.
  */
+/**
+ * Problems from attempts before the previous one, so a fix sees what was
+ * already fixed and does not undo it (issue #62: a fix flipped an answer
+ * key back and forth across attempts).
+ */
+function earlierProblems(ctx: StageContext, stage: BuildStage): Problem[] {
+  const out: Problem[] = []
+  for (let a = 1; a < ctx.attempt - 1; a++) {
+    const path = gateFile(stage, a)
+    if (ctx.ws.files().has(path)) out.push(...readJson<Problem[]>(ctx.ws, path))
+  }
+  return out
+}
+
 async function fix(
   ctx: StageContext,
+  stage: BuildStage,
   p: Plan,
   problems: Problem[]
 ): Promise<void> {
   const fixable = problems.filter((x) => x.files.length)
   const allowed = [...new Set(fixable.flatMap((x) => x.files))]
+  const earlier = earlierProblems(ctx, stage)
   await toolLoop(ctx, {
     task: "fix the course",
     instructions: P.FIX,
     input: [
       planBrief(ctx, p),
+      ...(earlier.length
+        ? [
+            `Problems earlier attempts worked on (keep those changes; the current problems below come first):\n${problemList(earlier)}`,
+          ]
+        : []),
       `Problems:\n${problemList(fixable)}`,
       `You may change only: ${allowed.join(", ")}`,
     ].join("\n\n"),
@@ -574,7 +595,7 @@ async function write(ctx: StageContext): Promise<StageOutcome> {
         tools: courseTools(ctx, p.courseId),
         maxTurns: WRITE_TURNS,
       })
-    else await fix(ctx, p, prev)
+    else await fix(ctx, "write", p, prev)
   } catch (e) {
     return { type: "failed", problems: malformed(ctx, "write", e) }
   }
@@ -675,7 +696,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   const fixed = prev.some((x) => x.files.length)
   if (fixed) {
     try {
-      await fix(ctx, p, prev)
+      await fix(ctx, "check", p, prev)
     } catch (e) {
       return { type: "failed", problems: malformed(ctx, "check", e) }
     }
@@ -695,7 +716,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       return { type: "failed", problems: broken }
     }
     try {
-      await fix(ctx, p, broken)
+      await fix(ctx, "check", p, broken)
     } catch (e) {
       return { type: "failed", problems: malformed(ctx, "check", e) }
     }

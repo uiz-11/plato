@@ -1,7 +1,7 @@
 import { existsSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { loadBuild } from "@/lib/builder/store"
@@ -576,6 +576,26 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
       .all()
       .map((s) => s.name)
     expect(steps).toContain("check repaired draft")
+  }, 60_000)
+
+  // Issue #62: a fix flipped an answer key back and forth across attempts.
+  it("shows a fix the problems earlier attempts fixed", async () => {
+    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    await h.drain()
+    const fixes = h.db
+      .select({ attempt: buildStep.attempt, state: buildStep.state })
+      .from(buildStep)
+      .where(
+        and(
+          eq(buildStep.buildId, built(r)),
+          eq(buildStep.name, "fix the course")
+        )
+      )
+      .all()
+    const input = (a: number) =>
+      JSON.stringify(fixes.find((f) => f.attempt === a)!.state)
+    expect(input(2)).not.toContain("earlier attempts worked on")
+    expect(input(3)).toContain("Problems earlier attempts worked on")
   }, 60_000)
 
   it("begins at Key questions when the failed build's files are gone", async () => {
