@@ -120,6 +120,21 @@ const STAGE_FILES = {
   course: "stages/course.json",
 } as const
 
+/**
+ * Stages a start-over can begin at (FR-010), with the workspace paths each
+ * one writes. Those are cleared so the stage starts clean; earlier stages'
+ * files are kept. Key questions has nothing before it, and Publish cannot
+ * fix what it fails on (the checked course, the id Scope chose).
+ */
+export const RESUMABLE: Partial<Record<BuildStage, readonly string[]>> = {
+  scope: [STAGE_FILES.scope, STAGE_FILES.course],
+  research: ["sources", STAGE_FILES.sources],
+  write: ["courses"],
+  // Check fixes the draft in place and keeps evidence by content, so the
+  // latest draft carries over and only changed lessons are checked again.
+  check: [],
+}
+
 const readJson = <T>(ws: Workspace, path: string): T =>
   JSON.parse(ws.read(path)) as T
 const writeJson = (ws: Workspace, path: string, v: unknown) =>

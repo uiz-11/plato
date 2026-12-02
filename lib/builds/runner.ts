@@ -11,17 +11,23 @@
 // Temporary failures are retried with bounded backoff; one that lasts past
 // the brief-outage window pauses the build (FR-013).
 
-import { readdirSync, rmSync } from "node:fs"
+import { chmodSync, cpSync, existsSync, readdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
 import { and, eq, inArray } from "drizzle-orm"
 
 import type { BuilderModel } from "@/lib/builder/model"
-import type { DisplayCheck, Publisher } from "@/lib/builder/stages"
+import {
+  RESUMABLE,
+  type DisplayCheck,
+  type Publisher,
+} from "@/lib/builder/stages"
 import { loadBuild } from "@/lib/builder/store"
 import {
   ACTIVE_BUILD_STATES,
+  BUILD_STAGES,
   CONTINUE_REQUIRED,
+  type BuildStage,
   type PauseReason,
 } from "@/lib/builder/types"
 import type { FetchedPage } from "@/lib/builder/web"
@@ -49,6 +55,7 @@ import {
   type PublisherDeps,
 } from "./publication"
 import { frontOfQueue } from "./queue"
+import { keepsStartOverFiles } from "./requests"
 
 /** How often an idle runner looks again without being poked. */
 const IDLE_MS = 5000
@@ -180,6 +187,41 @@ export class BuildRunner {
     return result
   }
 
+  /**
+   * Copies a failed build's workspace for its start-over (FR-010), clearing
+   * the files of `stage` so it starts clean, and its later gates. False if
+   * the stage cannot resume or the failed build's files are gone or could
+   * not be copied.
+   */
+  carryWorkspace(fromId: string, toId: string, stage: BuildStage): boolean {
+    const outputs = RESUMABLE[stage]
+    const from = this.workspaceDir(fromId)
+    if (!outputs || !existsSync(from)) return false
+    const to = this.workspaceDir(toId)
+    try {
+      cpSync(from, to, { recursive: true, verbatimSymlinks: true })
+      chmodSync(to, 0o700)
+      for (const path of outputs)
+        rmSync(join(to, path), { recursive: true, force: true })
+      const later = BUILD_STAGES.slice(BUILD_STAGES.indexOf(stage))
+      const gates = join(to, "gates")
+      for (const name of existsSync(gates) ? readdirSync(gates) : [])
+        if (later.some((s) => name.startsWith(`${s}-`)))
+          rmSync(join(gates, name), { force: true })
+    } catch (error) {
+      // Starting over from Key questions still works without the files.
+      this.log.error(`Could not keep the work of build ${fromId}:`, error)
+      this.removeWorkspace(toId)
+      return false
+    }
+    return true
+  }
+
+  /** Removes a workspace that `carryWorkspace` made for a build never queued. */
+  dropWorkspace(buildId: string): void {
+    this.removeWorkspace(buildId)
+  }
+
   // -------------------------------------------------------------------------
   // Recovery
 
@@ -220,7 +262,7 @@ export class BuildRunner {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
     }
     for (const name of names)
-      if (!active.has(name))
+      if (!active.has(name) && !this.keepsForStartOver(name))
         try {
           this.removeWorkspace(name)
         } catch (error) {
@@ -264,13 +306,31 @@ export class BuildRunner {
     rmSync(this.workspaceDir(buildId), { recursive: true, force: true })
   }
 
-  /** A build ended: its workspace goes, and a cancelled one's copy too. */
+  /**
+   * A *Not built* build keeps its workspace while it offers start-over, so
+   * the start-over can keep the stages it passed (FR-010).
+   */
+  private keepsForStartOver(buildId: string): boolean {
+    return keepsStartOverFiles(this.deps.db, buildId)
+  }
+
+  /**
+   * A build ended: its workspace goes, unless it may still start over, and a
+   * cancelled one's copy too. A start-over that did not end cancelled
+   * supersedes its failed build, whose kept workspace goes with it.
+   */
   private cleanUp(buildId: string): void {
     const { state } = loadBuild(this.deps.db, buildId)
     if (state === "building" || state === "queued" || state === "paused") return
     if (state === "cancelled")
       discardUncommitted(this.deps.roots.built, this.publishing())
-    this.removeWorkspace(buildId)
+    const of = this.deps.db
+      .select({ startOverOf: build.startOverOf })
+      .from(build)
+      .where(eq(build.id, buildId))
+      .get()?.startOverOf
+    if (of && state !== "cancelled") this.removeWorkspace(of)
+    if (!this.keepsForStartOver(buildId)) this.removeWorkspace(buildId)
   }
 
   // -------------------------------------------------------------------------

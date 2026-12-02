@@ -1,3 +1,6 @@
+import { existsSync, rmSync } from "node:fs"
+import { join } from "node:path"
+
 import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
@@ -58,6 +61,9 @@ beforeEach(() => {
       },
       approveRepeat: (id) => h.runner.approveRepeat(id),
       cancel: (id) => h.runner.cancel(id),
+      carryWorkspace: (from, to, stage) =>
+        h.runner.carryWorkspace(from, to, stage),
+      dropWorkspace: (id) => h.runner.dropWorkspace(id),
     },
     catalog: () => ({
       published: readBuiltManifest(h.roots.built),
@@ -513,6 +519,66 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
       reason: failed.notBuiltReason,
     })
     expect(canStartOver(h.db, built(r))).toBe(true)
+  }, 60_000)
+
+  // Issue #62: start-over began again at Key questions after Write failed.
+  it("keeps the passed stages and begins at the one that failed", async () => {
+    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    await h.drain()
+    const failed = state(built(r))
+    expect([failed.state, failed.stage]).toEqual(["not_built", "write"])
+    // The failed build's files stay while it may start over.
+    expect(existsSync(join(h.workspaces, built(r)))).toBe(true)
+
+    h.adopt(r.requestId, "leap-years")
+    const calls = h.calls.length
+    const again = startOver(deps, built(r))
+    if (!again.ok) throw new Error(again.reason)
+    const queued = state(again.buildId)
+    expect(queued.stage).toBe("write")
+    for (const s of ["key_questions", "scope", "research"] as const)
+      expect(queued.stages[s]).toEqual(failed.stages[s])
+    expect(queued.stages.write).toMatchObject({
+      status: "waiting",
+      attempts: 0,
+    })
+    // The draft and Write's gates did not carry over; earlier files did.
+    const ws = join(h.workspaces, again.buildId)
+    expect(existsSync(join(ws, "courses"))).toBe(false)
+    expect(existsSync(join(ws, "gates/write-1.json"))).toBe(false)
+    expect(existsSync(join(ws, "stages/sources.json"))).toBe(true)
+
+    await h.drain()
+    expect(state(again.buildId).state).toBe("done")
+    // No model request for the kept stages.
+    const tasks = h.calls.slice(calls).map((c) => c.task)
+    expect(tasks).not.toContain("draft key questions")
+    expect(tasks).not.toContain("find sources")
+    expect(tasks[0]).toBe("write the course")
+    // The start-over ended, so the failed build's files went.
+    expect(existsSync(join(h.workspaces, built(r)))).toBe(false)
+  }, 60_000)
+
+  it("begins at Key questions when the failed build's files are gone", async () => {
+    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    await h.drain()
+    rmSync(join(h.workspaces, built(r)), { recursive: true })
+    const again = startOver(deps, built(r))
+    if (!again.ok) throw new Error(again.reason)
+    expect(state(again.buildId)).toMatchObject({ stage: "key_questions" })
+    expect(state(again.buildId).stages.scope.status).toBe("waiting")
+  }, 60_000)
+
+  it("keeps the failed build's files across a restart while its start-over runs", async () => {
+    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    await h.drain()
+    const again = startOver(deps, built(r))
+    if (!again.ok) throw new Error(again.reason)
+    h.restart().recover()
+    expect(existsSync(join(h.workspaces, built(r)))).toBe(true)
+    await cancelAppBuild(deps, again.buildId)
+    expect(existsSync(join(h.workspaces, again.buildId))).toBe(false)
+    expect(existsSync(join(h.workspaces, built(r)))).toBe(true)
   }, 60_000)
 
   it("does not offer start-over after Key questions declines", async () => {

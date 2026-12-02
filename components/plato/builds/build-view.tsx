@@ -603,8 +603,9 @@ function BuildAlert({
           <AlertDialogHeader>
             <AlertDialogTitle>Start over?</AlertDialogTitle>
             <AlertDialogDescription>
-              This rebuilds the course from the beginning and uses your ChatGPT
-              plan again.
+              {view.startOverAt
+                ? `This keeps the stages that passed, tries ${STAGE_LABELS[view.startOverAt]} again, and uses your ChatGPT plan again.`
+                : "This rebuilds the course from the beginning and uses your ChatGPT plan again."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
