@@ -10,9 +10,8 @@ import { readFileSync } from "node:fs"
 import { parse, USAGE } from "./lib/server/args"
 import { runServer, type Answer } from "./lib/server/transport"
 
-// Later tasks answer secrets (T010) and the time zone (T007). The go-ahead
-// tells the server this side is still connected (FR-010).
-const answer: Answer = async (kind) => (kind === "go" ? "go" : null)
+// Later tasks answer the time zone (T007) and new secrets (T010).
+const answer: Answer = async () => null
 
 async function main(): Promise<number> {
   const opts = parse(process.argv.slice(2))
