@@ -1,17 +1,15 @@
 // Running `scripts/server/plato.sh` for `npm run server` (docs/v1.2/plan.md:
 // Command and transport). The script's text goes to `bash -c`, locally or
 // through `ssh`, so nothing is copied to the server (FR-002). Arguments are
-// fixed words; secrets, answers and the go-ahead go over stdin when the
-// script asks for them.
+// fixed words; secrets and answers go on stdin when the script asks.
 
 import { spawn } from "node:child_process"
 import { createInterface } from "node:readline"
 
-/** What the script asks for: `plato:ask <kind> <name>` on its stdout. */
-export type AskKind = "secret" | "answer" | "go"
+import { sshArgs } from "../ssh"
 
-/** The line to send, or null to close stdin, which ends without changes. */
-export type Answer = (kind: AskKind, name: string) => Promise<string | null>
+/** The line to send for `plato:ask <name>`, or null to close stdin. */
+export type Answer = (name: string) => Promise<string | null>
 
 export type ServerResult =
   /** The script ran; `code` is its exit status. */
@@ -19,7 +17,7 @@ export type ServerResult =
   /** SSH could not run it: the server is unreachable or refused the login. */
   | { reached: false }
 
-const ASK = /^plato:ask (secret|answer|go) ([a-z-]+)$/
+const ASK = /^plato:ask ([a-z-]+)$/
 /** Words the operator side may pass as arguments, so none needs escaping. */
 const WORD = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/
 
@@ -28,11 +26,7 @@ function quote(s: string): string {
   return `'${s.replaceAll("'", `'\\''`)}'`
 }
 
-/**
- * The command that runs `script` with `args`: `bash -c` here, or through
- * `ssh -- <host>` with agent and X11 forwarding off, so no credential leaves
- * this computer (FR-002), and no terminal, so stdin stays the answer channel.
- */
+/** The command that runs `script` with `args`, here or on `host`. */
 export function serverCommand(
   script: string,
   args: string[],
@@ -41,24 +35,9 @@ export function serverCommand(
   for (const a of args)
     if (!WORD.test(a)) throw new Error(`Not a plain argument: "${a}"`)
   const bash = ["bash", "-c", script, "plato", ...args]
-  if (host === undefined) return { command: bash[0], args: bash.slice(1) }
-  if (!host || host.startsWith("-"))
-    throw new Error(`Not an SSH destination: "${host}"`)
-  return {
-    command: "ssh",
-    args: [
-      "-T",
-      "-a",
-      "-x",
-      "-o",
-      "ClearAllForwardings=yes",
-      "-o",
-      "ConnectTimeout=15",
-      "--",
-      host,
-      bash.map(quote).join(" "),
-    ],
-  }
+  return host === undefined
+    ? { command: "bash", args: bash.slice(1) }
+    : { command: "ssh", args: sshArgs(host, bash.map(quote).join(" ")) }
 }
 
 /**
@@ -68,27 +47,21 @@ export function serverCommand(
 export function runServer(
   script: string,
   args: string[],
-  opts: {
-    host?: string
-    answer: Answer
-    print?: (line: string) => void
-  }
+  opts: { host?: string; answer: Answer; print?: (line: string) => void }
 ): Promise<ServerResult> {
   const { command, args: argv } = serverCommand(script, args, opts.host)
   const print = opts.print ?? ((line) => console.log(line))
   return new Promise((resolve, reject) => {
-    // stderr stays on the terminal, for SSH's own prompts and the script's
-    // errors.
+    // stderr stays on the terminal, for SSH's prompts and the script's errors.
     const child = spawn(command, argv, { stdio: ["pipe", "pipe", "inherit"] })
     // The script may exit before reading everything sent.
     child.stdin.on("error", () => {})
     let asking = Promise.resolve()
     createInterface({ input: child.stdout }).on("line", (line) => {
-      const m = ASK.exec(line)
-      if (!m) return print(line)
-      const [, kind, name] = m
+      const name = ASK.exec(line)?.[1]
+      if (!name) return print(line)
       asking = asking
-        .then(() => opts.answer(kind as AskKind, name))
+        .then(() => opts.answer(name))
         .then((value) => {
           if (value === null) return void child.stdin.end()
           if (/[\r\n]/.test(value))

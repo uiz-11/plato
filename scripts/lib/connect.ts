@@ -25,6 +25,7 @@ import { migrate } from "@/lib/db/migrate"
 import { chatgptConnection, chatgptRegistration } from "@/lib/db/schema"
 
 import { connectOperator } from "./operator"
+import { sshArgs, sshDestination } from "./ssh"
 
 // ---------------------------------------------------------------------------
 // On the learner's computer (`scripts/chatgpt-connect.ts`)
@@ -163,19 +164,17 @@ export function sshRemote(
   opts: { container?: string; run?: Run } = {}
 ): Remote {
   const container = opts.container ?? "plato"
-  if (!destination || destination.startsWith("-"))
-    throw new Error(`Not an SSH destination: "${destination}"`)
+  sshDestination(destination)
   if (!CONTAINER.test(container))
     throw new Error(`Not a container name: "${container}"`)
   const run = opts.run ?? spawnRun
   const call = async (command: "info" | "import", input = "") => {
     const out = await run(
       "ssh",
-      [
-        "--",
+      sshArgs(
         destination,
-        `docker exec -i ${container} node scripts/chatgpt-import.mjs ${command}`,
-      ],
+        `docker exec -i ${container} node scripts/chatgpt-import.mjs ${command}`
+      ),
       input
     )
     try {

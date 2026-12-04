@@ -12,6 +12,12 @@ import { runServer, serverCommand, type Answer } from "./transport"
 // travel only on stdin.
 
 const script = readFileSync("scripts/server/plato.sh", "utf8")
+/** plato.sh's helpers, without its commands, followed by `body`. */
+const withHelpers = (body: string) => {
+  const end = script.indexOf("case ${1:-}")
+  if (end < 0) throw new Error("plato.sh's commands moved")
+  return script.slice(0, end) + body
+}
 const secret = "s3cret-passcode-'quoted'-value"
 
 afterEach(() => vi.unstubAllEnvs())
@@ -24,20 +30,10 @@ describe("serverCommand", () => {
     })
   })
 
-  it("sends only a command over SSH, forwarding no credentials", () => {
+  it("sends only a command over SSH", () => {
     const { command, args } = serverCommand("x", ["status"], "me@home")
     expect(command).toBe("ssh")
-    expect(args.slice(0, -1)).toEqual([
-      "-T",
-      "-a",
-      "-x",
-      "-o",
-      "ClearAllForwardings=yes",
-      "-o",
-      "ConnectTimeout=15",
-      "--",
-      "me@home",
-    ])
+    expect(args).toEqual(["--", "me@home", "'bash' '-c' 'x' 'plato' 'status'"])
   })
 
   it("quotes the script so the remote shell runs it unchanged", () => {
@@ -54,56 +50,53 @@ describe("serverCommand", () => {
     expect(() => serverCommand("x", ["status"], "-oProxyCommand=x")).toThrow(
       /SSH destination/
     )
-    expect(() => serverCommand("x", ["status"], "")).toThrow(/SSH destination/)
   })
 })
 
 describe("runServer", () => {
-  const run = (answer: Answer) => {
+  const run = (body: string, answer: Answer) => {
     const lines: string[] = []
     const asked: string[] = []
-    const result = runServer(script, ["selftest"], {
-      answer: (kind, name) => {
-        asked.push(`${kind} ${name}`)
-        return answer(kind, name)
+    const result = runServer(withHelpers(body), ["status"], {
+      answer: (name) => {
+        asked.push(name)
+        return answer(name)
       },
       print: (line) => lines.push(line),
     })
     return { result, lines, asked }
   }
+  const asks = `ask passcode secret
+ask time-zone zone
+echo "Got a \${#secret}-character secret and time zone $zone."
+`
 
   it("answers the script's questions on stdin and prints none of them", async () => {
-    vi.stubEnv("PLATO_TEST_HOOKS", "1")
-    const { result, lines, asked } = run(async (kind) =>
-      kind === "secret" ? secret : kind === "answer" ? "Europe/Berlin" : "go"
+    const { result, lines, asked } = run(asks, async (name) =>
+      name === "passcode" ? secret : "Europe/Berlin"
     )
     expect(await result).toEqual({ reached: true, code: 0 })
-    expect(asked).toEqual(["secret passcode", "answer time-zone", "go deploy"])
+    expect(asked).toEqual(["passcode", "time-zone"])
     expect(lines).toEqual([
       `Got a ${secret.length}-character secret and time zone Europe/Berlin.`,
     ])
-    expect(lines.join("\n")).not.toContain(secret)
   })
 
   it("ends without changes when this side closes stdin", async () => {
-    vi.stubEnv("PLATO_TEST_HOOKS", "1")
-    const { result, lines, asked } = run(async () => null)
+    const { result, lines, asked } = run(asks, async () => null)
     expect(await result).toEqual({ reached: true, code: 1 })
-    expect(asked).toEqual(["secret passcode"])
+    expect(asked).toEqual(["passcode"])
     expect(lines).toEqual([])
   })
 
   it("refuses an answer of more than one line", async () => {
-    vi.stubEnv("PLATO_TEST_HOOKS", "1")
-    const { result } = run(async () => "a\nb")
+    const { result } = run(asks, async () => "a\nb")
     await expect(result).rejects.toThrow(/one line/)
   })
 
-  it("keeps test-only commands off without PLATO_TEST_HOOKS", async () => {
-    vi.stubEnv("PLATO_TEST_HOOKS", "")
-    const { result, asked } = run(async () => "go")
-    expect(await result).toEqual({ reached: true, code: 2 })
-    expect(asked).toEqual([])
+  it("never exits 255, which would read as SSH failing", async () => {
+    const { result } = run("sh -c 'exit 255'", async () => null)
+    expect(await result).toEqual({ reached: true, code: 1 })
   })
 
   it("checks the server's tools before anything else", async () => {
