@@ -29,7 +29,7 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 **Purpose**: The command and its drill
 
 - [x] T001 Add `npm run server` (`deploy`, `set`, `status`, `--host`) in `scripts/server.ts`. Run `scripts/server/plato.sh` through `bash -c`, locally or over SSH via `scripts/lib/ssh.ts` (shared with `scripts/lib/connect.ts`), with secrets on stdin. Verify no secret reaches arguments, logs or deploy state, nothing is copied to the server, and an unreachable server fails without changes (FR-001, FR-002).
-- [ ] T002 Add `scripts/deploy-drill.sh` with fixture commits layered on `plato:ci` (unchanged, exiting at start-up, adding a migration) and the `PLATO_TEST_HOOKS=1` CI-check override. Run it in `.github/workflows/ci.yml`.
+- [x] T002 Add `scripts/deploy-drill.sh` with fixture commits layered on `plato:ci` (unchanged, exiting at start-up, adding a migration) and the `PLATO_TEST_HOOKS=1` CI-check override. Run it in `.github/workflows/ci.yml`.
 
 ---
 

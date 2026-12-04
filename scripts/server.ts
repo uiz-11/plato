@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs"
 
 import { parse, USAGE } from "./lib/server/args"
+import { greenCommit } from "./lib/server/green"
 import { runServer, type Answer } from "./lib/server/transport"
 
 // Later tasks answer the time zone (T007) and new secrets (T010).
@@ -19,11 +20,26 @@ async function main(): Promise<number> {
     console.error(USAGE)
     return 2
   }
+  let args = opts.args
+  if (args[0] === "deploy") {
+    // Only green commits deploy (FR-005), checked before the server is
+    // contacted, so a refusal changes nothing there.
+    const green = await greenCommit(args[1], { host: opts.host })
+    if (!green.ok) {
+      console.error(`Refused: ${green.reason}`)
+      return 1
+    }
+    if (green.override)
+      console.error(
+        `PLATO_TEST_HOOKS=1: the CI check is off; deploying ${green.commit} as named.`
+      )
+    args = ["deploy", green.commit]
+  }
   const script = readFileSync(
     new URL("./server/plato.sh", import.meta.url),
     "utf8"
   )
-  const result = await runServer(script, opts.args, {
+  const result = await runServer(script, args, {
     host: opts.host,
     answer,
   })
