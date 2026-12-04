@@ -25,7 +25,8 @@
     "course:build": "tsx --conditions=react-server scripts/build-course.ts",
     "chatgpt:connect": "tsx --conditions=react-server scripts/chatgpt-connect.ts",
     "course:display-check": "tsx scripts/course-display-check.ts",
-    "builder:eval": "tsx --conditions=react-server scripts/builder-eval.ts"
+    "builder:eval": "tsx --conditions=react-server scripts/builder-eval.ts",
+    "server": "tsx scripts/server.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
