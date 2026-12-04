@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Deploy and rollback drill for `npm run server` (docs/v1.2 plan: Verification,
-# tasks T002). It deploys fixture commits that layer on plato:ci, so the real
-# backup, restore and migration checks run, without building Plato again.
+# tasks T002). It deploys fixture commits that layer on plato:ci, so once the
+# server side deploys (T006–T011) the real backup, restore and migration
+# checks run, without building Plato again.
 #
-#   scripts/deploy-drill.sh [local] [ssh]   (default: both)
+#   scripts/deploy-drill.sh
 #
-# `local` runs the command on this machine; `ssh` runs it over SSH to
-# $USER@localhost, which needs a key login there (CI sets one up). The
-# operator side runs with PLATO_TEST_HOOKS=1, which replaces its CI check:
-# the drill names each fixture commit.
+# It runs the command on this machine, the server's way without --host. SSH
+# runs are release evidence (T013). The operator side runs with
+# PLATO_TEST_HOOKS=1, which replaces its CI check: the drill names each
+# fixture commit.
 #
 # The server side uses the real names: container `plato`, volume `plato-data`,
 # ~/plato.env, ~/.plato and the checkout ~/plato. So run it only where Plato
@@ -37,21 +38,12 @@ if [ "$repo" -ef "$checkout" ]; then
 from a clone elsewhere, not from $repo." >&2
   exit 2
 fi
-marker=$HOME/.plato-deploy-drill
-ssh_host=$(id -un)@localhost
 port=${DRILL_PORT:-3300}
 passcode=drill-passcode-at-least-20-chars
-modes=("$@")
-[ ${#modes[@]} -gt 0 ] || modes=(local ssh)
-for mode in "${modes[@]}"; do
-  case $mode in
-    local | ssh) ;;
-    *)
-      echo "usage: scripts/deploy-drill.sh [local] [ssh]" >&2
-      exit 2
-      ;;
-  esac
-done
+if [ $# -gt 0 ]; then
+  echo "usage: scripts/deploy-drill.sh" >&2
+  exit 2
+fi
 
 fail() {
   echo "FAIL: $*" >&2
@@ -65,67 +57,72 @@ docker image inspect "$base" >/dev/null 2>&1 ||
 
 # --- Server state ------------------------------------------------------------
 
-# What a deploy leaves on the server. Fixture images are removed by tag.
+# Every image built from a fixture carries this label, so a killed drill's
+# images are listed too.
+drill_label=org.plato.deploy-drill
+
+# What a deploy leaves on the server, and any image built from a fixture.
 server_state() {
   docker ps -a --format '{{.Names}}' | grep -xE 'plato|plato-previous' || true
   docker volume ls --format '{{.Name}}' | grep -x plato-data || true
+  docker image ls --filter "label=$drill_label" \
+    --format 'image {{.Repository}}:{{.Tag}} {{.ID}}'
   local path
   for path in "$HOME/plato.env" "$HOME/.plato" "$checkout"; do
     [ ! -e "$path" ] || echo "$path"
   done
 }
 
+# Removes the server state and the images this run built from its fixtures.
 reset_server() {
   docker rm -f plato plato-previous >/dev/null 2>&1 || true
   docker volume rm plato-data >/dev/null 2>&1 || true
   rm -rf "$HOME/plato.env" "$HOME/.plato" "$checkout"
-  # The marker lists the fixture commits, also those of a drill that died.
   local sha
-  [ ! -e "$marker" ] || while read -r sha; do
-    [ -z "$sha" ] || docker image rm "plato:$sha" >/dev/null 2>&1 || true
-  done <"$marker"
+  for sha in "${fixture_shas[@]}"; do
+    docker image rm "plato:$sha" >/dev/null 2>&1 || true
+  done
 }
 
-work=
-cleanup() {
+# The fixture checks' container, volume and image, and every image built from
+# a fixture: rebuilding plato-drill-fixture leaves the previous build untagged,
+# and only this run's carry the label, as the drill refuses to start otherwise.
+remove_fixture_run() {
   docker rm -f plato-drill-fixture >/dev/null 2>&1 || true
   docker volume rm plato-drill-fixture-data >/dev/null 2>&1 || true
   docker image rm plato-drill-fixture >/dev/null 2>&1 || true
-  if [ -e "$marker" ]; then
-    reset_server
-    rm -f "$marker"
-  fi
-  [ -z "$work" ] || rm -rf "$work"
+  docker image ls -q --filter "label=$drill_label" | sort -u |
+    xargs -r docker image rm -f >/dev/null 2>&1 || true
 }
 
-# A marker left by a drill that died says its leftovers are the drill's own,
-# unless the checkout has since become a real one: the drill's checkout comes
-# from its throwaway origin.git, a real one from elsewhere.
-if [ -e "$marker" ]; then
-  if [ -e "$checkout" ]; then
-    url=$(git -C "$checkout" remote get-url origin 2>/dev/null || true)
-    [[ $url == */origin.git ]] || fail "$marker is left from an earlier drill, but
-$checkout is not the drill's checkout (origin: ${url:-none}), so Plato may be
-deployed here since. Remove $marker once that is checked."
-  else
-    # The drill clones its checkout before it leaves anything else, and
-    # removes it last, so leftovers without one are not the drill's.
-    left=$(server_state)
-    [ -z "$left" ] || fail "$marker is left from an earlier drill, but there is
-no drill checkout at $checkout, so Plato may be deployed here since:
-$left
-Remove $marker once that is checked."
-  fi
-  echo "Removing what an earlier drill left."
-  reset_server
-  rm -f "$marker"
-fi
+# One drill at a time, as they share all of the above.
+command -v flock >/dev/null || fail "flock is missing; install util-linux."
+command -v timeout >/dev/null || fail "timeout is missing; install coreutils."
+exec 9>"$HOME/.plato-deploy-drill.lock"
+flock -n 9 || fail "another deploy drill is running here."
+
+# The drill removes only what it made. A drill killed before its cleanup
+# leaves its state behind, and the next one refuses until that is removed.
 left=$(server_state)
-[ -z "$left" ] || fail "Plato looks deployed here, so the drill would replace it:
+[ -z "$left" ] || fail "Plato looks deployed here, or a killed drill left this behind,
+so the drill would replace it. Remove it by hand once that is checked:
 $left"
-touch "$marker"
+docker container inspect plato-drill-fixture >/dev/null 2>&1 &&
+  fail "the container plato-drill-fixture is left from a killed drill; remove it."
+docker volume inspect plato-drill-fixture-data >/dev/null 2>&1 &&
+  fail "the volume plato-drill-fixture-data is left from a killed drill; remove it."
+
+fixture_shas=()
+work=
+# The server's containers go first: an image a container still uses can't be
+# removed, and a leftover labelled image makes the next drill refuse.
+cleanup() {
+  reset_server || true
+  remove_fixture_run
+  [ -z "$work" ] || rm -rf "$work"
+}
 trap cleanup EXIT
-work=$(mktemp -d)
+work=$(mktemp -d -t plato-deploy-drill.XXXXXX)
 
 # --- Fixture commits ---------------------------------------------------------
 
@@ -145,13 +142,14 @@ commit_fixture() {
   {
     echo "# Deploy drill fixture: $name (scripts/deploy-drill.sh)"
     echo "FROM $base"
+    echo "LABEL $drill_label=true"
     printf '%s\n' "$@"
   } >"$work/fixtures/Dockerfile"
   [ "$name" = unchanged ] || stage_files "$name"
   fixtures add -A
   fixtures commit -qm "Deploy drill fixture: $name"
   fixture[$name]=$(fixtures rev-parse HEAD)
-  echo "${fixture[$name]}" >>"$marker"
+  fixture_shas+=("${fixture[$name]}")
 }
 
 # The migration sorts after every real one: max(created_at) then exceeds the
@@ -246,9 +244,13 @@ fixture_build() {
 # Serves Today with the passcode, as the deploy's health check asks.
 fixture_serves() {
   fixture_run -d >/dev/null
+  local status
   for _ in $(seq 1 30); do
-    if curl -fsS -H "authorization: Bearer $passcode" \
-      "http://127.0.0.1:$port/" -o /dev/null 2>/dev/null; then
+    # 200, not a redirect: a rejected passcode answers 307 to /unlock.
+    status=$(curl -sS -o /dev/null -w '%{http_code}' \
+      -H "authorization: Bearer $passcode" "http://127.0.0.1:$port/" \
+      2>/dev/null || true)
+    if [ "$status" = 200 ]; then
       docker rm -f plato-drill-fixture >/dev/null
       return
     fi
@@ -282,7 +284,7 @@ migrated() {
     const table = db.prepare(\"SELECT count(*) FROM sqlite_master WHERE name = 'deploy_drill'\").pluck().get()
     const max = db.prepare('SELECT max(created_at) FROM __drizzle_migrations').pluck().get()
     console.log(table === 1 && max === $migration_when ? 'yes' : 'no')
-  ")
+  ") || fail "could not read the fixture volume's database"
   [ "$found" = "$1" ] || fail "the database has the fixture migration: $found, expected $1"
 }
 
@@ -318,14 +320,13 @@ prepare_server() {
   git clone -q -b main "$origin" "$checkout"
 }
 
-# server <args...>: `npm run server` in the current mode, with the CI check
-# replaced. Sets $out (stdout and stderr) and $code.
+# server <args...>: `npm run server` with the CI check replaced. Sets $out
+# (stdout and stderr) and $code.
 server() {
-  local host=()
-  [ "$mode" = local ] || host=(--host "$ssh_host")
   code=0
+  # Without the lock's descriptor, so nothing the server starts can hold it.
   out=$(cd "$repo" && PLATO_TEST_HOOKS=1 npx --no-install tsx scripts/server.ts \
-    "$@" "${host[@]}" </dev/null 2>&1) || code=$?
+    "$@" </dev/null 9>&- 2>&1) || code=$?
   printf '%s\n' "$out" | sed 's/^/    | /'
 }
 
@@ -335,34 +336,29 @@ expect() {
   grep -qF -- "$2" <<<"$out" || fail "expected output: $2"
 }
 
-# Cases for every mode. The server side implements nothing yet: T006–T011
-# replace these with each story's checks.
-cases() {
-  step "[$mode] The command reaches the server and runs its script"
-  server status
-  expect 1 "The server can't status yet."
-
-  step "[$mode] The override takes a named fixture commit as green"
-  server deploy "${fixture[unchanged]:0:12}"
-  expect 1 "The server can't deploy yet."
-  grep -qF "deploying ${fixture[unchanged]:0:12} as named." <<<"$out" ||
-    fail "expected the override to deploy the named commit"
-}
-
-if [[ " ${modes[*]} " == *" ssh "* ]]; then
-  ssh -o BatchMode=yes -o ConnectTimeout=5 "$ssh_host" true ||
-    fail "ssh $ssh_host needs a key login for the ssh mode"
-fi
-
-# Without a commit there is no CI to pick one, so the override refuses before
-# the server is contacted.
-step "The override refuses a deploy without a commit, contacting no server"
-mode=ssh ssh_host=nobody@plato.invalid server deploy
+# The override's refusals come before the server is contacted. Without a
+# commit there is no CI to pick one; with --host it would skip CI for a real
+# server, so an unreachable host shows none is tried.
+step "The override refuses a deploy without a commit"
+server deploy
 expect 1 "Refused: With PLATO_TEST_HOOKS=1 the CI check is off, so name the commit."
 
-for mode in "${modes[@]}"; do
-  prepare_server
-  cases
-done
+step "The override refuses a deploy over SSH, contacting no server"
+server deploy "${fixture[unchanged]:0:12}" --host nobody@plato.invalid
+expect 1 "Refused: PLATO_TEST_HOOKS=1 turns the CI check off"
 
-step "Deploy drill passed (${modes[*]})"
+prepare_server
+
+# The server side implements nothing yet: T006–T011 replace these cases with
+# each story's checks.
+step "The command reaches the server and runs its script"
+server status
+expect 1 "The server can't status yet."
+
+step "The override takes a named fixture commit as green"
+# An abbreviated commit, as an operator types it, passes through as named.
+server deploy "${fixture[unchanged]:0:12}"
+expect 1 "The server can't deploy yet."
+expect 1 "deploying ${fixture[unchanged]:0:12} as named."
+
+step "Deploy drill passed"

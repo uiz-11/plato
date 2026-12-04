@@ -124,22 +124,12 @@ jobs:
 
       - name: Deploy drill
         if: steps.changes.outputs.code == 'true'
-        # `npm run server` on fixture commits layered on plato:ci, here and
-        # over SSH to localhost with a key login (v1.2 plan: Verification).
+        # `npm run server` on fixture commits layered on plato:ci (v1.2 plan:
+        # Verification). The smoke check's container is named `plato`, which
+        # the drill would read as a deployed Plato and refuse.
         run: |
-          # The smoke check's container is named `plato`, which the drill
-          # would read as a deployed Plato and refuse.
           docker rm -f plato >/dev/null 2>&1 || true
-          if ! command -v sshd >/dev/null; then
-            sudo apt-get update -q && sudo apt-get install -y -q openssh-server
-          fi
-          sudo systemctl start ssh
-          chmod go-w ~ && mkdir -p -m 700 ~/.ssh
-          [ -e ~/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
-          cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
-          chmod 600 ~/.ssh/authorized_keys
-          ssh-keyscan -H localhost >> ~/.ssh/known_hosts
-          scripts/deploy-drill.sh local ssh
+          scripts/deploy-drill.sh
 
       - name: Install Playwright browsers
         if: steps.changes.outputs.code == 'true'

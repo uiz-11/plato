@@ -24,12 +24,12 @@ async function main(): Promise<number> {
   if (args[0] === "deploy") {
     // Only green commits deploy (FR-005), checked before the server is
     // contacted, so a refusal changes nothing there.
-    const green = await greenCommit(args[1])
+    const green = await greenCommit(args[1], { host: opts.host })
     if (!green.ok) {
       console.error(`Refused: ${green.reason}`)
       return 1
     }
-    if (process.env.PLATO_TEST_HOOKS === "1")
+    if (green.override)
       console.error(
         `PLATO_TEST_HOOKS=1: the CI check is off; deploying ${green.commit} as named.`
       )
