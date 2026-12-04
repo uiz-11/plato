@@ -76,20 +76,10 @@ export function checkDbFile(
       throw new Error(
         `${path} is not a Plato database: no ${missing.join(", ")} table`
       )
-    if (migrationsFolder) {
-      // Drizzle records each migration's journal `when` as `created_at`.
-      const applied = Number(
-        db
-          .prepare("SELECT max(created_at) FROM __drizzle_migrations")
-          .pluck()
-          .get() ?? 0
+    if (migrationsFolder && migratedByNewerBuild(db, migrationsFolder))
+      throw new Error(
+        `${path} was migrated by a newer version of Plato than this one; deploy that version before restoring it`
       )
-      const known = latestMigration(migrationsFolder)
-      if (applied > known)
-        throw new Error(
-          `${path} was migrated by a newer version of Plato than this one; deploy that version before restoring it`
-        )
-    }
     const count = (table: string) =>
       tables.has(table)
         ? (db.prepare(`SELECT count(*) FROM ${table}`).pluck().get() as number)
@@ -111,6 +101,31 @@ function removeEmptySideFiles(path: string): void {
   if (existsSync(wal) && statSync(wal).size > 0) return
   rmSync(wal, { force: true })
   rmSync(`${path}-shm`, { force: true })
+}
+
+/**
+ * Whether `db` has a migration newer than every one in `migrationsFolder`:
+ * a newer build migrated it, and this one could not read it. Drizzle alone
+ * would start on it. A database with no migrations yet has none.
+ */
+export function migratedByNewerBuild(
+  db: Database.Database,
+  migrationsFolder: string
+): boolean {
+  const table = db
+    .prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'"
+    )
+    .get()
+  if (!table) return false
+  // Drizzle records each migration's journal `when` as `created_at`.
+  const applied = Number(
+    db
+      .prepare("SELECT max(created_at) FROM __drizzle_migrations")
+      .pluck()
+      .get() ?? 0
+  )
+  return applied > latestMigration(migrationsFolder)
 }
 
 /** The newest migration's timestamp in drizzle's journal. */

@@ -6,15 +6,23 @@ import { migrate as applyMigrations } from "drizzle-orm/better-sqlite3/migrator"
 
 import { dbPath, getDb, type Db } from "./client"
 import { builtContentRoot } from "../content/load"
-import { applyPendingRestore } from "./files"
+import { applyPendingRestore, migratedByNewerBuild } from "./files"
 
 // Traced into the standalone output by next.config.ts. The standalone server
 // runs with its own directory as the working directory.
 export const migrationsFolder = join(process.cwd(), "lib/db/migrations")
 
-/** Applies pending migrations. Called once at server start (instrumentation.ts). */
-export function migrate(db: Db = getDb()): void {
-  applyMigrations(db, { migrationsFolder })
+/**
+ * Applies pending migrations. Called once at server start (instrumentation.ts).
+ * Refuses a database a newer build migrated (FR-013), so a rollback to an
+ * older image never runs on data it cannot read.
+ */
+export function migrate(db: Db = getDb(), folder = migrationsFolder): void {
+  if (migratedByNewerBuild(db.$client, folder))
+    throw new Error(
+      `${db.$client.name} was migrated by a newer version of Plato than this one; deploy that version, or restore a backup this version made`
+    )
+  applyMigrations(db, { migrationsFolder: folder })
 }
 
 /**
