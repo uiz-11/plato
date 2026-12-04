@@ -44,6 +44,8 @@ test("a request saved while disconnected can be built later from ⋯", async ({
     page.getByRole("menuitem", { name: "Build course" })
   ).toHaveAttribute("aria-disabled", "true")
   await page.keyboard.press("Escape")
+  // Its closing menu would otherwise match the next one's items.
+  await expect(page.getByRole("menu")).toHaveCount(0)
 
   // Not connected: the same dialog as New request, and nothing builds (FR-007).
   await open.getByRole("button", { name: "Request actions" }).click()
