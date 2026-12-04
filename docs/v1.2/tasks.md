@@ -28,8 +28,8 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 
 **Purpose**: The command and its drill
 
-- [x] T001 Add `npm run server` (`deploy`, `set`, `status`, `--host`) in `scripts/server.ts`. Run `scripts/server/plato.sh` through `bash -c`, locally or over SSH via `scripts/lib/connect.ts`, with stdin for secrets, answers and the go-ahead. Verify no secret reaches arguments, logs or records, nothing is copied to the server, and an unreachable server fails without changes (FR-001, FR-002).
-- [ ] T002 [P] Add `scripts/deploy-drill.sh`: fixture commits layered on `plato:ci` (unchanged, exiting at start-up, adding a migration) and the `PLATO_TEST_HOOKS=1` CI-check override. Run it in `.github/workflows/ci.yml`, locally and over SSH to `localhost`.
+- [x] T001 Add `npm run server` (`deploy`, `set`, `status`, `--host`) in `scripts/server.ts`. Run `scripts/server/plato.sh` through `bash -c`, locally or over SSH via `scripts/lib/connect.ts`, with secrets on stdin. Verify no secret reaches arguments, logs or deploy state, nothing is copied to the server, and an unreachable server fails without changes (FR-001, FR-002).
+- [ ] T002 Add `scripts/deploy-drill.sh` with fixture commits layered on `plato:ci` (unchanged, exiting at start-up, adding a migration) and the `PLATO_TEST_HOOKS=1` CI-check override. Run it in `.github/workflows/ci.yml`.
 
 ---
 
@@ -39,10 +39,10 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T003 [P] Refuse unknown migrations at start-up in `lib/db/migrate.ts`, with its own exit code, reusing the check in `lib/db/files.ts`. Verify with a database from a newer migrations folder (FR-013).
+- [ ] T003 [P] Refuse unknown migrations at start-up in `lib/db/migrate.ts`, reusing the check in `lib/db/files.ts`. Verify with a database from a newer migrations folder (FR-013).
 - [ ] T004 [P] Add the commit label in `Dockerfile` and to the README's manual build. Verify it survives a build from `git archive`.
-- [ ] T005 [P] Implement the green-commit check in `scripts/lib/server/green.ts`: on `main`, passed push run, docs-only fallback, first deployable commit, no CI access. Test against recorded runs (FR-005).
-- [ ] T006 Implement the lock, records and *Interrupted* detection in `scripts/server/plato.sh`. Verify a concurrent run is *Refused*, a killed run blocks nothing, and its record reads *Interrupted* (FR-003, FR-019).
+- [ ] T005 [P] Implement the green-commit check in `scripts/lib/server/green.ts`: on `main`, passed push run with the Docker drill, first deployable commit, no CI access. Test against recorded runs (FR-005).
+- [ ] T006 Implement the lock, the detached worker and `last.json` in `scripts/server/plato.sh`. Verify a concurrent run is *Refused*, a dropped connection does not stop the worker, and a killed worker blocks nothing and reads *Interrupted* (FR-003, FR-010).
 
 **Checkpoint**: Foundation ready
 
@@ -84,7 +84,7 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 
 ### Implementation for User Story 3
 
-- [ ] T009 [US3] Implement the detached worker and rollback in `scripts/server/plato.sh`. Verify each US3 scenario, power loss between stop and start, *App down*, and an in-app build interrupted by a restart and by a rollback (FR-009, FR-010, SC-003).
+- [ ] T009 [US3] Implement the rollback in `scripts/server/plato.sh`. Verify each US3 scenario, power loss between stop and start, *App down*, and an in-app build interrupted by a restart and by a rollback (FR-009, SC-003).
 
 **Checkpoint**: All P1 stories work
 
@@ -106,13 +106,13 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 
 ## Phase 7: User Story 5 - View deploy status (Priority: P2)
 
-**Goal**: See the running commit and recent results without changing anything
+**Goal**: See the running commit and the last result without changing anything
 
-**Independent Test**: After a successful and a rolled-back deploy, status shows the running commit and both results.
+**Independent Test**: After a rolled-back deploy, status shows the running commit and *Rolled back*.
 
 ### Implementation for User Story 5
 
-- [ ] T011 [US5] Implement `status` in `scripts/server.ts` and `scripts/server/plato.sh`: running commit, last 20 records, any deploy in progress. Verify a hand-built upgrade shows its commit but no record (FR-019).
+- [ ] T011 [US5] Implement `status` in `scripts/server.ts` and `scripts/server/plato.sh`: running commit, a run in progress, and the last result. Verify a hand-built upgrade shows its commit (FR-019).
 
 **Checkpoint**: All user stories work
 
@@ -123,7 +123,7 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 **Purpose**: Documentation and release evidence
 
 - [ ] T012 Rewrite the deployment sections of `README.md`: server preparation, deploy, setting changes, status, and the manual fallback with the commit label. Name the first deployable commit and set it in `scripts/lib/server/green.ts` (FR-004, FR-020).
-- [ ] T013 On a real home server, run a first deploy over SSH and on the server, an upgrade, a failed upgrade, a setting change and a reboot. Record downtime and results in `docs/v1.2/plan.md` (SC-001–SC-003).
+- [ ] T013 On the home server, run a first deploy over SSH and on the server, an upgrade, a failed upgrade, a setting change and a reboot. Record downtime and results in `docs/v1.2/plan.md` (SC-001–SC-003).
 
 ---
 
@@ -131,7 +131,7 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 
 ### Phase Dependencies
 
-- **Setup**: None
+- **Setup**: T002's CI run needs T001
 - **Foundational**: T006 needs T001. T003–T005 can start at once.
 - **User Stories**: Need Setup and Foundational
 - **Polish**: T012 needs T011. T013 needs everything.
@@ -150,7 +150,6 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 
 ### Parallel Opportunities
 
-- T001 and T002 (T002's CI run needs T001)
 - T003, T004 and T005
 
 ---
@@ -171,12 +170,12 @@ Task: "Implement the green-commit check in scripts/lib/server/green.ts"
 
 1. Setup and Foundational
 2. User Story 1
-3. **STOP and VALIDATE**: first deploy in the drill, locally and over SSH
+3. **STOP and VALIDATE**: first deploy in the drill
 
 ### Incremental Delivery
 
 1. US1: first deploy
-2. US2 with US3: safe upgrades. Don't upgrade a real server before US3.
+2. US2 with US3: safe upgrades. Don't upgrade the home server before US3.
 3. US4 and US5: settings and status
 4. T012 and T013: release
 
@@ -184,5 +183,5 @@ Task: "Implement the green-commit check in scripts/lib/server/green.ts"
 
 ## Notes
 
-- Real-server runs are release evidence (T013)
+- SSH and home-server runs are release evidence (T013)
 - Commit after each task
