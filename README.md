@@ -57,7 +57,7 @@ The build prints its stages and activity. Ctrl-C stops it; running it again resu
 
 ## Deployment
 
-Plato runs on a server the learner runs: **one** container from the `Dockerfile`, always on, with everything it keeps on a persistent volume at `/data`. SQLite has one writer, so never run two containers on the volume. The server applies database migrations at start-up.
+Plato runs on a server the learner runs: **one** container from the `Dockerfile`, always on, with everything it keeps on a persistent volume at `/data`. SQLite has one writer, so never run two containers on the volume. The server applies database migrations at start-up, and refuses to start on a database a newer version of Plato migrated.
 
 ### First start
 
