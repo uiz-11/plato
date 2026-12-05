@@ -41,7 +41,7 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 
 - [x] T003 [P] Refuse unknown migrations at start-up in `lib/db/migrate.ts`, reusing the check in `lib/db/files.ts`. Verify with a database from a newer migrations folder (FR-013).
 - [x] T004 [P] Add the commit label in `Dockerfile` and to the README's manual build. Verify it survives a build from `git archive`.
-- [ ] T005 [P] Implement the green-commit check in `scripts/lib/server/green.ts`: on `main`, passed push run with the Docker drill, first deployable commit, no CI access. Test against recorded runs (FR-005).
+- [x] T005 [P] Implement the green-commit check in `scripts/lib/server/green.ts`: on `main`, passed push run with the Docker drill, first deployable commit, no CI access. Test against recorded runs (FR-005).
 - [ ] T006 Implement the lock, the detached worker and `last.json` in `scripts/server/plato.sh`. Verify a concurrent run is *Refused*, a dropped connection does not stop the worker, and a killed worker blocks nothing and reads *Interrupted* (FR-003, FR-010).
 
 **Checkpoint**: Foundation ready
