@@ -47,5 +47,10 @@ COPY --from=build --chown=node:node /app/lib/db/files.ts ./lib/db/files.ts
 COPY --from=build --chown=node:node /app/scripts/db-backup.ts /app/scripts/db-restore.ts ./scripts/
 USER node
 VOLUME ["/data"]
+# The commit the image is built from, which status reports (v1.2 plan: Running
+# commit). A `git archive` context has no .git, so the build passes it:
+# `--build-arg PLATO_COMMIT=<sha>`. Last, so a new commit rebuilds no layer.
+ARG PLATO_COMMIT
+LABEL org.opencontainers.image.revision=$PLATO_COMMIT
 EXPOSE 3000
 CMD ["node", "server.js"]

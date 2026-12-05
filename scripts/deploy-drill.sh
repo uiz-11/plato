@@ -143,6 +143,9 @@ commit_fixture() {
     echo "# Deploy drill fixture: $name (scripts/deploy-drill.sh)"
     echo "FROM $base"
     echo "LABEL $drill_label=true"
+    # Its own commit, not plato:ci's, as the Dockerfile labels a build.
+    echo "ARG PLATO_COMMIT"
+    echo 'LABEL org.opencontainers.image.revision=$PLATO_COMMIT'
     printf '%s\n' "$@"
   } >"$work/fixtures/Dockerfile"
   [ "$name" = unchanged ] || stage_files "$name"
@@ -238,7 +241,13 @@ fixture_run() {
 
 fixture_build() {
   git -C "$origin" archive "${fixture[$1]}" |
-    docker build -q -t plato-drill-fixture - >/dev/null
+    docker build -q --build-arg PLATO_COMMIT="${fixture[$1]}" \
+      -t plato-drill-fixture - >/dev/null
+  local label
+  label=$(docker image inspect plato-drill-fixture \
+    -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
+  [ "$label" = "${fixture[$1]}" ] ||
+    fail "fixture $1 is labelled with commit '$label', not ${fixture[$1]}"
 }
 
 # Serves Today with the passcode, as the deploy's health check asks.
