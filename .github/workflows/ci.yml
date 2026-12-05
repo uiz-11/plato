@@ -66,7 +66,12 @@ jobs:
 
       - name: Docker image
         if: steps.changes.outputs.code == 'true'
-        run: docker build -t plato:ci .
+        # From `git archive`, as the server builds, so the commit label must
+        # come through the build argument (T004).
+        run: |
+          git archive HEAD | docker build --build-arg PLATO_COMMIT="$(git rev-parse HEAD)" -t plato:ci -
+          label=$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' plato:ci)
+          test "$label" = "$(git rev-parse HEAD)" || { echo "commit label is '$label', expected $(git rev-parse HEAD)"; exit 1; }
 
       - name: Docker smoke check
         if: steps.changes.outputs.code == 'true'

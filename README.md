@@ -68,8 +68,10 @@ printf 'PLATO_PASSCODE=%s\nPLATO_COOKIE_SECRET=%s\nPLATO_TIME_ZONE=UTC\n' "$(ope
 ```
 
 ```bash
-docker build -t plato .
+git archive HEAD | docker build --build-arg PLATO_COMMIT=$(git rev-parse HEAD) -t plato -
 ```
+
+This builds the committed code only and labels the image with its commit.
 
 ```bash
 docker run -d --name plato --restart unless-stopped -p 3000:3000 -v plato-data:/data --env-file ~/plato.env plato
@@ -82,7 +84,7 @@ Keep the passcode from `~/plato.env` in your password manager. You need it to un
 For new code or operator-built courses, which ship in the image: pull `main` when CI is green, rebuild, and replace the container. The volume keeps the data.
 
 ```bash
-git pull && docker build -t plato .
+git pull && git archive HEAD | docker build --build-arg PLATO_COMMIT=$(git rev-parse HEAD) -t plato -
 ```
 
 ```bash
