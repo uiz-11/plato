@@ -31,11 +31,16 @@ require() {
 # --- Server state (plan: Server state) ---------------------------------------
 # ~/.plato holds the lock, the worker's log and last.json, the current or last
 # deploy or setting change. None holds secrets. Refusals never write last.json.
+# previous-stale marks a plato-previous that a successful deploy could not
+# remove, whatever runs end between it and the next deploy.
 
 state=$HOME/.plato
 lock=$state/lock
 log=$state/log
 last=$state/last.json
+stale_previous=$state/previous-stale
+# Set by a first deploy until the passcode is shown; it holds no secret.
+passcode_unshown=$state/passcode-unshown
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -56,8 +61,10 @@ json_string() {
 }
 
 # The run last.json describes, one field a line so json_get can read it back.
-run_kind= run_commit= run_setting= run_operator= run_started= run_pid=
-run_result= run_ended=
+# run_previous: the commit a deploy found running, "unknown" for an image
+# without a commit label, or empty if none ran (spec: Deploy).
+run_kind= run_commit= run_previous= run_setting= run_operator= run_started=
+run_pid= run_result= run_ended=
 
 # Writes last.json from the run_* fields, atomically.
 write_last() {
@@ -65,6 +72,7 @@ write_last() {
     echo "{"
     echo "  \"kind\": $(json_string "$run_kind"),"
     echo "  \"commit\": $(json_string "$run_commit"),"
+    echo "  \"previous\": $(json_string "$run_previous"),"
     echo "  \"setting\": $(json_string "$run_setting"),"
     echo "  \"operator\": $(json_string "$run_operator"),"
     echo "  \"started\": $(json_string "$run_started"),"
@@ -87,6 +95,7 @@ read_last() {
   [ -f "$last" ] || return 1
   run_kind=$(json_get kind)
   run_commit=$(json_get commit)
+  run_previous=$(json_get previous)
   run_setting=$(json_get setting)
   run_operator=$(json_get operator)
   run_started=$(json_get started)
@@ -104,6 +113,19 @@ describe_run() {
     what="the deploy of ${run_commit:-an unknown commit}"
   fi
   echo "$what by $run_operator, started $run_started"
+}
+
+# The final report of a deploy, ended or cut short: the commit and the one it
+# replaced (US2 scenario 5), with the result after it.
+report_deploy() {
+  [ "$run_kind" = deploy ] || return 0
+  echo "Commit: ${deploy_sha:-$run_commit}"
+  # A run cut short before it looked never recorded what ran.
+  if [ -n "$run_previous" ] || [ -n "$run_result" ]; then
+    echo "Previous: ${run_previous:-none}"
+  else
+    echo "Previous: unknown"
+  fi
 }
 
 # Who runs this: the login, and the SSH client's address if any.
@@ -142,9 +164,14 @@ start_worker() {
   # Holding the lock, an unfinished last.json means its run was interrupted.
   if read_last && [ -z "$run_result" ]; then
     echo "Interrupted: $(describe_run), ended without finishing."
+    report_deploy
   fi
   [ "$1" != deploy ] || prepare_deploy
-  run_kind=$1 run_commit= run_setting= run_operator=$(operator)
+  # This run shows the passcode only if it was unshown as the run began; the
+  # worker clears the mark, so a later run never shows it (FR-015).
+  local show=
+  [ ! -e "$passcode_unshown" ] || show=1
+  run_kind=$1 run_commit= run_previous= run_setting= run_operator=$(operator)
   run_started=$(now) run_pid= run_result= run_ended=
   if [ "$1" = deploy ]; then run_commit=$2; else run_setting=$2; fi
   write_last
@@ -163,11 +190,14 @@ start_worker() {
   tail -n +1 -f --pid="$pid" "$log" || true
   read_last || die "Interrupted: last.json is gone."
   if [ -z "$run_result" ]; then
-    die "Interrupted: $(describe_run), ended without finishing."
+    echo "Interrupted: $(describe_run), ended without finishing." >&2
+    report_deploy >&2
+    exit 1
   fi
   # The passcode goes to the operator from the settings, never through the
-  # log, and only when the first deploy succeeds (FR-015).
-  if [ "$run_result" = Deployed ] && [ -n "$first_deploy" ]; then
+  # log, once the first deploy succeeds (FR-015). A first deploy cut short
+  # shows it at the next run that succeeds, even as Already running.
+  if succeeded "$run_result" && [ -n "$show" ]; then
     show_passcode
   fi
   succeeded "$run_result" || exit 1
@@ -191,7 +221,11 @@ worker() {
     *) die "Unknown worker job: $1" ;;
   esac
   run_result=$result run_ended=$(now)
+  # The attached side shows the passcode; a dropped one never will, and the
+  # operator then sets a new passcode (spec: Edge Cases).
+  ! succeeded "$run_result" || rm -f "$passcode_unshown"
   write_last
+  report_deploy
   echo "$run_result."
 }
 
@@ -219,6 +253,7 @@ prepare_deploy() {
     die "Docker can't be reached as $(id -un); nothing changed."
   if ! container_exists plato && ! container_exists plato-previous; then
     first_deploy=1
+    : >"$passcode_unshown"
   fi
   # Only a first deploy writes settings; others never change them (FR-016).
   [ -n "$first_deploy" ] && [ ! -e "$settings" ] || return 0
@@ -247,9 +282,21 @@ show_passcode() {
 
 # --- Deploy (plan: Deploy, First deploy) -------------------------------------
 
-# healthy: the app in `plato` answers an authenticated request within 1
-# minute of starting (spec: Key Entities). The request runs inside the
-# container, with the passcode from its own environment.
+# answers: the app in `plato` answers an authenticated request now. The
+# request runs inside the container, with the passcode from its own
+# environment. 200, not a redirect: a rejected passcode answers 307 to /unlock.
+answers() {
+  docker exec plato node -e '
+    fetch("http://127.0.0.1:3000/", {
+      headers: { authorization: `Bearer ${process.env.PLATO_PASSCODE}` },
+      redirect: "manual",
+      signal: AbortSignal.timeout(5000),
+    }).then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))
+  ' >/dev/null 2>&1
+}
+
+# healthy: the app in `plato` answers within 1 minute of starting (spec: Key
+# Entities).
 healthy() {
   local end=$((SECONDS + 60)) status
   while [ $SECONDS -lt $end ]; do
@@ -257,44 +304,107 @@ healthy() {
       return 1
     # An app that exited at start-up is not healthy, even once restarted.
     [ "$status" = "running 0" ] || [ "$status" = "created 0" ] || return 1
-    # 200, not a redirect: a rejected passcode answers 307 to /unlock.
-    if docker exec plato node -e '
-      fetch("http://127.0.0.1:3000/", {
-        headers: { authorization: `Bearer ${process.env.PLATO_PASSCODE}` },
-        redirect: "manual",
-        signal: AbortSignal.timeout(5000),
-      }).then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))
-    ' >/dev/null 2>&1; then
-      return 0
-    fi
+    answers && return 0
     sleep 1
   done
   return 1
 }
 
+# running_commit [container]: the commit label of the container's image
+# (plan: Running commit), "unknown" without one, or empty without the
+# container. The container is `plato` unless named.
+running_commit() {
+  local label
+  label=$(docker container inspect \
+    -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "${1:-plato}" 2>/dev/null) ||
+    return 0
+  [ -n "$label" ] && [ "$label" != "<no value>" ] || label=unknown
+  echo "$label"
+}
+
+# Set by job_deploy: the full commit being deployed, for the final report.
+deploy_sha=
+
+# already_running <sha>: if `plato` runs the commit, has not crashed since it
+# started, and answers, says so and sets result; false otherwise. A Docker
+# restart, as after a reboot, leaves the restart count at 0.
+already_running() {
+  [ -z "$leftover" ] && [ "$run_previous" = "$1" ] &&
+    [ "$(docker container inspect -f '{{.State.Status}} {{.RestartCount}}' plato 2>/dev/null)" = "running 0" ] &&
+    answers || return 1
+  deploy_sha=$1
+  echo "plato:$1 already runs and is healthy; nothing changed."
+  result="Already running"
+}
+
 # job_deploy <commit>: deploys the commit and sets result.
 job_deploy() {
-  if container_exists plato || container_exists plato-previous; then
-    # Upgrades, with their backup and rollback, are T008 and T009's.
-    echo "Plato already runs here, and the server can't upgrade it yet; nothing changed."
-    result="Not deployed"
-    return
+  # plato-previous is left by an interrupted upgrade or a failed rollback. It
+  # is then the previous version (plan: Deploy). One a successful deploy could
+  # not remove is marked stale, and `plato` is the version that deploy checked,
+  # even if runs that changed no container ended between them.
+  local leftover=
+  if container_exists plato-previous; then
+    # Marked stale, it is older than the data on the volume even if `plato`
+    # is gone, so it is never the previous version.
+    if [ -e "$stale_previous" ]; then
+      echo "Removing plato-previous, which the last deploy could not remove."
+      if ! docker rm -f plato-previous >/dev/null; then
+        run_previous=$(running_commit)
+        echo "plato-previous could not be removed; nothing changed."
+        result="Not deployed"
+        return
+      fi
+    else
+      leftover=1
+    fi
   fi
+  # The mark holds only until this run decides; from here plato-previous is
+  # gone or the previous version.
+  rm -f "$stale_previous"
+  if [ -n "$leftover" ]; then
+    run_previous=$(running_commit plato-previous)
+  else
+    run_previous=$(running_commit)
+  fi
+  # Recorded now, so a run that is cut short still names it.
+  write_last
+  [ -z "$leftover" ] ||
+    echo "plato-previous is left from an earlier deploy, so it is the previous version."
   [ -f "$settings" ] || {
     echo "$settings is missing; nothing changed."
     result="Not deployed"
     return
   }
+  local sha checked=
+  # US2 scenario 4, before the fetch, so it needs no network: on main as the
+  # checkout last fetched it. Any other commit, even one built by hand from
+  # elsewhere, waits for the fetch and its check. A stopped or unhealthy app
+  # is upgraded, even to the commit it runs (US3 scenario 5).
+  if [ -n "$run_previous" ] &&
+    sha=$(git -C "$checkout" rev-parse -q --verify "$1^{commit}") &&
+    git -C "$checkout" merge-base --is-ancestor "$sha" refs/remotes/origin/main 2>/dev/null; then
+    checked=1
+    if already_running "$sha"; then return; fi
+  fi
   # Exactly the commit being deployed, from the committed tree only (FR-006).
-  local sha
   echo "Fetching main into $checkout."
-  if ! git -C "$checkout" fetch -q origin main ||
-    ! sha=$(git -C "$checkout" rev-parse -q --verify "$1^{commit}") ||
+  if ! git -C "$checkout" fetch -q origin main; then
+    echo "main could not be fetched into $checkout; nothing changed."
+    result="Not deployed"
+    return
+  fi
+  if ! sha=$(git -C "$checkout" rev-parse -q --verify "$1^{commit}") ||
     ! git -C "$checkout" merge-base --is-ancestor "$sha" FETCH_HEAD; then
     echo "$1 is not a commit on main; nothing changed."
     result="Not deployed"
     return
   fi
+  # Again once fetched, unless checked above: a commit deployed by hand from
+  # elsewhere may not have been in the checkout before.
+  if [ -z "$checked" ] && already_running "$sha"; then return; fi
+  deploy_sha=$sha
+  # The running app keeps serving while the image builds (FR-006).
   echo "Building plato:$sha."
   if ! git -C "$checkout" archive "$sha" |
     docker build -q --build-arg PLATO_COMMIT="$sha" -t "plato:$sha" - >/dev/null; then
@@ -302,15 +412,38 @@ job_deploy() {
     result="Not deployed"
     return
   fi
-  # As the README's `docker run`, so either can follow the other (FR-004),
-  # and restarted with Docker, as after a reboot (FR-007).
+  if [ -n "$run_previous" ]; then
+    upgrade "$sha"
+  else
+    first_start "$sha"
+  fi
+}
+
+# create_plato <sha>: creates `plato` from plato:<sha> and prints its ID. As
+# the README's `docker run`, so either can follow the other (FR-004), with the
+# same volume, settings and port, and restarted with Docker, as after a
+# reboot (FR-007).
+create_plato() {
+  docker create --name plato --restart unless-stopped -p 3000:3000 \
+    -v plato-data:/data --env-file "$settings" "plato:$1"
+}
+
+# not_healthy <sha> <id>: says so with the app's last log lines, and removes
+# the container.
+not_healthy() {
+  echo "plato:$1 is not healthy. Its last log lines:"
+  docker logs --tail 20 "$2" 2>&1 | sed 's/^/  | /' || true
+  docker rm -f "$2" >/dev/null 2>&1 || true
+}
+
+# first_start <sha>: starts plato:<sha> where no Plato ran.
+first_start() {
   # Created, then started by ID, so a failure removes only this container,
   # never a `plato` someone else started meanwhile.
-  echo "Starting plato:$sha."
+  echo "Starting plato:$1."
   local id
-  if ! id=$(docker create --name plato --restart unless-stopped -p 3000:3000 \
-    -v plato-data:/data --env-file "$settings" "plato:$sha"); then
-    echo "plato:$sha could not be created; nothing changed."
+  if ! id=$(create_plato "$1"); then
+    echo "plato:$1 could not be created; nothing changed."
     result="Not deployed"
     return
   fi
@@ -319,10 +452,197 @@ job_deploy() {
     return
   fi
   # Nothing is left running; the settings stay for the retry (US1).
-  echo "plato:$sha is not healthy. Its last log lines:"
-  docker logs --tail 20 "$id" 2>&1 | sed 's/^/  | /' || true
-  docker rm -f "$id" >/dev/null 2>&1 || true
+  not_healthy "$1" "$id"
   result=Failed
+}
+
+# Pre-deploy backups, on the volume beside the README's scheduled ones. Names
+# sort by time, so the newest 5 are the last (FR-012). The one just made
+# (argv[2]) is always kept, even if a clock set back makes it sort earlier.
+backups=/data/backups
+prune_backups='
+  const fs = require("node:fs")
+  const [dir, keep] = process.argv.slice(1)
+  const older = fs.readdirSync(dir).filter((n) => n.startsWith("pre-deploy-") && n !== keep)
+  for (const name of older.sort().slice(0, keep ? -4 : -5)) {
+    fs.rmSync(`${dir}/${name}`, { recursive: true, force: true })
+    console.log(`Removed the pre-deploy backup ${name}.`)
+  }
+'
+
+# upgrade <sha>: replaces the running `plato` with plato:<sha> (plan: Deploy).
+upgrade() {
+  local sha=$1 image backup id= down=$SECONDS old=plato
+  [ -z "$leftover" ] || old=plato-previous
+  # The previous version is the container's image, even if built by hand, and
+  # stays until the next deploy succeeds (FR-011). Read before any `plato` is
+  # removed, so a failure here changes nothing.
+  if ! image=$(docker container inspect -f '{{.Image}}' "$old"); then
+    echo "The previous version could not be inspected; nothing changed."
+    result="Not deployed"
+    return
+  fi
+  # A plato-previous still running would back up live data, keep port 3000
+  # from the new version, and skip the staged restore on a rollback.
+  # serving: the app served until this deploy stopped it, for the downtime.
+  local was_running= serving=
+  if [ -n "$leftover" ]; then
+    [ "$(docker container inspect -f '{{.State.Status}}' plato-previous 2>/dev/null)" != running ] ||
+      was_running=1 serving=1
+    if ! docker stop plato-previous >/dev/null; then
+      echo "plato-previous could not be stopped; nothing changed."
+      result="Not deployed"
+      return
+    fi
+  fi
+  # Any `plato` beside plato-previous is a version the earlier deploy started.
+  if [ -n "$leftover" ] && container_exists plato; then
+    echo "Removing the plato the earlier deploy left."
+    local plato_running=
+    [ "$(docker container inspect -f '{{.State.Status}}' plato 2>/dev/null)" != running ] ||
+      plato_running=1 serving=1
+    # Stopped first, so the app shuts down cleanly before the backup.
+    docker stop plato >/dev/null 2>&1 || true
+    docker rm -f plato >/dev/null || {
+      # Whichever was running, stopped for this deploy, runs again.
+      local back=1
+      [ -z "$plato_running" ] || docker start plato >/dev/null || back=
+      [ -z "$was_running" ] || docker start plato-previous >/dev/null || back=
+      if [ -n "$back" ]; then
+        echo "plato could not be removed; nothing changed."
+        result="Not deployed"
+      else
+        echo "plato could not be removed, and what this deploy stopped did not start again."
+        result="App down"
+      fi
+      return
+    }
+  fi
+  if [ -z "$leftover" ]; then
+    [ "$(docker container inspect -f '{{.State.Status}}' plato 2>/dev/null)" != running ] ||
+      serving=1
+  fi
+  if [ -z "$leftover" ] && echo "Stopping plato and keeping it as plato-previous." &&
+    ! { docker stop plato >/dev/null && docker rename plato plato-previous; }; then
+    echo "plato could not be stopped and set aside, so it starts again."
+    docker start plato >/dev/null 2>&1 || true
+    # A `plato` that never stopped keeps its restart count, which healthy
+    # reads as a failed start; it still serves if it answers.
+    if healthy || answers; then result="Not deployed"; else result="App down"; fi
+    return
+  fi
+  # Stopped first, so the backup holds everything the old version saved, made
+  # by the old version's own db:backup (FR-008), with the app's settings, which
+  # may place the database and built courses.
+  backup=$backups/pre-deploy-$(date -u +%Y-%m-%dT%H-%M-%S-%3NZ)
+  echo "Backing up the data to $backup."
+  if ! docker run --rm --network none -v plato-data:/data --env-file "$settings" \
+    "$image" node scripts/db-backup.ts "$backup" 2>&1 | sed 's/^/  | /'; then
+    echo "The backup failed, so the previous version starts again $(on_data)."
+    if restart_previous; then result="Not deployed"; else result="App down"; fi
+    return
+  fi
+  echo "Starting plato:$sha."
+  # Created, then started by ID: a container that never ran leaves the data
+  # unchanged, so the previous version starts again without a restore. If
+  # none was created, any `plato` here is someone else's.
+  if ! id=$(create_plato "$sha") || ! docker start "$id" >/dev/null; then
+    if [ -n "$id" ]; then
+      docker rm -f "$id" >/dev/null 2>&1 || true
+      if container_exists "$id"; then
+        echo "plato:$sha could not be started or removed, so the previous version stays stopped as plato-previous. Remove plato, then start plato-previous as plato."
+        result="App down"
+        return
+      fi
+    fi
+    echo "plato:$sha could not be created and started, so the previous version starts again $(on_data)."
+    if restart_previous; then result="Not deployed"; else result="App down"; fi
+    return
+  fi
+  if healthy; then
+    if [ -z "$serving" ]; then
+      echo "The app was down before this deploy, and for $((SECONDS - down))s of it."
+    else
+      echo "The app was unavailable for $((SECONDS - down))s."
+    fi
+    # Without the mark, the next deploy would take plato-previous as an
+    # interrupted run's previous version and remove this healthy `plato`.
+    docker rm plato-previous >/dev/null || {
+      if { : >"$stale_previous"; } 2>/dev/null; then
+        echo "plato-previous could not be removed; the next deploy removes it."
+      else
+        echo "plato-previous could not be removed, nor marked for the next deploy to remove. Remove it by hand before the next deploy, which would otherwise take it as the previous version."
+      fi
+    }
+    prune_images "$sha" "$run_previous" "$image"
+    # Only a deploy that succeeds prunes (plan: Deploy): after failed ones,
+    # the oldest backup may be the only one from before a migration. Pruning
+    # that fails does not fail the deploy.
+    docker exec plato node -e "$prune_backups" "$backups" "${backup##*/}" 2>&1 |
+      sed 's/^/  | /' || echo "The older pre-deploy backups were not pruned."
+    result=Deployed
+    return
+  fi
+  not_healthy "$sha" "$id"
+  # A new container that is still here would keep restarting, could take the
+  # staged backup as its own restore, and holds the name `plato`.
+  if container_exists "$id"; then
+    echo "plato:$sha could not be removed, so the previous version stays stopped as plato-previous. Remove plato, then restore $backup by hand."
+    result="App down"
+    return
+  fi
+  # The rollback's other cases and their checks are T009's (FR-009), such as
+  # one after an interrupted upgrade, whose own pre-deploy backup may be the
+  # one from before a migration.
+  echo "Restoring $backup and starting the previous version."
+  # Without the backup, the previous version would run on data the new one
+  # may have migrated, so it stays stopped: a failed rollback is restored by
+  # hand (spec: Edge Cases).
+  if ! docker run --rm --network none -v plato-data:/data --env-file "$settings" \
+    "$image" node scripts/db-restore.ts "$backup" 2>&1 | sed 's/^/  | /'; then
+    echo "The backup could not be staged, so the previous version stays stopped as plato-previous. Restore $backup by hand."
+    result="App down"
+    return
+  fi
+  if restart_previous; then result="Rolled back"; else result="App down"; fi
+}
+
+# on_data: the data the previous version restarts on without a restore. A
+# leftover plato-previous may find data a newer version wrote; one it can't
+# read, it refuses at start-up (FR-013), which ends App down.
+on_data() {
+  if [ -n "$leftover" ]; then
+    echo "on the data as the earlier deploy left it"
+  else
+    echo "with its data unchanged"
+  fi
+}
+
+# restart_previous: plato-previous serves as `plato` again; false, saying
+# where the previous version is left, if it does not.
+restart_previous() {
+  if ! docker rename plato-previous plato; then
+    echo "plato-previous could not be renamed plato, so the previous version stays stopped as plato-previous."
+    return 1
+  fi
+  docker start plato >/dev/null && healthy && return
+  echo "The previous version, as plato, is not healthy either."
+  return 1
+}
+
+# prune_images <sha> <previous> <previous image ID>: removes the
+# plato:<commit> images the command built, but the new one and the one it
+# replaced, by its commit or its image, as one built by hand may carry no
+# commit label (FR-011, FR-012). Images under other tags, such as the
+# README's `plato`, are the operator's.
+prune_images() {
+  local tag id
+  while read -r tag id; do
+    [[ $tag =~ ^[0-9a-f]{40}$ ]] && [ "$tag" != "$1" ] && [ "$tag" != "$2" ] &&
+      [ "$id" != "$3" ] || continue
+    docker image rm "plato:$tag" </dev/null >/dev/null 2>&1 && echo "Removed the image plato:$tag."
+  done < <(docker image ls --no-trunc --format '{{.Tag}} {{.ID}}' plato 2>/dev/null)
+  return 0
 }
 
 case ${1:-} in

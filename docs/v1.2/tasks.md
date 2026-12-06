@@ -70,7 +70,7 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 
 ### Implementation for User Story 2
 
-- [ ] T008 [US2] Implement the upgrade in `scripts/server/plato.sh`: *Already running*, build before stop, rename the old container, pre-deploy backup, pruning, and the final report. Verify a named commit, a refused commit, unchanged settings and data, and downtime under 2 minutes (FR-005, FR-006, FR-008, FR-011, FR-012, FR-016, SC-002).
+- [x] T008 [US2] Implement the upgrade in `scripts/server/plato.sh`: *Already running*, build before stop, rename the old container, pre-deploy backup, pruning, and the final report. Verify a named commit, a refused commit, unchanged settings and data, and downtime under 2 minutes (FR-005, FR-006, FR-008, FR-011, FR-012, FR-016, SC-002).
 
 **Checkpoint**: User Stories 1 and 2 work independently
 

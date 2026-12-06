@@ -25,6 +25,8 @@
 #   exits            exits at start-up
 #   migration        adds a migration, which plato:ci then counts as newer
 #   migration-exits  applies that migration, then exits at start-up
+#   next             plato:ci again, as a newer commit to upgrade to
+#   side             plato:ci on a branch other than main
 # Each story's cases come with its task (T006–T011).
 set -euo pipefail
 
@@ -229,8 +231,12 @@ commit_fixture unchanged
 commit_fixture exits "${exit_lines[@]}"
 commit_fixture migration "${migration_lines[@]}"
 commit_fixture migration-exits "${migration_lines[@]}" "${exit_lines[@]}"
+commit_fixture next
+fixtures checkout -qb side
+commit_fixture side
+fixtures checkout -q main
 git clone -q --bare "$work/fixtures" "$origin"
-for name in unchanged exits migration migration-exits; do
+for name in unchanged exits migration migration-exits next side; do
   echo "    $name ${fixture[$name]}"
 done
 
@@ -480,7 +486,7 @@ expect 1 "is still running; nothing changed."
 [ "$(cat "$HOME/.plato/last.json")" = "$before" ] || fail "the refusal wrote last.json"
 release
 wait "$held" || true
-[ "$(last_field result)" = "Not deployed" ] || fail "the held deploy did not finish"
+[ "$(last_field result)" = "Already running" ] || fail "the held deploy did not finish"
 
 step "A dropped connection does not stop the worker"
 start_held "${fixture[unchanged]:0:12}"
@@ -495,7 +501,7 @@ for _ in $(seq 1 100); do
   [ "$(last_field result)" = null ] || break
   sleep 0.1
 done
-[ "$(last_field result)" = "Not deployed" ] || fail "the worker did not finish"
+[ "$(last_field result)" = "Already running" ] || fail "the worker did not finish"
 
 step "A killed worker blocks nothing and reads Interrupted"
 start_held "${fixture[unchanged]:0:12}"
@@ -506,9 +512,89 @@ sed 's/^/    | /' "$work/held.out"
 grep -qF "Interrupted: the deploy of ${fixture[unchanged]:0:12} by" "$work/held.out" ||
   fail "the attached run did not report Interrupted"
 release
-server deploy "${fixture[exits]:0:12}"
-expect 1 "Interrupted: the deploy of ${fixture[unchanged]:0:12} by"
+server deploy "${fixture[next]:0:12}"
+expect 0 "Interrupted: the deploy of ${fixture[unchanged]:0:12} by"
+[ "$(last_field commit)" = "${fixture[next]:0:12}" ] || fail "the next deploy did not run"
+step "Deploying the running commit changes nothing"
+server deploy "${fixture[next]:0:12}"
+expect 0 "plato:${fixture[next]} already runs and is healthy; nothing changed."
+expect 0 "Already running."
+
+# --- Upgrade (T008; FR-005, FR-006, FR-008, FR-011, FR-012, FR-016, SC-002) ---
+
+# running: the commit `plato` runs and its restart policy.
+running() { docker inspect -f '{{.Config.Image}} {{.HostConfig.RestartPolicy.Name}}' plato; }
+
+# requests: the learner's requests on the volume, read in the running app.
+requests() {
+  docker exec plato node -e "
+    const db = require('better-sqlite3')(process.env.PLATO_DB_PATH, { readonly: true })
+    for (const r of db.prepare('SELECT id, text FROM course_request ORDER BY id').all()) console.log(r.id, r.text)"
+}
+
+# pre_deploy_backups: the pre-deploy backups on the volume, oldest first.
+pre_deploy_backups() { docker exec plato sh -c 'cd /data/backups && ls -d pre-deploy-* | sort'; }
+
+step "A commit that is not on main is not deployed, and the app keeps serving"
+server deploy "${fixture[side]:0:12}"
+expect 1 "${fixture[side]:0:12} is not a commit on main; nothing changed."
 expect 1 "Not deployed."
-[ "$(last_field commit)" = "${fixture[exits]:0:12}" ] || fail "the next deploy did not run"
+[ "$(running)" = "plato:${fixture[next]} unless-stopped" ] || fail "plato runs $(running)"
+serves "$passcode" || fail "the app stopped serving"
+
+step "A deploy of an earlier commit by name keeps the data and settings, and is down under 2 minutes"
+for id in drill-upgrade-1 drill-upgrade-2; do
+  docker exec plato node -e "
+    const db = require('better-sqlite3')(process.env.PLATO_DB_PATH)
+    db.prepare('INSERT INTO course_request (id, text, created_at) VALUES (?, ?, ?)').run('$id', 'Drill $id', Date.now())"
+done
+data=$(requests)
+grep -q drill-upgrade-2 <<<"$data" || fail "the drill's requests were not written"
+# Five older pre-deploy backups and a scheduled one, so pruning shows.
+docker exec plato sh -c 'cd /data && mkdir -p backups && cd backups &&
+  for d in 1 2 3 4 5; do mkdir pre-deploy-2026-01-0${d}T00-00-00Z; done &&
+  mkdir plato-2026-01-01T00-00-00-000Z'
+began=$SECONDS
+server deploy "${fixture[unchanged]:0:12}"
+took=$((SECONDS - began))
+expect 0 "Deployed."
+expect 0 "Commit: ${fixture[unchanged]}"
+expect 0 "Previous: ${fixture[next]}"
+grep -qF "plato:ask" <<<"$out" && fail "the upgrade asked for a setting"
+[ "$(cat "$HOME/plato.env")" = "$settings" ] || fail "the upgrade changed the settings"
+[ "$(running)" = "plato:${fixture[unchanged]} unless-stopped" ] || fail "plato runs $(running)"
+serves "$passcode" || fail "the upgraded app does not unlock with the same passcode"
+[ "$(requests)" = "$data" ] || fail "the upgrade changed the data"
+docker container inspect plato-previous >/dev/null 2>&1 && fail "plato-previous was left"
+down=$(sed -n 's/^.*The app was unavailable for \([0-9]*\)s\.$/\1/p' <<<"$out")
+[ -n "$down" ] && [ "$down" -lt 120 ] || fail "the app was down ${down:-for an unknown time}, not under 2 minutes"
+echo "    down ${down}s of a ${took}s deploy"
+backups=$(pre_deploy_backups)
+[ "$(wc -l <<<"$backups")" = 5 ] || fail "kept these pre-deploy backups: $backups"
+grep -qx pre-deploy-2026-01-01T00-00-00Z <<<"$backups" && fail "the oldest pre-deploy backup was kept"
+newest=$(tail -n 1 <<<"$backups")
+docker exec plato test -f "/data/backups/$newest/plato.db" || fail "the pre-deploy backup $newest has no database"
+docker exec plato test -d /data/backups/plato-2026-01-01T00-00-00-000Z ||
+  fail "pruning removed a scheduled backup"
+
+step "A newer commit deploys, and only two deployed images are kept"
+# A stale image from an earlier deploy, labelled so a killed drill's is found.
+stale=$(printf 'f%.0s' $(seq 1 40))
+fixture_shas+=("$stale")
+docker build -q --label "$drill_label=true" -t "plato:$stale" - <<<"FROM $base" >/dev/null
+server deploy "${fixture[next]:0:12}"
+expect 0 "Deployed."
+expect 0 "Commit: ${fixture[next]}"
+expect 0 "Previous: ${fixture[unchanged]}"
+[ "$(running)" = "plato:${fixture[next]} unless-stopped" ] || fail "plato runs $(running)"
+[ "$(requests)" = "$data" ] || fail "the deploy changed the data"
+# The previous version's image stays, to start without a rebuild (FR-011).
+for sha in "${fixture[next]}" "${fixture[unchanged]}"; do
+  docker image inspect "plato:$sha" >/dev/null 2>&1 || fail "plato:$sha was removed"
+done
+for sha in "$stale" "${fixture[exits]}"; do
+  docker image inspect "plato:$sha" >/dev/null 2>&1 && fail "plato:$sha was kept"
+done
+docker image inspect "$base" >/dev/null 2>&1 || fail "$base was removed"
 
 step "Deploy drill passed"
