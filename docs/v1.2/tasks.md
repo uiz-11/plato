@@ -84,7 +84,7 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 
 ### Implementation for User Story 3
 
-- [ ] T009 [US3] Implement the rollback in `scripts/server/plato.sh`. Verify each US3 scenario, power loss between stop and start, *App down*, and an in-app build interrupted by a restart and by a rollback (FR-009, SC-003).
+- [x] T009 [US3] Implement the rollback in `scripts/server/plato.sh`. Verify each US3 scenario, power loss between stop and start, *App down*, and an in-app build interrupted by a restart and by a rollback (FR-009, SC-003).
 
 **Checkpoint**: All P1 stories work
 

@@ -91,6 +91,8 @@ On success, remove `plato-previous` but keep its image until the next successful
 
 The previous version is the `plato` container's image, even if stopped or built by hand. If `plato-previous` exists, a run was interrupted: it is the previous version, and any `plato` is removed.
 
+Before the build, the previous version's image is tagged `plato:previous`, so a build that moves its tag keeps it. While `plato-previous` exists, `~/.plato/pre-deploy-backup` names the first pre-deploy backup since it stopped. A rollback after an interrupted run restores that one if the previous version refuses this run's backup or the data left (FR-013), and then ends *Rolled back*. If the interrupted run's version served since, its data is kept and the run ends *App down*.
+
 ### First deploy
 
 A first deploy finds no `plato` or `plato-previous` container. Without `~/plato.env`, the script asks for the time zone, which the operator side checks, then writes it and generated secrets to `~/plato.env` (mode 600), so retries reuse them (FR-014). On success, the attached script prints the passcode from that file, never the log, and the operator side stores nothing (FR-015). On failure, it removes the container and ends *Failed*.

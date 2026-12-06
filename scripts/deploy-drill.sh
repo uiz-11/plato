@@ -26,6 +26,7 @@
 #   migration        adds a migration, which plato:ci then counts as newer
 #   migration-exits  applies that migration, then exits at start-up
 #   next             plato:ci again, as a newer commit to upgrade to
+#   broken           fails to build
 #   side             plato:ci on a branch other than main
 # Each story's cases come with its task (T006–T011).
 set -euo pipefail
@@ -83,6 +84,9 @@ server_state() {
 reset_server() {
   docker rm -f plato plato-previous >/dev/null 2>&1 || true
   docker volume rm plato-data >/dev/null 2>&1 || true
+  # The pin plato.sh tags, only on an image a fixture built.
+  [ "$(docker image inspect -f "{{ index .Config.Labels \"$drill_label\" }}" plato:previous 2>/dev/null)" != true ] ||
+    docker image rm plato:previous >/dev/null 2>&1 || true
   rm -rf "$HOME/plato.env" "$HOME/.plato" "$checkout"
   local sha
   for sha in "${fixture_shas[@]}"; do
@@ -232,11 +236,12 @@ commit_fixture exits "${exit_lines[@]}"
 commit_fixture migration "${migration_lines[@]}"
 commit_fixture migration-exits "${migration_lines[@]}" "${exit_lines[@]}"
 commit_fixture next
+commit_fixture broken 'RUN echo "Deploy drill fixture: fails to build." && false'
 fixtures checkout -qb side
 commit_fixture side
 fixtures checkout -q main
 git clone -q --bare "$work/fixtures" "$origin"
-for name in unchanged exits migration migration-exits next side; do
+for name in unchanged exits migration migration-exits next broken side; do
   echo "    $name ${fixture[$name]}"
 done
 
@@ -329,7 +334,9 @@ fixture_exits migration-exits
 migrated yes
 fresh_volume
 docker image rm plato-drill-fixture >/dev/null
-echo "    unchanged serves, exits exits, migration migrates, migration-exits does both"
+git -C "$origin" archive "${fixture[broken]}" | docker build -q - >/dev/null 2>&1 &&
+  fail "fixture broken built"
+echo "    unchanged serves, exits exits, migration migrates, migration-exits does both, broken does not build"
 
 # --- Server and command ------------------------------------------------------
 
@@ -427,19 +434,24 @@ grep -qF "Passcode" <<<"$out" && fail "a later deploy showed the passcode again"
 
 # A reboot's effect on the app: Docker starts again and restarts it (FR-007).
 # DRILL_RESTART_DOCKER names the command where Docker isn't a systemd service.
+restart_docker() {
+  if [ -n "${DRILL_RESTART_DOCKER:-}" ]; then
+    bash -c "$DRILL_RESTART_DOCKER"
+  elif systemctl is-active --quiet docker 2>/dev/null; then
+    sudo -n systemctl restart docker
+  else
+    fail "can't restart Docker here; set DRILL_RESTART_DOCKER to a command that does"
+  fi
+  for _ in $(seq 1 60); do
+    docker info >/dev/null 2>&1 && return
+    sleep 1
+  done
+  fail "Docker did not come back after the restart"
+}
+
 step "The app serves again after Docker restarts"
 started=$(docker inspect -f '{{.State.StartedAt}}' plato)
-if [ -n "${DRILL_RESTART_DOCKER:-}" ]; then
-  bash -c "$DRILL_RESTART_DOCKER"
-elif systemctl is-active --quiet docker 2>/dev/null; then
-  sudo -n systemctl restart docker
-else
-  fail "can't restart Docker here; set DRILL_RESTART_DOCKER to a command that does"
-fi
-for _ in $(seq 1 60); do
-  docker info >/dev/null 2>&1 && break
-  sleep 1
-done
+restart_docker
 serves "$passcode" || fail "the app did not serve after Docker restarted"
 [ "$(docker inspect -f '{{.State.StartedAt}}' plato)" != "$started" ] ||
   fail "the app kept running through the restart, so it shows nothing"
@@ -596,5 +608,204 @@ for sha in "$stale" "${fixture[exits]}"; do
   docker image inspect "plato:$sha" >/dev/null 2>&1 && fail "plato:$sha was kept"
 done
 docker image inspect "$base" >/dev/null 2>&1 || fail "$base was removed"
+
+# --- Rollback (T009; FR-009, SC-003, spec: Edge Cases) ------------------------
+
+# sql <query>: the rows of the volume's database as JSON, read in the running
+# app.
+sql() {
+  docker exec plato node -e "
+    const db = require('better-sqlite3')(process.env.PLATO_DB_PATH, { readonly: true })
+    console.log(JSON.stringify(db.prepare(process.argv[1]).all()))" "$1"
+}
+
+# add_build <id>: a learner's request with an in-app build running, as a
+# deploy finds one mid-build.
+add_build() {
+  docker exec plato node -e "
+    const db = require('better-sqlite3')(process.env.PLATO_DB_PATH)
+    const id = process.argv[1], now = Date.now()
+    db.prepare('INSERT INTO course_request (id, text, created_at) VALUES (?, ?, ?)').run(id, 'Drill ' + id, now)
+    const seq = db.prepare('SELECT coalesce(max(seq), 0) + 1 FROM build').pluck().get()
+    db.prepare(\"INSERT INTO build (id, seq, request_id, origin, state, stage, created_at, updated_at) VALUES (?, ?, ?, 'app', 'building', 'write', ?, ?)\").run(id + '-build', seq, id, now, now)" "$1"
+}
+
+# builds_of <request id>: the states of its builds.
+builds_of() { sql "SELECT state FROM build WHERE request_id = '$1'"; }
+
+# unmigrated: the volume's database has no trace of the fixture's migration.
+unmigrated() {
+  [ "$(sql "SELECT name FROM sqlite_master WHERE name = 'deploy_drill'")" = "[]" ] &&
+    [ "$(sql "SELECT created_at FROM __drizzle_migrations WHERE created_at = $migration_when")" = "[]" ]
+}
+
+# rolled_back <commit>: after a rollback, plato runs the commit, serves, and
+# holds the data as before the deploy.
+rolled_back() {
+  [ "$(running)" = "plato:$1 unless-stopped" ] || fail "plato runs $(running)"
+  [ "$(docker inspect -f '{{.State.Status}}' plato)" = running ] || fail "plato is not running"
+  docker container inspect plato-previous >/dev/null 2>&1 && fail "plato-previous was left"
+  serves "$passcode" || fail "the previous version does not serve"
+  [ "$(requests)" = "$data" ] || fail "the data is not as it was before the deploy"
+  unmigrated || fail "the database keeps the new version's migration"
+}
+
+# wait_result <result>: waits up to 3 minutes for the worker to end with it.
+wait_result() {
+  for _ in $(seq 1 1800); do
+    [ "$(last_field result)" = null ] || break
+    sleep 0.1
+  done
+  [ "$(last_field result)" = "$1" ] || fail "the run ended $(last_field result), not $1"
+}
+
+# cut_at <point> <commit>: starts a deploy that the server's worker holds at
+# the point (plato.sh: test_hold), then kills the worker with its session and
+# restarts Docker, as a power loss there would.
+cut_at() {
+  touch "$HOME/.plato/test-hold$1"
+  PLATO_TEST_HOOKS=1 setsid bash -c 'cd "$1" && exec npx --no-install tsx scripts/server.ts deploy "$2"' \
+    held "$repo" "$2" </dev/null 9>&- >"$work/held.out" 2>&1 &
+  held=$!
+  for _ in $(seq 1 1200); do
+    [ ! -e "$HOME/.plato/test-held$1" ] || break
+    sleep 0.1
+  done
+  [ -e "$HOME/.plato/test-held$1" ] || { cat "$work/held.out"; fail "the deploy of $2 did not reach $1"; }
+  worker=$(last_field pid)
+  # The new version may now run: give a migrating one the time to migrate.
+  if [ "$1" = -started ]; then
+    for _ in $(seq 1 120); do
+      [ "$(docker inspect -f '{{.RestartCount}}' plato 2>/dev/null)" = 0 ] || break
+      sleep 1
+    done
+  fi
+  kill -KILL -- "-$worker"
+  wait "$held" || true
+  rm -f "$HOME/.plato/test-hold$1" "$HOME/.plato/test-held$1"
+  restart_docker
+}
+
+data=$(requests)
+
+step "An image that fails to build never stops the app (US3 scenario 2)"
+started=$(docker inspect -f '{{.State.StartedAt}}' plato)
+server deploy "${fixture[broken]:0:12}"
+expect 1 "The image did not build; nothing changed."
+expect 1 "Not deployed."
+[ "$(docker inspect -f '{{.State.StartedAt}}' plato)" = "$started" ] || fail "the app was restarted"
+[ "$(running)" = "plato:${fixture[next]} unless-stopped" ] || fail "plato runs $(running)"
+serves "$passcode" || fail "the app stopped serving"
+
+step "A failed backup starts the previous version again with its data unchanged (US3 scenario 3)"
+# A file where the backups go, so the old version's db:backup fails.
+docker exec plato sh -c 'mv /data/backups /data/backups.drill && touch /data/backups'
+server deploy "${fixture[unchanged]:0:12}"
+docker exec plato sh -c 'rm /data/backups && mv /data/backups.drill /data/backups' ||
+  fail "could not put /data/backups back, as plato does not run; the deploy said: $out"
+expect 1 "The backup failed, so the previous version starts again with its data unchanged."
+expect 1 "Not deployed."
+grep -qF "Starting plato:" <<<"$out" && fail "the new version started without a backup"
+rolled_back "${fixture[next]}"
+
+step "A version that migrates and exits at start-up rolls back to the data before the deploy (US3 scenario 1, SC-003)"
+# An in-app build the rollback interrupts returns to its pre-build state, as
+# backups exclude unfinished builds (spec: Edge Cases).
+add_build drill-rollback
+[ "$(builds_of drill-rollback)" = '[{"state":"building"}]' ] || fail "the build was not added"
+data=$(requests)
+began=$SECONDS
+server deploy "${fixture[migration-exits]:0:12}"
+expect 1 "plato:${fixture[migration-exits]} is not healthy."
+expect 1 "Deploy drill fixture: migrated, then exits at start-up."
+expect 1 "Restoring /data/backups/pre-deploy-"
+expect 1 "Commit: ${fixture[migration-exits]}"
+expect 1 "Previous: ${fixture[next]}"
+expect 1 "Rolled back."
+[ "$(last_field result)" = "Rolled back" ] || fail "last.json reads $(last_field result)"
+rolled_back "${fixture[next]}"
+[ "$(builds_of drill-rollback)" = "[]" ] || fail "the interrupted build is $(builds_of drill-rollback), not gone"
+echo "    rolled back in $((SECONDS - began))s"
+
+step "A dropped connection does not stop a rollback (US3 scenario 4)"
+start_held "${fixture[exits]:0:12}"
+kill -HUP -- "-$held" 2>/dev/null || true
+sleep 0.5
+kill -KILL -- "-$held" 2>/dev/null || true
+wait "$held" 2>/dev/null || true
+release
+wait_result "Rolled back"
+rolled_back "${fixture[next]}"
+
+step "A deploy while the app is down proceeds as an upgrade and rolls back (US3 scenario 5)"
+docker stop plato >/dev/null
+server deploy "${fixture[exits]:0:12}"
+expect 1 "plato:${fixture[exits]} is not healthy."
+expect 1 "Rolled back."
+rolled_back "${fixture[next]}"
+
+step "An upgrade keeps an in-app build a restart interrupts, for restart recovery"
+add_build drill-restart
+data=$(requests)
+server deploy "${fixture[unchanged]:0:12}"
+expect 0 "Deployed."
+[ "$(requests)" = "$data" ] || fail "the upgrade changed the data"
+grep -qE '^\[\{"state":"(queued|building|paused)"\}\]$' <<<"$(builds_of drill-restart)" ||
+  fail "the interrupted build is $(builds_of drill-restart), not active"
+
+step "Power loss between stopping the app and starting the new version: the next deploy recovers"
+cut_at -start "${fixture[next]:0:12}"
+docker container inspect plato >/dev/null 2>&1 && fail "a plato container is here"
+[ "$(docker inspect -f '{{.State.Status}}' plato-previous)" = exited ] ||
+  fail "plato-previous is not stopped"
+server deploy "${fixture[next]:0:12}"
+expect 0 "Interrupted: the deploy of ${fixture[next]:0:12} by"
+expect 0 "plato-previous is left from an earlier deploy, so it is the previous version."
+expect 0 "Previous: ${fixture[unchanged]}"
+expect 0 "Deployed."
+[ "$(running)" = "plato:${fixture[next]} unless-stopped" ] || fail "plato runs $(running)"
+[ "$(requests)" = "$data" ] || fail "the deploy changed the data"
+[ ! -e "$HOME/.plato/pre-deploy-backup" ] || fail "the backup record was kept"
+
+step "Power loss once a migrating version started: the next deploy rolls back to the backup from before it"
+cut_at -started "${fixture[migration-exits]:0:12}"
+server deploy "${fixture[exits]:0:12}"
+expect 1 "Interrupted: the deploy of ${fixture[migration-exits]:0:12} by"
+expect 1 "Removing the plato the earlier deploy left."
+expect 1 "was migrated by a newer version of Plato than this one"
+expect 1 "instead, from before the deploy that was cut short started a newer version."
+expect 1 "Previous: ${fixture[next]}"
+expect 1 "Rolled back."
+rolled_back "${fixture[next]}"
+
+step "A rollback whose previous version fails too ends App down, and deploying again recovers"
+# An upgrade by hand with the README's steps, to a version that exits.
+git -C "$checkout" archive "${fixture[exits]}" |
+  docker build -q --build-arg PLATO_COMMIT="${fixture[exits]}" -t "plato:${fixture[exits]}" - >/dev/null
+docker rm -f plato >/dev/null
+docker run -d --name plato --restart unless-stopped -p 3000:3000 -v plato-data:/data \
+  --env-file "$HOME/plato.env" "plato:${fixture[exits]}" >/dev/null
+server deploy "${fixture[exits]:0:12}"
+expect 1 "Previous: ${fixture[exits]}"
+expect 1 "The previous version, as plato, is not healthy either."
+expect 1 "App down."
+[ "$(last_field result)" = "App down" ] || fail "last.json reads $(last_field result)"
+server deploy "${fixture[next]:0:12}"
+# The previous version restarts at start-up, so the deploy may find it either
+# way: down, or running between two restarts.
+expect 0 "Deployed."
+grep -qE "^The app was (down before this deploy|unavailable for)" <<<"$out" ||
+  fail "the deploy did not report the downtime"
+[ "$(requests)" = "$data" ] || fail "the deploy changed the data"
+
+step "A commit that does not know the database's migrations rolls back (US3 scenario 6, FR-013)"
+server deploy "${fixture[migration]:0:12}"
+expect 0 "Deployed."
+server deploy "${fixture[unchanged]:0:12}"
+expect 1 "was migrated by a newer version of Plato than this one"
+expect 1 "Rolled back."
+[ "$(running)" = "plato:${fixture[migration]} unless-stopped" ] || fail "plato runs $(running)"
+serves "$passcode" || fail "the previous version does not serve"
+[ "$(requests)" = "$data" ] || fail "the data is not as it was before the deploy"
 
 step "Deploy drill passed"

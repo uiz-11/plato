@@ -37,23 +37,33 @@ const OLD = "b".repeat(40)
 // is the ID `create` gives `plato`. The app in an image whose commit is
 // STUB_UNHEALTHY exits at start-up; one whose commit is STUB_RESTARTED
 // answers, but has restarted. STUB_FAILS=build, create, start-new (the new
-// container), backup, restore, rm or stop fails that step. STUB_IMAGES lists
-// the tags of `plato` images, each image's ID its tag. STUB_UNLABELLED=1
-// gives images no commit label. Each call goes to ~/calls.
+// container), backup, restore, rm, stop or tag fails that step. STUB_IMAGES
+// lists the tags of `plato` images, each image's ID its tag.
+// STUB_UNLABELLED=1 gives images no commit label. STUB_RESTORE_REFUSES
+// refuses to stage a backup whose path contains it, as for one a newer
+// version migrated; the app in an image whose commit is STUB_UNREADABLE exits
+// at start-up until a backup is staged, and one whose commit is STUB_CRASHING
+// always exits (T009). STUB_PREVIOUS_RUNNING=1 runs plato-previous; a
+// container of the commit STUB_STOPPED was stopped cleanly. Each call
+// goes to ~/calls.
 const docker = `#!/bin/bash
 echo "docker $*" >>"$HOME/calls"
 c=$HOME/docker
 name=\${@: -1}
 [ "$name" != c0ffee ] || name=plato
-bad() { [ -n "$STUB_UNHEALTHY" ] && [ "$(cat "$c/$1")" = "$STUB_UNHEALTHY" ]; }
+bad() { { [ -n "$STUB_UNHEALTHY" ] && [ "$(cat "$c/$1")" = "$STUB_UNHEALTHY" ]; } ||
+  { [ -n "$STUB_CRASHING" ] && [ "$(cat "$c/$1")" = "$STUB_CRASHING" ]; } ||
+  { [ -n "$STUB_UNREADABLE" ] && [ "$(cat "$c/$1")" = "$STUB_UNREADABLE" ] && [ ! -e "$HOME/staged" ]; }; }
 case $1 in
   container) [ -e "$c/$name" ] || exit 1
     case $4 in
       *State.Status*) if [ "$name" = plato-previous ]; then st="exited 0"
+          [ -z "$STUB_PREVIOUS_RUNNING" ] || st="running 0"
         elif bad "$name"; then st="restarting 1"
         elif [ "$(cat "$c/$name")" = "$STUB_RESTARTED" ]; then st="running 2"
         else st="running 0"; fi
-        case $4 in *RestartCount*) echo "$st" ;; *) echo "\${st% *}" ;; esac ;;
+        [ -z "$STUB_STOPPED" ] || [ "$(cat "$c/$name")" != "$STUB_STOPPED" ] || st="exited 0"
+        case $4 in *RestartCount* | *ExitCode*) echo "$st" ;; *) echo "\${st% *}" ;; esac ;;
       *revision*) [ -n "$STUB_UNLABELLED" ] && echo "<no value>" || cat "$c/$name" ;;
       *.Image*) echo "sha256:$(cat "$c/$name")" ;;
     esac ;;
@@ -63,14 +73,19 @@ case $1 in
     { [ "$STUB_FAILS" != start-new ] || [ "$2" != c0ffee ]; } ;;
   rename) [ -e "$c/$2" ] && [ ! -e "$c/$3" ] && mv "$c/$2" "$c/$3" ;;
   rm) [ "$STUB_FAILS" != rm ] || exit 1; rm -f "$c/$name" ;;
-  exec) ! bad plato ;;
+  exec) [ -e "$c/$2" ] && ! bad "$2" ;;
   run) case $* in
       *db-backup*) [ "$STUB_FAILS" != backup ] || { echo "Backup failed: disk full"; exit 1; }
         echo "Backed up" ;;
       *db-restore*) [ "$STUB_FAILS" != restore ] || { echo "Restore failed"; exit 1; }
-        echo "Staged" ;;
+        [ -z "$STUB_RESTORE_REFUSES" ] || [[ $* != *"$STUB_RESTORE_REFUSES"* ]] ||
+          { echo "Restore failed: plato.db was migrated by a newer version of Plato than this one"; exit 1; }
+        touch "$HOME/staged"; echo "Staged" ;;
     esac ;;
-  logs) echo "app: exiting" ;;
+  logs) if [ -n "$STUB_UNREADABLE" ] && [ ! -e "$HOME/staged" ]; then
+      echo "Database migration failed at start-up: Error: plato.db was migrated by a newer version of Plato than this one"
+    else echo "app: exiting"; fi ;;
+  tag) [ "$STUB_FAILS" != tag ] ;;
   image) [ "$2" != ls ] || for t in $STUB_IMAGES; do echo "$t sha256:$t"; done ;;
 esac
 `
@@ -488,6 +503,30 @@ describe("plato.sh upgrade", () => {
     expect(last()).toMatchObject({ previous: OLD, result: "Deployed" })
   })
 
+  it("pins the previous version's image before the build moves its tag (FR-011)", () => {
+    writeFileSync(container("plato"), SHA)
+    env.STUB_UNHEALTHY = SHA
+    deploy("abc1234")
+    const order = [
+      `docker tag sha256:${SHA} plato:previous`,
+      `docker build -q --build-arg PLATO_COMMIT=${SHA} -t plato:${SHA} -`,
+      `sha256:${SHA} node scripts/db-backup.ts`,
+      `sha256:${SHA} node scripts/db-restore.ts`,
+    ].map(at)
+    expect(order).not.toContain(-1)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  it("changes nothing when the previous version's image can't be pinned", () => {
+    env.STUB_FAILS = "tag"
+    const { code, out } = deploy("abc1234")
+    expect(code).toBe(1)
+    expect(out).toContain(
+      "The previous version's image could not be inspected or pinned; nothing changed."
+    )
+    expect(calls()).not.toContain("docker build")
+  })
+
   it("changes no setting and asks nothing (FR-016)", () => {
     const { stdout } = deploy("abc1234")
     expect(stdout).not.toContain("plato:ask")
@@ -759,5 +798,201 @@ describe("plato.sh upgrade", () => {
     )
     expect(out).not.toContain("is not a commit on main")
     expect(calls()).not.toContain("docker build")
+  })
+})
+
+describe("plato.sh rollback after a deploy cut short", () => {
+  // A deploy cut short stopped OLD as plato-previous, backed up EARLY, and
+  // started NEWER, which may have migrated the data (T009; spec FR-009,
+  // FR-013, Edge Cases). Deploys name the commit SHA.
+  const NEWER = "c".repeat(40)
+  const EARLY = "/data/backups/pre-deploy-early"
+  const container = (name: string) => join(home, "docker", name)
+  const record = () => join(state, "pre-deploy-backup")
+  beforeEach(() => {
+    mkdirSync(join(home, "docker"))
+    writeFileSync(container("plato-previous"), OLD)
+    writeFileSync(container("plato"), NEWER)
+    writeFileSync(
+      settingsFile(),
+      "PLATO_PASSCODE=x\nPLATO_COOKIE_SECRET=y\nPLATO_TIME_ZONE=UTC\n"
+    )
+    mkdirSync(state)
+    writeFileSync(record(), `${EARLY}\n`)
+    // NEWER exits at start-up on the data it migrated, so it never served.
+    env.STUB_CRASHING = NEWER
+  })
+
+  it("keeps the data a newer version served since, ending App down", () => {
+    delete env.STUB_CRASHING
+    env.STUB_UNHEALTHY = SHA
+    env.STUB_RESTORE_REFUSES = "pre-deploy-"
+    const { code, out } = deploy("abc1234")
+    expect(code).toBe(1)
+    expect(out).toContain(
+      `as it holds data plato:${NEWER} migrated and served since the deploy that was cut short`
+    )
+    expect(out).toContain(`Deploy ${NEWER} again to serve that data`)
+    expect(out).toContain("App down.")
+    expect(calls()).not.toContain(`db-restore.ts ${EARLY}`)
+    // This run's backup holds what NEWER migrated, so it is not recorded.
+    expect(existsSync(record())).toBe(false)
+  })
+
+  it("takes a newer version stopped cleanly since as one that served", () => {
+    delete env.STUB_CRASHING
+    env.STUB_STOPPED = NEWER
+    env.STUB_UNHEALTHY = SHA
+    env.STUB_RESTORE_REFUSES = "pre-deploy-"
+    const { code, out } = deploy("abc1234")
+    expect(code).toBe(1)
+    expect(out).toContain(`Deploy ${NEWER} again to serve that data`)
+    expect(calls()).not.toContain(`db-restore.ts ${EARLY}`)
+  })
+
+  const at = (text: string) =>
+    calls()
+      .split("\n")
+      .findIndex((line) => line.includes(text))
+
+  it("restores the backup from before the newer version ran when the previous version refuses this run's", () => {
+    env.STUB_UNHEALTHY = SHA
+    // Every backup this run takes is timestamped pre-deploy-2…
+    env.STUB_RESTORE_REFUSES = "pre-deploy-2"
+    const { code, out, stdout } = deploy("abc1234")
+    expect(code).toBe(1)
+    expect(out).toContain(
+      "  | Restore failed: plato.db was migrated by a newer version of Plato than this one"
+    )
+    expect(out).toContain(
+      `So it restores ${EARLY} instead, from before the deploy that was cut short started a newer version.`
+    )
+    expect(
+      at(`sha256:${OLD} node scripts/db-restore.ts ${EARLY}`)
+    ).toBeLessThan(at("docker rename plato-previous plato"))
+    expect(stdout).toContain(`Previous: ${OLD}\nRolled back.`)
+    expect(readFileSync(container("plato"), "utf8").trim()).toBe(OLD)
+    // plato-previous is gone, so the record is too.
+    expect(existsSync(record())).toBe(false)
+  })
+
+  it("restores this run's backup when the previous version can read it", () => {
+    env.STUB_UNHEALTHY = SHA
+    const { code, out } = deploy("abc1234")
+    expect(code).toBe(1)
+    expect(out).toContain("Rolled back.")
+    expect(calls()).not.toContain(`db-restore.ts ${EARLY}`)
+  })
+
+  it("starts the previous version on that backup when it refuses the data left (backup failed)", () => {
+    env.STUB_FAILS = "backup"
+    env.STUB_UNREADABLE = OLD
+    const { code, out } = deploy("abc1234")
+    expect(code).toBe(1)
+    expect(out).toContain(
+      `The previous version is not healthy on the data the deploy that was cut short left, so it restores ${EARLY}, from before that deploy started a newer version.`
+    )
+    const order = [
+      "docker rename plato-previous plato",
+      "docker stop plato",
+      `db-restore.ts ${EARLY}`,
+    ].map((text) =>
+      calls()
+        .split("\n")
+        .findLastIndex((l) => l.includes(text))
+    )
+    expect(order).not.toContain(-1)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    // The data changed, so not Not deployed.
+    expect(out).toContain("Rolled back.")
+    expect(readFileSync(container("plato"), "utf8").trim()).toBe(OLD)
+  })
+
+  it("restores no earlier backup when the previous version fails for another reason", () => {
+    env.STUB_FAILS = "backup"
+    env.STUB_UNHEALTHY = OLD
+    const { code, out } = deploy("abc1234")
+    expect(code).toBe(1)
+    expect(out).toContain(
+      "The previous version, as plato, is not healthy either."
+    )
+    expect(out).toContain("App down.")
+    expect(calls()).not.toContain(`db-restore.ts ${EARLY}`)
+  })
+
+  it("restores no earlier backup when this run's can't be staged for another reason", () => {
+    env.STUB_UNHEALTHY = SHA
+    env.STUB_FAILS = "restore"
+    const { code, out } = deploy("abc1234")
+    expect(code).toBe(1)
+    expect(out).toContain("The backup could not be staged")
+    expect(out).toContain("App down.")
+    expect(calls()).not.toContain(`db-restore.ts ${EARLY}`)
+  })
+
+  it("ends App down when the earlier backup can't be staged either", () => {
+    env.STUB_UNHEALTHY = SHA
+    env.STUB_RESTORE_REFUSES = "pre-deploy-"
+    const { code, out } = deploy("abc1234")
+    expect(code).toBe(1)
+    expect(out).toContain(
+      `Neither backup could be staged, so the previous version stays stopped as plato-previous. Restore ${EARLY} by hand.`
+    )
+    expect(out).toContain("App down.")
+    // plato-previous is still the previous version, so the record stays.
+    expect(readFileSync(record(), "utf8").trim()).toBe(EARLY)
+  })
+
+  it("keeps the first backup since plato-previous stopped, or records this run's", () => {
+    env.STUB_UNHEALTHY = SHA
+    env.STUB_FAILS = "restore"
+    deploy("abc1234")
+    expect(readFileSync(record(), "utf8").trim()).toBe(EARLY)
+    rmSync(record())
+    deploy("abc1234")
+    expect(readFileSync(record(), "utf8")).toMatch(
+      /^\/data\/backups\/pre-deploy-\d{4}-\S+Z\n$/
+    )
+  })
+
+  it("drops the record when the left plato-previous ran since", () => {
+    env.STUB_PREVIOUS_RUNNING = "1"
+    env.STUB_UNHEALTHY = SHA
+    env.STUB_RESTORE_REFUSES = "pre-deploy-2"
+    const { code, out } = deploy("abc1234")
+    expect(code).toBe(1)
+    expect(out).toContain("The backup could not be staged")
+    expect(calls()).not.toContain(`db-restore.ts ${EARLY}`)
+    // It read the data, so this run's backup is the one from before.
+    expect(readFileSync(record(), "utf8")).toMatch(
+      /^\/data\/backups\/pre-deploy-\d{4}-\S+Z\n$/
+    )
+  })
+
+  it("records no backup taken after a newer version ran without a record", () => {
+    rmSync(record())
+    env.STUB_UNHEALTHY = SHA
+    env.STUB_FAILS = "restore"
+    deploy("abc1234")
+    expect(existsSync(record())).toBe(false)
+  })
+
+  it("ignores a record without a left plato-previous", () => {
+    rmSync(container("plato-previous"))
+    writeFileSync(container("plato"), OLD)
+    env.STUB_UNHEALTHY = SHA
+    env.STUB_RESTORE_REFUSES = "pre-deploy-2"
+    const { code, out } = deploy("abc1234")
+    expect(code).toBe(1)
+    expect(out).toContain("The backup could not be staged")
+    expect(out).toContain("App down.")
+    expect(calls()).not.toContain(EARLY)
+    expect(readFileSync(record(), "utf8")).not.toContain(EARLY)
+  })
+
+  it("clears the record once a deploy succeeds", () => {
+    const { code } = deploy("abc1234")
+    expect(code).toBe(0)
+    expect(existsSync(record())).toBe(false)
   })
 })
