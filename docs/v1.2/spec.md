@@ -94,7 +94,7 @@ As the operator, I want to see which commit the server runs and how the last dep
 - The server is unreachable or SSH access is refused. The deploy fails and nothing changes.
 - CI cannot be reached to check the commit. The deploy is refused.
 - An operator starts a deploy or setting change while another is running on the server. The second is refused and nothing changes.
-- The server loses power during a deploy. On restart, the previous version, the new version, or neither may be running. The deploy is reported as *Interrupted*, and deploying again recovers.
+- The server loses power during a deploy. On restart, the previous version, the new version, or neither may be running. The deploy is reported as *Interrupted*, and deploying again recovers. If that deploy rolls back and the previous version can't read the data the interrupted deploy's version migrated, it runs on the interrupted deploy's pre-deploy backup and the deploy ends *Rolled back*. If that version served since, its data is kept and the deploy fails as *App down*.
 - Deploying a commit older than the database's migrations rolls back (US3 scenario 6). Going further back, or recovering from a failed rollback, requires restoring a backup by hand.
 - The previous version also fails to start during a rollback. The deploy fails as *App down*.
 - The passcode is not shown because the connection dropped during the first deploy. The operator sets a new one through a setting change.

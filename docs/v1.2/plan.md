@@ -91,7 +91,7 @@ On success, remove `plato-previous` but keep its image until the next successful
 
 The previous version is the `plato` container's image, even if stopped or built by hand. If `plato-previous` exists, a run was interrupted: it is the previous version, and any `plato` is removed.
 
-Before the build, the previous version's image is tagged `plato:previous`, so a build that moves its tag keeps it. While `plato-previous` exists, `~/.plato/pre-deploy-backup` names the first pre-deploy backup since it stopped. A rollback after an interrupted run restores that one if the previous version refuses this run's backup or the data left (FR-013), and then ends *Rolled back*. If the interrupted run's version served since, its data is kept and the run ends *App down*.
+Before the build, the previous version's image is tagged `plato:previous`, so a build that moves its tag keeps it (FR-011). While `plato-previous` exists, `~/.plato/pre-deploy-backup` names the first pre-deploy backup since it stopped, which a rollback after an interrupted deploy restores if the previous version refuses the data (FR-013).
 
 ### First deploy
 
