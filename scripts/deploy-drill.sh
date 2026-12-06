@@ -358,7 +358,7 @@ expect 1 "Refused: PLATO_TEST_HOOKS=1 turns the CI check off"
 
 prepare_server
 
-# The server side implements nothing yet: T006–T011 replace these cases with
+# The server side implements nothing yet: T007–T011 replace these cases with
 # each story's checks.
 step "The command reaches the server and runs its script"
 server status
@@ -367,7 +367,81 @@ expect 1 "The server can't status yet."
 step "The override takes a named fixture commit as green"
 # An abbreviated commit, as an operator types it, passes through as named.
 server deploy "${fixture[unchanged]:0:12}"
-expect 1 "The server can't deploy yet."
 expect 1 "deploying ${fixture[unchanged]:0:12} as named."
+expect 1 "The server can't deploy ${fixture[unchanged]:0:12} yet; nothing changed."
+expect 1 "Not deployed."
+
+# --- Lock and worker (T006; FR-003, FR-010) ----------------------------------
+# PLATO_TEST_HOOKS=1 holds the server's worker while ~/.plato/test-hold exists.
+
+hold() { touch "$HOME/.plato/test-hold"; }
+release() { rm -f "$HOME/.plato/test-hold"; }
+
+# last_field <key>: a field of ~/.plato/last.json, as plato.sh writes it.
+last_field() {
+  sed -n "s/^  \"$1\": \"\{0,1\}\([^\",]*\).*/\1/p" "$HOME/.plato/last.json" 2>/dev/null
+}
+
+# start_held <commit>: starts a deploy in its own session, as an SSH login
+# would run, and waits until its worker runs. Sets $held (the session) and
+# $worker (the worker's process).
+start_held() {
+  hold
+  # setsid runs it without forking, so $held leads its own session.
+  PLATO_TEST_HOOKS=1 setsid bash -c 'cd "$1" && exec npx --no-install tsx scripts/server.ts deploy "$2"' \
+    held "$repo" "$1" </dev/null 9>&- >"$work/held.out" 2>&1 &
+  held=$!
+  worker=
+  for _ in $(seq 1 100); do
+    # An earlier run of the same commit has a result.
+    if [ "$(last_field commit)" = "$1" ] && [ "$(last_field result)" = null ]; then
+      worker=$(last_field pid)
+      [ "$worker" = null ] || break
+      worker=
+    fi
+    sleep 0.1
+  done
+  [ -n "$worker" ] || fail "the worker for $1 did not start"
+}
+
+step "A second deploy is refused while one runs"
+start_held "${fixture[unchanged]:0:12}"
+before=$(cat "$HOME/.plato/last.json")
+server deploy "${fixture[exits]:0:12}"
+expect 1 "Refused: the deploy of ${fixture[unchanged]:0:12} by"
+expect 1 "is still running; nothing changed."
+[ "$(cat "$HOME/.plato/last.json")" = "$before" ] || fail "the refusal wrote last.json"
+release
+wait "$held" || true
+[ "$(last_field result)" = "Not deployed" ] || fail "the held deploy did not finish"
+
+step "A dropped connection does not stop the worker"
+start_held "${fixture[unchanged]:0:12}"
+# What a dropped SSH session sends: a hangup, then its processes are gone.
+kill -HUP -- "-$held" 2>/dev/null || true
+sleep 0.5
+kill -KILL -- "-$held" 2>/dev/null || true
+wait "$held" 2>/dev/null || true
+kill -0 "$worker" 2>/dev/null || fail "the worker stopped with the connection"
+release
+for _ in $(seq 1 100); do
+  [ "$(last_field result)" = null ] || break
+  sleep 0.1
+done
+[ "$(last_field result)" = "Not deployed" ] || fail "the worker did not finish"
+
+step "A killed worker blocks nothing and reads Interrupted"
+start_held "${fixture[unchanged]:0:12}"
+# The worker leads its own session; killing it all is a power loss's effect.
+kill -KILL -- "-$worker"
+wait "$held" || true
+sed 's/^/    | /' "$work/held.out"
+grep -qF "Interrupted: the deploy of ${fixture[unchanged]:0:12} by" "$work/held.out" ||
+  fail "the attached run did not report Interrupted"
+release
+server deploy "${fixture[exits]:0:12}"
+expect 1 "Interrupted: the deploy of ${fixture[unchanged]:0:12} by"
+expect 1 "Not deployed."
+[ "$(last_field commit)" = "${fixture[exits]:0:12}" ] || fail "the next deploy did not run"
 
 step "Deploy drill passed"
