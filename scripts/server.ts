@@ -9,10 +9,16 @@ import { readFileSync } from "node:fs"
 
 import { parse, USAGE } from "./lib/server/args"
 import { greenCommit } from "./lib/server/green"
+import { askTimeZone, lineReader, localTimeZone } from "./lib/server/prompts"
 import { runServer, type Answer } from "./lib/server/transport"
 
-// Later tasks answer the time zone (T007) and new secrets (T010).
-const answer: Answer = async () => null
+// Prompts go to stderr, as stdout carries the server's lines. New secrets
+// are T010's.
+const read = lineReader(process.stdin, process.stderr)
+const answer: Answer = async (name) =>
+  name === "time-zone"
+    ? askTimeZone(read, localTimeZone(), (line) => console.error(line))
+    : null
 
 async function main(): Promise<number> {
   const opts = parse(process.argv.slice(2))
