@@ -56,7 +56,7 @@ Operator side: `scripts/server.ts`, `scripts/lib/server/`. Server side: `scripts
 
 ### Implementation for User Story 1
 
-- [ ] T007 [US1] Implement the first deploy in `scripts/server/plato.sh` and `scripts/lib/server/`: checked time zone, generated secrets, build, start, health check, passcode shown once. Verify a failure leaves nothing running, a retry reuses the settings, and the app survives a Docker daemon restart (FR-006, FR-007, FR-014, FR-015).
+- [x] T007 [US1] Implement the first deploy in `scripts/server/plato.sh` and `scripts/lib/server/`: checked time zone, generated secrets, build, start, health check, passcode shown once. Verify a failure leaves nothing running, a retry reuses the settings, and the app survives a Docker daemon restart (FR-006, FR-007, FR-014, FR-015).
 
 **Checkpoint**: User Story 1 works independently
 

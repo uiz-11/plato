@@ -11,6 +11,10 @@
 # PLATO_TEST_HOOKS=1, which replaces its CI check: the drill names each
 # fixture commit.
 #
+# It restarts Docker to show the app comes back as after a reboot: with
+# `sudo systemctl restart docker`, or the command in DRILL_RESTART_DOCKER
+# where Docker is not a systemd service.
+#
 # The server side uses the real names: container `plato`, volume `plato-data`,
 # ~/plato.env, ~/.plato and the checkout ~/plato. So run it only where Plato
 # is not deployed; it refuses to start if any of those exist, and removes
@@ -329,13 +333,15 @@ prepare_server() {
   git clone -q -b main "$origin" "$checkout"
 }
 
-# server <args...>: `npm run server` with the CI check replaced. Sets $out
-# (stdout and stderr) and $code.
+# server <args...>: `npm run server` with the CI check replaced, and $input,
+# if set, as the operator's answers. Sets $out (stdout and stderr) and $code.
+input=
 server() {
   code=0
   # Without the lock's descriptor, so nothing the server starts can hold it.
-  out=$(cd "$repo" && PLATO_TEST_HOOKS=1 npx --no-install tsx scripts/server.ts \
-    "$@" </dev/null 9>&- 2>&1) || code=$?
+  out=$(cd "$repo" && printf '%s' "$input" | PLATO_TEST_HOOKS=1 npx --no-install \
+    tsx scripts/server.ts "$@" 9>&- 2>&1) || code=$?
+  input=
   printf '%s\n' "$out" | sed 's/^/    | /'
 }
 
@@ -358,18 +364,79 @@ expect 1 "Refused: PLATO_TEST_HOOKS=1 turns the CI check off"
 
 prepare_server
 
-# The server side implements nothing yet: T007–T011 replace these cases with
-# each story's checks.
 step "The command reaches the server and runs its script"
 server status
 expect 1 "The server can't status yet."
 
-step "The override takes a named fixture commit as green"
-# An abbreviated commit, as an operator types it, passes through as named.
+# --- First deploy (T007; FR-006, FR-007, FR-014, FR-015) ---------------------
+
+# serves <passcode>: the app on port 3000 answers Today with the passcode
+# within a minute, as the deploy's health check asks.
+serves() {
+  local status
+  for _ in $(seq 1 60); do
+    status=$(curl -sS -o /dev/null -w '%{http_code}' \
+      -H "authorization: Bearer $1" http://127.0.0.1:3000/ 2>/dev/null || true)
+    [ "$status" != 200 ] || return 0
+    sleep 1
+  done
+  return 1
+}
+
+step "A first deploy without a time zone changes nothing"
 server deploy "${fixture[unchanged]:0:12}"
-expect 1 "deploying ${fixture[unchanged]:0:12} as named."
-expect 1 "The server can't deploy ${fixture[unchanged]:0:12} yet; nothing changed."
-expect 1 "Not deployed."
+expect 1 "No time-zone was given; nothing changed."
+[ ! -e "$HOME/plato.env" ] || fail "it wrote ~/plato.env"
+[ ! -e "$HOME/.plato/last.json" ] || fail "it wrote last.json"
+[ -z "$(docker ps -aq --filter name='^plato')" ] || fail "it left a container"
+
+step "A first deploy that is not healthy leaves nothing running"
+# An unknown time zone is asked again (FR-014).
+input=$'Mars/Olympus\nEurope/Berlin\n'
+server deploy "${fixture[exits]:0:12}"
+expect 1 'Not a known time zone: "Mars/Olympus"'
+expect 1 "plato:${fixture[exits]} is not healthy."
+expect 1 "Failed."
+grep -qF "Passcode" <<<"$out" && fail "a failed deploy showed the passcode"
+[ -z "$(docker ps -aq --filter name='^plato$')" ] || fail "the failed deploy left a container"
+grep -qx "PLATO_TIME_ZONE=Europe/Berlin" "$HOME/plato.env" || fail "the time zone was not kept"
+[ "$(stat -c %a "$HOME/plato.env")" = 600 ] || fail "~/plato.env is readable by others"
+settings=$(cat "$HOME/plato.env")
+
+step "A retry reuses the settings and shows the passcode once"
+server deploy "${fixture[unchanged]:0:12}"
+expect 0 "Deployed."
+grep -qF "time zone" <<<"$out" && fail "the retry asked for the time zone again"
+[ "$(cat "$HOME/plato.env")" = "$settings" ] || fail "the retry changed the settings"
+passcode=$(sed -n 's/^PLATO_PASSCODE=//p' "$HOME/plato.env")
+expect 0 "Passcode: $passcode"
+grep -qF "$passcode" "$HOME/.plato/log" "$HOME/.plato/last.json" &&
+  fail "the passcode reached the server's deploy state"
+running=$(docker inspect -f '{{.Config.Image}} {{.HostConfig.RestartPolicy.Name}}' plato)
+[ "$running" = "plato:${fixture[unchanged]} unless-stopped" ] ||
+  fail "plato runs $running"
+serves "$passcode" || fail "the deployed app does not unlock with its passcode"
+server deploy "${fixture[unchanged]:0:12}"
+grep -qF "Passcode" <<<"$out" && fail "a later deploy showed the passcode again"
+
+# A reboot's effect on the app: Docker starts again and restarts it (FR-007).
+# DRILL_RESTART_DOCKER names the command where Docker isn't a systemd service.
+step "The app serves again after Docker restarts"
+started=$(docker inspect -f '{{.State.StartedAt}}' plato)
+if [ -n "${DRILL_RESTART_DOCKER:-}" ]; then
+  bash -c "$DRILL_RESTART_DOCKER"
+elif systemctl is-active --quiet docker 2>/dev/null; then
+  sudo -n systemctl restart docker
+else
+  fail "can't restart Docker here; set DRILL_RESTART_DOCKER to a command that does"
+fi
+for _ in $(seq 1 60); do
+  docker info >/dev/null 2>&1 && break
+  sleep 1
+done
+serves "$passcode" || fail "the app did not serve after Docker restarted"
+[ "$(docker inspect -f '{{.State.StartedAt}}' plato)" != "$started" ] ||
+  fail "the app kept running through the restart, so it shows nothing"
 
 # --- Lock and worker (T006; FR-003, FR-010) ----------------------------------
 # PLATO_TEST_HOOKS=1 holds the server's worker while ~/.plato/test-hold exists.

@@ -39,6 +39,12 @@ last=$state/last.json
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
+# The names the README's manual steps use, so either can follow the other
+# (FR-004): settings outside the volume, and the checkout from server
+# preparation.
+settings=$HOME/plato.env
+checkout=$HOME/plato
+
 # A JSON string, or null for an empty value.
 json_string() {
   if [ -z "$1" ]; then
@@ -137,6 +143,7 @@ start_worker() {
   if read_last && [ -z "$run_result" ]; then
     echo "Interrupted: $(describe_run), ended without finishing."
   fi
+  [ "$1" != deploy ] || prepare_deploy
   run_kind=$1 run_commit= run_setting= run_operator=$(operator)
   run_started=$(now) run_pid= run_result= run_ended=
   if [ "$1" = deploy ]; then run_commit=$2; else run_setting=$2; fi
@@ -157,6 +164,11 @@ start_worker() {
   read_last || die "Interrupted: last.json is gone."
   if [ -z "$run_result" ]; then
     die "Interrupted: $(describe_run), ended without finishing."
+  fi
+  # The passcode goes to the operator from the settings, never through the
+  # log, and only when the first deploy succeeds (FR-015).
+  if [ "$run_result" = Deployed ] && [ -n "$first_deploy" ]; then
+    show_passcode
   fi
   succeeded "$run_result" || exit 1
 }
@@ -183,11 +195,134 @@ worker() {
   echo "$run_result."
 }
 
-# job_deploy <commit>: deploys the commit and sets result. T007–T009 build,
-# swap, check health and roll back.
+# --- Settings (plan: First deploy) -------------------------------------------
+# The passcode, cookie secret and time zone live in ~/plato.env, outside the
+# volume, as `docker run --env-file` reads them. Only the passcode is ever
+# printed, and only to the attached operator (FR-015).
+
+# Set by prepare_deploy: no `plato` or `plato-previous` container is here.
+first_deploy=
+
+container_exists() { docker container inspect "$1" >/dev/null 2>&1; }
+
+# random_hex <bytes>: that many random bytes, as hex.
+random_hex() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
+
+# Under the lock, before the worker starts, as only this side can ask. A
+# first deploy without ~/plato.env asks for the time zone and generates the
+# secrets, so a retry reuses them (FR-014). An existing file is kept as is.
+prepare_deploy() {
+  git -C "$checkout" rev-parse --git-dir >/dev/null 2>&1 ||
+    die "No checkout of Plato at $checkout; prepare the server first. Nothing changed."
+  # Otherwise every container would look absent.
+  docker version >/dev/null 2>&1 ||
+    die "Docker can't be reached as $(id -un); nothing changed."
+  if ! container_exists plato && ! container_exists plato-previous; then
+    first_deploy=1
+  fi
+  # Only a first deploy writes settings; others never change them (FR-016).
+  [ -n "$first_deploy" ] && [ ! -e "$settings" ] || return 0
+  local zone
+  ask time-zone zone
+  # The operator side checks it is a time zone the app knows; this keeps the
+  # env file to one plain line.
+  [[ $zone =~ ^[A-Za-z][A-Za-z0-9_+/-]*$ ]] ||
+    die "Not a time zone: \"$zone\"; nothing changed."
+  # printf is a builtin, so the secrets reach no process's arguments.
+  (
+    umask 077
+    printf 'PLATO_PASSCODE=%s\nPLATO_COOKIE_SECRET=%s\nPLATO_TIME_ZONE=%s\n' \
+      "$(random_hex 16)" "$(random_hex 32)" "$zone" >"$settings.tmp"
+  )
+  mv -f "$settings.tmp" "$settings"
+  echo "Wrote $settings with a new passcode and cookie secret, and the time zone $zone."
+}
+
+show_passcode() {
+  local passcode
+  passcode=$(sed -n 's/^PLATO_PASSCODE=//p' "$settings")
+  echo "Passcode: $passcode"
+  echo "This is the only time it is shown. Keep it in your password manager: it unlocks the app, and the operator commands take it as PLATO_PASSCODE."
+}
+
+# --- Deploy (plan: Deploy, First deploy) -------------------------------------
+
+# healthy: the app in `plato` answers an authenticated request within 1
+# minute of starting (spec: Key Entities). The request runs inside the
+# container, with the passcode from its own environment.
+healthy() {
+  local end=$((SECONDS + 60)) status
+  while [ $SECONDS -lt $end ]; do
+    status=$(docker container inspect -f '{{.State.Status}} {{.RestartCount}}' plato 2>/dev/null) ||
+      return 1
+    # An app that exited at start-up is not healthy, even once restarted.
+    [ "$status" = "running 0" ] || [ "$status" = "created 0" ] || return 1
+    # 200, not a redirect: a rejected passcode answers 307 to /unlock.
+    if docker exec plato node -e '
+      fetch("http://127.0.0.1:3000/", {
+        headers: { authorization: `Bearer ${process.env.PLATO_PASSCODE}` },
+        redirect: "manual",
+        signal: AbortSignal.timeout(5000),
+      }).then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))
+    ' >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+# job_deploy <commit>: deploys the commit and sets result.
 job_deploy() {
-  echo "The server can't deploy $1 yet; nothing changed."
-  result="Not deployed"
+  if container_exists plato || container_exists plato-previous; then
+    # Upgrades, with their backup and rollback, are T008 and T009's.
+    echo "Plato already runs here, and the server can't upgrade it yet; nothing changed."
+    result="Not deployed"
+    return
+  fi
+  [ -f "$settings" ] || {
+    echo "$settings is missing; nothing changed."
+    result="Not deployed"
+    return
+  }
+  # Exactly the commit being deployed, from the committed tree only (FR-006).
+  local sha
+  echo "Fetching main into $checkout."
+  if ! git -C "$checkout" fetch -q origin main ||
+    ! sha=$(git -C "$checkout" rev-parse -q --verify "$1^{commit}") ||
+    ! git -C "$checkout" merge-base --is-ancestor "$sha" FETCH_HEAD; then
+    echo "$1 is not a commit on main; nothing changed."
+    result="Not deployed"
+    return
+  fi
+  echo "Building plato:$sha."
+  if ! git -C "$checkout" archive "$sha" |
+    docker build -q --build-arg PLATO_COMMIT="$sha" -t "plato:$sha" - >/dev/null; then
+    echo "The image did not build; nothing changed."
+    result="Not deployed"
+    return
+  fi
+  # As the README's `docker run`, so either can follow the other (FR-004),
+  # and restarted with Docker, as after a reboot (FR-007).
+  # Created, then started by ID, so a failure removes only this container,
+  # never a `plato` someone else started meanwhile.
+  echo "Starting plato:$sha."
+  local id
+  if ! id=$(docker create --name plato --restart unless-stopped -p 3000:3000 \
+    -v plato-data:/data --env-file "$settings" "plato:$sha"); then
+    echo "plato:$sha could not be created; nothing changed."
+    result="Not deployed"
+    return
+  fi
+  if docker start "$id" >/dev/null && healthy; then
+    result=Deployed
+    return
+  fi
+  # Nothing is left running; the settings stay for the retry (US1).
+  echo "plato:$sha is not healthy. Its last log lines:"
+  docker logs --tail 20 "$id" 2>&1 | sed 's/^/  | /' || true
+  docker rm -f "$id" >/dev/null 2>&1 || true
+  result=Failed
 }
 
 case ${1:-} in
