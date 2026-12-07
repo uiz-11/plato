@@ -135,7 +135,7 @@ As an operator, I want to run the same builder from the command line so I can us
   | Key questions | Derive 3–5 specific, self-contained, answerable questions and identify applicable topic policies. The stage can decline the request with a one-line reason.                               |
   | Scope         | Fit the time budget, cover each question, assign each concept to one lesson, and document scope exclusions and policy notes.                                                              |
   | Research      | Prefer suitable learner-named sources, then authoritative, open-access and recent material. Balance sources for contested topics.                                                         |
-  | Write         | The draft passes structural validation, and each cited claim names a passage found in the source text Research kept.                                                                      |
+  | Write         | The draft passes structural validation. Each cited paragraph records a passage found in the source text Research kept, or is labelled uncertain.                                          |
   | Check         | Claims evidence, blind-solve results, editorial review, and desktop and phone display checks pass under the [v1 publication rules](../v1/spec.md#publication-quality-and-topic-policies). |
   | Publish       | The app checks that the exact course it publishes passes all earlier checks. Operator publication retains the release CI gate.                                                            |
 

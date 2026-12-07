@@ -104,18 +104,19 @@ Plato runs on the learner's computer or on a server they run themselves. V1.1 re
 
 ## Release record (T014)
 
-Recorded 2026-12-06 on the maintainer's Mac (Node 26), with one real ChatGPT Plus/Pro account. Both builds ran against a production-mode standalone server on `localhost`, with its own database. Numbers come from `npm run build:report` (D1 in [decisions](decisions.md)). Token counts are a lower bound: an interrupted request reports no usage.
+Recorded 2026-12-06 on the maintainer's Mac (Node 26), with one real ChatGPT Plus/Pro account. Both builds ran against a production-mode standalone server on `localhost`, with its own database. Numbers come from `npm run build:report` (D1 in [decisions](decisions.md)). Token counts are a lower bound, because an interrupted request reports no usage. Request counts are approximate. The model that served each build was not recorded.
 
 ### Checks
 
-- CI is green on the release branch: unit tests, `content:check`, the Docker drill, and 168 e2e tests. The drill now also runs the display check with the image's own Chromium. A new e2e test confirms SC-006: a lesson, its reviews and the checkpoint send no model requests.
+- CI passed on 156fdcb (run 47755927982) and on the final commit of PR #87: unit tests, the Docker drill, and 168 e2e tests. The drill now also runs the display check in the image, with its own Chromium, on a fixture course: 63 items passed. `content:check` passed with no newly published course. A new e2e test confirms SC-006: a lesson, its reviews and the checkpoint send no model requests.
+- SC-001 to SC-005 each map to passing e2e or unit tests from T002–T011. Untested paths: claim checks that find no checkable claim or confirm a quote missing from the source, blind solves where no option or two options are defensible, and a display check that fails inside a build.
 - `npm run builder:eval` passes 11 of 11 scenarios.
 - **Authorization scope** — Both connections were granted `chatgpt.tokens.use.direct`, and every model request used it.
 - **Admission from the server (research D1)** — Not tested. No server was available, so v1.1 is verified for installs on the learner's computer only (D4).
 
 ### App build: "How do tides form?"
 
-*Done* in 18 min 30 s, with no queue wait. A mini course: one module, two lessons, about 1,200 words, 16 exercises including a 4-exercise checkpoint, and 4 sources from NOAA, NASA and OpenStax. All 11 claim sets were confirmed. Two sentences were published marked *uncertain*. Editorial review found nothing that needed a change. The display check passed.
+*Done* in 18 min 30 s, with no queue wait. A mini course: one module, two lessons, about 1,200 words, 16 exercises including a 4-exercise checkpoint, and 4 sources from NOAA, NASA and OpenStax. The audit's 11 claims are confirmed, and two sentences that no source confirmed were published labelled *uncertain*. Of the 22 brief body paragraphs (FR-028, so not headings or directive blocks), 7 cite a source, 13 are labelled general knowledge, and 2 are labelled uncertain. Editorial review found nothing that needed a change. The display check passed.
 
 | Stage | Attempts | Model requests | Tokens | Time |
 | --- | --: | --: | --: | --: |
@@ -133,7 +134,7 @@ Recorded 2026-12-06 on the maintainer's Mac (Node 26), with one real ChatGPT Plu
   - The first fix broke the format of 12 paragraphs, which the repair step restored within the attempt. Attempt 2 (511k) left 7 quoted passages that are not in the source text.
   - Attempt 3 (231k) passed, with the two claims marked *uncertain*.
 - **Where usage goes** — The fix loop used about 548k tokens, 47% of the build, because each turn resends the growing history and the files it read. Claim checks used about 233k (20%), since each one includes the source text. Each attempt blind-solved all 16 exercises again, because every fix changed the lesson briefs that the exercises' hashes cover.
-- **Judge consistency** — From one attempt to the next, the number of problems only fell: 70, then 7, then 0. No claim or review finding came back after a fix cleared it. One real build cannot measure consistency between runs.
+- **Judge consistency** — Problems fell from 70 to 7, and to 0 once the last two were labelled. No finding came back after a fix cleared it.
 
 ### CLI build: "What is compound interest?"
 
@@ -141,13 +142,17 @@ Recorded 2026-12-06 on the maintainer's Mac (Node 26), with one real ChatGPT Plu
 
 - **Stages** — Key questions, Scope and Research passed on their first attempt, using 556, 1,178 and 62,259 tokens. Write passed on its second attempt and used 366,668 tokens; its first draft had the same `keyQuestions` error as the app build. Check used 137,850 tokens over three attempts.
 - **Check** — Attempts 1 and 2 failed on editorial review: no pointer to personalized financial advice, then a loose explanation of the formula. Fixes cleared both.
+- **Judge consistency** — The review was inconsistent between attempts. The first fix changed only `course.yaml`, yet attempt 2's review flagged the formula explanation, which attempt 1 had passed unchanged.
 - **Failure** — Attempt 3 then ran the display check for the first time, and it failed on the phone. The brief wrote amounts such as "5% of $100 is $5", and the renderer read the text between the two `$` signs as math. The result is an unbreakable span 167 px wider than the column.
 - **Recovery** — The build was stopped with Ctrl-C during Check and run again. It resumed and repeated only the interrupted blind solve. The terminal showed the same stages and activity as the app.
 
-Publication through `course:publish` was not exercised. T015 does it.
+Publication through `course:publish` was not exercised. T015 does it (D5).
 
 ### Findings carried forward
 
-- T015: ground Write in the source text, scope fixes to a lesson, keep blind solves whose exercise and brief text are unchanged, stop reading currency as math, and run the display check on every Check attempt.
+- T015: stop reading currency as math, run the display check on every Check attempt, state the `keyQuestions` shape in the prompts, and log the model.
+- T016: ground Write in the source text, scope fixes to the files a finding names, and keep blind solves whose visible text is unchanged.
+- Review findings can appear on text an earlier attempt passed. One build per course cannot measure how much the judges vary between runs.
+- The untested Check paths listed under Checks.
 - When a CLI build ends *Not built*, the CLI deletes its workspace, so a start-over begins at Key questions. The app keeps the workspace (FR-010).
 - Rarely, an axe check reports `document-title` while a page's `<title>` is momentarily missing (journey-2 in CI, journey-7 locally at 1 in 50). The cause is not known yet.
