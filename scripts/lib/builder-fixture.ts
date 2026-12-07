@@ -53,6 +53,9 @@ export interface Knobs {
   /** Write puts an unescaped amount in this lesson's brief; a fix escapes
    *  it (T015). */
   unescapedAmount?: string
+  /** Write puts a dollar inside a formula in this lesson's brief, which cuts
+   *  the formula short; a fix removes it (T015). */
+  formulaDollar?: string
   /** The review asks once for a change in this lesson. */
   reviewOpenOnce?: string
   /** The display check fails: for the whole page, or in a lesson's brief;
@@ -63,6 +66,9 @@ export interface Knobs {
 /** What `unescapedAmount` writes, and what a fix turns it into. */
 export const AMOUNT = ":general[5% of $100 is $5.]"
 export const ESCAPED = ":general[5% of \\$100 is \\$5.]"
+/** What `formulaDollar` writes, and what a fix turns it into. */
+export const CUT = ":general[So $x = \\$y$ holds.]"
+export const UNCUT = ":general[So $x = y$ holds.]"
 
 /** What `breakYamlOnFix` adds: a duplicate key, which YAML refuses. */
 const BROKEN = "\nid: a-second-id\n"
@@ -179,9 +185,10 @@ export class FixtureModel implements BuilderModel {
               content: `${this.ws
                 .read(p)
                 .trimEnd()
+                .replace(AMOUNT, () => ESCAPED)
                 .replace(
-                  AMOUNT,
-                  () => ESCAPED
+                  CUT,
+                  () => UNCUT
                 )}\n\n:general[This restates the section above in other words.]\n`,
             })
           )
@@ -302,6 +309,8 @@ export class FixtureModel implements BuilderModel {
         )
       if (file === `lessons/${this.knobs.unescapedAmount}.md`)
         content = `${content.trimEnd()}\n\n${AMOUNT}\n`
+      if (file === `lessons/${this.knobs.formulaDollar}.md`)
+        content = `${content.trimEnd()}\n\n${CUT}\n`
       calls.push(
         call(`w-${calls.length}`, "workspace_write", {
           path: `courses/${courseId}/${file}`,

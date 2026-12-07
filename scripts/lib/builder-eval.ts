@@ -27,10 +27,12 @@ import { createTestDb } from "@/test/db"
 
 import {
   AMOUNT,
+  CUT,
   ESCAPED,
   FixtureModel,
   fixturePage,
   loadFixture,
+  UNCUT,
   type FixtureId,
   type Knobs,
 } from "./builder-fixture"
@@ -430,6 +432,27 @@ export const SCENARIOS: Scenario[] = [
         ...fail(
           brief.includes(ESCAPED) && !brief.includes(AMOUNT),
           "the amount was not escaped"
+        ),
+      ]
+    },
+  },
+  {
+    name: "A dollar inside a formula fails Write and the fix removes it",
+    fixture: "leap-years",
+    knobs: { formulaDollar: "leap-rule" },
+    expect: (r) => {
+      const brief = r.snap.courseId
+        ? r.ws.read(`courses/${r.snap.courseId}/lessons/leap-rule.md`)
+        : ""
+      return [
+        ...passedAll(r),
+        ...fail(
+          r.snap.stages.write.attempts === 2,
+          `Write made ${r.snap.stages.write.attempts} attempts, not 2`
+        ),
+        ...fail(
+          brief.includes(UNCUT) && !brief.includes(CUT),
+          "the formula was not repaired"
         ),
       ]
     },

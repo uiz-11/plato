@@ -8,7 +8,7 @@ import { parseMarkdown } from "@/lib/content/render"
 
 /** How to write an amount, for the Write and fix prompts and the gate (D7). */
 export const AMOUNT_RULE =
-  "Write every amount as \\$ (such as \\$100) in briefs and Markdown fields; in YAML, inside a |- block or without double quotes. Never add the backslash in plain-text fields or code, which would show it."
+  "Write every amount as \\$ (such as \\$100) in briefs and Markdown fields; in YAML, inside a |- block or without double quotes. Never add the backslash in plain-text fields or code, which would show it. A $…$ formula takes bare numbers or letters, never a dollar sign."
 
 /** A `$` right before a number: `$5`, `$.50`, `$-5`. */
 const BEFORE_NUMBER = /(\\*)\$(?=[-.]?\d)/g
@@ -54,11 +54,13 @@ export function unescapedAmounts(markdown: string): Amount[] {
         !/\s/.test(raw[raw.length - open - 1]!) &&
         !/\d/.test(markdown[end] ?? "")
       // Either dollar may be the amount's: `$100 is $`, `US$ or $.50`.
-      if (
-        !formula &&
-        (NUMBER.test(raw.slice(open)) || NUMBER.test(markdown.slice(end)))
-      )
-        found.push({ at: start, text: raw })
+      // Quote from the dollar that precedes the number.
+      const at = NUMBER.test(raw.slice(open))
+        ? start
+        : NUMBER.test(markdown.slice(end))
+          ? end - 1
+          : null
+      if (!formula && at !== null) found.push({ at, text: markdown.slice(at) })
     }
     if (NOT_TEXT.has(node.type)) skip.push([start, end])
     // A link's destination.

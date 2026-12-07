@@ -55,6 +55,10 @@ describe("unescapedAmounts", () => {
     expect(quoted(markdown)).toEqual([])
   })
 
+  it("quotes from the dollar that precedes the number", () => {
+    expect(quoted("The US$ fell by $-5 today.")).toEqual(["$-5 today."])
+  })
+
   it("names the line and quotes the passage", () => {
     expect(unescapedAmounts("One.\n\nTwo costs $5.")).toEqual([
       { line: 3, text: "$5." },
@@ -113,6 +117,16 @@ describe("writeGate and amounts", () => {
       ])
       expect(problems[1]!.message).toContain("whyThisMatters")
       expect(problems[1]!.message).toContain("\\$100")
+
+      // Inside `$…$` the dollar of `\$` closes the formula (D7). With no
+      // number after it, the validator is what refuses it.
+      append("lessons/leap-rule.md", "\n:general[So $x = \\$y$ holds.]\n")
+      expect(unescapedAmounts("So $x = \\$y$ holds.")).toEqual([])
+      expect(
+        writeGate(ws, expectations).some((p) =>
+          p.message.includes("math does not render")
+        )
+      ).toBe(true)
     } finally {
       r.close()
     }
