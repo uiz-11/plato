@@ -1,6 +1,6 @@
-import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page } from "@playwright/test"
 
+import { axe } from "./audit"
 import { LEAP, Seed } from "./seed"
 
 // e2e journey 6 (§10, T18, WF-G3, WF-E8): finish a fixture course with its
@@ -13,13 +13,6 @@ test.beforeAll(() => {
 test.afterAll(() => {
   seed.reset().close()
 })
-
-async function axe(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze()
-  return violations
-    .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) }))
-}
 
 const confidence = (page: Page) =>
   page

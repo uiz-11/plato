@@ -1,6 +1,6 @@
-import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page } from "@playwright/test"
 
+import { axe } from "./audit"
 import { ENC, LEAP, Seed } from "./seed"
 
 // The player core (T15, §8.4): a reviews-only session runs end to end, a
@@ -22,13 +22,6 @@ function leapDue() {
 
 const sessionId = (page: Page) =>
   new URL(page.url()).pathname.split("/").at(-1)!
-
-async function axe(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze()
-  return violations
-    .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) }))
-}
 
 const reviewLabel = (n: number) => `Review ${n} of 3 · ${LEAP.title}` as const
 

@@ -1,11 +1,13 @@
 import AxeBuilder from "@axe-core/playwright"
-import type { Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 // The accessibility and phone audit (T19, WF-I, WF-J), shared by the axe
 // spec and the journeys.
 
 /** Serious and critical axe violations, with the elements they hit (§10). */
 export async function axe(page: Page) {
+  // Next can drop <title> for a moment while it swaps metadata. Wait for it.
+  await expect(page).toHaveTitle(/\S/)
   const { violations } = await new AxeBuilder({ page }).analyze()
   return violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
