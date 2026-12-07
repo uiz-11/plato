@@ -1,6 +1,6 @@
-import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page } from "@playwright/test"
 
+import { axe } from "./audit"
 import { ENC, Seed } from "./seed"
 
 // e2e journey 2 (§10, T17, WF-E1 to WF-E7, WF-I2, WF-I3): start a Ready
@@ -19,13 +19,6 @@ test.afterEach(async ({ request }) => {
 test.afterAll(() => {
   seed.reset().close()
 })
-
-async function axe(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze()
-  return violations
-    .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) }))
-}
 
 const confidence = (page: Page, name: "Sure" | "Not sure" | "Guess") =>
   page
