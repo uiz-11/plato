@@ -111,6 +111,10 @@ export async function runFixtureBuild(
         const path = `courses/${courseId}/course.yaml`
         ws.write(path, `${ws.read(path)}# edited after checking\n`)
       }
+      if (knobs.amountAfterDisplay && !displayFailed) {
+        const path = `courses/${courseId}/lessons/${knobs.amountAfterDisplay}.md`
+        ws.write(path, `${ws.read(path).trimEnd()}\n\n${AMOUNT}\n`)
+      }
       const f = knobs.displayFails
       if (!f || (f.times === "once" && displayFailed)) return { failures: [] }
       displayFailed = true
@@ -127,7 +131,7 @@ export async function runFixtureBuild(
   try {
     snap = await runBuilder(deps)
   } catch (error) {
-    if (!knobs.failRequest) throw error
+    if (!knobs.failRequest && !knobs.failAfterFix) throw error
     // A new process: the interrupted step repeats once, committed ones replay.
     snap = await runBuilder(deps)
   }
@@ -508,6 +512,24 @@ export const SCENARIOS: Scenario[] = [
       ...fail(
         checkSteps(r, 2, "check display").length === 1,
         "the unchanged draft's display was not checked again"
+      ),
+      ...logged(r),
+    ],
+  },
+  {
+    name: "A repair of an unfixed draft replays after an interruption",
+    fixture: "leap-years",
+    knobs: {
+      displayFails: { lesson: null, times: "once" },
+      amountAfterDisplay: "leap-rule",
+      failAfterFix: true,
+    },
+    expect: (r) => [
+      ...passedAll(r),
+      ...fail(
+        checkSteps(r, 2, "fix the course").length > 0 &&
+          r.activity.some((a) => a.kind === "retry"),
+        "the repair or the interruption did not happen"
       ),
       ...logged(r),
     ],

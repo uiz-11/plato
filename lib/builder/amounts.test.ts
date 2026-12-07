@@ -55,6 +55,13 @@ describe("unescapedAmounts", () => {
     expect(quoted(markdown)).toEqual([])
   })
 
+  it("reports both amounts that pair into one span", () => {
+    expect(quoted("pay $100 a year and only $5 monthly")).toEqual([
+      "$100 a year and only $5 ",
+      "$5 monthly",
+    ])
+  })
+
   it("quotes from the dollar that precedes the number", () => {
     expect(quoted("The US$ fell by $-5 today.")).toEqual(["$-5 today."])
   })

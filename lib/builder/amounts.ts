@@ -12,7 +12,6 @@ export const AMOUNT_RULE =
 
 /** A `$` right before a number: `$5`, `$.50`, `$-5`. */
 const BEFORE_NUMBER = /(\\*)\$(?=[-.]?\d)/g
-const NUMBER = /^[-.]?\d/
 /** The most of a passage quoted back. */
 const QUOTE = 24
 
@@ -27,7 +26,6 @@ const NOT_TEXT = new Set([
   "code",
   "inlineCode",
   "math",
-  "inlineMath",
   "definition",
   "html",
   "leafDirective",
@@ -39,30 +37,23 @@ const NOT_TEXT = new Set([
  * the closing one, as in `$2^{128}$`. Code and `$$` blocks are exempt.
  */
 export function unescapedAmounts(markdown: string): Amount[] {
-  const found: { at: number; text: string }[] = []
   const skip: [number, number][] = []
   visit(parseMarkdown(markdown), (node) => {
     const start = node.position?.start.offset
     const end = node.position?.end.offset
     if (start === undefined || end === undefined) return
 
+    if (NOT_TEXT.has(node.type)) skip.push([start, end])
     if (node.type === "inlineMath") {
       const raw = markdown.slice(start, end)
       const open = /^\$*/.exec(raw)![0].length
-      const formula =
+      if (
         !/\s/.test(raw[open]!) &&
         !/\s/.test(raw[raw.length - open - 1]!) &&
         !/\d/.test(markdown[end] ?? "")
-      // Either dollar may be the amount's: `$100 is $`, `US$ or $.50`.
-      // Quote from the dollar that precedes the number.
-      const at = NUMBER.test(raw.slice(open))
-        ? start
-        : NUMBER.test(markdown.slice(end))
-          ? end - 1
-          : null
-      if (!formula && at !== null) found.push({ at, text: markdown.slice(at) })
+      )
+        skip.push([start, end])
     }
-    if (NOT_TEXT.has(node.type)) skip.push([start, end])
     // A link's destination.
     if (node.type === "link") {
       const label = node.children.at(-1)?.position?.end.offset
@@ -71,16 +62,13 @@ export function unescapedAmounts(markdown: string): Amount[] {
   })
   // The source itself, not the text nodes: GFM splits text around a bare URL
   // into nodes with no position.
-  for (const m of markdown.matchAll(BEFORE_NUMBER)) {
+  return [...markdown.matchAll(BEFORE_NUMBER)].flatMap((m) => {
     const at = m.index + m[1]!.length
     // An even run of backslashes escapes itself, not the dollar.
-    if (m[1]!.length % 2 === 0 && !skip.some(([a, b]) => at >= a && at < b))
-      found.push({ at, text: markdown.slice(at) })
-  }
-  return found
-    .sort((a, b) => a.at - b.at)
-    .map(({ at, text }) => ({
+    if (m[1]!.length % 2 || skip.some(([a, b]) => at >= a && at < b)) return []
+    return {
       line: markdown.slice(0, at).split("\n").length,
-      text: text.replace(/\s+/g, " ").slice(0, QUOTE),
-    }))
+      text: markdown.slice(at).replace(/\s+/g, " ").slice(0, QUOTE),
+    }
+  })
 }

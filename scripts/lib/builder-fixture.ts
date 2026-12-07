@@ -56,6 +56,11 @@ export interface Knobs {
   /** Write puts a dollar inside a formula in this lesson's brief, which cuts
    *  the formula short; a fix removes it (T015). */
   formulaDollar?: string
+  /** The first display check also leaves an unescaped amount in this
+   *  lesson's brief, as a draft carried from before the rule would have. */
+  amountAfterDisplay?: string
+  /** The first claim check after a fix fails once, as a dropped stream. */
+  failAfterFix?: boolean
   /** The review asks once for a change in this lesson. */
   reviewOpenOnce?: string
   /** The display check fails: for the whole page, or in a lesson's brief;
@@ -103,6 +108,13 @@ export class FixtureModel implements BuilderModel {
     this.calls.push(task)
     this.n += 1
     if (this.knobs.failRequest === this.n)
+      throw new Error("The stream ended without a terminal event")
+    if (
+      this.knobs.failAfterFix &&
+      task === "check claims" &&
+      this.fixScopes.length &&
+      this.once("fail-after-fix")
+    )
       throw new Error("The stream ended without a terminal event")
     const input = req.input
       .map((i) => (typeof i.content === "string" ? i.content : ""))

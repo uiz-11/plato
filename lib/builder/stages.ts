@@ -717,18 +717,19 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     }
   }
   // The draft must be valid before anything is checked: a fix may break it,
-  // and a start-over carries the latest draft (FR-010). Without a fix the
-  // files are as the last step left them, so this reads them without a step
-  // and replays the same way.
-  let broken = fixed
-    ? await gate(ctx, "check", "fixed draft", draftProblems)
-    : draftProblems()
+  // and a start-over carries the latest draft (FR-010). It is a step either
+  // way: a repair changes the files, so a replay must not read them again.
+  let broken = await gate(
+    ctx,
+    "check",
+    fixed ? "fixed draft" : "draft",
+    draftProblems
+  )
   // A format slip is repaired here rather than costing the attempt (issue
   // #62: a policyNote fix on the last attempt ended the build).
   const repaired: Problem[] = []
   for (let repair = 1; broken.length; repair++) {
     if (repair > DRAFT_REPAIRS || !broken.some((x) => x.files.length)) {
-      if (!fixed) writeJson(ctx.ws, gateFile("check", ctx.attempt), broken)
       return { type: "failed", problems: broken }
     }
     try {
