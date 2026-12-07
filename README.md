@@ -1,6 +1,6 @@
 # Plato
 
-A personal learning app for one learner. Courses are written offline and committed to `content/`. Progress is kept in one SQLite file. The v1 documentation covers the [product specification](docs/v1/spec.md), [implementation plan and publishing workflow](docs/v1/plan.md), and [task checklist](docs/v1/tasks.md). To run it, see [Deployment](docs/deployment.md).
+A personal learning app for one learner. Courses come from two places: the operator writes them offline and commits them to `content/`, and the app builds the ones the learner requests with the learner's ChatGPT plan. Progress is kept in one SQLite file. The v1 documentation covers the [product specification](docs/v1/spec.md), [implementation plan and publishing workflow](docs/v1/plan.md), and [task checklist](docs/v1/tasks.md). The v1.1 documentation, for in-app builds, covers the [specification](docs/v1.1/spec.md), [plan](docs/v1.1/plan.md), [provider research](docs/v1.1/research.md) and [tasks](docs/v1.1/tasks.md). To run it, see [Deployment](docs/deployment.md).
 
 ## Development
 
@@ -12,7 +12,7 @@ npm run dev                # http://localhost:3000, database at ./plato.db
 npm run dev:fixtures       # the same, with the e2e fixture courses
 ```
 
-With no `PLATO_PASSCODE` set, development has no passcode gate. In-app builds check each course in headless Chromium: outside the image, install it once with `npx playwright install chromium`.
+With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no passcode gate; setting one requires the other. In-app builds check each course in headless Chromium: outside the image, install it once with `npx playwright install chromium`.
 
 | Command | What it does |
 |---|---|
@@ -21,7 +21,7 @@ With no `PLATO_PASSCODE` set, development has no passcode gate. In-app builds ch
 | `npm run e2e` | Playwright against the built standalone server (build first) |
 | `npm run content:check` | The content checks CI runs (§5.6, §11.4) |
 | `npm run db:backup`, `npm run db:restore` | See [Backups](#backups) |
-| `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](docs/deployment.md#connect-chatgpt) |
+| `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](docs/deployment.md#8-connect-chatgpt) |
 
 ## Environment
 
@@ -108,7 +108,7 @@ docker exec plato npm run db:restore -- /data/plato-2026-11-25T10-00-00-000Z
 docker restart plato
 ```
 
-`docker logs plato` shows `Restored the database from /data/plato.db.restore` at start-up, with the number of built courses. Then [connect ChatGPT](docs/deployment.md#connect-chatgpt) again. To undo, stage the `pre-restore` database the same way, then move the courses back to be staged with it, and restart:
+`docker logs plato` shows `Restored the database from /data/plato.db.restore` at start-up, with the number of built courses. Then [connect ChatGPT](docs/deployment.md#8-connect-chatgpt) again. To undo, stage the `pre-restore` database the same way. If the restore also moved courses aside as `built.pre-restore-<timestamp>`, move them back to be staged with it. Then restart:
 
 ```bash
 docker exec plato npm run db:restore -- /data/plato.db.pre-restore-<timestamp>
@@ -116,6 +116,10 @@ docker exec plato npm run db:restore -- /data/plato.db.pre-restore-<timestamp>
 
 ```bash
 docker exec plato mv /data/built.pre-restore-<timestamp> /data/built.restore
+```
+
+```bash
+docker restart plato
 ```
 
 When you are sure, delete the `pre-restore` files and folders.

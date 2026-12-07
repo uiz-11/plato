@@ -10,8 +10,8 @@ For every environment variable, see [Environment](../README.md#environment). For
 
 - **Docker** with BuildKit, which is the default from Docker Engine 23 and in Docker Desktop. The daemon must be running: `docker ps` answers without an error. On a Linux server, make it start at boot with `sudo systemctl enable --now docker`, so the container comes back after a reboot.
 - **git** and **openssl**.
-- **Network access while building**: the npm registry, the Debian package mirrors, and Playwright's download host for Chromium.
-- **At least 1 GB of memory and one CPU core.** Before it publishes a course it built, the app checks the course's display in headless Chromium, one check at a time, for a few seconds. In tests the app used about 90 MB idle and peaked near 410 MB while checking a four-lesson course. Longer courses need more. While a check runs, the server can pause for up to about two seconds; the browser runs at low CPU priority.
+- **Network access while building**: Docker Hub (for the `node` base image), the npm registry, the Debian package mirrors, and Playwright's download host for Chromium.
+- **At least 1 GB of memory and one CPU core.** Before it publishes a course it built, the app checks the course's display in headless Chromium, one check at a time, for a few seconds. In tests the app used about 90 MB idle and peaked near 410 MB while checking a four-lesson course. Longer courses need more. While a check runs, the app can be slow to respond for up to about two seconds; the browser runs at low CPU priority.
 - **On a server, also**: a domain name that points at it, ports 80 and 443 open, and SSH access as a user that can run `docker`, such as a member of the `docker` group.
 
 ## 1. Get the code
@@ -125,7 +125,7 @@ Then open `https://plato.example.com` and unlock it as in step 6.
 
 Plato builds the courses the learner requests with the learner's ChatGPT plan. ChatGPT returns its sign-in only to `http://127.0.0.1` on the browser's own machine, so how you connect depends on where Plato runs.
 
-**On your own computer**: in the app opened at `http://localhost:3000`, choose **Continue with ChatGPT** (on Today, or in Settings) and sign in.
+**On your own computer**: in the app opened at `http://localhost:3000`, choose **Continue with ChatGPT** and sign in. It is in Settings, under Connections, and in the offer Today shows on a first visit.
 
 **On a server**: connect from the learner's computer. You need there:
 
