@@ -2,7 +2,8 @@
 //
 // Prints one build's timings, retries and token usage as Markdown (T014).
 // Reads the database at --db, else PLATO_DB_PATH (default `plato.db`); the
-// operator's builds are in `.pipeline/operator.db`. It never writes to it.
+// operator's builds are in `.pipeline/operator.db`. It opens it read-only,
+// though SQLite may leave -wal and -shm files beside a WAL database.
 
 import { parseArgs } from "node:util"
 
@@ -32,7 +33,7 @@ try {
     throw new Error("This database has no builds: check --db or PLATO_DB_PATH")
   if (!columns.some((c) => c.name === "usage"))
     throw new Error(
-      "This database predates token usage (migration 0006): start this version of Plato on it once (for .pipeline/operator.db, run course:build once), then run the report again"
+      "This database predates token usage (migration 0006): start this version of Plato on it once (for .pipeline/operator.db, run `npm run course:build -- connect`, which migrates it before signing in, and press Ctrl-C once the address prints), then run the report again"
     )
   process.stdout.write(
     buildReport(drizzle({ client, schema }), positionals[0]!)

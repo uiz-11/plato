@@ -84,8 +84,11 @@ test.beforeEach(async ({ request }) => {
 })
 // The server is shared by every spec, so never leave its clock moved.
 test.afterEach(async ({ request }) => {
-  await request.post("/api/test/clock", { data: { days: 0 } })
-  seed.reset().close()
+  try {
+    await request.post("/api/test/clock", { data: { days: 0 } })
+  } finally {
+    seed.reset().close()
+  }
 })
 
 test("first visit: cancelled consent, then connected with the notice once @phone", async ({
