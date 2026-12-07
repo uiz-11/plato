@@ -2,7 +2,9 @@
 
 Plato runs as **one** Docker container, always on, with everything it keeps (the SQLite database, the courses it builds, ChatGPT sign-ins) on a persistent volume mounted at `/data`. SQLite has one writer, so never run two containers on the same volume. The server applies database migrations at start-up.
 
-The same steps deploy Plato on your own computer or on a server. On your own computer you open it at `http://localhost:3000`. On a server you put HTTPS in front of it ([step 7](#7-on-a-server-put-https-in-front)), because the session cookie is sent only over HTTPS.
+The same steps deploy Plato on your own computer or on a server. On your own computer you open it at `http://localhost:3000`. On a server you put HTTPS in front of it ([step 6](#6-on-a-server-put-https-in-front)), because the session cookie is sent only over HTTPS.
+
+The *learner* uses the app. The *operator* maintains it: deploys it, and writes or builds courses from a Plato checkout. Often they are the same person.
 
 For every environment variable, see [Environment](../README.md#environment). For backups and restores, see [Backups](../README.md#backups) and [Restore](../README.md#restore).
 
@@ -10,7 +12,12 @@ For every environment variable, see [Environment](../README.md#environment). For
 
 - **Docker** with BuildKit, which is the default from Docker Engine 23 and in Docker Desktop. The daemon must be running: `docker ps` answers without an error. On a Linux server, make it start at boot with `sudo systemctl enable --now docker`, so the container comes back after a reboot.
 - **git** and **openssl**.
-- **Network access while building**: Docker Hub (for the `node` base image), the npm registry, the Debian package mirrors, and Playwright's download host for Chromium.
+- **Network access while building**, to these hosts over HTTPS:
+  - Docker Hub, for the `node` base image: `registry-1.docker.io`, `auth.docker.io`, `production.cloudflare.docker.com`;
+  - the npm registry: `registry.npmjs.org`;
+  - Google Fonts, for the app's fonts: `fonts.googleapis.com`, `fonts.gstatic.com`;
+  - the Debian package mirror: `deb.debian.org` (plain HTTP, port 80);
+  - Playwright's Chromium download: `cdn.playwright.dev`, with `playwright.download.prss.microsoft.com` as its fallback.
 - **At least 1 GB of memory and one CPU core.** Before it publishes a course it built, the app checks the course's display in headless Chromium, one check at a time, for a few seconds. In tests the app used about 90 MB idle and peaked near 410 MB while checking a four-lesson course. Longer courses need more. While a check runs, the app can be slow to respond for up to about two seconds; the browser runs at low CPU priority.
 - **On a server, also**: a domain name that points at it, ports 80 and 443 open, and SSH access as a user that can run `docker`, such as a member of the `docker` group.
 
@@ -24,17 +31,25 @@ git clone https://github.com/uiz-11/plato.git
 cd plato && git checkout main
 ```
 
-Deploy `main` when its CI is green. Run every later command from this folder.
+Deploy `main` when its [CI](https://github.com/uiz-11/plato/actions/workflows/ci.yml?query=branch%3Amain) is green. Run every later command from this folder.
 
 ## 2. Write the secrets
 
 Write the passcode, the cookie secret and the learner's time zone once into `~/plato.env`. It lives outside the checkout so it is never committed. Set `TZ_NAME` at the start of the command to the learner's [IANA time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `Europe/London`; a day in Plato starts at 04:00 in that zone.
 
 ```bash
-TZ_NAME=UTC; printf 'PLATO_PASSCODE=%s\nPLATO_COOKIE_SECRET=%s\nPLATO_TIME_ZONE=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 32)" "$TZ_NAME" > ~/plato.env && chmod 600 ~/plato.env
+TZ_NAME=UTC; if [ -e ~/plato.env ]; then echo "~/plato.env already exists; keeping it"; else printf 'PLATO_PASSCODE=%s\nPLATO_COOKIE_SECRET=%s\nPLATO_TIME_ZONE=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 32)" "$TZ_NAME" > ~/plato.env && chmod 600 ~/plato.env; fi
 ```
 
-Don't run it again later: a new file has a new passcode and signs everyone out. Save the passcode from `~/plato.env` in a password manager. It unlocks the app, and the operator commands use it as `PLATO_PASSCODE`. If you write your own passcode instead, it must be at least 20 characters.
+The command never replaces an existing file: new secrets would change the passcode and sign everyone out. To change the time zone later, edit `PLATO_TIME_ZONE` in the file and replace the container as in [Upgrades](#upgrades).
+
+Show the passcode and save it in a password manager:
+
+```bash
+grep PLATO_PASSCODE ~/plato.env
+```
+
+It unlocks the app, and the operator's commands use it as `PLATO_PASSCODE`. If you write your own passcode instead, it must be at least 20 characters.
 
 ## 3. Build the image
 
@@ -50,7 +65,7 @@ The first build takes several minutes. It installs the dependencies, builds the 
 docker run -d --name plato --restart unless-stopped -p 127.0.0.1:3000:3000 -v plato-data:/data --env-file ~/plato.env plato
 ```
 
-- `-p 127.0.0.1:3000:3000` serves the app on this machine only. On a server, the HTTPS proxy from step 7 is the way in.
+- `-p 127.0.0.1:3000:3000` serves the app on this machine only. On a server, the HTTPS proxy from step 6 is the way in.
 - `-v plato-data:/data` keeps the data on the Docker volume `plato-data`, which outlives the container.
 - `--restart unless-stopped` restarts it after a crash or a reboot.
 
@@ -85,13 +100,9 @@ curl -sI http://localhost:3000/
 
 It should answer `HTTP/1.1 307 Temporary Redirect` with `location: /unlock`, the passcode gate.
 
-## 6. Open the app
+## 6. On a server: put HTTPS in front
 
-On your own computer, open <http://localhost:3000> in a browser on the same machine. Enter the passcode from `~/plato.env`. Plato opens **Today**, with Today, Library, New request and Settings in the sidebar. Use Chrome, Edge or Firefox: some browsers drop the HTTPS-only session cookie even on `localhost`, and then the passcode seems to be accepted but the gate keeps coming back.
-
-On a server, finish step 7 first, then open `https://` and your domain.
-
-## 7. On a server: put HTTPS in front
+Skip this step on your own computer.
 
 The session cookie is HTTPS-only, so the app can't be unlocked over plain `http://` from another machine. Run a reverse proxy on the server that terminates HTTPS and forwards to `127.0.0.1:3000`. Whatever proxy you use, it must:
 
@@ -99,7 +110,7 @@ The session cookie is HTTPS-only, so the app can't be unlocked over plain `http:
 - pass `/api/builds/events` through unbuffered. The app sends `X-Accel-Buffering: no`, which nginx honors; configure other proxies not to buffer `text/event-stream`;
 - allow idle reads longer than 15 seconds, the stream's keep-alive interval.
 
-**Caddy** meets all three with its defaults and gets the certificate itself. [Install Caddy](https://caddyserver.com/docs/install), put this in `/etc/caddy/Caddyfile` with your domain, and run `sudo systemctl reload caddy`:
+**Caddy** meets all three with its defaults, gets the certificate itself and redirects port 80 to HTTPS. [Install Caddy](https://caddyserver.com/docs/install), put this in `/etc/caddy/Caddyfile` with your domain, and run `sudo systemctl reload caddy`:
 
 ```text
 plato.example.com {
@@ -119,7 +130,24 @@ location / {
 }
 ```
 
-Then open `https://plato.example.com` and unlock it as in step 6.
+and a block that redirects plain HTTP, unless Certbot already added one:
+
+```nginx
+server {
+    listen 80;
+    server_name plato.example.com;
+    return 301 https://$host$request_uri;
+}
+```
+
+## 7. Open the app
+
+Open the app in a browser:
+
+- on your own computer, <http://localhost:3000>, in a browser on the same machine. Use Chrome, Edge or Firefox: some browsers drop the HTTPS-only session cookie even on `localhost`, and then the passcode seems to be accepted but the gate keeps coming back;
+- on a server, `https://` and your domain, such as `https://plato.example.com`.
+
+Enter the passcode from `~/plato.env`. Plato opens **Today**, with Today, Library, New request and Settings in the sidebar. On a first visit, a dialog offers to build courses with your ChatGPT plan: choose **Continue with ChatGPT** to connect now (on your own computer), or **Not now** to connect later as in step 8.
 
 ## 8. Connect ChatGPT
 
@@ -138,7 +166,7 @@ From that checkout, run (with your SSH user and server):
 npm run chatgpt:connect -- you@plato.example.com
 ```
 
-Open the address it prints and sign in with ChatGPT. The command signs in with the server's own host ID, sends the session over SSH into the `plato` container, and keeps no copy. From then on only the server uses and refreshes it. Run it again to reconnect. Add `--switch` to add another account or workspace, or `--container <name>` if the container has another name.
+Open the address it prints and sign in with ChatGPT. The command reads the server's identity over SSH, so ChatGPT issues the session to the server rather than to your computer. It then sends the session over SSH into the `plato` container and keeps no copy. From then on only the server uses and refreshes it. Run it again to reconnect. Add `--switch` to add another account or workspace, or `--container <name>` if the container has another name.
 
 ChatGPT can't show usage or revoke access for the server separately. To remove access, disconnect in Settings, then remove Plato in ChatGPT settings.
 
@@ -160,7 +188,13 @@ docker run -d --name plato --restart unless-stopped -p 127.0.0.1:3000:3000 -v pl
 
 Then check it as in [step 5](#5-check-that-it-started).
 
-After the first upgrade from v1, run `requests:export` once from the operator machine. It reserves the requests the operator already has in progress, so the app doesn't build them too. `PLATO_URL` is the app's address, such as `https://plato.example.com`.
+Each rebuild leaves the previous image behind, untagged. Remove old ones with:
+
+```bash
+docker image prune -f
+```
+
+**Only if this install ran Plato v1 before**: after its first upgrade, run `requests:export` once. It reserves the requests the operator already has in progress, so the app doesn't build them too. A fresh install skips this. Run it from a Plato checkout with Node 24 and `npm ci` run, as in step 8. `PLATO_URL` is the app's address: `https://` and your domain on a server, or `http://localhost:3000` on your own computer.
 
 ```bash
 PLATO_URL=… PLATO_PASSCODE=… npm run requests:export
