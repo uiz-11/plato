@@ -24,6 +24,8 @@ With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no 
 | `npm run build:report -- <build-id> [--db <path>]` | A build's model, timings, retries and token usage, as Markdown. Reads `PLATO_DB_PATH`; operator builds are in `.pipeline/operator.db` |
 | `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](docs/deployment.md#8-connect-chatgpt) |
 
+To take a task to a pull request, see [Contributing](docs/contributing.md).
+
 ## Environment
 
 | Variable | Required | Purpose |

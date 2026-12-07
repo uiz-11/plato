@@ -1,0 +1,41 @@
+# Contributing
+
+How Plato takes a task to a pull request. The general process lives in the user-scope `deliver` skill; this guide holds what is specific to Plato.
+
+## Tasks
+
+- Tasks live in `docs/<version>/tasks.md` (`v1`, `v1.1`, …). A task's **Verify/Check** sentences are its acceptance criteria, and the **Dependencies** table in the same file lists its prerequisites.
+- A task cites FR numbers in `spec.md`, sections of `plan.md`, `research.md`, `wireframes/` for UI, and `decisions.md` where the folder has one.
+- Earlier tasks leave hooks for later ones, so grep for the ID (`grep -rn "T009"`).
+- Before writing any Next.js code, read the relevant guide in `node_modules/next/dist/docs/` (see `AGENTS.md`).
+
+## Doc edits
+
+- **`spec.md`**: propose the smallest edit and get the maintainer's confirmation before writing it.
+- **`plan.md`, `tasks.md`**: edit only to fix a mistake, or to follow a confirmed spec change.
+- **Anything else**: add it to `docs/<version>/decisions.md` (create it if missing), one line each: `- **D<n>** (T<id>) <decision>. Why: <reason>.`
+- The engineer (`doudou`) and the QA engineer (`qiqi`) review doc edits before implementing, and every later edit to `plan.md` or `tasks.md`, until both approve.
+
+## Code
+
+- Put framework-free logic in `lib/` and operator commands in `scripts/`.
+- Keep comments short and cite the spec, plan or task ID. Put tests beside the code (`*.test.ts`) and browser checks in `e2e/`.
+- Test-only behaviour sits behind `PLATO_TEST_HOOKS=1`. A new env var gets a `lib/env.ts` start-up check, a test in `lib/env.test.ts`, and a row in the README's [Environment](../README.md#environment) table.
+- Run `npx prettier --write` on changed files.
+
+## Checks
+
+| What changed | Run |
+|---|---|
+| Always | `npm run typecheck`, `npm run lint`, `npm test` |
+| UI, routes, server | `npm run build`, then `npm run e2e` (or the affected specs first) |
+| `lib/builder/` | `npm run builder:eval` |
+| Content or its tooling | `npm run content:check` |
+| `Dockerfile`, deployment | `docker build -t plato:ci .` and `scripts/docker-drill.sh plato:ci` |
+
+On macOS, two `lib/env.test.ts` `/dev/shm` tests always fail; CI runs on Linux. A real build spends the learner's plan usage: use `npm run build:report` to record it, and run it once.
+
+## Commits and pull requests
+
+- Commit message: one imperative sentence ending in the task ID, as in `Check in-app builds' display in headless Chromium (T009)`, then a short body.
+- Open the PR against `main`. A code PR needs reviews from two people besides the author; a docs PR needs the maintainer plus one other person. The maintainer merges.
