@@ -105,9 +105,7 @@ test("journey 2: a lesson from Today, through Recall, resumed the next day @phon
   await page
     .getByRole("button", { name: "Exit session, progress saved" })
     .click()
-  await expect(
-    page.getByText("Part of Lesson 1. Next time, Lesson 1 from Recall.")
-  ).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
 
   // The next day, the session resumes where it stopped.
   const moved = await page.request.post("/api/test/clock", {

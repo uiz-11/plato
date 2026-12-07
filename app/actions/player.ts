@@ -1,7 +1,7 @@
 "use server"
 
 import { refresh } from "next/cache"
-import { unstable_rethrow } from "next/navigation"
+import { redirect, RedirectType, unstable_rethrow } from "next/navigation"
 import { z } from "zod"
 
 import { requireLearner } from "@/lib/auth/learner"
@@ -181,21 +181,27 @@ export async function finishUnit(
   return result
 }
 
-/** **×**: saves drafts and the active time, then the end screens (§7.7). */
+/**
+ * **×**: saves drafts and the active time, then returns to where the session
+ * started, after the course completion screen if it earned one (§7.7, #28).
+ */
 export async function exitSession(
   sessionId: unknown,
   activeMs: unknown,
   drafts: unknown
 ): Promise<EventResult> {
   await requireLearner()
+  let leaveTo: string | null = null
   const result = await refusing(async () => {
-    await exitPlayerSession(SessionId.parse(sessionId), {
+    ;({ leaveTo } = await exitPlayerSession(SessionId.parse(sessionId), {
       activeMs: ActiveMs.parse(activeMs),
       drafts: z.array(Draft).max(50).parse(drafts),
-    })
+    }))
     return { ok: true }
   })
   refresh()
+  // Replace: Back must not return to the session just left.
+  if (leaveTo) redirect(leaveTo, RedirectType.replace)
   return result
 }
 

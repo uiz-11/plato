@@ -1,0 +1,1 @@
+ALTER TABLE `session` ADD `from_course_id` text;

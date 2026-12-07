@@ -262,7 +262,7 @@ describe("a reviews-only session", () => {
       kind: "summary",
       line: "3 reviews. Next time, Checkpoint 1.",
       // The session continues leap-years; its open checkpoint is a target.
-      keepGoing: { courseId: LEAP },
+      keepGoing: { courseId: LEAP, fromCourse: false },
     })
   })
 
@@ -343,7 +343,7 @@ describe("a reviews-only session", () => {
 })
 
 describe("ending and leaving", () => {
-  it("× saves drafts and the active time, then the summary", async () => {
+  it("× saves drafts and the active time and keeps the position", async () => {
     leapDue()
     const { id } = await startNewSession({ kind: "reviews_only" })
     const key = recallDraftKey(ENC, "symmetric-ciphers")
@@ -353,16 +353,93 @@ describe("ending and leaving", () => {
     })
     expect(sessionRow(id)).toMatchObject({
       activeMs: 65_000,
-      position: { unit: "end", screen: "summary" },
+      position: reviewsAt(0).session,
       endedAt: at,
     })
     expect(db.select().from(draft).all()).toEqual([
       { key, text: "a shared key", updatedAt: 5 },
     ])
-    const view = await getPlayerUnit(id)
-    expect(view.unit).toMatchObject({
+    expect(await digestOf(getPlayerUnit(id))).toMatch(
+      /^NEXT_REDIRECT;[a-z]+;\/;/
+    )
+  })
+
+  it("returns a session started on the course page there", async () => {
+    const { id } = await startNewSession({
+      kind: "standard",
+      courseId: ENC,
+      fromCourse: true,
+    })
+    expect((await getPlayerUnit(id)).returnTo).toBe(`/courses/${ENC}`)
+    expect(await exitPlayerSession(id, { activeMs: 0, drafts: [] })).toEqual({
+      leaveTo: `/courses/${ENC}`,
+    })
+    const toCourse = new RegExp(`^NEXT_REDIRECT;[a-z]+;/courses/${ENC};`)
+    expect(await digestOf(getPlayerUnit(id))).toMatch(toCourse)
+    // Closed by a newer session, mid-block: the same.
+    const second = await startNewSession({
+      kind: "standard",
+      courseId: ENC,
+      fromCourse: true,
+    })
+    vi.setSystemTime(at + 1000)
+    await startNewSession({ kind: "standard", courseId: ENC })
+    expect(await digestOf(getPlayerUnit(second.id))).toMatch(toCourse)
+  })
+
+  it("keeps the starting page for Keep going", async () => {
+    const { id } = await startNewSession({
+      kind: "standard",
+      courseId: ENC,
+      fromCourse: true,
+    })
+    db.update(session)
+      .set({ position: { unit: "end", screen: "summary" }, endedAt: at })
+      .where(eq(session.id, id))
+      .run()
+    expect((await getPlayerUnit(id)).unit).toMatchObject({
       kind: "summary",
-      line: "Nothing recorded. Next time, Checkpoint 1.",
+      keepGoing: { courseId: ENC, fromCourse: true },
+    })
+  })
+
+  it("× in an unfinished lesson leaves without end screens, to resume there", async () => {
+    const lesson = "symmetric-ciphers"
+    const position = { step: "recall", phase: "write" } as const
+    putLesson(db, ENC, lesson, { at: at - 864e5, position })
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    const view = await getPlayerUnit(id)
+    const key = recallDraftKey(ENC, lesson)
+    expect(
+      await exitPlayerSession(id, {
+        activeMs: 65_000,
+        drafts: [{ key, text: "a shared key", updatedAt: 5 }],
+      })
+    ).toEqual({ leaveTo: "/" })
+    expect(sessionRow(id)).toMatchObject({
+      activeMs: 65_000,
+      position: { unit: "lesson", lessonId: lesson },
+      endedAt: at,
+    })
+    expect(await digestOf(getPlayerUnit(id))).toMatch(
+      /^NEXT_REDIRECT;[a-z]+;\/;/
+    )
+    // A late event from the old page changes nothing, and a repeat × only saves.
+    expect(await send(id, view, { kind: "answers-skip" })).toEqual({
+      ok: false,
+      stale: true,
+    })
+    expect(
+      await exitPlayerSession(id, { activeMs: 90_000, drafts: [] })
+    ).toEqual({ leaveTo: "/" })
+    expect(sessionRow(id).activeMs).toBe(65_000)
+
+    const next = await startNewSession({ kind: "standard", courseId: ENC })
+    const resumed = await getPlayerUnit(next.id)
+    expect(resumed.expected.lesson).toEqual(position)
+    expect(resumed.unit).toMatchObject({
+      kind: "recall-write-tick",
+      draft: { text: "a shared key" },
     })
   })
 
@@ -389,11 +466,9 @@ describe("ending and leaving", () => {
   })
 
   it("breaks a tie between sessions started in the same millisecond", async () => {
-    leapDue()
+    // Nothing is due, so each starts at its summary.
     const { id: first } = await startNewSession({ kind: "reviews_only" })
-    await exitPlayerSession(first, { activeMs: 0, drafts: [] })
     const { id: second } = await startNewSession({ kind: "reviews_only" })
-    await exitPlayerSession(second, { activeMs: 0, drafts: [] })
     expect(sessionRow(first).startedAt).toBe(sessionRow(second).startedAt)
     expect(await digestOf(getPlayerUnit(first))).toMatch(
       /^NEXT_REDIRECT;[a-z]+;\/;/
@@ -1093,7 +1168,7 @@ describe("lesson steps", () => {
       stale: true,
     })
     expect(sessionRow(id)).toMatchObject({
-      position: { unit: "end", screen: "summary" },
+      position: { unit: "lesson", lessonId: "hash-functions" },
       endedAt: at,
     })
     expect(lessonRow()!.skipped).toBe(true)
@@ -1445,11 +1520,36 @@ describe("a checkpoint", () => {
     expect(done.unit).toEqual({
       kind: "course-complete",
       line: "1 lesson · 1 checkpoint · reviews continue for all 3 concepts",
+      exited: false,
       keyQuestions: [
         expect.objectContaining({ id: "q1", notes: "0 notes" }),
         expect.objectContaining({ id: "q2", notes: "1 note" }),
         expect.objectContaining({ id: "q3", notes: "0 notes" }),
       ],
+    })
+  })
+
+  it("× that completes the course shows that screen, and never the summary", async () => {
+    leapDone()
+    const { id } = await startNewSession({ kind: "standard", courseId: LEAP })
+    for (const [i, item] of [
+      exercise({ type: "fill", text: "2400" }),
+      exercise({ type: "mc", optionId: "x-leap-drift-97" }),
+      exercise({ type: "scenario", optionId: "x-leap-julian-drop" }),
+      exercise({ type: "short", text: "drift", ticked: [0, 1] }, null),
+    ].entries())
+      await answerAt(id, i, item)
+    // At the mastery summary, before **Continue**.
+    expect(await exitPlayerSession(id, { activeMs: 1000, drafts: [] })).toEqual(
+      { leaveTo: null }
+    )
+    expect(sessionRow(id).position).toEqual({
+      unit: "end",
+      screen: "course-complete",
+    })
+    expect((await getPlayerUnit(id)).unit).toMatchObject({
+      kind: "course-complete",
+      exited: true,
     })
   })
 

@@ -324,7 +324,7 @@ export interface SummaryUnitView {
   kind: "summary"
   line: string
   /** **Keep going** starts a `standard` session on this course, when it holds work. */
-  keepGoing: { courseId: string | null } | null
+  keepGoing: { courseId: string | null; fromCourse: boolean } | null
 }
 
 /** The mastery summary after a checkpoint's last exercise (WF-G2). */
@@ -366,6 +366,8 @@ export interface CourseCompleteUnitView {
   kind: "course-complete"
   /** "4 lessons · 2 checkpoints · reviews continue for all 12 concepts". */
   line: string
+  /** Shown on the way out by **×**: **Continue** leaves (#28). */
+  exited: boolean
   /** Each key question with "{k} notes". */
   keyQuestions: { id: string; text: string; notes: string }[]
 }
@@ -387,6 +389,8 @@ export interface PlayerView {
   minutes: number
   activeMs: number
   hideTimer: boolean
+  /** Where leaving the session goes: Today or the course page (#28). */
+  returnTo: string
   /** The position the next event is checked against (§8.4). */
   expected: { session: SessionPosition; lesson: LessonPosition | null }
   /** The unit component is keyed by this, so its state resets per unit. */
@@ -405,6 +409,12 @@ const reviewQueueOf = (row: SessionRow) => row.reviewQueue as ReviewQueueItem[]
 
 function courseOf(db: Conn, row: SessionRow): CourseState | null {
   return row.courseId === null ? null : loadCourseState(db, row.courseId)
+}
+
+/** Where leaving the session goes (#28); Today if that course is gone. */
+function returnPath(db: Conn, row: SessionRow): string {
+  const id = row.fromCourseId
+  return id !== null && loadCourseState(db, id) ? `/courses/${id}` : "/"
 }
 
 /** The session's target now, with lessons it skipped left out (§7.6). */
@@ -478,14 +488,16 @@ function targetEstimate(cp: CourseState, target: Target): number {
 // --- getPlayerUnit ----------------------------------------------------------
 
 type Loaded =
-  { kind: "missing" } | { kind: "gone" } | { kind: "view"; view: PlayerView }
+  | { kind: "missing" }
+  | { kind: "gone"; to: string }
+  | { kind: "view"; view: PlayerView }
 
 /**
  * The session's current unit with every item it holds, rendered where it is
  * content (§8.4). A lesson unit that loads creates or resumes the lesson's
  * row and sets `last_session_id` (§7.3). An ended session shows its end
- * screens while it is the most recent session; once a newer one exists, its
- * URL redirects to Today (§7.7).
+ * screens while it is the most recent session; once a newer one exists, or if
+ * it ended without them, its URL redirects to where it started (§7.7, #28).
  */
 export async function getPlayerUnit(sessionId: string): Promise<PlayerView> {
   await requireLearner()
@@ -503,12 +515,12 @@ export async function getPlayerUnit(sessionId: string): Promise<PlayerView> {
         .limit(1)
         .get()
       if (latest?.id !== row.id || row.position.unit !== "end")
-        return { kind: "gone" }
+        return { kind: "gone", to: returnPath(tx, row) }
     }
     return { kind: "view", view: buildView(tx, row, at, day) }
   })
   if (result.kind === "missing") notFound()
-  if (result.kind === "gone") redirect("/")
+  if (result.kind === "gone") redirect(result.to)
   return result.view
 }
 
@@ -521,6 +533,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     minutes: row.minutes,
     activeMs: row.activeMs,
     hideTimer: settings.hideTimer,
+    returnTo: returnPath(tx, row),
   }
   const pos = row.position
   const live = { timer: "live" as const, steps: null, tag: null, skip: null }
@@ -647,7 +660,8 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         steps: null,
         skip: null,
       },
-      unit: courseCompleteUnit(tx, cp),
+      // No event brought it here: × did.
+      unit: courseCompleteUnit(tx, cp, row.lastEventId === null),
     }
   }
   return {
@@ -1137,7 +1151,11 @@ function masterySummary(
 }
 
 /** WF-G3: the course's shape, then each key question with its notes. */
-function courseCompleteUnit(tx: Tx, cp: CourseState): CourseCompleteUnitView {
+function courseCompleteUnit(
+  tx: Tx,
+  cp: CourseState,
+  exited: boolean
+): CourseCompleteUnitView {
   const courseId = cp.course.id
   const counts = new Map(
     tx
@@ -1156,6 +1174,7 @@ function courseCompleteUnit(tx: Tx, cp: CourseState): CourseCompleteUnitView {
   return {
     kind: "course-complete",
     line: courseCompleteLine(cp.course, concepts),
+    exited,
     keyQuestions: cp.course.keyQuestions.map((q) => ({
       id: q.id,
       text: q.text,
@@ -1204,7 +1223,9 @@ function summaryUnit(
   return {
     kind: "summary",
     line,
-    keepGoing: holds ? { courseId: row.courseId } : null,
+    keepGoing: holds
+      ? { courseId: row.courseId, fromCourse: row.fromCourseId !== null }
+      : null,
   }
 }
 
@@ -1893,32 +1914,38 @@ export async function saveDraftText(d: DraftView): Promise<void> {
 }
 
 /**
- * **×** (§7.7, R8): saves the drafts and the active time, then moves to the
- * end screens and ends the session. Exiting an ended session only saves.
+ * **×** (§7.7, #28): saves the drafts and the active time and ends the session.
+ * The position stays, so there is no end screen, and `leaveTo` says where to
+ * go. A session that made its course *Complete* moves to that screen first
+ * (`leaveTo` null). Exiting an ended session only saves.
  */
 export async function exitPlayerSession(
   sessionId: string,
   input: { activeMs: number; drafts: readonly DraftView[] }
-): Promise<void> {
+): Promise<{ leaveTo: string | null }> {
   await requireLearner()
   const at = now()
-  getDb().transaction((tx) => {
+  return getDb().transaction((tx) => {
     const row = readSession(tx, sessionId)
     if (!row) throw new DalError("unknown_session", `No session ${sessionId}`)
     upsertDrafts(tx, input.drafts)
-    if (row.endedAt !== null) return
+    if (row.endedAt !== null)
+      return {
+        leaveTo: row.position.unit === "end" ? null : returnPath(tx, row),
+      }
     const activeMs = Math.max(row.activeMs, Math.round(input.activeMs))
-    const cp = courseOf(tx, row)
+    const complete = sessionMadeComplete(tx, row, courseOf(tx, row))
     tx.update(session)
       .set({
         activeMs,
-        position: endPosition(sessionMadeComplete(tx, row, cp)),
+        position: complete ? endPosition(true) : row.position,
         // No event ended it, so an Undo cannot reopen it (`undoPlayerSkip`).
         lastEventId: null,
         endedAt: at,
       })
       .where(eq(session.id, row.id))
       .run()
+    return { leaveTo: complete ? null : returnPath(tx, row) }
   })
 }
 

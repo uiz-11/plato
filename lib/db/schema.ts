@@ -208,6 +208,8 @@ export const session = sqliteTable(
     kind: text("kind").$type<SessionKind>().notNull(),
     minutes: integer("minutes").$type<SessionMinutes>().notNull(),
     courseId: text("course_id"), // null for a session without a target
+    // The course whose page started it, to return there; null for Today (#28).
+    fromCourseId: text("from_course_id"),
     reviewQueue: text("review_queue", { mode: "json" })
       .$type<unknown[]>()
       .notNull()

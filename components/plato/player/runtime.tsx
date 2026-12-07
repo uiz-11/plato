@@ -76,7 +76,7 @@ interface PlayerRuntime {
   lessonStep: { lessonId: string; step: LessonStep | null } | undefined
   /** Undo on the "Lesson N skipped" toast (§8.3), naming the skip's event. */
   undoSkip: (lessonId: string, skipEventId: string) => Promise<void>
-  /** **×**: saves drafts and the active time, then the end screens. */
+  /** **×**: saves drafts and the active time, then leaves or ends (§7.7). */
   exit: () => Promise<void>
   /** A finish or **×** is under way: the other waits (× is disabled). */
   busy: boolean

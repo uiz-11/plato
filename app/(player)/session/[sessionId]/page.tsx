@@ -65,6 +65,7 @@ export default async function SessionPage(
         activeMs={view.activeMs}
         minutes={view.minutes}
         hideTimer={view.hideTimer}
+        returnTo={view.returnTo}
         title={frame.title}
         subtitle={frame.subtitle}
         tag={frame.tag}
@@ -195,7 +196,13 @@ function Unit({ view }: { view: PlayerView }) {
         />
       )
     case "summary":
-      return <SessionComplete line={unit.line} keepGoing={unit.keepGoing} />
+      return (
+        <SessionComplete
+          line={unit.line}
+          keepGoing={unit.keepGoing}
+          returnTo={view.returnTo}
+        />
+      )
     case "checkpoint":
       return (
         <CheckpointUnit
@@ -214,7 +221,12 @@ function Unit({ view }: { view: PlayerView }) {
       )
     case "course-complete":
       return (
-        <CourseComplete line={unit.line} keyQuestions={unit.keyQuestions} />
+        <CourseComplete
+          line={unit.line}
+          keyQuestions={unit.keyQuestions}
+          exited={unit.exited}
+          returnTo={view.returnTo}
+        />
       )
   }
 }

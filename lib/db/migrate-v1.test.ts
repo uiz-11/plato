@@ -16,7 +16,13 @@ import { readRequestBuilds, readRequests } from "@/lib/dal/load"
 
 import { openDb, type Db } from "./client"
 import { migrate, migrationsFolder } from "./migrate"
-import { attempt, chatgptConnection, courseRequest, settings } from "./schema"
+import {
+  attempt,
+  chatgptConnection,
+  courseRequest,
+  session,
+  settings,
+} from "./schema"
 
 // A v1 database upgrades in place (tasks T002, spec FR-009): its rows survive,
 // the v1.1 tables arrive empty, and v1 outcomes keep their meaning.
@@ -63,6 +69,11 @@ it("upgrades a v1 database and keeps its rows", () => {
     )
     .run()
   db.$client.prepare("UPDATE settings SET session_minutes = 20").run()
+  db.$client
+    .prepare(
+      "INSERT INTO session (id, kind, minutes, course_id, position, started_at, ended_at) VALUES ('s1', 'standard', 15, 'leap-years', '{}', 1, 2)"
+    )
+    .run()
   db.insert(attempt)
     .values({
       id: "a1",
@@ -84,6 +95,8 @@ it("upgrades a v1 database and keeps its rows", () => {
   )
   expect(db.select().from(settings).get()?.sessionMinutes).toBe(20)
   expect(db.select().from(attempt).all()).toHaveLength(1)
+  // A session from before the upgrade returns to Today (#28).
+  expect(db.select().from(session).get()?.fromCourseId).toBe(null)
   expect(db.select().from(courseRequest).all()).toEqual([
     { id: "r1", text: "Tides", createdAt: 1, operatorReservedAt: null },
     { id: "r2", text: "Wi-Fi", createdAt: 2, operatorReservedAt: null },

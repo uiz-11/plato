@@ -122,16 +122,32 @@ describe("player actions", () => {
     )
   })
 
-  it("exits with drafts and refreshes", async () => {
+  it("saves drafts on ×, then replaces the session with Today", async () => {
     const { id } = await startNewSession({ kind: "reviews_only" })
-    expect(
-      await exitSession(id, 5000, [
+    await expect(
+      exitSession(id, 5000, [
         { key: "recall:leap-years:leap-rule", text: "x", updatedAt: 1 },
       ])
-    ).toEqual({ ok: true })
+    ).rejects.toMatchObject({
+      digest: expect.stringMatching(/^NEXT_REDIRECT;replace;\/;/),
+    })
     expect(refresh).toHaveBeenCalledOnce()
     expect(db.select().from(session).get()?.endedAt).not.toBeNull()
     expect(db.select().from(draft).all()).toHaveLength(1)
+  })
+
+  it("redirects × to the course page the session started on", async () => {
+    const courseId = "how-encryption-works"
+    const { id } = await startNewSession({
+      kind: "standard",
+      courseId,
+      fromCourse: true,
+    })
+    await expect(exitSession(id, 5000, [])).rejects.toMatchObject({
+      digest: expect.stringMatching(
+        /^NEXT_REDIRECT;replace;\/courses\/how-encryption-works;/
+      ),
+    })
   })
 
   it("saves a draft", async () => {
