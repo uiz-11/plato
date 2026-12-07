@@ -101,3 +101,53 @@ Use an authenticated shell event stream and refresh from persisted state on reco
 ### Deployment and restore
 
 Plato runs on the learner's computer or on a server they run themselves. V1.1 retires the v1 Fly.io configuration (T012). Persist credentials, build work, and published courses alongside the database. Back up a consistent database and published catalog without credentials or unfinished work. Restore both before starting the runner. Missing credentials resolve to *Not connected*.
+
+## Release record (T014)
+
+Recorded 2026-12-06 on the maintainer's Mac (Node 26), with one real ChatGPT Plus/Pro account. Both builds ran against a production-mode standalone server on `localhost`, with its own database. Numbers come from `npm run build:report` (D1 in [decisions](decisions.md)). Token counts are a lower bound: an interrupted request reports no usage.
+
+### Checks
+
+- CI is green on the release branch: unit tests, `content:check`, the Docker drill, and 168 e2e tests. The drill now also runs the display check with the image's own Chromium. A new e2e test confirms SC-006: a lesson, its reviews and the checkpoint send no model requests.
+- `npm run builder:eval` passes 11 of 11 scenarios.
+- **Authorization scope** — Both connections were granted `chatgpt.tokens.use.direct`, and every model request used it.
+- **Admission from the server (research D1)** — Not tested. No server was available, so v1.1 is verified for installs on the learner's computer only (D4).
+
+### App build: "How do tides form?"
+
+*Done* in 18 min 30 s, with no queue wait. A mini course: one module, two lessons, about 1,200 words, 16 exercises including a 4-exercise checkpoint, and 4 sources from NOAA, NASA and OpenStax. All 11 claim sets were confirmed. Two sentences were published marked *uncertain*. Editorial review found nothing that needed a change. The display check passed.
+
+| Stage | Attempts | Model requests | Tokens | Time |
+| --- | --: | --: | --: | --: |
+| Key questions | 1 | 1 | 535 | 5 s |
+| Scope | 1 | 1 | 1,122 | 13 s |
+| Research | 1 | 6 | 120,183 | 1 min 28 s |
+| Write | 2 | 12 | 175,302 | 5 min 24 s |
+| Check | 3 | 87 | 872,305 | 11 min 20 s |
+| Publish | 1 | 0 | 0 | 0 s |
+| **Total** | | **107** | **1,169,447** (96% input) | **18 min 30 s** |
+
+- **Write** — The first draft failed structural validation: `course.yaml` gave `keyQuestions` as an object, along with 155 other problems. The second draft passed.
+- **Check** — Every failure was a claim check. Blind solving and review passed on every attempt.
+  - Attempt 1 (131k tokens) found 70 problems: 62 claims that their source did not support, and 8 quoted passages that are not in the source text.
+  - The first fix broke the format of 12 paragraphs, which the repair step restored within the attempt. Attempt 2 (511k) left 7 quoted passages that are not in the source text.
+  - Attempt 3 (231k) passed, with the two claims marked *uncertain*.
+- **Where usage goes** — The fix loop used about 548k tokens, 47% of the build, because each turn resends the growing history and the files it read. Claim checks used about 233k (20%), since each one includes the source text. Each attempt blind-solved all 16 exercises again, because every fix changed the lesson briefs that the exercises' hashes cover.
+- **Judge consistency** — From one attempt to the next, the number of problems only fell: 70, then 7, then 0. No claim or review finding came back after a fix cleared it. One real build cannot measure consistency between runs.
+
+### CLI build: "What is compound interest?"
+
+*Not built* after 11 min 13 s and 568,511 tokens across 58 model requests.
+
+- **Stages** — Key questions, Scope and Research passed on their first attempt, using 556, 1,178 and 62,259 tokens. Write passed on its second attempt and used 366,668 tokens; its first draft had the same `keyQuestions` error as the app build. Check used 137,850 tokens over three attempts.
+- **Check** — Attempts 1 and 2 failed on editorial review: no pointer to personalized financial advice, then a loose explanation of the formula. Fixes cleared both.
+- **Failure** — Attempt 3 then ran the display check for the first time, and it failed on the phone. The brief wrote amounts such as "5% of $100 is $5", and the renderer read the text between the two `$` signs as math. The result is an unbreakable span 167 px wider than the column.
+- **Recovery** — The build was stopped with Ctrl-C during Check and run again. It resumed and repeated only the interrupted blind solve. The terminal showed the same stages and activity as the app.
+
+Publication through `course:publish` was not exercised. T015 does it.
+
+### Findings carried forward
+
+- T015: ground Write in the source text, scope fixes to a lesson, keep blind solves whose exercise and brief text are unchanged, stop reading currency as math, and run the display check on every Check attempt.
+- When a CLI build ends *Not built*, the CLI deletes its workspace, so a start-over begins at Key questions. The app keeps the workspace (FR-010).
+- Rarely, an axe check reports `document-title` while a page's `<title>` is momentarily missing (journey-2 in CI, journey-7 locally at 1 in 50). The cause is not known yet.
