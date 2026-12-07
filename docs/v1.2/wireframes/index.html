@@ -601,11 +601,11 @@
   <p class="sub">A lesson that isn't built yet shows its build status where a built lesson shows its learning status. A row shows one or the other, never both. Build statuses use v1.1's colored dot and a word; <i>Building</i> is the #69 blue dot everywhere, in rows and in the sidebar. Learning statuses keep v1's shapes.</p>
   <div class="legend">
     <div class="hdr2">Status</div><div class="hdr2">Means</div><div class="hdr2">Row action</div>
-    <div><span class="sd plan">Planned</span></div><div>In the outline. Nothing queued yet.</div><div>⋯ › Build lesson</div>
+    <div><span class="sd plan">Planned</span></div><div>In the outline. Nothing queued yet.</div><div>⋯ › Build lesson (hidden while ChatGPT can't build)</div>
     <div><span class="sd wait">Queued</span></div><div>Waiting behind another build</div><div>⋯ › View build, Cancel build</div>
     <div><span class="sd run">Building</span></div><div>Write, Check or Publish is running</div><div>Row opens its build page. ⋯ › Cancel build</div>
     <div><span class="sd pause">Paused</span></div><div>Usage ran out mid-build (v1.1 FR-011)</div><div>Row opens its build page</div>
-    <div><span class="sd bad">Not built</span></div><div>Failed its gates. One-line reason under the row.</div><div><span class="btn ghost sm">Try again</span> → confirm (B4)</div>
+    <div><span class="sd bad">Not built</span></div><div>Failed its gates. One-line reason under the row.</div><div><span class="btn ghost sm">Try again</span> → confirm (B4). Hidden while ChatGPT can't build.</div>
     <div><span class="sd need">Waiting for ChatGPT</span></div><div>Can't build: not connected, not eligible, or no usage left. The fix is in the course alert (C2).</div><div>None in the row</div>
     <div><span class="lstat"><span class="dot"></span>Not started</span> …</div><div>Built. Back to v1's learning statuses.</div><div>As v1</div>
   </div>
@@ -796,6 +796,7 @@
         <li><span class="n">1</span><span>One alert for the course, above the tabs, so it shows on Answers and Sources too. Rows only show the state. The alert names the fix in words. <span class="ref">FR-003 (wording being updated, agreed by Yuyucai)</span></span></li>
         <li><span class="n">2</span><span>Other causes use the same alert with different words. <i>Not eligible</i>: “This ChatGPT account can't build courses. Switch accounts in Settings.” <i>Usage limit</i>: “You've reached your ChatGPT usage limit. Building continues when usage is available.” In that case there's no button, and a build that was running shows <i>Paused</i>.</span></li>
         <li><span class="n">3</span><span>Courses that are fully built never show this alert.</span></li>
+        <li><span class="n">4</span><span>While ChatGPT can't build, actions that need it are hidden: <b>Build lesson</b> in ⋯, and <b>Try again</b> on <i>Not built</i> rows (the reason line stays). <b>Cancel build</b> still shows. <span class="ref">FR-003</span></span></li>
       </ol>
     </figure>
   </div>
@@ -818,11 +819,15 @@
         <div class="thumb"><div class="when">Nothing due, Lesson 3 not built</div>
           <div class="t">Lesson 3 wasn't built</div><div class="s">The sources didn't back up two of its claims.</div>
           <div class="btns" style="justify-content:flex-start"><span class="btn sm">Try again</span><span class="btn ghost sm">Open course</span></div></div>
+        <div class="thumb"><div class="when">Nothing due, ChatGPT not connected</div>
+          <div class="t">Reconnect ChatGPT to build the rest of this course</div><div class="s">Lesson 3 can't be built until you do. Built lessons still work.</div>
+          <div class="btns" style="justify-content:flex-start"><span class="btn sm">Open Settings</span><span class="btn ghost sm">Open course</span></div></div>
       </div>
       <ol class="notes">
         <li><span class="n">1</span><span>With reviews due, the session starts as usual. Its card says what will happen.</span></li>
         <li><span class="n">2</span><span>“Next activity” follows v1 session planning, which skips content that isn't built (FR-012). If another course has a built lesson waiting, Today offers that course first, as in v1.</span></li>
         <li><span class="n">3</span><span><b>Try again</b> on Today opens the same confirm dialog as Syllabus (B4). <span class="ref">FR-006</span></span></li>
+        <li><span class="n">4</span><span>When ChatGPT can't build, the card uses the course alert's words from C2 (not eligible and usage limit too). With reviews due, the first card's line reads “Lesson 3 is waiting for ChatGPT”. <span class="ref">FR-003</span></span></li>
       </ol>
     </figure>
 
@@ -838,7 +843,7 @@
         </div></div>
       </div>
       <ol class="notes">
-        <li><span class="n">1</span><span>If Lesson 3 finishes during the reviews, the session goes straight on to it, as if it had always been built. See K1.</span></li>
+        <li><span class="n">1</span><span>After the reviews, the session picks what to learn again. If Lesson 3 finished in the meantime, the session goes on to it, and this screen doesn't appear. See K1.</span></li>
         <li><span class="n">2</span><span>The button names where the session started (#28): <b>Back to Today</b>, or <b>Back to course</b> for a session started from the course page.</span></li>
       </ol>
     </figure>
@@ -1027,7 +1032,7 @@
   <h2>K. Open questions</h2>
   <p class="sub">For the PM and Yuyucai before hi-fi.</p>
   <ul class="a11y">
-    <li><b>K1</b> A lesson finishes building during a session's reviews. <b>PM: the session goes on into it</b>, within the session length. v1 plans a session when it starts, so the TL is checking whether adding the lesson partway is feasible.</li>
+    <li><b>K1</b> <b>Decided:</b> a lesson that finishes building during a session's reviews is taken in the same session. After the reviews, the session picks what to learn again, within the session length (D2 note 1).</li>
     <li><b>K2</b> <b>Decided: v1.2 doesn't let the learner skip a lesson that isn't built</b> (greyed in C1). In v1, skipping only postpones a lesson: the checkpoint stays locked and Today brings the lesson back (v1 FR-009, FR-022). So the lesson gets built anyway and skipping saves no usage. Allowing it would also change FR-003 queuing and FR-012 completion. If a lesson is <i>Not built</i> and the learner doesn't want to retry, they can build later lessons from ⋯. The PM is listing this gap in the plan's open questions.</li>
     <li><b>K3</b> #69 is part of v1.2, since every Building status uses its dot. Whether #29 and #68 go in is decided when the plan is written.</li>
   </ul>
