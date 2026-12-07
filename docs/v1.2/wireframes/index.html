@@ -584,6 +584,14 @@
   .bs.sub { min-height: 22px; padding-left: 106px; }
   .bs.sub:last-of-type { padding-bottom: 6px; }
   .mslot { display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 14px; border-radius: var(--r-l); background: var(--fill); }
+  .tip { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--mid);
+         color: var(--mid); font: italic 700 10px/1 Georgia, serif; vertical-align: middle; flex: none; }
+  .tip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .tipw { position: relative; display: inline-flex; gap: 6px; align-items: center; }
+  .tipbox { position: absolute; left: 0; top: 24px; width: 280px; z-index: 2; background: var(--ink); color: #fff; font-size: 12px;
+            line-height: 1.45; border-radius: var(--r-m); padding: 8px 10px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  .tipbox .link { color: #fff; }
+  .tipbox::before { content: ""; position: absolute; left: 40px; top: -5px; width: 10px; height: 10px; background: var(--ink); transform: rotate(45deg); }
 </style>
 </head>
 <body>
@@ -617,7 +625,7 @@
     <div><span class="sd wait">Queued</span></div><div>Waiting behind another build</div><div>⋯ › View build, Cancel build</div>
     <div><span class="sd run">Building</span></div><div>Write, Check or Publish is running</div><div>Row opens its build page. ⋯ › Cancel build</div>
     <div><span class="sd pause">Paused</span></div><div>Usage ran out mid-build (v1.1 FR-011)</div><div>Row opens its build page</div>
-    <div><span class="sd bad">Not built</span></div><div>Failed its gates. One-line reason under the row.</div><div><span class="btn ghost sm">Try again</span> → confirm (B4). Hidden while ChatGPT can't build.</div>
+    <div><span class="sd bad">Not built</span> <span class="tip">i</span></div><div>Failed its gates. The <span class="tip">i</span> opens the one-line reason.</div><div><span class="btn ghost sm">Try again</span> → confirm (B4). Hidden while ChatGPT can't build.</div>
     <div><span class="sd need">Waiting for ChatGPT</span></div><div>Can't build: not connected, not eligible, or no usage left. The fix is in the course alert (C2).</div><div>None in the row</div>
     <div><span class="lstat"><span class="dot"></span>Not started</span> …</div><div>Built. Back to v1's learning statuses.</div><div>As v1</div>
   </div>
@@ -705,8 +713,8 @@
             <div><div class="t">0 of 4 completed</div><div class="s">Plato builds each lesson when you get close to it.</div></div>
             <div class="mod">Module 1 · The pull of the Moon</div>
             <div class="list">
-              <div class="srow"><span>1. Why there are two bulges</span><span class="sd bad">Not built</span><span class="slotr"><span class="btn ghost sm">Try again</span></span><span class="ic">⋯</span>
-                <span class="why">The sources didn't back up two of the lesson's claims. <span class="link">Details</span></span></div>
+              <div class="srow"><span>1. Why there are two bulges</span><span class="tipw"><span class="sd bad">Not built</span><span class="tip on">i</span>
+                  <span class="tipbox">The sources didn't back up two of the lesson's claims. <span class="link">Details</span></span></span><span class="slotr"><span class="btn ghost sm">Try again</span></span><span class="ic">⋯</span></div>
               <div class="srow"><span>2. Spring and neap tides</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic">⋯</span></div>
               <div class="srow ck"><span>Checkpoint 1</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span></span></div>
             </div>
@@ -714,8 +722,9 @@
         </div>
       </div>
       <ol class="notes">
-        <li><span class="n">1</span><span>The reason is v1.1's <i>Not built</i> reason, cut to one line. <b>Details</b> opens that lesson's build page. <span class="ref">v1.1 FR-018</span></span></li>
-        <li><span class="n">2</span><span>Later in a course the header goes back to <b>Continue</b> for the next lesson that's built. Only a <i>Not built</i> lesson that's next in order replaces the header button.</span></li>
+        <li><span class="n">1</span><span>The reason sits behind the <span class="tip">i</span> next to <i>Not built</i>, drawn open here. It's v1.1's <i>Not built</i> reason, cut to one line. <b>Details</b> opens that lesson's build page. <span class="ref">v1.1 FR-018</span></span></li>
+        <li><span class="n">2</span><span>Because it holds a link, it's a toggletip, not a hover tooltip: click or tap opens it, and Esc or a click outside closes it. On desktop, hover also shows it. The button is named “Why Lesson 1 wasn't built”.</span></li>
+        <li><span class="n">3</span><span>Later in a course the header goes back to <b>Continue</b> for the next lesson that's built. Only a <i>Not built</i> lesson that's next in order replaces the header button.</span></li>
       </ol>
     </figure>
 
@@ -808,7 +817,7 @@
         <li><span class="n">1</span><span>One alert for the course, above the tabs, so it shows on Answers and Sources too. Rows only show the state. The alert names the fix in words. <span class="ref">FR-003</span></span></li>
         <li><span class="n">2</span><span>Other causes use the same alert with different words. <i>Not eligible</i>: “This ChatGPT account can't build courses. Switch accounts in Settings.” <i>Usage limit</i>: “You've reached your ChatGPT usage limit. Building continues when usage is available.” In that case there's no button, and a build that was running shows <i>Paused</i>.</span></li>
         <li><span class="n">3</span><span>Courses that are fully built never show this alert.</span></li>
-        <li><span class="n">4</span><span>In all three cases (not connected, not eligible, usage limit), actions that start a build are hidden: <b>Build lesson</b> in ⋯, and <b>Try again</b> on <i>Not built</i> rows (the reason line stays). <b>Cancel build</b> still shows. <span class="ref">FR-003</span></span></li>
+        <li><span class="n">4</span><span>In all three cases (not connected, not eligible, usage limit), actions that start a build are hidden: <b>Build lesson</b> in ⋯, and <b>Try again</b> on <i>Not built</i> rows (the reason <span class="tip">i</span> stays). <b>Cancel build</b> still shows. <span class="ref">FR-003</span></span></li>
       </ol>
     </figure>
   </div>
@@ -1009,15 +1018,13 @@
         <div class="pbody">
           <div class="mod">Module 2 · Coasts change the tide</div>
           <div class="list">
-            <div class="item" style="flex-wrap:wrap"><span class="grow">3. Why some bays have huge tides<br><span class="sd bad">Not built</span></span><span class="ic">⋯</span>
-              <span class="s" style="flex-basis:100%">The sources didn't back up two of its claims.</span>
-              <span class="btn ghost" style="flex-basis:100%">Try again</span></div>
+            <div class="item"><span class="grow">3. Why some bays have huge tides<br><span class="sd bad">Not built</span> <span class="tip">i</span></span><span class="btn ghost sm" style="min-height:44px;display:flex;align-items:center">Try again</span><span class="ic">⋯</span></div>
             <div class="item"><span class="grow">4. Predicting tomorrow's tide<br><span class="sd plan dim">Planned</span></span><span class="ic">⋯</span></div>
           </div>
         </div>
         <div class="tabbar"><div>Today</div><div class="on">Library</div></div>
       </div>
-      <ol class="notes"><li><span class="n">1</span><span>On phone, <b>Try again</b> takes a full-width row (≥ 44 px), under the reason.</span></li></ol>
+      <ol class="notes"><li><span class="n">1</span><span>Same as desktop: tap <span class="tip">i</span> for the reason. <b>Try again</b>, the <span class="tip">i</span> and ⋯ are all ≥ 44 px tap targets.</span></li></ol>
     </figure>
   </div>
 </section>
