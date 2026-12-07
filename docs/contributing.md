@@ -38,4 +38,4 @@ On macOS, two `lib/env.test.ts` `/dev/shm` tests always fail; CI runs on Linux. 
 ## Commits and pull requests
 
 - Commit message: one imperative sentence ending in the task ID, as in `Check in-app builds' display in headless Chromium (T009)`, then a short body.
-- Open the PR against `main`. A code PR needs reviews from two people besides the author; a docs PR needs the maintainer plus one other person. The maintainer merges.
+- Open the PR against `main`. A code PR needs reviews from two engineers besides the author (the maintainer does not review code); a docs PR needs the maintainer plus one other person. The maintainer merges.
