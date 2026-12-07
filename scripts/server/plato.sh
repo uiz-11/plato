@@ -316,16 +316,16 @@ answers() {
   ' >/dev/null 2>&1
 }
 
-# healthy: the app in `plato` answers within 1 minute of starting (spec: Key
-# Entities).
+# healthy [container]: the app in the container, `plato` unless named,
+# answers within 1 minute of starting (spec: Key Entities).
 healthy() {
-  local end=$((SECONDS + 60)) status
+  local end=$((SECONDS + 60)) status name=${1:-plato}
   while [ $SECONDS -lt $end ]; do
-    status=$(docker container inspect -f '{{.State.Status}} {{.RestartCount}}' plato 2>/dev/null) ||
+    status=$(docker container inspect -f '{{.State.Status}} {{.RestartCount}}' "$name" 2>/dev/null) ||
       return 1
     # An app that exited at start-up is not healthy, even once restarted.
     [ "$status" = "running 0" ] || [ "$status" = "created 0" ] || return 1
-    answers && return 0
+    answers "$name" && return 0
     sleep 1
   done
   return 1
@@ -579,8 +579,10 @@ upgrade() {
       served=$(running_commit)
       rm -f "$earliest_backup"
     fi
-    # Stopped first, so the app shuts down cleanly before the backup.
-    docker stop plato >/dev/null 2>&1 || true
+    # One that served is stopped first, so it shuts down cleanly before the
+    # backup. One that did not is killed (exit 137): a clean stop here, cut
+    # short by a power loss, would read as served to the next deploy (D2).
+    [ -z "$served" ] || docker stop plato >/dev/null 2>&1 || true
     docker rm -f plato >/dev/null || {
       # Whichever was running, stopped for this deploy, runs again.
       local back=1
@@ -620,6 +622,9 @@ upgrade() {
     if restart_previous; then not_deployed; else result="App down"; fi
     return
   fi
+  # On disk before the new version starts: a rollback after a power loss
+  # restores it (spec: Edge Cases). The volume is on this host's disks.
+  sync || echo "The backup could not be synced, so a power loss may lose it."
   # Kept from the first run since plato-previous stopped: a later one may
   # back up data a newer version wrote.
   # Synced, with its directory, as a power loss is what it is for: an
@@ -724,14 +729,15 @@ upgrade() {
 
 # stage_backup <backup>: stages it with the previous version's own db:restore
 # ($image), which refuses one it can't read (FR-013), and keeps what it said
-# in staged_out. The previous version swaps it in when it next starts.
+# in staged_out. The previous version swaps it in when it next starts. Held
+# in memory, not a file, so a full disk never hides the refusal.
 staged_out=
 stage_backup() {
   local status=0
   staged_out=$(docker run --rm --network none -v plato-data:/data --env-file "$settings" \
     "$image" node scripts/db-restore.ts "$1" 2>&1) || status=$?
-  [ -z "$staged_out" ] || sed 's/^/  | /' <<<"$staged_out"
-  return $status
+  [ -z "$staged_out" ] || printf '%s\n' "$staged_out" | sed 's/^/  | /'
+  return "$status"
 }
 
 # refused_newer <output>: db:restore or the app's start-up refused data a
@@ -776,33 +782,44 @@ on_data() {
 # version migrated (FR-013): if it says so, it then starts on the first
 # pre-deploy backup since it stopped.
 restart_previous() {
-  if ! docker rename plato-previous plato; then
-    echo "plato-previous could not be renamed plato, so the previous version stays stopped as plato-previous."
-    return 1
-  fi
   # Its log from this start only: an earlier run's refusal is no reason to
   # drop the data saved since.
-  local since
-  since=$(now)
-  docker start plato >/dev/null && healthy && return
-  local earlier
-  # Never this run's own backup, which holds the data it refuses.
-  if [ -z "${1:-}" ] && earlier=$(earlier_backup "${backup:-}") &&
-    refused_newer "$(docker logs --since "$since" --tail 50 plato 2>&1)"; then
-    echo "The previous version is not healthy on the data the deploy that was cut short left, so it restores $earlier, from before that deploy started a newer version."
-    docker stop plato >/dev/null 2>&1 || true
-    if ! stage_backup "$earlier"; then
-      echo "$earlier could not be staged, so the previous version stays stopped as plato. Restore $earlier by hand."
-      return 1
-    fi
-    if docker start plato >/dev/null && healthy; then
-      restored_earlier=1
-      return
-    fi
-    # Its start may already have swapped the staged backup in.
-    echo "$earlier was staged, and the previous version, as plato, did not start healthy on it, which may have restored it already. Check the data before restoring $earlier by hand."
+  local since ok=
+  since=$(date -u +%Y-%m-%dT%H:%M:%S.%NZ)
+  # Started and checked as plato-previous, renamed last: a power loss before
+  # the rename leaves plato-previous, so the next deploy still finds the
+  # rollback cut short and its record, even while it restores the earlier
+  # backup.
+  if ! docker start plato-previous >/dev/null; then
+    echo "plato-previous could not be started, so the previous version stays stopped as plato-previous."
     return 1
   fi
+  local earlier
+  if healthy plato-previous; then
+    ok=1
+  # Never this run's own backup, which holds the data it refuses.
+  elif [ -z "${1:-}" ] && earlier=$(earlier_backup "${backup:-}") &&
+    refused_newer "$(docker logs --since "$since" --tail 50 plato-previous 2>&1)"; then
+    echo "The previous version is not healthy on the data the deploy that was cut short left, so it restores $earlier, from before that deploy started a newer version."
+    docker stop plato-previous >/dev/null 2>&1 || true
+    if ! stage_backup "$earlier"; then
+      echo "$earlier could not be staged, so the previous version stays stopped as plato-previous. Restore $earlier by hand."
+      return 1
+    fi
+    if docker start plato-previous >/dev/null && healthy plato-previous; then
+      restored_earlier=1 ok=1
+    else
+      # Its start may already have swapped the staged backup in.
+      docker rename plato-previous plato >/dev/null 2>&1 || true
+      echo "$earlier was staged, and the previous version, as plato, did not start healthy on it, which may have restored it already. Check the data before restoring $earlier by hand."
+      return 1
+    fi
+  fi
+  if ! docker rename plato-previous plato; then
+    echo "plato-previous could not be renamed plato, so the previous version runs as plato-previous."
+    return 1
+  fi
+  [ -z "$ok" ] || return 0
   echo "The previous version, as plato, is not healthy either."
   # A newer version that served since the deploy cut short was removed; the
   # data is its own (upgrade: served).

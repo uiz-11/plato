@@ -43,9 +43,9 @@ const OLD = "b".repeat(40)
 // refuses to stage a backup whose path contains it, as for one a newer
 // version migrated; the app in an image whose commit is STUB_UNREADABLE exits
 // at start-up until a backup is staged, and one whose commit is STUB_CRASHING
-// always exits (T009). STUB_PREVIOUS_RUNNING=1 runs plato-previous; a
-// container of the commit STUB_STOPPED was stopped cleanly. Each call
-// goes to ~/calls.
+// always exits (T009). STUB_PREVIOUS_RUNNING=1 runs plato-previous, as does
+// starting it; a container of the commit STUB_STOPPED was stopped cleanly.
+// Each call goes to ~/calls.
 const docker = `#!/bin/bash
 echo "docker $*" >>"$HOME/calls"
 c=$HOME/docker
@@ -57,7 +57,7 @@ bad() { { [ -n "$STUB_UNHEALTHY" ] && [ "$(cat "$c/$1")" = "$STUB_UNHEALTHY" ]; 
 case $1 in
   container) [ -e "$c/$name" ] || exit 1
     case $4 in
-      *State.Status*) if [ "$name" = plato-previous ]; then st="exited 0"
+      *State.Status*) if [ "$name" = plato-previous ] && [ ! -e "$HOME/previous-started" ]; then st="exited 0"
           [ -z "$STUB_PREVIOUS_RUNNING" ] || st="running 0"
         elif bad "$name"; then st="restarting 1"
         elif [ "$(cat "$c/$name")" = "$STUB_RESTARTED" ]; then st="running 2"
@@ -70,8 +70,9 @@ case $1 in
   build) cat >/dev/null; [ "$STUB_FAILS" != build ] ;;
   create) [ "$STUB_FAILS" != create ] && [ ! -e "$c/plato" ] || exit 1; mkdir -p "$c"; echo "\${name#plato:}" >"$c/plato"; echo c0ffee ;;
   start | stop) [ "$STUB_FAILS" != "$1" ] && [ -e "$c/$name" ] &&
-    { [ "$STUB_FAILS" != start-new ] || [ "$2" != c0ffee ]; } ;;
-  rename) [ -e "$c/$2" ] && [ ! -e "$c/$3" ] && mv "$c/$2" "$c/$3" ;;
+    { [ "$STUB_FAILS" != start-new ] || [ "$2" != c0ffee ]; } || exit 1
+    [ "$name" != plato-previous ] || { [ "$1" = start ] && touch "$HOME/previous-started" || rm -f "$HOME/previous-started"; } ;;
+  rename) [ -e "$c/$2" ] && [ ! -e "$c/$3" ] && mv "$c/$2" "$c/$3" && rm -f "$HOME/previous-started" ;;
   rm) [ "$STUB_FAILS" != rm ] || exit 1; rm -f "$c/$name" ;;
   exec) [ -e "$c/$2" ] && ! bad "$2" ;;
   run) case $* in
@@ -619,6 +620,11 @@ describe("plato.sh upgrade", () => {
     expect(
       at(`sha256:${OLD} node scripts/db-restore.ts /data/backups/pre-deploy-`)
     ).toBeLessThan(at("docker rename plato-previous plato"))
+    // Started before the rename, so a power loss between the two still
+    // leaves plato-previous for the next deploy.
+    expect(at("docker start plato-previous")).toBeLessThan(
+      at("docker rename plato-previous plato")
+    )
     expect(out).toContain("Rolled back.")
     expect(readFileSync(container("plato"), "utf8").trim()).toBe(OLD)
     // A failed deploy prunes no pre-deploy backup.
@@ -835,6 +841,8 @@ describe("plato.sh rollback after a deploy cut short", () => {
     expect(out).toContain(`Deploy ${NEWER} again to serve that data`)
     expect(out).toContain("App down.")
     expect(calls()).not.toContain(`db-restore.ts ${EARLY}`)
+    // It served, so it shuts down cleanly before the backup.
+    expect(calls()).toContain("docker stop plato\n")
     // This run's backup holds what NEWER migrated, so it is not recorded.
     expect(existsSync(record())).toBe(false)
   })
@@ -871,6 +879,8 @@ describe("plato.sh rollback after a deploy cut short", () => {
       at(`sha256:${OLD} node scripts/db-restore.ts ${EARLY}`)
     ).toBeLessThan(at("docker rename plato-previous plato"))
     expect(stdout).toContain(`Previous: ${OLD}\nRolled back.`)
+    // Killed, not stopped: a clean stop would read as served (D2).
+    expect(calls()).not.toContain("docker stop plato\n")
     expect(readFileSync(container("plato"), "utf8").trim()).toBe(OLD)
     // plato-previous is gone, so the record is too.
     expect(existsSync(record())).toBe(false)
@@ -892,10 +902,12 @@ describe("plato.sh rollback after a deploy cut short", () => {
     expect(out).toContain(
       `The previous version is not healthy on the data the deploy that was cut short left, so it restores ${EARLY}, from before that deploy started a newer version.`
     )
+    // Restored as plato-previous, renamed last, so a power loss meanwhile
+    // leaves the record for the next deploy.
     const order = [
-      "docker rename plato-previous plato",
-      "docker stop plato",
+      "docker stop plato-previous",
       `db-restore.ts ${EARLY}`,
+      "docker rename plato-previous plato",
     ].map((text) =>
       calls()
         .split("\n")
