@@ -117,6 +117,7 @@ test("× leaves a review block for Today, with no summary", async ({ page }) => 
 test("a session from the course page returns there", async ({ page }) => {
   const syllabus = `/courses/${ENC.id}/syllabus`
   seed.reset().startLesson(ENC.id, ENC.lessons[0], { step: "read" })
+  await page.goto("/library")
   await page.goto(syllabus)
   await page.getByRole("button", { name: "Continue Lesson 1" }).click()
   await expect(page).toHaveURL(/\/session\//)
@@ -125,7 +126,11 @@ test("a session from the course page returns there", async ({ page }) => {
     .getByRole("button", { name: "Exit session, progress saved" })
     .click()
   await expect(page).toHaveURL(syllabus)
-  // Neither Back nor the old URL returns to the session.
+  // The session left no history entry: Back, Back reaches the page before.
+  await page.goBack()
+  await page.goBack()
+  await expect(page).toHaveURL("/library")
+  // The old URL does not return to the session either.
   await page.goto(`/session/${id}`)
   await expect(page).toHaveURL(syllabus)
 
@@ -194,15 +199,10 @@ test("× saves typed text that never left the field", async ({ page }) => {
   await page
     .getByRole("button", { name: "Exit session, progress saved" })
     .click()
-  // Straight to Today, with no summary; the old URL goes there too (#28).
+  // Straight to Today, with no summary (#28).
   await expect(page).toHaveURL(/\/$/)
   expect(seed.draft(`recall:${ENC.id}:${ENC.lessons[0]}`)).toBe("ciphers")
-  await page.goBack()
-  await expect(
-    page.getByRole("heading", { name: "Session complete" })
-  ).toHaveCount(0)
   // The next session picks up there, with the typed text.
-  await page.goto("/")
   await page.getByRole("button", { name: "Start session" }).click()
   await expect(box).toHaveValue("ciphers")
 })
