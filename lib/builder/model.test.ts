@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
-import { jsonFormat, parse } from "./model"
+import type { ChatGPTConnection } from "@/lib/chatgpt/connection"
+import { buildStep, courseRequest } from "@/lib/db/schema"
+import { createTestDb } from "@/test/db"
+
+import { connectionModel, jsonFormat, jsonTask, parse, toolLoop } from "./model"
 import { SourcesOut } from "./outputs"
 import { untrusted } from "./prompts"
+import { applyEvent, createBuild, StepStore } from "./store"
 
 // Model task plumbing (tasks T006).
 
@@ -110,5 +115,58 @@ describe("parse", () => {
     const date = schema.properties.sources.items.properties.date
     expect(date.pattern).toBeUndefined()
     expect(date.description).toMatch(/YYYY-MM-DD/)
+  })
+})
+
+describe("usage (T014)", () => {
+  it("passes each response's usage to its step, in both kinds of task", async () => {
+    const t = createTestDb()
+    try {
+      t.db
+        .insert(courseRequest)
+        .values({ id: "r1", text: "Tides", createdAt: 1 })
+        .run()
+      createBuild(t.db, { id: "b1", requestId: "r1", origin: "app" }, 1)
+      applyEvent(t.db, "b1", { type: "start" }, 2)
+      const store = new StepStore(t.db, "b1", { now: () => 3 })
+      store.beginAttempt()
+      let n = 0
+      const conn = {
+        respond: async () => ({
+          output: [
+            {
+              type: "message",
+              content: [{ type: "output_text", text: '{"ok":true}' }],
+            },
+          ],
+          usage: { total_tokens: ++n },
+        }),
+      } as unknown as ChatGPTConnection
+      const ctx = { store, model: connectionModel(conn, "reg", false) }
+      await jsonTask(ctx, {
+        task: "draft",
+        activity: "Drafted",
+        instructions: "",
+        input: "",
+        schema: z.strictObject({ ok: z.boolean() }),
+      })
+      await toolLoop(ctx, {
+        task: "write",
+        instructions: "",
+        input: "",
+        tools: { allowed: [] } as unknown as Parameters<
+          typeof toolLoop
+        >[1]["tools"],
+        maxTurns: 1,
+      })
+      expect(
+        t.db.select({ usage: buildStep.usage }).from(buildStep).all()
+      ).toEqual([
+        { usage: { total_tokens: 1 } },
+        { usage: { total_tokens: 2 } },
+      ])
+    } finally {
+      t.close()
+    }
   })
 })

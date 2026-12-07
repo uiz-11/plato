@@ -13,7 +13,9 @@
 #   3. the server's end of `chatgpt:connect` connects the app (T013);
 #   4. a backup restored onto a fresh volume keeps the courses the app
 #      published and their Done builds, and leaves out the credentials and
-#      unfinished builds (T013).
+#      unfinished builds (T013);
+#   5. the display check passes on a fixture course in the image, with the
+#      image's own Chromium (T014).
 # Requests are written straight to SQLite and read back through the pipeline
 # endpoint, so the running server is what is checked.
 set -euo pipefail
@@ -21,6 +23,7 @@ set -euo pipefail
 image=${1:-plato:ci}
 repo=$(cd "$(dirname "$0")/.." && pwd)
 name=plato-drill
+display=plato-drill-display
 volume=plato-drill-data
 port=${DRILL_PORT:-3200}
 passcode=drill-passcode-at-least-20-chars
@@ -29,6 +32,7 @@ url=http://127.0.0.1:$port
 cleanup() {
   docker rm -f "$name" >/dev/null 2>&1 || true
   docker volume rm "$volume" >/dev/null 2>&1 || true
+  docker rm -fv "$display" >/dev/null 2>&1 || true
   [ -z "${offhost:-}" ] || rm -rf "$offhost"
 }
 trap cleanup EXIT
@@ -216,5 +220,33 @@ if docker exec "$name" sh -c 'ls /data/credentials/*.json >/dev/null 2>&1'; then
   echo "credentials came back with the restore"; exit 1
 fi
 echo "ok: a fresh-volume restore keeps the course and its Done build, without credentials or unfinished work"
+
+# 5. T014: the display check in the image, with its PLATO_CHROMIUM_PATH. A
+# throwaway container, because the preview route needs test hooks, which the
+# drill's server never has. The image has no tsx; node runs the check's source.
+docker create --name "$display" -e PLATO_TEST_HOOKS=1 \
+  -e PLATO_CONTENT_DIR=/tmp/content --env-file "$offhost/plato.env" "$image" >/dev/null
+docker cp "$repo/e2e/fixtures/content" "$display:/tmp/content"
+docker cp "$repo/scripts/lib/display-check.ts" "$display:/app/scripts/"
+docker start "$display" >/dev/null
+docker exec "$display" sh -c 'test -x "$PLATO_CHROMIUM_PATH"' ||
+  { echo "the image has no PLATO_CHROMIUM_PATH browser"; exit 1; }
+docker exec "$display" node --input-type=module -e '
+  const { displayCheck, formatDisplayCheck } = await import("/app/scripts/display-check.ts")
+  const app = {
+    baseURL: "http://127.0.0.1:3000",
+    headers: { authorization: `Bearer ${process.env.PLATO_PASSCODE}` },
+  }
+  let ready = false
+  for (let i = 0; i < 30 && !ready; i++) {
+    ready = await fetch(`${app.baseURL}/unlock`).then((r) => r.ok, () => false)
+    if (!ready) await new Promise((r) => setTimeout(r, 1000))
+  }
+  if (!ready) throw new Error("the display container did not start")
+  const result = await displayCheck({ app, courseId: "how-encryption-works", outDir: null })
+  console.log(formatDisplayCheck(result))
+  process.exitCode = result.ok ? 0 : 1
+' || { docker logs "$display"; echo "the display check failed in the image"; exit 1; }
+echo "ok: the display check passes in the image"
 
 echo "drill passed"

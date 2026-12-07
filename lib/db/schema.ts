@@ -425,6 +425,8 @@ export const buildStep = sqliteTable(
     // Explicit input history and tool state to replay or continue from.
     state: text("state", { mode: "json" }).$type<unknown>(),
     result: text("result", { mode: "json" }).$type<unknown>(),
+    // A model step's token usage as the provider reported it (T014).
+    usage: text("usage", { mode: "json" }).$type<Record<string, unknown>>(),
     startedAt: ms("started_at").notNull(),
     committedAt: ms("committed_at"),
   },

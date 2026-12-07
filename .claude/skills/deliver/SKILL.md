@@ -35,7 +35,7 @@ Settle every conflict and gap before writing code; open questions found later co
   - **`plan.md`, `tasks.md`**: edit only to fix a mistake, or to follow a confirmed spec change.
   - **Anything else**: add it to `docs/<version>/decisions.md` (create it if missing), one line each: `- **D<n>** (T<id>) <decision>. Why: <reason>.`
 - Keep each edit minimal and in the style and length of the doc it changes.
-- Have another agent review the doc edits before implementing (`Agent`, fresh context, given the edits and the docs they touch): are they consistent with spec, plan and tasks, minimal, and in the doc's style? Fix what it finds, then implement.
+- Have the engineer (`doudou`) and the QA engineer (`qiqi`) review the doc edits before implementing (`SendMessage`, given the edits and the docs they touch): are they consistent with spec, plan and tasks, minimal, in the doc's style, buildable and testable? Revise and send the revision back until both approve. Do the same for every later edit to `plan.md` or `tasks.md`.
 
 ## 4. Implement
 
@@ -61,7 +61,7 @@ Then mark the task `[x]` in `tasks.md` and update README only where operators ne
 
 ## 6. Review-and-fix rounds
 
-A round is exactly one `code-review --fix` invocation, with its own `ReportFindings` call. Re-reading the diff yourself is never a round, even if it finds something.
+A round is exactly one `code-review` invocation without `--fix`, with its own `ReportFindings` call. Re-reading the diff yourself is never a round, even if it finds something.
 
 - Give each invocation the settled decisions (`decisions.md`, and what step 3 put in spec and plan) as scope, so they are checked, not reopened.
 - A finding that a settled decision doesn't cover is a new gap: settle it as in step 3 before fixing it, rather than patching around it.
@@ -69,7 +69,8 @@ A round is exactly one `code-review --fix` invocation, with its own `ReportFindi
 
 - Add each round to the task list as its own item: "Review round 1", "Review round 2", ….
 - After the fixes, rerun the checks from step 5 that the fixes touch.
-- A round that fixed anything is followed by another invocation. Don't open the PR until the latest invocation reports 0 `important`.
+- A round with `important` findings: fix every one (and its nits if you choose), then run another round.
+- A round with 0 `important` ends the reviews: don't fix its nits or run another round. List them in the PR body as skipped.
 - Note each round's counts, and skipped findings with why, for the PR body.
 
 ## 7. Commit and open the PR
@@ -96,3 +97,4 @@ Review comments that arrive go through the same fix-commit-push path. Ask the us
 
 - Don't merge. `PushNotification`: one line, such as `T009 ready to merge: PR #51, CI green`.
 - Close with `wrap_up`: the PR link, that it awaits the user's merge, and anything left open, such as skipped review findings or follow-ups.
+- Once the PR is merged, clean up: remove the worktrees, temporary files and test containers, volumes and networks the task created, and delete its local and remote branches.

@@ -339,7 +339,12 @@ export class StepStore {
    */
   async run<R>(
     def: StepDef<R>,
-    exec: (state: unknown) => Promise<{ result: R; state?: unknown }>
+    exec: (state: unknown) => Promise<{
+      result: R
+      state?: unknown
+      /** A model request's token usage; a replay never counts it again (T014). */
+      usage?: Record<string, unknown> | null
+    }>
   ): Promise<StepOutcome<R>> {
     if (this.attempt === 0) throw new Error("Call beginAttempt() first")
     const seq = this.cursor++
@@ -430,7 +435,7 @@ export class StepStore {
     this.live.add(seq)
     const input = same ? saved!.state : (def.state ?? null)
 
-    let out: { result: R; state?: unknown }
+    let out: Awaited<ReturnType<typeof exec>>
     let result: R
     let state: unknown
     try {
@@ -463,6 +468,7 @@ export class StepStore {
           status: "committed",
           result,
           state,
+          usage: out.usage ?? null,
           committedAt: now,
         })
         .where(and(eq(buildStep.buildId, this.buildId), eq(buildStep.seq, seq)))

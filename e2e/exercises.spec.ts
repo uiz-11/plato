@@ -250,6 +250,8 @@ test("review exercises: multiple choice, spot the error and fill in the blank @p
     .click()
   await expect(confidence(page, "Sure")).toBeDisabled()
   await page.getByText("Its average year matched the seasons exactly.").click()
+  // The buttons fade in as they enable; axe must not sample mid-fade (T014).
+  await expect(confidence(page, "Sure")).toHaveCSS("opacity", "1")
   expect(await axe(page)).toEqual([])
   await confidence(page, "Sure").click()
   await expect(feedback(page)).toContainText("Not quite · you said Sure")

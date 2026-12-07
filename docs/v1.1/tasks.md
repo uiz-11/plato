@@ -79,9 +79,16 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 - [x] T012 [P] Retire the Fly.io deployment. Remove `fly.toml`. Rewrite the deployment, backup, and restore sections of `README.md` for a server the learner runs: one always-on container from the `Dockerfile`, the database on a persistent volume, the host's own snapshots or scheduled `npm run db:backup` copies, and restore by staging a file and restarting. Leave the v1 docs unchanged as the v1 record. Verify the documented steps with `scripts/docker-drill.sh`.
 - [x] T013 [P] Add the connect-and-transfer command for server installs and verify the server builds with the transferred session and refreshes it. Document setup and the post-upgrade export in `README.md`. Update backup and restore in `scripts/db-backup.ts` and `scripts/db-restore.ts`, including the built catalog in `PLATO_BUILT_DIR` (T002), whose *Done* builds and learner progress the database refers to. Verify a fresh-volume restore preserves published courses and excludes credentials and unfinished work.
-- [ ] T014 Pass CI and verify the supported authorization scope. Run the builder evaluation and publish one real app build and one real CLI build. Record course quality, plan usage, and host behavior in `docs/v1.1/plan.md`.
+- [x] T014 Pass CI and verify the supported authorization scope. Run the builder evaluation and publish one real app build and one real CLI build. Record course quality, plan usage, and host behavior in `docs/v1.1/plan.md`. The CLI build ended *Not built*; its publication moves to T015 (D5).
 
 **Release evidence** — Check claim support, blind solving, judge consistency, and gate failures on fixtures. Confirm admission from the server, production display, and restore. Verify SC-001 and SC-006 with T005/T008, SC-002 with T007–T009, SC-003 with T010, SC-004 with T006/T008/T010, and SC-005 with T002/T011.
+
+## Phase 8 — Check cost
+
+**Purpose** — Fix the builder defects that the T014 builds found, and cut Check's retries and plan usage, with T014 as the baseline.
+
+- [ ] T015 Keep currency amounts from rendering as math, with the renderer and published courses unchanged: Write's gate refuses an unescaped amount, and Write and fixes escape it as `\$`. Run the display check on every Check attempt, and settle in `decisions.md` which files a fix may change for a page-level failure. State the `keyQuestions` shape in the Write prompt, and show the model each build used in `build:report`. Test currency in render tests: `5% of \$100 is \$5` renders as text, and fixture math such as `$2^{128}$` renders as before. Add builder evaluation scenarios for an unescaped amount, and for one attempt that reports a review finding and a page-level display failure together. Verify one real CLI build of the T014 compound-interest request, run once without interruption: it publishes, and `content:check` reports one newly published course, left uncommitted (D2). Record the result and the model in `docs/v1.1/plan.md`. If the build does not publish, record why and ask the maintainer.
+- [ ] T016 Ground Write in the source text Research kept (FR-017): Write records a verified passage for each cited paragraph and source, outside the course files, and says only what the passage states. A citation with no passage keeps its source and is labelled uncertain. Scope each Check fix to the files its finding names and the lessons that teach the concepts involved, with those files and their passages inline. Hash each blind solve on the text the solver sees plus the answer key. Settle the passage record, labelling and fix scope in `decisions.md` before coding, and note in README that builds must finish or be cancelled before an upgrade. Add builder evaluation scenarios: a missing passage is labelled and Write passes, while a found one keeps its citation; a fix leaves other lessons unchanged; a markup-only change re-solves nothing, while a changed brief or key re-solves. Verify one real app build of the T014 tides request, run once without interruption or start-over, with its first result counting: Check passes within two attempts and uses at most 436k tokens, and the build uses at most 877k (T014: three attempts, 872k, 1.17M). Of the brief body paragraphs (FR-028), at least 7 cite a source without being labelled uncertain, and at most 4 are labelled uncertain (T014: 22 paragraphs, 7, 2). Record the result and the model in `docs/v1.1/plan.md`. If a target is missed, record why and ask the maintainer.
 
 ## Dependencies & Execution Order
 
@@ -100,6 +107,8 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 | T011 | T009 |
 | T013 | T001 deployment findings, T009, T012 |
 | T014 | T010–T013 |
+| T015 | T014 |
+| T016 | T015 |
 
 ### User Story Dependencies
 
