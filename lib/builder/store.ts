@@ -344,6 +344,8 @@ export class StepStore {
       state?: unknown
       /** A model request's token usage; a replay never counts it again (T014). */
       usage?: Record<string, unknown> | null
+      /** The model that answered a model request (D11). */
+      model?: string | null
     }>
   ): Promise<StepOutcome<R>> {
     if (this.attempt === 0) throw new Error("Call beginAttempt() first")
@@ -469,6 +471,7 @@ export class StepStore {
           result,
           state,
           usage: out.usage ?? null,
+          model: out.model ?? null,
           committedAt: now,
         })
         .where(and(eq(buildStep.buildId, this.buildId), eq(buildStep.seq, seq)))

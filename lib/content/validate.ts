@@ -1248,7 +1248,10 @@ function plainText(node: Nodes): string {
 }
 
 /** Every inline `Md` field of a lesson, with its YAML path. */
-function lessonInlineFields(lesson: Lesson, file: string): InlineField[] {
+export function lessonInlineFields(
+  lesson: Lesson,
+  file: string
+): InlineField[] {
   const f: InlineField[] = []
   const add = (path: Finding["path"], value: string, blank = false) =>
     f.push({ file, path, value, blank })

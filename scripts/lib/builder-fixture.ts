@@ -50,7 +50,30 @@ export interface Knobs {
   breakYamlOnFix?: boolean
   /** The model request with this number fails once, as a dropped stream. */
   failRequest?: number
+  /** Write puts an unescaped amount in this lesson's brief; a fix escapes
+   *  it (T015). */
+  unescapedAmount?: string
+  /** Write puts a dollar inside a formula in this lesson's brief, which cuts
+   *  the formula short; a fix removes it (T015). */
+  formulaDollar?: string
+  /** The first display check also leaves an unescaped amount in this
+   *  lesson's brief, as a draft carried from before the rule would have. */
+  amountAfterDisplay?: string
+  /** The first claim check after a fix fails once, as a dropped stream. */
+  failAfterFix?: boolean
+  /** The review asks once for a change in this lesson. */
+  reviewOpenOnce?: string
+  /** The display check fails: for the whole page, or in a lesson's brief;
+   *  once, or every time. */
+  displayFails?: { lesson: string | null; times: "once" | "always" }
 }
+
+/** What `unescapedAmount` writes, and what a fix turns it into. */
+export const AMOUNT = ":general[5% of $100 is $5.]"
+export const ESCAPED = ":general[5% of \\$100 is \\$5.]"
+/** What `formulaDollar` writes, and what a fix turns it into. */
+export const CUT = ":general[So $x = \\$y$ holds.]"
+export const UNCUT = ":general[So $x = y$ holds.]"
 
 /** What `breakYamlOnFix` adds: a duplicate key, which YAML refuses. */
 const BROKEN = "\nid: a-second-id\n"
@@ -59,6 +82,8 @@ const BROKEN = "\nid: a-second-id\n"
 export class FixtureModel implements BuilderModel {
   readonly webSearch = false
   readonly calls: string[] = []
+  /** The files each fix was allowed to change. */
+  readonly fixScopes: string[][] = []
   private readonly done = new Set<string>()
   private n = 0
   private draft: { hash: string; course: LoadedCourse } | null = null
@@ -83,6 +108,13 @@ export class FixtureModel implements BuilderModel {
     this.calls.push(task)
     this.n += 1
     if (this.knobs.failRequest === this.n)
+      throw new Error("The stream ended without a terminal event")
+    if (
+      this.knobs.failAfterFix &&
+      task === "check claims" &&
+      this.fixScopes.length &&
+      this.once("fail-after-fix")
+    )
       throw new Error("The stream ended without a terminal event")
     const input = req.input
       .map((i) => (typeof i.content === "string" ? i.content : ""))
@@ -156,12 +188,20 @@ export class FixtureModel implements BuilderModel {
         if (turnOf(req.input) > 0) return { output: [message("Fixed.")] }
         const allowed =
           /You may change only: (.*)/.exec(input)?.[1].split(", ") ?? []
+        this.fixScopes.push(allowed)
         const calls = allowed
           .filter((p) => p.endsWith(".md") && this.ws.files().has(p))
           .map((p, i) =>
             call(`fix-${i}`, "workspace_write", {
               path: p,
-              content: `${this.ws.read(p).trimEnd()}\n\n:general[This restates the section above in other words.]\n`,
+              content: `${this.ws
+                .read(p)
+                .trimEnd()
+                .replace(AMOUNT, () => ESCAPED)
+                .replace(
+                  CUT,
+                  () => UNCUT
+                )}\n\n:general[This restates the section above in other words.]\n`,
             })
           )
         // Repair a lesson or course YAML that a fix broke.
@@ -224,7 +264,19 @@ export class FixtureModel implements BuilderModel {
       }
       case "blind-solve an exercise":
         return json(this.solve(input))
-      case "review the course":
+      case "review the course": {
+        const open = this.knobs.reviewOpenOnce
+        if (open && this.once("review"))
+          return json({
+            findings: [
+              {
+                area: "consistency",
+                issue: "A term changes.",
+                resolution: null,
+                lesson: open,
+              },
+            ],
+          })
         return json({
           findings: ["consistency", "policy", "copyright"].map((area) => ({
             area,
@@ -236,6 +288,7 @@ export class FixtureModel implements BuilderModel {
             lesson: null,
           })),
         })
+      }
     }
     throw new Error(`The fixture model has no answer for ${task}`)
   }
@@ -266,6 +319,10 @@ export class FixtureModel implements BuilderModel {
           /^id: .*$/m,
           `id: ${courseId}\nrequestId: ${this.requestId}`
         )
+      if (file === `lessons/${this.knobs.unescapedAmount}.md`)
+        content = `${content.trimEnd()}\n\n${AMOUNT}\n`
+      if (file === `lessons/${this.knobs.formulaDollar}.md`)
+        content = `${content.trimEnd()}\n\n${CUT}\n`
       calls.push(
         call(`w-${calls.length}`, "workspace_write", {
           path: `courses/${courseId}/${file}`,

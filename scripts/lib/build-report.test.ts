@@ -1,3 +1,4 @@
+import { eq, sql } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import {
@@ -197,5 +198,24 @@ describe("build report", () => {
 
   it("refuses an unknown build", () => {
     expect(() => buildReport(t.db, "nope")).toThrow("No build nope")
+  })
+
+  it("lists the models the completed requests used (T015)", () => {
+    const line = () =>
+      buildReport(t.db, "b1")
+        .split("\n")
+        .find((l) => l.startsWith("- **Model** "))
+    expect(line()).toBe("- **Model** — unknown (2 steps)")
+    t.db
+      .update(buildStep)
+      .set({ model: "m-1" })
+      .where(eq(buildStep.seq, 1))
+      .run()
+    expect(line()).toBe("- **Model** — m-1 (1 step), unknown (1 step)")
+  })
+
+  it("reads a database from before the model was kept (T015)", () => {
+    t.db.run(sql`alter table build_step drop column model`)
+    expect(buildReport(t.db, "b1")).toContain("- **Model** — unknown (2 steps)")
   })
 })

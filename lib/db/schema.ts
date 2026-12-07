@@ -427,6 +427,8 @@ export const buildStep = sqliteTable(
     result: text("result", { mode: "json" }).$type<unknown>(),
     // A model step's token usage as the provider reported it (T014).
     usage: text("usage", { mode: "json" }).$type<Record<string, unknown>>(),
+    // The model that answered a model step (T015).
+    model: text("model"),
     startedAt: ms("started_at").notNull(),
     committedAt: ms("committed_at"),
   },

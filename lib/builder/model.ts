@@ -36,6 +36,8 @@ export interface BuilderModel {
     output: Record<string, unknown>[]
     /** The response's token usage, when the provider reports it (T014). */
     usage?: Record<string, unknown> | null
+    /** The model that answered, kept with the step (D11). */
+    model?: string | null
   }>
   /** Hosted web search is available on this account (research: Web search). */
   readonly webSearch: boolean
@@ -51,7 +53,12 @@ export function connectionModel(
     webSearch,
     async respond(_task, req, opts) {
       const done = await conn.respond(registrationId, req, opts)
-      return { output: done.output, usage: done.usage }
+      const named = done.response.model
+      return {
+        output: done.output,
+        usage: done.usage,
+        model: typeof named === "string" && named ? named : done.model,
+      }
     },
   }
 }
@@ -157,7 +164,7 @@ export async function jsonTask<T>(
         },
         { signal: ctx.signal }
       )
-      return { result: res.output, usage: res.usage }
+      return { result: res.output, usage: res.usage, model: res.model }
     }
   )
   const parsed = parse(t.schema, result)
@@ -271,7 +278,7 @@ export async function toolLoop(ctx: TaskContext, t: ToolLoop): Promise<string> {
           },
           { signal: ctx.signal }
         )
-        return { result: res.output, usage: res.usage }
+        return { result: res.output, usage: res.usage, model: res.model }
       }
     )
     // Reasoning items cannot be sent back with `store: false`; messages and

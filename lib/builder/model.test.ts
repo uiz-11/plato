@@ -140,6 +140,9 @@ describe("usage (T014)", () => {
             },
           ],
           usage: { total_tokens: ++n },
+          // The response names the model that answered; else the requested one.
+          response: n === 1 ? { model: "m-1-dated" } : {},
+          model: "m-1",
         }),
       } as unknown as ChatGPTConnection
       const ctx = { store, model: connectionModel(conn, "reg", false) }
@@ -160,10 +163,13 @@ describe("usage (T014)", () => {
         maxTurns: 1,
       })
       expect(
-        t.db.select({ usage: buildStep.usage }).from(buildStep).all()
+        t.db
+          .select({ usage: buildStep.usage, model: buildStep.model })
+          .from(buildStep)
+          .all()
       ).toEqual([
-        { usage: { total_tokens: 1 } },
-        { usage: { total_tokens: 2 } },
+        { usage: { total_tokens: 1 }, model: "m-1-dated" },
+        { usage: { total_tokens: 2 }, model: "m-1" },
       ])
     } finally {
       t.close()

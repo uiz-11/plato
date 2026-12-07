@@ -21,7 +21,7 @@ With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no 
 | `npm run e2e` | Playwright against the built standalone server (build first) |
 | `npm run content:check` | The content checks CI runs (§5.6, §11.4) |
 | `npm run db:backup`, `npm run db:restore` | See [Backups](#backups) |
-| `npm run build:report -- <build-id> [--db <path>]` | A build's timings, retries and token usage, as Markdown. Reads `PLATO_DB_PATH`; operator builds are in `.pipeline/operator.db` |
+| `npm run build:report -- <build-id> [--db <path>]` | A build's model, timings, retries and token usage, as Markdown. Reads `PLATO_DB_PATH`; operator builds are in `.pipeline/operator.db` |
 | `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](docs/deployment.md#8-connect-chatgpt) |
 
 ## Environment
@@ -42,7 +42,7 @@ With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no 
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.
 
-After migrations, the server starts the build runner. It recovers interrupted builds and publications, then builds queued requests one at a time in the background. Each build works in `builds/<build id>/` beside `PLATO_DB_PATH`, which is removed when the build ends. Backups never need that folder.
+After migrations, the server starts the build runner. It recovers interrupted builds and publications, then builds queued requests one at a time in the background. Each build works in `builds/<build id>/` beside `PLATO_DB_PATH`, which is removed when the build ends. Backups never need that folder. Finish or cancel builds before an upgrade: a new version may not be able to resume them.
 
 ## Operator builds
 

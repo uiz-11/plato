@@ -2,7 +2,7 @@
 // v1.1 plan (T014). It reads only the build tables, so no email or account
 // identifier can reach the report (FR-015).
 
-import { asc, eq } from "drizzle-orm"
+import { asc, eq, getTableColumns, sql } from "drizzle-orm"
 
 import { STAGE_LABELS } from "@/lib/builder/machine"
 import { BUILD_STAGES } from "@/lib/builder/types"
@@ -68,6 +68,38 @@ function retried(steps: Step[], activity: Activity[]): number {
   return steps.filter((s) => s.tries > 1 || logged.has(s.seq)).length
 }
 
+/**
+ * The build's steps. A database not yet migrated has no `model` column, and
+ * the report opens it read-only (D11).
+ */
+function stepsOf(db: Db, buildId: string): Step[] {
+  const { model, ...rest } = getTableColumns(buildStep)
+  const hasModel = db
+    .all<{ name: string }>(sql`pragma table_info(build_step)`)
+    .some((c) => c.name === model.name)
+  return db
+    .select({ ...rest, model: hasModel ? model : sql<null>`null` })
+    .from(buildStep)
+    .where(eq(buildStep.buildId, buildId))
+    .orderBy(asc(buildStep.seq))
+    .all()
+}
+
+/** Each model the build's completed requests used, in order of first use. */
+function models(modelSteps: Step[]): string {
+  const used = new Map<string, number>()
+  for (const s of modelSteps) {
+    if (s.status !== "committed") continue
+    const name = s.model ?? "unknown"
+    used.set(name, (used.get(name) ?? 0) + 1)
+  }
+  return used.size
+    ? [...used]
+        .map(([name, n]) => `${name} (${n} ${n === 1 ? "step" : "steps"})`)
+        .join(", ")
+    : "—"
+}
+
 const count = (n: number | null) =>
   n === null ? "—" : n.toLocaleString("en-US")
 
@@ -101,12 +133,7 @@ export function buildReport(db: Db, buildId: string): string {
     .from(buildStage)
     .where(eq(buildStage.buildId, buildId))
     .all()
-  const steps = db
-    .select()
-    .from(buildStep)
-    .where(eq(buildStep.buildId, buildId))
-    .orderBy(asc(buildStep.seq))
-    .all()
+  const steps = stepsOf(db, buildId)
   const activity = db
     .select()
     .from(buildActivity)
@@ -130,6 +157,7 @@ export function buildReport(db: Db, buildId: string): string {
     `- **Queue wait** (submitted → started) — ${duration(b.createdAt, b.startedAt)}`,
     `- **Build time** (started → finished) — ${duration(b.startedAt, b.finishedAt)}`,
     `- **Submitted → first lesson ready** — ${b.state === "done" ? duration(b.createdAt, b.finishedAt) : "—"}`,
+    `- **Model** — ${models(model)}`,
     `- **Model requests** — ${count(requests(model, activity))}`,
     `- **Tokens** — input ${count(total.input)}, output ${count(total.output)}, total ${count(total.total)}`,
     ...(total.cached === null
