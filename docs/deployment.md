@@ -28,7 +28,7 @@ Deploy `main` when its CI is green. Run every later command from this folder.
 
 ## 2. Write the secrets
 
-Write the passcode, the cookie secret and the learner's time zone once into `~/plato.env`. It lives outside the checkout so it is never committed. Replace `UTC` with the learner's [IANA time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `Europe/London`; a day in Plato starts at 04:00 in that zone.
+Write the passcode, the cookie secret and the learner's time zone once into `~/plato.env`. It lives outside the checkout so it is never committed. Set `TZ_NAME` at the start of the command to the learner's [IANA time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `Europe/London`; a day in Plato starts at 04:00 in that zone.
 
 ```bash
 TZ_NAME=UTC; printf 'PLATO_PASSCODE=%s\nPLATO_COOKIE_SECRET=%s\nPLATO_TIME_ZONE=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 32)" "$TZ_NAME" > ~/plato.env && chmod 600 ~/plato.env
@@ -70,7 +70,7 @@ It should show `plato Up …`, not `Restarting` and not nothing.
 docker logs plato
 ```
 
-It should end with `✓ Ready` and must not contain `Plato cannot start`. The server prints `✓ Ready` before it checks the environment, so `Ready` alone doesn't mean it started. When a setting is wrong, it lists every problem and exits, for example:
+It should contain `✓ Ready` and must not contain `Plato cannot start`. The server prints `✓ Ready` before it checks the environment, so `Ready` alone doesn't mean it started. When a setting is wrong, it lists every problem and exits, for example:
 
 ```text
 Plato cannot start: the environment is invalid (§12.1).
