@@ -1,6 +1,6 @@
 # Plato
 
-A personal learning app for one learner. Courses are written offline and committed to `content/`. Progress is kept in one SQLite file. The v1 documentation covers the [product specification](docs/v1/spec.md), [implementation plan and publishing workflow](docs/v1/plan.md), and [task checklist](docs/v1/tasks.md).
+A personal learning app for one learner. Courses are written offline and committed to `content/`. Progress is kept in one SQLite file. The v1 documentation covers the [product specification](docs/v1/spec.md), [implementation plan and publishing workflow](docs/v1/plan.md), and [task checklist](docs/v1/tasks.md). To run it, see [Deployment](docs/deployment.md).
 
 ## Development
 
@@ -21,7 +21,7 @@ With no `PLATO_PASSCODE` set, development has no passcode gate. In-app builds ch
 | `npm run e2e` | Playwright against the built standalone server (build first) |
 | `npm run content:check` | The content checks CI runs (§5.6, §11.4) |
 | `npm run db:backup`, `npm run db:restore` | See [Backups](#backups) |
-| `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](#connect-chatgpt) |
+| `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](docs/deployment.md#connect-chatgpt) |
 
 ## Environment
 
@@ -57,76 +57,7 @@ The build prints its stages and activity. Ctrl-C stops it; running it again resu
 
 ## Deployment
 
-Plato runs on a server the learner runs: **one** container from the `Dockerfile`, always on, with everything it keeps on a persistent volume at `/data`. SQLite has one writer, so never run two containers on the volume. The server applies database migrations at start-up.
-
-### First start
-
-On the server, from a checkout of `main`, write the secrets once into `~/plato.env`, outside the checkout (set your own time zone):
-
-```bash
-printf 'PLATO_PASSCODE=%s\nPLATO_COOKIE_SECRET=%s\nPLATO_TIME_ZONE=UTC\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 32)" > ~/plato.env && chmod 600 ~/plato.env
-```
-
-```bash
-docker build -t plato .
-```
-
-```bash
-docker run -d --name plato --restart unless-stopped -p 3000:3000 -v plato-data:/data --env-file ~/plato.env plato
-```
-
-Keep the passcode from `~/plato.env` in your password manager. You need it to unlock the app and, as `PLATO_PASSCODE`, for the operator commands.
-
-### Upgrades
-
-For new code or operator-built courses, which ship in the image: pull `main` when CI is green, rebuild, and replace the container. The volume keeps the data.
-
-```bash
-git pull && docker build -t plato .
-```
-
-```bash
-docker stop plato && docker rm plato
-```
-
-Then run the same `docker run` command. It reads the same `~/plato.env`.
-
-After the first upgrade from v1, run `requests:export` once from the operator machine. It reserves the requests the operator already has in progress, so the app doesn't build them too.
-
-```bash
-PLATO_URL=… PLATO_PASSCODE=… npm run requests:export
-```
-
-### Connect ChatGPT
-
-ChatGPT returns a sign-in only to the browser's own machine, so a server connects from the learner's computer. You need:
-
-- a Plato checkout on your computer, with `npm ci` run;
-- SSH access to the server as a user that can run `docker`, such as a member of the `docker` group.
-
-From the checkout on your computer, run:
-
-```bash
-npm run chatgpt:connect -- you@plato.example.com
-```
-
-Open the address it prints and sign in with ChatGPT. The command signs in with the server's own host ID, sends the session over SSH into the `plato` container, and keeps no copy. From then on only the server uses and refreshes it. Run it again to reconnect. Add `--switch` to add another account or workspace, or `--container <name>` for another container name.
-
-ChatGPT can't show usage or revoke access for the server separately. To remove access, disconnect in Settings, then remove Plato in ChatGPT settings.
-
-### Server size
-
-Before it publishes a course it built, the app checks the course's display in headless Chromium, one check at a time, which runs beside the server for a few seconds. Give the container at least 1 GB of memory. In tests, the app used about 90 MB idle and peaked near 410 MB during a check of a four-lesson course. Longer courses need more.
-
-One CPU core is enough. While a build checks its course, the shell can pause for up to about two seconds. The browser runs at low CPU priority.
-
-### Reverse proxy
-
-For HTTPS in front of the app, the proxy must:
-
-- forward the `Host` header with its port, such as nginx's `proxy_set_header Host $http_host;`, or the app refuses form submissions;
-- pass `/api/builds/events` through unbuffered. The app sends `X-Accel-Buffering: no`, which nginx honors. Configure other proxies to stop buffering `text/event-stream`;
-- allow idle reads longer than 15 seconds, the stream's keep-alive interval.
+Plato runs as **one** Docker container with its data on a persistent volume. [docs/deployment.md](docs/deployment.md) covers a local deployment and how to verify it, the extra steps in a sandboxed cloud container, and the production server: first start, upgrades, connecting ChatGPT, server size and reverse proxy.
 
 ## Backups
 
@@ -177,7 +108,7 @@ docker exec plato npm run db:restore -- /data/plato-2026-11-25T10-00-00-000Z
 docker restart plato
 ```
 
-`docker logs plato` shows `Restored the database from /data/plato.db.restore` at start-up, with the number of built courses. Then [connect ChatGPT](#connect-chatgpt) again. To undo, stage the `pre-restore` database the same way, then move the courses back to be staged with it, and restart:
+`docker logs plato` shows `Restored the database from /data/plato.db.restore` at start-up, with the number of built courses. Then [connect ChatGPT](docs/deployment.md#connect-chatgpt) again. To undo, stage the `pre-restore` database the same way, then move the courses back to be staged with it, and restart:
 
 ```bash
 docker exec plato npm run db:restore -- /data/plato.db.pre-restore-<timestamp>
