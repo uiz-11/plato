@@ -107,7 +107,7 @@ As a learner, I want a failed lesson to leave the rest of my course usable, and 
 
 ### Measurable Outcomes
 
-- **SC-001** — For the tides request, the time from submitting it to opening Lesson 1 is at most 9 min 15 s, half the 18 min 30 s of the T014 whole-course build.
+- **SC-001** — For the tides request, the time from submitting it to opening Lesson 1 is at most 9 min 15 s, half the 18 min 30 s whole-course tides build in the [v1.1 release record](../v1.1/plan.md#release-record-t014).
 - **SC-002** — A learner who completes only Lesson 1 spends plan usage on at most the outline and two lessons, plus one checkpoint if Lesson 1 is the only lesson of its module.
 - **SC-003** — A lesson that ends _Not built_ leaves the outline, every built lesson, and the learner's progress and reviews unchanged. Retrying it spends no plan usage on other lessons.
 - **SC-004** — Each time a lesson or checkpoint publishes, it and its partial course pass the v1 publication checks.
