@@ -532,9 +532,9 @@
   .side .bldnav { white-space: nowrap; } .side .bldnav .sd { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .side .bldnav .more { margin-left: auto; font-size: 11px; color: var(--mid); flex: none; }
   /* syllabus rows: title · status · action slot · ⋯ */
-  .srow { display: grid; grid-template-columns: 1fr 170px 96px 26px; gap: 10px; align-items: center; min-height: 40px;
+  .srow { display: grid; grid-template-columns: 1fr 170px 96px 26px; gap: 10px; align-items: center; min-height: 44px; padding: 8px 0;
           border-bottom: 1px solid var(--line); font-size: 13px; }
-  .srow .why { grid-column: 1 / -1; margin: -6px 0 8px; font-size: 12px; color: var(--mid); }
+  .srow .why { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--mid); }
   .srow.ck { font-weight: 700; }
   .srow .slotr { display: flex; justify-content: flex-end; }
   .srow .ic { width: 22px; height: 22px; }
@@ -549,7 +549,7 @@
           display: inline-flex; gap: 8px; align-items: center; }
   .sr { font: 11px/1.4 ui-monospace, Menlo, monospace; color: var(--note-ink); background: var(--note); border-radius: var(--r-s);
         padding: 2px 6px; display: inline-block; }
-  .menu.at { right: 8px; top: auto; }
+  .menu .fix small { font-weight: 400; }
   /* #29: mastery as a slim four-segment bar */
   .seg { display: inline-flex; gap: 2px; }
   .seg i { width: 9px; height: 4px; border-radius: 2px; background: var(--line); }
@@ -572,6 +572,18 @@
   .legend > div { padding: 7px 0; border-bottom: 1px solid var(--line); }
   .legend .hdr2 { font-weight: 600; color: var(--mid); }
   .stp3 li { padding-bottom: 10px; }
+  .bstages { border: 1px solid var(--edge); border-radius: var(--r-l); background: #fafaf8; padding: 6px 14px; display: flex; flex-direction: column; }
+  .bs { display: flex; gap: 10px; align-items: center; min-height: 34px; font-size: 13px; }
+  .bs + .bs:not(.sub) { border-top: 1px solid #efefec; }
+  .bs .mk { width: 16px; text-align: center; color: var(--mid); flex: none; }
+  .bs .mk .sd { font-size: 0; gap: 0; }
+  .bs b { font-weight: 600; width: 70px; flex: none; }
+  .bs .ex { color: var(--mid); font-size: 12px; }
+  .bs .chev { margin-left: auto; }
+  .bs.wait b { color: var(--mid); font-weight: 400; }
+  .bs.sub { min-height: 22px; padding-left: 106px; }
+  .bs.sub:last-of-type { padding-bottom: 6px; }
+  .mslot { display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 14px; border-radius: var(--r-l); background: var(--fill); }
 </style>
 </head>
 <body>
@@ -736,7 +748,7 @@
         <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
         <div class="app">
           <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav"><span class="sd run">Checkpoint 1</span><span class="more">+1</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
-          <div class="main" style="position:relative">
+          <div class="main" style="padding-bottom:100px">
             <div class="hd"><div class="cover">Tides</div><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min · as of Dec 2026</div></div>
               <div class="pstat"><span class="btn">▶ Continue Lesson 2</span></div></div>
             <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
@@ -750,19 +762,19 @@
             <div class="mod">Module 2 · Coasts change the tide</div>
             <div class="list">
               <div class="srow"><span>3. Why some bays have huge tides</span><span class="sd wait">Queued</span><span class="slotr"></span><span class="ic">⋯</span></div>
-              <div class="srow"><span>4. Predicting tomorrow's tide</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic" style="background:var(--fill)">⋯</span></div>
+              <div class="srow" style="position:relative"><span>4. Predicting tomorrow's tide</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic" style="background:var(--fill)">⋯</span>
+                <div class="menu" style="right:0;top:40px;width:240px">
+                  <div class="hov fix">Build lesson<small>Uses your ChatGPT plan. Starts after 2 other builds.</small></div>
+                  <hr><div class="off">Skip lesson<small>Skip it once it's built</small></div>
+                </div></div>
               <div class="srow ck"><span>Checkpoint 2</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span></span></div>
-            </div>
-            <div class="menu at" style="bottom:8px;width:250px">
-              <div class="hov fix">Build lesson<small>Uses your ChatGPT plan. Starts after 2 other builds.</small></div>
-              <hr><div class="off">Skip lesson<small>Skip it once it's built</small></div>
             </div>
           </div>
         </div>
       </div>
       <ol class="notes">
         <li><span class="n">1</span><span>Starting Lesson 2 queued Lesson 3. Lesson 2 is the last lesson of Module 1 and both lessons are built, so Checkpoint 1 queued too. Builds run one at a time. <span class="ref">FR-003, FR-004</span></span></li>
-        <li><span class="n">2</span><span><b>Build lesson</b> sits in ⋯, not as a button on every row. Most learners never need it, because the next lesson queues itself. <b>Build lesson</b> starts without a second prompt, so the menu says it uses the plan. <span class="ref">FR-003</span></span></li>
+        <li><span class="n">2</span><span>The menu opens only when the learner clicks a row's ⋯, right under it, and closes on a pick, Esc or a click outside. <b>Build lesson</b> sits in ⋯, not as a button on every row. Most learners never need it, because the next lesson queues itself. <b>Build lesson</b> starts without a second prompt, so the menu says it uses the plan. <span class="ref">FR-003</span></span></li>
         <li><span class="n">3</span><span>A row that's <i>Queued</i>, <i>Building</i> or <i>Paused</i> opens its build page. Its ⋯ has <b>View build</b> and <b>Cancel build</b>. Cancelling sets it back to <i>Planned</i>, or to its earlier <i>Not built</i> reason. <span class="ref">FR-007</span></span></li>
       </ol>
     </figure>
@@ -793,7 +805,7 @@
         </div>
       </div>
       <ol class="notes">
-        <li><span class="n">1</span><span>One alert for the course, above the tabs, so it shows on Answers and Sources too. Rows only show the state. The alert names the fix in words. <span class="ref">FR-003 (wording being updated, agreed by Yuyucai)</span></span></li>
+        <li><span class="n">1</span><span>One alert for the course, above the tabs, so it shows on Answers and Sources too. Rows only show the state. The alert names the fix in words. <span class="ref">FR-003</span></span></li>
         <li><span class="n">2</span><span>Other causes use the same alert with different words. <i>Not eligible</i>: “This ChatGPT account can't build courses. Switch accounts in Settings.” <i>Usage limit</i>: “You've reached your ChatGPT usage limit. Building continues when usage is available.” In that case there's no button, and a build that was running shows <i>Paused</i>.</span></li>
         <li><span class="n">3</span><span>Courses that are fully built never show this alert.</span></li>
         <li><span class="n">4</span><span>In all three cases (not connected, not eligible, usage limit), actions that start a build are hidden: <b>Build lesson</b> in ⋯, and <b>Try again</b> on <i>Not built</i> rows (the reason line stays). <b>Cancel build</b> still shows. <span class="ref">FR-003</span></span></li>
@@ -853,38 +865,32 @@
 <!-- ============================================================ -->
 <section class="flow" id="build">
   <h2>E. Lesson build page</h2>
-  <p class="sub">The same page as v1.1, one build per page. A lesson or checkpoint build has three stages: Write, Check, Publish. The outline build has Key questions, Scope and Research. The page title names what's being built and links back to the course.</p>
+  <p class="sub">The same page as v1.1, one build per page. A lesson or checkpoint build has three stages: Write, Check, Publish. The outline build has Key questions, Scope and Research. The title says what's being built. Above it, the course name links back to the course.</p>
   <div class="row">
     <figure class="d">
       <figcaption>E1 · Building Lesson 3 <span>FR-001 · FR-004 · v1.1 FR-015</span></figcaption>
       <div class="win fit">
         <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_7f3a</div></div>
         <div class="app">
-          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Building Lesson 3</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
-          <div class="main">
-            <div class="spread"><div><div class="eyebrow"><span class="link" style="font-size:11px">How tides work</span> › Lesson 3</div><div class="h">Why some bays have huge tides</div></div><span class="ic">⋯</span></div>
-            <div class="bp">
-              <ol class="stp stp3">
-                <li><span class="sd ok"></span>Write<small>Done · 3 min</small></li>
-                <li class="on"><span class="sd run"></span>Check<small>Attempt 2 of 3</small></li>
-                <li><span class="sd idle"></span>Publish<small>Waiting</small></li>
-              </ol>
-              <div class="stack">
-                <div class="now2"><span class="sd run"></span><span class="t">Checking the lesson against its sources</span></div>
-                <div class="slog sm">
-                  <div class="sh ok"><span class="mk">✓</span><span class="nm">Write</span><span class="ex">1 lesson, 4 exercises</span></div>
-                  <div class="sh pause"><span class="mk">!</span><span class="nm">Check · 1</span><span class="ex">2 findings: a term differs from Lesson 2</span></div>
-                  <div class="sh run"><span class="mk">›</span><span class="nm">Check · 2</span><span class="ex">re-checking the fixed passage</span></div>
-                </div>
-                <div class="s">Other lessons and your progress aren't affected by this build.</div>
-              </div>
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Lesson 3</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="max-width:680px">
+            <div class="spread"><div><div class="eyebrow">How tides work › Lesson 3</div><div class="h">Why some bays have huge tides</div>
+              <div class="s" style="margin-top:4px"><span class="sd run">Checking the lesson against its sources</span> · started 4 min ago</div></div><span class="ic">⋯</span></div>
+            <div class="bstages">
+              <div class="bs done"><span class="mk">✓</span><b>Write</b><span class="ex">1 lesson, 4 exercises</span><span class="chev"></span></div>
+              <div class="bs now"><span class="mk"><span class="sd run"></span></span><b>Check</b><span class="ex">Attempt 2 of 3</span></div>
+              <div class="bs sub"><span class="ex">2 findings: a term differs from Lesson 2. Fixed.</span></div>
+              <div class="bs sub"><span class="ex">Re-checking the fixed passage…</span></div>
+              <div class="bs wait"><span class="mk">○</span><b>Publish</b><span class="ex">Waiting</span></div>
             </div>
+            <div class="s">Other lessons and your progress aren't affected by this build.</div>
           </div>
         </div>
       </div>
       <ol class="notes">
-        <li><span class="n">1</span><span>⋯ has <b>Cancel build</b> (FR-007). Its dialog says the lesson goes back to <i>Planned</i>.</span></li>
-        <li><span class="n">2</span><span>v1.1's end states (D4) keep their layout. <i>Not built</i> adds <b>Try again</b> (B4) next to <b>Back to course</b>.</span></li>
+        <li><span class="n">1</span><span>One column, the same as the v1.1 build page as built: a title and status line, then one list of stages. The list has three lines for a lesson or checkpoint build. A finished stage is one line and › opens its result. The running stage shows its activity under it.</span></li>
+        <li><span class="n">2</span><span>⋯ has <b>Cancel build</b> (FR-007). Its dialog says the lesson goes back to <i>Planned</i>.</span></li>
+        <li><span class="n">3</span><span>v1.1's end states keep their layout. <i>Not built</i> adds <b>Try again</b> (B4) next to <b>Back to course</b>.</span></li>
       </ol>
     </figure>
   </div>
@@ -969,28 +975,31 @@
 <!-- ============================================================ -->
 <section class="flow" id="mobile">
   <h2>I. Phone</h2>
-  <p class="sub">Same components. The course status sits under the title. The build line under the header uses the #69 dot.</p>
+  <p class="sub">Same components and layout as the phone course page today. Build status sits where the main button goes.</p>
   <div class="row" style="flex-direction:row;flex-wrap:wrap">
     <figure class="m">
-      <figcaption>I1 · Syllabus, Lesson 1 building</figcaption>
+      <figcaption>I1 · Course page, Lesson 1 building</figcaption>
       <div class="phone fit">
         <div class="sb"><span>9:41</span><span>●●●</span></div>
-        <div class="hdr"><span class="ic">‹</span><span class="grow">How tides work</span><span class="ic">⚙</span></div>
-        <div class="s" style="padding:8px 12px;border-bottom:1px solid var(--line)"><span class="sd run">Building Lesson 1 · How tides work</span></div>
+        <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
         <div class="pbody">
-          <div class="s">4 lessons · ~60 min</div>
-          <div class="spread"><span class="sd run">Building Lesson 1</span><span class="link">View build</span></div>
+          <div class="hero"><div class="cover" style="width:64px;height:64px">Tides</div><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min · as of Dec 2026</div></div></div>
+          <div class="mslot"><span class="sd run">Building Lesson 1</span><span class="link">View build</span></div>
           <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
-          <div class="s">Plato builds each lesson when you get close to it.</div>
+          <div><div class="t">0 of 4 completed</div><div class="s">Plato builds each lesson when you get close to it.</div></div>
           <div class="mod">Module 1 · The pull of the Moon</div>
           <div class="list">
-            <div class="item"><span class="grow">1. Why there are two bulges<br><span class="sd run">Building</span></span><span class="chev"></span></div>
-            <div class="item"><span class="grow">2. Spring and neap tides<br><span class="sd plan dim">Planned</span></span><span class="ic">⋯</span></div>
-            <div class="item"><span class="grow"><b>Checkpoint 1</b><br><span class="sd plan dim">Planned</span></span></div>
+            <div class="item"><span class="grow">1. Why there are two bulges</span><span class="sd run">Building</span></div>
+            <div class="item"><span class="grow">2. Spring and neap tides</span><span class="sd plan dim">Planned</span><span class="ic">⋯</span></div>
+            <div class="item"><span class="grow"><b>Checkpoint 1</b></span><span class="sd plan dim">Planned</span></div>
           </div>
         </div>
         <div class="tabbar"><div>Today</div><div class="on">Library</div></div>
       </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>Same layout as the phone course page today: cover and title first, then one full-width block where <b>Start Lesson 1</b> will be. It's the same height as the button, so nothing moves when the lesson is ready.</span></li>
+        <li><span class="n">2</span><span>The build line under the header is hidden on the page of the course it's building, because the page already says it.</span></li>
+      </ol>
     </figure>
     <figure class="m">
       <figcaption>I2 · Lesson 3 not built</figcaption>
