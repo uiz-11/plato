@@ -10,8 +10,8 @@ import { parseMarkdown } from "@/lib/content/render"
 export const AMOUNT_RULE =
   "Write every amount as \\$ (such as \\$100) in briefs and Markdown fields; in YAML, inside a |- block or without double quotes. Never add the backslash in plain-text fields or code, which would show it. A $…$ formula takes bare numbers or letters, never a dollar sign."
 
-/** A `$` right before a number: `$5`, `$.50`, `$-5`. */
-const BEFORE_NUMBER = /(\\*)\$(?=[-.]?\d)/g
+/** A `$` before a number: `$5`, `$.50`, `$-5`, `US$ 100`. */
+const BEFORE_NUMBER = /(\\*)\$(?=[ \t ]*[-.]?\d)/g
 /** The most of a passage quoted back. */
 const QUOTE = 24
 const NUMBER = /^[-.]?\d/
