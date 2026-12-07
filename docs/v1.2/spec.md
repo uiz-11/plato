@@ -114,7 +114,6 @@ As a learner, I want a failed lesson to leave the rest of my course usable, and 
 
 ## Assumptions
 
-- Requires v1.1 T016 (fixes limited to the files a finding names).
 - Scope already assigns every concept to one lesson, so the outline fixes concept IDs and key-question coverage before any lesson is written.
 - Corrections to published lessons are planned for v1.3 ([#92](https://github.com/uiz-11/plato/issues/92)). Until then, factual errors found in other lessons stay in the course audit (FR-008).
 - Learner-controlled pausing, rewinding and editing of a build ([#63](https://github.com/uiz-11/plato/issues/63)) are outside this release. Automatic pauses follow v1.1 FR-011.
