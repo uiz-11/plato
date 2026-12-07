@@ -57,7 +57,7 @@ The build prints its stages and activity. Ctrl-C stops it; running it again resu
 
 ## Deployment
 
-Plato runs as **one** Docker container with its data on a persistent volume. [docs/deployment.md](docs/deployment.md) covers a local deployment and how to verify it, the extra steps in a sandboxed cloud container, and the production server: first start, upgrades, connecting ChatGPT, server size and reverse proxy.
+Plato runs as **one** Docker container with its data on a persistent volume. Follow [docs/deployment.md](docs/deployment.md) to deploy it on your own computer or on a server: requirements, the secrets, building and starting the container, checking that it started, HTTPS, connecting ChatGPT, and upgrades.
 
 ## Backups
 
