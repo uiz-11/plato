@@ -1,0 +1,1 @@
+ALTER TABLE `build_step` ADD `usage` text;

@@ -21,6 +21,7 @@ With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no 
 | `npm run e2e` | Playwright against the built standalone server (build first) |
 | `npm run content:check` | The content checks CI runs (§5.6, §11.4) |
 | `npm run db:backup`, `npm run db:restore` | See [Backups](#backups) |
+| `npm run build:report -- <build-id> [--db <path>]` | A build's timings, retries and token usage, as Markdown. Reads `PLATO_DB_PATH`; operator builds are in `.pipeline/operator.db` |
 | `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](docs/deployment.md#8-connect-chatgpt) |
 
 ## Environment

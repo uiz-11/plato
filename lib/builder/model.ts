@@ -32,7 +32,11 @@ export interface BuilderModel {
     task: string,
     req: Omit<ResponseRequest, "model">,
     opts?: { signal?: AbortSignal }
-  ): Promise<{ output: Record<string, unknown>[] }>
+  ): Promise<{
+    output: Record<string, unknown>[]
+    /** The response's token usage, when the provider reports it (T014). */
+    usage?: Record<string, unknown> | null
+  }>
   /** Hosted web search is available on this account (research: Web search). */
   readonly webSearch: boolean
 }
@@ -47,7 +51,7 @@ export function connectionModel(
     webSearch,
     async respond(_task, req, opts) {
       const done = await conn.respond(registrationId, req, opts)
-      return { output: done.output }
+      return { output: done.output, usage: done.usage }
     },
   }
 }
@@ -153,7 +157,7 @@ export async function jsonTask<T>(
         },
         { signal: ctx.signal }
       )
-      return { result: res.output }
+      return { result: res.output, usage: res.usage }
     }
   )
   const parsed = parse(t.schema, result)
@@ -267,7 +271,7 @@ export async function toolLoop(ctx: TaskContext, t: ToolLoop): Promise<string> {
           },
           { signal: ctx.signal }
         )
-        return { result: res.output }
+        return { result: res.output, usage: res.usage }
       }
     )
     // Reasoning items cannot be sent back with `store: false`; messages and

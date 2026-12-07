@@ -377,6 +377,30 @@ describe("step store", () => {
     expect(exec).not.toHaveBeenCalled()
   })
 
+  it("saves a step's usage once, and a replay does not count it again (T014)", async () => {
+    const usage = { input_tokens: 10, output_tokens: 2, total_tokens: 12 }
+    const def = { kind: "model" as const, name: "draft", activity: "Drafted" }
+    const first = new StepStore(db, "b1", { now })
+    first.beginAttempt()
+    await first.run(def, async () => ({ result: 1, usage }))
+    const [saved] = steps()
+    expect(saved.usage).toEqual(usage)
+
+    const again = new StepStore(db, "b1", { now })
+    again.beginAttempt()
+    const exec = vi.fn(async () => ({ result: 2, usage }))
+    expect(await again.run(def, exec)).toMatchObject({ replayed: true })
+    expect(exec).not.toHaveBeenCalled()
+    expect(steps()).toEqual([saved])
+
+    // A step without a response's usage, such as a tool's, keeps null.
+    await again.run(
+      { kind: "tool", name: "check", activity: "Checked" },
+      async () => ({ result: 3 })
+    )
+    expect(steps()[1].usage).toBeNull()
+  })
+
   it("returns the same values live as on replay", async () => {
     const def = { kind: "tool", name: "noop", activity: "Done" } as const
     const live = new StepStore(db, "b1", { now })
