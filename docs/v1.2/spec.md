@@ -72,7 +72,7 @@ As a learner, I want a failed lesson to leave the rest of my course usable, and 
 - **FR-005** — A lesson build MUST send the model the outline, that lesson's sources, the concepts of earlier lessons it builds on, and the text of earlier built lessons in the same module. It MUST exclude learner progress, notes and answers.
 - **FR-006** — Each lesson MUST pass the v1.1 gates on its own. A lesson that ends _Not built_ (v1.1 FR-018) MUST NOT affect the outline or other lessons. **Try again** MUST say that the retry uses plan usage again, then rebuild only that lesson with fresh attempts once the learner confirms.
 - **FR-007** — Cancelling a lesson or checkpoint build (v1.1 FR-010) MUST cancel only that build and return it to _Planned_, or to its previous _Not built_ reason. Cancelling the outline build behaves as in v1.1.
-- **FR-008** — Editorial review MUST run in each lesson and checkpoint build, over the new lesson or checkpoint together with the other built lessons of its module. Issues across lessons, such as inconsistent terms or repeated content, are Check findings: fixes change only the new lesson or checkpoint, and findings still open on the third attempt are kept in the course audit as in v1.1 FR-017.
+- **FR-008** — Editorial review MUST run in each lesson and checkpoint build, over the new lesson or checkpoint together with the other built lessons of its module. Issues across lessons, such as inconsistent terms or repeated content, are Check findings: fixes change only the new lesson or checkpoint, and findings still open on the third attempt are kept in the course audit as in v1.1 FR-017. A factual error found in an earlier built lesson MUST be recorded in the course audit at once, naming the lesson and passage, without spending fix attempts. The new lesson MUST NOT repeat the error.
 - **FR-009** — Plato MUST keep a partial course's outline and the Research source text its lessons cite until every lesson and checkpoint is built. The backup and restore scripts (`npm run db:backup`, `npm run db:restore`) MUST include them, and a partial course MUST be able to build its remaining lessons after a restore or an upgrade.
 - **FR-010** — A partial course MUST be a valid published course. Each published lesson and checkpoint, and the partial course that contains it, MUST pass the publication checks.
 
@@ -91,7 +91,7 @@ As a learner, I want a failed lesson to leave the rest of my course usable, and 
 - v1.1 FR-006: queuing Lesson N+1 and a checkpoint (FR-003) becomes an AI entry point started by a learner action.
 - v1.1 FR-008: a request can have several queued builds, one per lesson or checkpoint (FR-004).
 - v1.1 FR-010: cancelling applies to one lesson or checkpoint build (FR-007).
-- v1.1 FR-017: editorial review runs per lesson and checkpoint instead of per course (FR-008).
+- v1.1 FR-017: editorial review runs per lesson and checkpoint instead of per course, and factual errors in earlier lessons are recorded without fix attempts (FR-008).
 - v1.1 FR-020: the outline publishes a _Ready_ partial course; lessons publish into it (FR-002, FR-010).
 - v1.1 FR-022: publishing the outline counts as publication, so a partial course cannot be exported (FR-002).
 - v1 session planning and completion skip unbuilt content (FR-012).
@@ -115,6 +115,7 @@ As a learner, I want a failed lesson to leave the rest of my course usable, and 
 ## Assumptions
 
 - Scope already assigns every concept to one lesson, so the outline fixes concept IDs and key-question coverage before any lesson is written.
+- Corrections to published lessons are planned for v1.3 ([#92](https://github.com/uiz-11/plato/issues/92)). Until then, factual errors found in earlier lessons stay in the course audit (FR-008).
 - Learner-controlled pausing, rewinding and editing of a build ([#63](https://github.com/uiz-11/plato/issues/63)) are outside this release. Automatic pauses follow v1.1 FR-011.
 - The v1.2 implementation plan measures how much space the kept Research source text takes (FR-009).
 - Sending earlier lessons to each lesson build (FR-005, FR-008) trades plan usage for consistency, as chosen by yuyucai. Later lessons in a long module use more plan usage.
