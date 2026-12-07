@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Plato v1.2 Wireframes</title>
+<style>
+  :root {
+    --ink: #222; --mid: #6b6b6b; --faint: #bbb; --line: #ddd; --fill: #ececec;
+    --paper: #fff; --bg: #e9e9e6; --note: #fff6c2; --note-ink: #5a4d00;
+    --bw: 1.5px; --bw-strong: 2.5px;          /* border widths */
+    --r-s: 4px; --r-m: 8px; --r-l: 12px;      /* radii */
+    --hatch: repeating-linear-gradient(45deg, var(--fill) 0 6px, var(--paper) 6px 12px);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  code { font-size: 12px; }
+
+  /* ---------- page ---------- */
+  header.page, nav.toc, section.flow { max-width: 1640px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+  header.page { padding-top: 32px; }
+  header.page h1 { margin: 0 0 4px; font-size: 26px; }
+  header.page p { margin: 4px 0; color: #555; max-width: 760px; }
+  nav.toc { padding-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  nav.toc a { color: var(--ink); text-decoration: none; border: 1px solid #aaa; border-radius: 999px;
+              padding: 3px 10px; font-size: 12px; background: #fafaf7; }
+  section.flow { padding-top: 28px; padding-bottom: 8px; }
+  section.flow:last-of-type { padding-bottom: 48px; }
+  section.flow > h2 { font-size: 18px; margin: 0 0 2px; padding-top: 12px; border-top: 2px solid #999; }
+  section.flow > p.sub { margin: 0 0 16px; color: #555; max-width: 760px; }
+  .row { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  figure { margin: 0; }
+  figure.d { width: 780px; max-width: 100%; }
+  figure.m { width: 300px; max-width: 100%; }
+  figcaption { font-weight: 600; margin: 0 0 6px; font-size: 13px; }
+  figcaption span { color: var(--mid); font-weight: 400; }
+
+  /* ---------- desktop frame ---------- */
+  .win { width: 100%; height: 500px; background: var(--paper); border: 2px solid var(--ink);
+         border-radius: var(--r-l); overflow: hidden; display: flex; flex-direction: column; }
+  .win.fit { height: auto; min-height: 500px; }
+  .chrome { flex: none; height: 26px; border-bottom: var(--bw) solid var(--line); display: flex;
+            align-items: center; gap: 5px; padding: 0 10px; }
+  .chrome i { width: 9px; height: 9px; border-radius: 50%; border: var(--bw) solid var(--faint); }
+  .chrome .url { margin-left: 10px; flex: 1; max-width: 300px; height: 14px; border-radius: 7px; background: var(--fill);
+                 font-size: 9px; color: var(--mid); padding: 0 8px; line-height: 14px; }
+  .app { flex: 1; display: flex; min-height: 0; }
+  .side { width: 150px; flex: none; border-right: var(--bw) solid var(--line); padding: 12px 10px;
+          display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .side .logo { font-weight: 800; font-size: 15px; margin-bottom: 6px; display: flex; gap: 6px; align-items: center; }
+  .side .logo::before { content: ""; width: 16px; height: 16px; border: 2px solid var(--ink); border-radius: 5px; }
+  .side .nav { padding: 6px 8px; border-radius: var(--r-m); color: var(--mid); }
+  .side .nav.on { background: var(--fill); color: var(--ink); font-weight: 700; border: var(--bw) solid var(--ink); }
+  .side .btn { margin-top: 6px; }
+  .side .btn.on { background: var(--fill); }
+  .main { flex: 1; min-width: 0; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  .main.center { align-items: center; justify-content: center; text-align: center; }
+  .main.center > * { width: 100%; max-width: 540px; }
+  .main.player { align-items: center; padding-top: 36px; }   /* question screens: top-aligned column */
+  .main.player > * { width: 100%; max-width: 560px; }
+  .main.read { padding-top: 36px; }
+  .prose p { margin: 0 0 12px; font-size: 14px; line-height: 1.65; color: var(--ink); text-align: left; }
+  .prose p:last-child { margin-bottom: 0; }
+  .main.read > * { width: 100%; max-width: 600px; align-self: center; }
+  .rail { width: 220px; flex: none; border-left: var(--bw) solid var(--line); padding: 14px 12px;
+          display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+  .cols { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; align-items: start; }
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .ctr { text-align: center; }
+  .s b { color: var(--ink); }
+
+  /* ---------- session player: × | title + small | tag? | time | ⋯ ---------- */
+  .ptop { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+          border-bottom: var(--bw) solid var(--line); font-size: 12px; }
+  .ptop .ttl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+  .ptop .ttl small { display: block; font-weight: 400; font-size: 10px; color: var(--mid); }
+  .ptop .time { font-size: 11px; color: var(--mid); white-space: nowrap; }
+  .lsteps, .ticks { flex: none; display: grid; gap: 6px; padding: 10px 14px 9px; border-bottom: var(--bw) solid var(--line); }
+  .lsteps { grid-template-columns: repeat(5, 1fr); }
+  .ticks { grid-auto-flow: column; gap: 3px; }
+  .lsteps div { display: flex; flex-direction: column; gap: 4px; }
+  .lsteps i, .ticks i { height: 4px; border-radius: 2px; background: var(--line); }
+  .lsteps span { font-size: 10px; color: var(--mid); }
+  .lsteps .done i, .ticks i.done { background: var(--mid); }
+  .lsteps .done span::before { content: "✓ "; }
+  .lsteps .now i, .ticks i.now { background: var(--ink); }
+  .lsteps .now span { color: var(--ink); font-weight: 700; }
+  .lsteps .optl i { background: repeating-linear-gradient(90deg, var(--faint) 0 5px, transparent 5px 8px); }
+  .lsteps .optl.now i { background: var(--ink); }
+  .pfoot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-top: var(--bw) solid var(--line); }
+  .acts { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+  .acts .grow { flex: 1; font-size: 11px; color: var(--mid); }
+  .prompt { font-size: 11px; color: var(--mid); text-align: center; }
+  .conf { display: flex; gap: 8px; }
+  .conf > * { flex: 1; }
+
+  /* ---------- phone frame ---------- */
+  .phone { position: relative; width: 100%; height: 600px; overflow: hidden; background: var(--paper);
+           border: 2px solid var(--ink); border-radius: 26px; display: flex; flex-direction: column; }
+  .phone.fit { height: auto; min-height: 600px; }
+  .sb { height: 20px; flex: none; display: flex; justify-content: space-between; padding: 4px 18px 0;
+        font-size: 9px; color: var(--mid); }
+  .hdr { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px 8px;
+         border-bottom: var(--bw) solid var(--line); font-weight: 600; font-size: 13px; }
+  .hdr .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hdr .grow small { display: block; font-weight: 400; font-size: 10px; color: var(--mid); }
+  .phone .ic { width: 32px; height: 32px; }
+  .phone .opt { min-height: 44px; }
+  .phone .btn { min-height: 44px; display: flex; align-items: center; justify-content: center; }
+  .phone .h { font-size: 17px; }
+  .pbody { flex: 1; overflow: hidden; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .foot { flex: none; padding: 10px 12px 14px; border-top: var(--bw) solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .tabbar { flex: none; display: flex; border-top: var(--bw) solid var(--ink); }
+  .tabbar div { flex: 1; text-align: center; padding: 8px 0 12px; font-size: 10px; color: var(--mid); }
+  .tabbar div::before { content: ""; display: block; width: 16px; height: 16px; margin: 0 auto 3px;
+                        border: var(--bw) solid var(--faint); border-radius: var(--r-s); }
+  .tabbar div.on { color: var(--ink); font-weight: 700; }
+  .tabbar div.on::before { border-color: var(--ink); background: var(--fill); }
+  .msteps { flex: none; padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 4px; }
+  .msteps .bars { display: flex; gap: 3px; }
+  .msteps .bars i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+  .msteps .bars i.done { background: var(--mid); }
+  .msteps .bars i.now { background: var(--ink); }
+  .msteps .bars i.optl { background: repeating-linear-gradient(90deg, var(--faint) 0 5px, transparent 5px 8px); }
+  .msteps span { font-size: 10px; color: var(--mid); }
+
+  /* ---------- type ---------- */
+  .xl { font-weight: 800; font-size: 28px; line-height: 1.15; }
+  .h { font-weight: 800; font-size: 22px; line-height: 1.25; }   /* page title / the question */
+  .t { font-weight: 700; font-size: 13px; }                     /* item title */
+  .b { font-size: 13px; color: var(--ink); line-height: 1.5; }  /* content */
+  .s { font-size: 11px; color: var(--mid); }                    /* metadata */
+  .k { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--mid); font-weight: 700; }
+  .eyebrow { font-size: 11px; color: var(--mid); }
+  .num { font-weight: 800; font-size: 26px; line-height: 1; color: var(--mid); }
+
+  /* ---------- primitives ---------- */
+  .ic { width: 22px; height: 22px; border: var(--bw) solid var(--ink); border-radius: 6px; display: grid;
+        place-items: center; font-size: 11px; flex: none; color: var(--ink); }
+  .btn { border: 2px solid var(--ink); border-radius: var(--r-m); padding: 8px 14px; text-align: center;
+         font-weight: 700; font-size: 13px; background: var(--ink); color: #fff; white-space: nowrap; }
+  .btn.ghost { background: var(--paper); color: var(--ink); }
+  .btn.sm { padding: 4px 9px; font-size: 11px; border-width: var(--bw); }
+  .btn.off { opacity: .35; }
+  .btns { display: flex; gap: 8px; justify-content: center; }
+  .btns.fill > * { flex: 1; }
+  .box { border: var(--bw) solid var(--ink); border-radius: var(--r-l); padding: 12px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+  .box.soft { border-color: var(--line); background: var(--fill); }        /* your own text */
+  .box.lead { gap: 10px; padding: 16px; }
+  .box.ok { border-left: 5px solid var(--ink); }                             /* feedback / callout */
+  .input { border: var(--bw) solid var(--mid); border-radius: var(--r-m); padding: 8px 10px; color: var(--mid);
+           font-size: 13px; min-height: 36px; text-align: left; }
+  .input.area { min-height: 90px; }
+  .input.area.lg { min-height: 160px; }
+  .input.filled { color: var(--ink); }
+  .edges { font-size: 12px; color: var(--mid); line-height: 1.5; }
+  /* confetti: the one intentional splash of colour, on completion screens */
+  .celebrate { position: relative; }
+  .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .main.center > .confetti { max-width: none; }
+  .celebrate > :not(.confetti) { position: relative; }
+  .confetti i { position: absolute; width: 7px; height: 12px; border-radius: 2px; }
+  .confetti i:nth-child(3n) { width: 8px; height: 8px; border-radius: 50%; }
+  .confetti i:nth-child(4n) { width: 12px; height: 4px; }
+  /* status tags: spec statuses only */
+  .tag { display: inline-block; border: 1px solid var(--mid); border-radius: var(--r-s); padding: 0 5px;
+         font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: var(--mid);
+         vertical-align: middle; white-space: nowrap; font-weight: 600; }
+  .tag.dark { border-color: var(--ink); color: var(--ink); }                 /* ready, open */
+  .tag.solid { background: var(--ink); color: #fff; border-color: var(--ink); } /* completed, done, complete */
+  /* content labels: uncertain, general knowledge, contested, recommended, policy */
+  .label { font-size: 11px; font-style: italic; color: var(--mid); white-space: nowrap; }
+  .label::before { content: "["; } .label::after { content: "]"; }
+  .label.strong { font-style: normal; font-weight: 700; color: var(--ink); }
+  .link { text-decoration: underline; font-size: 12px; }
+  .link::after { content: " ↗"; }
+  .lk { display: inline-flex; gap: 6px; align-items: center; margin-top: 5px; border: var(--bw) solid var(--line);
+        border-radius: var(--r-m); padding: 3px 8px; font-size: 11px; }
+  .lk::after { content: "↗"; }
+  .spread { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .item { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12px; text-align: left; }
+  .item:last-child { border-bottom: 0; }
+  .item .grow { flex: 1; min-width: 0; }
+  .item .bar { margin-top: 4px; }
+  .item { min-height: 38px; }
+  .item .num { font-size: 16px; width: 20px; }
+  .s.yr { width: 40px; text-align: right; }
+  .list { border-top: 1px solid var(--line); }                               /* borderless group */
+  .dot { width: 13px; height: 13px; border-radius: 50%; border: var(--bw) solid var(--ink); flex: none; }
+  .dot.half { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
+  .dot.full { background: var(--ink); }
+  .dot.skip { border-style: dashed; border-color: var(--mid); }
+  .dot.lock { border-radius: 3px; border-color: var(--faint); }
+  .chev::after { content: "›"; color: var(--mid); font-size: 16px; }
+  .bar { height: 7px; border-radius: var(--r-s); background: var(--line); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--ink); }
+  .ln { height: 7px; border-radius: var(--r-s); background: var(--line); }
+  .w40{width:40%}.w60{width:60%}.w70{width:70%}.w80{width:80%}.w90{width:90%}
+  .lines { display: flex; flex-direction: column; gap: 5px; }
+  .cite { display: inline-block; font-size: 8px; border: 1px solid var(--mid); border-radius: 3px;
+          padding: 0 3px; color: var(--mid); margin-left: 2px; vertical-align: middle; }
+  .tick { display: inline-grid; place-items: center; width: 14px; height: 14px; border: var(--bw) solid var(--ink);
+          border-radius: 3px; font-size: 10px; flex: none; }
+  .tick.on { background: var(--ink); color: #fff; }
+  .tabs { display: flex; gap: 16px; border-bottom: var(--bw) solid var(--line); font-size: 12px; }
+  .tabs span { padding: 4px 0 6px; color: var(--mid); }
+  .tabs span.on { color: var(--ink); font-weight: 700; border-bottom: var(--bw-strong) solid var(--ink); margin-bottom: -1.5px; }
+  .opt { display: flex; gap: 8px; align-items: center; border: var(--bw) solid var(--mid); border-radius: var(--r-m);
+         padding: 8px 10px; font-size: 13px; text-align: left; }
+  .opt.sm { padding: 4px 8px; }
+  .opt::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: var(--bw) solid var(--mid); flex: none; }
+  .opt.sel { border: var(--bw-strong) solid var(--ink); background: var(--fill); }
+  .opt.sel::before { background: var(--ink); border-color: var(--ink); }
+  .opt.right { border: var(--bw-strong) solid var(--ink); }
+  .opt.right::after { content: "✓ correct"; margin-left: auto; font-size: 10px; font-weight: 700; }
+  .opt.wrong::after { content: "✗ your pick"; margin-left: auto; font-size: 10px; color: var(--mid); }
+  .toast { border: var(--bw) solid var(--ink); border-radius: var(--r-m); padding: 6px 6px 6px 12px; background: var(--fill);
+           display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 12px; }
+  .hi { outline: 2px dashed var(--ink); outline-offset: 3px; border-radius: 6px; padding: 0 12px; }
+
+  /* ---------- richer pieces ---------- */
+  .illo { width: 96px; height: 96px; border-radius: 50%; border: 2px dashed var(--faint); background: var(--hatch);
+          display: grid; place-items: center; font-size: 9px; color: var(--mid); margin: 0 auto; }
+  .illo.sm { width: 64px; height: 64px; }
+  .main.center > .illo, .main.player > .illo { width: 96px; flex: none; }
+  .card .tag, .thumb .tag { align-self: flex-start; }
+  .phone .diagram { height: 80px; }
+  .diagram { height: 110px; border: var(--bw) dashed var(--faint); border-radius: var(--r-m); background: var(--hatch);
+             display: grid; place-items: center; font-size: 11px; color: var(--mid); }
+  .cover { border-radius: var(--r-m); background: var(--hatch); border: var(--bw) solid var(--line);
+           display: grid; place-items: center; font-weight: 800; color: var(--mid); flex: none; }
+  /* days shown up: one number, no pattern to read */
+  .showed { display: flex; align-items: center; gap: 8px; }
+  .showed .big { font-size: 26px; font-weight: 800; line-height: 1; }
+  .showed .s { line-height: 1.3; }
+  .split { display: flex; border-radius: var(--r-l); overflow: hidden; background: var(--ink); color: #fff; }
+  .split .go { flex: 1; padding: 14px 16px; font-size: 16px; font-weight: 700; }
+  .split .len { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 14px; font-size: 13px;
+                font-weight: 600; border-left: var(--bw) solid #666; }
+  .phone .split .go, .phone .split .len { min-height: 48px; display: flex; align-items: center; }
+  .hero { display: flex; gap: 16px; align-items: center; }
+  .hero .cover { width: 44px; height: 44px; font-size: 11px; }
+  .hero .grow { flex: 1; min-width: 0; }
+  /* sticky notes: your own words, pinned under each key question */
+  .board { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 2px 6px; }
+  .sticky { position: relative; width: 140px; min-height: 96px; padding: 10px 10px 22px; background: #f3f1e6;
+            border: 1px solid #d8d4bf; border-radius: 2px; box-shadow: 0 2px 0 rgba(0,0,0,.08);
+            font: 15px/1.3 Georgia, "Times New Roman", serif; color: var(--ink); text-align: left; transform: rotate(-1.5deg); }
+  .sticky:nth-child(even) { transform: rotate(1.2deg); }
+  .sticky::after { content: ""; position: absolute; right: -1px; bottom: -1px; border-style: solid; border-width: 12px 12px 0 0;
+                   border-color: transparent var(--paper) transparent transparent; }   /* folded corner */
+  .sticky small { position: absolute; left: 10px; bottom: 6px; font: 10px ui-sans-serif, system-ui, sans-serif; color: var(--mid); }
+  .sticky.add { background: transparent; border: var(--bw) dashed var(--faint); box-shadow: none; transform: none;
+                color: var(--mid); font: 12px ui-sans-serif, system-ui, sans-serif; display: grid; place-items: center; text-align: center; }
+  .sticky.add::after, .sticky.writing::after { display: none; }
+  .sticky.writing { background: var(--paper); border: var(--bw-strong) solid var(--ink); transform: none; color: var(--mid); }
+  .sticky.writing .cur { display: inline-block; width: 1.5px; height: 16px; background: var(--ink); vertical-align: -3px; margin-right: 2px; }
+  .qhead { display: flex; align-items: baseline; gap: 10px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card { border: var(--bw) solid var(--ink); border-radius: var(--r-l); overflow: hidden; display: flex; flex-direction: column; }
+  .card .cover { height: 54px; border: 0; border-radius: 0; border-bottom: var(--bw) solid var(--line); }
+  .card .in { padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .card.req { border-style: dashed; border-color: var(--mid); }
+  /* mastery: concept · four dots · word (no bars, no card) */
+  .mastery { display: grid; grid-template-columns: 1fr 52px 110px; gap: 10px; align-items: center; padding: 7px 0;
+             border-bottom: 1px solid var(--line); font-size: 12px; text-align: left; }
+  .mastery:last-child { border-bottom: 0; }
+  .lvl { display: flex; gap: 3px; }
+  .lvl i { width: 8px; height: 8px; border-radius: 50%; border: var(--bw) solid var(--ink); }
+  .lvl i.on { background: var(--ink); }
+  .lvl.none i { border-color: var(--faint); }
+  .concepts { margin: 0 0 6px 6px; padding: 0 0 0 16px; border-left: 2px solid var(--line); }
+  .concepts .mastery { padding: 5px 0; font-size: 11px; border-bottom: 0; }
+  .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .thumb { background: var(--paper); border: 2px solid var(--ink); border-radius: var(--r-l); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .thumb .when { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--mid); font-weight: 700;
+                 border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .thumb .split .go { padding: 10px 12px; font-size: 13px; }
+  .thumb .split .len { font-size: 11px; padding: 0 10px; }
+  .beyond { border-top: var(--bw) solid var(--line); padding-top: 12px; margin-top: 4px; display: flex; flex-direction: column; gap: 10px; }
+  .gap { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; text-align: left; }
+  .gi { width: 18px; flex: none; text-align: center; color: var(--mid); font-size: 14px; line-height: 18px; }
+
+  /* callouts */
+  .n { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%;
+       background: var(--note-ink); color: var(--note); font-size: 9px; font-weight: 800;
+       vertical-align: middle; flex: none; font-style: normal; text-transform: none; letter-spacing: 0; }
+  ol.notes { list-style: none; margin: 10px 0 0; padding: 10px 12px; background: var(--note); color: var(--note-ink);
+             border-radius: var(--r-s); font-size: 12px; display: flex; flex-direction: column; gap: 5px; }
+  ol.notes li { display: flex; gap: 6px; align-items: flex-start; }
+  ol.notes li .n { margin-top: 1px; }
+  ol.notes .ref { opacity: .7; font-size: 11px; }
+  ul.a11y { background: var(--paper); border: var(--bw) solid var(--line); border-radius: var(--r-m); padding: 12px 12px 12px 30px;
+            margin: 0; max-width: 820px; font-size: 13px; display: flex; flex-direction: column; gap: 5px; }
+
+  .map, .sflow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .map { margin-top: 8px; }
+  .sflow { margin: 0 0 18px; max-width: 900px; }
+  .map .st, .sflow .st { border: 2px solid var(--ink); border-radius: var(--r-m); padding: 6px 10px; background: var(--paper);
+             font-weight: 700; font-size: 12px; }
+  .map .st.off { border-style: dashed; border-color: var(--mid); color: var(--mid); }
+  .map .st small, .sflow .st small { display: block; font-weight: 400; color: var(--mid); font-size: 10px; }
+  .map .ar, .sflow .ar { color: var(--mid); }
+
+  @media (max-width: 700px) {
+    .side, .rail { display: none; }
+    .cols, .cards, .thumbs { grid-template-columns: 1fr; }
+    .lsteps div:not(.now) span { display: none; }   /* keep the current step's label */
+  }
+
+  /* ================= v1.1 additions ================= */
+  .row { flex-direction: column; flex-wrap: nowrap; }      /* one frame per row */
+  figure.d { width: 960px; }
+  .g3, .g2 { display: grid; gap: 12px; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g2 { grid-template-columns: repeat(2, 1fr); }
+  .side .set { margin-top: auto; display: flex; align-items: center; gap: 6px; }
+  .alert { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); margin-left: auto; }
+  /* ChatGPT logo placeholder: OpenAI's approved asset in hi-fi */
+  .gl { width: 14px; height: 14px; border-radius: 50%; border: var(--bw) solid currentColor; flex: none; display: inline-block;
+        background: radial-gradient(circle, currentColor 0 2px, transparent 2.5px); vertical-align: middle; }
+  .btn.gpt { display: inline-flex; gap: 8px; align-items: center; justify-content: center; }
+  .usage { display: inline-flex; gap: 6px; align-items: center; font-size: 11px; color: var(--mid); }
+  .usage .link { font-size: 11px; color: var(--ink); }
+  /* shell build indicator: building or paused, nothing more */
+  .bld { border: var(--bw) solid var(--ink); border-radius: var(--r-m); padding: 6px 8px; display: flex; gap: 7px; align-items: center; margin-top: 10px; font-size: 11px; font-weight: 700; }
+  .bld small { display: block; font-weight: 400; color: var(--mid); font-size: 10px; }
+  .bld.need { border-width: var(--bw-strong); background: var(--fill); }
+  .bld.need small { color: var(--ink); font-weight: 700; }
+  .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--ink); flex: none; }
+  .tag.need { background: var(--fill); border: var(--bw) solid var(--ink); color: var(--ink); font-weight: 800; }
+  /* six stages, build page only */
+  .stg { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .stg div { display: flex; flex-direction: column; gap: 3px; }
+  .stg i { height: 6px; border-radius: 3px; background: var(--line); }
+  .stg span { font-size: 11px; font-weight: 600; color: var(--mid); }
+  .stg small { font-size: 10px; color: var(--mid); }
+  .stg .pass i { background: var(--mid); }
+  .stg .run i { background: var(--ink); }
+  .stg .run span { color: var(--ink); }
+  .stg .run small, .stg .fail small { color: var(--ink); font-weight: 700; }
+  .stg .fail i { background: repeating-linear-gradient(45deg, var(--ink) 0 3px, transparent 3px 6px); }
+  .act { display: flex; gap: 10px; align-items: center; border-left: 5px solid var(--ink); padding: 6px 10px; background: var(--fill); border-radius: var(--r-s); }
+  .act .grow { flex: 1; min-width: 0; }
+  .log { font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; border: var(--bw) solid var(--line); border-radius: var(--r-m); padding: 6px 10px; }
+  .log div { display: flex; gap: 10px; }
+  .log b { font-weight: 400; color: var(--mid); width: 38px; flex: none; }
+  .log .x { font-weight: 700; }
+  details.r { border-bottom: 1px solid var(--line); padding: 6px 0; font-size: 12px; }
+  .r summary { display: flex; gap: 8px; list-style: none; }
+  .r summary::before { content: "▸"; color: var(--mid); }
+  .r[open] summary::before { content: "▾"; }
+  .banner { border: var(--bw-strong) solid var(--ink); border-radius: var(--r-m); padding: 8px 10px; display: flex; gap: 10px; align-items: center; font-size: 12px; }
+  .banner .grow { flex: 1; min-width: 0; }
+  .shares { margin: 0; padding-left: 16px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+  .term { background: var(--ink); color: #e6e6e6; border-radius: var(--r-l); padding: 12px 14px; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .term div { white-space: pre; }
+  .term .d { color: #999; }
+  .term .y { color: #fff; font-weight: 700; }
+  /* settings: status light + every action, unavailable ones greyed */
+  .light { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; border: 1px solid rgba(0,0,0,.25); }
+  .light.ok { background: #2e9e5b; } .light.warn { background: #e0a21b; } .light.bad { background: #d0453a; } .light.none { background: var(--paper); border-color: var(--mid); }
+  .stat { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 400; }
+  .stat *, .sd, .sd * { font-weight: 400 !important; }
+  /* settings: one row per connection: logo, name, status light, ⋯ menu */
+  .main.set { padding: 24px 32px; gap: 14px; }
+  .main.set > * { max-width: 640px; width: 100%; }
+  .crow { position: relative; display: flex; gap: 12px; align-items: center; padding: 14px; border: var(--bw) solid var(--ink); border-radius: var(--r-l); background: var(--paper); }
+  .crow .grow { flex: 1; min-width: 0; }
+  .logo-sq { width: 36px; height: 36px; border-radius: 9px; border: var(--bw) solid var(--ink); display: grid; place-items: center; flex: none; }
+  .menu { position: absolute; right: 14px; top: 46px; width: 260px; background: var(--paper); border: var(--bw) solid var(--ink); border-radius: var(--r-m);
+          box-shadow: 0 6px 18px rgba(0,0,0,.14); padding: 4px; font-size: 12px; z-index: 2; text-align: left; }
+  .menu.static { position: static; width: auto; box-shadow: none; }
+  .menu div { padding: 6px 8px; border-radius: var(--r-s); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .menu div small { flex-basis: 100%; color: var(--mid); font-size: 10px; }
+  .menu .off { color: var(--faint); }
+  .menu .off small { color: var(--faint); }
+  .menu .fix { font-weight: 700; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+  .menu .hov { background: var(--fill); }
+  .set .light-dot { margin-left: auto; }
+  .scrim { position: absolute; inset: 26px 0 0 0; background: rgba(0,0,0,.18); }
+  .dlg { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 400px; background: var(--paper);
+         border: 2px solid var(--ink); border-radius: var(--r-l); padding: 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  .slot { width: 80px; flex: none; display: flex; justify-content: flex-end; }
+  .slot .btn { width: 100%; }
+  .win { position: relative; }
+  .float { position: absolute; right: 16px; bottom: 16px; width: 320px; box-shadow: 0 4px 14px rgba(0,0,0,.15); background: var(--paper); }
+  /* ================= polish pass: quiet chrome, one status language ================= */
+  :root { --edge: #e4e4e0; }
+  .win, .phone { border: 1px solid #c9c9c4; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .thumb { border: 1px solid var(--edge); }
+  .box, .card, .crow, .input, .toast, .banner, .dlg, .log { border: 1px solid var(--edge); }
+  .box.lead { background: #fafaf8; }
+  .card.req { border: 1px dashed #d6d6d2; }
+  .btn.ghost { border: 1px solid var(--edge); }
+  .btn.sm { border-width: 1px; }
+  .ic { border: 1px solid var(--edge); color: var(--mid); }
+  .side .nav.on { border: 0; background: var(--fill); }
+  .side .btn.ghost { border: 1px solid var(--edge); }
+  .toast { background: var(--paper); }
+  .dlg { border: 1px solid #d6d6d2; }
+  /* three sizes: title, body 13px, meta 12px; sentence-case labels */
+  .k { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: var(--mid); }
+  .s { font-size: 12px; }
+  .thumb .when { text-transform: none; letter-spacing: 0; font-size: 11px; font-weight: 600; border-bottom: 0; padding-bottom: 0; }
+  /* status: coloured dot + word, everywhere */
+  .sd { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink); white-space: nowrap; }
+  .sd::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; box-sizing: border-box; }
+  .sd.run::before { width: 10px; height: 10px; background: none; border: 2px solid var(--line); border-top-color: var(--ink); }
+  .sd.wait::before { background: var(--paper); border: 1.5px solid var(--mid); }
+  .sd.pause::before { background: #e0a21b; }
+  .sd.ok::before { background: #2e9e5b; }
+  .sd.bad::before { background: #d0453a; }
+  .sd.idle::before { background: #c4c4c0; }
+  .sd.dim { color: var(--mid); }
+  /* sidebar build line: a quiet nav entry above Settings */
+  .side .bldnav { margin-top: auto; }
+  .side .bldnav + .set { margin-top: 0; }
+  /* status line and Settings share one 16px icon column and the nav text style */
+  .side .bldnav, .side .nav.set { display: flex; align-items: center; gap: 8px; font-size: inherit; color: var(--mid); }
+  .side .bldnav .sd { font-size: inherit; color: var(--mid); gap: 8px; }
+  .side .bldnav .sd::before { margin: 0 4px; }
+  .side .nav.set .gi { width: 16px; text-align: center; font-size: 15px; line-height: 1; color: var(--mid); }
+  .side .nav.set { margin-top: auto; } .side .bldnav + .nav.set { margin-top: 0; }
+  .side .nav.set.on { color: var(--ink); } .side .nav.set.on .gi { color: var(--ink); }
+  /* tinted alerts */
+  .alrt { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-m); border: 1px solid; font-size: 12px; }
+  .alrt .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .alrt .ai { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; flex: none; }
+  .alrt.warn { background: #fdf7e8; border-color: #f0dfb0; } .alrt.warn .ai { background: #e0a21b; }
+  .alrt.bad { background: #fdf1ef; border-color: #f2cdc7; } .alrt.bad .ai { background: #d0453a; }
+  .alrt.ok { background: #eef8f1; border-color: #c9e8d3; } .alrt.ok .ai { background: #2e9e5b; }
+  .alrt.info { background: #f6f6f4; border-color: var(--edge); } .alrt.info .ai { background: var(--mid); }
+  .alrt .acts { justify-content: flex-start; margin-top: 4px; }
+  /* build page: stages down the left, activity on the right */
+  .bp { display: grid; grid-template-columns: 200px 1fr; gap: 28px; align-items: start; }
+  .stp { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .stp li { display: flex; flex-direction: column; gap: 1px; padding: 7px 0 7px 18px; position: relative; font-size: 13px; }
+  .stp li::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 1px; background: #d6d6d2; }
+  .stp li:first-child::before { top: 16px; } .stp li:last-child::before { bottom: calc(100% - 16px); }
+  .stp li .sd { position: absolute; left: 0; top: 12px; font-size: 0; gap: 0; }
+  .stp li small { font-size: 12px; color: var(--mid); }
+  .stp li.on { font-weight: 600; }
+  .stp li.on small { color: var(--ink); font-weight: 400; }
+  .tl { display: flex; flex-direction: column; }
+  .tl div { display: flex; gap: 12px; font-size: 12px; padding: 5px 0; border-bottom: 1px solid #f0f0ee; }
+  .tl b { font-weight: 400; color: var(--mid); width: 38px; flex: none; }
+  .tl .x { font-weight: 600; }
+  .now2 { display: flex; gap: 10px; align-items: center; }
+  .now2 .t { font-size: 14px; }
+  .item { position: relative; }
+  .slog { font: 12px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; background: #fafaf8; border: 1px solid var(--edge); border-radius: var(--r-m); padding: 10px 14px; }
+  .slog.sm { font-size: 11px; padding: 8px 10px; }
+  .slog .sh { display: flex; gap: 10px; }
+  .slog .mk { width: 14px; flex: none; text-align: center; }
+  .slog .nm { width: 130px; flex: none; }
+  .slog.sm .nm { width: 100px; }
+  .slog .ex { color: var(--mid); }
+  .slog .ok { color: #1f7a45; } .slog .ok .ex { color: var(--mid); }
+  .slog .run, .slog .pause { color: #a06d00; font-weight: 700; }
+  .slog .wait { color: var(--mid); }
+  .slog .ln2 { display: flex; gap: 10px; padding-left: 24px; }
+  .slog .ln2 b { font-weight: 400; color: var(--mid); width: 38px; flex: none; }
+  .act2 { display: flex; gap: 10px; align-items: center; }
+  .log { background: #fafaf8; padding: 8px 12px; }
+  .lg.ok { color: #1f7a45; } .lg.bad { color: #b4372d; font-weight: 700; } .lg.warn { color: #a06d00; } .lg.dim { color: var(--mid); }
+
+  /* ================= shadcn neutral theme (app/globals.css) ================= */
+  :root {
+    --ink: #171717;            /* --primary */
+    --mid: #737373;            /* --muted-foreground */
+    --faint: #a3a3a3;
+    --line: #e5e5e5;           /* --border */
+    --edge: #e5e5e5;
+    --fill: #f5f5f5;           /* --muted / --accent */
+    --destructive: #e7000b;    /* --destructive */
+    --ok: #10b981; --warn: #f59e0b;   /* status dots only: Tailwind emerald-500 / amber-500 */
+  }
+  .box.lead, .log, .slog { background: #fafafa; }
+  .menu .hov { background: var(--fill); }
+  /* status dots */
+  .sd.ok::before, .light.ok { background: var(--ok); }
+  .sd.pause::before, .light.warn { background: var(--warn); }
+  .sd.bad::before, .light.bad { background: var(--destructive); }
+  .light { border: 0; } .light.none { border: 1.5px solid var(--mid); background: transparent; }
+  .sd.idle::before { background: #d4d4d4; }
+  /* log text: muted-foreground, foreground, destructive; status tints only for pass/fix */
+  .lg.ok, .slog .ok { color: #047857; }
+  .lg.warn, .slog .run, .slog .pause { color: #b45309; }
+  .lg.bad { color: var(--destructive); }
+  /* build log = E1 terminal: dark, monochrome, current stage bright, errors red */
+  .slog, .box.lead .slog { background: var(--ink); border-color: var(--ink); border-radius: var(--r-l); color: #e6e6e6; }
+  .slog .ok, .slog .sh.ok { color: #e6e6e6; } .slog .ex, .slog .ok .ex, .slog .ln2 b, .slog .wait { color: #999; }
+  .slog .run, .slog .pause { color: #fff; font-weight: 700; }
+  .slog .lg.ok, .slog .lg.warn, .slog .lg.dim { color: #e6e6e6; font-weight: 400; }
+  .slog .lg.bad { color: #f87171; font-weight: 400; }
+  /* shadcn Alert: default (card) and destructive only */
+  .alrt, .alrt.warn, .alrt.ok, .alrt.info { background: #fff; border: 1px solid var(--line); }
+  .alrt .ai { background: transparent !important; color: var(--ink); border: 1.5px solid currentColor; width: 18px; height: 18px; font-size: 10px; }
+  .alrt.bad { background: #fff; border-color: var(--line); }
+  .alrt.bad .ai, .alrt.bad .t { color: var(--destructive); }
+  .alrt.bad .s { color: rgba(231,0,11,.85); }
+  /* destructive = red icon (in a tinted square) + soft red button; text stays neutral (shadcn AlertDialog media + destructive button) */
+  .alrt.bad .t { color: var(--ink); } .alrt.bad .s { color: var(--mid); }
+  .alrt .ai { width: 26px !important; height: 26px !important; border-radius: 6px !important; border: 0 !important; background: var(--fill) !important; color: var(--ink) !important; display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; }
+  .alrt.bad .ai, .dmedia { width: 26px; height: 26px; border-radius: 6px; background: color-mix(in oklab, var(--destructive) 10%, #fff) !important; color: var(--destructive) !important; display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; }
+  .dmedia { width: 34px; height: 34px; border-radius: 8px; margin-bottom: 10px; font-size: 14px; }
+  .btn.destr, .alrt .acts .btn.destr { background: color-mix(in oklab, var(--destructive) 10%, #fff); color: var(--destructive); border-color: transparent; }
+  /* shadcn Alert, custom colours: tinted bg + border, 900 title, 800 description, AlertAction top-right */
+  .alrt { padding: 12px 14px; }
+  .alrt .ai { border: 0; width: 18px; font-size: 13px; }
+  .alrt .acts { margin: 0; display: flex; gap: 6px; flex: none; }
+  .alrt .acts .btn { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .alrt.bad, .alrt.warn, .alrt.ok, .alrt.info, .alrt.plain { background: #fff; border-color: var(--line); }
+  .alrt.warn .ai, .alrt.warn .t, .alrt.ok .ai, .alrt.ok .t, .alrt.info .ai, .alrt.info .t, .alrt.plain .ai, .alrt.plain .t { color: var(--ink); }
+  .alrt.warn .s, .alrt.ok .s, .alrt.info .s, .alrt.plain .s { color: var(--mid); }
+  @media (max-width: 1000px) { .g3 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 700px) { .g3, .g2 { grid-template-columns: 1fr; } .stg small { display: none; } }
+
+  /* ================= v1.2 additions ================= */
+  :root { --build: #2f6fde; }                 /* #69: the one build accent */
+  /* build status, one dot + word; learning statuses keep v1's shapes (.dot) */
+  .sd.run::before { width: 8px; height: 8px; border: 0; background: var(--build); box-shadow: 0 0 0 3px rgba(47,111,222,.22); }
+  .sd.plan::before { background: none; border: 1.5px dashed var(--mid); }
+  .sd.need::before { background: none; border: 2px solid #e0a21b; }
+  .sd.dim { color: var(--mid); }
+  /* #69: sidebar line, a pulsing accent dot instead of the ink spinner */
+  .side .bldnav .sd.run::before, .sw .sd.run::before, .pulse::before { width: 8px; height: 8px; border: 0; background: var(--build);
+       box-shadow: 0 0 0 3px rgba(47,111,222,.22); }
+  .side .bldnav { white-space: nowrap; } .side .bldnav .sd { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .side .bldnav .more { margin-left: auto; font-size: 11px; color: var(--mid); flex: none; }
+  /* syllabus rows: title · status · action slot · ⋯ */
+  .srow { display: grid; grid-template-columns: 1fr 170px 96px 26px; gap: 10px; align-items: center; min-height: 40px;
+          border-bottom: 1px solid var(--line); font-size: 13px; }
+  .srow .why { grid-column: 1 / -1; margin: -6px 0 8px; font-size: 12px; color: var(--mid); }
+  .srow.ck { font-weight: 700; }
+  .srow .slotr { display: flex; justify-content: flex-end; }
+  .srow .ic { width: 22px; height: 22px; }
+  .lstat { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--mid); }
+  .lstat .dot { width: 11px; height: 11px; }
+  .mod { font-size: 12px; color: var(--mid); margin-top: 8px; }
+  .hd { display: flex; gap: 14px; align-items: center; }
+  .hd .cover { width: 56px; height: 56px; font-size: 10px; }
+  .hd .grow { flex: 1; min-width: 0; }
+  .pstat { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 170px; }
+  .pbtn { padding: 4px 0; font-size: 13px; font-weight: 600;
+          display: inline-flex; gap: 8px; align-items: center; }
+  .sr { font: 11px/1.4 ui-monospace, Menlo, monospace; color: var(--note-ink); background: var(--note); border-radius: var(--r-s);
+        padding: 2px 6px; display: inline-block; }
+  .menu.at { right: 8px; top: auto; }
+  /* #29: mastery as a slim four-segment bar */
+  .seg { display: inline-flex; gap: 2px; }
+  .seg i { width: 9px; height: 4px; border-radius: 2px; background: var(--line); }
+  .seg i.on { background: var(--ink); }
+  .seg.none i { background: none; outline: 1px dashed var(--faint); outline-offset: -1px; }
+  .mastery.v2 { grid-template-columns: 1fr 44px 110px; }
+  .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .vs > div > .k { margin-bottom: 6px; }
+  /* #68: sources list */
+  .srcs .item { min-height: 34px; padding: 6px 0; }
+  .srcs.bad .item { border-radius: 8px; }
+  .srcs .s.n2 { width: 16px; text-align: right; }
+  .sw { display: flex; gap: 12px; flex-wrap: wrap; }
+  .sw > div { border: 1px solid var(--edge); border-radius: var(--r-m); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 200px; }
+  .sw .dark { background: #161616; color: #e8e8e8; border-color: #333; }
+  .sw .dark .sd { color: #e8e8e8; }
+  .sw .dark .sd.run::before { border: 0; background: #6ea0ff; box-shadow: 0 0 0 3px rgba(110,160,255,.25); }
+  .sw .dark .sd.wait::before { background: #161616; border-color: #999; }
+  .legend { display: grid; grid-template-columns: 170px 1fr 1fr; gap: 0 16px; font-size: 12px; max-width: 900px; }
+  .legend > div { padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .legend .hdr2 { font-weight: 600; color: var(--mid); }
+  .stp3 li { padding-bottom: 10px; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Plato v1.2 wireframes</h1>
+  <p>Courses built in the app publish their outline first, then build each lesson when the learner gets close to it (<a href="../spec.md">v1.2 spec</a>). This page draws only what changes from <a href="../../v1.1/wireframes/index.html">v1.1</a>: build status per lesson and checkpoint, the first minutes of a course, connection problems, and the one-lesson build page. It also covers three UI issues on the same screens: #69, #29 and #68.</p>
+  <p>Example course: <i>How tides work</i>, 2 modules, 4 lessons, 2 checkpoints. Yellow notes are for the team, not the app.</p>
+</header>
+
+<nav class="toc">
+  <a href="#status">A · Build status</a>
+  <a href="#first">B · First minutes</a>
+  <a href="#syllabus">C · Syllabus</a>
+  <a href="#today">D · Today &amp; session</a>
+  <a href="#build">E · Lesson build page</a>
+  <a href="#indicator">F · Build indicator #69</a>
+  <a href="#mastery">G · Mastery #29</a>
+  <a href="#sources">H · Sources #68</a>
+  <a href="#mobile">I · Phone</a>
+  <a href="#a11y">J · Accessibility</a>
+  <a href="#open">K · Open questions</a>
+</nav>
+
+<!-- ============================================================ -->
+<section class="flow" id="status">
+  <h2>A. Build status</h2>
+  <p class="sub">A lesson that isn't built yet shows its build status where a built lesson shows its learning status. A row shows one or the other, never both. Build statuses use v1.1's colored dot and a word; <i>Building</i> is the #69 blue dot everywhere, in rows and in the sidebar. Learning statuses keep v1's shapes.</p>
+  <div class="legend">
+    <div class="hdr2">Status</div><div class="hdr2">Means</div><div class="hdr2">Row action</div>
+    <div><span class="sd plan">Planned</span></div><div>In the outline. Nothing queued yet.</div><div>⋯ › Build lesson</div>
+    <div><span class="sd wait">Queued</span></div><div>Waiting behind another build</div><div>⋯ › View build, Cancel build</div>
+    <div><span class="sd run">Building</span></div><div>Write, Check or Publish is running</div><div>Row opens its build page. ⋯ › Cancel build</div>
+    <div><span class="sd pause">Paused</span></div><div>Usage ran out mid-build (v1.1 FR-011)</div><div>Row opens its build page</div>
+    <div><span class="sd bad">Not built</span></div><div>Failed its gates. One-line reason under the row.</div><div><span class="btn ghost sm">Try again</span> → confirm (B4)</div>
+    <div><span class="sd need">Waiting for ChatGPT</span></div><div>Can't build: not connected, not eligible, or no usage left. The fix is in the course alert (C2).</div><div>None in the row</div>
+    <div><span class="lstat"><span class="dot"></span>Not started</span> …</div><div>Built. Back to v1's learning statuses.</div><div>As v1</div>
+  </div>
+  <ol class="notes">
+    <li><span class="n">1</span><span><b>Waiting for ChatGPT</b> is a display state, not a new build status. It shows on <i>Planned</i> rows when FR-003 stops Plato from queuing builds, so the learner can see why nothing is happening. <span class="ref">FR-003, FR-011</span></span></li>
+    <li><span class="n">2</span><span>Building uses the #69 accent (F), replacing v1.1's ink spinner, so one status looks the same in every place. It's the only status that moves.</span></li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="first">
+  <h2>B. First minutes of a course</h2>
+  <p class="sub">The outline publishes and the course is <i>Ready</i>. Lesson 1 is still building. The learner can read Syllabus, Answers and Sources. The header button turns into Lesson 1's status until it's built.</p>
+  <div class="row">
+    <figure class="d">
+      <figcaption>B1 · Outline ready, Lesson 1 building <span>US1 · FR-002 · FR-011</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav"><span class="sd run">Building Lesson 1</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main">
+            <div class="hd"><div class="cover">Tides</div><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min · as of Dec 2026</div></div>
+              <div class="pstat"><span class="pbtn"><span class="sd run">Building Lesson 1</span></span><span class="link">View build</span></div></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div><div class="t">0 of 4 completed</div><div class="s">Plato builds each lesson when you get close to it. <span class="n">1</span></div></div>
+            <div class="mod">Module 1 · The pull of the Moon</div>
+            <div class="list">
+              <div class="srow"><span>1. Why there are two bulges</span><span class="sd run">Building</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow"><span>2. Spring and neap tides</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow ck"><span>Checkpoint 1</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span></span></div>
+            </div>
+            <div class="mod">Module 2 · Coasts change the tide</div>
+            <div class="list">
+              <div class="srow"><span>3. Why some bays have huge tides</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow"><span>4. Predicting tomorrow's tide</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow ck"><span>Checkpoint 2</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>One line, shown only on a partial course. Gone once every lesson is built. It explains why most rows say <i>Planned</i>.</span></li>
+        <li><span class="n">2</span><span>The status in the header is not a disabled button. It's status text with a <b>View build</b> link, so it isn't read as a button that does nothing. <span class="ref">FR-011</span></span></li>
+        <li><span class="n">3</span><span>Checkpoints have no ⋯. They queue on their own (FR-003), so there's nothing for the learner to pick.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>B2 · Lesson 1 is built <span>US1 scenario 2 · v1.1 FR-016</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main">
+            <div class="hd"><div class="cover">Tides</div><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min · as of Dec 2026</div></div>
+              <div class="pstat"><span class="btn">▶ Start Lesson 1</span></div></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div><div class="t">0 of 4 completed</div><div class="s">Plato builds each lesson when you get close to it.</div></div>
+            <div class="mod">Module 1 · The pull of the Moon</div>
+            <div class="list">
+              <div class="srow"><span>1. Why there are two bulges</span><span class="lstat"><span class="dot"></span>Not started</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow"><span>2. Spring and neap tides</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow ck"><span>Checkpoint 1</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span></span></div>
+            </div>
+            <div class="toast float"><span>Lesson 1 is ready</span><span class="btn sm">Start</span></div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>The header and the row update live, without a reload. The toast is the polite live announcement: <span class="sr">“Lesson 1 of How tides work is ready”</span>. Focus doesn't move.</span></li>
+        <li><span class="n">2</span><span>Lesson 2 stays <i>Planned</i>. It queues when the learner starts Lesson 1. <span class="ref">FR-003</span></span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>B3 · Lesson 1 wasn't built <span>US3 · FR-006</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main">
+            <div class="hd"><div class="cover">Tides</div><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min · as of Dec 2026</div></div>
+              <div class="pstat"><span class="pbtn"><span class="sd bad">Lesson 1 not built</span></span><span class="link">View build</span></div></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div><div class="t">0 of 4 completed</div><div class="s">Plato builds each lesson when you get close to it.</div></div>
+            <div class="mod">Module 1 · The pull of the Moon</div>
+            <div class="list">
+              <div class="srow"><span>1. Why there are two bulges</span><span class="sd bad">Not built</span><span class="slotr"><span class="btn ghost sm">Try again</span></span><span class="ic">⋯</span>
+                <span class="why">The sources didn't back up two of the lesson's claims. <span class="link">Details</span></span></div>
+              <div class="srow"><span>2. Spring and neap tides</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow ck"><span>Checkpoint 1</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>The reason is v1.1's <i>Not built</i> reason, cut to one line. <b>Details</b> opens that lesson's build page. <span class="ref">v1.1 FR-018</span></span></li>
+        <li><span class="n">2</span><span>Later in a course the header goes back to <b>Continue</b> for the next lesson that's built. Only a <i>Not built</i> lesson that's next in order replaces the header button.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>B4 · Try again asks first <span>FR-006 · AlertDialog</span></figcaption>
+      <div class="win" style="height:300px">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="scrim"></div>
+        <div class="dlg">
+          <div class="t" style="font-size:15px">Build Lesson 1 again?</div>
+          <div class="b">This uses your ChatGPT plan again. Only Lesson 1 is rebuilt. Your other lessons and progress don't change.</div>
+          <div class="acts"><span class="btn ghost sm">Cancel</span><span class="btn sm">Build again</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>Focus starts on <b>Cancel</b>. On confirm the row becomes <i>Queued</i> or <i>Building</i>.</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="syllabus">
+  <h2>C. Syllabus mid-course</h2>
+  <p class="sub">Syllabus is the overview of every build in the course. There is no separate course-wide build page.</p>
+  <div class="row">
+    <figure class="d">
+      <figcaption>C1 · Started Lesson 2: Lesson 3 queued, Checkpoint 1 building, Lesson 4's ⋯ open <span>US2 · FR-003 · FR-011</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav"><span class="sd run">Checkpoint 1</span><span class="more">+1</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="position:relative">
+            <div class="hd"><div class="cover">Tides</div><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min · as of Dec 2026</div></div>
+              <div class="pstat"><span class="btn">▶ Continue Lesson 2</span></div></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div><div class="t">1 of 4 completed</div><div class="s">Plato builds each lesson when you get close to it.</div></div>
+            <div class="mod">Module 1 · The pull of the Moon</div>
+            <div class="list">
+              <div class="srow"><span>1. Why there are two bulges</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow"><span>2. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow ck"><span>Checkpoint 1</span><span class="sd run">Building</span><span class="slotr"></span><span></span></div>
+            </div>
+            <div class="mod">Module 2 · Coasts change the tide</div>
+            <div class="list">
+              <div class="srow"><span>3. Why some bays have huge tides</span><span class="sd wait">Queued</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow"><span>4. Predicting tomorrow's tide</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic" style="background:var(--fill)">⋯</span></div>
+              <div class="srow ck"><span>Checkpoint 2</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span></span></div>
+            </div>
+            <div class="menu at" style="bottom:8px;width:250px">
+              <div class="hov fix">Build lesson<small>Uses your ChatGPT plan. Starts after 2 other builds.</small></div>
+              <hr><div class="off">Skip lesson<small>Skip it once it's built</small></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>Starting Lesson 2 queued Lesson 3. Lesson 2 is the last lesson of Module 1 and both lessons are built, so Checkpoint 1 queued too. Builds run one at a time. <span class="ref">FR-003, FR-004</span></span></li>
+        <li><span class="n">2</span><span><b>Build lesson</b> sits in ⋯, not as a button on every row. Most learners never need it, because the next lesson queues itself. <b>Build lesson</b> starts without a second prompt, so the menu says it uses the plan. <span class="ref">FR-003</span></span></li>
+        <li><span class="n">3</span><span>A row that's <i>Queued</i>, <i>Building</i> or <i>Paused</i> opens its build page. Its ⋯ has <b>View build</b> and <b>Cancel build</b>. Cancelling sets it back to <i>Planned</i>, or to its earlier <i>Not built</i> reason. <span class="ref">FR-007</span></span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>C2 · ChatGPT not connected <span>FR-003 · FR-011</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings<span class="alert"></span></div></div>
+          <div class="main">
+            <div class="hd"><div class="cover">Tides</div><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min · as of Dec 2026</div></div>
+              <div class="pstat"><span class="btn">▶ Continue Lesson 2</span></div></div>
+            <div class="alrt warn"><span class="ai">!</span><div class="grow"><b>Reconnect ChatGPT to build the rest of this course</b><span>Lesson 3, Lesson 4 and both checkpoints can't be built until you do. Built lessons still work.</span><div class="acts"><span class="btn sm">Open Settings</span></div></div></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div class="mod">Module 1 · The pull of the Moon</div>
+            <div class="list">
+              <div class="srow"><span>1. Why there are two bulges</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow"><span>2. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow ck"><span>Checkpoint 1</span><span class="sd need">Waiting for ChatGPT</span><span class="slotr"></span><span></span></div>
+            </div>
+            <div class="mod">Module 2 · Coasts change the tide</div>
+            <div class="list">
+              <div class="srow"><span>3. Why some bays have huge tides</span><span class="sd need">Waiting for ChatGPT</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow"><span>4. Predicting tomorrow's tide</span><span class="sd need">Waiting for ChatGPT</span><span class="slotr"></span><span class="ic">⋯</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>One alert for the course, above the tabs, so it shows on Answers and Sources too. Rows only show the state. The alert names the fix in words. <span class="ref">FR-003 (wording being updated, agreed by Yuyucai)</span></span></li>
+        <li><span class="n">2</span><span>Other causes use the same alert with different words. <i>Not eligible</i>: “This ChatGPT account can't build courses. Switch accounts in Settings.” <i>Usage limit</i>: “You've reached your ChatGPT usage limit. Building continues when usage is available.” In that case there's no button, and a build that was running shows <i>Paused</i>.</span></li>
+        <li><span class="n">3</span><span>Courses that are fully built never show this alert.</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="today">
+  <h2>D. Today and the session</h2>
+  <p class="sub">Today only talks about the next activity. Other builds stay on Syllabus and the build indicator. Due reviews are never blocked by a lesson that isn't built.</p>
+  <div class="row">
+    <figure class="d">
+      <figcaption>D1 · Today's session card when the next lesson isn't built <span>US2 scenario 3 · FR-011 · FR-012</span></figcaption>
+      <div class="thumbs">
+        <div class="thumb"><div class="when">Reviews due, Lesson 3 building</div>
+          <div class="t">Your session</div><div class="s">6 reviews. Lesson 3 is still building. <span class="sd run" style="font-size:11px">Building</span></div>
+          <div class="split"><span class="go">▶ Start session</span><span class="len">15 min ▾</span></div></div>
+        <div class="thumb"><div class="when">Nothing due, Lesson 3 building</div>
+          <div class="t">Lesson 3 is building</div><div class="s">It'll show up here when it's ready. You can read the course outline meanwhile.</div>
+          <div class="btns" style="justify-content:flex-start"><span class="btn ghost sm">View build</span><span class="btn ghost sm">Open course</span></div></div>
+        <div class="thumb"><div class="when">Nothing due, Lesson 3 not built</div>
+          <div class="t">Lesson 3 wasn't built</div><div class="s">The sources didn't back up two of its claims.</div>
+          <div class="btns" style="justify-content:flex-start"><span class="btn sm">Try again</span><span class="btn ghost sm">Open course</span></div></div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>With reviews due, the session starts as usual. Its card says what will happen.</span></li>
+        <li><span class="n">2</span><span>“Next activity” follows v1 session planning, which skips content that isn't built (FR-012). If another course has a built lesson waiting, Today offers that course first, as in v1.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>D2 · Reviews done, lesson still building <span>US2 scenario 3</span></figcaption>
+      <div class="win" style="height:340px">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / session</div></div>
+        <div class="app"><div class="main center">
+          <div class="t" style="font-size:18px">Reviews done</div>
+          <div class="s">6 reviews · 4 min</div>
+          <div class="box" style="align-items:center"><span class="sd run">Lesson 3 is building</span><span class="s">It'll start your next session. You don't need to wait here.</span></div>
+          <div class="btns"><span class="btn">Back to Today</span></div>
+        </div></div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>If Lesson 3 finishes during the reviews, the session goes straight on to it, as if it had always been built. See K1.</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="build">
+  <h2>E. Lesson build page</h2>
+  <p class="sub">The same page as v1.1, one build per page. A lesson or checkpoint build has three stages: Write, Check, Publish. The outline build has Key questions, Scope and Research. The page title names what's being built and links back to the course.</p>
+  <div class="row">
+    <figure class="d">
+      <figcaption>E1 · Building Lesson 3 <span>FR-001 · FR-004 · v1.1 FR-015</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_7f3a</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Building Lesson 3</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main">
+            <div class="spread"><div><div class="eyebrow"><span class="link" style="font-size:11px">How tides work</span> › Lesson 3</div><div class="h">Why some bays have huge tides</div></div><span class="ic">⋯</span></div>
+            <div class="bp">
+              <ol class="stp stp3">
+                <li><span class="sd ok"></span>Write<small>Done · 3 min</small></li>
+                <li class="on"><span class="sd run"></span>Check<small>Attempt 2 of 3</small></li>
+                <li><span class="sd idle"></span>Publish<small>Waiting</small></li>
+              </ol>
+              <div class="stack">
+                <div class="now2"><span class="sd run"></span><span class="t">Checking the lesson against its sources</span></div>
+                <div class="slog sm">
+                  <div class="sh ok"><span class="mk">✓</span><span class="nm">Write</span><span class="ex">1 lesson, 4 exercises</span></div>
+                  <div class="sh pause"><span class="mk">!</span><span class="nm">Check · 1</span><span class="ex">2 findings: a term differs from Lesson 2</span></div>
+                  <div class="sh run"><span class="mk">›</span><span class="nm">Check · 2</span><span class="ex">re-checking the fixed passage</span></div>
+                </div>
+                <div class="s">Other lessons and your progress aren't affected by this build.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>⋯ has <b>Cancel build</b> (FR-007). Its dialog says the lesson goes back to <i>Planned</i>.</span></li>
+        <li><span class="n">2</span><span>v1.1's end states (D4) keep their layout. <i>Not built</i> adds <b>Try again</b> (B4) next to <b>Back to course</b>.</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="indicator">
+  <h2>F. Build indicator in the sidebar (#69)</h2>
+  <p class="sub">v1.2 has more builds and they're shorter, so the line shows more often. Give <i>Building</i> one color accent, the only place outside status dots and confetti that uses one. The words still carry the meaning.</p>
+  <div class="row">
+    <figure class="d">
+      <figcaption>F1 · The line in each state, light and dark <span>#69 · v1.1 FR-014</span></figcaption>
+      <div class="sw">
+        <div><span class="k">Light</span><span class="sd run">Building Lesson 3</span><span class="sd wait">Queued · Lesson 4</span><span class="sd pause">Paused · Lesson 3</span><span class="sd run">Building outline</span></div>
+        <div class="dark"><span class="k">Dark</span><span class="sd run">Building Lesson 3</span><span class="sd wait">Queued · Lesson 4</span><span class="sd pause">Paused · Lesson 3</span><span class="sd run">Building outline</span></div>
+        <div><span class="k">Several builds</span><span class="sd run">Building Checkpoint 1 <span class="s">&nbsp;+2</span></span><span class="s">The front build of the queue, then how many more</span></div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>Building: a filled dot in <code>--build</code> (light <code>#2f6fde</code>, dark <code>#6ea0ff</code>, both ≥ 3:1 on the background) that pulses with a soft ring. Under reduced motion it stays still, with the ring.</span></li>
+        <li><span class="n">2</span><span>Queued: a hollow grey ring. Paused: v1.1's amber. The three differ in color and in fill, so they still read apart in grayscale.</span></li>
+        <li><span class="n">3</span><span>The label names what's building, not just “Course building”. Hovering shows the course title, and the phone line adds it after a “·”.</span></li>
+        <li><span class="n">4</span><span>The light shows the build at the front of the queue. If the front build is <i>Queued</i>, nothing is running (for example, waiting for the connection).</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="mastery">
+  <h2>G. Mastery indicator (#29)</h2>
+  <p class="sub">Four circles on every concept row look busy. Use a slim four-segment bar in the same shared <code>MasteryMeter</code>, so Syllabus and the checkpoint summary change together. Same counts: Shaky 1, Good 3, Strong 4.</p>
+  <div class="row">
+    <figure class="d">
+      <figcaption>G1 · Before and after, Syllabus › Mastery <span>#29 · v1 F6</span></figcaption>
+      <div class="vs">
+        <div><div class="k">Now</div>
+          <div class="mastery"><span>Tidal bulges</span><span class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="s">Strong</span></div>
+          <div class="mastery"><span>Spring tides</span><span class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="s">Good</span></div>
+          <div class="mastery"><span>Neap tides</span><span class="lvl"><i class="on"></i><i></i><i></i><i></i></span><span class="s">Shaky</span></div>
+          <div class="mastery"><span>Tidal range</span><span class="lvl none"><i></i><i></i><i></i><i></i></span><span class="s">Not yet reviewed</span></div>
+        </div>
+        <div><div class="k">v1.2</div>
+          <div class="mastery v2"><span>Tidal bulges</span><span class="seg"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="s">Strong</span></div>
+          <div class="mastery v2"><span>Spring tides</span><span class="seg"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="s">Good</span></div>
+          <div class="mastery v2"><span>Neap tides</span><span class="seg"><i class="on"></i><i></i><i></i><i></i></span><span class="s">Shaky</span></div>
+          <div class="mastery v2"><span>Tidal range</span><span class="seg none"><i></i><i></i><i></i><i></i></span><span class="s">Not yet reviewed</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>Each segment is 9×4 px with a 2 px gap and fully rounded ends. Filled segments use foreground and empty ones use border. <i>Not yet reviewed</i> shows four dashed outlines, so it doesn't look like a bar at zero.</span></li>
+        <li><span class="n">2</span><span>Still decorative (<code>aria-hidden</code>). The word carries the meaning.</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="sources">
+  <h2>H. Sources dividers (#68)</h2>
+  <p class="sub">The divider between entries curves up at both ends because each entry is rounded (for the highlight when a citation links to it) and the divider is that entry's bottom border. Keep the dividers straight and put the rounding on the highlight only.</p>
+  <div class="row">
+    <figure class="d">
+      <figcaption>H1 · Now vs fixed <span>#68</span></figcaption>
+      <div class="vs">
+        <div><div class="k">Now</div><div class="list srcs bad">
+          <div class="item"><span class="s n2">1</span><span class="grow">Bell System Technical Journal · Communication Theory…</span><span class="s">1949</span></div>
+          <div class="item"><span class="s n2">2</span><span class="grow">IEEE Trans. Inf. Theory · New Directions…</span><span class="s">1976</span></div>
+          <div class="item"><span class="s n2">3</span><span class="grow">Comm. ACM · A Method for Obtaining…</span><span class="s">1978</span></div></div></div>
+        <div><div class="k">Fixed</div><div class="list srcs">
+          <div class="item"><span class="s n2">1</span><span class="grow">Bell System Technical Journal · Communication Theory…</span><span class="s">1949</span></div>
+          <div class="item" style="background:var(--fill);box-shadow:inset 0 0 0 0 transparent"><span class="s n2">2</span><span class="grow">IEEE Trans. Inf. Theory · New Directions… <span class="s">← cited link target</span></span><span class="s">1976</span></div>
+          <div class="item"><span class="s n2">3</span><span class="grow">Comm. ACM · A Method for Obtaining…</span><span class="s">1978</span></div></div></div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>Dividers: 1 px, border color, full width, none after the last entry of a group. Spacing between groups doesn't change.</span></li>
+        <li><span class="n">2</span><span>For the developer: the cause is <code>rounded-md</code> on the <code>&lt;li&gt;</code> inside <code>divide-y</code> on the Sources page. Take the rounding off the row, or draw the <code>:target</code> highlight on an inner element.</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="mobile">
+  <h2>I. Phone</h2>
+  <p class="sub">Same components. The course status sits under the title. The build line under the header uses the #69 dot.</p>
+  <div class="row" style="flex-direction:row;flex-wrap:wrap">
+    <figure class="m">
+      <figcaption>I1 · Syllabus, Lesson 1 building</figcaption>
+      <div class="phone fit">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="ic">‹</span><span class="grow">How tides work</span><span class="ic">⚙</span></div>
+        <div class="s" style="padding:8px 12px;border-bottom:1px solid var(--line)"><span class="sd run">Building Lesson 1 · How tides work</span></div>
+        <div class="pbody">
+          <div class="s">4 lessons · ~60 min</div>
+          <div class="spread"><span class="sd run">Building Lesson 1</span><span class="link">View build</span></div>
+          <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+          <div class="s">Plato builds each lesson when you get close to it.</div>
+          <div class="mod">Module 1 · The pull of the Moon</div>
+          <div class="list">
+            <div class="item"><span class="grow">1. Why there are two bulges<br><span class="sd run">Building</span></span><span class="chev"></span></div>
+            <div class="item"><span class="grow">2. Spring and neap tides<br><span class="sd plan dim">Planned</span></span><span class="ic">⋯</span></div>
+            <div class="item"><span class="grow"><b>Checkpoint 1</b><br><span class="sd plan dim">Planned</span></span></div>
+          </div>
+        </div>
+        <div class="tabbar"><div>Today</div><div class="on">Library</div></div>
+      </div>
+    </figure>
+    <figure class="m">
+      <figcaption>I2 · Lesson 3 not built</figcaption>
+      <div class="phone fit">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="ic">‹</span><span class="grow">How tides work</span><span class="ic">⚙</span></div>
+        <div class="pbody">
+          <div class="mod">Module 2 · Coasts change the tide</div>
+          <div class="list">
+            <div class="item" style="flex-wrap:wrap"><span class="grow">3. Why some bays have huge tides<br><span class="sd bad">Not built</span></span><span class="ic">⋯</span>
+              <span class="s" style="flex-basis:100%">The sources didn't back up two of its claims.</span>
+              <span class="btn ghost" style="flex-basis:100%">Try again</span></div>
+            <div class="item"><span class="grow">4. Predicting tomorrow's tide<br><span class="sd plan dim">Planned</span></span><span class="ic">⋯</span></div>
+          </div>
+        </div>
+        <div class="tabbar"><div>Today</div><div class="on">Library</div></div>
+      </div>
+      <ol class="notes"><li><span class="n">1</span><span>On phone, <b>Try again</b> takes a full-width row (≥ 44 px), under the reason.</span></li></ol>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="a11y">
+  <h2>J. Accessibility notes for hi-fi</h2>
+  <p class="sub">v1 and v1.1 notes still apply. Added:</p>
+  <ul class="a11y">
+    <li>Each build status is a word. The dot and its color are decorative. Building, Queued and Paused also differ in shape and fill (#69).</li>
+    <li>When a lesson's build status changes, the toast announces it once in a polite live region: built, not built, or paused. Rows update silently.</li>
+    <li><b>Try again</b> has an accessible name with the lesson: “Try building Lesson 3 again”. The same goes for ⋯ menus (“Lesson 4 options”).</li>
+    <li>The header status (B1, B3) is a link to the build page, not a disabled button.</li>
+    <li>Pulse and spinner stop under <code>prefers-reduced-motion</code>.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="open">
+  <h2>K. Open questions</h2>
+  <p class="sub">For the PM and Yuyucai before hi-fi.</p>
+  <ul class="a11y">
+    <li><b>K1</b> A lesson finishes building during a session's reviews. Does the session go on into it (D2 note), or stop at <i>Reviews done</i>? Going on seems more natural. The session length still applies.</li>
+    <li><b>K2</b> Can the learner skip a lesson that isn't built? C1 shows <b>Skip lesson</b> greyed until it's built. If skipping is allowed, should it also stop Plato from auto-queuing that lesson?</li>
+    <li><b>K3</b> #69, #29 and #68 go into v1.2 if the plan has room. To be decided when the plan is written.</li>
+  </ul>
+</section>
+</body>
+</html>
