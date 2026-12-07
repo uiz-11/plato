@@ -510,6 +510,10 @@ export const SCENARIOS: Scenario[] = [
         checkSteps(r, 3, "mark what stays unresolved").length === 0,
         "the course was marked although it cannot publish"
       ),
+      ...fail(
+        r.snap.notBuiltReason?.startsWith("Display: ") ?? false,
+        `the reason does not name the display: ${r.snap.notBuiltReason}`
+      ),
     ],
   },
   {

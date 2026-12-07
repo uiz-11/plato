@@ -28,6 +28,12 @@ describe("unescapedAmounts", () => {
     "pay $5, then $x$",
     ":general[5% of $100 is $5]",
     "| $1 | $2 |\n|---|---|\n| a | b |",
+    "Priced in US$ or $.50 each.",
+    "The US$ fell by $-5 today.",
+    // GFM leaves the text around a bare URL without positions.
+    "The fee is $5 [or see http://example.com] now.",
+    "[See $5 and www.irs.gov]",
+    ":general[The fee [is $5, per www.irs.gov] now.]",
   ])("refuses %j", (markdown) => {
     expect(quoted(markdown)).not.toEqual([])
   })
@@ -43,6 +49,8 @@ describe("unescapedAmounts", () => {
     "```\n$5\n```",
     "$$\n100 \\times 1.05\n$$",
     "A dollar sign: $.",
+    "[a page](https://example.com/?price=$5)",
+    '::figure{src="x.svg" alt="A $5 note"}',
   ])("accepts %j", (markdown) => {
     expect(quoted(markdown)).toEqual([])
   })

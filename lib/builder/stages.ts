@@ -1023,7 +1023,10 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   // Marking changed the course, so it is shown again.
   if (settled && ctx.displayCheck)
     displayProblems = await checkDisplay(settled.hash)
-  problems.push(...displayProblems)
+  // On the last attempt a display failure is why nothing publishes, so the
+  // *Not built* reason, which quotes the first problem, names it.
+  if (ctx.attempt >= MAX_GATE_ATTEMPTS) problems.unshift(...displayProblems)
+  else problems.push(...displayProblems)
 
   const final = await gate(
     ctx,
