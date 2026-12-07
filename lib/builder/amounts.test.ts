@@ -33,6 +33,11 @@ describe("unescapedAmounts", () => {
     // GFM leaves the text around a bare URL without positions.
     "The fee is $5 [or see http://example.com] now.",
     "[See $5 and www.irs.gov]",
+    "A coin is worth $.05/$.10.",
+    "swings of $-5/$-10 a day",
+    "$5-$-10",
+    "Buy at $5/$.50 each",
+    "Intro.\n\n$$5 off today.\n\n:general[Then it costs $10 and $20.]",
     ":general[The fee [is $5, per www.irs.gov] now.]",
   ])("refuses %j", (markdown) => {
     expect(quoted(markdown)).not.toEqual([])
@@ -53,6 +58,19 @@ describe("unescapedAmounts", () => {
     '::figure{src="x.svg" alt="A $5 note"}',
   ])("accepts %j", (markdown) => {
     expect(quoted(markdown)).toEqual([])
+  })
+
+  it("lets no way of pairing two amounts through", () => {
+    const amounts = ["$5", "$.50", "$-5", "$1,000", "US$5"]
+    const joins = ["/", "-", " - ", "–", " and ", " to ", ", ", ")(", "\n"]
+    const missed = amounts.flatMap((a) =>
+      amounts.flatMap((b) =>
+        joins
+          .map((join) => `Pay ${a}${join}${b} now.`)
+          .filter((s) => !unescapedAmounts(s).length)
+      )
+    )
+    expect(missed).toEqual([])
   })
 
   it("reports both amounts that pair into one span", () => {

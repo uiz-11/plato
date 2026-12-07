@@ -14,6 +14,7 @@ export const AMOUNT_RULE =
 const BEFORE_NUMBER = /(\\*)\$(?=[-.]?\d)/g
 /** The most of a passage quoted back. */
 const QUOTE = 24
+const NUMBER = /^[-.]?\d/
 
 export interface Amount {
   /** The line in `markdown`, from 1. */
@@ -25,16 +26,31 @@ export interface Amount {
 const NOT_TEXT = new Set([
   "code",
   "inlineCode",
-  "math",
   "definition",
   "html",
   "leafDirective",
 ])
 
 /**
- * Amounts `markdown` leaves unescaped. A formula stays math when it has no
- * space or line break just inside either delimiter and no digit right after
- * the closing one, as in `$2^{128}$`. Code and `$$` blocks are exempt.
+ * Whether the `$…$` at `start` is a formula rather than two paired amounts:
+ * no space or line break just inside either delimiter, and no digit right
+ * after the closing one. A span that opens on a number also may not be
+ * followed by `.5` or `-5`, as in `$.05/$.10`, while `$n$-1` stays math.
+ */
+function isFormula(markdown: string, start: number, end: number): boolean {
+  const raw = markdown.slice(start, end)
+  const open = /^\$*/.exec(raw)![0].length
+  const next = NUMBER.test(raw.slice(open)) ? NUMBER : /^\d/
+  return (
+    !/\s/.test(raw[open]!) &&
+    !/\s/.test(raw[raw.length - open - 1]!) &&
+    !next.test(markdown.slice(end))
+  )
+}
+
+/**
+ * Amounts `markdown` leaves unescaped: each `$` before a number outside a
+ * formula, code and `$$` blocks.
  */
 export function unescapedAmounts(markdown: string): Amount[] {
   const skip: [number, number][] = []
@@ -43,17 +59,14 @@ export function unescapedAmounts(markdown: string): Amount[] {
     const end = node.position?.end.offset
     if (start === undefined || end === undefined) return
 
-    if (NOT_TEXT.has(node.type)) skip.push([start, end])
-    if (node.type === "inlineMath") {
-      const raw = markdown.slice(start, end)
-      const open = /^\$*/.exec(raw)![0].length
-      if (
-        !/\s/.test(raw[open]!) &&
-        !/\s/.test(raw[raw.length - open - 1]!) &&
-        !/\d/.test(markdown[end] ?? "")
-      )
-        skip.push([start, end])
-    }
+    if (
+      NOT_TEXT.has(node.type) ||
+      // Text after the opening `$$` makes it a line that starts with an
+      // amount, not a block.
+      (node.type === "math" && !node.meta) ||
+      (node.type === "inlineMath" && isFormula(markdown, start, end))
+    )
+      skip.push([start, end])
     // A link's destination.
     if (node.type === "link") {
       const label = node.children.at(-1)?.position?.end.offset
