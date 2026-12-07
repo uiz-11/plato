@@ -5,7 +5,8 @@ import { FakeChatGPT, type Consent } from "../lib/chatgpt/fake"
 // The fake ChatGPT provider for browser tests (T005), on 127.0.0.1 at
 // `FAKE_CHATGPT_PORT`. The e2e server reaches it through
 // `PLATO_CHATGPT_FAKE_URL`. Specs script the learner's next choice on
-// ChatGPT's consent screen with `POST /__test` (`chatgpt` in e2e/seed.ts).
+// ChatGPT's consent screen with `POST /__test` (`chatgpt` in e2e/seed.ts),
+// and count the model requests so far with `GET /__test`.
 
 const port = Number(process.env.FAKE_CHATGPT_PORT)
 const base = `http://127.0.0.1:${port}`
@@ -40,6 +41,11 @@ createServer(async (incoming, outgoing) => {
             fake.addAccount({ sub, email, name: null })
           fake.selectedAccount = sub
         }
+      } else {
+        const responses = fake.requestsTo("/v1/responses").length
+        outgoing.writeHead(200, { "content-type": "application/json" })
+        outgoing.end(JSON.stringify({ responses }))
+        return
       }
       outgoing.writeHead(204).end()
       return

@@ -8,7 +8,8 @@ import { LEAP, Seed } from "./seed"
 // US1 · Connect my ChatGPT plan (tasks T005; spec FR-001–FR-005, SC-001),
 // against the fake provider (e2e/fake-chatgpt.ts): the first-visit offer,
 // cancelled and declined consent, the first-use notice, a cancelled switch
-// and disconnect. A server install is in chatgpt-server.spec.ts.
+// and disconnect, and that learning uses none of the plan (SC-006, T014).
+// A server install is in chatgpt-server.spec.ts.
 
 type Control = {
   reset?: boolean
@@ -30,6 +31,13 @@ const connections = (page: Page) =>
 const status = (page: Page) =>
   connections(page).locator("[data-slot=connection-status]")
 const message = (page: Page) => connections(page).getByRole("status")
+
+/** How many model requests the provider has had, over the whole run. */
+async function modelRequests(): Promise<number> {
+  const res = await fetch(fakeChatGPTURL)
+  expect(res.ok).toBe(true)
+  return ((await res.json()) as { responses: number }).responses
+}
 
 /** Opens the ⋯ menu and picks an item. */
 async function menu(page: Page, item: string) {
@@ -69,11 +77,14 @@ async function connect(page: Page) {
 }
 
 let seed: Seed
-test.beforeEach(async () => {
+test.beforeEach(async ({ request }) => {
+  await request.post("/api/test/clock", { data: { days: 0 } })
   seed = new Seed().reset().chatgpt({ offerSeen: false })
   await onChatGPT({ reset: true })
 })
-test.afterEach(() => {
+// The server is shared by every spec, so never leave its clock moved.
+test.afterEach(async ({ request }) => {
+  await request.post("/api/test/clock", { data: { days: 0 } })
   seed.reset().close()
 })
 
@@ -207,4 +218,105 @@ test("a restore without tokens reconnects the same account", async ({
   await picker.getByRole("button", { name: /learner@example\.com/ }).click()
   await returned(page, "Connected to ChatGPT.")
   expect(seed.chatgptRegistrations()).toBe(1)
+})
+
+test("a lesson, its reviews and the checkpoint use none of the plan (SC-006)", async ({
+  page,
+}) => {
+  seed.chatgpt({ offerSeen: true })
+  await connect(page)
+  const before = await modelRequests()
+  const next = () => page.getByRole("button", { name: "Next" }).click()
+  const sure = () =>
+    page
+      .getByRole("group", { name: "How sure are you?" })
+      .getByRole("button", { name: "Sure", exact: true })
+      .click()
+
+  // The lesson: guesses, brief, recall, its exercises, answers.
+  await page.goto(`/courses/${LEAP.id}/syllabus`)
+  await page.getByRole("button", { name: "Start Lesson 1" }).click()
+  await page.getByText("About 120 years").click()
+  await page.getByRole("button", { name: "Lock in guess" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Guess 2 of 2 · It's fine to be wrong" })
+  ).toBeVisible()
+  await page.getByText("No", { exact: true }).click()
+  await page.getByRole("button", { name: "Lock in guess" }).click()
+  await page.getByRole("button", { name: "Done reading" }).click()
+  await page
+    .getByRole("textbox", { name: "What do you remember?" })
+    .fill("a year of seasons is a bit over 365 days")
+  await page.getByRole("button", { name: "Check" }).click()
+  await page
+    .getByRole("checkbox", { name: /^The seasons repeat every/ })
+    .click()
+  await page
+    .getByRole("button", { name: "Practice what you missed (2)" })
+    .click()
+  await page.getByText("It moves earlier by about 8 days").click()
+  await sure()
+  await next()
+  await page
+    .getByRole("textbox", {
+      name: "Explain why 2000 was a leap year but 1900 was not.",
+    })
+    .fill("century years need to divide by 400")
+  await page.getByRole("button", { name: "Submit" }).click()
+  await page
+    .getByRole("checkbox", { name: "Century years are an exception" })
+    .click()
+  await next()
+  await page.getByRole("button", { name: "Skip this step" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Lesson 1 complete" })
+  ).toBeVisible()
+  await page
+    .getByRole("button", { name: "Exit session, progress saved" })
+    .click()
+  await expect(
+    page.getByRole("button", { name: "Back to Today" })
+  ).toBeVisible()
+
+  // Two days on, all three concepts are due, then the checkpoint.
+  await page.request.post("/api/test/clock", { data: { days: 2 } })
+  await page.goto("/")
+  await page.getByRole("button", { name: "Start session" }).click()
+  for (let n = 1; n <= 3; n++) {
+    await expect(
+      page.getByRole("heading", { name: `Review ${n} of 3 · ${LEAP.title}` })
+    ).toBeVisible()
+    await page.getByRole("button", { name: "Show answer" }).click()
+    await page.getByRole("button", { name: "Remembered" }).click()
+  }
+  await page
+    .getByRole("textbox", { name: "Type the missing word" })
+    .fill("2400")
+  await sure()
+  await next()
+  await page.getByRole("radio", { name: "97" }).click()
+  await sure()
+  await next()
+  await page.getByText("It dropped ten days at once").click()
+  await sure()
+  await next()
+  await page
+    .getByRole("textbox", {
+      name: "In one sentence, why does the calendar need leap years at all?",
+    })
+    .fill("the seasons take 365.24 days so the calendar drifts")
+  await page.getByRole("button", { name: "Submit" }).click()
+  await page
+    .getByRole("checkbox", {
+      name: "The year of seasons is not a whole number of days",
+    })
+    .click()
+  await next()
+  await expect(
+    page.getByRole("heading", { name: "Module 1 mastery" })
+  ).toBeVisible()
+
+  expect((await modelRequests()) - before).toBe(0)
+  await page.goto("/settings")
+  await expect(status(page)).toHaveText("Connected")
 })
