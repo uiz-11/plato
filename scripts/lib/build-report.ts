@@ -55,6 +55,19 @@ function requests(modelSteps: Step[], activity: Activity[]): number {
   return modelSteps.length + retries.length
 }
 
+/**
+ * Steps that ran more than once: repeated after an interruption (`tries`),
+ * or retried in the same process, which logs a retry but keeps `tries`.
+ */
+function retried(steps: Step[], activity: Activity[]): number {
+  const logged = new Set(
+    activity
+      .filter((a) => a.kind === "retry" && a.stepSeq !== null)
+      .map((a) => a.stepSeq)
+  )
+  return steps.filter((s) => s.tries > 1 || logged.has(s.seq)).length
+}
+
 const count = (n: number | null) =>
   n === null ? "—" : n.toLocaleString("en-US")
 
@@ -143,7 +156,7 @@ export function buildReport(db: Db, buildId: string): string {
         count(t.output),
         count(t.total),
         duration(row?.startedAt ?? null, row?.endedAt ?? null),
-        own.filter((s) => s.tries > 1).length,
+        retried(own, activity),
       ].join(" | ")} |`
     }),
     "",
@@ -151,6 +164,7 @@ export function buildReport(db: Db, buildId: string): string {
       (unreported
         ? ` Completed model steps without usage: ${unreported}.`
         : ""),
+    "Model requests count each model step and each retry logged against it, so they are approximate: a request re-sent without a logged retry (after a stopped request, or once more after a session refresh) is not counted, and a retry that failed before reaching ChatGPT is.",
     "Times include any pauses.",
     ...(b.startOverOf
       ? [

@@ -84,7 +84,7 @@ Recover from durable work and retry temporary failures with bounded backoff. An 
 
 ### In-app publication
 
-Stage and check the exact course under a separate persistent content root. Reuse audit evidence only for unchanged content. Restrict display previews to authorized build content and isolate them from external requests. Bundle Chromium in the app image and run one display check at a time. Document the server memory needed for the app and one browser together.
+Stage and check the exact course under a separate persistent content root. Reuse audit evidence only for unchanged content; a blind solve stays valid when only citation or label markup changed (T015). Restrict display previews to authorized build content and isolate them from external requests. Bundle Chromium in the app image and run one display check at a time. Document the server memory needed for the app and one browser together.
 
 Use noncolliding IDs across content roots. Learner progress is keyed by course ID, and neither the operator nor the app can see the IDs the other will mint, so both append a random suffix to a readable slug, such as `tides-7f3k`. `course:publish` adds it, and `content:check` rejects a newly published ID without one. Courses published before v1.1 keep their IDs. The app also checks the deployed catalog before it publishes, and the catalog refuses an ID listed in both roots. Publish into `PLATO_BUILT_DIR`, which defaults to `built/` beside the database on the same volume. Make the publication manifest the catalog visibility boundary and serialize its commit with cancellation. Recovery completes or discards an interrupted publication without making a partial course visible or duplicating an entry.
 
@@ -125,7 +125,7 @@ Recorded 2026-12-06 on the maintainer's Mac (Node 26), with one real ChatGPT Plu
 | Write | 2 | 12 | 175,302 | 5 min 24 s |
 | Check | 3 | 87 | 872,305 | 11 min 20 s |
 | Publish | 1 | 0 | 0 | 0 s |
-| **Total** | | **107** | **1,169,447** (96% input) | **18 min 30 s** |
+| **Total** | | **about 107** | **1,169,447** (96% input) | **18 min 30 s** |
 
 - **Write** — The first draft failed structural validation: `course.yaml` gave `keyQuestions` as an object, along with 155 other problems. The second draft passed.
 - **Check** — Every failure was a claim check. Blind solving and review passed on every attempt.
@@ -137,7 +137,7 @@ Recorded 2026-12-06 on the maintainer's Mac (Node 26), with one real ChatGPT Plu
 
 ### CLI build: "What is compound interest?"
 
-*Not built* after 11 min 13 s and 568,511 tokens across 58 model requests.
+*Not built* after 11 min 13 s and 568,511 tokens across about 58 model requests.
 
 - **Stages** — Key questions, Scope and Research passed on their first attempt, using 556, 1,178 and 62,259 tokens. Write passed on its second attempt and used 366,668 tokens; its first draft had the same `keyQuestions` error as the app build. Check used 137,850 tokens over three attempts.
 - **Check** — Attempts 1 and 2 failed on editorial review: no pointer to personalized financial advice, then a loose explanation of the formula. Fixes cleared both.

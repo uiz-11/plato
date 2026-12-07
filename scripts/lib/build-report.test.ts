@@ -173,7 +173,7 @@ describe("build report", () => {
       "- **Cached input tokens** — 400",
       "- **Reasoning output tokens** — 50",
       "| Key questions | passed | 1 | 2 | 2 | 1,000 | 200 | 1,200 | 1m 5s | 1 |",
-      "| Scope | failed | 3 | 2 | 3 | 30 | 5 | 35 | 1h 1m 0s | 0 |",
+      "| Scope | failed | 3 | 2 | 3 | 30 | 5 | 35 | 1h 1m 0s | 1 |",
       "| Research | — | 0 | 0 | 0 | — | — | — | — | 0 |",
     ])
       expect(report).toContain(line)

@@ -83,6 +83,12 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 
 **Release evidence** — Check claim support, blind solving, judge consistency, and gate failures on fixtures. Confirm admission from the server, production display, and restore. Verify SC-001 and SC-006 with T005/T008, SC-002 with T007–T009, SC-003 with T010, SC-004 with T006/T008/T010, and SC-005 with T002/T011.
 
+## Phase 8 — Check cost
+
+**Purpose** — Cut Check's retries and plan usage, with the T014 record as the baseline.
+
+- [ ] T015 Ground Write in the source text Research kept: check in code that each cited claim's passage appears there, and relabel a claim with no passage under v1 FR-028 rather than fail. Scope each Check fix to the failing lesson's files and its checkpoint, or to the course files for a course-wide finding, with only those and their sources in context. Keep a blind solve when only citation or label markup changed. Keep currency amounts from rendering as math, and run the display check on every Check attempt. Add builder evaluation scenarios for each. Verify one real app build of the T014 tides request: Check passes within two attempts and uses at most 436k tokens, and the build at most 877k (T014: three attempts, 872k, 1.17M). Verify one real CLI build of the T014 compound-interest request publishes and passes `content:check`, uncommitted (D2). Record both in `docs/v1.1/plan.md` (FR-017–FR-018, FR-021).
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -100,6 +106,7 @@ Paths are repository-relative. App code lives in `app/`, shared logic in `lib/`,
 | T011 | T009 |
 | T013 | T001 deployment findings, T009, T012 |
 | T014 | T010–T013 |
+| T015 | T014 |
 
 ### User Story Dependencies
 

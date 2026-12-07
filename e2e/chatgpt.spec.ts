@@ -279,7 +279,10 @@ test("a lesson, its reviews and the checkpoint use none of the plan (SC-006)", a
   ).toBeVisible()
 
   // Two days on, all three concepts are due, then the checkpoint.
-  await page.request.post("/api/test/clock", { data: { days: 2 } })
+  const moved = await page.request.post("/api/test/clock", {
+    data: { days: 2 },
+  })
+  expect(moved.ok()).toBe(true)
   await page.goto("/")
   await page.getByRole("button", { name: "Start session" }).click()
   for (let n = 1; n <= 3; n++) {
