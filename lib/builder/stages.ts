@@ -952,13 +952,45 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   writeIndex(ctx.ws, index)
   writeAudit(ctx.ws, c, todo.plan, index)
 
+  // The display check runs whatever else failed, so one fix sees both (D9).
+  // A page-level failure names no lesson, so no fix may change a file for it
+  // (D10).
+  const checkDisplay = async (hash: string): Promise<Problem[]> => {
+    const display = await codeStep(
+      ctx,
+      "check display",
+      (r: { failures: unknown[] }) =>
+        r.failures.length
+          ? `Display check found ${r.failures.length} problems`
+          : "Display check passed on desktop and phone",
+      () => ctx.displayCheck!(ctx.ws.root, id, ctx.signal)
+    )
+    if (!display.failures.length) {
+      index.display = { hash }
+      writeIndex(ctx.ws, index)
+    }
+    return display.failures.map((f) => ({
+      message: `Display: ${f.message}`,
+      files:
+        f.lesson && c.lessonsById.has(f.lesson)
+          ? lessonFiles(id, f.lesson)
+          : [],
+    }))
+  }
+  let displayProblems =
+    todo.display && ctx.displayCheck
+      ? await checkDisplay(todo.plan.courseHash)
+      : []
+
   // The last attempt publishes what it could not fix, marked (FR-017):
   // unconfirmed claims labelled uncertain, unsolvable exercises unscored,
-  // open review findings kept as notes. A format error never gets here.
+  // open review findings kept as notes. A format error never gets here, and
+  // a display failure cannot be marked.
   const settled =
     ctx.attempt >= MAX_GATE_ATTEMPTS &&
     problems.length > 0 &&
     !blocking &&
+    !displayProblems.length &&
     canSettle(ctx.ws, id, left)
       ? await codeStep(
           ctx,
@@ -979,8 +1011,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     index = readIndex(ctx.ws)
   }
 
-  // The validator's publish checks, then the display check, once the
-  // evidence is complete.
+  // The validator's publish checks, once the evidence is complete.
   if (!problems.length) {
     const v = validateCourse(id, { root: ctx.ws.root, publish: true })
     problems.push(
@@ -989,29 +1020,10 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
         .map((f) => findingProblem(f, id))
     )
   }
-  if (!problems.length && (todo.display || settled) && ctx.displayCheck) {
-    const display = await codeStep(
-      ctx,
-      "check display",
-      (r: { failures: unknown[] }) =>
-        r.failures.length
-          ? `Display check found ${r.failures.length} problems`
-          : "Display check passed on desktop and phone",
-      () => ctx.displayCheck!(ctx.ws.root, id, ctx.signal)
-    )
-    for (const f of display.failures)
-      problems.push({
-        message: `Display: ${f.message}`,
-        files:
-          f.lesson && c.lessonsById.has(f.lesson)
-            ? lessonFiles(id, f.lesson)
-            : [],
-      })
-    if (!display.failures.length) {
-      index.display = { hash: todo.plan.courseHash }
-      writeIndex(ctx.ws, index)
-    }
-  }
+  // Marking changed the course, so it is shown again.
+  if (settled && ctx.displayCheck)
+    displayProblems = await checkDisplay(settled.hash)
+  problems.push(...displayProblems)
 
   const final = await gate(
     ctx,

@@ -4,10 +4,21 @@
 
 import { join } from "node:path"
 
-import { loadCourseDir, parseContentFile } from "@/lib/content/load"
-import { Course, type Policy } from "@/lib/content/schema"
-import { validateCourse, type Finding } from "@/lib/content/validate"
+import type { z } from "zod"
 
+import {
+  ContentError,
+  loadCourseDir,
+  parseContentFile,
+} from "@/lib/content/load"
+import { Course, Lesson, type Policy } from "@/lib/content/schema"
+import {
+  lessonInlineFields,
+  validateCourse,
+  type Finding,
+} from "@/lib/content/validate"
+
+import { AMOUNT_RULE, unescapedAmounts } from "./amounts"
 import type { KeptSource, KeyQuestionsOut, ScopeOut } from "./outputs"
 import type { Workspace } from "./workspace"
 
@@ -246,14 +257,78 @@ export const findingProblem = (f: Finding, courseId: string): Problem => ({
   replace: REPLACE_FIELD,
 })
 
+/** Amounts quoted in one problem, at most. */
+const AMOUNTS_SHOWN = 5
+
+/**
+ * One problem per brief or Markdown field with an unescaped amount (D8).
+ * Briefs are read whatever else fails, and a YAML file's fields whenever
+ * that file parses, so one attempt reports every amount.
+ */
+function amountProblems(ws: Workspace, courseId: string): Problem[] {
+  const base = `courses/${courseId}/`
+  const p: Problem[] = []
+  const check = (
+    file: string,
+    path: Finding["path"],
+    value: string,
+    isBrief = false
+  ) => {
+    const found = unescapedAmounts(value)
+    if (!found.length) return
+    const where = path.length ? ` ${yamlPath(path)}` : ""
+    const quoted = found
+      .slice(0, AMOUNTS_SHOWN)
+      .map((a) => `${isBrief ? `line ${a.line} ` : ""}"${a.text}"`)
+      .join(", ")
+    const more = found.length - AMOUNTS_SHOWN
+    p.push({
+      message: `${file.slice(base.length)}${where}: unescaped amount ${quoted}${more > 0 ? ` and ${more} more` : ""}. ${AMOUNT_RULE}`,
+      files: [file],
+      subject: `amount ${file} ${yamlPath(path)}`,
+      replace: "Rewrite this passage with every amount written as \\$.",
+    })
+  }
+  /** The parsed file, or null: the validator reports why it does not parse. */
+  const parsed = <S extends z.ZodType>(
+    schema: S,
+    file: string
+  ): z.infer<S> | null => {
+    try {
+      return parseContentFile(schema, ws.root, join(ws.root, file), "yaml")
+    } catch (error) {
+      if (error instanceof ContentError) return null
+      throw error
+    }
+  }
+
+  for (const file of ws.list()) {
+    if (!file.startsWith(base)) continue
+    const name = file.slice(base.length)
+    if (/^lessons\/[^/]+\.md$/.test(name)) check(file, [], ws.read(file), true)
+    else if (/^lessons\/[^/]+\.yaml$/.test(name)) {
+      const lesson = parsed(Lesson, file)
+      if (lesson)
+        for (const f of lessonInlineFields(lesson, file))
+          check(file, f.path, f.value)
+    } else if (name === "course.yaml") {
+      const c = parsed(Course, file)
+      if (c) check(file, ["outOfScope"], c.outOfScope)
+      if (c?.policyNote) check(file, ["policyNote"], c.policyNote)
+    }
+  }
+  return p
+}
+
 /** The draft passes structural validation and follows the agreed scope. */
 export function writeGate(ws: Workspace, x: WriteExpectations): Problem[] {
   const base = `courses/${x.courseId}`
   const v = validateCourse(x.courseId, { root: ws.root })
   const errors = v.findings.filter((f) => f.level === "error")
-  if (errors.length) return errors.map((f) => findingProblem(f, x.courseId))
+  const p = amountProblems(ws, x.courseId)
+  if (errors.length)
+    return [...errors.map((f) => findingProblem(f, x.courseId)), ...p]
 
-  const p: Problem[] = []
   const courseFile = `${base}/course.yaml`
   const c = parseContentFile(Course, ws.root, join(ws.root, courseFile), "yaml")
   const onCourse = (message: string) => p.push({ message, files: [courseFile] })

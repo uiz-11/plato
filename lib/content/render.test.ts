@@ -489,3 +489,16 @@ describe("fixture courses", () => {
       }
   })
 })
+
+describe("currency and math (T015)", () => {
+  it("renders escaped amounts as text", () => {
+    expect(brief("5% of \\$100 is \\$5")).toBe("<p>5% of $100 is $5</p>")
+    expect(inline("5% of \\$100 is \\$5")).toBe("5% of $100 is $5")
+  })
+
+  it.each(["$2^{128}$", "$30 / 0.2422$"])("renders %s as math", (tex) => {
+    const out = brief(`About ${tex} tries.`)
+    expect(out).toContain('class="katex"')
+    expect(out).toContain(`>${tex.slice(1, -1)}</annotation>`)
+  })
+})

@@ -26,6 +26,8 @@ import { buildActivity, buildStep, courseRequest } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 
 import {
+  AMOUNT,
+  ESCAPED,
   FixtureModel,
   fixturePage,
   loadFixture,
@@ -88,6 +90,7 @@ export async function runFixtureBuild(
 
   const model = new FixtureModel(fixture, ws, requestId, knobs)
   const published: EvalRun["published"] = []
+  let displayFailed = false
   const deps = {
     db: t.db,
     buildId: "b1",
@@ -106,7 +109,12 @@ export async function runFixtureBuild(
         const path = `courses/${courseId}/course.yaml`
         ws.write(path, `${ws.read(path)}# edited after checking\n`)
       }
-      return { failures: [] }
+      const f = knobs.displayFails
+      if (!f || (f.times === "once" && displayFailed)) return { failures: [] }
+      displayFailed = true
+      return {
+        failures: [{ lesson: f.lesson, message: "phone: it is too wide" }],
+      }
     },
     publish: async (c: { courseId: string; hash: string }) => {
       published.push({ courseId: c.courseId, hash: c.hash })
@@ -392,8 +400,117 @@ export const SCENARIOS: Scenario[] = [
           audit("review.yaml").includes("open: true"),
           "the open review finding is not kept as a note"
         ),
+        ...fail(
+          checkSteps(r, 3, "check display").length === 2,
+          "the marked course's display was not checked again"
+        ),
       ]
     },
+  },
+  {
+    name: "An unescaped amount fails Write and the fix escapes it",
+    fixture: "leap-years",
+    knobs: { unescapedAmount: "leap-rule" },
+    expect: (r) => {
+      const brief = r.snap.courseId
+        ? r.ws.read(`courses/${r.snap.courseId}/lessons/leap-rule.md`)
+        : ""
+      return [
+        ...passedAll(r),
+        ...fail(
+          r.snap.stages.write.attempts === 2,
+          `Write made ${r.snap.stages.write.attempts} attempts, not 2`
+        ),
+        ...fail(
+          r.model.fixScopes.length === 1 &&
+            r.model.fixScopes[0].join() ===
+              `courses/${r.snap.courseId}/lessons/leap-rule.md`,
+          `the fix was not scoped to the brief: ${r.model.fixScopes.join(" | ")}`
+        ),
+        ...fail(
+          brief.includes(ESCAPED) && !brief.includes(AMOUNT),
+          "the amount was not escaped"
+        ),
+      ]
+    },
+  },
+  {
+    name: "A review finding and a page-level display failure share one attempt",
+    fixture: "how-encryption-works",
+    knobs: {
+      reviewOpenOnce: "signatures",
+      displayFails: { lesson: null, times: "once" },
+    },
+    expect: (r) => {
+      const base = `courses/${r.snap.courseId}/lessons/signatures`
+      return [
+        ...passedAll(r),
+        ...fail(
+          r.snap.stages.check.attempts === 2,
+          `Check made ${r.snap.stages.check.attempts} attempts, not 2`
+        ),
+        ...fail(
+          checkSteps(r, 1, "review the course").length === 1 &&
+            checkSteps(r, 1, "check display").length === 1,
+          "the first attempt did not both review and check the display"
+        ),
+        ...fail(
+          r.model.fixScopes.length === 1 &&
+            r.model.fixScopes[0].join() === `${base}.yaml,${base}.md`,
+          `the fix may change more than the reviewed lesson: ${r.model.fixScopes.join(" | ")}`
+        ),
+        ...fail(
+          checkSteps(r, 2, "check display").length === 1,
+          "the display was not checked again"
+        ),
+        ...logged(r),
+      ]
+    },
+  },
+  {
+    name: "A page-level display failure alone changes no file and solves nothing again",
+    fixture: "leap-years",
+    knobs: { displayFails: { lesson: null, times: "once" } },
+    expect: (r) => [
+      ...passedAll(r),
+      ...fail(
+        r.snap.stages.check.attempts === 2,
+        `Check made ${r.snap.stages.check.attempts} attempts, not 2`
+      ),
+      ...fail(r.model.fixScopes.length === 0, "a fix ran"),
+      ...fail(
+        checkSteps(r, 2, "blind-solve an exercise").length === 0,
+        "exercises were solved again"
+      ),
+      ...fail(
+        checkSteps(r, 2, "check display").length === 1,
+        "the unchanged draft's display was not checked again"
+      ),
+      ...logged(r),
+    ],
+  },
+  {
+    name: "The last attempt marks nothing when the display check fails",
+    fixture: "how-encryption-works",
+    knobs: {
+      neverFixed: {
+        exercise: "e-one-way-recall",
+        claimsOf: "signatures",
+        review: true,
+      },
+      displayFails: { lesson: "signatures", times: "always" },
+    },
+    expect: (r) => [
+      ...notBuilt(r, "check", 3),
+      ...fail(
+        [1, 2, 3].every((a) => checkSteps(r, a, "check display").length === 1),
+        "an attempt did not check the display once"
+      ),
+      ...fail(
+        checkSteps(r, 3, "mark what stays unresolved").length === 0,
+        "the course was marked although it cannot publish"
+      ),
+    ],
   },
   {
     name: "A stray file outside the course layout is refused",
