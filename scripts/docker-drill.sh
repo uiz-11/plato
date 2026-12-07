@@ -237,10 +237,12 @@ docker exec "$display" node --input-type=module -e '
     baseURL: "http://127.0.0.1:3000",
     headers: { authorization: `Bearer ${process.env.PLATO_PASSCODE}` },
   }
-  for (let i = 0; i < 30; i++) {
-    if (await fetch(`${app.baseURL}/unlock`).then((r) => r.ok, () => false)) break
-    await new Promise((r) => setTimeout(r, 1000))
+  let ready = false
+  for (let i = 0; i < 30 && !ready; i++) {
+    ready = await fetch(`${app.baseURL}/unlock`).then((r) => r.ok, () => false)
+    if (!ready) await new Promise((r) => setTimeout(r, 1000))
   }
+  if (!ready) throw new Error("the display container did not start")
   const result = await displayCheck({ app, courseId: "how-encryption-works", outDir: null })
   console.log(formatDisplayCheck(result))
   process.exitCode = result.ok ? 0 : 1
