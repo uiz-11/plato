@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Restart and restore drill against the Docker image (§12.2, T22). It runs the
-# README's Deployment, Backups and Restore steps (v1.1 T012).
+# docs/deployment.md and the README's Backups and Restore steps (v1.1 T012).
 #
 #   scripts/docker-drill.sh [image]   (default plato:ci)
 #
@@ -34,7 +34,7 @@ cleanup() {
 trap cleanup EXIT
 cleanup
 offhost=$(mktemp -d)
-# plato.env, as the README writes it.
+# plato.env, as docs/deployment.md writes it.
 printf 'PLATO_PASSCODE=%s\nPLATO_COOKIE_SECRET=%s\nPLATO_TIME_ZONE=UTC\n' \
   "$passcode" drill-cookie-secret >"$offhost/plato.env"
 
