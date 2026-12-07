@@ -19,15 +19,23 @@ Keep a task list (`update_plan`) through every step below.
 - Tasks live in `docs/<version>/tasks.md` (`v1`, `v1.1`, …). The user names the version; if not, use the newest folder with the ID unchecked.
 - Read the task line in full. Its **Verify/Check** sentences are the acceptance criteria.
 - In the same file, read the **Dependencies** table. Every prerequisite must be `[x]`; if not, stop and ask.
-- Read what it cites: FR numbers in `spec.md`, the matching sections of `plan.md`, `research.md`, and `wireframes/` for UI.
+- Read what it cites: FR numbers in `spec.md`, the matching sections of `plan.md`, `research.md`, `wireframes/` for UI, and `decisions.md` if the folder has one.
 - Grep the repo for the task ID (`grep -rn "T009"`): earlier tasks leave hooks such as "T009 binds the browser".
 - Before writing any Next.js code, read the relevant guide in `node_modules/next/dist/docs/` (AGENTS.md).
 
 ## 3. Settle the design
 
+Settle every conflict and gap before writing code; open questions found later cost review rounds.
+
 - Read the code the task names and its neighbours, plus how earlier tasks solved similar things (`git log --oneline`, their tests).
 - Decide in line with `plan.md`. Reuse existing modules; put framework-free logic in `lib/`, operator commands in `scripts/`.
-- Ask the user (`AskUserQuestion`) only for product or plan decisions the docs leave open. Decide everything else and state it briefly.
+- List the conflicts (spec, plan, tasks and code disagree) and gaps (the task needs a behaviour no doc decides). For failure handling, list each point where the work can stop or fail, what it leaves behind, and the intended outcome; mark what is left to the operator by hand.
+- Settle each one where it belongs:
+  - **`spec.md`**: propose the smallest edit and get the user's confirmation (`AskUserQuestion`) before writing it.
+  - **`plan.md`, `tasks.md`**: edit only to fix a mistake, or to follow a confirmed spec change.
+  - **Anything else**: add it to `docs/<version>/decisions.md` (create it if missing), one line each: `- **D<n>** (T<id>) <decision>. Why: <reason>.`
+- Keep each edit minimal and in the style and length of the doc it changes.
+- Have another agent review the doc edits before implementing (`Agent`, fresh context, given the edits and the docs they touch): are they consistent with spec, plan and tasks, minimal, and in the doc's style? Fix what it finds, then implement.
 
 ## 4. Implement
 
@@ -54,6 +62,10 @@ Then mark the task `[x]` in `tasks.md` and update README only where operators ne
 ## 6. Review-and-fix rounds
 
 A round is exactly one `code-review --fix` invocation, with its own `ReportFindings` call. Re-reading the diff yourself is never a round, even if it finds something.
+
+- Give each invocation the settled decisions (`decisions.md`, and what step 3 put in spec and plan) as scope, so they are checked, not reopened.
+- A finding that a settled decision doesn't cover is a new gap: settle it as in step 3 before fixing it, rather than patching around it.
+- Before the next round, self-review the fixes: re-read their diff, check each fixes the cause rather than the one scenario, fits the decisions, and has a test. A second fix to the same logic means rethinking that logic.
 
 - Add each round to the task list as its own item: "Review round 1", "Review round 2", ….
 - After the fixes, rerun the checks from step 5 that the fixes touch.
