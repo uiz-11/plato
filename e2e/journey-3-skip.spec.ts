@@ -149,31 +149,19 @@ test("journey 3: skip and undo from the player", async ({ page }) => {
   await more()
   await page.getByRole("menuitem", { name: "Mark as skipped" }).click()
   await expect(title).toHaveText("Lesson 3 · Agreeing on a secret in public")
-  await page
-    .getByRole("button", { name: "Exit session, progress saved" })
-    .click()
-  await expect(
-    page.getByRole("heading", { name: "Session complete", level: 2 })
-  ).toBeVisible()
-
-  // × ended the session, so Lesson 1's Undo is too late and says so,
-  // leaving the summary as it is.
-  // The toasts stack; hovering spreads them out, as for a mouse user.
-  await page.locator("[data-sonner-toast][data-front=true]").hover()
-  await toast.getByRole("button", { name: "Undo" }).click()
-  await expect(page.getByText("Couldn't undo the skip.")).toBeVisible()
-  await expect(
-    page.getByRole("heading", { name: "Session complete", level: 2 })
-  ).toBeVisible()
-  expect(seed.lessonRow(ENC.id, ENC.lessons[0])?.skipped).toBe(1)
-
-  // Leaving the player takes the remaining skip toast with it.
   const lesson2Toast = page
     .locator("[data-sonner-toast]")
     .filter({ hasText: lessonSkippedToast(2) })
   await expect(lesson2Toast).toBeVisible()
-  await page.getByRole("button", { name: "Back to Today" }).click()
+  await page
+    .getByRole("button", { name: "Exit session, progress saved" })
+    .click()
+  // Straight to Today, and the skip toasts leave with the player (#28).
   await expect(page).toHaveURL(/\/$/)
+  await expect(
+    page.getByRole("button", { name: "Start session" })
+  ).toBeVisible()
+  await expect(toast).toHaveCount(0)
   await expect(lesson2Toast).toHaveCount(0)
 
   await page.goto(SYLLABUS)

@@ -14,14 +14,17 @@ import { usePlayer } from "./runtime"
 
 /**
  * Session complete (WF-E8): a celebration with the summary line (§7.7),
- * **Keep going** when a new session would hold work, and **Back to Today**.
+ * **Keep going** when a new session would hold work, and **Back to Today** or
+ * **Back to course**, wherever the session started (#28).
  */
 export function SessionComplete({
   line,
   keepGoing,
+  returnTo,
 }: {
   line: string
-  keepGoing: { courseId: string | null } | null
+  keepGoing: { courseId: string | null; fromCourse: boolean } | null
+  returnTo: string
 }) {
   const router = useRouter()
   return (
@@ -36,7 +39,11 @@ export function SessionComplete({
             action={startSession.bind(
               null,
               keepGoing.courseId
-                ? { kind: "standard", courseId: keepGoing.courseId }
+                ? {
+                    kind: "standard",
+                    courseId: keepGoing.courseId,
+                    fromCourse: keepGoing.fromCourse,
+                  }
                 : { kind: "standard" }
             )}
           >
@@ -49,9 +56,9 @@ export function SessionComplete({
           size="lg"
           variant={keepGoing ? "outline" : "default"}
           className="min-h-11"
-          onClick={() => router.replace("/")}
+          onClick={() => router.replace(returnTo)}
         >
-          Back to Today
+          {returnTo === "/" ? "Back to Today" : "Back to course"}
         </Button>
       </div>
     </Celebration>
@@ -61,12 +68,18 @@ export function SessionComplete({
 /**
  * Course complete (WF-G3): the course's shape, then each key question with
  * its number of notes; it ends on the learner's questions, not a score.
- * **Continue** goes to the session summary.
+ * **Continue** goes to the session summary, or leaves when **×** showed this
+ * screen (#28).
  */
 export function CourseComplete({
   line,
   keyQuestions,
-}: Pick<CourseCompleteUnitView, "line" | "keyQuestions">) {
+  exited,
+  returnTo,
+}: Pick<CourseCompleteUnitView, "line" | "keyQuestions" | "exited"> & {
+  returnTo: string
+}) {
+  const router = useRouter()
   const player = usePlayer()
   const [pending, startTransition] = useTransition()
   const session = { unit: "end", screen: "course-complete" } as const
@@ -90,9 +103,14 @@ export function CourseComplete({
         className="min-h-11 w-full md:w-auto"
         disabled={pending || player.busy}
         onClick={() =>
-          startTransition(async () => {
-            await player.finish({ kind: "continue" }, { session, lesson: null })
-          })
+          exited
+            ? router.replace(returnTo)
+            : startTransition(async () => {
+                await player.finish(
+                  { kind: "continue" },
+                  { session, lesson: null }
+                )
+              })
         }
       >
         Continue

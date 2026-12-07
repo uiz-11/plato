@@ -39,6 +39,7 @@ export function CourseHeader({ header }: { header: CourseHeaderView }) {
           action={startSession.bind(null, {
             kind: "standard",
             courseId: header.courseId,
+            fromCourse: true,
           })}
         >
           <PendingSubmit size="lg" className="min-h-11 w-full md:min-h-9">

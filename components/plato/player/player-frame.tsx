@@ -36,6 +36,8 @@ export interface FrameProps {
   activeMs: number
   minutes: number
   hideTimer: boolean
+  /** Where × goes from an end screen (#28). */
+  returnTo: string
   title: string
   subtitle: string | null
   tag: string | null
@@ -70,6 +72,7 @@ export function PlayerFrame({
   activeMs,
   minutes,
   hideTimer: initialHide,
+  returnTo,
   title,
   subtitle,
   tag,
@@ -87,7 +90,7 @@ export function PlayerFrame({
   // closing menu must not hand it back to ⋯.
   const skipChosen = useRef(false)
   const more = useRef<HTMLButtonElement>(null)
-  // The toast's Undo belongs to this session's player: leaving it (Back to
+  // The toast's Undo belongs to this session's player: leaving it (×, Back to
   // Today, a new session) takes the toast away.
   useEffect(
     () => () => {
@@ -166,7 +169,7 @@ export function PlayerFrame({
           disabled={exiting || player.busy}
           onClick={() =>
             // On the end screens the session is already over (§7.7).
-            ended ? router.replace("/") : startExit(() => player.exit())
+            ended ? router.replace(returnTo) : startExit(() => player.exit())
           }
         >
           <XIcon aria-hidden />

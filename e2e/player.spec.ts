@@ -89,7 +89,7 @@ test("a reviews-only session runs end to end and resumes after a reload @phone",
   await expect(page).toHaveURL("/")
 })
 
-test("× ends the session early with its summary", async ({ page }) => {
+test("× leaves a review block for Today, with no summary", async ({ page }) => {
   leapDue()
   await page.goto("/")
   await page.getByRole("button", { name: "Reviews only" }).click()
@@ -105,19 +105,47 @@ test("× ends the session early with its summary", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Show timer" }).click()
   await expect(page.getByText("15 min left")).toBeVisible()
 
+  const id = sessionId(page)
   await page
     .getByRole("button", { name: "Exit session, progress saved" })
     .click()
-  await expect(
-    page.getByText("Nothing recorded. Next time, Checkpoint 1.")
-  ).toBeVisible()
-  const id = sessionId(page)
-
-  // Once a newer session exists, the old URL goes to Today.
-  await page.getByRole("button", { name: "Keep going" }).click()
-  await expect(page).not.toHaveURL(new RegExp(id))
+  await expect(page).toHaveURL("/")
   await page.goto(`/session/${id}`)
   await expect(page).toHaveURL("/")
+})
+
+test("a session from the course page returns there", async ({ page }) => {
+  const syllabus = `/courses/${ENC.id}/syllabus`
+  seed.reset().startLesson(ENC.id, ENC.lessons[0], { step: "read" })
+  await page.goto(syllabus)
+  await page.getByRole("button", { name: "Continue Lesson 1" }).click()
+  await expect(page).toHaveURL(/\/session\//)
+  const id = sessionId(page)
+  await page
+    .getByRole("button", { name: "Exit session, progress saved" })
+    .click()
+  await expect(page).toHaveURL(syllabus)
+  // Neither Back nor the old URL returns to the session.
+  await page.goto(`/session/${id}`)
+  await expect(page).toHaveURL(syllabus)
+
+  // A session that ends on its own: the summary's button, and after
+  // **Keep going** the same page still.
+  await page.getByRole("button", { name: "Continue Lesson 1" }).click()
+  await expect(page).toHaveURL(/\/session\//)
+  const second = sessionId(page)
+  seed.activeMs(second, 15 * 60_000)
+  await page.reload()
+  await page.getByRole("button", { name: "Done reading" }).click()
+  await expect(
+    page.getByRole("button", { name: "Back to course" })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Keep going" }).click()
+  await expect(page).not.toHaveURL(new RegExp(second))
+  await page
+    .getByRole("button", { name: "Exit session, progress saved" })
+    .click()
+  await expect(page).toHaveURL(syllabus)
 })
 
 test("typed text survives a reload @phone", async ({ page }) => {
@@ -166,8 +194,17 @@ test("× saves typed text that never left the field", async ({ page }) => {
   await page
     .getByRole("button", { name: "Exit session, progress saved" })
     .click()
-  await expect(page.getByText(/^Part of Lesson 1\. Next time,/)).toBeVisible()
+  // Straight to Today, with no summary; the old URL goes there too (#28).
+  await expect(page).toHaveURL(/\/$/)
   expect(seed.draft(`recall:${ENC.id}:${ENC.lessons[0]}`)).toBe("ciphers")
+  await page.goBack()
+  await expect(
+    page.getByRole("heading", { name: "Session complete" })
+  ).toHaveCount(0)
+  // The next session picks up there, with the typed text.
+  await page.goto("/")
+  await page.getByRole("button", { name: "Start session" }).click()
+  await expect(box).toHaveValue("ciphers")
 })
 
 test("a tab that falls behind catches up instead of looping", async ({

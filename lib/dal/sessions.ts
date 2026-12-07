@@ -25,6 +25,8 @@ export interface StartSessionInput {
   kind: SessionKind
   /** The course page's main button, or Today's "Start Lesson 1" (§7.7). */
   courseId?: string
+  /** Started on `courseId`'s page, so leaving returns there (#28). */
+  fromCourse?: boolean
 }
 
 function reviewItem(
@@ -97,6 +99,7 @@ export async function startNewSession(
         kind: input.kind,
         minutes,
         courseId: a.courseId,
+        fromCourseId: input.fromCourse ? (input.courseId ?? null) : null,
         reviewQueue,
         checkpointQueue: cpQueue,
         position,

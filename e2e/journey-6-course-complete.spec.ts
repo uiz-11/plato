@@ -110,14 +110,56 @@ test("journey 6: finish the course, then course complete and the summary", async
   ).toBeVisible()
   await expect(page.getByRole("button", { name: "Keep going" })).toHaveCount(0)
   expect(await axe(page)).toEqual([])
-  await page.getByRole("button", { name: "Back to Today" }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await page.getByRole("button", { name: "Back to course" }).click()
 
   // The course is Complete: its page has a badge and no main button.
-  await page.goto(`/courses/${LEAP.id}/syllabus`)
+  await expect(page).toHaveURL(`/courses/${LEAP.id}/syllabus`)
   await expect(
     page.locator("[data-slot=course-header] [data-slot=badge]")
   ).toHaveText("complete")
+})
+
+test("× after the last exercise shows course complete, then leaves", async ({
+  page,
+}) => {
+  seed.reset().completeLesson(LEAP.id, LEAP.lessons[0], -1)
+  const syllabus = `/courses/${LEAP.id}/syllabus`
+  await page.goto(syllabus)
+  await page.getByRole("button", { name: "Open Checkpoint 1" }).click()
+  await page
+    .getByRole("textbox", { name: "Type the missing word" })
+    .fill("2400")
+  await confidence(page).click()
+  await next(page)
+  await page.getByRole("radio", { name: "97" }).click()
+  await confidence(page).click()
+  await next(page)
+  await page.getByText("It dropped ten days at once").click()
+  await confidence(page).click()
+  await next(page)
+  await page
+    .getByRole("textbox", {
+      name: "In one sentence, why does the calendar need leap years at all?",
+    })
+    .fill("the calendar drifts")
+  await page.getByRole("button", { name: "Submit" }).click()
+  await next(page)
+  await expect(
+    page.getByRole("heading", { name: "Module 1 mastery" })
+  ).toBeVisible()
+
+  const exit = page.getByRole("button", {
+    name: "Exit session, progress saved",
+  })
+  await exit.click()
+  const complete = page.getByRole("heading", { name: "Course complete" })
+  await expect(complete).toBeVisible()
+  const id = page.url().split("/session/")[1]!
+  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page).toHaveURL(syllabus)
+  // The old URL shows the same screen, never the summary (D3).
+  await page.goto(`/session/${id}`)
+  await expect(complete).toBeVisible()
 })
 
 test("the budget rule ends a checkpoint between exercises", async ({

@@ -48,9 +48,7 @@ test("journey 4: finish a module, then its checkpoint the next day @phone", asyn
   await page
     .getByRole("button", { name: "Exit session, progress saved" })
     .click()
-  await expect(
-    page.getByText("Lesson 2. Next time, Checkpoint 1.")
-  ).toBeVisible()
+  await expect(page).toHaveURL("/")
 
   // The next day: Lesson 2's concepts are due first, then the checkpoint.
   await page.request.post("/api/test/clock", { data: { days: 1 } })

@@ -10,6 +10,7 @@ import { startNewSession } from "@/lib/dal/sessions"
 const StartSession = z.strictObject({
   kind: z.enum(["standard", "reviews_only", "full_lesson"]),
   courseId: Id.optional(),
+  fromCourse: z.boolean().optional(),
 })
 
 /**

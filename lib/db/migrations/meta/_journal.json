@@ -57,6 +57,13 @@
       "when": 1796666672031,
       "tag": "0007_v1_1_step_model",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796685037242,
+      "tag": "0008_session_from_course",
+      "breakpoints": true
     }
   ]
 }

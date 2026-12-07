@@ -277,9 +277,7 @@ test("a lesson, its reviews and the checkpoint use none of the plan (SC-006)", a
   await page
     .getByRole("button", { name: "Exit session, progress saved" })
     .click()
-  await expect(
-    page.getByRole("button", { name: "Back to Today" })
-  ).toBeVisible()
+  await expect(page).toHaveURL(`/courses/${LEAP.id}/syllabus`)
 
   // Two days on, all three concepts are due, then the checkpoint.
   const moved = await page.request.post("/api/test/clock", {
