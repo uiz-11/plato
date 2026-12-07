@@ -28,9 +28,11 @@ try {
   })
   // Read-only, so it cannot migrate: a database from before 0006 has no usage.
   const columns = client.pragma("table_info(build_step)") as { name: string }[]
+  if (!columns.length)
+    throw new Error("This database has no builds: check --db or PLATO_DB_PATH")
   if (!columns.some((c) => c.name === "usage"))
     throw new Error(
-      "This database predates token usage (migration 0006): start this version of Plato on it once, then run the report again"
+      "This database predates token usage (migration 0006): start this version of Plato on it once (for .pipeline/operator.db, run course:build once), then run the report again"
     )
   process.stdout.write(
     buildReport(drizzle({ client, schema }), positionals[0]!)
