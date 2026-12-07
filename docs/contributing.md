@@ -14,7 +14,7 @@ How Plato takes a task to a pull request. The general process lives in the user-
 - **`spec.md`**: propose the smallest edit and get the maintainer's confirmation before writing it.
 - **`plan.md`, `tasks.md`**: edit only to fix a mistake, or to follow a confirmed spec change.
 - **Anything else**: add it to `docs/<version>/decisions.md` (create it if missing), one line each: `- **D<n>** (T<id>) <decision>. Why: <reason>.`
-- The engineer (`doudou`) and the QA engineer (`qiqi`) review doc edits before implementing, and every later edit to `plan.md` or `tasks.md`, until both approve.
+- The dev (`doudou`) and QA (`qiqi`) review doc edits before implementing, and every later edit to `plan.md` or `tasks.md`, until both approve.
 
 ## Code
 
@@ -38,7 +38,7 @@ On macOS, two `lib/env.test.ts` `/dev/shm` tests always fail; CI runs on Linux. 
 ## Commits and pull requests
 
 - Commit message: one imperative sentence ending in the task ID, as in `Check in-app builds' display in headless Chromium (T009)`, then a short body.
-- Open the PR against `main`. A code PR needs reviews from two engineers besides the author (the maintainer does not review code); a docs PR needs the maintainer plus one other person. The maintainer merges.
+- Open the PR against `main`. A code PR needs reviews from two teammates besides the author (the maintainer does not review code); a docs PR needs the maintainer plus one other person. The maintainer merges.
 - The PR description follows the format below.
 
 ## Pull request description
@@ -49,7 +49,7 @@ Use these sections, in this order. Write *None* in a section with nothing to say
 2. **Changes**: one line per change, as the learner or operator sees it, not how the code does it.
 3. **Acceptance**: each Verify/Check sentence of the task, or each requested behaviour of the issue, marked ✅ or ❌ with its evidence: the test or check, and measured numbers. For ❌, say why and what comes next.
 4. **Checks**: one line per command run (`typecheck`, `lint`, `test`, `build`, `e2e`, `builder:eval`, `content:check`, as relevant), with pass and fail counts. Name the failures that are expected, such as the macOS `/dev/shm` tests.
-5. **Review**: the budget set before the first round (rounds, effort), one line per round with its `important` and nit counts and what was fixed, then each reviewer's role and verdict (such as *Engineer: approved*).
+5. **Review**: the budget set before the first round (rounds, effort), one line per round with its `important` and nit counts and what was fixed, then each reviewer's role and verdict (such as *Dev: approved*).
 6. **Known gaps and risks**: what is left unfixed or slips through, the effect on deployed hosts and data (migrations, upgrade steps), and how to roll back.
 
 Numbers come from runs, not expectations. Summary and Changes must read clearly to someone who does not read the code. Repository paths are fine; never write paths outside the repository or people's names: name reviewers by role.
