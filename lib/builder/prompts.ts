@@ -38,7 +38,7 @@ ${UNTRUSTED}
 
 Files: course.yaml; lessons/<lesson-id>.yaml and lessons/<lesson-id>.md for each lesson; optional assets/*.svg. Nothing else in the course folder.
 ${COURSE_SHAPE}
-Use exactly the agreed key questions and the researched sources, each cited at least once. Add policyNote when a policy requires it. A module's checkpoint lists 6–12 exercise ids (4–12 in a mini-course) covering every lesson. Every lesson but the last has a hook. Guesses have 3–4 options; each analogy has one beyond.simplified entry; beyond has 2–3 links in total, at most one recommended.
+Use exactly the agreed key questions and the researched sources, each cited at least once. Add policyNote when a policy requires it. A module's checkpoint covers every lesson. Every lesson but the last has a hook. Guesses have 3–4 options; each analogy has one beyond.simplified entry; beyond has 2–3 links in total.
 Exercise pools: recall (one per concept), review (one per concept, not short) and checkpoint; each exercise tags its concepts and an anchor in a brief that teaches them. Exactly one option is defensible.
 Brief (.md): "# Title" first, 700–1,800 words; every paragraph and list item outside an analogy block ends with :cite[source-ids] or is wrapped in :general[…], :uncertain[…] or :contested[…]. Place ::anchor{#id}, ::guess{#id} and ::misconception{#id} on their own lines; analogies are :::analogy{#id} … :::. No raw HTML, images or footnotes; quotes under 40 words.
 Write prose YAML values as |- block scalars and quote values that look like numbers or dates.

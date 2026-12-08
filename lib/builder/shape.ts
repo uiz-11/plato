@@ -2,7 +2,7 @@
 // decision D21): an example the content schema accepts, its limits read from
 // that schema, and the plain-text fields read from the validator.
 
-import { Document, isPair, isScalar, visit } from "yaml"
+import { Document, isScalar, visit } from "yaml"
 import { z } from "zod"
 
 import { Course, Lesson, SHORT_SAMPLE_MAX_WORDS } from "@/lib/content/schema"
@@ -47,8 +47,8 @@ export const EXAMPLE_COURSE: z.input<typeof Course> = {
 
 const option = (id: string) => ({ id, text: "A choice" })
 const options = [
-  { ...option("o-a"), misconception: "m-a" },
-  option("o-b"),
+  option("o-a"),
+  { ...option("o-b"), misconception: "m-a" },
   option("o-c"),
 ]
 const exercise = (id: string) => ({
@@ -65,7 +65,6 @@ const link = {
   adds: "More detail",
   minutes: 5,
   level: "intro" as const,
-  recommended: "q1" as const,
 }
 const concept = (id: string) => ({
   id,
@@ -91,7 +90,12 @@ export const EXAMPLE_LESSON: z.input<typeof Lesson> = {
   misconceptions: [{ id: "m-a", belief: "A belief.", correction: "Not so." }],
   beyond: {
     simplified: [
-      { id: "s-a", text: "Simplified.", analogy: "an-a", links: [link] },
+      {
+        id: "s-a",
+        text: "Simplified.",
+        analogy: "an-a",
+        links: [{ ...link, recommended: "q1" }],
+      },
     ],
     notCovered: [
       { id: "n-a", topic: "A topic", why: "Out of scope", links: [link] },
@@ -106,13 +110,18 @@ export const EXAMPLE_LESSON: z.input<typeof Lesson> = {
       options,
       correct: "o-a",
     },
-    { ...exercise("e-fill"), type: "fill", accepted: ["gravity"] },
+    {
+      ...exercise("e-fill"),
+      prompt: "The Moon's ___ raises the sea.",
+      type: "fill",
+      accepted: ["gravity"],
+    },
     {
       ...exercise("e-spot"),
       type: "spot",
       sentences: options,
       faulty: "o-a",
-      fixes: [{ ...option("f-a"), misconception: "m-a" }, option("f-b")],
+      fixes: [option("f-a"), { ...option("f-b"), misconception: "m-a" }],
       correctFix: "f-a",
     },
     {
@@ -144,7 +153,8 @@ function limits(schema: z.ZodType): string[] {
     if (n.enum) add(n.enum.join(" | "), path)
     if (n.maxLength) add(`at most ${n.maxLength} characters`, path)
     const min = (n.minItems ?? 0) > 1 ? n.minItems : undefined
-    if (min || n.maxItems)
+    // A checkpoint's minimum depends on the kind, so it is a rule below.
+    if ((min || n.maxItems) && path !== "modules[].checkpoint")
       add(
         `${min ?? 0}${n.maxItems ? `–${n.maxItems}` : " or more"} items`,
         path
@@ -175,12 +185,17 @@ const plainNames = (fields: { path: (string | number)[] }[]) => [
   ),
 ]
 
-/** YAML with each list or map of plain values on one line, to stay short. */
+/**
+ * Block YAML, with a list of ids on one line. Never a one-line map or a list
+ * of prose: a comma or `:cite[…]` there would break what copies it.
+ */
 function yaml(v: unknown): string {
   const doc = new Document(v, { aliasDuplicateObjects: false })
   visit(doc, {
-    Collection(_key, node) {
-      node.flow = node.items.every((i) => isScalar(isPair(i) ? i.value : i))
+    Seq(_key, node) {
+      node.flow = node.items.every(
+        (i) => isScalar(i) && /^[a-z0-9-]+$/.test(String(i.value))
+      )
     },
   })
   return doc.toString({
@@ -201,4 +216,5 @@ ${limits(Course).join("\n")}
 Lesson values and limits:
 ${limits(Lesson).join("\n")}
 exercises[].sample: at most ${SHORT_SAMPLE_MAX_WORDS} words
+Rules the example does not show: a module's checkpoint lists 6–12 exercise ids (4–12 in a mini-course); a concept's statement is one sentence; a fill prompt has exactly one blank, ___; at most one link of a lesson is recommended; in a contested course every source states its position, at least two different ones; a misconception goes on a wrong option only.
 Plain-text fields (no Markdown, citations or math): course.yaml ${plainNames(coursePlainFields(Course.parse(EXAMPLE_COURSE), "")).join(", ")}; lesson ${plainNames(lessonPlainFields(Lesson.parse(EXAMPLE_LESSON), "")).join(", ")}.`

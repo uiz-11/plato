@@ -74,8 +74,35 @@ describe("the shown course shape", () => {
         }) as Node
       )
       allowed.delete("exercises[].unresolved")
+      // One link of a lesson is recommended, so only one list shows the key.
+      allowed.delete("beyond.notCovered[].links[].recommended")
       expect([...usedKeys(example)].sort()).toEqual([...allowed].sort())
     }
+  })
+
+  // The schema accepts more than the gate does: what is copied must pass both.
+  it("copies safely: no one-line map, and the gate's per-item rules hold", () => {
+    const { lesson } = shown()
+    const l = Lesson.parse(lesson)
+    expect(COURSE_SHAPE.split("\nOptional keys:")[0]).not.toContain("{")
+    for (const e of l.exercises) {
+      if (e.type === "fill") expect(e.prompt.match(/_{3,}/g)).toHaveLength(1)
+      const wrongly =
+        e.type === "mc" || e.type === "scenario"
+          ? e.options.find((o) => o.id === e.correct)
+          : e.type === "spot"
+            ? e.fixes.find((o) => o.id === e.correctFix)
+            : undefined
+      expect(wrongly?.misconception).toBeUndefined()
+    }
+    for (const g of l.guesses)
+      expect(g.options.find((o) => o.id === g.correct)?.misconception).toBe(
+        undefined
+      )
+    const links = [...l.beyond.simplified, ...l.beyond.notCovered].flatMap(
+      (e) => e.links
+    )
+    expect(links.filter((x) => x.recommended)).toHaveLength(1)
   })
 
   it("is in both prompts", () => {
