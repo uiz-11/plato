@@ -49,7 +49,7 @@ Use these sections, in this order. Write *None* in a section with nothing to say
 2. **Changes**: one line per change, as the learner or operator sees it, not how the code does it.
 3. **Acceptance**: each Verify/Check sentence of the task, or each requested behaviour of the issue, marked ✅ or ❌ with its evidence: the test or check, and measured numbers. For ❌, say why and what comes next.
 4. **Checks**: one line per command run (`typecheck`, `lint`, `test`, `build`, `e2e`, `builder:eval`, `content:check`, as relevant), with pass and fail counts. Name the failures that are expected, such as the macOS `/dev/shm` tests.
-5. **Review**: the budget set before the first round (rounds, effort), one line per round with its `important` and nit counts and what was fixed, then each reviewer's role and verdict (such as *Dev: approved*).
+5. **Review**: the budget set before the first round (rounds, effort), one line per round with its `important` and nit counts and what was fixed. Leave out teammates' and the maintainer's reviews: GitHub shows them.
 6. **Known gaps and risks**: what is left unfixed or slips through, the effect on deployed hosts and data (migrations, upgrade steps), and how to roll back.
 
-Numbers come from runs, not expectations. Summary and Changes must read clearly to someone who does not read the code. Repository paths are fine; never write paths outside the repository or people's names: name reviewers by role.
+Numbers come from runs, not expectations. Summary and Changes must read clearly to someone who does not read the code. Repository paths are fine; never write paths outside the repository or people's names.
