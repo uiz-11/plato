@@ -67,6 +67,8 @@ import {
   markUnresolved,
 } from "./unresolved"
 import {
+  HELD_PATH,
+  holdPassages,
   htmlToText,
   lessonPassages,
   PASSAGES_DIR,
@@ -137,6 +139,8 @@ const STAGE_FILES = {
   course: "stages/course.json",
 } as const
 
+const PASSAGE_PATHS = [PASSAGES_DIR, PASSAGES_PATH, HELD_PATH]
+
 /**
  * Stages a start-over can begin at (FR-010), with the workspace paths each
  * one writes. Those are cleared so the stage starts clean; earlier stages'
@@ -144,9 +148,10 @@ const STAGE_FILES = {
  * fix what it fails on (the checked course, the id Scope chose).
  */
 export const RESUMABLE: Partial<Record<BuildStage, readonly string[]>> = {
-  scope: [STAGE_FILES.scope, STAGE_FILES.course],
-  research: ["sources", STAGE_FILES.sources],
-  write: ["courses", PASSAGES_DIR, PASSAGES_PATH],
+  // Stored passages quote the sources and drafts these stages replace.
+  scope: [STAGE_FILES.scope, STAGE_FILES.course, ...PASSAGE_PATHS],
+  research: ["sources", STAGE_FILES.sources, ...PASSAGE_PATHS],
+  write: ["courses", ...PASSAGE_PATHS],
   // Check fixes the draft in place and keeps evidence by content, so the
   // latest draft carries over and only changed lessons are checked again.
   check: [],
@@ -405,7 +410,7 @@ async function research(ctx: StageContext): Promise<StageOutcome> {
         try {
           const p = await ctx.fetchPage(s.url, ctx.signal)
           // Readable text first, then the cut (D15).
-          const text = /html/.test(p.contentType) ? htmlToText(p.text) : p.text
+          const text = /html/.test(p.contentType) ? readable(p.text) : p.text
           ctx.ws.write(textPath, text.slice(0, PAGE_CHARS * 2))
           return { ok: true }
         } catch (e) {
@@ -505,6 +510,15 @@ const expectations = (ctx: StageContext, p: Plan) => ({
   scope: p.scope,
   sources: p.sources,
 })
+
+/** `htmlToText`, where a page it cannot take is a source that cannot be used. */
+function readable(html: string): string {
+  try {
+    return htmlToText(html)
+  } catch {
+    throw new WebError("The page could not be read")
+  }
+}
 
 const courseDir = (courseId: string) => `courses/${courseId}/`
 
@@ -613,6 +627,12 @@ async function fix(
   const earlier = earlierProblems(ctx, stage)
   const { stuck, rest } = stuckProblems(fixable, [...earlier, ...triedNow])
   const lessons = lessonsOf(allowed)
+  await codeStep(
+    ctx,
+    "keep listed passages",
+    (n: number) => `Kept ${n} listed passages`,
+    () => holdPassages(ctx.ws, p.courseId, sourceReader(ctx, p))
+  )
   await toolLoop(ctx, {
     task: "fix the course",
     instructions: P.FIX,

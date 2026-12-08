@@ -21,6 +21,8 @@ import type { Course, Lesson } from "./schema"
  */
 export function briefWordCount(markdown: string): number {
   const text = markdown
+    // The builder's own label is no part of the text (v1.1 D16).
+    .replace(CODE_LABEL, " ")
     .split("\n")
     .filter((line) => !LEAF_OR_CONTAINER.test(line) && !FENCE.test(line))
     .join("\n")
@@ -28,6 +30,14 @@ export function briefWordCount(markdown: string): number {
     .replace(LABEL, " $1 ")
   return text.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length
 }
+
+/** The words of the label the builder adds to an unconfirmed block. */
+export const UNCONFIRMED_TEXT = "not confirmed by the cited source"
+/** That label, with the space or line break before it. */
+export const CODE_LABEL = new RegExp(
+  String.raw`\s*:uncertain\[${UNCONFIRMED_TEXT}\]`,
+  "g"
+)
 
 const LEAF_OR_CONTAINER =
   /^\s*(::(anchor|guess|misconception|figure)\{.*\}|:::(analogy\{.*\})?)\s*$/

@@ -118,3 +118,13 @@ it("numbers sources by their position in the source list", () => {
   expect(numbers.get("src-b")).toBe(2)
   expect(numbers.get("nope")).toBeUndefined()
 })
+
+describe("briefWordCount and the builder's label", () => {
+  it("does not count it", () => {
+    expect(
+      briefWordCount(
+        "> One two. :cite[a] :uncertain[not confirmed by the cited source]"
+      )
+    ).toBe(2)
+  })
+})

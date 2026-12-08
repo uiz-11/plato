@@ -10,17 +10,19 @@ import type { Element, ElementContent, Root as HastRoot } from "hast"
 import type { Nodes as MdastNodes } from "mdast"
 import { parse, parseDocument, isScalar, visit as visitYaml } from "yaml"
 
+import { CODE_LABEL, UNCONFIRMED_TEXT } from "@/lib/content/derive"
 import { parseMarkdown } from "@/lib/content/render"
 
 import type { Workspace } from "./workspace"
 
-/** The words of code's own label. */
-export const UNCONFIRMED_TEXT = "not confirmed by the cited source"
+export { UNCONFIRMED_TEXT }
 /** The label code adds to a block whose source does not confirm it. */
 export const UNCONFIRMED = ` :uncertain[${UNCONFIRMED_TEXT}]`
 
 export const PASSAGES_DIR = "passages"
 export const PASSAGES_PATH = "evidence/passages.json"
+/** Passages found in a draft that then went to a fix. */
+export const HELD_PATH = "evidence/passages-held.json"
 export const passagesFile = (lessonId: string) =>
   `${PASSAGES_DIR}/${lessonId}.yaml`
 
@@ -50,8 +52,10 @@ export function htmlToText(html: string): string {
     }
     for (const c of n.children) meta(c as ElementContent)
   }
-  const walk = (n: HastRoot | ElementContent) => {
-    if (n.type === "text") out.push(n.value.replace(/\s+/g, " "))
+  const walk = (n: HastRoot | ElementContent, pre = false) => {
+    // Code keeps its lines; elsewhere source spacing means nothing.
+    if (n.type === "text")
+      out.push(pre ? n.value : n.value.replace(/\s+/g, " "))
     if (n.type !== "element" && n.type !== "root") return
     const el = n.type === "element" ? (n as Element) : null
     if (
@@ -63,7 +67,8 @@ export function htmlToText(html: string): string {
       return
     const block = !!el && BLOCK.has(el.tagName)
     if (block) out.push("\n")
-    for (const c of n.children) walk(c as ElementContent)
+    for (const c of n.children)
+      walk(c as ElementContent, pre || el?.tagName === "pre")
     if (block) out.push("\n")
   }
   const root = fromHtml(html)
@@ -71,7 +76,7 @@ export function htmlToText(html: string): string {
   walk(root)
   const body = out
     .join("")
-    .replace(/ *\n[ \n]*/g, "\n")
+    .replace(/ *\n(?: *\n)*/g, "\n")
     .trim()
   return [description.trim(), body].filter(Boolean).join("\n\n")
 }
@@ -191,7 +196,7 @@ export const citedBlocks = (brief: string, yaml: string): Block[] => [
 /** A block's text without citations and code's label. */
 export const bareText = (text: string) =>
   text
-    .replaceAll(UNCONFIRMED, "")
+    .replace(CODE_LABEL, "")
     .replace(/:cite\[[^\]]*\]/g, "")
     .replace(/\s+/g, " ")
     .trim()
@@ -252,7 +257,7 @@ function blockAt(blocks: Block[], at: string): Block | null {
 
 /** Code's label on each brief block that `needs` it, and on no other. */
 function labelBrief(md: string, needs: (b: Block) => boolean): string {
-  let out = md.replaceAll(UNCONFIRMED, "")
+  let out = md.replace(CODE_LABEL, "")
   for (const b of briefBlocks(out).reverse())
     if (needs(b)) out = out.slice(0, b.end) + UNCONFIRMED + out.slice(b.end)
   return out
@@ -264,7 +269,7 @@ function labelYaml(yaml: string, needs: (b: Block) => boolean): string {
   visitYaml(doc, {
     Scalar(_key, node) {
       if (!isScalar(node) || typeof node.value !== "string") return
-      const bare = node.value.replaceAll(UNCONFIRMED, "")
+      const bare = node.value.replace(CODE_LABEL, "")
       const found = inspect(parseMarkdown(bare))
       const next =
         found.sources.length && needs({ ...found, text: bare })
@@ -276,7 +281,83 @@ function labelYaml(yaml: string, needs: (b: Block) => boolean): string {
       }
     },
   })
-  return changed ? doc.toString() : yaml
+  // No folding: the claim check reads citing text line by line.
+  return changed ? doc.toString({ lineWidth: 0 }) : yaml
+}
+
+const lessonsDir = (courseId: string) => `courses/${courseId}/lessons/`
+
+/** Each lesson's two files, as far as the draft has them. */
+function lessonTexts(ws: Workspace, courseId: string) {
+  const base = lessonsDir(courseId)
+  const read = (p: string) => (ws.files().has(p) ? ws.read(p) : "")
+  return ws
+    .list()
+    .filter((p) => p.startsWith(base) && p.endsWith(".md"))
+    .map((p) => p.slice(base.length, -".md".length))
+    .map((id) => ({
+      id,
+      brief: read(`${base}${id}.md`),
+      yaml: read(`${base}${id}.yaml`),
+    }))
+}
+
+const readHeld = (ws: Workspace): PassageRecord =>
+  ws.files().has(HELD_PATH)
+    ? (JSON.parse(ws.read(HELD_PATH)) as PassageRecord)
+    : {}
+
+/** Adds the listed entries that pass (D15) to `record`. */
+function takeIn(
+  ws: Workspace,
+  record: PassageRecord,
+  files: ReturnType<typeof lessonTexts>,
+  sourceText: (sourceId: string) => string
+): number {
+  let taken = 0
+  for (const { id, brief, yaml } of files) {
+    let blocks: Block[]
+    try {
+      blocks = citedBlocks(brief, yaml)
+    } catch {
+      continue // a broken draft has no blocks to match yet
+    }
+    for (const e of entries(ws, id)) {
+      const block = blockAt(blocks, e.at)
+      if (
+        !block?.sources.includes(e.source) ||
+        !passageFound(e.quote, sourceText(e.source))
+      )
+        continue
+      record[id] ??= {}
+      record[id][`${blockHash(block.text)} ${e.source}`] = e
+      taken++
+    }
+  }
+  return taken
+}
+
+/**
+ * Before a fix, which rewrites the lists: keeps what they already show for
+ * the draft's blocks. A block the fix rewrites no longer matches.
+ */
+export function holdPassages(
+  ws: Workspace,
+  courseId: string,
+  sourceText: (sourceId: string) => string
+): number {
+  const held = readHeld(ws)
+  const taken = takeIn(ws, held, lessonTexts(ws, courseId), sourceText)
+  if (taken) ws.write(HELD_PATH, JSON.stringify(held, null, 1))
+  return taken
+}
+
+/** The stored passages, with those held for the next gate. */
+function known(ws: Workspace): PassageRecord {
+  const out = readPassages(ws)
+  for (const [id, found] of Object.entries(readHeld(ws)))
+    out[id] = { ...out[id], ...found }
+  return out
 }
 
 /**
@@ -292,33 +373,13 @@ export function recordPassages(
 ): { recorded: number; labelled: number } {
   const result = { recorded: 0, labelled: 0 }
   if (!start && !ws.files().has(PASSAGES_PATH)) return result
-  const record = readPassages(ws)
-  const base = `courses/${courseId}/lessons/`
-  const lessons = ws
-    .list()
-    .filter((p) => p.startsWith(base) && p.endsWith(".md"))
-    .map((p) => p.slice(base.length, -".md".length))
-  const files = lessons.map((id) => ({
-    id,
-    brief: ws.read(`${base}${id}.md`),
-    yaml: ws.read(`${base}${id}.yaml`),
-  }))
-  for (const { id, brief, yaml } of files) {
-    const blocks = citedBlocks(brief, yaml)
-    for (const e of entries(ws, id)) {
-      const block = blockAt(blocks, e.at)
-      if (
-        !block?.sources.includes(e.source) ||
-        !passageFound(e.quote, sourceText(e.source))
-      )
-        continue
-      record[id] ??= {}
-      record[id][`${blockHash(block.text)} ${e.source}`] = e
-      result.recorded++
-    }
-  }
+  const record = known(ws)
+  const files = lessonTexts(ws, courseId)
+  result.recorded = takeIn(ws, record, files, sourceText)
   // The record first: a repeat of this step must not lose what it took in.
   ws.write(PASSAGES_PATH, JSON.stringify(record, null, 1))
+  if (ws.files().has(HELD_PATH)) ws.write(HELD_PATH, "{}")
+  const base = lessonsDir(courseId)
   for (const { id, brief, yaml } of files) {
     if (ws.files().has(passagesFile(id))) ws.write(passagesFile(id), "[]\n")
     const needs = (b: Block) => {
@@ -336,16 +397,20 @@ export function recordPassages(
   return result
 }
 
-/** The passages stored for a lesson's current blocks, for a fix (D18). */
+/** The passages found for a lesson's current blocks, for a fix (D18). */
 export function lessonPassages(
   ws: Workspace,
   courseId: string,
   lessonId: string
 ): Passage[] {
-  const base = `courses/${courseId}/lessons/${lessonId}`
-  const read = (p: string) => (ws.files().has(p) ? ws.read(p) : "")
-  const stored = readPassages(ws)[lessonId] ?? {}
-  return citedBlocks(read(`${base}.md`), read(`${base}.yaml`)).flatMap((b) =>
-    b.sources.flatMap((s) => stored[`${blockHash(b.text)} ${s}`] ?? [])
-  )
+  const lesson = lessonTexts(ws, courseId).find((l) => l.id === lessonId)
+  if (!lesson) return []
+  const stored = known(ws)[lessonId] ?? {}
+  try {
+    return citedBlocks(lesson.brief, lesson.yaml).flatMap((b) =>
+      b.sources.flatMap((s) => stored[`${blockHash(b.text)} ${s}`] ?? [])
+    )
+  } catch {
+    return []
+  }
 }

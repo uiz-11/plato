@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import {
   citedBlocks,
+  holdPassages,
   htmlToText,
   lessonPassages,
   passageFound,
@@ -44,6 +45,9 @@ describe("htmlToText", () => {
       "two high tides every lunar day",
     ])
       expect(passageFound(quote, text), quote).toBe(true)
+    expect(htmlToText("<pre>def f(x):\n    return x</pre>")).toBe(
+      "def f(x):\n    return x"
+    )
     // Inline tags do not split a word; block tags separate them.
     expect(text).toContain("the tide-generating force")
     expect(text).not.toContain("itemSecond")
@@ -224,6 +228,34 @@ describe("recordPassages", () => {
     expect(run()).toEqual({ recorded: 0, labelled: 0 })
     expect(ws.files().has(PASSAGES_PATH)).toBe(false)
     expect(ws.read(`${base}.md`)).not.toContain(UNCONFIRMED)
+  })
+
+  it("keeps what a list showed when a fix then rewrites it", () => {
+    put(
+      "# T\n\nThe Moon raises a bulge of water. :cite[src-a]\n\nA second claim to be rewritten. :cite[src-a]\n"
+    )
+    list(["The Moon raises a bulge of water."])
+    expect(holdPassages(ws, "c", sources)).toBe(1)
+    expect(lessonPassages(ws, "c", "l")).toHaveLength(1)
+    ws.write(passagesFile("l"), "[]")
+    expect(run(true).labelled).toBe(1)
+    expect(labelled()).toEqual(["A second claim to be rewritten. :cite[src-a]"])
+  })
+
+  it("treats a label with those words on its own line as code's", () => {
+    put(
+      "# T\n\nThe Moon raises a bulge of water. :cite[src-a]\n:uncertain[not confirmed by the cited source]\n"
+    )
+    list(["The Moon raises a bulge of water."])
+    run(true)
+    expect(ws.read(`${base}.md`)).not.toContain("not confirmed")
+  })
+
+  it("does not fold the YAML's long lines", () => {
+    const long = `${"A long field that goes on. ".repeat(5)}:cite[src-a]`
+    put("# T\n", `id: l\nwhy: ${long}\n`)
+    run(true)
+    expect(ws.read(`${base}.yaml`)).toContain(`why: ${long}${UNCONFIRMED}`)
   })
 
   it("takes a malformed list as empty", () => {
