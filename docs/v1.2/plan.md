@@ -66,7 +66,7 @@ The exact file names and the partial-mode rule list are settled in `decisions.md
 - `build` gains `target_kind` (`course`, `outline`, `lesson`, `checkpoint`) and a target id. `course` is the operator's whole-course build (FR-014). App requests start with an `outline` build.
 - The one-active-build-per-request index becomes one active build per target (FR-004). The runner still runs one build at a time, in queue order; a paused build still blocks the queue (v1.1 FR-011).
 - Build status per lesson and checkpoint (FR-011) is derived: built if listed; otherwise from its latest build (*Queued*, *Building*, *Paused*, *Not built*); otherwise *Planned*.
-- Migration 0009 turns each v1.1 build into a `course` target. A v1.1 app request still *Queued* at the upgrade becomes an `outline` build. Builds past *Queued* must finish or be cancelled before the upgrade (extends v1.1 D12; README says so).
+- Migration 0009 turns each v1.1 build into a `course` target. A v1.1 app request still *Queued* at the upgrade becomes an `outline` build. Builds past *Queued* must finish or be cancelled before the upgrade (extends v1.1 D12; README says so). After v1.2, queued lesson and checkpoint builds are database rows like any queued build, so they survive later upgrades (FR-009).
 
 ### Builder
 
@@ -100,7 +100,7 @@ A lesson publication stages the target's files, checks the partial course (FR-01
 
 ## Release checks
 
-- CI, `builder:eval` with new scenarios, and an e2e journey for a partial course: outline, Lesson 1, Lesson 2 failing then retried, a checkpoint, backup and restore.
+- CI, `builder:eval` with new scenarios, and an e2e journey for a partial course: outline, Lesson 1, Lesson 2 failing then retried, a checkpoint, then backup and restore, after which the restored course builds its next lesson.
 - One real app build of the v1.1 tides request (T012), run once. Failures and reruns go to the maintainer first.
 - QA sets the time reserved for acceptance and the real build in `tasks.md`; it is not cut.
 
