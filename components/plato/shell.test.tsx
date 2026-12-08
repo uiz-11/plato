@@ -5,7 +5,7 @@ import { SidebarProvider } from "@/components/ui/sidebar"
 import { CHECKPOINT_STATUS_DOT, LESSON_STATUS_DOT } from "@/lib/engine/labels"
 
 import { BuildEventsProvider } from "./builds/build-events"
-import { BuildIndicator } from "./builds/build-indicator"
+import { BuildIndicator, DOT } from "./builds/build-indicator"
 import { CourseCard } from "./course-card"
 import { CourseRow } from "./course-row"
 import { EmptyIllustration } from "./empty-illustration"
@@ -112,6 +112,44 @@ describe("shell nav", () => {
     )
     expect(phone).toContain("Course building")
   })
+})
+
+describe("BuildIndicator dot (#69)", () => {
+  it.each(["building", "queued", "paused"] as const)(
+    "draws the %s dot from DOT",
+    (state) => {
+      pathname.current = "/"
+      const build = {
+        id: "b1",
+        requestId: "r-b1",
+        request: "b1",
+        state,
+        stage: "write" as const,
+        pauseReason: state === "paused" ? ("usage_limit" as const) : null,
+        notBuiltReason: null,
+        courseId: null,
+        progress: 0,
+        queuePosition: 1,
+        createdAt: 0,
+        startedAt: 0,
+        progressAt: 0,
+        finishedAt: null,
+        stalled: false,
+      }
+      const out = html(
+        <BuildEventsProvider initial={[build]}>
+          <BuildIndicator variant="phone" />
+        </BuildEventsProvider>
+      )
+      const dot = out.match(
+        /<span aria-hidden="true" data-state="(\w+)" class="([^"]*)"/
+      )
+      expect(dot?.[1]).toBe(state)
+      expect(dot?.[2].split(" ")).toEqual(
+        expect.arrayContaining(DOT[state].split(" "))
+      )
+    }
+  )
 })
 
 describe("StatusDot", () => {

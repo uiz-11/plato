@@ -44,6 +44,9 @@ test("a request saved while disconnected can be built later from ⋯", async ({
     page.getByRole("menuitem", { name: "Build course" })
   ).toHaveAttribute("aria-disabled", "true")
   await page.keyboard.press("Escape")
+  // The closing menu stays in the page for a moment; wait for it to go, or
+  // the next menu's item matches twice.
+  await expect(page.getByRole("menu")).toHaveCount(0)
 
   // Not connected: the same dialog as New request, and nothing builds (FR-007).
   await open.getByRole("button", { name: "Request actions" }).click()
@@ -77,6 +80,12 @@ test("Today and Library show builds in queue order, and the shell indicates the 
     .locator("[data-slot=build-indicator]")
     .filter({ visible: true })
   await expect(indicator).toHaveText(/Course paused.*\+1 queued/)
+  // The paused light is a filled amber dot, not the building one (#69, WF-F1).
+  const dot = indicator.locator("span[aria-hidden]")
+  await expect(dot).toHaveAttribute("data-state", "paused")
+  await expect(dot).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+  await expect(dot).not.toHaveCSS("background-color", "rgb(47, 111, 222)")
+  await expect(dot).toHaveCSS("animation-name", "none")
   await indicator.click()
   await expect(page).toHaveURL("/builds/b-mrna")
 })
@@ -285,8 +294,9 @@ test("a connected request builds to Ready: followed live, display-checked, publi
 
   await page.goto("/new")
   // Connected: the entry point says whose plan it uses (FR-005).
+  // Within main: a page still streaming holds a hidden copy outside it.
   await expect(
-    page.locator("[data-slot=plan-usage]").getByText("Using ChatGPT plan")
+    page.locator("#main [data-slot=plan-usage]").getByText("Using ChatGPT plan")
   ).toBeVisible()
   await page
     .getByLabel("What do you want to learn, and why?")
