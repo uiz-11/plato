@@ -66,6 +66,7 @@ import {
   labelUncertainYaml,
   markUnresolved,
 } from "./unresolved"
+import { unescapePlainText } from "./plain"
 import {
   HELD_PATH,
   holdPassages,
@@ -533,6 +534,25 @@ function sourceReader(ctx: StageContext, p: Plan) {
   }
 }
 
+/** The format gate, after code's one fix to plain-text amounts (D22). */
+async function draftGate(
+  ctx: StageContext,
+  p: Plan,
+  stage: "write" | "check",
+  label: string
+): Promise<Problem[]> {
+  await codeStep(
+    ctx,
+    "unescape plain text",
+    (n: number) =>
+      n
+        ? `Removed ${n} backslashes before dollars in plain-text fields`
+        : "Checked plain-text fields for escaped dollars",
+    () => unescapePlainText(ctx.ws, p.courseId)
+  )
+  return gate(ctx, stage, label, () => writeGate(ctx.ws, expectations(ctx, p)))
+}
+
 /** Takes in the passages of a draft that passed the format gate (D14, D16). */
 const passagesStep = (ctx: StageContext, p: Plan, start: boolean) =>
   codeStep(
@@ -691,9 +711,7 @@ async function write(ctx: StageContext): Promise<StageOutcome> {
   } catch (e) {
     return { type: "failed", problems: malformed(ctx, "write", e) }
   }
-  const problems = await gate(ctx, "write", "draft", () =>
-    writeGate(ctx.ws, expectations(ctx, p))
-  )
+  const problems = await draftGate(ctx, p, "write", "draft")
   if (!problems.length) await passagesStep(ctx, p, true)
   return problems.length
     ? { type: "failed", problems }
@@ -784,7 +802,6 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   const p = readPlan(ctx.ws)
   const id = p.courseId
   const prev = previousProblems(ctx, "check")
-  const draftProblems = () => writeGate(ctx.ws, expectations(ctx, p))
   // Only problems that name files can be fixed; the rest just rerun.
   const fixed = prev.some((x) => x.files.length)
   if (fixed) {
@@ -797,12 +814,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   // The draft must be valid before anything is checked: a fix may break it,
   // and a start-over carries the latest draft (FR-010). It is a step either
   // way: a repair changes the files, so a replay must not read them again.
-  let broken = await gate(
-    ctx,
-    "check",
-    fixed ? "fixed draft" : "draft",
-    draftProblems
-  )
+  let broken = await draftGate(ctx, p, "check", fixed ? "fixed draft" : "draft")
   // A format slip is repaired here rather than costing the attempt (issue
   // #62: a policyNote fix on the last attempt ended the build).
   const repaired: Problem[] = []
@@ -816,7 +828,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     } catch (e) {
       return { type: "failed", problems: malformed(ctx, "check", e) }
     }
-    broken = await gate(ctx, "check", "repaired draft", draftProblems)
+    broken = await draftGate(ctx, p, "check", "repaired draft")
   }
 
   await passagesStep(ctx, p, false)

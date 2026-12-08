@@ -156,3 +156,32 @@ Publication through `course:publish` was not exercised. T015 does it (D5).
 - The untested Check paths listed under Checks.
 - When a CLI build ends *Not built*, the CLI deletes its workspace, so a start-over begins at Key questions. The app keeps the workspace (FR-010).
 - Rarely, an axe check reports `document-title` while a page's `<title>` is momentarily missing (journey-2 in CI, journey-7 locally at 1 in 50). The cause is not known yet.
+
+## Real builds after T016 (T016, T015)
+
+Run once each on 2026-12-07 on `main` at dfb53da (D13, D20), on the maintainer's Mac against the T014 app database, with the model gpt-6.2-sol for every step. Numbers come from `npm run build:report`; paragraph counts are of brief body paragraphs (FR-028).
+
+### App build: "How do tides form?" (T016)
+
+*Done* in 18 min 59 s with no interruption: 89 model requests, 836,115 tokens (787,039 input). Every T016 target was met.
+
+| Measure | Target | This build | T014 |
+| --- | --- | --: | --: |
+| Check attempts | at most 2 | 2 | 3 |
+| Check tokens | at most 436k | 255,497 | 872,305 |
+| Build tokens | at most 877k | 836,115 | 1,169,447 |
+| Paragraphs citing a source, not labelled uncertain | at least 7 | 10 | 7 |
+| Paragraphs labelled uncertain | at most 4 | 2 | 2 |
+
+- Of 28 paragraphs, 16 are general knowledge (T014: 13 of 22). Both uncertain labels are code's, for blocks without a passage. The claims audit has 39 confirmed and 4 labelled uncertain, and the display check passed.
+- **Write** took 3 attempts and 535,590 tokens (T014: 2, 175,302), leaving 41k under the build target. The first draft had `recallPrompts` as strings among 171 problems; the second left an analogy unreferenced.
+- **Check** failed its first attempt on 13 problems, the first an unsupported claim.
+
+### CLI build: "What is compound interest?" (T015)
+
+*Not built* after 10 min 40 s: 30 model requests, 520,515 tokens. Key questions, Scope and Research passed first time; Write failed its three attempts (475,167 tokens). Nothing was published, and the build was not run again. T015 stays unchecked.
+
+- Attempt 1, 86 problems, and attempt 2, 18: guessed key names and shapes, such as an unknown `slug`, missing keys, and links without `adds`, `minutes` or `level`.
+- Attempt 3, 5 problems, all in plain-text fields: four `\$` and one formula. They surfaced only once the files matched the schema, with no attempt left.
+- One step of the second attempt's fix was retried after a temporary failure to reach ChatGPT; it used no gate attempt.
+- **Fix** — the prompts now show the YAML's shape (D21), and code unescapes dollars in plain text (D22).

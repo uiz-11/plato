@@ -74,6 +74,13 @@ export interface Knobs {
   /** A fix rewords the end of this lesson's first cited paragraph and leaves
    *  its passage list alone; Write lists that block by its opening only. */
   rewordOnFix?: string
+  /** Write gives this lesson the key mistakes of the real builds, an unknown
+   *  key and recall prompts as strings; a fix repairs them only when its
+   *  instructions show the YAML's shape (T015). */
+  badShape?: string
+  /** Write escapes an amount in this lesson's hook and first statement, which
+   *  are plain text (T015). */
+  plainAmount?: string
   /** A fix changes only this much, in place of its added paragraph: a
    *  label around general text, or an exercise's answer key (T016). */
   fixOnly?: "markup" | { rekey: string }
@@ -96,6 +103,8 @@ const BROKEN = "\nid: a-second-id\n"
 export class FixtureModel implements BuilderModel {
   readonly webSearch = false
   readonly calls: string[] = []
+  /** The files the shape mistakes of `badShape` went into. */
+  private readonly misshapen = new Map<string, string>()
   /** The files each fix was allowed to change. */
   readonly fixScopes: string[][] = []
   /** What each fix was given. */
@@ -121,7 +130,7 @@ export class FixtureModel implements BuilderModel {
 
   async respond(
     task: string,
-    req: { input: Record<string, unknown>[] }
+    req: { input: Record<string, unknown>[]; instructions?: string }
   ): Promise<{ output: Record<string, unknown>[] }> {
     this.calls.push(task)
     this.n += 1
@@ -208,6 +217,19 @@ export class FixtureModel implements BuilderModel {
           /You may change only: (.*)/.exec(input)?.[1].split(", ") ?? []
         this.fixScopes.push(allowed)
         this.fixInputs.push(input)
+        if (this.knobs.badShape) {
+          const shown = req.instructions?.includes("recallPrompts:")
+          return {
+            output: allowed
+              .filter((p) => shown && this.misshapen.has(p))
+              .map((p) =>
+                call(`shape-${p}`, "workspace_write", {
+                  path: p,
+                  content: this.misshapen.get(p)!,
+                })
+              ),
+          }
+        }
         const only = this.knobs.fixOnly
         if (only) return { output: this.narrowFix(allowed, only) }
         const calls = allowed
@@ -390,11 +412,30 @@ export class FixtureModel implements BuilderModel {
         content = `${content.trimEnd()}\n\n${AMOUNT}\n`
       if (file === `lessons/${this.knobs.formulaDollar}.md`)
         content = `${content.trimEnd()}\n\n${CUT}\n`
-      this.written.set(`courses/${courseId}/${file}`, rename(content))
+      const path = `courses/${courseId}/${file}`
+      let written = rename(content)
+      if (file === `lessons/${this.knobs.badShape}.yaml`) {
+        this.misshapen.set(path, written)
+        const doc = parseDocument(written)
+        doc.set("slug", this.knobs.badShape)
+        doc.setIn(["concepts", 0, "recallPrompts"], ["What is it?"])
+        written = doc.toString()
+      }
+      if (file === `lessons/${this.knobs.plainAmount}.yaml`) {
+        const doc = parseDocument(written)
+        for (const at of [
+          ["hook", "text"],
+          ["concepts", 0, "statement"],
+        ])
+          if (doc.hasIn(at))
+            doc.setIn(at, `${doc.getIn(at)} It costs \\$100, then \\$105.`)
+        written = doc.toString({ lineWidth: 0 })
+      }
+      this.written.set(path, written)
       calls.push(
         call(`w-${calls.length}`, "workspace_write", {
-          path: `courses/${courseId}/${file}`,
-          content: rename(content),
+          path,
+          content: written,
         })
       )
     }

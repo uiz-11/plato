@@ -8,7 +8,7 @@ import { parseMarkdown } from "@/lib/content/render"
 
 /** How to write an amount, for the Write and fix prompts and the gate (D7). */
 export const AMOUNT_RULE =
-  "Write every amount as \\$ (such as \\$100) in briefs and Markdown fields; in YAML, inside a |- block or without double quotes. Never add the backslash in plain-text fields or code, which would show it. A $…$ formula takes bare numbers or letters, never a dollar sign."
+  "Write every amount as \\$ (such as \\$100) in briefs and Markdown fields; in YAML, inside a |- block or without double quotes. In plain-text fields write it with a bare dollar (such as $100), with no backslash and no formula; never add the backslash in code, which would show it. A $…$ formula takes bare numbers or letters, never a dollar sign."
 
 /** A `$` before a number: `$5`, `$.50`, `$-5`, `US$ 100`. */
 const BEFORE_NUMBER = /(\\*)\$(?=[ \t ]*[-.]?\d)/g
