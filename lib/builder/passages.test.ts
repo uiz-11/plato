@@ -235,11 +235,38 @@ describe("recordPassages", () => {
       "# T\n\nThe Moon raises a bulge of water. :cite[src-a]\n\nA second claim to be rewritten. :cite[src-a]\n"
     )
     list(["The Moon raises a bulge of water."])
-    expect(holdPassages(ws, "c", sources)).toBe(1)
+    expect(holdPassages(ws, "c", sources, { start: true })).toBe(1)
     expect(lessonPassages(ws, "c", "l")).toHaveLength(1)
     ws.write(passagesFile("l"), "[]")
     expect(run(true).labelled).toBe(1)
     expect(labelled()).toEqual(["A second claim to be rewritten. :cite[src-a]"])
+  })
+
+  it("does not give a held passage to a block rewritten past its opening", () => {
+    const opening = "The Moon raises a bulge of water"
+    put(`# T\n\n${opening} on one side. :cite[src-a]\n`)
+    list([opening])
+    holdPassages(ws, "c", sources, { start: true })
+    // The fix keeps the opening and leaves the list alone.
+    ws.write(`${base}.md`, `# T\n\n${opening} on both sides. :cite[src-a]\n`)
+    expect(run(true).labelled).toBe(1)
+  })
+
+  it("holds nothing outside Write in a build without a record", () => {
+    put("# T\n\nThe Moon raises a bulge of water. :cite[src-a]\n")
+    list(["The Moon raises a bulge of water."])
+    expect(holdPassages(ws, "c", sources)).toBe(0)
+    expect(lessonPassages(ws, "c", "l")).toEqual([])
+  })
+
+  it("keeps the line break under a heading or directive when a label goes", () => {
+    const claim = "The Moon raises a bulge of water. :cite[src-a]"
+    for (const above of ["## Head\n\n", "::anchor{#a-x}\n", "A line.\n\n"]) {
+      put(`# T\n\n${above}${UNCONFIRMED.trim()} ${claim}\n`)
+      list(["The Moon raises a bulge of water."])
+      run(true)
+      expect(ws.read(`${base}.md`)).toBe(`# T\n\n${above}${claim}\n`)
+    }
   })
 
   it("treats a label with those words on its own line as code's", () => {

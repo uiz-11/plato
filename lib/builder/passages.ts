@@ -10,7 +10,7 @@ import type { Element, ElementContent, Root as HastRoot } from "hast"
 import type { Nodes as MdastNodes } from "mdast"
 import { parse, parseDocument, isScalar, visit as visitYaml } from "yaml"
 
-import { CODE_LABEL, UNCONFIRMED_TEXT } from "@/lib/content/derive"
+import { stripCodeLabel, UNCONFIRMED_TEXT } from "@/lib/content/derive"
 import { parseMarkdown } from "@/lib/content/render"
 
 import type { Workspace } from "./workspace"
@@ -195,8 +195,7 @@ export const citedBlocks = (brief: string, yaml: string): Block[] => [
 
 /** A block's text without citations and code's label. */
 export const bareText = (text: string) =>
-  text
-    .replace(CODE_LABEL, "")
+  stripCodeLabel(text)
     .replace(/:cite\[[^\]]*\]/g, "")
     .replace(/\s+/g, " ")
     .trim()
@@ -257,7 +256,7 @@ function blockAt(blocks: Block[], at: string): Block | null {
 
 /** Code's label on each brief block that `needs` it, and on no other. */
 function labelBrief(md: string, needs: (b: Block) => boolean): string {
-  let out = md.replace(CODE_LABEL, "")
+  let out = stripCodeLabel(md)
   for (const b of briefBlocks(out).reverse())
     if (needs(b)) out = out.slice(0, b.end) + UNCONFIRMED + out.slice(b.end)
   return out
@@ -269,7 +268,7 @@ function labelYaml(yaml: string, needs: (b: Block) => boolean): string {
   visitYaml(doc, {
     Scalar(_key, node) {
       if (!isScalar(node) || typeof node.value !== "string") return
-      const bare = node.value.replace(CODE_LABEL, "")
+      const bare = stripCodeLabel(node.value)
       const found = inspect(parseMarkdown(bare))
       const next =
         found.sources.length && needs({ ...found, text: bare })
@@ -307,14 +306,14 @@ const readHeld = (ws: Workspace): PassageRecord =>
     ? (JSON.parse(ws.read(HELD_PATH)) as PassageRecord)
     : {}
 
-/** Adds the listed entries that pass (D15) to `record`. */
+/** Adds the listed entries that pass (D15) to `record`, and returns them. */
 function takeIn(
   ws: Workspace,
   record: PassageRecord,
   files: ReturnType<typeof lessonTexts>,
   sourceText: (sourceId: string) => string
-): number {
-  let taken = 0
+): Map<string, Passage[]> {
+  const taken = new Map<string, Passage[]>()
   for (const { id, brief, yaml } of files) {
     let blocks: Block[]
     try {
@@ -331,25 +330,40 @@ function takeIn(
         continue
       record[id] ??= {}
       record[id][`${blockHash(block.text)} ${e.source}`] = e
-      taken++
+      taken.set(id, [...(taken.get(id) ?? []), e])
     }
   }
   return taken
 }
 
+const count = (taken: Map<string, Passage[]>) =>
+  [...taken.values()].flat().length
+
 /**
- * Before a fix, which rewrites the lists: keeps what they already show for
- * the draft's blocks. A block the fix rewrites no longer matches.
+ * Before a fix, which may rewrite the lists: keeps what they already show for
+ * the draft's blocks, and takes those entries off them, so none is matched
+ * again to a block the fix rewrites (D14). As `recordPassages`, only the
+ * Write stage (`start`) holds anything in a build without a record (D17).
  */
 export function holdPassages(
   ws: Workspace,
   courseId: string,
-  sourceText: (sourceId: string) => string
+  sourceText: (sourceId: string) => string,
+  { start = false } = {}
 ): number {
+  if (!start && !ws.files().has(PASSAGES_PATH)) return 0
   const held = readHeld(ws)
   const taken = takeIn(ws, held, lessonTexts(ws, courseId), sourceText)
-  if (taken) ws.write(HELD_PATH, JSON.stringify(held, null, 1))
-  return taken
+  if (!taken.size) return 0
+  // Held first: a repeat of this step must not lose them.
+  ws.write(HELD_PATH, JSON.stringify(held, null, 1))
+  for (const [id, done] of taken) {
+    const left = entries(ws, id).filter(
+      (e) => !done.some((d) => JSON.stringify(d) === JSON.stringify(e))
+    )
+    ws.write(passagesFile(id), JSON.stringify(left))
+  }
+  return count(taken)
 }
 
 /** The stored passages, with those held for the next gate. */
@@ -375,7 +389,7 @@ export function recordPassages(
   if (!start && !ws.files().has(PASSAGES_PATH)) return result
   const record = known(ws)
   const files = lessonTexts(ws, courseId)
-  result.recorded = takeIn(ws, record, files, sourceText)
+  result.recorded = count(takeIn(ws, record, files, sourceText))
   // The record first: a repeat of this step must not lose what it took in.
   ws.write(PASSAGES_PATH, JSON.stringify(record, null, 1))
   if (ws.files().has(HELD_PATH)) ws.write(HELD_PATH, "{}")

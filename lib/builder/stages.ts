@@ -631,7 +631,10 @@ async function fix(
     ctx,
     "keep listed passages",
     (n: number) => `Kept ${n} listed passages`,
-    () => holdPassages(ctx.ws, p.courseId, sourceReader(ctx, p))
+    () =>
+      holdPassages(ctx.ws, p.courseId, sourceReader(ctx, p), {
+        start: stage === "write",
+      })
   )
   await toolLoop(ctx, {
     task: "fix the course",
