@@ -1,0 +1,72 @@
+# Tasks: Plato v1.2
+
+**Input** — [v1.2 design documents](plan.md#documentation-this-feature)
+
+**Prerequisites** — [Specification](spec.md) and [implementation plan](plan.md)
+
+**Tests** — Each story has an independent check. Verify changed screens with keyboard and accessibility checks on desktop and phone. Each new test fails when the behaviour it covers is removed.
+
+**Organization** — Foundations (content format, build targets, source store) precede the builder, the runner and the learner stories. Release checks close the work.
+
+## Format
+
+Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. Story labels map to the specification. Implementation choices a task leaves open are settled in `decisions.md` before its code.
+
+## Phase 1 — Foundational
+
+- [ ] T001 [P] Support partial courses in `lib/content/` (plan: [Partial course format](plan.md#partial-course-format)): the built list, checkpoint files, per-target audit folders, each lesson's sources in the outline, a partial mode in the loader and validator, and a catalog memo that sees new lessons. Verify: a fixture outline with no lessons, with one lesson, and complete each load and validate; a lesson whose files exist but which is not listed is hidden; every v1 and v1.1 fixture course and `content:check` pass unchanged (FR-010, FR-014).
+- [ ] T002 [P] Add build targets in migration 0009 and `lib/builds/queue.ts` (plan: [Build targets and queue](plan.md#build-targets-and-queue)): one active build per target, derived build status per lesson and checkpoint, and the v1.1 upgrade path. Verify: two lessons of one request can be queued while one runs; a second active build for the same lesson is refused; a v1.1 database with a *Queued*, a *Done* and a *Not built* request migrates as the plan says; the operator database migrates and builds whole courses (FR-004, FR-011, FR-014).
+- [ ] T003 [P] Add the per-course source store and include it in `npm run db:backup` and `npm run db:restore` (FR-009). Verify: after the outline publishes, the build workspace is deleted and the store remains; it is removed once every lesson and checkpoint is built; a restored partial course builds its next lesson; credentials stay out of the backup. Record the store's size for each fixture course in `plan.md`.
+
+## Phase 2 — User Story 1 · Start learning from an outline (Priority: P1)
+
+**Independent Test** — As in the spec's User Story 1.
+
+- [ ] T004 [US1] Add the outline target to `lib/builder/`: Key questions, Scope, Research, the outline step and Publish. Settle in `decisions.md` how the outline step writes `course.yaml` and the gate it passes. Verify with new `builder:eval` scenarios: an outline publishes a *Ready* partial course whose outline holds every key question, module, lesson and source, and no lesson files; a failed outline ends *Not built* with no course, as in v1.1 (FR-001, FR-002).
+
+## Phase 3 — User Story 2 · Build the next lesson when I need it (Priority: P1)
+
+**Independent Test** — As in the spec's User Story 2.
+
+- [ ] T005 [US2] Add lesson and checkpoint targets to `lib/builder/`: Write, Check and Publish for one target with the inputs in FR-005, review over the module's built lessons, fixes limited to the target's files, factual errors in other lessons recorded in the audit, and passages kept per lesson. Settle the narrowed fix scope (plan: [Builder](plan.md#builder)) in `decisions.md`. Verify with new `builder:eval` scenarios: a lesson build's model input holds the outline, its sources, earlier concepts and the module's built lessons, and no learner data; a fix never changes another lesson; an error in another lesson is in the audit with lesson and passage and spends no fix attempt; a checkpoint publishes into its module (FR-001, FR-005, FR-008).
+- [ ] T006 [US2] Run lesson and checkpoint builds in `lib/builds/`: lesson publication and its recovery, queuing on lesson start and from **Build lesson**, the connection rules, cancel, and notices and the build page in lesson wording. Verify: starting Lesson N queues Lesson N+1 only if *Planned*; the checkpoint queues once its module's last lesson is started and every lesson is built; disconnected, ineligible or usage-limited, nothing is queued and no error shows; cancelling a lesson build returns it to *Planned* or its previous *Not built* reason; a restart during lesson publication leaves the lesson either published once or absent; publishing the outline queues Lesson 1 (FR-002–FR-004, FR-007).
+
+## Phase 4 — User Story 3 · Retry one failed lesson (Priority: P1)
+
+**Independent Test** — As in the spec's User Story 3.
+
+- [ ] T007 [US3] Add **Try again** for a lesson or checkpoint that ends *Not built*: a one-line reason, the plan-usage confirmation, and a rebuild of only that target with fresh attempts. Verify: Lesson 2 failing its Write gate three times leaves the outline, Lesson 1, progress and reviews unchanged (SC-003); retrying it changes no other lesson and finishes it (FR-006).
+
+## Phase 5 — Learning with a partial course
+
+- [ ] T008 Make `lib/engine/` and `lib/dal/` work with unbuilt content: session planning skips it and picks again after reviews within the remaining session budget (K1), reviews, mastery and completion count only built content, the course page and Today show the build status of an unbuilt next activity, and *Answers* and *Sources* read the outline. Verify with engine tests and e2e: a lesson built during a session's reviews is taken in the same session; one still building is not, and its status shows; a course is *Complete* only when every lesson and checkpoint is built and finished; *Answers* lists unbuilt lessons under their key questions (FR-011–FR-013).
+- [ ] T009 Show build status in *Syllabus*, the course page and Today, following the [wireframes](wireframes/index.html): each unbuilt lesson and checkpoint with its status and action, and the connection action once per course when ChatGPT cannot build. Verify on desktop and phone with keyboard and axe checks (FR-003, FR-011).
+
+## Phase 6 — Polish
+
+- [ ] T010 [P] Give the building light an accent colour ([#69](https://github.com/uiz-11/plato/issues/69)). Verify: the colour meets 3:1 contrast against its background in light and dark modes; queued, building and paused stay distinct without colour; the pulse stops under reduced motion.
+- [ ] T011 [P] Straighten the Sources dividers ([#68](https://github.com/uiz-11/plato/issues/68)). Verify with a screenshot of "How encryption keeps secrets": straight dividers between entries, none after a group's last entry, group spacing unchanged.
+
+## Phase 7 — Release
+
+- [ ] T012 Pass CI, `builder:eval` and an e2e journey for a partial course: outline, Lesson 1, Lesson 2 failing then retried, a checkpoint, backup and restore. Then run one real app build of the v1.1 tides request on `main`, once, recorded with `npm run build:report`: SC-001 (Lesson 1 opens within 9 min 15 s of submitting) and SC-002 (completing only Lesson 1 spends usage on at most the outline and two lessons, plus one checkpoint if Lesson 1 is its module's only lesson). Record the times, tokens per build, the model and the source store's size in `plan.md`. If a target is missed or the build fails, record why and ask the maintainer before running anything again.
+
+**Time reserved** — QA sets the time for acceptance and T012 here before the first task starts; it is not cut.
+
+## Dependencies & Execution Order
+
+| Task | Prerequisites |
+| --- | --- |
+| T001, T002, T003, T010, T011 | None |
+| T004 | T001, T003 |
+| T005 | T004 |
+| T006 | T002, T005 |
+| T007 | T006 |
+| T008 | T001, T002 |
+| T009 | T006, T008 |
+| T012 | T001–T011 |
+
+## Notes
+
+- v1.1 T016 already limits a fix to the files its finding names (v1.1 D18); T005 narrows it to the target's own files.
+- Use the fake provider and the builder fixture for story tests. The real build is release evidence, run once.
