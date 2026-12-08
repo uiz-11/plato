@@ -14,7 +14,7 @@ How Plato takes a task to a pull request. The general process lives in the user-
 - **`spec.md`**: propose the smallest edit and get the maintainer's confirmation before writing it.
 - **`plan.md`, `tasks.md`**: edit only to fix a mistake, or to follow a confirmed spec change.
 - **Anything else**: add it to `docs/<version>/decisions.md` (create it if missing), one line each: `- **D<n>** (T<id>) <decision>. Why: <reason>.`
-- The dev (`doudou`) and QA (`qiqi`) review doc edits before implementing, and every later edit to `plan.md` or `tasks.md`, until both approve.
+- The dev (`cjm`) and QA (`77`) review doc edits before implementing, and every later edit to `plan.md` or `tasks.md`, until both approve.
 
 ## Code
 
