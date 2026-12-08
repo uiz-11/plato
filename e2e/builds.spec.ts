@@ -44,6 +44,9 @@ test("a request saved while disconnected can be built later from ⋯", async ({
     page.getByRole("menuitem", { name: "Build course" })
   ).toHaveAttribute("aria-disabled", "true")
   await page.keyboard.press("Escape")
+  // The closing menu stays in the page for a moment; wait for it to go, or
+  // the next menu's item matches twice.
+  await expect(page.getByRole("menu")).toHaveCount(0)
 
   // Not connected: the same dialog as New request, and nothing builds (FR-007).
   await open.getByRole("button", { name: "Request actions" }).click()
@@ -291,8 +294,9 @@ test("a connected request builds to Ready: followed live, display-checked, publi
 
   await page.goto("/new")
   // Connected: the entry point says whose plan it uses (FR-005).
+  // Within main: a page still streaming holds a hidden copy outside it.
   await expect(
-    page.locator("[data-slot=plan-usage]").getByText("Using ChatGPT plan")
+    page.locator("#main [data-slot=plan-usage]").getByText("Using ChatGPT plan")
   ).toBeVisible()
   await page
     .getByLabel("What do you want to learn, and why?")
