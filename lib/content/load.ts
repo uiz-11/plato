@@ -22,16 +22,22 @@ import {
   courseLengthSeconds,
   formatCourseLength,
   lessonCount,
+  lessonEstimateSeconds,
   readMinutes,
   sourceNumbers,
 } from "./derive"
 import { hasIdSuffix } from "./ids"
 import { clearMemo, memo } from "./memo"
 import {
-  Course,
+  BuiltList,
+  CheckpointFile,
+  CourseFile,
   Lesson,
   NotBuiltList,
   PublishedManifest,
+  type Course,
+  type Exercise,
+  type LessonOutline,
   type NotBuiltEntry,
   type PublishedEntry,
 } from "./schema"
@@ -71,6 +77,12 @@ export type LoadedLesson = {
   readMinutes: number
 }
 
+/** A lesson of the syllabus, built or not (v1.2 D5). */
+export type OutlineLesson = LessonOutline & {
+  moduleId: string
+  built: boolean
+}
+
 /** Which content root a course comes from. */
 export type CatalogOrigin = "deployed" | "built"
 
@@ -81,9 +93,13 @@ export type LoadedCourse = {
   /** The course folder, as an absolute path. Figures load from its `assets/`. */
   dir: string
   course: Course
-  /** Every lesson, in syllabus order. */
+  /** Every built lesson, in syllabus order. */
   lessons: LoadedLesson[]
   lessonsById: ReadonlyMap<string, LoadedLesson>
+  /** Every lesson. A v1 course names no sources per lesson. */
+  outline: OutlineLesson[]
+  /** Module id → its checkpoint's exercises, for built checkpoints. */
+  checkpoints: ReadonlyMap<string, Exercise[]>
   /** The manifest entry, or null for a draft (§5.1). */
   published: PublishedEntry | null
   /** Source id → its citation number (§9.4). */
@@ -396,10 +412,73 @@ export function readNotBuilt(root: string = contentRoot()): NotBuiltEntry[] {
 // ---------------------------------------------------------------------------
 // Courses
 
+export type BuiltTargets = {
+  lessons: ReadonlySet<string>
+  checkpoints: ReadonlySet<string>
+}
+
+/**
+ * `built.json` of an in-app course: its outline lessons and modules, each at
+ * most once (D2, D9).
+ */
+export function readBuiltTargets(
+  root: string,
+  dir: string,
+  course: Course
+): BuiltTargets {
+  const file = join(dir, "built.json")
+  const { built } = parseContentFile(BuiltList, root, file, "json")
+  const known = {
+    lesson: new Set(course.modules.flatMap((m) => m.lessons)),
+    checkpoint: new Set(course.modules.map((m) => m.id)),
+  }
+  const targets = { lesson: new Set<string>(), checkpoint: new Set<string>() }
+  built.forEach(({ kind, id }, i) => {
+    const problem = !known[kind].has(id)
+      ? `the outline has no ${kind === "lesson" ? "lesson" : "module"} "${id}"`
+      : targets[kind].has(id)
+        ? `${kind} "${id}" is listed twice`
+        : null
+    if (problem)
+      throw new ContentError(displayPath(root, file), [
+        { path: ["built", i, "id"], message: problem },
+      ])
+    targets[kind].add(id)
+  })
+  return { lessons: targets.lesson, checkpoints: targets.checkpoint }
+}
+
+/** The outline lists the modules' lessons, in order, and no exercises (D3). */
+function checkOutlineShape(
+  root: string,
+  dir: string,
+  course: Course,
+  outline: LessonOutline[]
+): void {
+  const issues: ContentIssue[] = []
+  const lessons = course.modules.flatMap((m) => m.lessons)
+  if (lessons.join() !== outline.map((o) => o.id).join())
+    issues.push({
+      path: ["lessonOutlines"],
+      message: "must list the modules' lessons, each once and in order",
+    })
+  course.modules.forEach((m, i) => {
+    if (m.checkpoint.length)
+      issues.push({
+        path: ["modules", i, "checkpoint"],
+        message: "must be [] in an outline; checkpoints/ holds its exercises",
+      })
+  })
+  if (issues.length)
+    throw new ContentError(displayPath(root, join(dir, "course.yaml")), issues)
+}
+
 /**
  * Parses one course folder: `course.yaml`, and the `.yaml` and `.md` files of
- * every lesson its modules list. Checks only what loading needs (the schema,
- * and ids matching their file names); the validator checks the rest (§5.5).
+ * every lesson its modules list. An in-app course also has `built.json`, and
+ * only the lessons and checkpoints it lists are read (v1.2 D5). Checks only
+ * what loading needs (the schema, ids matching their file names, and the
+ * outline's shape); the validator checks the rest (§5.5).
  */
 export function loadCourseDir(
   dir: string,
@@ -408,8 +487,8 @@ export function loadCourseDir(
   origin: CatalogOrigin = "deployed"
 ): LoadedCourse {
   const folderId = dir.split(/[\\/]/).filter(Boolean).at(-1)!
-  const course = parseContentFile(
-    Course,
+  const course: Course = parseContentFile(
+    CourseFile,
     root,
     join(dir, "course.yaml"),
     "yaml"
@@ -421,6 +500,27 @@ export function loadCourseDir(
         message: `"${course.id}" does not match the folder "${folderId}"`,
       },
     ])
+
+  const entries = course.lessonOutlines
+  if (entries) checkOutlineShape(root, dir, course, entries)
+  // Read first: a file the list does not name is never opened.
+  const built = entries ? readBuiltTargets(root, dir, course) : null
+
+  const named = <T extends { id: string }>(
+    schema: z.ZodType<T>,
+    file: string,
+    id: string
+  ): T => {
+    const value = parseContentFile(schema, root, file, "yaml")
+    if (value.id !== id)
+      throw new ContentError(displayPath(root, file), [
+        {
+          path: ["id"],
+          message: `"${value.id}" does not match the file name "${id}"`,
+        },
+      ])
+    return value
+  }
 
   const lessons: LoadedLesson[] = []
   const seen = new Set<string>()
@@ -434,15 +534,12 @@ export function loadCourseDir(
           },
         ])
       seen.add(lessonId)
-      const yamlFile = join(dir, "lessons", `${lessonId}.yaml`)
-      const lesson = parseContentFile(Lesson, root, yamlFile, "yaml")
-      if (lesson.id !== lessonId)
-        throw new ContentError(displayPath(root, yamlFile), [
-          {
-            path: ["id"],
-            message: `"${lesson.id}" does not match the file name "${lessonId}"`,
-          },
-        ])
+      if (built && !built.lessons.has(lessonId)) continue
+      const lesson = named(
+        Lesson,
+        join(dir, "lessons", `${lessonId}.yaml`),
+        lessonId
+      )
       const brief = readText(root, join(dir, "lessons", `${lessonId}.md`))
       lessons.push({
         lesson,
@@ -453,20 +550,77 @@ export function loadCourseDir(
     }
   }
 
-  const lengthSeconds = courseLengthSeconds(course, lessons)
+  const checkpoints = new Map<string, Exercise[]>()
+  if (built) {
+    for (const mod of course.modules) {
+      if (!built.checkpoints.has(mod.id)) continue
+      const { exercises } = named(
+        CheckpointFile,
+        join(dir, "checkpoints", `${mod.id}.yaml`),
+        mod.id
+      )
+      checkpoints.set(mod.id, exercises)
+      mod.checkpoint = exercises.map((e) => e.id)
+    }
+  } else {
+    const byId = new Map(
+      lessons.flatMap((l) => l.lesson.exercises).map((e) => [e.id, e])
+    )
+    for (const mod of course.modules)
+      checkpoints.set(
+        mod.id,
+        mod.checkpoint.flatMap((id) => byId.get(id) ?? [])
+      )
+  }
+
+  const lessonsById = new Map(lessons.map((l) => [l.lesson.id, l]))
+  const outline: OutlineLesson[] = entries
+    ? entries.map((entry) => ({
+        ...entry,
+        moduleId: course.modules.find((m) => m.lessons.includes(entry.id))!.id,
+        built: lessonsById.has(entry.id),
+      }))
+    : lessons.map(({ lesson, moduleId, readMinutes }, i) => ({
+        id: lesson.id,
+        title: lesson.title,
+        minutes: Math.ceil(
+          lessonEstimateSeconds(lesson, readMinutes, { warmup: i > 0 }) / 60
+        ),
+        keyQuestions: lesson.keyQuestions,
+        concepts: lesson.concepts.map(({ id, statement }) => ({
+          id,
+          statement,
+        })),
+        sources: [],
+        moduleId,
+        built: true,
+      }))
+
+  // An in-app course's length is its plan, so publishing does not move it.
+  const lengthSeconds = entries
+    ? Math.round(entries.reduce((sum, e) => sum + e.minutes, 0) * 60)
+    : courseLengthSeconds(course, lessons)
   return {
     id: course.id,
     origin,
     dir: resolve(dir),
     course,
     lessons,
-    lessonsById: new Map(lessons.map((l) => [l.lesson.id, l])),
+    lessonsById,
+    outline,
+    checkpoints,
     published,
     sourceNumbers: sourceNumbers(course),
     lessonCount: lessonCount(course),
     lengthSeconds,
     lengthLabel: formatCourseLength(lengthSeconds),
   }
+}
+
+/** Changes when a file is replaced; empty when there is none. */
+function fileStamp(file: string): string {
+  const st = statSync(file, { throwIfNoEntry: false })
+  return st ? `${st.mtimeMs}\0${st.size}\0${st.ino}` : ""
 }
 
 function coursesDir(root: string): string {
@@ -516,9 +670,12 @@ function loadById(
   entry: PublishedEntry | null,
   origin: CatalogOrigin = "deployed"
 ): LoadedCourse {
-  // A published built course is immutable, so its memo never goes stale.
-  return memo(`course\0${root}\0${id}`, () =>
-    loadCourseDir(join(coursesDir(root), id), entry, root, origin)
+  // A published course folder changes only as an in-app course gains lessons,
+  // which `built.json` records, so its stamp keys the memo (v1.2 D11).
+  const dir = join(coursesDir(root), id)
+  return memo(
+    `course\0${root}\0${id}\0${fileStamp(join(dir, "built.json"))}`,
+    () => loadCourseDir(dir, entry, root, origin)
   )
 }
 

@@ -232,6 +232,45 @@ export const Course = z.strictObject({
     .min(1),
 })
 
+/** One lesson of an in-app course's outline (v1.2 T001; decision D3). */
+export const LessonOutline = z.strictObject({
+  id: Id,
+  title: Text,
+  minutes: intFromText(z.number().positive()),
+  keyQuestions: z.array(QId).min(1),
+  concepts: z
+    .array(z.strictObject({ id: Id, statement: Text }))
+    .min(3)
+    .max(6),
+  sources: z.array(Id).min(1),
+})
+
+/**
+ * `course.yaml` as read: a v1 course, or an in-app outline, which
+ * `lessonOutlines` marks (D1). `Course` alone is what the Write stage writes.
+ */
+export const CourseFile = Course.extend({
+  lessonOutlines: z.array(LessonOutline).min(1).optional(),
+})
+
+/** An in-app course's `built.json`: what is published, in order (D2). */
+export const BuiltList = z.strictObject({
+  built: z.array(
+    z.strictObject({
+      kind: z.enum(["lesson", "checkpoint"]),
+      /** A lesson id, or the module id of a checkpoint. */
+      id: Id,
+      publishedAt: z.iso.datetime({ offset: true }),
+    })
+  ),
+})
+
+/** An in-app course's `checkpoints/<module-id>.yaml` (D4). */
+export const CheckpointFile = z.strictObject({
+  id: Id,
+  exercises: z.array(Exercise).min(1),
+})
+
 /** `content/published.json` (§5.1). Append-only. */
 export const PublishedManifest = z.strictObject({
   courses: z.array(
@@ -253,7 +292,9 @@ export const NotBuiltList = z.array(
 )
 
 export type QId = z.infer<typeof QId>
-export type Course = z.infer<typeof Course>
+export type Course = z.infer<typeof CourseFile>
+export type LessonOutline = z.infer<typeof LessonOutline>
+export type BuiltList = z.infer<typeof BuiltList>
 export type Module = Course["modules"][number]
 export type Source = Course["sources"][number]
 export type KeyQuestion = Course["keyQuestions"][number]
