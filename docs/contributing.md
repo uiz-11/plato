@@ -38,7 +38,7 @@ On macOS, two `lib/env.test.ts` `/dev/shm` tests always fail; CI runs on Linux. 
 ## Commits and pull requests
 
 - Commit message: one imperative sentence ending in the task ID, as in `Check in-app builds' display in headless Chromium (T009)`, then a short body.
-- Open the PR against `main`. A code PR needs reviews from two teammates besides the author (the maintainer does not review code); a docs PR needs the maintainer plus one other person. The maintainer merges.
+- Open the PR against `main`. A code PR needs approvals from two teammates besides the author (the maintainer does not review code) and green CI; then the author merges it. A docs PR needs the maintainer plus one other person, and the maintainer merges it. A PR that changes code and docs is a code PR. A push after an approval dismisses it, so push everything before asking for reviews.
 - The PR description follows the format below.
 
 ## Pull request description
