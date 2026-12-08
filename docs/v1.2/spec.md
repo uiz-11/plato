@@ -38,7 +38,7 @@ As a learner, I want the next lesson to be ready when I get to it, and to build 
 
 1. **Given** the learner starts Lesson N, **when** Lesson N+1 is _Planned_, **then** Plato queues its build.
 2. **Given** a lesson is _Planned_, **when** the learner selects **Build lesson** in *Syllabus*, **then** Plato queues its build behind any queued or running build.
-3. **Given** the next activity in a course is a lesson that is not built, **when** the learner starts a session, **then** the session takes due reviews and shows the lesson's build status in place of starting it.
+3. **Given** the next activity in a course is a lesson that is not built, **when** the learner starts a session, **then** the session takes due reviews first, then picks what to learn again within the remaining session budget (v1 FR-023): if the lesson is built by then, the session goes on to it; otherwise it shows the lesson's build status.
 
 ### User Story 3 - Retry one failed lesson (Priority: P1)
 
@@ -79,7 +79,7 @@ As a learner, I want a failed lesson to leave the rest of my course usable, and 
 #### Learning with a partial course
 
 - **FR-011** — *Syllabus* MUST show each unbuilt lesson and checkpoint as _Planned_, _Queued_, _Building_, _Paused_ or _Not built_, with the matching action. The course page's primary action and Today's next activity MUST show the build status in place of starting anything not built.
-- **FR-012** — Session planning MUST skip unbuilt lessons and checkpoints. Reviews, mastery and completion count only built content. A course becomes _Complete_ only when every lesson and checkpoint is built and finished.
+- **FR-012** — Session planning MUST skip unbuilt lessons and checkpoints. Reviews, mastery and completion count only built content. A course becomes _Complete_ only when every lesson and checkpoint is built and finished. After a session's reviews, session planning MUST pick the next activity again within the remaining session budget, so a lesson built during the reviews is taken in the same session.
 - **FR-013** — *Answers* MUST list every key question and the lessons that advance it, including unbuilt lessons. *Sources* MUST list the outline's sources.
 
 #### Scope
@@ -94,7 +94,7 @@ As a learner, I want a failed lesson to leave the rest of my course usable, and 
 - v1.1 FR-017: editorial review runs per lesson and checkpoint instead of per course, and factual errors in other lessons are recorded without fix attempts (FR-008).
 - v1.1 FR-020: the outline publishes a _Ready_ partial course; lessons publish into it (FR-002, FR-010).
 - v1.1 FR-022: publishing the outline counts as publication, so a partial course cannot be exported (FR-002).
-- v1 session planning and completion skip unbuilt content (FR-012).
+- v1 session planning skips unbuilt content and picks the next activity again after reviews; completion counts only built content (FR-012).
 
 ### Key Entities
 
