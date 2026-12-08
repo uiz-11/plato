@@ -6,7 +6,10 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
 
+import { parseDocument } from "yaml"
+
 import { courseHash, loadDraft, solverQuestion } from "@/lib/builder/evidence"
+import { bareText, citedBlocks, passagesFile } from "@/lib/builder/passages"
 import type { BuilderModel } from "@/lib/builder/model"
 import type { KeptSource } from "@/lib/builder/outputs"
 import type { FetchedPage } from "@/lib/builder/web"
@@ -63,6 +66,12 @@ export interface Knobs {
   failAfterFix?: boolean
   /** The review asks once for a change in this lesson. */
   reviewOpenOnce?: string
+  /** Write records no passage for the first cited paragraph of this
+   *  lesson's brief (T016). */
+  noPassage?: string
+  /** A fix changes only this much, in place of its added paragraph: a
+   *  label around general text, or an exercise's answer key (T016). */
+  fixOnly?: "markup" | { rekey: string }
   /** The display check fails: for the whole page, or in a lesson's brief;
    *  once, or every time. */
   displayFails?: { lesson: string | null; times: "once" | "always" }
@@ -84,6 +93,10 @@ export class FixtureModel implements BuilderModel {
   readonly calls: string[] = []
   /** The files each fix was allowed to change. */
   readonly fixScopes: string[][] = []
+  /** What each fix was given. */
+  readonly fixInputs: string[] = []
+  /** The course files as Write wrote them, by path. */
+  readonly written = new Map<string, string>()
   private readonly done = new Set<string>()
   private n = 0
   private draft: { hash: string; course: LoadedCourse } | null = null
@@ -189,6 +202,9 @@ export class FixtureModel implements BuilderModel {
         const allowed =
           /You may change only: (.*)/.exec(input)?.[1].split(", ") ?? []
         this.fixScopes.push(allowed)
+        this.fixInputs.push(input)
+        const only = this.knobs.fixOnly
+        if (only) return { output: this.narrowFix(allowed, only) }
         const calls = allowed
           .filter((p) => p.endsWith(".md") && this.ws.files().has(p))
           .map((p, i) =>
@@ -293,6 +309,38 @@ export class FixtureModel implements BuilderModel {
     throw new Error(`The fixture model has no answer for ${task}`)
   }
 
+  private narrowFix(
+    allowed: string[],
+    only: NonNullable<Knobs["fixOnly"]>
+  ): Record<string, unknown>[] {
+    const rewrite = (path: string, content: string) =>
+      call(`fix-${path}`, "workspace_write", { path, content })
+    if (only === "markup")
+      return allowed
+        .filter((p) => p.endsWith(".md"))
+        .map((p) =>
+          rewrite(p, this.ws.read(p).replace(":general[", ":uncertain["))
+        )
+    // The exercise's key moves to its next option.
+    for (const p of allowed.filter((p) => p.endsWith(".yaml"))) {
+      const doc = parseDocument(this.ws.read(p))
+      const x = (doc.toJS().exercises ?? []).findIndex(
+        (e: { id: string }) => e.id === only.rekey
+      )
+      if (x < 0) continue
+      const e = doc.toJS().exercises[x] as {
+        correct: string
+        options: { id: string }[]
+      }
+      doc.setIn(
+        ["exercises", x, "correct"],
+        e.options.find((o) => o.id !== e.correct)!.id
+      )
+      return [rewrite(p, doc.toString())]
+    }
+    return [message("Nothing to change.")]
+  }
+
   /** The fixture's files, renamed to the minted id and researched sources. */
   private writeCalls(): Record<string, unknown>[] {
     const { courseId } = JSON.parse(this.ws.read("stages/course.json")) as {
@@ -323,10 +371,35 @@ export class FixtureModel implements BuilderModel {
         content = `${content.trimEnd()}\n\n${AMOUNT}\n`
       if (file === `lessons/${this.knobs.formulaDollar}.md`)
         content = `${content.trimEnd()}\n\n${CUT}\n`
+      this.written.set(`courses/${courseId}/${file}`, rename(content))
       calls.push(
         call(`w-${calls.length}`, "workspace_write", {
           path: `courses/${courseId}/${file}`,
           content: rename(content),
+        })
+      )
+    }
+    // A passage for every cited block, quoting the source's fixture page.
+    const urls = new Map(kept.map((s) => [s.id, s.url]))
+    for (const { lesson } of this.fixture.lessons) {
+      const base = `courses/${courseId}/lessons/${lesson.id}`
+      const blocks = citedBlocks(
+        this.written.get(`${base}.md`) ?? "",
+        this.written.get(`${base}.yaml`) ?? ""
+      )
+      if (this.knobs.noPassage === lesson.id) blocks.shift()
+      calls.push(
+        call(`p-${lesson.id}`, "workspace_write", {
+          path: passagesFile(lesson.id),
+          content: JSON.stringify(
+            blocks.flatMap((b) =>
+              b.sources.map((source) => ({
+                at: bareText(b.text),
+                source,
+                quote: pageQuote(urls.get(source) ?? ""),
+              }))
+            )
+          ),
         })
       )
     }
