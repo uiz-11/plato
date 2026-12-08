@@ -20,6 +20,7 @@ import {
   BUILD_ORIGINS,
   BUILD_STAGES,
   BUILD_STATES,
+  TARGET_KINDS,
   MAX_GATE_ATTEMPTS,
   PAUSE_REASONS,
   STAGE_STATUSES,
@@ -29,6 +30,7 @@ import {
   type BuildOrigin,
   type BuildStage,
   type BuildState,
+  type TargetKind,
   type PauseReason,
   type StageStatus,
   type StepKind,
@@ -329,8 +331,15 @@ export const build = sqliteTable(
     // The failed build this one starts over (FR-010). Cancelling it restores
     // that build's *Not built* outcome, because cancelled builds do not count.
     startOverOf: text("start_over_of"),
-    // The published course, once *Done* (FR-020).
+    // The published course, once *Done* (FR-020); a `lesson` or `checkpoint`
+    // build has it from the start (v1.2 D13).
     courseId: text("course_id"),
+    // What the build publishes, and the lesson or module id of a part (D13).
+    targetKind: text("target_kind")
+      .$type<TargetKind>()
+      .notNull()
+      .default("course"),
+    targetId: text("target_id"),
     // Displayed progress in thousandths. Never decreases (FR-014; trigger).
     progress: integer("progress").notNull().default(0),
     createdAt: ms("created_at").notNull(),
@@ -342,10 +351,18 @@ export const build = sqliteTable(
   },
   (t) => [
     uniqueIndex("build_seq").on(t.seq),
-    // At most one active build per request (FR-008).
+    // At most one active build makes a request's course, and at most one
+    // adds each lesson or checkpoint (v1.2 FR-004, D15).
     uniqueIndex("build_one_active_per_request")
       .on(t.requestId)
-      .where(sql`${t.state} IN ('queued', 'building', 'paused')`),
+      .where(
+        sql`${t.state} IN ('queued', 'building', 'paused') AND ${t.targetKind} IN ('course', 'outline')`
+      ),
+    uniqueIndex("build_one_active_per_part")
+      .on(t.requestId, t.targetKind, t.targetId)
+      .where(
+        sql`${t.state} IN ('queued', 'building', 'paused') AND ${t.targetKind} IN ('lesson', 'checkpoint')`
+      ),
     // One in-app build runs at a time (FR-008).
     uniqueIndex("build_one_running_in_app")
       .on(sql`(1)`)
@@ -373,6 +390,11 @@ export const build = sqliteTable(
       sql`(${t.state} IN ('done', 'not_built', 'cancelled')) = (${t.finishedAt} IS NOT NULL)`
     ),
     check("build_progress", sql`${t.progress} BETWEEN 0 AND 1000`),
+    check("build_target_kind", oneOf(t.targetKind, TARGET_KINDS)),
+    check(
+      "build_target_id",
+      sql`(${t.targetKind} IN ('lesson', 'checkpoint')) = (${t.targetId} IS NOT NULL)`
+    ),
   ]
 )
 

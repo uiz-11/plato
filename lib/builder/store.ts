@@ -21,10 +21,12 @@ import {
 } from "./machine"
 import {
   BUILD_STAGES,
+  isPartKind,
   type ActivityKind,
   type BuildOrigin,
   type BuildStage,
   type StepKind,
+  type TargetKind,
 } from "./types"
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
@@ -36,6 +38,11 @@ export interface NewBuild {
   origin: BuildOrigin
   registrationId?: string | null
   startOverOf?: string | null
+  /** Defaults to `course`. */
+  targetKind?: TargetKind
+  /** For a `lesson` or `checkpoint` build: what it adds, and to which course. */
+  targetId?: string | null
+  courseId?: string | null
 }
 
 /**
@@ -49,7 +56,8 @@ export interface CarriedStages {
 
 /**
  * Queues a build at the back, with a *Waiting* row for every stage, or
- * *Passed* for the stages a start-over carries.
+ * *Passed* for the stages a start-over carries. A lesson or checkpoint build
+ * begins at Write (v1.2 D16).
  */
 export function createBuild(
   db: Db,
@@ -62,13 +70,14 @@ export function createBuild(
       .select({ seq: max(build.seq) })
       .from(build)
       .get()?.seq
+    const first =
+      carry?.stage ??
+      (b.targetKind && isPartKind(b.targetKind) ? "write" : null)
     tx.insert(build)
       .values({
         ...b,
         seq: (last ?? 0) + 1,
-        ...(carry
-          ? { stage: carry.stage, progress: progressAt(0, carry.stage) }
-          : {}),
+        ...(first ? { stage: first, progress: progressAt(0, first) } : {}),
         createdAt: at,
         updatedAt: at,
       })

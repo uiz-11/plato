@@ -44,7 +44,7 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.
 
-After migrations, the server starts the build runner. It recovers interrupted builds and publications, then builds queued requests one at a time in the background. Each build works in `builds/<build id>/` beside `PLATO_DB_PATH`, which is removed when the build ends. Backups never need that folder. Finish or cancel builds before an upgrade: a new version may not be able to resume them.
+After migrations, the server starts the build runner. It recovers interrupted builds and publications, then builds queued requests one at a time in the background. Each build works in `builds/<build id>/` beside `PLATO_DB_PATH`, which is removed when the build ends. Backups never need that folder. Before an upgrade, finish or cancel every build that has started: a new version may not be able to resume it. Queued builds are kept.
 
 ## Operator builds
 
