@@ -382,6 +382,35 @@ const REFUSED: Case[] = [
     (root) => edit(root, SHARED, (d) => (d.exercises[0].concepts = ["c-nope"])),
     'unknown concept "c-nope"',
   ],
+  [
+    "a checkpoint exercise taking a lesson's exercise id",
+    [first, second, checkpoint],
+    (root) => {
+      const taken = parse(readFileSync(join(dirOf(root), SYM), "utf8"))
+        .exercises[0].id
+      edit(root, SHARED, (d) => (d.exercises[0].id = taken))
+    },
+    "is used more than once",
+  ],
+  [
+    "a checkpoint exercise taking an unbuilt lesson's concept id",
+    [first, second, checkpoint],
+    (root) => {
+      const taken = load(root).outline.find((l) => !l.built)!.concepts[0].id
+      edit(root, SHARED, (d) => (d.exercises[0].id = taken))
+    },
+    "is used more than once",
+  ],
+  [
+    "Markdown in a checkpoint short answer's checklist",
+    [first, second, checkpoint],
+    (root) =>
+      edit(root, SHARED, (d) => {
+        const short = d.exercises.find((e: Data) => e.type === "short")
+        short.checklist[0] = "Names the `key`"
+      }),
+    "plain text, not Markdown",
+  ],
   // Audit folders (D10).
   [
     "a missing audit folder",
