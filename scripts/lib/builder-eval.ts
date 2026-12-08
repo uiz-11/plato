@@ -476,6 +476,41 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "A draft with unknown and misshapen keys is fixed from the shown shape",
+    fixture: "how-encryption-works",
+    knobs: { badShape: "signatures" },
+    expect: (r) => [
+      ...passedAll(r),
+      ...fail(
+        r.snap.stages.write.attempts === 2,
+        `Write made ${r.snap.stages.write.attempts} attempts, not 2`
+      ),
+    ],
+  },
+  {
+    name: "An escaped amount in plain text is unescaped by code and passes Write",
+    fixture: "how-encryption-works",
+    knobs: { plainAmount: "hash-functions" },
+    expect: (r) => {
+      const yaml = r.snap.courseId
+        ? r.ws.read(`courses/${r.snap.courseId}/lessons/hash-functions.yaml`)
+        : ""
+      return [
+        ...passedAll(r),
+        ...fail(r.snap.stages.write.attempts === 1, "Write did not pass"),
+        ...fail(
+          yaml.includes("It costs $100, then $105.") &&
+            !yaml.includes("\\$100"),
+          "the plain-text amounts were not unescaped"
+        ),
+        ...fail(
+          r.activity.some((a) => a.message.startsWith("Removed 4 backslashes")),
+          "the removal was not logged"
+        ),
+      ]
+    },
+  },
+  {
     name: "A markup-only change solves nothing again",
     fixture: "how-encryption-works",
     knobs: { reviewOpenOnce: "signatures", fixOnly: "markup" },

@@ -1327,7 +1327,7 @@ export function plainTextMarkup(
 type PlainField = InlineField & { codeSpans?: boolean }
 
 /** Fields of a course that the app shows as plain text, with their YAML paths. */
-function coursePlainFields(course: Course, file: string): PlainField[] {
+export function coursePlainFields(course: Course, file: string): PlainField[] {
   const f: PlainField[] = [
     { file, path: ["title"], value: course.title },
     { file, path: ["coverLabel"], value: course.coverLabel },
@@ -1354,7 +1354,7 @@ function coursePlainFields(course: Course, file: string): PlainField[] {
 }
 
 /** Fields of a lesson that the app shows as plain text, with their YAML paths. */
-function lessonPlainFields(lesson: Lesson, file: string): PlainField[] {
+export function lessonPlainFields(lesson: Lesson, file: string): PlainField[] {
   const f: PlainField[] = []
   const add = (path: Finding["path"], value: string) =>
     f.push({ file, path, value })
