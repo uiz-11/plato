@@ -118,4 +118,4 @@ As a learner, I want a failed lesson to leave the rest of my course usable, and 
 - Corrections to published lessons are planned for v1.3 ([#92](https://github.com/uiz-11/plato/issues/92)). Until then, factual errors found in other lessons stay in the course audit (FR-008).
 - Learner-controlled pausing, rewinding and editing of a build ([#63](https://github.com/uiz-11/plato/issues/63)) are outside this release. Automatic pauses follow v1.1 FR-011.
 - The v1.2 implementation plan measures how much space the kept Research source text takes (FR-009).
-- Sending the module's other built lessons to each lesson build (FR-005, FR-008) trades plan usage for consistency, as chosen by yuyucai. Later lessons in a long module use more plan usage.
+- Sending the module's other built lessons to each lesson build (FR-005, FR-008) trades plan usage for consistency, as the maintainer chose. Later lessons in a long module use more plan usage.
