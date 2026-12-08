@@ -91,6 +91,14 @@ export const ReviewAudit = z.strictObject({
   ),
 })
 
+/**
+ * `errors-<build-id>.yaml` in an in-app target's audit folder: factual errors
+ * its build found in other lessons (v1.2 FR-008, D10).
+ */
+export const ErrorsAudit = z.strictObject({
+  errors: z.array(z.strictObject({ lesson: Id, passage: Text, issue: Text })),
+})
+
 export type ClaimsAudit = z.infer<typeof ClaimsAudit>
 export type BlindSolveAudit = z.infer<typeof BlindSolveAudit>
 export type ReviewAudit = z.infer<typeof ReviewAudit>
