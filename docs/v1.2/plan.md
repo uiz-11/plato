@@ -53,10 +53,11 @@ app/, components/plato/  Syllabus, course page, Today, build light, Sources
 
 ### Partial course format
 
-- **Outline** — `course.yaml` as today, listing every module and lesson with its concepts, key questions and sources. It is published once and never changes. Which sources each lesson uses (FR-005) is fixed in the outline; how it is written is decided in T001.
+- **Outline** — Today `course.yaml` lists lesson ids only; titles, concepts and key questions live in the lesson files. An in-app outline therefore adds, for each lesson, its title, concepts, key questions, minutes and sources (FR-005), so that *Syllabus*, *Answers* and the course length work before any lesson is built. It is published once and never changes. Operator and pre-v1.2 courses keep today's form.
 - **Built list** — Each in-app course gets a file in its folder that lists its published lessons and checkpoints, in publication order. It is the visibility boundary for lessons, as `published.json` is for courses: a lesson whose files exist but which is not listed is not shown, and recovery removes it. The list only grows. A course without one (operator and pre-v1.2 courses) is complete.
 - **Checkpoints** — A checkpoint becomes its own file per module (`checkpoints/<module-id>.yaml`), because today its exercises live inside lesson files, which a checkpoint build may not change. Operator and pre-v1.2 courses keep the v1 form; the loader accepts both.
 - **Audit** — Each target writes its own audit folder under `_audit/`, at publication. Factual errors found in other lessons (FR-008) go into the finding build's audit, naming lesson and passage. A build that ends *Not built* still records them, so "at once" holds.
+- **Loaded course** — `lessons` keeps meaning built lessons, so code outside `lib/content/` is unchanged until T008; a new outline list holds every lesson. Course length comes from the outline, not from what is built.
 - **Loader and validator** — A partial mode: a listed lesson without files is unbuilt, not an error. Rules that need the whole course (every key question advanced, every source cited, checkpoint size, hooks) apply to the outline and to built parts, and in full once the course is complete. The catalog memo is invalidated when the built list changes, not kept forever.
 
 The exact file names and the partial-mode rule list are settled in `decisions.md` before T001's code.
@@ -66,7 +67,7 @@ The exact file names and the partial-mode rule list are settled in `decisions.md
 - `build` gains `target_kind` (`course`, `outline`, `lesson`, `checkpoint`) and a target id. `course` is the operator's whole-course build (FR-014). App requests start with an `outline` build.
 - The one-active-build-per-request index becomes one active build per target (FR-004). The runner still runs one build at a time, in queue order; a paused build still blocks the queue (v1.1 FR-011).
 - Build status per lesson and checkpoint (FR-011) is derived: built if listed; otherwise from its latest build (*Queued*, *Building*, *Paused*, *Not built*); otherwise *Planned*.
-- Migration 0009 turns each v1.1 build into a `course` target. A v1.1 app request still *Queued* at the upgrade becomes an `outline` build. Builds past *Queued* must finish or be cancelled before the upgrade (extends v1.1 D12; README says so). After v1.2, queued lesson and checkpoint builds are database rows like any queued build, so they survive later upgrades (FR-009).
+- Migration 0009 turns each v1.1 build into a `course` target. A v1.1 app build still *Queued* at Key questions, Scope or Research, with any carried results, becomes an `outline` build. A *Queued* start-over at Write or Check stays a `course` build and finishes as in v1.1. Builds past *Queued* must finish or be cancelled before the upgrade (extends v1.1 D12; README says so). After v1.2, queued lesson and checkpoint builds are database rows like any queued build, so they survive later upgrades (FR-009).
 
 ### Builder
 
@@ -79,7 +80,7 @@ The exact file names and the partial-mode rule list are settled in `decisions.md
 ### Source store and backup
 
 - On publishing the outline, the outline build moves its outline JSON, kept source text and notes into `<database folder>/course-sources/<course-id>/`, outside the build workspace, which is deleted as before. The store is removed once every lesson and checkpoint is built.
-- `db:backup` and `db:restore` include the store and the built lists. Active builds are not backed up (v1.1), so after a restore unbuilt lessons show *Planned* or their last *Not built* reason.
+- `db:backup` and `db:restore` include the store and the built lists. A partial course folder grows while the server runs, and the backup process cannot take the publication lock, so the backup reads each built list first and copies only the lessons and checkpoints it lists. Active builds are not backed up (v1.1), so after a restore unbuilt lessons show *Planned* or their last *Not built* reason.
 - T003 measures the store's size for the fixture courses and the T012 real build (spec Assumptions).
 
 ### Publication
