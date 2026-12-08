@@ -2,7 +2,7 @@
 // decision D21): an example the content schema accepts, its limits read from
 // that schema, and the plain-text fields read from the validator.
 
-import { Document, isScalar, visit } from "yaml"
+import { Document, isScalar, isSeq, Scalar, visit } from "yaml"
 import { z } from "zod"
 
 import { Course, Lesson, SHORT_SAMPLE_MAX_WORDS } from "@/lib/content/schema"
@@ -45,7 +45,7 @@ export const EXAMPLE_COURSE: z.input<typeof Course> = {
   ],
 }
 
-const option = (id: string) => ({ id, text: "A choice" })
+const option = (id: string) => ({ id, text: `Choice ${id.slice(-1)}` })
 const options = [
   option("o-a"),
   { ...option("o-b"), misconception: "m-a" },
@@ -112,9 +112,9 @@ export const EXAMPLE_LESSON: z.input<typeof Lesson> = {
     },
     {
       ...exercise("e-fill"),
-      prompt: "The Moon's ___ raises the sea.",
+      prompt: "A kilogram is ___ grams.",
       type: "fill",
-      accepted: ["gravity"],
+      accepted: ["1,000", "one thousand"],
     },
     {
       ...exercise("e-spot"),
@@ -185,17 +185,30 @@ const plainNames = (fields: { path: (string | number)[] }[]) => [
   ),
 ]
 
+/** The keys whose lists hold ids or fixed values, safe to write on one line. */
+const ID_LISTS = new Set([
+  "keyQuestions",
+  "lessons",
+  "checkpoint",
+  "concepts",
+  "policies",
+])
+
 /**
- * Block YAML, with a list of ids on one line. Never a one-line map or a list
- * of prose: a comma or `:cite[…]` there would break what copies it.
+ * Block YAML, with a list of ids on one line. Never a one-line map or list of
+ * prose: a comma or `:cite[…]` there would break what copies it.
  */
 function yaml(v: unknown): string {
   const doc = new Document(v, { aliasDuplicateObjects: false })
   visit(doc, {
-    Seq(_key, node) {
-      node.flow = node.items.every(
-        (i) => isScalar(i) && /^[a-z0-9-]+$/.test(String(i.value))
-      )
+    Pair(_key, pair) {
+      if (isSeq(pair.value) && ID_LISTS.has(String(pair.key)))
+        pair.value.flow = pair.value.items.every(isScalar)
+    },
+    // Quoted: dates, months and answers with a comma.
+    Scalar(_key, node) {
+      if (/^\d{4}-\d|\d,\d/.test(String(node.value)))
+        node.type = Scalar.QUOTE_DOUBLE
     },
   })
   return doc.toString({
@@ -216,5 +229,6 @@ ${limits(Course).join("\n")}
 Lesson values and limits:
 ${limits(Lesson).join("\n")}
 exercises[].sample: at most ${SHORT_SAMPLE_MAX_WORDS} words
+Write prose values as |- block scalars and quote values that look like numbers or dates.
 Rules the example does not show: a module's checkpoint lists 6–12 exercise ids (4–12 in a mini-course); a concept's statement is one sentence; a fill prompt has exactly one blank, ___; at most one link of a lesson is recommended; in a contested course every source states its position, at least two different ones; a misconception goes on a wrong option only.
 Plain-text fields (no Markdown, citations or math): course.yaml ${plainNames(coursePlainFields(Course.parse(EXAMPLE_COURSE), "")).join(", ")}; lesson ${plainNames(lessonPlainFields(Lesson.parse(EXAMPLE_LESSON), "")).join(", ")}.`

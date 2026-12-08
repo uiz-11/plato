@@ -99,6 +99,17 @@ describe("the shown course shape", () => {
       expect(g.options.find((o) => o.id === g.correct)?.misconception).toBe(
         undefined
       )
+    // Answers are listed one a line, so a comma stays inside its answer.
+    expect(COURSE_SHAPE).toMatch(/accepted:\n\s+- "1,000"\n\s+- one thousand/)
+    expect(
+      l.exercises.flatMap((e) => (e.type === "fill" ? e.accepted : []))
+    ).toContain("1,000")
+    for (const e of l.exercises)
+      if (e.type === "mc" || e.type === "scenario")
+        expect(new Set(e.options.map((o) => o.text)).size).toBe(
+          e.options.length
+        )
+
     const links = [...l.beyond.simplified, ...l.beyond.notCovered].flatMap(
       (e) => e.links
     )
