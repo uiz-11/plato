@@ -467,23 +467,22 @@ describe("a finding names the file the build wrote", () => {
     for (const e of list) expect(e).toMatch(onCheckpoint)
   })
 
-  it("for a repeated id: the target published last", () => {
-    // hash-functions comes second in the syllabus but is published first.
-    const root = make([second, first])
-    const taken = parse(
-      readFileSync(join(dirOf(root), "lessons/hash-functions.yaml"), "utf8")
-    ).guesses[0].id
-    const guess = parse(readFileSync(join(dirOf(root), SYM), "utf8")).guesses[0]
-      .id
-    edit(root, SYM, (d) => (d.guesses[0].id = taken))
-    editText(
-      root,
-      "lessons/symmetric-ciphers.md",
-      new RegExp(`#${guess}\\b`),
-      `#${taken}`
-    )
+  // Both orders: the answer follows publication, not the syllabus.
+  it.each([
+    [first, second],
+    [second, first],
+  ])("for a repeated id: the target published last", (earlier, later) => {
+    const root = make([earlier, later])
+    const file = (t: Target, ext: string) => `lessons/${t.id}.${ext}`
+    const guessOf = (t: Target) =>
+      parse(readFileSync(join(dirOf(root), file(t, "yaml")), "utf8")).guesses[0]
+        .id
+    const taken = guessOf(earlier)
+    const guess = guessOf(later)
+    edit(root, file(later, "yaml"), (d) => (d.guesses[0].id = taken))
+    editText(root, file(later, "md"), new RegExp(`#${guess}\\b`), `#${taken}`)
     expect(found(root, "is used more than once")).toEqual([
-      expect.stringMatching(/^lessons\/symmetric-ciphers\.yaml: /),
+      expect.stringContaining(`${file(later, "yaml")}: `),
     ])
   })
 
