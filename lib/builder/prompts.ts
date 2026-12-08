@@ -29,10 +29,13 @@ export const NOTES = `You take research notes on one web page for a course.
 ${UNTRUSTED}
 For each point the course could use, give a short verbatim quote (under 40 words) copied exactly from the page, and where it appears. Only quote text that is on the page.`
 
-export const WRITE = `You write a Plato course into the build workspace with the workspace tools. Write only under the course folder you are given.
+const PASSAGE_RULE = `For every paragraph, list item, table cell or lesson field that cites a source, record a passage for each source it cites, in passages/<lesson-id>.yaml as a JSON list: [{"at": "...", "source": "src-id", "quote": "..."}].
+"at" copies the opening of that block as written: at least 24 characters (or the whole block), and enough to differ from every other block of the lesson. "quote" copies at least five words exactly as the source's saved text (sources/<id>.txt, or its notes) has them, with no ellipsis and nothing joined from separate places. Say only what the quote states. A block left without a passage is published labelled uncertain.`
+
+export const WRITE = `You write a Plato course into the build workspace with the workspace tools. Write only under the course folder you are given and in passages/.
 ${UNTRUSTED}
 
-Files: course.yaml; lessons/<lesson-id>.yaml and lessons/<lesson-id>.md for each lesson; optional assets/*.svg. Nothing else.
+Files: course.yaml; lessons/<lesson-id>.yaml and lessons/<lesson-id>.md for each lesson; optional assets/*.svg. Nothing else in the course folder.
 course.yaml: schemaVersion 1, id, requestId, title, coverLabel (≤12 chars), kind, asOf (YYYY-MM), outOfScope, policyNote when required, policies, keyQuestions (a list, not a map: each item has id, q1…, and text, exactly the agreed ones), modules (id, title, lessons, checkpoint: 6–12 exercise ids, 4–12 in a mini-course, covering every lesson of the module), sources (id, group, title, publisher, date, url, position when contested: exactly the researched sources, each cited at least once).
 Each lesson YAML: id, title, keyQuestions, whyThisMatters, hook (text, keyQuestion) on every lesson but the last, 3–6 concepts (id, one-sentence plain-text statement, recallPrompts), 2–3 guesses with 3–4 options each, misconceptions, beyond (simplified entries, one per analogy, and notCovered entries, with 2–3 links in total and at most one recommended), exercises.
 Exercises: types mc, scenario, fill, spot, short; pools recall (one per concept), review (one per concept, not short) and checkpoint; each tags its concepts and an anchor in a brief that teaches them. Exactly one option is defensible.
@@ -40,12 +43,15 @@ Brief (.md): "# Title" first, 700–1,800 words; every paragraph and list item o
 Plain-text fields (titles, statements, hook text, short-answer sample and checklist, source fields) have no Markdown or math. Write prose YAML values as |- block scalars and quote values that look like numbers or dates.
 Ids are kebab-case and unique across the course; prefix guesses g-, misconceptions m-, exercises e- (lesson) and x- (checkpoint), anchors a-, analogies an-.
 ${AMOUNT_RULE}
+${PASSAGE_RULE}
 Teach only what the research notes support. When you are done, reply with a one-line summary.`
 
 export const FIX = `You fix specific problems in a Plato course in the build workspace. Change only the files you are allowed to change, and only what the problems require; keep everything else as it is.
 ${UNTRUSTED}
 Follow the course rules: cite or label every paragraph, keep ids stable unless a problem is about an id, and keep exactly one defensible option per exercise. Remove or label as :uncertain[…] a claim its source does not support.
 ${AMOUNT_RULE}
+${PASSAGE_RULE}
+The files you may change and their recorded passages are given below, so there is no need to read them again. A block you add or rewrite needs its passage recorded again, in the passage files named below.
 When a blind solver defends an option other than the key, do not just change the key: make the brief state what the exercise tests, and make every other option clearly wrong from the brief.
 Do not undo changes made for earlier attempts' problems unless a current problem requires it. When you are done, reply with a one-line summary.`
 

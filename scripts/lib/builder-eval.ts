@@ -14,7 +14,7 @@ import { and, asc, eq } from "drizzle-orm"
 
 import { runBuilder } from "@/lib/builder/builder"
 import { loadDraft } from "@/lib/builder/evidence"
-import { UNCONFIRMED } from "@/lib/builder/unresolved"
+import { citedBlocks, readPassages, UNCONFIRMED } from "@/lib/builder/passages"
 import { applyEvent, createBuild } from "@/lib/builder/store"
 import { BUILD_STAGES } from "@/lib/builder/types"
 import type { BuildSnapshot } from "@/lib/builder/machine"
@@ -365,6 +365,147 @@ export const SCENARIOS: Scenario[] = [
         ),
       ]
     },
+  },
+  {
+    name: "A citation with no passage is labelled, and Write passes",
+    fixture: "how-encryption-works",
+    knobs: { noPassage: "signatures" },
+    expect: (r) => {
+      const base = `courses/${r.snap.courseId}/lessons/signatures`
+      const blocks = r.snap.courseId
+        ? citedBlocks(r.ws.read(`${base}.md`), r.ws.read(`${base}.yaml`))
+        : []
+      const before = citedBlocks(
+        r.model.written.get(`${base}.md`) ?? "",
+        r.model.written.get(`${base}.yaml`) ?? ""
+      )
+      const labelled = blocks.filter((b) => b.text.includes(UNCONFIRMED))
+      return [
+        ...passedAll(r),
+        ...fail(r.snap.stages.write.attempts === 1, "Write did not pass"),
+        ...fail(
+          labelled.length === 1 &&
+            labelled[0].sources.join() === before[0]?.sources.join(),
+          `${labelled.length} blocks are labelled, or the label lost a citation`
+        ),
+        ...fail(
+          blocks.length > 1 &&
+            Object.keys(readPassages(r.ws).signatures ?? {}).length > 0,
+          "the found passages were not recorded"
+        ),
+      ]
+    },
+  },
+  {
+    name: "A fix is given its lesson and passages, and leaves other lessons unchanged",
+    fixture: "how-encryption-works",
+    knobs: {
+      claimUnsupportedOnce: "signatures",
+      fixElsewhere: "hash-functions",
+    },
+    expect: (r) => {
+      const base = `courses/${r.snap.courseId}/lessons/`
+      const changed = [...r.model.written].filter(
+        ([path, content]) =>
+          path.startsWith(base) && r.ws.read(path) !== content
+      )
+      const input = r.model.fixInputs[0] ?? ""
+      return [
+        ...passedAll(r),
+        ...fail(
+          changed.map(([path]) => path).join() === `${base}signatures.md`,
+          `changed ${changed.map(([path]) => path).join(", ")}`
+        ),
+        ...fail(
+          input.includes(`${base}signatures.md:`) &&
+            input.includes("Passages recorded for signatures") &&
+            input.includes('"quote"') &&
+            !input.includes(`${base}hash-functions.md:`),
+          "the fix was not given exactly its lesson and passages"
+        ),
+        ...fail(
+          r.activity.some(
+            (a) => a.message === "Refused a change outside the task's files"
+          ),
+          "the write to another lesson was not refused"
+        ),
+      ]
+    },
+  },
+  {
+    name: "Research saves a page as readable text, where passages are found",
+    fixture: "leap-years",
+    expect: (r) => {
+      const saved = [...r.ws.files()]
+        .map(([path]) => path)
+        .filter((p) => /^sources\/.*\.txt$/.test(p))
+      return [
+        ...passedAll(r),
+        ...fail(
+          saved.length > 0 &&
+            saved.every((p) => {
+              const text = r.ws.read(p)
+              return !text.includes("<") && text.includes("topic’s “core”")
+            }),
+          "a source was saved as HTML"
+        ),
+        ...fail(
+          Object.keys(readPassages(r.ws)["leap-rule"] ?? {}).length > 0,
+          "no passage was found"
+        ),
+      ]
+    },
+  },
+  {
+    name: "A fix that rewrites a block does not keep its listed passage",
+    fixture: "leap-years",
+    knobs: { unescapedAmount: "leap-rule", rewordOnFix: "leap-rule" },
+    expect: (r) => {
+      const base = `courses/${r.snap.courseId}/lessons/leap-rule`
+      const blocks = r.snap.courseId
+        ? citedBlocks(r.ws.read(`${base}.md`), r.ws.read(`${base}.yaml`))
+        : []
+      const labelled = blocks.filter((b) => b.text.includes(UNCONFIRMED))
+      return [
+        ...passedAll(r),
+        ...fail(
+          labelled.length === 1 && labelled[0].text.includes("reworded"),
+          `labelled ${labelled.length} blocks, not the reworded one alone`
+        ),
+      ]
+    },
+  },
+  {
+    name: "A markup-only change solves nothing again",
+    fixture: "how-encryption-works",
+    knobs: { reviewOpenOnce: "signatures", fixOnly: "markup" },
+    expect: (r) => [
+      ...passedAll(r),
+      ...fail(r.snap.stages.check.attempts === 2, "Check did not retry"),
+      ...fail(
+        checkSteps(r, 2, "check claims").length > 0,
+        "the fix changed nothing"
+      ),
+      ...fail(
+        checkSteps(r, 2, "blind-solve an exercise").length === 0,
+        `solved ${checkSteps(r, 2, "blind-solve an exercise").length} exercises again`
+      ),
+    ],
+  },
+  {
+    name: "A changed answer key solves that exercise again",
+    fixture: "how-encryption-works",
+    knobs: {
+      reviewOpenOnce: "hash-functions",
+      fixOnly: { rekey: "e-one-way-recall" },
+    },
+    expect: (r) => [
+      ...passedAll(r),
+      ...fail(
+        checkSteps(r, 2, "blind-solve an exercise").length === 1,
+        `solved ${checkSteps(r, 2, "blind-solve an exercise").length} exercises again, not 1`
+      ),
+    ],
   },
   {
     name: "What no fix clears publishes marked on the last attempt",

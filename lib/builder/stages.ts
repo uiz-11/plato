@@ -66,6 +66,16 @@ import {
   labelUncertainYaml,
   markUnresolved,
 } from "./unresolved"
+import {
+  HELD_PATH,
+  holdPassages,
+  htmlToText,
+  lessonPassages,
+  PASSAGES_DIR,
+  PASSAGES_PATH,
+  passagesFile,
+  recordPassages,
+} from "./passages"
 import { WebError, type FetchedPage } from "./web"
 import type { Workspace } from "./workspace"
 
@@ -129,6 +139,8 @@ const STAGE_FILES = {
   course: "stages/course.json",
 } as const
 
+const PASSAGE_PATHS = [PASSAGES_DIR, PASSAGES_PATH, HELD_PATH]
+
 /**
  * Stages a start-over can begin at (FR-010), with the workspace paths each
  * one writes. Those are cleared so the stage starts clean; earlier stages'
@@ -136,9 +148,10 @@ const STAGE_FILES = {
  * fix what it fails on (the checked course, the id Scope chose).
  */
 export const RESUMABLE: Partial<Record<BuildStage, readonly string[]>> = {
-  scope: [STAGE_FILES.scope, STAGE_FILES.course],
-  research: ["sources", STAGE_FILES.sources],
-  write: ["courses"],
+  // Stored passages quote the sources and drafts these stages replace.
+  scope: [STAGE_FILES.scope, STAGE_FILES.course, ...PASSAGE_PATHS],
+  research: ["sources", STAGE_FILES.sources, ...PASSAGE_PATHS],
+  write: ["courses", ...PASSAGE_PATHS],
   // Check fixes the draft in place and keeps evidence by content, so the
   // latest draft carries over and only changed lessons are checked again.
   check: [],
@@ -396,7 +409,9 @@ async function research(ctx: StageContext): Promise<StageOutcome> {
       async () => {
         try {
           const p = await ctx.fetchPage(s.url, ctx.signal)
-          ctx.ws.write(textPath, p.text.slice(0, PAGE_CHARS * 2))
+          // Readable text first, then the cut (D15).
+          const text = /html/.test(p.contentType) ? readable(p.text) : p.text
+          ctx.ws.write(textPath, text.slice(0, PAGE_CHARS * 2))
           return { ok: true }
         } catch (e) {
           if (e instanceof WebError) return { ok: false, error: e.message }
@@ -496,15 +511,52 @@ const expectations = (ctx: StageContext, p: Plan) => ({
   sources: p.sources,
 })
 
+/** `htmlToText`, where a page it cannot take is a source that cannot be used. */
+function readable(html: string): string {
+  try {
+    return htmlToText(html)
+  } catch {
+    throw new WebError("The page could not be read")
+  }
+}
+
 const courseDir = (courseId: string) => `courses/${courseId}/`
+
+const PASSAGES_PATH_PATTERN = /^passages\/[a-z0-9]+(-[a-z0-9]+)*\.yaml$/
+
+/** Kept sources' saved text; empty for any other id. */
+function sourceReader(ctx: StageContext, p: Plan) {
+  const sources = new Map(p.sources.map((s) => [s.id, s]))
+  return (sid: string) => {
+    const s = sources.get(sid)
+    return s && ctx.ws.files().has(s.textPath) ? ctx.ws.read(s.textPath) : ""
+  }
+}
+
+/** Takes in the passages of a draft that passed the format gate (D14, D16). */
+const passagesStep = (ctx: StageContext, p: Plan, start: boolean) =>
+  codeStep(
+    ctx,
+    "record passages",
+    (r: { recorded: number; labelled: number }) =>
+      `Recorded ${r.recorded} passages; ${r.labelled} cited blocks have none`,
+    () => recordPassages(ctx.ws, p.courseId, sourceReader(ctx, p), { start })
+  )
+
+/** The lessons whose files a fix may change. */
+const lessonsOf = (files: readonly string[]) => [
+  ...new Set(
+    files.flatMap((f) => /\/lessons\/([^/]+)\.(?:md|yaml)$/.exec(f)?.[1] ?? [])
+  ),
+]
 
 /** Paths a course folder may hold; the validator rejects anything else. */
 const COURSE_PATH =
   /^(course\.yaml|lessons\/[a-z0-9]+(-[a-z0-9]+)*\.(yaml|md)|assets\/[A-Za-z0-9_][A-Za-z0-9._-]*\.svg)$/
 
 /**
- * Write tools: only course files, never audit evidence or stray files,
- * which no fix could remove. A fix may change only `files`.
+ * Write tools: only course files and passage lists, never audit evidence or
+ * stray files, which no fix could remove. A fix may change only `files`.
  */
 function courseTools(ctx: StageContext, courseId: string, files?: string[]) {
   const base = courseDir(courseId)
@@ -514,7 +566,8 @@ function courseTools(ctx: StageContext, courseId: string, files?: string[]) {
     writable: (path: string) =>
       files
         ? files.includes(path)
-        : path.startsWith(base) && COURSE_PATH.test(path.slice(base.length)),
+        : PASSAGES_PATH_PATTERN.test(path) ||
+          (path.startsWith(base) && COURSE_PATH.test(path.slice(base.length))),
   }
 }
 
@@ -573,6 +626,16 @@ async function fix(
   const allowed = [...new Set(fixable.flatMap((x) => x.files))]
   const earlier = earlierProblems(ctx, stage)
   const { stuck, rest } = stuckProblems(fixable, [...earlier, ...triedNow])
+  const lessons = lessonsOf(allowed)
+  await codeStep(
+    ctx,
+    "keep listed passages",
+    (n: number) => `Kept ${n} listed passages`,
+    () =>
+      holdPassages(ctx.ws, p.courseId, sourceReader(ctx, p), {
+        start: stage === "write",
+      })
+  )
   await toolLoop(ctx, {
     task: "fix the course",
     instructions: P.FIX,
@@ -589,9 +652,23 @@ async function fix(
           ]
         : []),
       ...(rest.length ? [`Problems:\n${problemList(rest)}`] : []),
+      // The files and their passages inline, so none is read again (D18).
+      ...allowed
+        .filter((f) => ctx.ws.files().has(f))
+        .map((f) => `${f}:\n${P.untrusted(f, ctx.ws.read(f))}`),
+      ...lessons.map(
+        (l) =>
+          `Passages recorded for ${l}:\n${P.untrusted(passagesFile(l), JSON.stringify(lessonPassages(ctx.ws, p.courseId, l)))}`
+      ),
       `You may change only: ${allowed.join(", ")}`,
+      ...(lessons.length
+        ? [`Record new passages in: ${lessons.map(passagesFile).join(", ")}`]
+        : []),
     ].join("\n\n"),
-    tools: courseTools(ctx, p.courseId, allowed),
+    tools: courseTools(ctx, p.courseId, [
+      ...allowed,
+      ...lessons.map(passagesFile),
+    ]),
     maxTurns: FIX_TURNS,
   })
 }
@@ -617,6 +694,7 @@ async function write(ctx: StageContext): Promise<StageOutcome> {
   const problems = await gate(ctx, "write", "draft", () =>
     writeGate(ctx.ws, expectations(ctx, p))
   )
+  if (!problems.length) await passagesStep(ctx, p, true)
   return problems.length
     ? { type: "failed", problems }
     : { type: "passed", result: { courseId: p.courseId } }
@@ -741,11 +819,9 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     broken = await gate(ctx, "check", "repaired draft", draftProblems)
   }
 
+  await passagesStep(ctx, p, false)
   const sources = new Map(p.sources.map((s) => [s.id, s]))
-  const sourceText = (sid: string) => {
-    const s = sources.get(sid)
-    return s && ctx.ws.files().has(s.textPath) ? ctx.ws.read(s.textPath) : ""
-  }
+  const sourceText = sourceReader(ctx, p)
 
   // Decide once, as a step, what to recheck: a replay must take the same path.
   const todo = await codeStep(

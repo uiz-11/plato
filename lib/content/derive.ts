@@ -20,7 +20,8 @@ import type { Course, Lesson } from "./schema"
  * ignored; any token with a letter or digit is a word.
  */
 export function briefWordCount(markdown: string): number {
-  const text = markdown
+  // The builder's own label is no part of the text (v1.1 D16).
+  const text = stripCodeLabel(markdown)
     .split("\n")
     .filter((line) => !LEAF_OR_CONTAINER.test(line) && !FENCE.test(line))
     .join("\n")
@@ -28,6 +29,18 @@ export function briefWordCount(markdown: string): number {
     .replace(LABEL, " $1 ")
   return text.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length
 }
+
+/** The words of the label the builder adds to an unconfirmed block. */
+export const UNCONFIRMED_TEXT = "not confirmed by the cited source"
+const LABEL_SOURCE = String.raw`:uncertain\[${UNCONFIRMED_TEXT}\]`
+/** A line holding only that label. */
+const OWN_LINE = new RegExp(`^[ \\t]*${LABEL_SOURCE}[ \\t]*(\\n|$)`, "gm")
+const LINE_START = new RegExp(`^([ \\t]*)${LABEL_SOURCE}[ \\t]*`, "gm")
+const INLINE = new RegExp(`[ \\t]*${LABEL_SOURCE}`, "g")
+
+/** `markdown` without the builder's label; its other line breaks stay. */
+export const stripCodeLabel = (markdown: string) =>
+  markdown.replace(OWN_LINE, "").replace(LINE_START, "$1").replace(INLINE, "")
 
 const LEAF_OR_CONTAINER =
   /^\s*(::(anchor|guess|misconception|figure)\{.*\}|:::(analogy\{.*\})?)\s*$/

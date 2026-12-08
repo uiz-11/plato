@@ -5,9 +5,9 @@
 import { isMap, isScalar, isSeq, parseDocument, visit } from "yaml"
 
 import { cites } from "./evidence"
+import { UNCONFIRMED } from "./passages"
 
-/** The label code adds to a line whose source does not confirm it. */
-export const UNCONFIRMED = " :uncertain[not confirmed by the cited source]"
+export { UNCONFIRMED }
 
 /**
  * Labels every brief line citing `source` as uncertain: paragraph and list

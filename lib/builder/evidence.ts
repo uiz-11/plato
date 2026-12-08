@@ -16,7 +16,10 @@ import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
 import { renderLesson, type RenderedLesson } from "@/lib/content/render"
 import type { Exercise } from "@/lib/content/schema"
 
+import { UNCONFIRMED_TEXT } from "./passages"
 import type { Workspace } from "./workspace"
+
+export { normalizeQuote, quoteFound } from "./passages"
 
 export const EVIDENCE_PATH = "evidence/index.json"
 /** The course hash the Check gate passed, which Publish re-verifies. */
@@ -145,8 +148,8 @@ export interface CheckPlan {
 /**
  * The claim checks and blind solves the course needs, each with the hash of
  * what it covers: a claim check covers its lesson's files and the source's
- * saved text; a blind solve covers the exercise and the briefs of the
- * lessons that teach its concepts.
+ * saved text; a blind solve covers what the solver sees and the answer key
+ * (D19).
  */
 export function checkPlan(
   ws: Workspace,
@@ -154,10 +157,6 @@ export function checkPlan(
   sourceText: (sourceId: string) => string
 ): CheckPlan {
   const read = (p: string) => ws.read(p)
-  const lessonOfConcept = new Map<string, string>()
-  for (const { lesson } of c.lessons)
-    for (const k of lesson.concepts) lessonOfConcept.set(k.id, lesson.id)
-
   const claims: CheckPlan["claims"] = []
   for (const { lesson, brief } of c.lessons) {
     const files = lessonFiles(c.id, lesson.id).map(read)
@@ -176,16 +175,10 @@ export function checkPlan(
   for (const { lesson } of c.lessons)
     for (const x of lesson.exercises) {
       if (x.type === "short") continue
-      const teaching = [
-        ...new Set(x.concepts.map((k) => lessonOfConcept.get(k) ?? "")),
-      ].sort()
       solve.push({
         exercise: x.id,
         lesson: lesson.id,
-        hash: sha(
-          JSON.stringify(x),
-          ...teaching.map((l) => c.lessonsById.get(l)?.brief ?? "")
-        ),
+        hash: sha(solverBriefs(c, x), solverQuestion(c, x), answerKey(x)),
       })
     }
   return { courseHash: courseHash(ws, c.id), claims, solve }
@@ -255,13 +248,48 @@ function render(c: LoadedCourse, lessonId: string): RenderedLesson {
   return r
 }
 
+const answerKey = (x: Exercise) =>
+  JSON.stringify(
+    x.type === "fill"
+      ? x.accepted
+      : x.type === "spot"
+        ? [x.faulty, x.correctFix]
+        : x.type === "short"
+          ? null
+          : x.correct
+  )
+
+/** The tree without code's own label, whose words are no part of the text. */
+function withoutCodeLabel<T extends HastRoot | ElementContent>(n: T): T {
+  if (!("children" in n)) return n
+  return {
+    ...n,
+    children: (n.children as ElementContent[])
+      .filter(
+        (c) =>
+          !(
+            c.type === "element" &&
+            c.tagName === "plato-label" &&
+            textOf(c) === UNCONFIRMED_TEXT
+          )
+      )
+      .map(withoutCodeLabel),
+  }
+}
+
+/** What the solver reads: visible text, spacing collapsed (D19). */
+const solverText = (h: HastRoot) =>
+  hastText(withoutCodeLabel(h))
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ +$/gm, "")
+
 /** The rendered briefs of the lessons teaching `exercise`, as plain text. */
 export function solverBriefs(c: LoadedCourse, exercise: Exercise): string {
   const lessons = c.lessons.filter(({ lesson }) =>
     lesson.concepts.some((k) => exercise.concepts.includes(k.id))
   )
   return lessons
-    .map(({ lesson }) => hastText(render(c, lesson.id).brief))
+    .map(({ lesson }) => solverText(render(c, lesson.id).brief))
     .join("\n\n---\n\n")
 }
 
@@ -277,13 +305,13 @@ export function solverQuestion(c: LoadedCourse, x: Exercise): string {
       .lesson.id
   ).exercises[x.id]
   const lines: string[] = []
-  if (r.scenario) lines.push(`Scenario: ${hastText(r.scenario)}`)
-  lines.push(`Question: ${hastText(r.prompt)}`)
+  if (r.scenario) lines.push(`Scenario: ${solverText(r.scenario)}`)
+  lines.push(`Question: ${solverText(r.prompt)}`)
   const list = (label: string, opts: Record<string, HastRoot> | undefined) => {
     if (!opts) return
     lines.push(label)
     for (const [id, h] of Object.entries(opts))
-      lines.push(`- ${id}: ${hastText(h)}`)
+      lines.push(`- ${id}: ${solverText(h)}`)
   }
   if (x.type === "spot") {
     list("Sentences (which one is faulty?):", r.sentences)
@@ -319,21 +347,4 @@ export function writeAudit(
 /** Loads the draft course from the workspace. */
 export function loadDraft(ws: Workspace, courseId: string): LoadedCourse {
   return loadCourseDir(join(ws.root, "courses", courseId), null, ws.root)
-}
-
-/** Normalizes text for quote matching: case, whitespace and punctuation. */
-export function normalizeQuote(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/[–—]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim()
-}
-
-/** Whether `quote` appears verbatim (after normalizing) in `text`. */
-export function quoteFound(quote: string, text: string): boolean {
-  const q = normalizeQuote(quote)
-  return q.length >= 12 && normalizeQuote(text).includes(q)
 }
