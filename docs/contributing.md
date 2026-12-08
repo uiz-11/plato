@@ -1,6 +1,6 @@
 # Contributing
 
-How Plato takes a task to a pull request. The general process lives in the user-scope `deliver` skill; this guide holds what is specific to Plato.
+How Plato takes a task to a pull request.
 
 ## Tasks
 
