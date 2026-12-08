@@ -46,6 +46,14 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* The building light pulses its ring only, so the dot keeps its 3:1
+     contrast through the whole cycle (#69). */
+  --animate-build-pulse: build-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  @keyframes build-pulse {
+    50% {
+      box-shadow: 0 0 0 3px transparent;
+    }
+  }
 }
 
 :root {

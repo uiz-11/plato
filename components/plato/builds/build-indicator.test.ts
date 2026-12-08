@@ -72,9 +72,20 @@ describe("build light (#69)", () => {
 
   it("pulses only while building, and keeps the ring under reduced motion", () => {
     expect(DOT.building.split(" ")).toEqual(
-      expect.arrayContaining(["animate-pulse", "motion-reduce:animate-none"])
+      expect.arrayContaining([
+        "animate-build-pulse",
+        "motion-reduce:animate-none",
+      ])
     )
     expect(DOT.building).not.toMatch(/motion-reduce:ring/)
+    // Fading the whole dot would take it below 3:1 mid-pulse.
+    expect(DOT.building).not.toContain("animate-pulse")
+    expect(css).toMatch(
+      /@keyframes build-pulse \{\s*50% \{\s*box-shadow: [^}]*\}\s*\}/
+    )
+    expect(
+      css.match(/@keyframes build-pulse \{[^@]*?\n {2}\}/)?.[0]
+    ).not.toMatch(/opacity/)
     expect(DOT.paused).not.toContain("animate")
     expect(DOT.queued).not.toContain("animate")
   })

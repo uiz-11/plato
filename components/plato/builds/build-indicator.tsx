@@ -17,12 +17,13 @@ export function indicatorLabel(b: BuildSummary): string {
 
 /**
  * The dot beside the words (#69, WF-F1). The three differ in fill as well as
- * colour: building is filled with a soft ring and pulses (still under reduced
- * motion), paused is filled without a ring, queued is a hollow ring.
+ * colour: building is filled with a soft ring that pulses, and keeps the ring
+ * but stops pulsing under reduced motion; paused is filled without a ring;
+ * queued is a hollow ring. Only the ring pulses, so the dot keeps its 3:1.
  */
 export const DOT: Record<"building" | "paused" | "queued", string> = {
   building:
-    "animate-pulse bg-build ring-3 ring-build/25 motion-reduce:animate-none",
+    "animate-build-pulse bg-build ring-3 ring-build/25 motion-reduce:animate-none",
   paused: "bg-amber-500",
   queued: "border-[1.5px] border-muted-foreground",
 }
