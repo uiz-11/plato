@@ -180,6 +180,29 @@ describe("the build status of a lesson", () => {
   })
 })
 
+describe("one part's status among other builds", () => {
+  it("ignores another lesson's, kind's and course's builds", () => {
+    const course = outlineCourse(request())
+    const lesson = add(course, second)
+    const checkpoint = add(course, moduleId, "checkpoint")
+    // Another course, whose lesson has the same id.
+    const elsewhere = add(
+      { ...outlineCourse(request()), id: "another-course" },
+      third
+    )
+    const of = (kind: "lesson" | "checkpoint", id: string) =>
+      partStatus(course, kind, id, rows())
+    expect(of("lesson", second)).toEqual({ status: "queued", buildId: lesson })
+    expect(of("checkpoint", moduleId)).toEqual({
+      status: "queued",
+      buildId: checkpoint,
+    })
+    expect(of("lesson", third)).toEqual({ status: "planned" })
+    expect(of("lesson", moduleId)).toEqual({ status: "planned" })
+    expect(elsewhere).toBeTruthy()
+  })
+})
+
 describe("a kind the app cannot run yet (D19)", () => {
   it("does not hold back the course builds behind it", () => {
     const course = outlineCourse(request())
