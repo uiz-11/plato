@@ -136,6 +136,42 @@ test("Sources are grouped and numbered as in the briefs", async ({ page }) => {
   )
 })
 
+test("Sources dividers are straight, with none after a group's last entry (#68)", async ({
+  page,
+}) => {
+  await page.goto(`/courses/${ENC.id}/sources#s4`)
+  const groups = page.locator("ul:has(> [data-slot=source-row])")
+  await expect(groups).toHaveCount(
+    await page.getByRole("heading", { level: 2 }).count()
+  )
+  let dividers = 0
+  for (const group of await groups.all()) {
+    const rows = await group
+      .locator("> [data-slot=source-row]")
+      .evaluateAll((lis) =>
+        lis.map((li) => {
+          const css = getComputedStyle(li)
+          return { radius: css.borderRadius, bottom: css.borderBottomWidth }
+        })
+      )
+    dividers += rows.length - 1
+    // A rounded row bends its own bottom border, the divider, at both ends.
+    for (const row of rows) expect(row.radius).toBe("0px")
+    expect(rows.slice(0, -1).map((r) => r.bottom)).toEqual(
+      rows.slice(0, -1).map(() => "1px")
+    )
+    expect(rows.at(-1)?.bottom).toBe("0px")
+  }
+  expect(dividers).toBeGreaterThan(0)
+  // The citation target keeps its rounded highlight, inside the row.
+  const highlight = await page.locator("#s4 > div").evaluate((el) => {
+    const css = getComputedStyle(el)
+    return { radius: css.borderRadius, background: css.backgroundColor }
+  })
+  expect(highlight.radius).not.toBe("0px")
+  expect(highlight.background).not.toBe("rgba(0, 0, 0, 0)")
+})
+
 test("an unknown course is not found", async ({ page }) => {
   const res = await page.goto("/courses/no-such-course/syllabus")
   expect(res?.status()).toBe(404)

@@ -77,6 +77,12 @@ test("Today and Library show builds in queue order, and the shell indicates the 
     .locator("[data-slot=build-indicator]")
     .filter({ visible: true })
   await expect(indicator).toHaveText(/Course paused.*\+1 queued/)
+  // The paused light is a filled amber dot, not the building one (#69, WF-F1).
+  const dot = indicator.locator("span[aria-hidden]")
+  await expect(dot).toHaveAttribute("data-state", "paused")
+  await expect(dot).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+  await expect(dot).not.toHaveCSS("background-color", "rgb(47, 111, 222)")
+  await expect(dot).toHaveCSS("animation-name", "none")
   await indicator.click()
   await expect(page).toHaveURL("/builds/b-mrna")
 })
