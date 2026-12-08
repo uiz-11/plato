@@ -477,9 +477,15 @@ class CourseChecks {
   }
 
   /** `built.json` is in publication order (D2). */
-  private lastPublishedLesson(): string | undefined {
+  private publicationOrder(): readonly string[] {
     const { dir, course } = this.c
-    return [...readBuiltTargets(dir, dir, course).lessons].at(-1)
+    return readBuiltTargets(dir, dir, course).order
+  }
+
+  private lastPublishedLesson(): string | undefined {
+    return this.publicationOrder()
+      .findLast((t) => t.startsWith("lesson-"))
+      ?.slice("lesson-".length)
   }
 
   checkpoint(moduleId: string) {
@@ -614,9 +620,11 @@ class CourseChecks {
   /** Ids inside a course are unique across all kinds (§5.1). */
   private ids() {
     const { c, out } = this
-    const seen = new Map<string, string[]>()
-    const add = (id: string, what: string) =>
-      seen.set(id, [...(seen.get(id) ?? []), what])
+    type Use = { what: string; target?: { name: string; file: string } }
+    const seen = new Map<string, Use[]>()
+    const add = (id: string, what: string, target?: Use["target"]) =>
+      seen.set(id, [...(seen.get(id) ?? []), { what, target }])
+    const order = this.entries ? this.publicationOrder() : []
 
     for (const s of c.course.sources) add(s.id, "a source")
     // An outline's ids are taken whether or not their lesson is built (D6).
@@ -625,31 +633,46 @@ class CourseChecks {
       for (const x of entry.concepts) add(x.id, `a concept in ${entry.id}`)
     }
     for (const [moduleId, e] of this.checkpointFileExercises())
-      add(e.id, `an exercise in the checkpoint of ${moduleId}`)
+      add(e.id, `an exercise in the checkpoint of ${moduleId}`, {
+        name: `checkpoint-${moduleId}`,
+        file: this.checkpoint(moduleId),
+      })
     for (const { lesson } of c.lessons) {
+      const target = (file: string) => ({ name: `lesson-${lesson.id}`, file })
+      const yaml = target(this.yaml(lesson.id))
+      const md = target(this.md(lesson.id))
       const entry = this.entries?.find((x) => x.id === lesson.id)
       if (!entry) add(lesson.id, "a lesson")
       for (const x of lesson.concepts)
         if (!entry?.concepts.some((y) => y.id === x.id))
-          add(x.id, `a concept in ${lesson.id}`)
-      for (const x of lesson.guesses) add(x.id, `a guess in ${lesson.id}`)
+          add(x.id, `a concept in ${lesson.id}`, yaml)
+      for (const x of lesson.guesses) add(x.id, `a guess in ${lesson.id}`, yaml)
       for (const x of lesson.misconceptions)
-        add(x.id, `a misconception in ${lesson.id}`)
-      for (const x of lesson.exercises) add(x.id, `an exercise in ${lesson.id}`)
+        add(x.id, `a misconception in ${lesson.id}`, yaml)
+      for (const x of lesson.exercises)
+        add(x.id, `an exercise in ${lesson.id}`, yaml)
       const brief = this.briefs.get(lesson.id)!
       for (const [id, nodes] of brief.anchors)
-        nodes.forEach(() => add(id, `an anchor in ${lesson.id}.md`))
+        nodes.forEach(() => add(id, `an anchor in ${lesson.id}.md`, md))
       for (const [id, nodes] of brief.analogies)
-        nodes.forEach(() => add(id, `an analogy in ${lesson.id}.md`))
+        nodes.forEach(() => add(id, `an analogy in ${lesson.id}.md`, md))
     }
-    for (const [id, uses] of seen)
-      if (uses.length > 1)
-        out.error(
-          "ids",
-          this.courseFile,
-          [],
-          `id ${quote(id)} is used more than once (${uses.join(", ")}); ids are unique within a course, and each concept and misconception belongs to one lesson`
-        )
+    for (const [id, uses] of seen) {
+      if (uses.length < 2) continue
+      // An outline never changes, so the repeat to fix is in the file of the
+      // target published last.
+      const [latest] = this.entries
+        ? uses
+            .flatMap((u) => u.target ?? [])
+            .sort((a, b) => order.indexOf(b.name) - order.indexOf(a.name))
+        : []
+      out.error(
+        "ids",
+        latest?.file ?? this.courseFile,
+        [],
+        `id ${quote(id)} is used more than once (${uses.map((u) => u.what).join(", ")}); ids are unique within a course, and each concept and misconception belongs to one lesson`
+      )
+    }
 
     const qids = new Set<string>()
     c.course.keyQuestions.forEach((q, i) => {
@@ -1058,11 +1081,13 @@ class CourseChecks {
           [],
           `a checkpoint needs every lesson of its module built (missing ${missing.map(quote).join(", ")})`
         )
-      const path = ["modules", mi, "checkpoint"]
+      // In-app, the checkpoint's own file is what a build can change.
+      const file = this.entries ? this.checkpoint(m.id) : this.courseFile
+      const path = this.entries ? ["exercises"] : ["modules", mi, "checkpoint"]
       if (m.checkpoint.length < min || m.checkpoint.length > max)
         out.error(
           "checkpoints",
-          this.courseFile,
+          file,
           path,
           `a ${c.course.kind} course's checkpoint has ${min}–${max} exercises (found ${m.checkpoint.length})`
         )
@@ -1074,7 +1099,7 @@ class CourseChecks {
         if (x.exercise.pool !== "checkpoint")
           out.error(
             "checkpoints",
-            this.courseFile,
+            file,
             [...path, i],
             `exercise ${quote(id)} is in the ${x.exercise.pool} pool; checkpoints use checkpoint exercises only`
           )
@@ -1087,8 +1112,8 @@ class CourseChecks {
         if (!tagged.has(l))
           out.error(
             "checkpoints",
-            this.courseFile,
-            ["modules", mi, "lessons", li],
+            file,
+            this.entries ? path : ["modules", mi, "lessons", li],
             `the checkpoint of ${quote(m.id)} has no exercise on lesson ${quote(l)}`
           )
       })
@@ -1318,7 +1343,17 @@ class CourseChecks {
       })
     })
 
+    const modules = new Set<string>()
     c.course.modules.forEach((m, i) => {
+      // A module's id names its checkpoint file and its `built.json` entry.
+      if (modules.has(m.id))
+        out.error(
+          "ids",
+          this.courseFile,
+          ["modules", i, "id"],
+          `module ${quote(m.id)} is listed twice`
+        )
+      modules.add(m.id)
       if (m.lessons.length > 12)
         out.error(
           "shape",
@@ -1705,9 +1740,21 @@ function checkAudit(
       exercises: only(lesson.exercises),
     })
   for (const [moduleId, exercises] of c.checkpoints) {
-    const lessons = new Set(
-      c.course.modules.find((m) => m.id === moduleId)!.lessons
+    // A claim names a lesson that an exercise citing the source is on.
+    const lessonOf = new Map(
+      c.outline.flatMap((l) => l.concepts.map((x) => [x.id, l.id] as const))
     )
+    const on = new Map<string, Set<string>>()
+    exercises.forEach((e, i) => {
+      for (const f of exerciseInlineFields(e, "", ["exercises", i]))
+        visit(parseMarkdown(f.value), "textDirective", (node) => {
+          if (node.name !== "cite") return
+          for (const source of plainText(node).split(",")) {
+            const set = setFor(on, source.trim())
+            for (const id of e.concepts) set.add(lessonOf.get(id) ?? "")
+          }
+        })
+    })
     checkAuditFolder(
       c,
       root,
@@ -1715,9 +1762,11 @@ function checkAudit(
       `${AUDIT_DIR}/checkpoint-${moduleId}`,
       out,
       {
-        lessons,
-        // Each source needs a claim, under any lesson of the module.
+        lessons: new Set(
+          c.course.modules.find((m) => m.id === moduleId)!.lessons
+        ),
         cited: [[null, v.citedByCheckpoint.get(moduleId) ?? new Set()]],
+        on,
         exercises: only(exercises),
       }
     )
@@ -1730,6 +1779,8 @@ type AuditScope = {
   lessons: ReadonlySet<string>
   /** Sources that need a claim, by lesson (null for any of `lessons`). */
   cited: (readonly [string | null, ReadonlySet<string>])[]
+  /** For a checkpoint: source → the lessons a claim on it may name. */
+  on?: ReadonlyMap<string, ReadonlySet<string>>
   /** Exercises the blind solve answers for. */
   exercises: ReadonlyMap<string, ExerciseInfo>
 }
@@ -1806,6 +1857,14 @@ function checkClaims(
         file,
         ["claims", i, "lesson"],
         `unknown lesson ${quote(entry.lesson)}`
+      )
+    const on = scope.on?.get(entry.source)
+    if (scope.lessons.has(entry.lesson) && on && !on.has(entry.lesson))
+      out.error(
+        "audit",
+        file,
+        ["claims", i, "lesson"],
+        `no exercise on ${quote(entry.lesson)} cites ${quote(entry.source)}`
       )
     if (!c.sourceNumbers.has(entry.source))
       out.error(

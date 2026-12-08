@@ -230,6 +230,12 @@ const REFUSED: Case[] = [
     }),
     "at most 12 lessons",
   ],
+  [
+    "two modules with one id",
+    [],
+    course((d) => (d.modules[1].id = d.modules[0].id)),
+    'module "shared-secrets" is listed twice',
+  ],
   // built.json itself (D2, D9).
   [
     "no built.json",
@@ -425,6 +431,87 @@ describe("a partial course that breaks a publication check is refused", () => {
     change(root)
     expect(errors(root)).toEqual(
       expect.arrayContaining([expect.stringContaining(message)])
+    )
+  })
+})
+
+// A build may change only its own files, so its findings must name them.
+describe("a finding names the file the build wrote", () => {
+  const found = (root: string, message: string) =>
+    errors(root).filter((e) => e.includes(message))
+  const onCheckpoint = /^checkpoints\/shared-secrets\.yaml: /
+
+  it.each([
+    [
+      "its size",
+      (d: Data) => d.exercises.splice(5),
+      "checkpoint has 6–12 exercises",
+    ],
+    [
+      "a wrong pool",
+      (d: Data) => (d.exercises[0].pool = "review"),
+      "checkpoints use checkpoint exercises only",
+    ],
+    [
+      "a lesson without an exercise",
+      (d: Data) => {
+        for (const e of d.exercises) e.concepts = [d.exercises[0].concepts[0]]
+      },
+      "has no exercise on lesson",
+    ],
+  ])("for a checkpoint: %s", (_name, change, message) => {
+    const root = make([first, second, checkpoint])
+    edit(root, SHARED, change)
+    const list = found(root, message)
+    expect(list.length).toBeGreaterThan(0)
+    for (const e of list) expect(e).toMatch(onCheckpoint)
+  })
+
+  it("for a repeated id: the target published last", () => {
+    // hash-functions comes second in the syllabus but is published first.
+    const root = make([second, first])
+    const taken = parse(
+      readFileSync(join(dirOf(root), "lessons/hash-functions.yaml"), "utf8")
+    ).guesses[0].id
+    const guess = parse(readFileSync(join(dirOf(root), SYM), "utf8")).guesses[0]
+      .id
+    edit(root, SYM, (d) => (d.guesses[0].id = taken))
+    editText(
+      root,
+      "lessons/symmetric-ciphers.md",
+      new RegExp(`#${guess}\\b`),
+      `#${taken}`
+    )
+    expect(found(root, "is used more than once")).toEqual([
+      expect.stringMatching(/^lessons\/symmetric-ciphers\.yaml: /),
+    ])
+  })
+
+  it("for a checkpoint claim under a lesson no citing exercise is on", () => {
+    const root = make([first, second, checkpoint])
+    edit(root, SHARED, (d) => {
+      d.exercises[0].explanation += " :cite[src-shannon]"
+    })
+    const own = parse(readFileSync(join(dirOf(root), SHARED), "utf8"))
+      .exercises.filter((e: Data) => e.explanation.includes("src-shannon"))
+      .flatMap((e: Data) => e.concepts)
+    const outline = load(root).outline.slice(0, 2)
+    const other = outline.find(
+      (l) => !l.concepts.some((x) => own.includes(x.id))
+    )!
+    edit(root, "_audit/checkpoint-shared-secrets/claims.yaml", (d) => {
+      d.claims.push({
+        lesson: other.id,
+        claim: "A claim.",
+        source: "src-shannon",
+        locator: "§1",
+        verdict: "confirmed",
+      })
+    })
+    expect(errors(root)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(`no exercise on "${other.id}" cites`),
+      ])
     )
   })
 })

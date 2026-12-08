@@ -415,6 +415,8 @@ export function readNotBuilt(root: string = contentRoot()): NotBuiltEntry[] {
 export type BuiltTargets = {
   lessons: ReadonlySet<string>
   checkpoints: ReadonlySet<string>
+  /** `<kind>-<id>` of every target, in publication order. */
+  order: readonly string[]
 }
 
 /**
@@ -445,7 +447,11 @@ export function readBuiltTargets(
       ])
     targets[kind].add(id)
   })
-  return { lessons: targets.lesson, checkpoints: targets.checkpoint }
+  return {
+    lessons: targets.lesson,
+    checkpoints: targets.checkpoint,
+    order: built.map((t) => `${t.kind}-${t.id}`),
+  }
 }
 
 /** The outline lists the modules' lessons, in order, and no exercises (D3). */
