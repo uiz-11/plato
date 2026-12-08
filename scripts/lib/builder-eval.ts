@@ -399,7 +399,10 @@ export const SCENARIOS: Scenario[] = [
   {
     name: "A fix is given its lesson and passages, and leaves other lessons unchanged",
     fixture: "how-encryption-works",
-    knobs: { claimUnsupportedOnce: "signatures" },
+    knobs: {
+      claimUnsupportedOnce: "signatures",
+      fixElsewhere: "hash-functions",
+    },
     expect: (r) => {
       const base = `courses/${r.snap.courseId}/lessons/`
       const changed = [...r.model.written].filter(
@@ -419,6 +422,55 @@ export const SCENARIOS: Scenario[] = [
             input.includes('"quote"') &&
             !input.includes(`${base}hash-functions.md:`),
           "the fix was not given exactly its lesson and passages"
+        ),
+        ...fail(
+          r.activity.some(
+            (a) => a.message === "Refused a change outside the task's files"
+          ),
+          "the write to another lesson was not refused"
+        ),
+      ]
+    },
+  },
+  {
+    name: "Research saves a page as readable text, where passages are found",
+    fixture: "leap-years",
+    expect: (r) => {
+      const saved = [...r.ws.files()]
+        .map(([path]) => path)
+        .filter((p) => /^sources\/.*\.txt$/.test(p))
+      return [
+        ...passedAll(r),
+        ...fail(
+          saved.length > 0 &&
+            saved.every((p) => {
+              const text = r.ws.read(p)
+              return !text.includes("<") && text.includes("topic’s “core”")
+            }),
+          "a source was saved as HTML"
+        ),
+        ...fail(
+          Object.keys(readPassages(r.ws)["leap-rule"] ?? {}).length > 0,
+          "no passage was found"
+        ),
+      ]
+    },
+  },
+  {
+    name: "A fix that rewrites a block does not keep its listed passage",
+    fixture: "leap-years",
+    knobs: { unescapedAmount: "leap-rule", rewordOnFix: "leap-rule" },
+    expect: (r) => {
+      const base = `courses/${r.snap.courseId}/lessons/leap-rule`
+      const blocks = r.snap.courseId
+        ? citedBlocks(r.ws.read(`${base}.md`), r.ws.read(`${base}.yaml`))
+        : []
+      const labelled = blocks.filter((b) => b.text.includes(UNCONFIRMED))
+      return [
+        ...passedAll(r),
+        ...fail(
+          labelled.length === 1 && labelled[0].text.includes("reworded"),
+          `labelled ${labelled.length} blocks, not the reworded one alone`
         ),
       ]
     },

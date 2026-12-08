@@ -69,6 +69,11 @@ export interface Knobs {
   /** Write records no passage for the first cited paragraph of this
    *  lesson's brief (T016). */
   noPassage?: string
+  /** A fix also tries to rewrite this lesson, outside its scope (T016). */
+  fixElsewhere?: string
+  /** A fix rewords the end of this lesson's first cited paragraph and leaves
+   *  its passage list alone; Write lists that block by its opening only. */
+  rewordOnFix?: string
   /** A fix changes only this much, in place of its added paragraph: a
    *  label around general text, or an exercise's answer key (T016). */
   fixOnly?: "markup" | { rekey: string }
@@ -210,8 +215,7 @@ export class FixtureModel implements BuilderModel {
           .map((p, i) =>
             call(`fix-${i}`, "workspace_write", {
               path: p,
-              content: `${this.ws
-                .read(p)
+              content: `${this.reword(p, this.ws.read(p))
                 .trimEnd()
                 .replace(AMOUNT, () => ESCAPED)
                 .replace(
@@ -220,6 +224,15 @@ export class FixtureModel implements BuilderModel {
                 )}\n\n:general[This restates the section above in other words.]\n`,
             })
           )
+        if (this.knobs.fixElsewhere) {
+          const base = allowed[0].slice(0, allowed[0].lastIndexOf("/") + 1)
+          calls.push(
+            call("elsewhere", "workspace_write", {
+              path: `${base}${this.knobs.fixElsewhere}.md`,
+              content: "# Rewritten\n",
+            })
+          )
+        }
         // Repair a lesson or course YAML that a fix broke.
         for (const p of allowed.filter((p) => p.endsWith(".yaml"))) {
           const yaml = this.ws.files().has(p) ? this.ws.read(p) : ""
@@ -309,6 +322,12 @@ export class FixtureModel implements BuilderModel {
     throw new Error(`The fixture model has no answer for ${task}`)
   }
 
+  private reword(path: string, brief: string): string {
+    const lesson = this.knobs.rewordOnFix
+    if (!lesson || !path.endsWith(`/${lesson}.md`)) return brief
+    return brief.replace(" :cite[", " It is reworded. :cite[")
+  }
+
   private narrowFix(
     allowed: string[],
     only: NonNullable<Knobs["fixOnly"]>
@@ -392,9 +411,12 @@ export class FixtureModel implements BuilderModel {
         call(`p-${lesson.id}`, "workspace_write", {
           path: passagesFile(lesson.id),
           content: JSON.stringify(
-            blocks.flatMap((b) =>
+            blocks.flatMap((b, i) =>
               b.sources.map((source) => ({
-                at: bareText(b.text),
+                at:
+                  this.knobs.rewordOnFix === lesson.id && i === 0
+                    ? bareText(b.text).slice(0, 40)
+                    : bareText(b.text),
                 source,
                 quote: pageQuote(urls.get(source) ?? ""),
               }))
@@ -499,14 +521,15 @@ function untrustedSource(input: string, nth = 0): string {
 
 /** The fixed fact every fixture page states. */
 const pageQuote = (url: string) =>
-  `The page at ${url} states the main fact of its topic.`
+  `The page at ${url} states the main fact of its topic’s “core”.`
 
 export function fixturePage(url: string): FetchedPage {
   return {
     url,
     status: 200,
     contentType: "text/html",
-    text: `Introduction\n\n${pageQuote(url)} Further detail follows here.`,
+    // The fact is behind an entity and an inline tag, as on real pages.
+    text: `<html><head><title>Topic</title></head><body><h1>Introduction</h1><p>${pageQuote(url).replace("main", "<b>main</b>").replace("’", "&rsquo;").replace("“", "&ldquo;").replace("”", "&rdquo;")} Further detail follows here.</p></body></html>`,
     truncated: false,
   }
 }
