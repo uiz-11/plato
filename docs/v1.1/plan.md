@@ -185,3 +185,20 @@ Run once each on 2026-12-07 on `main` at dfb53da (D13, D20), on the maintainer's
 - Attempt 3, 5 problems, all in plain-text fields: four `\$` and one formula. They surfaced only once the files matched the schema, with no attempt left.
 - One step of the second attempt's fix was retried after a temporary failure to reach ChatGPT; it used no gate attempt.
 - **Fix** — the prompts now show the YAML's shape (D21), and code unescapes dollars in plain text (D22).
+
+### CLI build run again (T015)
+
+Run once on 2026-12-07 on `main` at fe531f1, after D21 and D22. It published `compound-interest-1rg9` without interruption: *Done* in 14 min 14 s, 60 model requests, 364,973 tokens, model gpt-6.2-sol. `content:check` passed with 1 newly published course, left uncommitted (D2), and the display check passed.
+
+| Stage | Attempts | Model requests | Tokens |
+| --- | --: | --: | --: |
+| Key questions | 1 | 1 | 555 |
+| Scope | 1 | 1 | 1,165 |
+| Research | 1 | 3 | 37,854 |
+| Write | 2 | 8 | 117,554 |
+| Check | 3 | 47 | 207,845 |
+| Publish | 1 | 0 | 0 |
+
+- **Write** — The first draft failed on one problem, two accepted answers that are the same number (`1,051.16` and `1051.16`). No key was unknown or missing, and code removed no backslash.
+- **Check** — Two attempts failed on editorial review findings, fixed by the third. The claims audit has 13 confirmed, no exercise is unresolved and no finding is left open.
+- Of 22 brief paragraphs, 4 cite a source, none is labelled uncertain, and 18 are general knowledge.
