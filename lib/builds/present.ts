@@ -168,7 +168,10 @@ export function announcement(d: BuildDetail): string {
     case "paused":
       return `Build paused at ${label}`
     case "done":
-      return "Build done. The course is ready"
+      // A part build names what it added (v1.2 D45).
+      return d.part
+        ? `Build done. ${d.request} is ready`
+        : "Build done. The course is ready"
     case "not_built":
       return d.notBuiltReason ? `Not built: ${d.notBuiltReason}` : "Not built"
     case "cancelled":

@@ -9,7 +9,11 @@
 import { and, asc, eq, inArray, isNull, lt, or } from "drizzle-orm"
 
 import { STAGE_LABELS } from "@/lib/builder/machine"
-import type { BuildStage, PauseReason } from "@/lib/builder/types"
+import {
+  isPartKind,
+  type BuildStage,
+  type PauseReason,
+} from "@/lib/builder/types"
 import type { Db } from "@/lib/db/client"
 import {
   build,
@@ -17,6 +21,8 @@ import {
   courseRequest,
   type NoticeKind,
 } from "@/lib/db/schema"
+
+import { catalogPartName, type PartNamer } from "./part-label"
 
 export interface BuildNoticeView {
   id: number
@@ -51,15 +57,19 @@ export function shortRequest(text: string, max = 60): string {
 function message(
   kind: NoticeKind,
   reason: PauseReason | null,
-  stage: BuildStage
+  stage: BuildStage,
+  /** A lesson or checkpoint build's target, named (v1.2 D45). */
+  part: string | null
 ): string {
   switch (kind) {
     case "done":
-      return "Your course is ready"
+      return part ? `${part} is ready` : "Your course is ready"
     case "not_built":
-      return "Not built"
+      return part ? `${part} couldn't be built` : "Not built"
     case "paused":
-      return `The build ${PAUSED[reason!]} at ${STAGE_LABELS[stage]}`
+      return part
+        ? `The build of ${part} ${PAUSED[reason!]} at ${STAGE_LABELS[stage]}`
+        : `The build ${PAUSED[reason!]} at ${STAGE_LABELS[stage]}`
   }
 }
 
@@ -74,7 +84,8 @@ export function claimNotices(
   db: Db,
   streamId: string,
   at: number,
-  staleBefore: number
+  staleBefore: number,
+  name: PartNamer = catalogPartName
 ): BuildNoticeView[] {
   return db.transaction((tx) => {
     const rows = tx
@@ -88,6 +99,8 @@ export function claimNotices(
         buildReason: build.pauseReason,
         notBuiltReason: build.notBuiltReason,
         courseId: build.courseId,
+        targetKind: build.targetKind,
+        targetId: build.targetId,
         stage: build.stage,
         text: courseRequest.text,
       })
@@ -131,18 +144,24 @@ export function claimNotices(
           )
         )
         .run()
-    return live.map((r) => ({
-      id: r.id,
-      buildId: r.buildId,
-      kind: r.kind,
-      pauseReason: r.pauseReason,
-      request: shortRequest(r.text),
-      message: message(r.kind, r.pauseReason, r.stage),
-      reason: r.kind === "not_built" ? r.notBuiltReason : null,
-      courseId: r.kind === "done" ? r.courseId : null,
-      stage: r.stage,
-      createdAt: r.createdAt,
-    }))
+    return live.map((r) => {
+      const part =
+        isPartKind(r.targetKind) && r.targetId && r.courseId
+          ? name(r.courseId, r.targetKind, r.targetId)
+          : null
+      return {
+        id: r.id,
+        buildId: r.buildId,
+        kind: r.kind,
+        pauseReason: r.pauseReason,
+        request: part ?? shortRequest(r.text),
+        message: message(r.kind, r.pauseReason, r.stage, part),
+        reason: r.kind === "not_built" ? r.notBuiltReason : null,
+        courseId: r.kind === "done" ? r.courseId : null,
+        stage: r.stage,
+        createdAt: r.createdAt,
+      }
+    })
   })
 }
 
