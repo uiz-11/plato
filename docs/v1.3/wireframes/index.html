@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Plato v1.3 Explorations</title>
+<title>Plato v1.3 Wireframes</title>
 <style>
   :root {
     --ink: #222; --mid: #6b6b6b; --faint: #bbb; --line: #ddd; --fill: #ececec;
@@ -743,35 +743,128 @@
   .x { position: relative; } .x::after { content: ""; position: absolute; inset: -3px; border: 2px solid var(--destructive); border-radius: 8px; }
   .tipst { display: block; background: var(--ink); color: #fff; font-size: 12px; line-height: 1.5; border-radius: var(--r-m); padding: 8px 10px; max-width: 300px; }
   .tipst .link { color: #fff; }
+  /* ================= v1.3 additions: the player ================= */
+  nav.toc a.later { color: var(--mid); border-style: dashed; }
+  nav.toc .sep { font-size: 11px; color: var(--mid); align-self: center; margin-left: 6px; }
+  .scope { display: grid; grid-template-columns: 110px 1fr 200px; gap: 0 16px; font-size: 12px; max-width: 900px; background: var(--paper);
+           border: 1px solid var(--edge); border-radius: var(--r-m); padding: 6px 14px; margin-top: 12px; }
+  .scope > div { padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .scope > div:nth-last-child(-n+3) { border-bottom: 0; }
+  .scope .hdr2 { font-weight: 600; color: var(--mid); }
+  .scope a { color: var(--ink); }
+  .u { text-decoration: underline; text-underline-offset: 3px; }
+  /* Previous / Next while looking back, and the main action on the right */
+  .acts .nav2 { display: flex; gap: 6px; }
+  .acts .btn.ghost.sm { font-weight: 600; }
+  .acts .btn.ghost.sm.hide { visibility: hidden; }
+  .acts .lab { font-size: 11px; color: var(--ink); font-weight: 600; }
+  .grades { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: 1; max-width: 420px; }
+  .grades .btn { background: var(--paper); color: var(--ink); border-width: 1px; border-color: var(--edge); font-weight: 600; }
+  .pfoot .q2 { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  /* review progress segments, as built (ReviewBlock) */
+  .rsegs { display: flex; gap: 4px; }
+  .rsegs i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+  .rsegs i.done { background: var(--ink); }
+  .rsegs i.now { background: var(--faint); }
+  .rsegs i.view { background: var(--ink); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
+  /* answers side by side in time: what the learner typed, then the answer */
+  .ans { border: 1px solid var(--edge); background: #fafafa; border-radius: var(--r-m); padding: 10px 12px; font-size: 13px;
+         display: flex; flex-direction: column; gap: 3px; line-height: 1.5; }
+  .ans .k2 { font-size: 11px; color: var(--mid); }
+  .ans.mine { background: var(--paper); border-style: dashed; border-color: var(--faint); }
+  .said { font-size: 12px; color: var(--mid); }
+  .said b { color: var(--ink); font-weight: 600; }
+  .fbk { border: 1px solid var(--edge); border-radius: var(--r-m); padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+  .fbk b { font-weight: 600; }
+  .opt.mx { border-style: dashed; border-color: var(--faint); color: var(--ink); }
+  .opt.mx::after { content: "✗ your answer"; margin-left: auto; font-size: 10px; color: var(--mid); }
+  .opt.ok2 { border: var(--bw) solid var(--ink); }
+  .opt.ok2::after { content: "✓ correct"; margin-left: auto; font-size: 10px; font-weight: 700; }
+  .blank { display: inline-block; width: 70px; border-bottom: 1.5px solid var(--ink); margin: 0 4px; vertical-align: -2px; }
+  /* O1: the optional answer box */
+  .tryin { display: flex; flex-direction: column; gap: 5px; }
+  .tryin .lbl { font-size: 11px; color: var(--mid); }
+  .tryin .input { color: var(--faint); }
+  .tryin .input.filled { color: var(--ink); }
+  .tryin .input.focus { border: var(--bw-strong) solid var(--ink); }
+  .kbd { display: inline-block; border: 1px solid var(--faint); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; font-size: 10px; color: var(--mid); line-height: 14px; }
+  .keyb { flex: none; height: 170px; background: #d6d6d2; display: grid; place-items: center; font-size: 11px; color: var(--mid); }
+  /* P3: checkpoint result, grouped by lesson */
+  .ckg { border: 1px solid var(--edge); border-radius: var(--r-l); overflow: hidden; background: var(--paper); }
+  .ckg .gh { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: #fafafa; border-bottom: 1px solid var(--line); font-size: 12px; flex-wrap: wrap; }
+  .ckg .gh b { font-weight: 700; }
+  .ckg .gh .sc { color: var(--mid); }
+  .ckg .gh .rr { margin-left: auto; font-size: 12px; }
+  .ckrow { display: grid; grid-template-columns: 14px 1fr 12px; gap: 10px; align-items: start; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.45; }
+  .ckrow:last-child { border-bottom: 0; }
+  .ckrow .mk { font-weight: 700; text-align: center; }
+  .ckrow.bad .mk { color: var(--destructive); }
+  .ckrow.hov { background: var(--fill); }
+  .ckrow .cv { color: var(--mid); font-size: 14px; line-height: 16px; }
+  .ckrow .s { display: block; margin-top: 2px; }
+  .nextl { font-size: 12px; color: var(--mid); display: flex; gap: 8px; align-items: flex-start; }
+  .nextl b { color: var(--ink); font-weight: 600; }
+  /* P4: time's up */
+  .ptop .time.up, .hdr .s.up { color: var(--ink); font-weight: 700; }
+  .upl { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink); }
+  .upl::before { content: "◷"; color: var(--mid); }
+  .ckmark { width: 44px; height: 44px; border-radius: 50%; background: var(--fill); display: grid; place-items: center; font-size: 18px; color: var(--mid); margin: 0 auto; }
+  .main.center .btns { width: auto; }
+  .main.center > .ckmark { width: 44px; flex: none; }
+  /* phone footers */
+  .foot .prow2 { display: flex; gap: 8px; }
+  .foot .prow2 .btn { flex: 1; }
+  .foot .prow2 .btn.sq { flex: none; width: 44px; padding: 0; }
+  .foot .prow2 .btn.ghost.sm { min-height: 40px; }
+  .foot .grades { max-width: none; }
+  .phone .grades .btn { min-height: 44px; padding: 0 4px; }
+  .foot .btn.txt { border: 0; background: none; color: var(--ink); font-weight: 600; font-size: 12px; min-height: 36px; }
 </style>
 </head>
 <body>
 <header class="page">
-  <h1>Plato v1.3 explorations</h1>
-  <p>Early sketches for four candidates that aren't in a version yet: <b>#31</b>, going back to an earlier step during a lesson; <b>#29</b>, a quieter mastery indicator; <b>#65</b>, deleting a course; <b>#32</b>, a reading mode; <b>#63</b>, more control over a course build; and <b>#92</b>, corrections to published lessons. Drawn on the screens as they're built today (<a href="../../v1.2/wireframes/index.html">v1.2</a>). Only what changes is drawn.</p>
+  <h1>Plato v1.3 wireframes</h1>
+  <p>Theme: the player. Drawn on the screens as they're built today (<a href="../../v1.2/wireframes/index.html">v1.2</a>, checked against main); only what changes is drawn. Problem numbers (P3, P4, O1) are from the <a href="../research/player/index.html">player walk-through</a>.</p>
   <p>Example course: <i>How tides work</i>. Yellow notes are for the team, not the app.</p>
+  <div class="scope">
+    <div class="hdr2">Item</div><div class="hdr2">What changes</div><div class="hdr2">Frames</div>
+    <div>#31</div><div>Go back during a session: steps row, and Previous through reviews, lesson and checkpoint; look-only</div><div><a href="#revisit">A1–A8</a>, <a href="#revisit-phone">B1–B3</a>, <a href="#open">D</a></div>
+    <div>O1</div><div>An optional answer box before Show answer in reviews and warm-ups</div><div><a href="#try">J1–J5</a></div>
+    <div>P3</div><div>Checkpoint result lists the questions by lesson, right or wrong, with Reread</div><div><a href="#ckresult">K1–K4</a></div>
+    <div>P4</div><div>Time's up: header and footer line, Recall now or next time, no confetti when cut</div><div><a href="#timeup">L1–L5</a></div>
+    <div>P1, P5</div><div>Behaviour only, no new screens: skip a warm-up already reviewed in the session (P1); resume Read where the learner stopped (P5)</div><div>none</div>
+  </div>
+  <p>Sections C, E–H are earlier explorations for later versions (#29, #65, #32, #63, #92), kept here until v1.4 starts; I is the v1.2 walk-through, already shipped.</p>
 </header>
 
 <nav class="toc">
-  <a href="#revisit">A · Going back to a step #31</a>
+  <a href="#revisit">A · Going back #31</a>
   <a href="#revisit-phone">B · Phone #31</a>
-  <a href="#mastery">C · Mastery indicator #29</a>
-  <a href="#open">D · Open questions #31 #29</a>
-  <a href="#delete">E · Delete a course #65</a>
-  <a href="#reading">F · Reading mode #32</a>
-  <a href="#build">G · Build controls #63</a>
-  <a href="#corrections">H · Corrections #92</a>
-  <a href="#walk">I · v1.2 walk-through fixes</a>
+  <a href="#open">D · Notes #31</a>
+  <a href="#try">J · Try before you see O1</a>
+  <a href="#ckresult">K · Checkpoint result P3</a>
+  <a href="#timeup">L · Time's up P4</a>
+  <span class="sep">Later:</span>
+  <a class="later" href="#mastery">C · Mastery #29</a>
+  <a class="later" href="#delete">E · Delete #65</a>
+  <a class="later" href="#reading">F · Reading mode #32</a>
+  <a class="later" href="#build">G · Build controls #63</a>
+  <a class="later" href="#corrections">H · Corrections #92</a>
+  <a class="later" href="#walk">I · v1.2 fixes</a>
 </nav>
 
 <!-- ============================================================ -->
 <section class="flow" id="revisit">
-  <h2>A. Going back to a step during a lesson (#31)</h2>
-  <p class="sub">The steps row is already on every lesson screen. Each step the learner has finished becomes a button. Looking back changes nothing: no answer is sent or graded again, the learner's place stays where it was, and one button takes them back to it. Steps they haven't reached look the same as today and can't be clicked.</p>
+  <h2>A. Going back during a session (#31)</h2>
+  <p class="sub">Two ways back, both read-only. The <b>steps row</b> jumps to a finished step of the lesson in front of the learner (A1–A4). <b>Previous</b> goes back one screen at a time through everything finished in this session: reviews, the lesson's items, Read, checkpoint questions (A5–A8). Each screen shows what the learner did there: their answer, the right answer, the feedback, the rating. Nothing can be changed or graded again, the review schedule isn't touched, and the main button always goes straight back to where they are.</p>
+  <div class="sflow">
+    <span class="st">Review 1<small>…</small></span><span class="ar">‹</span><span class="st">Review 3</span><span class="ar">‹</span><span class="st">Warm up 1–3<small>Lesson 3</small></span><span class="ar">‹</span><span class="st">Guess 1–2</span><span class="ar">‹</span><span class="st">Read</span><span class="ar">‹</span><span class="st">Recall notes</span><span class="ar">‹</span><span class="st">Exercise 1–3</span><span class="ar">‹</span><span class="st">Answers</span><span class="ar">‹</span><span class="st">Checkpoint Q1–6</span>
+  </div>
+  <p class="sub" style="margin-top:-10px">The order <b>Previous</b> walks: the session's own order, one screen per item. A wrong <i>Sure</i> that came back later is two screens, in the order they happened. The first screen of the session has no Previous.</p>
   <div class="row">
 
     <figure class="d">
-      <figcaption>A1 · At Recall, pointing at Read <span>#31 · WF-E4</span></figcaption>
+      <figcaption>A1 · At Recall: the steps row, and Previous <span>#31 · WF-E4</span></figcaption>
       <div class="win">
         <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 3 · Spring and neap tides<small>How tides work</small></span><span class="time">11 min left</span><span class="ic">⋯</span></div>
         <div class="lsteps v3"><div class="done go"><i></i><span>Warm up</span></div><div class="done go"><i></i><span>Guess first</span></div><div class="done go hov"><i></i><span>Read <i class="n">1</i></span></div><div class="now"><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers <i class="n">2</i></span></div></div>
@@ -780,11 +873,12 @@
           <div class="s">Keywords are fine.</div>
           <div class="input area lg filled">- Sun and Moon in a line → bigger range<br>- right angle → neap<br>- twice a month each</div>
         </div>
-        <div class="pfoot"><div class="acts" style="justify-content:flex-start"><span class="btn">Check</span></div></div>
+        <div class="pfoot"><div class="acts"><span class="btn ghost sm">‹ Previous <i class="n">3</i></span><span class="grow"></span><span class="btn">Check</span></div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Finished steps (✓) are buttons: pointer and underline on hover, a focus ring on keyboard. Clicking opens that step to look at (A2). The current step (●) isn't a button.</span></li>
-        <li><i class="n">2</i><span>Steps not reached yet look exactly as today and aren't buttons. <i>Warm up · none</i> isn't either. No lock icons: the row already reads as “later”, and icons would add the busyness the row doesn't have now.</span></li>
+        <li><i class="n">1</i><span>Finished steps (✓) are buttons: pointer and underline on hover, a focus ring on keyboard. Clicking opens that step's first screen to look at (A2, A3). The current step (●) isn't a button.</span></li>
+        <li><i class="n">2</i><span>Steps not reached yet look exactly as today and aren't buttons. <i>Warm up · none</i> isn't either. No lock icons.</span></li>
+        <li><i class="n">3</i><span><b>Previous</b> sits bottom left on every screen that has something before it; here it opens Read (A2). The main action moves to the right so the two don't sit side by side. That also gives the main button one place on desktop, as the walk-through's P7 asked.</span></li>
       </ol>
     </figure>
 
@@ -803,12 +897,12 @@
             <div class="opt sm right">Twice a month, at new and full Moon</div>
           </div>
         </div>
-        <div class="pfoot"><div class="acts"><span class="grow">Your Recall notes are saved.</span><span class="btn">Back to Recall <i class="n">3</i></span></div></div>
+        <div class="pfoot"><div class="acts"><span class="nav2"><span class="btn ghost sm">‹ Previous</span><span class="btn ghost sm">Next ›</span></span><span class="grow">Your Recall notes are saved.</span><span class="btn">Back to Recall <i class="n">3</i></span></div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The step being looked at is bold and underlined, like a selected tab. Recall keeps its ● so the learner can see where their place is. Clicking Recall in the row does the same as the button.</span></li>
+        <li><i class="n">1</i><span>The step being looked at is bold and underlined, like a selected tab. Recall keeps its ● so the learner can see where their place is. Clicking Recall in the row does the same as the main button.</span></li>
         <li><i class="n">2</i><span>The same Read screen, with the learner's guesses revealed as before. One quiet line says it's a look back; no banner.</span></li>
-        <li><i class="n">3</i><span><i>Done reading</i> is replaced by <b>Back to Recall</b> in the same place. It returns to the exact point: the same Recall phase, exercise and typed text. <i>Picking up where you stopped</i> isn't shown, since they never left.</span></li>
+        <li><i class="n">3</i><span>While looking back the footer is always the same: <b>‹ Previous</b> and <b>Next ›</b> step one screen, and the main button returns to the exact point (same phase, exercise and typed text). From the last finished screen, <i>Next ›</i> also lands on the learner's place.</span></li>
       </ol>
     </figure>
 
@@ -816,50 +910,117 @@
       <figcaption>A3 · Looking back at Guess first <span>#31 · WF-E2</span></figcaption>
       <div class="win">
         <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 3 · Spring and neap tides<small>How tides work</small></span><span class="time">10 min left</span><span class="ic">⋯</span></div>
-        <div class="lsteps v3"><div class="done go"><i></i><span>Warm up <i class="n">2</i></span></div><div class="done view"><i></i><span>Guess first</span></div><div class="done go"><i></i><span>Read</span></div><div class="now away"><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
-        <div class="main player" style="padding-top:20px; gap:14px">
-          <div class="lb"><b>Looking back</b> · 2 guesses <i class="n">1</i></div>
-          <div class="qa">
-            <div class="b"><b>When do spring tides happen?</b></div>
-            <div class="opt sm dis mine">Only in spring</div>
-            <div class="opt sm dis right">Twice a month, at new and full Moon</div>
-            <div class="opt sm dis">When the Moon is closest to Earth</div>
-          </div>
-          <div class="qa">
-            <div class="b"><b>Which tide has the smallest range?</b></div>
-            <div class="opt sm dis mine right">Neap tide</div>
-            <div class="opt sm dis">Spring tide</div>
-          </div>
+        <div class="lsteps v3"><div class="done go"><i></i><span>Warm up</span></div><div class="done view"><i></i><span>Guess first</span></div><div class="done go"><i></i><span>Read</span></div><div class="now away"><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
+        <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="lb"><b>Looking back</b> · Guess 1 of 2 <i class="n">1</i></div>
+          <div class="t" style="font-size:16px">When do spring tides happen?</div>
+          <div class="opt dis mine">Only in spring</div>
+          <div class="opt dis right">Twice a month, at new and full Moon</div>
+          <div class="opt dis">When the Moon is closest to Earth</div>
         </div>
-        <div class="pfoot"><div class="acts"><span class="btn">Back to Recall</span></div></div>
+        <div class="pfoot"><div class="acts"><span class="nav2"><span class="btn ghost sm">‹ Previous <i class="n">2</i></span><span class="btn ghost sm">Next ›</span></span><span class="grow"></span><span class="btn">Back to Recall</span></div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>All of the step's items on one page instead of one at a time, so there's no Next to press through. Options are disabled; the learner's pick and the right answer are marked, as Read already revealed them. No <i>Lock in guess</i>.</span></li>
-        <li><i class="n">2</i><span><i>Warm up</i> works the same: each prompt with its answer shown, no <i>Show answer</i> or <i>Next</i>. Warm-ups aren't rated, so nothing to protect there.</span></li>
+        <li><i class="n">1</i><span>One item per screen, as the learner saw it, instead of the whole step on one page as the exploration had it: Previous and the steps row now open the same screen, so there is one look-back view to learn and to build. Options are disabled; the pick and the right answer are marked, as Read already revealed them. No <i>Lock in guess</i>.</span></li>
+        <li><i class="n">2</i><span>Here Previous goes on to Warm up's last prompt. A warm-up looks back the same way: the prompt, what they typed (O1, section J) and the answer, with no <i>Show answer</i>.</span></li>
       </ol>
     </figure>
 
     <figure class="d">
       <figcaption>A4 · At Answers, looking back at Recall <span>#31 · WF-E4 to E6</span></figcaption>
-      <div class="win fit">
+      <div class="win">
         <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 3 · Spring and neap tides<small>How tides work</small></span><span class="time">6 min left</span><span class="ic">⋯</span></div>
         <div class="lsteps v3"><div class="done go"><i></i><span>Warm up</span></div><div class="done go"><i></i><span>Guess first</span></div><div class="done go"><i></i><span>Read</span></div><div class="done view"><i></i><span>Recall</span></div><div class="optl now away"><i></i><span>Answers</span></div></div>
         <div class="main player" style="padding-top:20px; gap:12px">
-          <div class="lb"><b>Looking back</b> <i class="n">1</i></div>
+          <div class="lb"><b>Looking back</b> · Recall</div>
           <div class="k">What you remembered</div>
           <div class="box soft"><div class="b">- Sun and Moon in a line → bigger range<br>- right angle → neap<br>- twice a month each</div></div>
           <div class="rec"><span class="tick on">✓</span>Spring tides: Sun and Moon in line</div>
           <div class="rec"><span class="tick on">✓</span>Neap tides: at right angles</div>
-          <div class="rec"><span class="tick"></span>Range changes over about 15 days</div>
-          <div class="k" style="margin-top:6px">Exercises · 2 of 2 answered <i class="n">2</i></div>
-          <div class="opt sm dis mine right">Which tide has the smallest range? · Neap tide · Sure</div>
-          <div class="opt sm dis mine">Why are spring tides higher? · The Moon is closer · Not sure</div>
+          <div class="rec"><span class="tick"></span>Range changes over about 15 days <i class="n">1</i></div>
         </div>
-        <div class="pfoot"><div class="acts"><span class="btn">Back to Answers</span></div></div>
+        <div class="pfoot"><div class="acts"><span class="nav2"><span class="btn ghost sm">‹ Previous</span><span class="btn ghost sm">Next ›</span></span><span class="grow"></span><span class="btn">Back to Answers</span></div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Recall shows what the learner wrote, the points they ticked and each exercise with their answer, confidence and feedback, all read-only. Nothing is graded again and the review schedule isn't touched.</span></li>
-        <li><i class="n">2</i><span>If they look back while still inside Recall (say, at exercise 2), only what's finished shows; the current exercise is where <b>Back to Recall</b> returns.</span></li>
+        <li><i class="n">1</i><span>The notes and the points they ticked, read-only. Recall's exercises are their own screens after this one (A6), reached with <b>Next ›</b>.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>A5 · At exercise 3, before answering <span>#31 · WF-E5</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 3 · Spring and neap tides<small>How tides work</small></span><span class="time">8 min left</span><span class="ic">⋯</span></div>
+        <div class="lsteps v3"><div class="done go"><i></i><span>Warm up</span></div><div class="done go"><i></i><span>Guess first</span></div><div class="done go"><i></i><span>Read</span></div><div class="now"><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
+        <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="s">Exercise 3 of 3 · multiple choice</div>
+          <div class="t" style="font-size:16px">Why is the range of a neap tide small?</div>
+          <div class="opt sel">The Sun's pull works partly against the Moon's</div>
+          <div class="opt">The Moon is farther from Earth</div>
+          <div class="opt">The Sun is closer to Earth</div>
+        </div>
+        <div class="pfoot"><div class="acts" style="align-items:flex-end"><span class="btn ghost sm">‹ Previous <i class="n">1</i></span><span class="grow"></span><div class="q2"><span class="lab">How sure are you?</span><div class="grades" style="width:380px"><span class="btn">Sure</span><span class="btn">Not sure</span><span class="btn">Guess</span></div></div></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Leaving an unanswered item keeps it as it is: the option picked or the word typed is still there on return. Nothing is sent until the learner answers. If the item was already answered (feedback showing, <i>Next</i> waiting), they come back to the feedback.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>A6 · Looking back at exercise 2 <span>#31 · WF-E5</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 3 · Spring and neap tides<small>How tides work</small></span><span class="time">8 min left</span><span class="ic">⋯</span></div>
+        <div class="lsteps v3"><div class="done go"><i></i><span>Warm up</span></div><div class="done go"><i></i><span>Guess first</span></div><div class="done go"><i></i><span>Read</span></div><div class="now"><i></i><span>Recall <i class="n">1</i></span></div><div class="optl"><i></i><span>Answers</span></div></div>
+        <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="lb"><b>Looking back</b> · Exercise 2 of 3 · fill in the blank</div>
+          <div class="t" style="font-size:16px">Spring tides happen about every <span class="blank"></span> days.</div>
+          <div class="opt mx">7</div>
+          <div class="opt ok2">15</div>
+          <div class="fbk"><b>Not quite · you said Sure</b><span class="s">You'll see this again later this session.</span><span>New Moon to full Moon is about 15 days, and each brings a spring tide.</span><span class="u">In the brief</span></div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="nav2"><span class="btn ghost sm">‹ Previous</span><span class="btn ghost sm">Next ›</span></span><span class="grow"></span><span class="btn">Back to exercise 3 <i class="n">2</i></span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Inside the current step, the row doesn't change: Recall is still where the learner is.</span></li>
+        <li><i class="n">2</i><span>The main button names where it goes. The screen is the answered state the learner saw, with the same feedback and the confidence they gave, all read-only.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>A7 · Reviews: looking back at review 1 <span>#31 · WF-D1</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Reviews then Lesson 3</span><span class="time">13 min left</span><span class="ic">⋯</span></div>
+        <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="rsegs"><i class="view"></i><i class="now"></i><i></i></div>
+          <div class="lb"><b>Looking back</b> · Review 1 of 3 · How tides work <i class="n">1</i></div>
+          <div class="t" style="font-size:16px">How many high tides does most of the coast get each day?</div>
+          <div class="ans mine"><span class="k2">You wrote</span>Two</div>
+          <div class="ans"><span class="k2">Answer</span>Two, about 12 h 25 min apart, because Earth turns under two bulges of water.</div>
+          <div class="said">You said: <b>Remembered</b> <i class="n">2</i></div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="nav2"><span class="btn ghost sm off">‹ Previous</span><span class="btn ghost sm">Next ›</span></span><span class="grow"></span><span class="btn">Back to review 2</span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The progress segments carry the place: the one being looked at gets a ring, the learner's place stays grey as it is now. Segments aren't buttons; reviews are short, so Previous is enough.</span></li>
+        <li><i class="n">2</i><span>The rating they gave, as text. No grade buttons, so nothing can be rated twice. Review 1 is the session's first screen, so Previous is disabled (kept in place, not hidden, so the footer doesn't shift).</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>A8 · Checkpoint: looking back at question 4 <span>#31 · WF-G1</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Checkpoint 1 <span class="tag dark">open</span></span><span class="time">9 min left</span><span class="ic">⋯</span></div>
+        <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="lb"><b>Looking back</b> · 4 of 6 · Lessons 1–2</div>
+          <div class="t" style="font-size:16px">What causes the second high tide, on the side of Earth away from the Moon?</div>
+          <div class="opt mx">The Sun pulls the water there</div>
+          <div class="opt ok2">The Moon pulls Earth away from that water</div>
+          <div class="opt dis">Wind piles the water up</div>
+          <div class="fbk"><b>Not quite · you said Not sure</b><span>The Moon pulls the near water most, Earth less and the far water least, so the far water is left behind as a second bulge.</span><span class="u">In the brief</span></div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="nav2"><span class="btn ghost sm">‹ Previous</span><span class="btn ghost sm">Next ›</span></span><span class="grow"></span><span class="btn">Back to question 5 <i class="n">1</i></span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Same footer as everywhere else. Previous from question 1 goes on to whatever came before the checkpoint in this session. The result page (K1) opens these same screens, with <b>Back to results</b> as the main button.</span></li>
       </ol>
     </figure>
 
@@ -869,7 +1030,7 @@
 <!-- ============================================================ -->
 <section class="flow" id="revisit-phone">
   <h2>B. Phone (#31)</h2>
-  <p class="sub">The phone shows the steps as text (“Step 4 of 5 · Recall”). That text becomes a menu button; the menu opens right under it.</p>
+  <p class="sub">The phone shows the steps as text (“Step 4 of 5 · Recall”). That text becomes a menu button; the menu opens right under it. Previous is an icon button left of the main button; while looking back, Previous and Next get a row of their own above the way back.</p>
   <div class="row" style="flex-direction:row; flex-wrap:wrap">
 
     <figure class="m">
@@ -883,7 +1044,7 @@
           <div class="s">Keywords are fine.</div>
           <div class="input area lg filled">- Sun and Moon in a line → bigger range</div>
         </div>
-        <div class="foot"><span class="btn">Check</span></div>
+        <div class="foot"><div class="prow2"><span class="btn ghost sq">‹</span><span class="btn">Check</span></div></div>
         <div class="menu steps">
           <div><span class="mk">✓</span>Warm up</div>
           <div class="hov"><span class="mk">✓</span>Guess first</div>
@@ -895,6 +1056,7 @@
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>Same rules as desktop: finished steps open, the current one just closes the menu, later steps are greyed with <i>Later</i>. Rows are 44 px tall.</span></li>
+        <li><i class="n">2</i><span><b>‹</b> is Previous: 44×44, labelled “Previous” for screen readers.</span></li>
       </ol>
     </figure>
 
@@ -910,10 +1072,29 @@
           <div class="prose"><p>Twice a month the Sun, Earth and Moon fall into a line. The Sun's pull adds to the Moon's, so high tides are higher and low tides lower.</p></div>
           <div class="lines"><div class="ln w90"></div><div class="ln w80"></div><div class="ln w60"></div></div>
         </div>
-        <div class="foot"><span class="s ctr">Your Recall notes are saved.</span><span class="btn">Back to Recall</span></div>
+        <div class="foot"><div class="prow2"><span class="btn ghost sm">‹ Previous</span><span class="btn ghost sm">Next ›</span></div><span class="btn">Back to Recall</span></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The step text says where they are; tapping it opens the same menu. The main button sits where <i>Done reading</i> was.</span></li>
+        <li><i class="n">1</i><span>While looking back: Previous and Next on one row, the way back under them, full width. Tapping the step text opens the same menu.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="m">
+      <figcaption>B3 · Checkpoint, looking back <span>#31</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="ic">×</span><span class="grow">Checkpoint 1</span><span class="s">9 min</span><span class="ic">⋯</span></div>
+        <div class="pbody">
+          <div class="lb"><b>Looking back</b> · 4 of 6</div>
+          <div class="t" style="font-size:15px">What causes the second high tide, on the side away from the Moon?</div>
+          <div class="opt mx">The Sun pulls the water there</div>
+          <div class="opt ok2">The Moon pulls Earth away from that water</div>
+          <div class="fbk"><b>Not quite · you said Not sure</b><span>The far water is left behind as a second bulge.</span></div>
+        </div>
+        <div class="foot"><div class="prow2"><span class="btn ghost sm">‹ Previous</span><span class="btn ghost sm">Next ›</span></div><span class="btn">Back to question 5</span></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Reviews look back the same way, with the segments as in A7.</span></li>
       </ol>
     </figure>
 
@@ -967,15 +1148,335 @@
 
 <!-- ============================================================ -->
 <section class="flow" id="open">
-  <h2>D. Open questions (#31, #29)</h2>
+  <h2>D. Notes and open questions (#31, #29)</h2>
   <p class="sub">For the PM and the maintainer.</p>
   <ul class="a11y">
-    <li><b>D1</b> <b>Decided: #31 covers only the steps of the lesson in front of the learner</b>, not earlier parts of the session (the reviews, or a lesson finished earlier in it). Earlier lessons can already be reread from the course.</li>
-    <li><b>D2</b> The session timer keeps running while looking back, since it's real study time. If it runs out while looking back, the end-of-time screen comes after <b>Back to …</b>, as it would at the next step today.</li>
-    <li><b>D3</b> Looking back is screen state only: it isn't saved as the learner's place. If they close with × while looking back, they resume at their real step next time.</li>
-    <li><b>D4</b> For engineering: each step needs a read-only view built from what's already stored (guesses, Recall text, ticks, exercise attempts). If any of that isn't stored today, that piece may need a schema change. Worth a check with the lead before this is planned.</li>
-    <li><b>D5</b> Accessibility: finished steps are buttons inside the list (“Read, done, look back”); the real place keeps <code>aria-current="step"</code>. Opening a step announces “Looking back at Read”; the back button announces the step it returns to.</li>
+    <li><b>D1</b> <b>Decided by the maintainer: going back covers the whole session</b> (its reviews, the lesson in front of the learner, a checkpoint), one screen at a time, and is look-only: the answer and rating as given, never changed or graded again. This replaces the exploration's “current lesson only”. A lesson finished in an earlier session is still reread from the course, not from here.</li>
+    <li><b>D2</b> The session timer keeps running while looking back, since it's real study time. If it runs out while looking back, the end-of-time handling (section L) comes after <b>Back to …</b>, as it would at the next step today.</li>
+    <li><b>D3</b> Looking back is screen state only: it isn't saved as the learner's place. If they close with × while looking back, they resume at their real place next time.</li>
+    <li><b>D4</b> For engineering: each screen needs a read-only view built from what's stored (guesses, warm-up and review answers, Recall text, ticks, exercise and checkpoint attempts with their confidence and grade). The typed answer from O1 (section J) is new and needs storing with the attempt. Worth a check with the lead on anything else that isn't stored today.</li>
+    <li><b>D5</b> Known trade-off: looking back can show an answer that helps with the item in front of the learner (say, question 4's explanation during question 5 of a checkpoint). The same feedback was already on screen a minute earlier, so it isn't a new leak; flagging it in case the spec wants checkpoints treated differently.</li>
+    <li><b>D6</b> Accessibility: finished steps are buttons inside the list (“Read, done, look back”); the real place keeps <code>aria-current="step"</code>. Opening a screen announces “Looking back at exercise 2 of 3”; the main button announces where it returns. <b>‹</b> on a phone has the name “Previous”. Disabled Previous uses <code>aria-disabled</code> so it stays in the tab order with its reason.</li>
+    <li><b>D7</b> Section C (#29) isn't on the v1.3 list as I have it. K1 drops the meters from the checkpoint result, so C2 no longer applies; C1 (Syllabus) stays a candidate for v1.4.</li>
   </ul>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="try">
+  <h2>J. Try before you see: reviews and warm-ups (O1)</h2>
+  <p class="sub">Reviews and warm-ups go <i>Show answer</i> → rate today, so it's easy to peek and call it “Partly”. A one-line box comes before <b>Show answer</b>. It is optional: the button works with it empty. Once the answer is shown, what they typed sits above it, so the self-rating compares two pieces of text instead of a feeling. Nothing is marked by the app; the learner still rates.</p>
+  <div class="row">
+
+    <figure class="d">
+      <figcaption>J1 · Review, before Show answer <span>O1 · WF-D1</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Reviews then Lesson 3</span><span class="time">14 min left</span><span class="ic">⋯</span></div>
+        <div class="main player" style="padding-top:20px; gap:14px">
+          <div class="rsegs"><i class="done"></i><i class="now"></i><i></i></div>
+          <div class="s">Review 2 of 3 · How tides work</div>
+          <div class="t" style="font-size:16px">Why is there a high tide on the side of Earth away from the Moon?</div>
+          <div class="tryin"><span class="lbl">Your answer · optional <i class="n">1</i></span><div class="input focus">Type it, or just think it</div></div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="btn ghost sm">‹ Previous</span><span class="grow"></span><span class="s"><span class="kbd">Enter</span> <i class="n">2</i></span><span class="btn">Show answer</span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>One line that grows to three as they type; focused when the review opens on desktop, so they can start typing at once. Placeholder <i>Type it, or just think it</i> says both are fine. No character limit shown.</span></li>
+        <li><i class="n">2</i><span><kbd>Enter</kbd> in the box shows the answer; <kbd>Shift</kbd>+<kbd>Enter</kbd> is a new line. The key hint is desktop only.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>J2 · Review, answer shown <span>O1 · WF-D1</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Reviews then Lesson 3</span><span class="time">14 min left</span><span class="ic">⋯</span></div>
+        <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="rsegs"><i class="done"></i><i class="now"></i><i></i></div>
+          <div class="s">Review 2 of 3 · How tides work</div>
+          <div class="t" style="font-size:16px">Why is there a high tide on the side of Earth away from the Moon?</div>
+          <div class="ans mine"><span class="k2">You wrote <i class="n">1</i></span>the moon pulls the earth more than the far water</div>
+          <div class="ans"><span class="k2">Answer</span>The Moon pulls Earth more than the far water, so that water is left behind as a second bulge.</div>
+        </div>
+        <div class="pfoot"><div class="acts" style="align-items:flex-end"><span class="btn ghost sm">‹ Previous</span><span class="grow"></span><div class="q2"><span class="lab">How well did you remember? <i class="n">2</i></span><div class="grades" style="width:380px"><span class="btn">Forgot</span><span class="btn">Partly</span><span class="btn">Remembered</span></div></div></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span><b>You wrote</b> is a dashed box (the learner's own text), <b>Answer</b> the solid one, one above the other so the eye goes down from theirs to the right one. If the box was left empty, <i>You wrote</i> isn't shown: the screen is today's.</span></li>
+        <li><i class="n">2</i><span>The grades replace <i>Show answer</i> as today, now at the right. The v1.2 patch for P2 (grades ignore taps just after the reveal) still applies.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>J3 · Warm up, answer shown <span>O1 · WF-E1</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 3 · Spring and neap tides<small>How tides work</small></span><span class="time">13 min left</span><span class="ic">⋯</span></div>
+        <div class="lsteps v3"><div class="now"><i></i><span>Warm up</span></div><div><i></i><span>Guess first</span></div><div><i></i><span>Read</span></div><div><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
+        <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="s">Warm up 1 of 3 · from Lesson 2</div>
+          <div class="t" style="font-size:16px">Roughly how long is it between two high tides?</div>
+          <div class="ans mine"><span class="k2">You wrote</span>12 hours?</div>
+          <div class="ans"><span class="k2">Answer</span>About 12 hours 25 minutes.</div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="btn ghost sm">‹ Previous</span><span class="grow"></span><span class="btn">Next <i class="n">1</i></span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Same box and layout; warm-ups aren't rated, so <b>Next</b> follows as today. Before the reveal it looks like J1 with the steps row on top.</span></li>
+      </ol>
+    </figure>
+
+  </div>
+  <div class="row" style="flex-direction:row; flex-wrap:wrap; margin-top:24px">
+
+    <figure class="m">
+      <figcaption>J4 · Phone, typing <span>O1</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="ic">×</span><span class="grow">Reviews then Lesson 3</span><span class="s">14 min</span><span class="ic">⋯</span></div>
+        <div class="pbody">
+          <div class="rsegs"><i class="done"></i><i class="now"></i><i></i></div>
+          <div class="s">Review 2 of 3 · How tides work</div>
+          <div class="t" style="font-size:15px">Why is there a high tide on the side of Earth away from the Moon?</div>
+          <div class="tryin"><span class="lbl">Your answer · optional</span><div class="input focus filled">the moon pulls the earth more|</div></div>
+        </div>
+        <div class="foot"><div class="prow2"><span class="btn ghost sq">‹</span><span class="btn">Show answer</span></div></div>
+        <div class="keyb">keyboard</div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Not focused on open on a phone, so the keyboard doesn't cover the question; tapping the box opens it. The footer rides above the keyboard, so <b>Show answer</b> is reachable without closing it.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="m">
+      <figcaption>J5 · Phone, answer shown <span>O1</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="ic">×</span><span class="grow">Reviews then Lesson 3</span><span class="s">14 min</span><span class="ic">⋯</span></div>
+        <div class="pbody">
+          <div class="rsegs"><i class="done"></i><i class="now"></i><i></i></div>
+          <div class="s">Review 2 of 3 · How tides work</div>
+          <div class="t" style="font-size:15px">Why is there a high tide on the side of Earth away from the Moon?</div>
+          <div class="ans mine"><span class="k2">You wrote</span>the moon pulls the earth more than the far water</div>
+          <div class="ans"><span class="k2">Answer</span>The Moon pulls Earth more than the far water, so that water is left behind as a second bulge.</div>
+        </div>
+        <div class="foot"><span class="lab s" style="color:var(--ink); font-weight:600">How well did you remember?</span><div class="grades"><span class="btn">Forgot</span><span class="btn">Partly</span><span class="btn">Remembered</span></div><span class="btn txt">‹ Previous</span></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The three grades keep the full width they have today; Previous goes under them as a small text button, away from the grades so it isn't hit by mistake.</span></li>
+      </ol>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="ckresult">
+  <h2>K. Checkpoint result: what was wrong and where to look (P3)</h2>
+  <p class="sub">Today the result says “3 of 6 right”, then six concepts that all read <i>Not yet reviewed</i>. The questions go in their place, grouped by the lesson they test, each marked right or wrong. A lesson with a miss gets <b>Reread</b>; any question opens as it was answered (the #31 look-back screen). The mastery meters leave this page: a checkpoint doesn't move them, which is why they all read <i>Not yet reviewed</i>.</p>
+  <div class="row">
+
+    <figure class="d">
+      <figcaption>K1 · Result, 3 of 6 right <span>P3 · WF-G2</span></figcaption>
+      <div class="win fit">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Checkpoint 1 <span class="tag solid">done</span></span><span class="time">7 min left</span><span class="ic">⋯</span></div>
+        <div class="main player" style="padding-top:20px; gap:14px">
+          <div class="spread"><span class="h" style="font-size:20px">Module 1 checkpoint</span><span class="b" style="font-weight:600">3 of 6 right <i class="n">1</i></span></div>
+          <div class="ckg">
+            <div class="gh"><b>Lesson 1 · Two tides a day</b><span class="sc">1 of 3 right</span><span class="rr u">Reread <i class="n">2</i></span></div>
+            <div class="ckrow bad hov"><span class="mk">✗</span><span>What causes the second high tide, on the side away from the Moon?<span class="s">You picked: The Sun pulls the water there</span></span><span class="cv">›</span></div>
+            <div class="ckrow bad"><span class="mk">✗</span><span>Roughly how long is it between two high tides?<span class="s">You typed: 24 hours</span></span><span class="cv">›</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>Which way does the tidal bulge face?</span><span class="cv">›</span></div>
+          </div>
+          <div class="ckg">
+            <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="sc">2 of 3 right</span><span class="rr u">Reread</span></div>
+            <div class="ckrow bad"><span class="mk">✗</span><span>Which sentence is wrong, and how should it read?<span class="s">You picked the second sentence</span></span><span class="cv">›</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>Why does the Moon pull harder than the Sun?</span><span class="cv">›</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>Spring tides happen about every ___ days.</span><span class="cv">›</span></div>
+          </div>
+          <div class="nextl"><span><b>What happens next</b> · The ideas behind the three you missed come back in your reviews. <i class="n">3</i></span></div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="grow"></span><span class="btn">Continue <i class="n">4</i></span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Heading names the module, the score sits on the right as today. Wrong ones first inside each group, then right ones; lessons in course order.</span></li>
+        <li><i class="n">2</i><span><b>Reread</b> opens that lesson's brief in the sheet <i>In the brief</i> already uses, so the learner stays in the session. Only lessons with a miss have it.</span></li>
+        <li><i class="n">3</i><span>One line so the score doesn't feel like a dead end. Wording to confirm against the schedule rules (K-b below): today a checkpoint answer moves the schedule only for ideas learned before today.</span></li>
+        <li><i class="n">4</i><span>Continue as today. The row is a button (whole row, chevron at the right); the second line under a wrong one says what they answered, so the list is readable without opening anything.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>K2 · A question opened from the result <span>P3 · #31</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Checkpoint 1 <span class="tag solid">done</span></span><span class="time">7 min left</span><span class="ic">⋯</span></div>
+        <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="lb"><b>Looking back</b> · 1 of 6 · Lesson 1</div>
+          <div class="t" style="font-size:16px">What causes the second high tide, on the side of Earth away from the Moon?</div>
+          <div class="opt mx">The Sun pulls the water there</div>
+          <div class="opt ok2">The Moon pulls Earth away from that water</div>
+          <div class="opt dis">Wind piles the water up</div>
+          <div class="fbk"><b>Not quite · you said Not sure</b><span>The Moon pulls the near water most, Earth less and the far water least, so the far water is left behind as a second bulge.</span><span class="u">In the brief</span></div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="nav2"><span class="btn ghost sm">‹ Previous</span><span class="btn ghost sm">Next ›</span></span><span class="grow"></span><span class="btn">Back to results <i class="n">1</i></span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The A8 screen. Previous and Next walk the checkpoint's questions in the order they were asked (not the grouped order), so the numbers stay true; Next from question 6 returns to the result.</span></li>
+      </ol>
+    </figure>
+
+  </div>
+  <div class="row" style="flex-direction:row; flex-wrap:wrap; margin-top:24px">
+
+    <figure class="m">
+      <figcaption>K3 · Phone result <span>P3</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="ic">×</span><span class="grow">Checkpoint 1</span><span class="s">7 min</span><span class="ic">⋯</span></div>
+        <div class="pbody">
+          <div class="spread"><span class="h" style="font-size:18px">Module 1 checkpoint</span><span class="s" style="color:var(--ink); font-weight:600">3 of 6</span></div>
+          <div class="ckg">
+            <div class="gh"><b>Lesson 1 · Two tides a day</b><span class="rr u">Reread</span><span class="sc" style="flex-basis:100%">1 of 3 right</span></div>
+            <div class="ckrow bad"><span class="mk">✗</span><span>What causes the second high tide?<span class="s">You picked: The Sun pulls…</span></span><span class="cv">›</span></div>
+            <div class="ckrow bad"><span class="mk">✗</span><span>How long between two high tides?<span class="s">You typed: 24 hours</span></span><span class="cv">›</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>Which way does the bulge face?</span><span class="cv">›</span></div>
+          </div>
+          <div class="ckg">
+            <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="rr u">Reread</span><span class="sc" style="flex-basis:100%">2 of 3 right</span></div>
+            <div class="ckrow bad"><span class="mk">✗</span><span>Which sentence is wrong?</span><span class="cv">›</span></div>
+          </div>
+        </div>
+        <div class="foot"><span class="btn">Continue</span></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The page scrolls; <i>What happens next</i> is under the last group. Rows are at least 44 px; the second line truncates with an ellipsis.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="m">
+      <figcaption>K4 · All right <span>P3</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="ic">×</span><span class="grow">Checkpoint 1</span><span class="s">7 min</span><span class="ic">⋯</span></div>
+        <div class="pbody">
+          <div class="spread"><span class="h" style="font-size:18px">Module 1 checkpoint</span><span class="s" style="color:var(--ink); font-weight:600">6 of 6</span></div>
+          <div class="ckg">
+            <div class="gh"><b>Lesson 1 · Two tides a day</b><span class="sc" style="margin-left:auto">3 of 3 right</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>What causes the second high tide?</span><span class="cv">›</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>How long between two high tides?</span><span class="cv">›</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>Which way does the bulge face?</span><span class="cv">›</span></div>
+          </div>
+          <div class="ckg">
+            <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="sc" style="margin-left:auto">3 of 3 right</span></div>
+          </div>
+          <div class="nextl"><span><b>What happens next</b> · Module 2 starts with Lesson 3.</span></div>
+        </div>
+        <div class="foot"><span class="btn">Continue</span></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>No Reread when a lesson has no miss. Groups stay open so the right ones can still be looked at; no confetti here, the module's last lesson already had it.</span></li>
+      </ol>
+    </figure>
+
+  </div>
+  <ul class="a11y" style="margin-top:20px">
+    <li><b>K-a</b> A question that tests ideas from two lessons is listed under the later lesson, once. (Checkpoint exercises can tag several concepts.)</li>
+    <li><b>K-b</b> The <i>What happens next</i> line has to match the schedule: today a checkpoint answer reschedules only ideas learned before today (<code>reviewEventConcepts</code>); ideas learned today are already scheduled by Recall. Both end up in reviews, so “come back in your reviews” is true either way; an exact day would need the lead.</li>
+    <li><b>K-c</b> The result is reached again only from this screen; once the learner presses Continue it's gone, as today. Keeping it in the course (Syllabus) would be v1.4 with O2.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="timeup">
+  <h2>L. When time runs out (P4)</h2>
+  <p class="sub">Today at 0 min nothing changes on screen, and the session can end between Read and Recall, which moves Recall to a day when the reading has faded. Three changes: the header says time is up and one line in the footer says what that means; if the cut would fall between Read and Recall, the learner chooses once; a session that was cut short doesn't get confetti. Sessions still end only at a unit boundary, as built.</p>
+  <div class="row">
+
+    <figure class="d">
+      <figcaption>L1 · Time's up while reading <span>P4 · WF-E3</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 1 · Two tides a day<small>How tides work</small></span><span class="time up">Time's up <i class="n">1</i></span><span class="ic">⋯</span></div>
+        <div class="lsteps v3"><div class="done go"><i></i><span>Warm up · none</span></div><div class="done go"><i></i><span>Guess first</span></div><div class="now"><i></i><span>Read</span></div><div><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
+        <div class="main read" style="padding-top:20px">
+          <div class="h">Two bulges of water</div>
+          <div class="prose"><p>The Moon pulls hardest on the water facing it and least on the water on the far side. Earth sits in the middle of that stretch, so the ocean bulges both ways.</p></div>
+          <div class="lines"><div class="ln w90"></div><div class="ln w80"></div><div class="ln w60"></div></div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="btn ghost sm">‹ Previous</span><span class="grow"></span><span class="upl">Finish reading; you can stop after this step. <i class="n">2</i></span><span class="btn">Done reading</span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span><i>0 min left</i> becomes <b>Time's up</b> in the foreground colour. No colour, no animation, no sound: the learner may be mid-sentence. If they chose <i>Hide timer</i>, it stays hidden and only the footer line shows.</span></li>
+        <li><i class="n">2</i><span>One line beside the main button, from the moment time runs out until the step ends. It says the useful part: they can finish what they're on. Announced once to screen readers (polite).</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>L2 · After Done reading: Recall now or next time <span>P4 · new screen</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 1 · Two tides a day<small>How tides work</small></span><span class="time up">Time's up</span><span class="ic">⋯</span></div>
+        <div class="lsteps v3"><div class="done go"><i></i><span>Warm up · none</span></div><div class="done go"><i></i><span>Guess first</span></div><div class="done go"><i></i><span>Read</span></div><div><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
+        <div class="main center" style="gap:10px">
+          <div class="h" style="font-size:20px">Recall while it's fresh?</div>
+          <div class="b" style="color:var(--mid)">Your time is up. Recall is what makes the reading stick, and it works best right after reading. It takes about 5 min. <i class="n">1</i></div>
+          <div class="btns" style="margin-top:8px"><span class="btn">Recall now <i class="n">2</i></span><span class="btn ghost">Stop for today</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Shown only when the unit that would be cut is Recall (with Answers): at other boundaries the session ends as today, since nothing fades as much there. Asked once per session. The minutes come from the same estimate session planning uses (write, tick, exercises, Answers).</span></li>
+        <li><i class="n">2</i><span><b>Recall now</b> is the default and has focus: the reason for the screen. The header keeps <i>Time's up</i> while they go on; the lesson then ends normally, with its celebration. <b>Stop for today</b> ends the session as today (L3). Previous is left off: this is a choice, not a step.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>L3 · Session ended part-way <span>P4 · WF-E8</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Session complete</span><span class="time">15 min</span><span class="ic">⋯</span></div>
+        <div class="main center" style="gap:10px">
+          <div class="ckmark">✓</div>
+          <div class="h" style="font-size:20px">Session complete</div>
+          <div class="b">You read Lesson 1. Next time: Recall, then the rest of the lesson. <i class="n">1</i></div>
+          <div class="btns" style="margin-top:8px"><span class="btn">Keep going</span><span class="btn ghost">Back to Today</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>No confetti when the session ends inside a lesson; confetti stays for a finished lesson, checkpoint or course. The line says what they did first, then where they'll pick up, instead of <i>Part of Lesson 1</i>. Buttons as today.</span></li>
+      </ol>
+    </figure>
+
+  </div>
+  <div class="row" style="flex-direction:row; flex-wrap:wrap; margin-top:24px">
+
+    <figure class="m">
+      <figcaption>L4 · Phone, time's up while reading <span>P4</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="ic">×</span><span class="grow">Lesson 1 · Two tides a day</span><span class="s up">Time's up</span><span class="ic">⋯</span></div>
+        <div class="pbody">
+          <div><span class="mtrig">Step 3 of 5 · Read</span></div>
+          <div class="h">Two bulges of water</div>
+          <div class="prose"><p>The Moon pulls hardest on the water facing it and least on the water on the far side.</p></div>
+          <div class="lines"><div class="ln w90"></div><div class="ln w80"></div><div class="ln w60"></div><div class="ln w90"></div><div class="ln w70"></div></div>
+        </div>
+        <div class="foot"><span class="upl" style="justify-content:center">Finish reading; you can stop after this step.</span><div class="prow2"><span class="btn ghost sq">‹</span><span class="btn">Done reading</span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The line sits above the footer buttons, centred.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="m">
+      <figcaption>L5 · Phone, Recall now or next time <span>P4</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="ic">×</span><span class="grow">Lesson 1 · Two tides a day</span><span class="s up">Time's up</span><span class="ic">⋯</span></div>
+        <div class="pbody" style="justify-content:center; text-align:center">
+          <div class="h" style="font-size:19px">Recall while it's fresh?</div>
+          <div class="b" style="color:var(--mid)">Your time is up. Recall is what makes the reading stick, and it works best right after reading. It takes about 5 min.</div>
+        </div>
+        <div class="foot"><span class="btn">Recall now</span><span class="btn ghost">Stop for today</span></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Buttons full width in the footer, the default on top, like the other end screens on a phone.</span></li>
+      </ol>
+    </figure>
+
+  </div>
 </section>
 
 <!-- ============================================================ -->
