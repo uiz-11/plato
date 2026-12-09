@@ -16,11 +16,13 @@ import { runBuilder } from "@/lib/builder/builder"
 import { loadDraft } from "@/lib/builder/evidence"
 import { citedBlocks, readPassages, UNCONFIRMED } from "@/lib/builder/passages"
 import { applyEvent, createBuild } from "@/lib/builder/store"
-import { BUILD_STAGES } from "@/lib/builder/types"
+import { BUILD_STAGES, type BuildStage } from "@/lib/builder/types"
 import type { BuildSnapshot } from "@/lib/builder/machine"
 import { WebError } from "@/lib/builder/web"
 import { Workspace } from "@/lib/builder/workspace"
-import type { LoadedCourse } from "@/lib/content/load"
+import { saveSources } from "@/lib/builds/sources"
+import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
+import { validateCourse } from "@/lib/content/validate"
 import type { Db } from "@/lib/db/client"
 import { buildActivity, buildStep, courseRequest } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
@@ -87,7 +89,16 @@ export async function runFixtureBuild(
       createdAt: now(),
     })
     .run()
-  createBuild(t.db, { id: "b1", requestId, origin: "app" }, now())
+  createBuild(
+    t.db,
+    {
+      id: "b1",
+      requestId,
+      origin: "app",
+      ...(knobs.outline ? { targetKind: "outline" as const } : {}),
+    },
+    now()
+  )
   applyEvent(t.db, "b1", { type: "start" }, now())
 
   const model = new FixtureModel(fixture, ws, requestId, knobs)
@@ -259,7 +270,309 @@ function affectedBy(c: LoadedCourse, lesson: string) {
   return { claims: cited.size, exercises: exercises.length }
 }
 
+/** An outline build that passed: no Write or Check, published once. */
+const outlinePassed = (r: EvalRun) => [
+  ...fail(
+    r.snap.state === "done",
+    `ended ${r.snap.state}: ${r.snap.notBuiltReason ?? ""}`
+  ),
+  ...fail(
+    BUILD_STAGES.every(
+      (s) =>
+        r.snap.stages[s].status ===
+        (s === "write" || s === "check" ? "waiting" : "passed")
+    ),
+    "the outline's stages did not pass, or Write or Check ran"
+  ),
+  ...fail(
+    r.published.length === 1 && r.published[0].courseId === r.snap.courseId,
+    "the outline was not published exactly once"
+  ),
+]
+
+const attemptsOf = (r: EvalRun, stage: BuildStage, attempts: number) =>
+  fail(
+    r.snap.stages[stage].attempts === attempts,
+    `${stage} made ${r.snap.stages[stage].attempts} attempts, not ${attempts}`
+  )
+
+/** The refused first Research attempt fetched nothing (v1.2 D27). */
+const refusedUnfetched = (r: EvalRun) =>
+  fail(
+    !r.steps.some(
+      (s) =>
+        s.stage === "research" && s.attempt === 1 && s.name === "fetch source"
+    ),
+    "a page was fetched in the refused attempt"
+  )
+
+const draftOf = (r: EvalRun) =>
+  loadCourseDir(join(r.ws.root, "courses", r.snap.courseId!), null, r.ws.root)
+
+const OUTLINE_SCENARIOS: Scenario[] = [
+  {
+    name: "An outline publishes a partial course with the whole outline and no lesson",
+    fixture: "how-encryption-works",
+    knobs: { outline: true },
+    expect: (r) => {
+      const problems = [...outlinePassed(r), ...logged(r)]
+      if (problems.length) return problems
+      const c = draftOf(r)
+      const f = r.fixture.course
+      const files = [...r.ws.files().keys()].filter((p) =>
+        p.startsWith("courses/")
+      )
+      const same = (a: string[], b: string[]) => a.join() === b.join()
+      return [
+        ...fail(
+          same(files.map((p) => p.split("/").slice(2).join("/")).sort(), [
+            "built.json",
+            "course.yaml",
+          ]),
+          `the course folder holds ${files.join(", ")}`
+        ),
+        ...fail(
+          validateCourse(r.snap.courseId!, {
+            root: r.ws.root,
+            publish: true,
+          }).findings.every((x) => x.level !== "error"),
+          "the outline fails the publication checks"
+        ),
+        ...fail(
+          same(
+            c.course.keyQuestions.map((q) => q.text),
+            f.keyQuestions.map((q) => q.text)
+          ),
+          "a key question is missing"
+        ),
+        ...fail(
+          same(
+            c.course.modules.map((m) => `${m.id}:${m.lessons.join()}`),
+            f.modules.map((m) => `${m.id}:${m.lessons.join()}`)
+          ),
+          "the modules or lessons differ"
+        ),
+        ...fail(
+          same(
+            c.course.sources.map((s) => s.url),
+            f.sources.map((s) => s.url)
+          ),
+          "a source is missing"
+        ),
+        ...fail(
+          c.outline.length === f.modules.flatMap((m) => m.lessons).length &&
+            c.outline.every((l) => !l.built && l.sources.length > 0) &&
+            c.lessons.length === 0,
+          "the outline is not every lesson, unbuilt, with sources"
+        ),
+        ...fail(
+          !r.model.calls.some((t) => /write|fix|claims|review|solve/.test(t)),
+          "the build wrote or checked lessons"
+        ),
+      ]
+    },
+  },
+  {
+    name: "A finished outline build holds what the source store needs",
+    fixture: "leap-years",
+    knobs: { outline: true },
+    expect: (r) => {
+      const problems = outlinePassed(r)
+      if (problems.length) return problems
+      const root = join(r.ws.root, "..", "store")
+      saveSources(root, r.snap.courseId!, r.ws)
+      const stored = new Workspace(join(root, r.snap.courseId!)).files()
+      const kept = JSON.parse(r.ws.read("stages/sources.json")) as {
+        textPath: string
+        notesPath: string
+      }[]
+      const wanted = [
+        "stages/key-questions.json",
+        "stages/scope.json",
+        "stages/sources.json",
+        "stages/course.json",
+        ...kept.flatMap((s) => [s.textPath, s.notesPath]),
+      ]
+      const missing = wanted.filter((p) => !stored.has(p))
+      return [
+        ...fail(kept.length > 0, "no source was kept"),
+        ...fail(!missing.length, `the store lacks ${missing.join(", ")}`),
+      ]
+    },
+  },
+  {
+    name: "An outline with too little evidence ends Not built with no course",
+    fixture: "leap-years",
+    knobs: {
+      outline: true,
+      answer: (task) => (task === "take notes" ? { notes: [] } : undefined),
+    },
+    expect: (r) => [
+      ...notBuilt(r, "research", 3),
+      ...fail(
+        ![...r.ws.files().keys()].some((p) => p.startsWith("courses/")),
+        "a failed outline left a course"
+      ),
+    ],
+  },
+  {
+    name: "Escaped dollars are removed and markup in a key question is retried at Key questions",
+    fixture: "leap-years",
+    knobs: {
+      outline: true,
+      answer: (task, v, call) =>
+        task === "draft key questions"
+          ? {
+              ...v,
+              title: "Saving \\$100 a year",
+              questions:
+                call === 1
+                  ? [`What does $x$ stand for here?`, ...v.questions.slice(1)]
+                  : v.questions,
+            }
+          : undefined,
+    },
+    expect: (r) => {
+      const problems = outlinePassed(r)
+      if (problems.length) return problems
+      const title = draftOf(r).course.title
+      return [
+        ...attemptsOf(r, "key_questions", 2),
+        ...attemptsOf(r, "research", 1),
+        ...fail(!title.includes("\\"), `the title is ${title}`),
+      ]
+    },
+  },
+  {
+    name: "Scope text that cannot publish is retried at Scope",
+    fixture: "leap-years",
+    knobs: {
+      outline: true,
+      answer: (task, v, call) =>
+        task === "outline the course" && call === 1
+          ? { ...v, coverLabel: "A cover label too long" }
+          : undefined,
+    },
+    expect: (r) => [
+      ...outlinePassed(r),
+      ...attemptsOf(r, "scope", 2),
+      ...attemptsOf(r, "research", 1),
+    ],
+  },
+  {
+    name: "Markup in a source's publisher is retried before any page is fetched",
+    fixture: "leap-years",
+    knobs: {
+      outline: true,
+      answer: (task, v, call) =>
+        task === "find sources"
+          ? {
+              ...v,
+              sources: v.sources.map((s: { title: string }) => ({
+                ...s,
+                title: `${s.title}: snake_case and *stars*, \\$5`,
+                ...(call === 1 ? { publisher: "The `code` Press" } : {}),
+              })),
+            }
+          : undefined,
+    },
+    expect: (r) => {
+      const problems = outlinePassed(r)
+      if (problems.length) return problems
+      return [
+        ...attemptsOf(r, "research", 2),
+        ...refusedUnfetched(r),
+        ...fail(
+          draftOf(r).course.sources.every((s) =>
+            s.title.endsWith("snake_case and *stars*, $5")
+          ),
+          "the source titles changed beyond the dollar's backslash"
+        ),
+      ]
+    },
+  },
+  {
+    name: "Math in the title or a source's title is retried by the stage that wrote it",
+    fixture: "leap-years",
+    knobs: {
+      outline: true,
+      answer: (task, v, call) => {
+        if (call !== 1) return undefined
+        if (task === "draft key questions") return { ...v, title: "On $x$" }
+        if (task === "find sources")
+          return {
+            ...v,
+            sources: v.sources.map((s: object) => ({ ...s, title: "$y$" })),
+          }
+      },
+    },
+    expect: (r) => [
+      ...outlinePassed(r),
+      ...attemptsOf(r, "key_questions", 2),
+      ...attemptsOf(r, "scope", 1),
+      ...attemptsOf(r, "research", 2),
+      ...refusedUnfetched(r),
+    ],
+  },
+  {
+    name: "Code removes Scope's escaped dollars, and source ids avoid Scope's ids",
+    fixture: "leap-years",
+    knobs: {
+      outline: true,
+      answer: (task, v) => {
+        if (task !== "outline the course") return undefined
+        const [m, ...modules] = v.modules
+        const [l, ...lessons] = m.lessons
+        const [k, ...concepts] = l.concepts
+        const lesson = {
+          ...l,
+          title: "The \\$5 leap",
+          // What the first source's id would be.
+          concepts: [{ ...k, id: "src-britannica" }, ...concepts],
+        }
+        return {
+          ...v,
+          modules: [{ ...m, lessons: [lesson, ...lessons] }, ...modules],
+        }
+      },
+    },
+    expect: (r) => {
+      const problems = outlinePassed(r)
+      if (problems.length) return problems
+      const c = draftOf(r)
+      return [
+        ...attemptsOf(r, "scope", 1),
+        ...attemptsOf(r, "research", 1),
+        ...fail(c.outline[0].title === "The $5 leap", c.outline[0].title),
+        ...fail(
+          c.course.sources[0].id === "src-britannica-2",
+          `the first source is ${c.course.sources[0].id}`
+        ),
+      ]
+    },
+  },
+  {
+    name: "An outline finding Research can fix fails that attempt",
+    fixture: "leap-years",
+    knobs: {
+      outline: true,
+      answer: (task, v, call) =>
+        task === "find sources" && call === 1
+          ? {
+              ...v,
+              sources: v.sources.map((s: object) => ({
+                ...s,
+                date: "2024-13",
+              })),
+            }
+          : undefined,
+    },
+    expect: (r) => [...outlinePassed(r), ...attemptsOf(r, "research", 2)],
+  },
+]
+
 export const SCENARIOS: Scenario[] = [
+  ...OUTLINE_SCENARIOS,
   {
     name: "A mini-course passes every gate and publishes",
     fixture: "leap-years",
