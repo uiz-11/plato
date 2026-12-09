@@ -30,6 +30,10 @@ export const NOTES = `You take research notes on one web page for a course.
 ${UNTRUSTED}
 For each point the course could use, give a short verbatim quote (under 40 words) copied exactly from the page, and where it appears. Only quote text that is on the page.`
 
+/** No exercise answers itself (#117). For every prompt that writes one. */
+const EXERCISE_RULES = `An exercise's prompt must not state the answer, and no wrong option may contradict the premise of the prompt.
+In a spot-the-error exercise the fixes must not reveal which sentence is wrong: do not make them all edit the same sentence.`
+
 const PASSAGE_RULE = `For every paragraph, list item, table cell or lesson field that cites a source, record a passage for each source it cites, in passages/<lesson-id>.yaml as a JSON list: [{"at": "...", "source": "src-id", "quote": "..."}].
 "at" copies the opening of that block as written: at least 24 characters (or the whole block), and enough to differ from every other block of the lesson. "quote" copies at least five words exactly as the source's saved text (sources/<id>.txt, or its notes) has them, with no ellipsis and nothing joined from separate places. Say only what the quote states. A block left without a passage is published labelled uncertain.`
 
@@ -42,6 +46,7 @@ Use exactly the agreed key questions and the researched sources, each cited at l
 Exercise pools: recall (one per concept), review (one per concept, not short) and checkpoint; each exercise tags its concepts and an anchor in a brief that teaches them. Exactly one option is defensible.
 Brief (.md): "# Title" first, 700–1,800 words; every paragraph and list item outside an analogy block ends with :cite[source-ids] or is wrapped in :general[…], :uncertain[…] or :contested[…]. Place ::anchor{#id}, ::guess{#id} and ::misconception{#id} on their own lines; analogies are :::analogy{#id} … :::. No raw HTML, images or footnotes; quotes under 40 words.
 Ids are kebab-case and unique across the course; prefix guesses g-, misconceptions m-, exercises e- (lesson) and x- (checkpoint), anchors a-, analogies an-.
+${EXERCISE_RULES}
 ${AMOUNT_RULE}
 ${PASSAGE_RULE}
 Teach only what the research notes support. When you are done, reply with a one-line summary.`
@@ -50,6 +55,7 @@ export const FIX = `You fix specific problems in a Plato course in the build wor
 ${UNTRUSTED}
 ${COURSE_SHAPE}
 Follow the course rules: cite or label every paragraph, keep ids stable unless a problem is about an id, and keep exactly one defensible option per exercise. Remove or label as :uncertain[…] a claim its source does not support.
+${EXERCISE_RULES}
 ${AMOUNT_RULE}
 ${PASSAGE_RULE}
 The files you may change and their recorded passages are given below, so there is no need to read them again. A block you add or rewrite needs its passage recorded again, in the passage files named below.
@@ -70,6 +76,7 @@ Exercise pools: recall (one per concept) and review (one per concept, not short)
 Brief (.md): "# Title" first, 700–1,800 words; every paragraph and list item outside an analogy block ends with :cite[source-ids] or is wrapped in :general[…], :uncertain[…] or :contested[…]. Place ::anchor{#id}, ::guess{#id} and ::misconception{#id} on their own lines; analogies are :::analogy{#id} … :::. No raw HTML, images or footnotes; quotes under 40 words.
 Ids are kebab-case; prefix guesses g-, misconceptions m-, exercises e-, anchors a-, analogies an-.
 Do not repeat what the earlier lessons already teach, and use their terms and notation.
+${EXERCISE_RULES}
 ${AMOUNT_RULE}
 ${PASSAGE_RULE}
 Teach only what the research notes support. When you are done, reply with a one-line summary.`
@@ -81,6 +88,7 @@ ${PART_SCOPE}
 File: checkpoints/<module-id>.yaml, with exactly the keys id (the module id) and exercises, whose entries have the lesson files' exercise shape.
 ${COURSE_SHAPE}
 Write 6–12 exercises (4–12 in a mini-course), every one in the checkpoint pool, at least one on each lesson of the module. Each tags concepts of one lesson of the module, first, and an anchor in that lesson's brief, and cites only sources those lessons name. Ids are kebab-case and start x-. Exactly one option is defensible from the lessons.
+${EXERCISE_RULES}
 ${AMOUNT_RULE}
 Ask only what the lessons teach. When you are done, reply with a one-line summary.`
 
