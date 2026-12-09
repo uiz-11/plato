@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 // lib/engine/labels, beside the status words they go with.
 
 /** Dash and gap of the skipped (dashed) circle, in viewBox units. */
-const DASH = "2.2 1.7"
+export const DASH = "2.2 1.7"
 
 function Shape({ shape }: { shape: DotShape }) {
   // 12px, drawn in currentColor so it follows the text and the theme.

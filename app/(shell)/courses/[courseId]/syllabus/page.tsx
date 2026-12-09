@@ -85,15 +85,20 @@ function ModuleSection({
           data-status={m.checkpoint.status}
           className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2"
         >
-          <RowTitle build={m.checkpoint.build} className="text-sm font-medium">
-            Checkpoint {m.checkpoint.number}
-          </RowTitle>
           {m.checkpoint.build ? (
             <>
-              <PartState
-                build={m.checkpoint.build}
-                name={`Checkpoint ${m.checkpoint.number}`}
-              />
+              <RowHead>
+                <RowTitle
+                  build={m.checkpoint.build}
+                  className="text-sm font-medium"
+                >
+                  Checkpoint {m.checkpoint.number}
+                </RowTitle>
+                <PartState
+                  build={m.checkpoint.build}
+                  name={`Checkpoint ${m.checkpoint.number}`}
+                />
+              </RowHead>
               <RowRetry
                 build={m.checkpoint.build}
                 courseId={courseId}
@@ -103,9 +108,14 @@ function ModuleSection({
               />
             </>
           ) : (
-            <StatusDot shape={CHECKPOINT_STATUS_DOT[m.checkpoint.status]}>
-              {m.checkpoint.label}
-            </StatusDot>
+            <>
+              <RowTitle build={null} className="text-sm font-medium">
+                Checkpoint {m.checkpoint.number}
+              </RowTitle>
+              <StatusDot shape={CHECKPOINT_STATUS_DOT[m.checkpoint.status]}>
+                {m.checkpoint.label}
+              </StatusDot>
+            </>
           )}
           {m.checkpoint.build?.offer ? (
             <PartMenu
@@ -139,12 +149,14 @@ function LessonRow({
       data-status={l.status}
       className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-1"
     >
-      <RowTitle build={l.build} className="text-sm">
-        {l.number}. {l.title}
-      </RowTitle>
       {l.build ? (
         <>
-          <PartState build={l.build} name={`Lesson ${l.number}`} />
+          <RowHead>
+            <RowTitle build={l.build} className="text-sm">
+              {l.number}. {l.title}
+            </RowTitle>
+            <PartState build={l.build} name={`Lesson ${l.number}`} />
+          </RowHead>
           <RowRetry
             build={l.build}
             courseId={courseId}
@@ -154,9 +166,14 @@ function LessonRow({
           />
         </>
       ) : (
-        <StatusDot shape={LESSON_STATUS_DOT[l.status]}>
-          {l.statusLabel}
-        </StatusDot>
+        <>
+          <RowTitle build={null} className="text-sm">
+            {l.number}. {l.title}
+          </RowTitle>
+          <StatusDot shape={LESSON_STATUS_DOT[l.status]}>
+            {l.statusLabel}
+          </StatusDot>
+        </>
       )}
       {l.build && isActive(l.build) ? (
         <BuildMenu
@@ -202,6 +219,19 @@ function LessonRow({
         <span aria-hidden className="w-11 md:w-8" />
       )}
     </li>
+  )
+}
+
+/**
+ * A row's name and build status. On a phone the status sits under the name,
+ * so the name keeps the row's width and the actions stay to the right of
+ * both lines (v1.2 WF-I2); from `md` they share one line.
+ */
+function RowHead({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-3">
+      {children}
+    </div>
   )
 }
 
