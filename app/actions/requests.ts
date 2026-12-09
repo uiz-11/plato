@@ -13,9 +13,11 @@ import {
   continueBuild as continuePaused,
   startOver,
   submitRequest,
+  tryAgain as queueAgain,
   type BuildPartResult,
   type ContinueResult,
   type StartResult,
+  type TryAgainResult,
 } from "@/lib/builds/requests"
 import { REQUEST_MAX_CHARS, REQUEST_MIN_CHARS } from "@/lib/dal/requests"
 
@@ -98,6 +100,26 @@ export async function buildPart(
 ): Promise<BuildPartResult> {
   await requireLearner()
   const result = queuePart(
+    actionDeps(),
+    Id.parse(courseId),
+    z.enum(["lesson", "checkpoint"]).parse(kind),
+    Id.parse(id)
+  )
+  refresh()
+  return result
+}
+
+/**
+ * *Try again* on a lesson or checkpoint that ended _Not built_, after the
+ * learner confirmed it uses plan usage again (v1.2 FR-006, D47).
+ */
+export async function tryAgain(
+  courseId: unknown,
+  kind: unknown,
+  id: unknown
+): Promise<TryAgainResult> {
+  await requireLearner()
+  const result = queueAgain(
     actionDeps(),
     Id.parse(courseId),
     z.enum(["lesson", "checkpoint"]).parse(kind),

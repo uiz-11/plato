@@ -195,3 +195,23 @@ export function isLongRequest(text: string): boolean {
     text.split("\n").length > REQUEST_PREVIEW.lines
   )
 }
+
+/** How many characters a one-line _Not built_ reason keeps (v1.2 D49). */
+export const REASON_CHARS = 120
+
+/**
+ * A _Not built_ reason on one line (v1.2 D49): its first line that is not
+ * blank, trimmed, and past 120 characters its first 120 and "…". Counts code
+ * points, so a cut never splits one.
+ */
+export function oneLineReason(reason: string): string {
+  const line =
+    reason
+      .split(/\r?\n/)
+      .find((l) => l.trim() !== "")
+      ?.trim() ?? ""
+  const chars = [...line]
+  return chars.length > REASON_CHARS
+    ? `${chars.slice(0, REASON_CHARS).join("")}…`
+    : line
+}

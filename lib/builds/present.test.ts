@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  oneLineReason,
   activityByStage,
   announcement,
   formatAgo,
@@ -176,5 +177,30 @@ describe("isLongRequest (#61)", () => {
   it("previews many lines or many characters", () => {
     expect(isLongRequest("a\nb\nc\nd\ne\nf\ng")).toBe(true)
     expect(isLongRequest("x".repeat(REQUEST_PREVIEW.chars + 1))).toBe(true)
+  })
+})
+
+describe("oneLineReason (v1.2 D49)", () => {
+  it("takes the first line that is not blank, trimmed", () => {
+    expect(oneLineReason("The sources fell short.\nDetails follow.")).toBe(
+      "The sources fell short."
+    )
+    expect(oneLineReason("\n   \n  The sources fell short.  \nMore")).toBe(
+      "The sources fell short."
+    )
+    expect(oneLineReason("\r\n\t\r\nCRLF reason\r\nnext")).toBe("CRLF reason")
+    expect(oneLineReason("   ")).toBe("")
+  })
+
+  it("keeps a line of exactly 120 characters and cuts a longer one after 120", () => {
+    const exact = "a".repeat(120)
+    expect(oneLineReason(exact)).toBe(exact)
+    expect(oneLineReason(`${exact}b`)).toBe(`${exact}…`)
+  })
+
+  it("counts characters, so a cut never splits one", () => {
+    const line = `${"a".repeat(119)}🌊🌊`
+    expect(oneLineReason(line)).toBe(`${"a".repeat(119)}🌊…`)
+    expect(oneLineReason("🌊".repeat(120))).toBe("🌊".repeat(120))
   })
 })
