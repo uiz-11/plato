@@ -11,6 +11,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { and, asc, eq } from "drizzle-orm"
+import { parse, stringify } from "yaml"
 
 import { runBuilder } from "@/lib/builder/builder"
 import { loadDraft } from "@/lib/builder/evidence"
@@ -668,6 +669,28 @@ const untouched = (r: EvalRun, lesson: string) => {
 const sentTo = (r: EvalRun, task: string) =>
   r.model.inputs.filter((i) => i.task === task).map((i) => i.input)
 
+/** Makes the published course contested, with the label in `lesson`. */
+function contested(ws: Workspace, lesson: string | null) {
+  const path = `${dir}course.yaml`
+  const course = parse(ws.read(path))
+  ws.write(
+    path,
+    stringify({
+      ...course,
+      policies: ["contested"],
+      policyNote: "Views differ.",
+      sources: course.sources.map((s: object, i: number) => ({
+        ...s,
+        position: `view ${i % 2}`,
+      })),
+    })
+  )
+  if (lesson) {
+    const brief = `${dir}lessons/${lesson}.md`
+    ws.write(brief, `${ws.read(brief)}\n:contested[Views differ.]\n`)
+  }
+}
+
 const PART_SCENARIOS: Scenario[] = [
   {
     name: "A lesson build sends the outline, its sources and the module's built lessons, and publishes that lesson",
@@ -844,6 +867,60 @@ const PART_SCENARIOS: Scenario[] = [
       ),
     ],
   },
+  {
+    name: "A checkpoint's unsupported claim and display failure are fixed in the checkpoint",
+    fixture: "how-encryption-works",
+    knobs: {
+      part: { kind: "checkpoint", id: CP1, built: [L1, L2] },
+      displayFails: { lesson: `checkpoint:${CP1}`, times: "once" },
+      citeInCheckpoint: true,
+      answer: (task, v, call) =>
+        task === "check claims" && call === 1
+          ? {
+              claims: [
+                {
+                  claim: "An unsupported claim",
+                  verdict: "unsupported",
+                  quote: null,
+                  locator: "None",
+                },
+              ],
+            }
+          : undefined,
+    },
+    expect: (r) => {
+      const [input = ""] = r.model.fixInputs
+      return [
+        ...partPassed(r),
+        ...attemptsOf(r, "check", 2),
+        ...fail(
+          r.model.fixScopes.flat().join() === `${dir}checkpoints/${CP1}.yaml`,
+          `the fix could change ${r.model.fixScopes.flat().join()}`
+        ),
+        ...fail(
+          input.includes(`checkpoint ${CP1}: "An unsupported claim"`),
+          "the fix was pointed at a lesson"
+        ),
+      ]
+    },
+  },
+  ...[true, false].map((labelled): Scenario => ({
+    name: labelled
+      ? "The last lesson of a contested course is not told to label a point when another module has one"
+      : "The last lesson of a contested course is told to label a point when none is labelled",
+    fixture: "how-encryption-works",
+    knobs: {
+      part: { kind: "lesson", id: L4, built: [L1, L2, L3] },
+      published: (ws) => contested(ws, labelled ? L1 : null),
+    },
+    expect: (r) => {
+      const [input] = sentTo(r, "write the lesson")
+      return fail(
+        !!input && input.includes("none labels a contested point") !== labelled,
+        input ? "the note about the label is wrong" : "nothing was written"
+      )
+    },
+  })),
   {
     name: "A published course that fails its checks ends the build before any request",
     fixture: "how-encryption-works",

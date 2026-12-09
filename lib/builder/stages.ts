@@ -804,13 +804,22 @@ async function fix(
         ? [`Record new passages in: ${lessons.map(passagesFile).join(", ")}`]
         : []),
     ].join("\n\n"),
-    tools: {
-      ...courseTools(ctx, p.courseId, [
-        ...allowed,
-        ...lessons.map(passagesFile),
-      ]),
-      ...(part ? { readable: partReadable(ctx, p, part) } : {}),
-    },
+    tools: part
+      ? {
+          ...courseTools(ctx, p.courseId),
+          // And a lesson's new figures, which the gate may have dropped
+          // (D33).
+          writable: (path: string) =>
+            allowed.includes(path) ||
+            lessons.map(passagesFile).includes(path) ||
+            (path.includes("/assets/") &&
+              partWritable(ctx.ws, p.courseId, part, path)),
+          readable: partReadable(ctx, p, part),
+        }
+      : courseTools(ctx, p.courseId, [
+          ...allowed,
+          ...lessons.map(passagesFile),
+        ]),
     maxTurns: FIX_TURNS,
   })
 }
@@ -930,11 +939,16 @@ function partBrief(ctx: StageContext, p: Plan, part: Part): string {
   const contested =
     o.completes &&
     o.course.policies.includes("contested") &&
-    !o.others.some((id) =>
-      ctx.ws
-        .read(`${courseDir(p.courseId)}lessons/${id}.md`)
-        .includes(":contested[")
-    )
+    // The validator counts the label anywhere in the course (D8).
+    !ctx.ws
+      .list()
+      .some(
+        (f) =>
+          f.startsWith(courseDir(p.courseId)) &&
+          /\/(lessons|checkpoints)\//.test(f) &&
+          !own.includes(f) &&
+          ctx.ws.read(f).includes(":contested[")
+      )
   const errors = knownErrors(ctx, p.courseId, part)
   return [
     `Course folder: ${courseDir(p.courseId)}`,
@@ -1310,12 +1324,18 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
           ? unconfirmed
           : [`The passages citing ${item.source}`],
       })
+      // A checkpoint's claims are in its exercises, not in the lesson the
+      // audit entry names (v1.2 D34).
+      const checkpoint = part?.kind === "checkpoint" ? part : null
+      const where = checkpoint ? `checkpoint ${checkpoint.id}` : item.lesson
       problems.push(
         ...bad.map((m) => ({
-          message: `${item.lesson}: ${m}`,
+          message: `${where}: ${m}`,
           files,
-          subject: `claims ${item.lesson} ${item.source}`,
-          replace: `Delete the sentences in ${item.lesson} that cite ${item.source} for these claims, or cite another source that states them.`,
+          subject: `claims ${where} ${item.source}`,
+          replace: checkpoint
+            ? `Change or replace the checkpoint exercises that cite ${item.source} for these claims; the lessons cannot change.`
+            : `Delete the sentences in ${item.lesson} that cite ${item.source} for these claims, or cite another source that states them.`,
         }))
       )
     } else index.claims[key] = { hash: item.hash, entries }
@@ -1454,9 +1474,12 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       const problem = {
         message: `Display: ${f.message}`,
         files:
-          f.lesson && c.lessonsById.has(f.lesson)
-            ? lessonFiles(id, f.lesson)
-            : [],
+          // The preview names a checkpoint's items by its module.
+          part?.kind === "checkpoint" && f.lesson === `checkpoint:${part.id}`
+            ? targetFiles(id, part)
+            : f.lesson && c.lessonsById.has(f.lesson)
+              ? lessonFiles(id, f.lesson)
+              : [],
       }
       // A page-level failure names no file and reruns; another lesson's page
       // is one no attempt can repair (v1.2 D36).

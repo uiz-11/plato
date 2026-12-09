@@ -30,6 +30,9 @@ export interface Knobs {
   /** Builds one part into the fixture's outline course (v1.2 T005), with
    *  `built` already published. */
   part?: { kind: "lesson" | "checkpoint"; id: string; built: string[] }
+  /** The checkpoint's first explanation cites a source of its module, as
+   *  the fixture's own do not. */
+  citeInCheckpoint?: boolean
   /** The part's writer also reaches outside its files: it reads and writes
    *  this lesson, and draws a figure it never uses. */
   overreach?: string
@@ -414,6 +417,15 @@ export class FixtureModel implements BuilderModel {
   }
 
   /** The fixture's files, renamed to the minted id and researched sources. */
+  /** A source the first lesson of module `id` cites. */
+  private moduleSource(id: string): string {
+    const first = this.fixture.course.modules.find((m) => m.id === id)!
+      .lessons[0]
+    return /:cite\[([a-z0-9-]+)/.exec(
+      this.fixture.lessonsById.get(first)!.brief
+    )![1]
+  }
+
   /** The part's files from the fixture course, with its passages. */
   private partCalls(): Record<string, unknown>[] {
     const part = this.knobs.part!
@@ -424,7 +436,14 @@ export class FixtureModel implements BuilderModel {
         `${dir}/checkpoints/${part.id}.yaml`,
         stringify({
           id: part.id,
-          exercises: this.fixture.checkpoints.get(part.id),
+          exercises: this.fixture.checkpoints.get(part.id)!.map((e, i) =>
+            i || !this.knobs.citeInCheckpoint
+              ? e
+              : {
+                  ...e,
+                  explanation: `${e.explanation} :cite[${this.moduleSource(part.id)}]`,
+                }
+          ),
         }),
       ])
     else {

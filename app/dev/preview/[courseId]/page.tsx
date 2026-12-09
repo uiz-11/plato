@@ -15,9 +15,12 @@ import {
   loadCourseDir,
   type LoadedCourse,
 } from "@/lib/content/load"
+import type { Exercise } from "@/lib/content/schema"
 import {
   getRenderedLesson,
+  renderCheckpointExercises,
   renderLesson,
+  type RenderedExercise,
   type RenderedLesson,
   type RenderedOptions,
 } from "@/lib/content/render"
@@ -82,11 +85,6 @@ export default async function PreviewPage(
               text: renderContent(rendered.guesses[g.id]!.options[o.id]!, ctx),
             })),
           }))
-          const options = (o: RenderedOptions | undefined) =>
-            o &&
-            Object.fromEntries(
-              Object.entries(o).map(([id, t]) => [id, renderContent(t, ctx)])
-            )
           return (
             <section
               key={lesson.id}
@@ -127,34 +125,22 @@ export default async function PreviewPage(
                   }}
                 />
               </Item>
-              {lesson.exercises.map((exercise) => {
-                const r = rendered.exercises[exercise.id]!
-                const item: ExerciseItem = {
-                  exercise,
-                  nodes: {
-                    prompt: renderContent(r.prompt, ctx),
-                    explanation: renderContent(r.explanation, ctx),
-                    scenario: r.scenario && renderContent(r.scenario, ctx),
-                    options: options(r.options),
-                    sentences: options(r.sentences),
-                    fixes: options(r.fixes),
-                  },
-                  briefKey: lesson.id,
-                  draftKey:
-                    exercise.type === "short"
-                      ? `display-check:${courseId}:${exercise.id}`
-                      : undefined,
-                }
-                return (
-                  <Item
-                    key={exercise.id}
-                    id={`${lesson.id}/exercise/${exercise.id}`}
-                    label={`Lesson ${number} exercise ${exercise.id}`}
-                  >
-                    <PreviewExercise item={item} />
-                  </Item>
-                )
-              })}
+              {lesson.exercises.map((exercise) => (
+                <Item
+                  key={exercise.id}
+                  id={`${lesson.id}/exercise/${exercise.id}`}
+                  label={`Lesson ${number} exercise ${exercise.id}`}
+                >
+                  <PreviewExercise
+                    item={exerciseItem(
+                      ctx,
+                      exercise,
+                      rendered.exercises[exercise.id]!,
+                      lesson.id
+                    )}
+                  />
+                </Item>
+              ))}
               {lesson.concepts.flatMap((concept) =>
                 (rendered.concepts[concept.id] ?? []).map((p, i) => (
                   <Item
@@ -172,9 +158,69 @@ export default async function PreviewPage(
             </section>
           )
         })}
+        {/* An in-app course's checkpoints are in no lesson (v1.2 D4). The
+            prefix keeps their items apart from any lesson's. */}
+        {course.course.lessonOutlines &&
+          [...course.checkpoints].map(([moduleId, exercises]) => {
+            const rendered = renderCheckpointExercises(course, moduleId)
+            return (
+              <section
+                key={moduleId}
+                aria-label={`Checkpoint of ${moduleId}`}
+                className="flex flex-col gap-6"
+              >
+                {exercises.map((exercise) => (
+                  <Item
+                    key={exercise.id}
+                    id={`checkpoint:${moduleId}/exercise/${exercise.id}`}
+                    label={`Checkpoint exercise ${exercise.id}`}
+                  >
+                    <PreviewExercise
+                      item={exerciseItem(
+                        ctx,
+                        exercise,
+                        rendered[exercise.id]!,
+                        rendered[exercise.id]!.lessonId
+                      )}
+                    />
+                  </Item>
+                ))}
+              </section>
+            )
+          })}
       </main>
     </PreviewRuntime>
   )
+}
+
+/** An exercise as the player shows it, rendered with lesson `lessonId`. */
+function exerciseItem(
+  ctx: ContentContext,
+  exercise: Exercise,
+  r: RenderedExercise,
+  lessonId: string
+): ExerciseItem {
+  const options = (o: RenderedOptions | undefined) =>
+    o &&
+    Object.fromEntries(
+      Object.entries(o).map(([id, t]) => [id, renderContent(t, ctx)])
+    )
+  return {
+    exercise,
+    nodes: {
+      prompt: renderContent(r.prompt, ctx),
+      explanation: renderContent(r.explanation, ctx),
+      scenario: r.scenario && renderContent(r.scenario, ctx),
+      options: options(r.options),
+      sentences: options(r.sentences),
+      fixes: options(r.fixes),
+    },
+    briefKey: lessonId,
+    draftKey:
+      exercise.type === "short"
+        ? `display-check:${ctx.courseId}:${exercise.id}`
+        : undefined,
+  }
 }
 
 function previewCourse(
