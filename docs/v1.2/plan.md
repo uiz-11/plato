@@ -105,6 +105,27 @@ A lesson publication stages the target's files, checks the partial course (FR-01
 - One real app build of the v1.1 tides request (T012), run once. Failures and reruns go to the maintainer first.
 - QA sets the time reserved for acceptance and the real build in `tasks.md`; it is not cut.
 
+## Real build record (T012)
+
+Run once on 2026-12-09 on `main` at 7ff556d, on the maintainer's Mac against the T014 app database, with the model gpt-6.2-sol for every step. The request is the v1.1 tides request (299 characters, unchanged). Numbers come from `npm run build:report`. Lesson 1 was completed in the app by script, and Lesson 2 was then started so that the checkpoint built.
+
+| Build        |        Time | Model requests |    Tokens (input / output) | Check attempts |
+| ------------ | ----------: | -------------: | -------------------------: | -------------: |
+| Outline      |  2 min 13 s |              8 |    45,172 (39,816 / 5,356) |        not run |
+| Lesson 1     | 16 min 30 s |             59 | 423,302 (380,519 / 42,783) |              3 |
+| Lesson 2     |   6 min 8 s |             22 | 186,370 (170,921 / 15,449) |              2 |
+| Checkpoint 1 |   7 min 5 s |             35 | 359,013 (341,648 / 17,365) |              3 |
+
+The four builds used 1,013,857 tokens. None paused or ended _Not built_, and none was run again.
+
+- **SC-001 — missed.** Submitted 11:24:39, Lesson 1 published 11:43:23: 18 min 44 s against 9 min 15 s. The outline took 2 min 13 s, as planned. Lesson 1's Write passed first time in 5 min 10 s; its Check took 11 min 20 s and three attempts: a blind solve of one exercise did not finish and was retried after a temporary problem reaching ChatGPT, then the gate named a factual error in the brief (the length of a lunar day) and two more problems, then the editorial review failed the policy check once.
+- **SC-002 — met.** After Lesson 1 was completed and the queue was empty, `build:report` listed exactly the outline, Lesson 1 and Lesson 2. The course has one module of two lessons, so the checkpoint was not queued then.
+- **Backup and restore — met.** With Lesson 2 built and the checkpoint not, `db:backup` and `db:restore` into a separate data folder gave a server that started on the restored files: five builds, both lessons in `built.json`, and the source store (16 files, 75,669 bytes) present; the course page loaded with Lesson 1 completed and Lesson 2 not started, and Checkpoint 1 as waiting for ChatGPT, since a backup holds no connection.
+- **Checkpoint — met.** Lesson 2 is the last lesson of the course's only module and its checkpoint was not built. Starting Lesson 2 queued the checkpoint alone: no other build was created. It finished in 7 min 5 s on three Check attempts. The source store was removed from the data folder when it published, as D40 describes.
+- **T013 count.** 18 choice and spot-the-error exercises were read in every pool: 4 guesses, 3 multiple-choice, 9 scenario (4 of them in the checkpoint) and 2 spot-the-error. Rule 1 (the prompt gives no answer, and no wrong option contradicts its premise) is broken by 3: `g-timing` (the prompt asks whether the time is shorter or longer, and an option says "exactly 24 hours"), `e-trace-coast` (the prompt asks for the next high tide, and an option is the low-water region) and `x-compare-arrow-spreads` (an option contradicts the sketch's "change less"). Rule 2 (the fixes do not reveal the wrong sentence) holds for both spot-the-error exercises: each fix edits a different sentence. One reader judged each exercise; it was not tested with a learner who did not know the topic.
+
+T012 stays unchecked: SC-001 was missed, and the maintainer decides what follows before anything runs again.
+
 ## Open questions
 
 - **K2 — A lesson that cannot be built blocks the course.** If a lesson ends *Not built* and the learner does not retry it, the course cannot pass it. v1.2 leaves this; v1.3 can take it with replacing unstarted lessons ([#92](https://github.com/uiz-11/plato/issues/92)).
