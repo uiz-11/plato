@@ -139,7 +139,7 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 
 ### Key Entities
 
-- **Look-back** — A read-only view of an item the learner has already finished in the session. It is not a place in the session and is not saved.
+- **Look-back** — A read-only view of an item the learner has already finished in the session, or in the current lesson or checkpoint (FR-001). It is not a place in the session and is not saved.
 - **Typed answer** — The optional text a learner enters before **Show answer** in a review or warm-up. It is shown, never marked.
 
 ## Success Criteria
@@ -159,5 +159,5 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 
 - Looking back covers the current session, including a lesson finished earlier in it, and the current lesson or checkpoint (FR-001). A lesson completed in an earlier session is reread from _Syllabus_ (FR-014), without its earlier answers.
 - In a checkpoint, looking back can show an earlier exercise's feedback while the learner is on a later one. That feedback was already on screen when they answered, so the release accepts it.
-- The look-back view for each item is built from what Plato already stores; the v1.3 plan says where any missing piece (such as the typed answer) is kept.
+- Which warm-ups were asked, and typed answers, are not stored today. The v1.3 plan adds them; warm-ups done before the upgrade cannot be looked back at.
 - A lesson summary (O2), "Last time" on resume (O3), reading mode (#32), build controls (#63), deleting courses (#65) and corrections (#92) are planned for v1.4.
