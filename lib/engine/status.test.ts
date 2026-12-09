@@ -15,11 +15,22 @@ import {
   requestStatus,
   type RequestBuild,
   skippedInSession,
+  targetStatus,
   type CheckpointAttempt,
+  type PartBuild,
   type LessonStatus,
   type Target,
 } from "./status"
-import { done, M1, M2, progress, row, skipped, testCourse } from "./test-course"
+import {
+  done,
+  M1,
+  M2,
+  partial,
+  progress,
+  row,
+  skipped,
+  testCourse,
+} from "./test-course"
 
 describe("lesson status", () => {
   it.each<[string, Parameters<typeof lessonStatus>[0], LessonStatus]>([
@@ -333,6 +344,127 @@ describe("request status", () => {
     })
     expect(requestStatus({ id: "r2" }, [], notBuilt, [earlier])).toMatchObject({
       reason: "Too broad",
+    })
+  })
+})
+
+// v1.2 D29: the engine sees what is built; the outline stays the shape.
+describe("a partial course", () => {
+  const ALL = ["l1", "l2", "l3", "l4"]
+  const m1Done = [done("l1"), done("l2")]
+
+  it("returns an unbuilt next lesson with built: false", () => {
+    expect(nextTarget(partial([done("l1")], ["l1"]))).toEqual({
+      kind: "lesson",
+      lessonId: "l2",
+      built: false,
+    })
+  })
+
+  it("never passes over an unbuilt lesson for a later built one", () => {
+    // l2 is not built, l3 is: l2 is still the next target.
+    expect(nextTarget(partial([done("l1")], ["l1", "l3"]))).toEqual({
+      kind: "lesson",
+      lessonId: "l2",
+      built: false,
+    })
+  })
+
+  it("a built next target carries no built flag", () => {
+    expect(nextTarget(partial([done("l1")], ["l1", "l2"]))).toEqual({
+      kind: "lesson",
+      lessonId: "l2",
+    })
+  })
+
+  it("an unbuilt checkpoint makes way for the next lesson, and comes back once built", () => {
+    const before = partial(m1Done, ["l1", "l2", "l3"], [])
+    expect(checkpointStatus(before, "m1")).toBe("open")
+    expect(nextTarget(before)).toEqual({ kind: "lesson", lessonId: "l3" })
+    const after = partial(m1Done, ["l1", "l2", "l3"], ["m1"])
+    expect(nextTarget(after)).toEqual({ kind: "checkpoint", moduleId: "m1" })
+  })
+
+  it("makes way for the next lesson even when that lesson is not built either", () => {
+    expect(nextTarget(partial(m1Done, ["l1", "l2"]))).toEqual({
+      kind: "lesson",
+      lessonId: "l3",
+      built: false,
+    })
+  })
+
+  it("returns the unbuilt checkpoint with built: false when nothing else is left", () => {
+    const rows = ALL.map((id) => done(id))
+    expect(nextTarget(partial(rows, ALL, ["m2"], M2))).toEqual({
+      kind: "checkpoint",
+      moduleId: "m1",
+      built: false,
+    })
+    // A skipped lesson is still left to learn, so it comes first.
+    const withSkip = [...rows.slice(0, 3), skipped("l4")]
+    expect(nextTarget(partial(withSkip, ALL, ["m2"], M2))).toEqual({
+      kind: "lesson",
+      lessonId: "l4",
+    })
+  })
+
+  it("full_lesson never returns a checkpoint, built or not", () => {
+    const rows = ALL.map((id) => done(id))
+    expect(nextTarget(partial(rows, ALL, []), { lessonsOnly: true })).toBeNull()
+  })
+
+  it("a checkpoint with an unbuilt module lesson stays Locked", () => {
+    expect(checkpointStatus(partial([done("l1")], ["l1"], ["m1"]), "m1")).toBe(
+      "locked"
+    )
+  })
+
+  it("an unbuilt checkpoint is never Done, though it has no exercises", () => {
+    const cp = partial(m1Done, ["l1", "l2"], [])
+    expect(cp.course.modules[0].checkpoint).toEqual([])
+    expect(checkpointStatus(cp, "m1")).not.toBe("done")
+  })
+
+  it("is Complete only when every lesson and checkpoint is built and finished", () => {
+    const rows = ALL.map((id) => done(id))
+    expect(courseStatus(partial(rows, ALL, ["m1", "m2"], [...M1, ...M2]))).toBe(
+      "complete"
+    )
+    // Checkpoint 1 is not built.
+    expect(courseStatus(partial(rows, ALL, ["m2"], M2))).toBe("in_progress")
+    // Lesson 4 is not built, so it was never finished.
+    expect(
+      courseStatus(
+        partial(rows.slice(0, 3), ["l1", "l2", "l3"], ["m1", "m2"], [...M1])
+      )
+    ).toBe("in_progress")
+  })
+
+  it("counts progress over the outline", () => {
+    expect(completedCount(partial([done("l1")], ["l1"]))).toEqual({
+      completed: 1,
+      total: 4,
+    })
+  })
+
+  it("gives an unbuilt target the status of its newest build (D17)", () => {
+    const cp = partial([done("l1")], ["l1"])
+    const b = (seq: number, state: PartBuild["state"]): PartBuild => ({
+      id: `b${seq}`,
+      seq,
+      courseId: "c",
+      targetKind: "lesson",
+      targetId: "l2",
+      state,
+      notBuiltReason: state === "not_built" ? "No sources" : null,
+    })
+    const l2 = { kind: "lesson", lessonId: "l2" } as const
+    expect(targetStatus(cp, l2, [])).toEqual({ status: "planned" })
+    expect(targetStatus(cp, l2, [b(1, "not_built"), b(2, "building")])).toEqual(
+      { status: "building", buildId: "b2" }
+    )
+    expect(targetStatus(cp, { kind: "lesson", lessonId: "l1" }, [])).toEqual({
+      status: "built",
     })
   })
 })

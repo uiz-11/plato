@@ -4,6 +4,7 @@ import { CoffeeIcon, PlayIcon, SparklesIcon } from "lucide-react"
 import { startSession } from "@/app/actions/sessions"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { buildBlockLine } from "@/lib/engine/labels"
 import type { TodayAction, TodayCard as Card_ } from "@/lib/engine/today"
 import type { SessionMinutes } from "@/lib/engine/types"
 import { cn } from "@/lib/utils"
@@ -21,7 +22,21 @@ function cardText(card: Card_): { title: string; line?: string } {
         line: card.text.replace(/^Welcome back\.\s*/, ""),
       }
     case "session":
-      return { title: "Your session", line: card.line }
+      return {
+        title: "Your session",
+        line: card.unbuilt ? `${card.line}. ${card.unbuilt.line}.` : card.line,
+      }
+    case "unbuilt": {
+      // The next activity is not built (v1.2 FR-011, D31): its status, or
+      // what keeps ChatGPT from building it (FR-003).
+      const { next } = card
+      return {
+        title: next.block
+          ? buildBlockLine(next.block, next.courseTitle)
+          : next.line,
+        line: next.detail,
+      }
+    }
     case "next":
       return { title: "Your session", line: card.text }
     case "reviews-due":
@@ -90,6 +105,31 @@ function RequestCourseLink({ primary }: { primary: boolean }) {
   )
 }
 
+function ActionLink({
+  href,
+  primary = false,
+  children,
+}: {
+  href: string
+  primary?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        buttonVariants({
+          variant: primary ? "default" : "outline",
+          size: "lg",
+        }),
+        "min-h-11 focus-visible:ring-ring md:min-h-9"
+      )}
+    >
+      {children}
+    </Link>
+  )
+}
+
 const has = (card: Card_, a: TodayAction) => card.actions.includes(a)
 
 /**
@@ -139,6 +179,10 @@ export function TodayCard({
               <SessionLengthMenu minutes={minutes} />
             </div>
           )}
+          {card.kind === "session" && has(card, "open-settings") && (
+            // Reviews first; the next lesson waits for ChatGPT (FR-003).
+            <ActionLink href="/settings">Open Settings</ActionLink>
+          )}
           {has(card, "start-reviews") && (
             <StartButton kind="standard">Start reviews</StartButton>
           )}
@@ -146,6 +190,26 @@ export function TodayCard({
             <StartButton kind="standard" courseId={card.courseId}>
               Start Lesson 1
             </StartButton>
+          )}
+          {card.kind === "unbuilt" && (
+            <>
+              {has(card, "open-settings") && (
+                <ActionLink href="/settings" primary>
+                  Open Settings
+                </ActionLink>
+              )}
+              {has(card, "view-build") && "buildId" in card.next.status && (
+                <ActionLink
+                  href={`/builds/${card.next.status.buildId}`}
+                  primary
+                >
+                  View build
+                </ActionLink>
+              )}
+              <ActionLink href={`/courses/${card.next.courseId}`}>
+                Open course
+              </ActionLink>
+            </>
           )}
           {has(card, "request-course") && (
             <RequestCourseLink primary={card.kind === "first-run"} />

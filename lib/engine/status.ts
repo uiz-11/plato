@@ -44,6 +44,12 @@ export interface CourseProgress {
    * Exercise ids are unique within a course, so one set serves all modules.
    */
   checkpointAnswered: ReadonlySet<string>
+  /**
+   * What the course holds (v1.2 D29): built lesson ids and the module ids of
+   * built checkpoints. A course built whole holds every lesson and checkpoint.
+   */
+  builtLessons: ReadonlySet<string>
+  builtCheckpoints: ReadonlySet<string>
 }
 
 export type LessonStatus =
@@ -61,6 +67,19 @@ export type RequestStatus =
 export type Target =
   | { kind: "lesson"; lessonId: string }
   | { kind: "checkpoint"; moduleId: string }
+
+/**
+ * `nextTarget`'s answer: `built: false` marks a lesson or checkpoint the
+ * course does not hold yet, whose build status shows instead (v1.2 D29).
+ */
+export type NextTarget = Target & { built?: false }
+
+/** Whether the course holds the target's lesson or checkpoint (D29). */
+export function isBuilt(cp: CourseProgress, target: Target): boolean {
+  return target.kind === "lesson"
+    ? cp.builtLessons.has(target.lessonId)
+    : cp.builtCheckpoints.has(target.moduleId)
+}
 
 // --- Lessons ----------------------------------------------------------------
 
@@ -141,7 +160,8 @@ export function skippedInSession(
 
 /**
  * *Locked* until every lesson of the module is *Completed*, then *Open*;
- * *Done* once every checkpoint exercise has a non-retry attempt (§7.6).
+ * *Done* once every checkpoint exercise has a non-retry attempt (§7.6). An
+ * unbuilt checkpoint has no exercises yet and is never *Done* (v1.2 D29).
  */
 export function checkpointStatus(
   cp: CourseProgress,
@@ -149,6 +169,7 @@ export function checkpointStatus(
 ): CheckpointStatus {
   const m = moduleById(cp.course, moduleId)
   if (m.lessons.some((id) => statusOf(cp, id) !== "completed")) return "locked"
+  if (!cp.builtCheckpoints.has(moduleId)) return "open"
   return m.checkpoint.every((id) => cp.checkpointAnswered.has(id))
     ? "done"
     : "open"
@@ -161,9 +182,17 @@ export function unfinishedLessons(cp: CourseProgress, moduleId: string) {
   )
 }
 
-export function firstOpenCheckpoint(cp: CourseProgress): Module | null {
+/** The first *Open* checkpoint, built or not when `built` is null. */
+export function firstOpenCheckpoint(
+  cp: CourseProgress,
+  built: boolean | null = true
+): Module | null {
   return (
-    cp.course.modules.find((m) => checkpointStatus(cp, m.id) === "open") ?? null
+    cp.course.modules.find(
+      (m) =>
+        checkpointStatus(cp, m.id) === "open" &&
+        (built === null || cp.builtCheckpoints.has(m.id) === built)
+    ) ?? null
   )
 }
 
@@ -255,11 +284,16 @@ export interface NextTargetOptions {
  * A course's next target (§7.6, spec F8): its first *Open* checkpoint; else
  * the first lesson that is *Not started* or *In progress*; else the first
  * *Skipped* lesson; else none.
+ *
+ * An unbuilt lesson is returned in its place with `built: false`, never
+ * passed over. An unbuilt *Open* checkpoint makes way for the lessons after
+ * it, and is returned with `built: false` only when nothing else is left
+ * (v1.2 D29).
  */
 export function nextTarget(
   cp: CourseProgress,
   opts: NextTargetOptions = {}
-): Target | null {
+): NextTarget | null {
   if (!opts.lessonsOnly) {
     const m = firstOpenCheckpoint(cp)
     if (m) return { kind: "checkpoint", moduleId: m.id }
@@ -267,13 +301,21 @@ export function nextTarget(
   const lessons = syllabusLessons(cp.course).filter(
     (id) => !opts.exclude?.has(id)
   )
+  const lesson = (lessonId: string): NextTarget =>
+    cp.builtLessons.has(lessonId)
+      ? { kind: "lesson", lessonId }
+      : { kind: "lesson", lessonId, built: false }
   const active = lessons.find((id) => {
     const s = statusOf(cp, id)
     return s === "not_started" || s === "in_progress"
   })
-  if (active) return { kind: "lesson", lessonId: active }
+  if (active) return lesson(active)
   const skipped = lessons.find((id) => statusOf(cp, id) === "skipped")
-  return skipped ? { kind: "lesson", lessonId: skipped } : null
+  if (skipped) return lesson(skipped)
+  const unbuilt = opts.lessonsOnly ? null : firstOpenCheckpoint(cp, false)
+  return unbuilt
+    ? { kind: "checkpoint", moduleId: unbuilt.id, built: false }
+    : null
 }
 
 // --- Requests ---------------------------------------------------------------
@@ -399,8 +441,8 @@ export type PartStatus =
 export function partStatus(
   course: {
     id: string
-    lessonsById: ReadonlyMap<string, unknown>
-    checkpoints: ReadonlyMap<string, unknown>
+    lessonsById: { has(id: string): boolean }
+    checkpoints: { has(id: string): boolean }
   },
   kind: PartKind,
   targetId: string,
@@ -427,4 +469,20 @@ export function partStatus(
         reason: latest.notBuiltReason!,
       }
     : { status: latest.state as ActiveBuildState, buildId: latest.id }
+}
+
+/** A target's build status in a course with progress (D17, D31). */
+export function targetStatus(
+  cp: CourseProgress,
+  target: Target,
+  builds: readonly PartBuild[]
+): PartStatus {
+  const course = {
+    id: cp.course.id,
+    lessonsById: cp.builtLessons,
+    checkpoints: cp.builtCheckpoints,
+  }
+  return target.kind === "lesson"
+    ? partStatus(course, "lesson", target.lessonId, builds)
+    : partStatus(course, "checkpoint", target.moduleId, builds)
 }

@@ -14,6 +14,8 @@ import { notFound, redirect } from "next/navigation"
 import { requireLearner } from "@/lib/auth/learner"
 import { now, today } from "@/lib/clock"
 import {
+  checkpointExerciseLesson,
+  getRenderedCheckpoint,
   getRenderedLesson,
   type RenderedExercise,
   type RenderedLesson,
@@ -41,7 +43,7 @@ import {
   scoreLabel,
   sessionWork,
   summaryLine,
-  targetLabel,
+  nextTargetLabel,
 } from "@/lib/engine/labels"
 import { mastery, type Mastery } from "@/lib/engine/mastery"
 import {
@@ -110,6 +112,7 @@ import {
   nextTarget,
   skippedInSession,
   syllabusLessons,
+  targetStatus,
   type Target,
 } from "@/lib/engine/status"
 import type {
@@ -128,6 +131,7 @@ import {
   loadAssemblyState,
   loadCourseState,
   readLessonRow,
+  readRequestBuilds,
   readSettings,
   recordShownUp,
   type Conn,
@@ -743,9 +747,11 @@ function renderedLesson(courseId: string, lessonId: string): RenderedLesson {
 
 function exerciseItem(
   rendered: RenderedLesson,
-  exercise: Exercise
+  exercise: Exercise,
+  /** A checkpoint's own rendered exercises, from its file (v1.2 D4). */
+  checkpoint: Readonly<Record<string, RenderedExercise>> | null = null
 ): ExerciseItemView {
-  const r = rendered.exercises[exercise.id]
+  const r = rendered.exercises[exercise.id] ?? checkpoint?.[exercise.id]
   if (!r) throw new Error(`No exercise ${exercise.id}`)
   return {
     exercise,
@@ -1036,17 +1042,27 @@ function recallExercisesUnit(
       stage === "done"
         ? {
             heading: `Lesson ${number} complete`,
-            line: celebrationLine(cp, lesson),
+            line: celebrationLine(cp, lesson, readRequestBuilds(tx)),
           }
         : null,
   }
 }
 
-/** The lesson of `cp` whose exercises include `exerciseId`. */
+/**
+ * An exercise of `cp` and the lesson it is on: in a lesson file, or, in an
+ * in-app course, in a built checkpoint's file, on the lesson of its module
+ * it names (v1.2 D4).
+ */
 function lessonWithExercise(cp: CourseState, exerciseId: string) {
   for (const l of cp.loaded.lessons) {
     const exercise = l.lesson.exercises.find((e) => e.id === exerciseId)
     if (exercise) return { loaded: l, exercise }
+  }
+  for (const [moduleId, exercises] of cp.loaded.checkpoints) {
+    const exercise = exercises.find((e) => e.id === exerciseId)
+    if (!exercise) continue
+    const lessonId = checkpointExerciseLesson(cp.loaded, moduleId, exercise)
+    return { loaded: cp.loaded.lessonsById.get(lessonId)!, exercise }
   }
   throw new Error(`No exercise ${cp.course.id}:${exerciseId}`)
 }
@@ -1064,12 +1080,16 @@ function checkpointUnit(
   const over = pos.index >= queue.length
   const briefs: Record<string, BriefView> = {}
   const drafts: Record<string, DraftView> = {}
+  // An in-app course's checkpoint exercises are in no lesson file (v1.2 D4).
+  const own = cp.course.lessonOutlines
+    ? getRenderedCheckpoint(courseId, mod.id)
+    : null
   const items = over
     ? []
     : queue.map((id): ExerciseItemView => {
         const { loaded, exercise } = lessonWithExercise(cp, id)
         const rendered = renderedLesson(courseId, loaded.lesson.id)
-        const view = exerciseItem(rendered, exercise)
+        const view = exerciseItem(rendered, exercise, own)
         // Like reviews, without the learner's guesses: they belong to the
         // lesson, not to the checkpoint.
         briefs[view.briefKey] ??= { courseId, lesson: rendered, guessPicks: {} }
@@ -1196,10 +1216,14 @@ function summaryUnit(
     attempts: sessionAttempts(tx, row.id),
   })
   const next = cp ? nextTarget(cp) : null
+  const builds = readRequestBuilds(tx)
   const line = summaryLine(
     cp?.course ?? null,
     work,
-    cp && next ? targetLabel(cp, next) : null
+    // An unbuilt next part says its status (v1.2 D31).
+    cp && next
+      ? nextTargetLabel(cp, next, targetStatus(cp, next, builds))
+      : null
   )
   // **Keep going** stays in this session's course (R16).
   const courseId = row.courseId ?? undefined
@@ -1218,6 +1242,7 @@ function summaryUnit(
         schedules: state.schedules,
         reviewsAnsweredToday: state.reviewsAnsweredToday,
         courses: state.courses,
+        builds,
       })
     )
   return {

@@ -5,8 +5,12 @@ import { EST, RECALL_EXERCISES_MAX } from "./constants"
 import {
   courseStatus,
   nextTarget,
+  targetStatus,
   type CourseProgress,
   type CourseStatus,
+  type NextTarget,
+  type PartBuild,
+  type PartStatus,
   type Target,
 } from "./status"
 import {
@@ -79,34 +83,58 @@ export interface CourseCandidate extends CourseProgress {
  */
 export function chooseSessionCourse(
   courses: readonly CourseCandidate[],
-  courseId?: string
+  courseId?: string,
+  kind: SessionKind = "standard"
 ): CourseCandidate | null {
   if (courseId !== undefined) {
     const c = courses.find((c) => c.course.id === courseId)
     if (!c) throw new Error(`No course ${courseId}`)
     return c
   }
+  // A course whose next part is built goes before one waiting for a build
+  // (v1.2 D30); otherwise the most recently used.
+  const ready = (c: CourseCandidate) => nextFor(kind, c)?.built !== false
   let best: CourseCandidate | null = null
   for (const c of courses) {
     const status: CourseStatus = courseStatus(c)
     const eligible =
       status === "in_progress" || (status === "ready" && c.hadSession)
     if (!eligible) continue
-    if (!best || (c.lastUsedAt ?? -Infinity) > (best.lastUsedAt ?? -Infinity)) {
+    const rank = (x: CourseCandidate) =>
+      [ready(x) ? 1 : 0, x.lastUsedAt ?? -Infinity] as const
+    const [cr, cu] = rank(c)
+    if (!best) {
       best = c
+      continue
     }
+    const [br, bu] = rank(best)
+    if (cr > br || (cr === br && cu > bu)) best = c
   }
   return best
 }
 
-/** The target a session of `kind` takes in its course. */
+/** The course's next target for a session of `kind`, built or not. */
+function nextFor(
+  kind: SessionKind,
+  cp: CourseProgress | null,
+  exclude?: ReadonlySet<string>
+): NextTarget | null {
+  if (!cp || kind === "reviews_only") return null
+  return nextTarget(cp, { exclude, lessonsOnly: kind === "full_lesson" })
+}
+
+/**
+ * The target a session of `kind` takes in its course: the next target only
+ * when it is built, so a session never jumps past an unbuilt lesson (v1.2
+ * D30).
+ */
 export function sessionTarget(
   kind: SessionKind,
   cp: CourseProgress | null,
   exclude?: ReadonlySet<string>
 ): Target | null {
-  if (!cp || kind === "reviews_only") return null
-  return nextTarget(cp, { exclude, lessonsOnly: kind === "full_lesson" })
+  const next = nextFor(kind, cp, exclude)
+  return next && next.built !== false ? next : null
 }
 
 export interface AssemblyInput {
@@ -119,11 +147,16 @@ export interface AssemblyInput {
   /** Non-retry review attempts answered today, across courses. */
   reviewsAnsweredToday: number
   courses: readonly CourseCandidate[]
+  /** Builds, for the status of an unbuilt next target (v1.2 D30). */
+  builds?: readonly PartBuild[]
 }
 
 export interface Assembly {
   courseId: string | null
+  /** Always built (D30). */
   target: Target | null
+  /** The course's next target when it is not built, with its status (D31). */
+  unbuilt: { target: Target; status: PartStatus } | null
   /** The chosen due rows, most overdue first. */
   reviews: ScheduleRow[]
   /** Due concepts before the cap and sizing. */
@@ -131,22 +164,45 @@ export interface Assembly {
   capLeft: number
 }
 
-/** Session assembly at start (§7.7). Today runs it for its line too. */
+/**
+ * Session assembly at start (§7.7). Today runs it for its line too. An
+ * unbuilt next target is not the session's target; while its build is
+ * *Queued* or *Building* the reviews still leave time for it, which the
+ * session takes if it is built by the time they end (v1.2 D30, K1).
+ */
 export function assembleSession(input: AssemblyInput): Assembly {
-  const course = chooseSessionCourse(input.courses, input.courseId)
-  const target = sessionTarget(input.kind, course)
+  const course = chooseSessionCourse(input.courses, input.courseId, input.kind)
+  const next = nextFor(input.kind, course)
+  const unbuilt =
+    course && next?.built === false
+      ? {
+          target: next,
+          status: targetStatus(course, next, input.builds ?? []),
+        }
+      : null
+  const target = unbuilt ? null : next
   const due = dueConcepts(input.schedules, input.today)
   const capLeft = reviewCapLeft(input.reviewsAnsweredToday)
   const n = reviewCount({
     kind: input.kind,
     minutes: input.minutes,
-    hasTarget: target !== null,
+    hasTarget:
+      target !== null ||
+      unbuilt?.status.status === "queued" ||
+      unbuilt?.status.status === "building",
     due: due.length,
     capLeft,
   })
   return {
     courseId: course?.course.id ?? null,
     target,
+    unbuilt: unbuilt && {
+      target:
+        unbuilt.target.kind === "lesson"
+          ? { kind: "lesson", lessonId: unbuilt.target.lessonId }
+          : { kind: "checkpoint", moduleId: unbuilt.target.moduleId },
+      status: unbuilt.status,
+    },
     reviews: due.slice(0, n),
     due: due.length,
     capLeft,

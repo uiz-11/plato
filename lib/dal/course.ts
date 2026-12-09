@@ -10,13 +10,18 @@ import { today } from "@/lib/clock"
 import { getRenderedCourse } from "@/lib/content/render"
 import { getDb } from "@/lib/db/client"
 import { answerNote, conceptSchedule } from "@/lib/db/schema"
+import type { BuildBlock } from "@/lib/chatgpt/state"
 import {
+  buildBlockLine,
   checkpointRowLabel,
   completedLabel,
   COURSE_STATUS_LABEL,
   mainButtonLabel,
   plural,
   syllabusLessonLabel,
+  targetLabel,
+  unbuiltLine,
+  waitsForConnection,
 } from "@/lib/engine/labels"
 import {
   mastery,
@@ -32,12 +37,14 @@ import {
   lessonNumber,
   nextTarget,
   statusOf,
+  targetStatus,
   type CheckpointStatus,
   type CourseStatus,
   type LessonStatus,
 } from "@/lib/engine/status"
 
-import { loadCourseState, type CourseState } from "./load"
+import { readBuildBlock } from "./chatgpt"
+import { loadCourseState, readRequestBuilds, type CourseState } from "./load"
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -74,6 +81,19 @@ export interface CourseHeaderView {
    * Null for a *Complete* course, or one with nothing left to target.
    */
   mainButton: { label: string } | null
+  /**
+   * In place of the main button, the next target when it is not built: its
+   * build status, or why ChatGPT cannot build it (v1.2 FR-003, D31).
+   */
+  unbuilt: {
+    /** "Lesson 1 is building", "Lesson 1 wasn't built". */
+    line: string
+    /** The build page that explains the status. */
+    buildId: string | null
+    block: BuildBlock | null
+    /** The connection's fix, when `block` is set. */
+    blockLine: string | null
+  } | null
 }
 
 /**
@@ -84,7 +104,8 @@ export const getCourseHeader = cache(async function getCourseHeader(
 ): Promise<CourseHeaderView> {
   const c = await courseOr404(courseId)
   const status = courseStatus(c)
-  const label = mainButtonLabel(c, status, nextTarget(c))
+  const next = nextTarget(c)
+  const label = mainButtonLabel(c, status, next?.built === false ? null : next)
   return {
     courseId,
     title: c.course.title,
@@ -98,8 +119,29 @@ export const getCourseHeader = cache(async function getCourseHeader(
       `as of ${formatAsOf(c.course.asOf)}`,
     ].join(" · "),
     mainButton: label ? { label } : null,
+    unbuilt: next?.built === false ? unbuiltHeader(c, next) : null,
   }
 })
+
+function unbuiltHeader(
+  c: CourseState,
+  next: Parameters<typeof targetStatus>[1]
+): CourseHeaderView["unbuilt"] {
+  const s = targetStatus(c, next, readRequestBuilds(getDb()))
+  if (s.status === "built") return null
+  // Only a part waiting to start waits for the connection; one that wasn't
+  // built keeps its reason and build page (FR-003).
+  const block = waitsForConnection(s.status) ? readBuildBlock() : null
+  const name = targetLabel(c, next)
+  return {
+    line: block
+      ? `${name} is waiting for ChatGPT`
+      : unbuiltLine(name, s.status),
+    buildId: "buildId" in s ? s.buildId : null,
+    block,
+    blockLine: block ? buildBlockLine(block, "this course") : null,
+  }
+}
 
 // --- Syllabus (WF-C1) -------------------------------------------------------
 
@@ -186,15 +228,19 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
         return {
           lessonId: id,
           number: lessonNumber(c.course, id),
-          title: c.loaded.lessonsById.get(id)!.lesson.title,
+          // An unbuilt lesson's title comes from the outline (T009 adds its
+          // build status).
+          title: c.loaded.outline.find((l) => l.id === id)!.title,
           status,
           statusLabel: syllabusLessonLabel(
             status,
             c.lessons.get(id)?.position ?? null
           ),
           mastery: status === "completed" ? conceptMastery(id) : null,
-          menu:
-            status === "skipped"
+          // Only a built lesson can be skipped (lessons.ts refuses others).
+          menu: !c.loaded.lessonsById.has(id)
+            ? null
+            : status === "skipped"
               ? "unskip"
               : status === "completed"
                 ? null
@@ -247,7 +293,8 @@ export async function getAnswersView(courseId: string): Promise<AnswersView> {
     .where(eq(answerNote.courseId, courseId))
     .orderBy(asc(answerNote.createdAt), asc(answerNote.id))
     .all()
-  const lessonOrder = c.loaded.lessons.map((l) => l.lesson)
+  // The outline, unbuilt lessons included (v1.2 FR-013).
+  const lessonOrder = c.loaded.outline
   return {
     keyQuestions: c.course.keyQuestions.map((q) => ({
       id: q.id,

@@ -2,6 +2,7 @@
 // target names, the session line, the summary line, status words and item
 // labels. Kept here so Today, the course page and the player cannot disagree.
 
+import type { BuildBlock } from "@/lib/chatgpt/state"
 import type { Course, ExerciseType } from "@/lib/content/schema"
 
 import { MASTERY_LABEL } from "./mastery"
@@ -16,6 +17,7 @@ import {
   type CourseProgress,
   type CourseStatus,
   type LessonStatus,
+  type PartStatus,
   type Target,
 } from "./status"
 import type { LessonStep } from "./lesson"
@@ -119,6 +121,61 @@ export function targetLabel(cp: CourseProgress, target: Target): string {
   const position = cp.lessons.get(target.lessonId)?.position ?? null
   const step = position && stepLabel(position)
   return step ? `${name} from ${step}` : name
+}
+
+/** An unbuilt part's status, lowercase (v1.2 D17, D31). */
+export type UnbuiltStatus = Exclude<PartStatus["status"], "built">
+
+export const UNBUILT_STATUS_WORD: Record<UnbuiltStatus, string> = {
+  planned: "planned",
+  queued: "queued",
+  building: "building",
+  paused: "paused",
+  not_built: "not built",
+}
+
+/**
+ * Whether a connection that cannot build holds the part up (FR-003): only a
+ * part waiting to start. Reconnecting does not fix one that wasn't built.
+ */
+export const waitsForConnection = (status: UnbuiltStatus) =>
+  status === "planned" || status === "queued" || status === "paused"
+
+/** "Lesson 3 is building", "Checkpoint 1 wasn't built" (D31). */
+export function unbuiltLine(name: string, status: UnbuiltStatus): string {
+  return status === "not_built"
+    ? `${name} wasn't built`
+    : `${name} is ${UNBUILT_STATUS_WORD[status]}`
+}
+
+/**
+ * Why the rest of a course cannot be built, naming the fix (v1.2 FR-003,
+ * WF C2): `course` is its title, or "this course" on its own page.
+ */
+export function buildBlockLine(block: BuildBlock, course: string): string {
+  switch (block) {
+    case "not_eligible":
+      return "This ChatGPT account can't build courses. Switch accounts in Settings."
+    case "usage_limit":
+      return "You've reached your ChatGPT usage limit. Building continues when usage is available."
+    default:
+      return `Reconnect ChatGPT to build the rest of ${course}`
+  }
+}
+
+/**
+ * A next target in Today's format, with its status when it is not built:
+ * "Lesson 5 (building)" (D31).
+ */
+export function nextTargetLabel(
+  cp: CourseProgress,
+  target: Target,
+  status: PartStatus
+): string {
+  const label = targetLabel(cp, target)
+  return status.status === "built"
+    ? label
+    : `${label} (${UNBUILT_STATUS_WORD[status.status]})`
 }
 
 /** "9 reviews, then Lesson 4 from Recall" (WF-A1). */

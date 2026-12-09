@@ -56,3 +56,17 @@ export const CONNECTION_STATE_LABEL: Record<ConnectionState, string> = {
   needs_reconnecting: "Needs reconnecting",
   not_eligible: "Not eligible",
 }
+
+/**
+ * Why ChatGPT cannot build now (v1.2 FR-003): a connection that is not
+ * *Connected*, or an observed usage limit. Null when it can.
+ */
+export type BuildBlock = Exclude<ConnectionState, "connected"> | "usage_limit"
+
+export function buildBlock(
+  state: ConnectionState,
+  usageLimited: boolean
+): BuildBlock | null {
+  if (state !== "connected") return state
+  return usageLimited ? "usage_limit" : null
+}

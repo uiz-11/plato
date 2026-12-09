@@ -7,7 +7,9 @@ import { getDb } from "@/lib/db/client"
 import { todayView, type TodayView } from "@/lib/engine/today"
 import type { SessionMinutes } from "@/lib/engine/types"
 
+import { readBuildBlock } from "./chatgpt"
 import {
+  isPartial,
   loadAssemblyState,
   readRequestBuilds,
   readRequests,
@@ -49,6 +51,9 @@ export async function getTodayView(): Promise<TodayPageView> {
     published: catalogPublished(),
     notBuilt: readNotBuilt(),
     builds,
+    parts: builds,
+    // Only a partial course can wait for ChatGPT (v1.2 FR-003).
+    buildBlock: state.courses.some(isPartial) ? readBuildBlock() : null,
   })
   return { ...view, shownUpDays: shown.days, minutes }
 }
