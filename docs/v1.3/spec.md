@@ -8,7 +8,7 @@
 
 **Baseline:** [Plato v1.2 specification](../v1.2/spec.md)
 
-**Input** — v1.3 improves the player. The learner can go back and look at anything they have already done in a session, and can type an answer before seeing it in reviews and warm-ups. It also fixes four rough spots from the v1.3 player walk-through: a repeated warm-up, a checkpoint result that does not say what went wrong, time running out without warning, and resuming Read at the top. Resolves [#31](https://github.com/uiz-11/plato/issues/31), widened by the maintainer to cover every item in a session, and items O1, P1, P3, P4 and P5 of the [v1.3 player walk-through](research/player/index.html). Screens are in the [v1.3 wireframes](wireframes/index.html).
+**Input** — v1.3 improves the player. The learner can go back and look at anything they have already done in a session, and can type an answer before seeing it in reviews and warm-ups. It also fixes four rough spots from the v1.3 player walk-through: a repeated warm-up, a checkpoint result that does not say what went wrong, time running out without warning, and resuming Read at the top. Resolves [#31](https://github.com/uiz-11/plato/issues/31), widened by the maintainer to cover every item in a session and rereading completed lessons, and items O1, P1, P3, P4 and P5 of the [v1.3 player walk-through](research/player/index.html). Screens are in the [v1.3 wireframes](wireframes/index.html).
 
 ## User Scenarios & Testing
 
@@ -25,6 +25,7 @@ As a learner, I want to go back to an earlier question or step and look at it, s
 1. **Given** the learner is at Recall, **when** they open Read from the steps row, **then** Read shows the brief and their revealed guesses, and **Back to Recall** returns them to the same Recall phase, exercise and typed text.
 2. **Given** the learner is on review 3 of 3, **when** they go back to review 2, **then** it shows their answer and grade, with no way to change either.
 3. **Given** the learner is on checkpoint exercise 4, including after resuming the checkpoint in a new session, **when** they go back to exercise 2, **then** it shows their answer, confidence and feedback, read-only.
+4. **Given** a lesson was completed in an earlier session, **when** the learner selects **Reread** on it in _Syllabus_, **then** its brief opens to read, and nothing about the lesson changes.
 
 ### User Story 2 - Try before I see the answer (Priority: P1)
 
@@ -123,12 +124,17 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 
 - **FR-013** — Warm up MUST skip a concept reviewed earlier in the same session, and take the next concept of the same lesson in its place when one is left. If none is left, Warm up has fewer prompts, or none.
 
+#### Reread a completed lesson
+
+- **FR-014** — _Syllabus_ MUST offer **Reread** on each _Completed_ lesson, which opens its brief to read. Rereading MUST NOT change the lesson's status, progress, reviews or mastery.
+
 ### Changes to the Baseline
 
 - v1 FR-006: Warm up and reviews get an optional answer box (FR-005); Warm up skips concepts reviewed earlier in the session (FR-013).
 - v1 FR-009: Read also saves the section reached (FR-012).
 - v1 FR-015, FR-021: the checkpoint result lists each exercise by lesson in place of the concept mastery summary (FR-007, FR-008).
 - v1 FR-023: a notice at 0 min (FR-009); at the end of Read the learner can choose to finish Recall beyond the budget (FR-010); no celebration when time cuts a lesson off (FR-011).
+- v1 FR-025: _Syllabus_ offers **Reread** on completed lessons (FR-014).
 - New: looking back in the player (FR-001–FR-004).
 
 ### Key Entities
@@ -147,10 +153,11 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 - **SC-005** — A session whose time runs out at the end of Read moves Recall to the next session only after the learner chooses **Stop for today** or leaves.
 - **SC-006** — A learner who left Read halfway resumes at the section they last reached.
 - **SC-007** — No session asks the same concept as a review and then as a warm-up.
+- **SC-008** — Every _Completed_ lesson's brief can be reread from _Syllabus_ without changing any progress, review date or mastery.
 
 ## Assumptions
 
-- Looking back covers the current session, including a lesson finished earlier in it, and the current lesson or checkpoint (FR-001). A lesson finished in an earlier session is out of its reach.
+- Looking back covers the current session, including a lesson finished earlier in it, and the current lesson or checkpoint (FR-001). A lesson completed in an earlier session is reread from _Syllabus_ (FR-014), without its earlier answers.
 - In a checkpoint, looking back can show an earlier exercise's feedback while the learner is on a later one. That feedback was already on screen when they answered, so the release accepts it.
 - The look-back view for each item is built from what Plato already stores; the v1.3 plan says where any missing piece (such as the typed answer) is kept.
 - A lesson summary (O2), "Last time" on resume (O3), reading mode (#32), build controls (#63), deleting courses (#65) and corrections (#92) are planned for v1.4.
