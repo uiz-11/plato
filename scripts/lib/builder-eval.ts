@@ -30,7 +30,14 @@ import { saveSources } from "@/lib/builds/sources"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
 import { validateCourse } from "@/lib/content/validate"
 import type { Db } from "@/lib/db/client"
-import { buildActivity, buildStep, courseRequest } from "@/lib/db/schema"
+import {
+  answerNote,
+  attempt,
+  buildActivity,
+  buildStep,
+  courseRequest,
+  draft,
+} from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 import { CHECKPOINTS, LESSONS, PARTIAL_ID, partialRoot } from "@/test/partial"
 
@@ -121,6 +128,40 @@ function seedPart(ws: Workspace, knobs: Knobs): void {
   }
 }
 
+/** What a learner leaves behind, which no part build may send (FR-005). */
+const LEARNER = "LEARNER-DATA"
+
+function addLearnerData(db: Db, courseId: string): void {
+  db.insert(answerNote)
+    .values({
+      id: "n1",
+      courseId,
+      keyQuestionId: "q1",
+      text: `${LEARNER} note`,
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    .run()
+  db.insert(draft)
+    .values({
+      key: `recall:${courseId}:x`,
+      text: `${LEARNER} draft`,
+      updatedAt: 1,
+    })
+    .run()
+  db.insert(attempt)
+    .values({
+      id: "a1",
+      sessionId: "s1",
+      context: "recall",
+      courseId,
+      response: `${LEARNER} answer`,
+      day: "2026-11-29",
+      answeredAt: 1,
+    })
+    .run()
+}
+
 /** The clock: a fixed date, one millisecond per call. */
 function clock() {
   let t = Date.parse("2026-11-30T12:00:00Z")
@@ -163,6 +204,7 @@ export async function runFixtureBuild(
     now()
   )
   applyEvent(t.db, "b1", { type: "start" }, now())
+  if (knobs.part) addLearnerData(t.db, fixture.id)
 
   const model = new FixtureModel(fixture, ws, requestId, knobs)
   const published: EvalRun["published"] = []
@@ -648,6 +690,70 @@ const partPassed = (r: EvalRun) => [
   ...fail(r.published.length === 1, "the part was not published exactly once"),
 ]
 
+/**
+ * What Write was sent is only what FR-005 names: the outline, the sources,
+ * the module's built lessons `built` as the course holds them, and the lines
+ * that introduce them. Anything else, learner data included, is a failure.
+ */
+function onlyCourseContent(
+  r: EvalRun,
+  input: string,
+  built: string[]
+): string[] {
+  const files = new Map([
+    ["course.yaml", r.ws.read(`${dir}course.yaml`)],
+    ...built.flatMap((id) =>
+      [`lessons/${id}.md`, `lessons/${id}.yaml`].map((f): [string, string] => [
+        f,
+        r.ws.read(dir + f),
+      ])
+    ),
+  ])
+  const sent: string[] = []
+  const rest = input.replace(
+    /<untrusted source="([^"]*)">\n([\s\S]*?)\n<\/untrusted>/g,
+    (_, label: string, text: string) => {
+      sent.push(text === files.get(label) ? label : `changed ${label}`)
+      return ""
+    }
+  )
+  const sources =
+    /Sources \(read the notes files before writing\):\n([\s\S]*?\n)\n/
+  const listed = parse(sources.exec(rest)?.[1] ?? "[]") as object[]
+  const allowed = [
+    /^Course folder: /,
+    /^Write (lesson|the checkpoint of module) [a-z0-9-]+\. Its files?: /,
+    /^This lesson needs a hook\.$/,
+    /^This is the course's last lesson: it needs no hook\.$/,
+    /^The course outline:$/,
+    /^Built lesson [a-z0-9-]+, which you may not change:$/,
+    /^Ids already taken: [a-z0-9, -]+$/,
+  ]
+  const extra = rest
+    .replace(sources, "")
+    .split("\n")
+    .filter((line) => line.trim() && !allowed.some((a) => a.test(line)))
+  const wanted = [...files.keys()].sort().join()
+  return [
+    ...fail(
+      sent.sort().join() === wanted,
+      `sent the files ${sent.join()}, not ${wanted}`
+    ),
+    ...fail(
+      listed.length > 0 &&
+        listed.every(
+          (s) => Object.keys(s).sort().join() === "id,notes,title,url"
+        ),
+      "the source list carries something else"
+    ),
+    ...fail(!extra.length, `sent unexpected text: ${extra[0]}`),
+    ...fail(
+      !r.model.inputs.some((i) => i.input.includes(LEARNER)),
+      "learner data was sent"
+    ),
+  ]
+}
+
 /** The published lesson `id` reads as it did before the build. */
 const unchanged = (r: EvalRun, id: string) =>
   fail(
@@ -704,17 +810,7 @@ const PART_SCENARIOS: Scenario[] = [
       if (clean.length) return clean
       const audit = `${dir}_audit/lesson-${L2}/`
       return [
-        ...fail(input.includes("lessonOutlines"), "no outline was sent"),
-        ...fail(
-          input.includes(`Built lesson ${L1}`),
-          "the earlier lesson was not sent"
-        ),
-        ...fail(
-          !/attempt|progress|mastery|answerNote/i.test(
-            input.split("lessonOutlines")[0]
-          ),
-          "learner data was sent"
-        ),
+        ...onlyCourseContent(r, input, [L1]),
         ...fail(
           ["claims.yaml", "blind-solve.yaml", "review.yaml"].every((f) =>
             r.ws.files().has(audit + f)
@@ -837,6 +933,7 @@ const PART_SCENARIOS: Scenario[] = [
         r.ws.root
       )
       return [
+        ...onlyCourseContent(r, sentTo(r, "write the checkpoint")[0], [L1, L2]),
         ...fail(
           (c.checkpoints.get(CP1)?.length ?? 0) > 0,
           "the module has no checkpoint"
