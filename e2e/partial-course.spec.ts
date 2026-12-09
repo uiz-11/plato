@@ -10,7 +10,13 @@ import { join } from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { LESSONS, PARTIAL_ID, partialRoot, type Target } from "../test/partial"
+import {
+  CHECKPOINTS,
+  LESSONS,
+  PARTIAL_ID,
+  partialRoot,
+  type Target,
+} from "../test/partial"
 
 import { fakeChatGPTURL } from "./auth"
 import { ENC, Seed } from "./seed"
@@ -38,7 +44,13 @@ function publishCourse(targets: Target[]) {
     writeFileSync(join(from, "course.yaml"), yaml)
     mkdirSync(to, { recursive: true })
     // `built.json` last, as publication lists a part after its files.
-    for (const name of ["course.yaml", "lessons", "assets", "_audit"])
+    for (const name of [
+      "course.yaml",
+      "lessons",
+      "checkpoints",
+      "assets",
+      "_audit",
+    ])
       if (existsSync(join(from, name)))
         cpSync(join(from, name), join(to, name), {
           recursive: true,
@@ -175,4 +187,26 @@ test("a lesson still building is not taken: the session ends with its reviews an
   await expect(
     page.getByText("3 reviews. Next time, Lesson 2 (queued).")
   ).toBeVisible()
+})
+
+test("a built checkpoint of the partial course opens and takes answers (D4)", async ({
+  page,
+}) => {
+  publishCourse([L1, L2, CHECKPOINTS[0]])
+  seed.completeLesson(COURSE, L1.id, -2).completeLesson(COURSE, L2.id, -1)
+
+  await page.goto(`/courses/${COURSE}/syllabus`)
+  await page.getByRole("button", { name: "Open Checkpoint 1" }).click()
+  await expect(page.locator("header h1")).toHaveText("Checkpoint 1")
+  await expect(
+    page.getByRole("heading", { name: "1 of 6 · Lessons 1–2", exact: true })
+  ).toBeVisible()
+  await page.getByText("A copy of the shared key").click()
+  await page
+    .getByRole("group", { name: "How sure are you?" })
+    .getByRole("button", { name: "Sure", exact: true })
+    .click()
+  await expect(page.getByRole("region", { name: "Feedback" })).toContainText(
+    "Right"
+  )
 })

@@ -15,6 +15,7 @@ import {
 } from "vitest"
 
 import { createTestContent, makeCourse, makeLesson } from "@/test/content"
+import { CHECKPOINTS, LESSONS, PARTIAL_ID, partialRoot } from "@/test/partial"
 
 import {
   clearContentCache,
@@ -25,6 +26,8 @@ import {
 import {
   checkBrief,
   checkInline,
+  checkpointExerciseLesson,
+  renderCheckpointExercises,
   getRenderedCourse,
   getRenderedLesson,
   renderBrief,
@@ -500,5 +503,47 @@ describe("currency and math (T015)", () => {
     const out = brief(`About ${tex} tries.`)
     expect(out).toContain('class="katex"')
     expect(out).toContain(`>${tex.slice(1, -1)}</annotation>`)
+  })
+})
+
+// v1.2 D4: an in-app checkpoint's exercises live in their own file.
+describe("renderCheckpointExercises", () => {
+  it("renders a built checkpoint's exercises on the lessons they are on", () => {
+    const root = partialRoot([LESSONS[0], LESSONS[1], CHECKPOINTS[0]])
+    try {
+      const course = loadCourseDir(
+        join(root, "courses", PARTIAL_ID),
+        null,
+        root
+      )
+      // No lesson file holds them.
+      expect(
+        course.lessons.flatMap((l) => l.lesson.exercises).map((e) => e.pool)
+      ).not.toContain("checkpoint")
+      const out = renderCheckpointExercises(course, "shared-secrets")
+      expect(Object.entries(out).map(([id, r]) => [id, r.lessonId])).toEqual([
+        ["x-secrets-key", "symmetric-ciphers"],
+        ["x-secrets-bits", "symmetric-ciphers"],
+        ["x-secrets-vendor", "symmetric-ciphers"],
+        ["x-secrets-download", "hash-functions"],
+        ["x-secrets-spot", "hash-functions"],
+        ["x-secrets-short", "hash-functions"],
+      ])
+      expect(toHtml(out["x-secrets-key"].prompt)).toContain("AES key")
+      expect(Object.keys(out["x-secrets-key"].options!)).toEqual([
+        "x-secrets-key-copy",
+        "x-secrets-key-source",
+        "x-secrets-key-hash",
+      ])
+      // A blank in a fill exercise renders as in a lesson.
+      expect(toHtml(out["x-secrets-bits"].prompt)).toContain("plato-blank")
+      // The lesson is the one whose brief holds the anchor.
+      const key = course.checkpoints.get("shared-secrets")![0]
+      expect(checkpointExerciseLesson(course, "shared-secrets", key)).toBe(
+        "symmetric-ciphers"
+      )
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

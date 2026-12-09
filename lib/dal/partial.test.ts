@@ -10,6 +10,7 @@ import type { BuildState } from "@/lib/builder/types"
 import type { ReviewQueueItem } from "@/lib/engine/session"
 import { LEAP, putLesson, putSchedule, setNow, setupDal } from "@/test/dal"
 import {
+  CHECKPOINTS,
   LESSONS,
   PARTIAL_ID as ENC,
   partialRoot,
@@ -300,5 +301,89 @@ describe("Answers and Sources read the outline (FR-013)", () => {
     const ids = view.groups.flatMap((g) => g.sources.map((s) => s.id))
     expect(ids).toContain("src-shannon")
     expect(ids).toContain("src-rsa")
+  })
+})
+
+// A built checkpoint's exercises live in `checkpoints/<module>.yaml`, in no
+// lesson file (v1.2 D4).
+describe("a built checkpoint of a partial course", () => {
+  const cpAt = (index: number, answered?: string) => ({
+    session: answered
+      ? {
+          unit: "checkpoint" as const,
+          moduleId: "shared-secrets",
+          index,
+          answered,
+        }
+      : { unit: "checkpoint" as const, moduleId: "shared-secrets", index },
+    lesson: null,
+  })
+  const answers: Array<Record<string, unknown>> = [
+    { type: "mc", optionId: "x-secrets-key-copy" },
+    { type: "fill", text: "1024" },
+    { type: "scenario", optionId: "x-secrets-vendor-aes" },
+    { type: "mc", optionId: "x-secrets-download-hash" },
+    {
+      type: "spot",
+      sentenceId: "x-secrets-spot-key",
+      fixId: "x-secrets-spot-nokey",
+    },
+    { type: "short", text: "a key", ticked: [0] },
+  ]
+
+  it("plays end to end: its items render on their lessons, answers mark, and the mastery shows", async () => {
+    useCourse([L1, L2, CHECKPOINTS[0]])
+    putLesson(db, ENC, L1.id, { at: at - 2 * 864e5, day: "2026-11-22" })
+    putLesson(db, ENC, L2.id, { at: at - 864e5, day: "2026-11-23" })
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    expect(sessionRow(id).position).toEqual(cpAt(0).session)
+
+    const view = await getPlayerUnit(id)
+    if (view.unit.kind !== "checkpoint") throw new Error(view.unit.kind)
+    expect(view.unit.total).toBe(6)
+    expect(
+      view.unit.items.map((i) => [i.exercise.id, i.briefKey.split("/").at(-1)])
+    ).toEqual([
+      ["x-secrets-key", L1.id],
+      ["x-secrets-bits", L1.id],
+      ["x-secrets-vendor", L1.id],
+      ["x-secrets-download", L2.id],
+      ["x-secrets-spot", L2.id],
+      ["x-secrets-short", L2.id],
+    ])
+    expect(view.unit.items[0].rendered.prompt.children.length).toBeGreaterThan(
+      0
+    )
+
+    for (const [index, response] of answers.entries()) {
+      const eventId = randomUUID()
+      expect(
+        await applyPlayerEvent(id, {
+          id: eventId,
+          expected: cpAt(index),
+          activeMs: 1000,
+          event: {
+            kind: "answer",
+            answer: {
+              kind: "exercise",
+              response,
+              confidence: response.type === "short" ? null : "sure",
+            },
+          } as never,
+        })
+      ).toEqual({ ok: true })
+      await applyPlayerEvent(id, {
+        id: randomUUID(),
+        expected: cpAt(index, eventId),
+        activeMs: 1000,
+        event: { kind: "answer-next" },
+      })
+    }
+    const done = await getPlayerUnit(id)
+    if (done.unit.kind !== "checkpoint") throw new Error(done.unit.kind)
+    expect(done.unit.mastery).toMatchObject({
+      heading: "Module 1 mastery",
+      score: "5 of 6 right",
+    })
   })
 })
