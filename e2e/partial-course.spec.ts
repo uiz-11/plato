@@ -8,7 +8,7 @@ import {
 } from "node:fs"
 import { join } from "node:path"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 import {
   CHECKPOINTS,
@@ -221,6 +221,17 @@ test("Syllabus shows each unbuilt part's build status and its actions @phone", a
   await page.goto(`/courses/${COURSE}/syllabus`)
   await expect(lessons.nth(3).locator(status)).toHaveText("Planned")
   await expect(checkpoint.locator(status)).toHaveText("Planned")
+  // Planned is a dashed circle and Queued a solid one, so the two differ by
+  // shape and not only by colour (#133, WF-A). Read what is drawn: the
+  // circle's computed dash pattern.
+  const dash = (l: Locator) =>
+    l
+      .locator(`${status} svg circle`)
+      .evaluate((el) => getComputedStyle(el).strokeDasharray)
+  expect(await dash(lessons.nth(3))).not.toBe("none")
+  expect(await dash(checkpoint)).not.toBe("none")
+  await expect(lessons.nth(1).locator(status)).toHaveText("Queued")
+  await expect(lessons.nth(1).locator(`${status} svg`)).toHaveCount(0)
   expect(await axe(page)).toEqual([])
 
   // The reason is a toggletip, reachable by keyboard (WF-B3).
@@ -441,8 +452,45 @@ test("Try again sits on the Syllabus row and in the course header, and hides whe
   await expect(
     header.getByRole("button", { name: /Try again to build/ })
   ).toBeVisible()
-  if (isPhone(test.info().project.name))
+  // The row's Try again is an outline button and the header's is solid
+  // (WF-A, B2, I2): the two differ in fill.
+  const fill = (l: typeof retry) =>
+    l.evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(
+    await fill(row.getByRole("button", { name: /Try again to build/ }))
+  ).not.toBe(
+    await fill(header.getByRole("button", { name: /Try again to build/ }))
+  )
+  if (isPhone(test.info().project.name)) {
     expect(await tapTargets(page)).toEqual([])
+    // WF-I2: the status sits under the name, and Try again to the right of
+    // both lines; the name keeps the row's width, in at most two lines.
+    const head = row.locator(":scope > div").first()
+    const box = async (l: typeof head) => (await l.boundingBox())!
+    const title = await box(head.locator(":scope > span").first())
+    const state = await box(head.locator("[data-slot=build-status]"))
+    const action = await box(
+      row.getByRole("button", { name: /Try again to build/ })
+    )
+    expect(state.y).toBeGreaterThanOrEqual(title.y + title.height - 1)
+    expect(action.x).toBeGreaterThanOrEqual(
+      Math.max(title.x + title.width, state.x + state.width) - 1
+    )
+    expect(title.height).toBeLessThanOrEqual(40)
+    expect(title.width).toBeGreaterThan(200)
+    // WF-I1: the header's status is one full-width block, as tall as the
+    // button it stands in for.
+    const block = await box(header.locator("[data-slot=course-build-status]"))
+    const outer = await box(header)
+    expect(block.width).toBeGreaterThanOrEqual(outer.width - 1)
+    expect(block.height).toBeGreaterThanOrEqual(44)
+    // A block, not a plain line: it has a fill.
+    expect(
+      await header
+        .locator("[data-slot=course-build-status]")
+        .evaluate((el) => getComputedStyle(el).backgroundColor)
+    ).not.toBe("rgba(0, 0, 0, 0)")
+  }
 
   // The row asks first, then rebuilds only that lesson.
   await row.getByRole("button", { name: /Try again to build/ }).click()

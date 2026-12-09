@@ -5,18 +5,40 @@ import type { ReactNode } from "react"
 import type { RowState } from "@/lib/dal/course"
 import { cn } from "@/lib/utils"
 
+import { DASH } from "../status-dot"
+
 import { DOT } from "./build-indicator"
 
 // A client module, so it can read the indicator's dots: one status looks the
 // same in every place (v1.2 WF-A).
 const PART_DOT: Record<RowState | "built", string> = {
   built: "bg-foreground",
-  planned: "border border-muted-foreground/50",
+  // Drawn as a dashed circle by `PlannedDot`, so it differs from the solid
+  // ring of *Queued* by shape, not by colour (v1.2 WF-A, WF-J).
+  planned: "",
   waiting: "border-[1.5px] border-amber-500",
   queued: DOT.queued,
   building: DOT.building,
   paused: DOT.paused,
   not_built: "bg-destructive",
+}
+
+/** *Planned*: a dashed circle, in the text's muted colour. */
+function PlannedDot() {
+  return (
+    <svg
+      viewBox="0 0 12 12"
+      aria-hidden
+      data-shape="dashed"
+      className="size-2 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeDasharray={DASH}
+    >
+      <circle cx="6" cy="6" r="5" />
+    </svg>
+  )
 }
 
 /** A build status: the word carries it, the dot is decoration (WF-J). */
@@ -38,10 +60,14 @@ export function BuildStatus({
         className
       )}
     >
-      <span
-        aria-hidden
-        className={cn("size-2 shrink-0 rounded-full", PART_DOT[state])}
-      />
+      {state === "planned" ? (
+        <PlannedDot />
+      ) : (
+        <span
+          aria-hidden
+          className={cn("size-2 shrink-0 rounded-full", PART_DOT[state])}
+        />
+      )}
       <span>{children}</span>
     </span>
   )
