@@ -3,6 +3,7 @@ import Link from "next/link"
 import { BuildMenu } from "@/components/plato/builds/build-view"
 import { BuildStatus } from "@/components/plato/builds/build-status"
 import { PartMenu } from "@/components/plato/part-menu"
+import { TryAgainButton } from "@/components/plato/builds/try-again"
 import { NotBuiltReason } from "@/components/plato/builds/not-built-reason"
 import { Content, type ContentContext } from "@/components/plato/content"
 import { MasteryDisclosure } from "@/components/plato/mastery-disclosure"
@@ -88,10 +89,19 @@ function ModuleSection({
             Checkpoint {m.checkpoint.number}
           </RowTitle>
           {m.checkpoint.build ? (
-            <PartState
-              build={m.checkpoint.build}
-              name={`Checkpoint ${m.checkpoint.number}`}
-            />
+            <>
+              <PartState
+                build={m.checkpoint.build}
+                name={`Checkpoint ${m.checkpoint.number}`}
+              />
+              <RowRetry
+                build={m.checkpoint.build}
+                courseId={courseId}
+                kind="checkpoint"
+                id={m.moduleId}
+                name={`Checkpoint ${m.checkpoint.number}`}
+              />
+            </>
           ) : (
             <StatusDot shape={CHECKPOINT_STATUS_DOT[m.checkpoint.status]}>
               {m.checkpoint.label}
@@ -133,7 +143,16 @@ function LessonRow({
         {l.number}. {l.title}
       </RowTitle>
       {l.build ? (
-        <PartState build={l.build} name={`Lesson ${l.number}`} />
+        <>
+          <PartState build={l.build} name={`Lesson ${l.number}`} />
+          <RowRetry
+            build={l.build}
+            courseId={courseId}
+            kind="lesson"
+            id={l.lessonId}
+            name={`Lesson ${l.number}`}
+          />
+        </>
       ) : (
         <StatusDot shape={LESSON_STATUS_DOT[l.status]}>
           {l.statusLabel}
@@ -211,6 +230,33 @@ function RowTitle({
     </Link>
   ) : (
     <span className={all}>{children}</span>
+  )
+}
+
+/** **Try again** in the row's action slot (v1.2 D48), where one is offered. */
+function RowRetry({
+  build,
+  courseId,
+  kind,
+  id,
+  name,
+}: {
+  build: PartRow | null
+  courseId: string
+  kind: "lesson" | "checkpoint"
+  id: string
+  name: string
+}) {
+  if (!build?.retry) return null
+  return (
+    <TryAgainButton
+      courseId={courseId}
+      kind={kind}
+      id={id}
+      label={name}
+      size="sm"
+      className="min-h-11 md:min-h-7"
+    />
   )
 }
 

@@ -220,6 +220,7 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
       line: "Lesson 2 is queued",
       state: "queued",
       buildId,
+      retry: null,
     })
     expect(header.connection).toBeNull()
     // leap-years is Ready and can start, so Today offers it first (D31).
@@ -272,7 +273,18 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
       line: "Lesson 2 wasn't built",
       state: "not_built",
       buildId,
+      // Reconnecting is what a retry needs first (D48).
+      retry: null,
     })
+    connection("connected")
+    expect((await getCourseHeader(ENC)).unbuilt?.retry).toEqual({
+      kind: "lesson",
+      id: L2.id,
+      label: "Lesson 2",
+    })
+    expect(
+      (await getSyllabusView(ENC)).modules[0].lessons[1].build?.retry
+    ).toBe(true)
   })
 
   it.each([

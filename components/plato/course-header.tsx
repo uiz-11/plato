@@ -5,6 +5,7 @@ import { startSession } from "@/app/actions/sessions"
 import { Badge } from "@/components/ui/badge"
 import type { CourseHeaderView } from "@/lib/dal/course"
 
+import { TryAgainButton } from "./builds/try-again"
 import { BuildStatus } from "./builds/build-status"
 import { CoverTile } from "./course-card"
 import { PendingSubmit } from "./pending-submit"
@@ -50,6 +51,13 @@ export function CourseHeader({ header }: { header: CourseHeaderView }) {
           >
             {header.unbuilt.line}
           </BuildStatus>
+          {header.unbuilt.retry && (
+            <TryAgainButton
+              courseId={header.courseId}
+              {...header.unbuilt.retry}
+              className="min-h-11 md:min-h-9"
+            />
+          )}
           {header.unbuilt.buildId && (
             <Link
               href={`/builds/${header.unbuilt.buildId}`}

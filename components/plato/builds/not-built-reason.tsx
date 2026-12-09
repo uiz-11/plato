@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { InfoIcon } from "lucide-react"
 
+import { oneLineReason } from "@/lib/builds/present"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
@@ -40,7 +41,7 @@ export function NotBuiltReason({
         <InfoIcon aria-hidden />
       </PopoverTrigger>
       <PopoverContent aria-label={`Why ${name} wasn't built`}>
-        <p>{reason}</p>
+        <p>{oneLineReason(reason)}</p>
         <Link
           href={`/builds/${buildId}`}
           className="inline-flex min-h-11 items-center self-start underline underline-offset-4 focus-ring md:min-h-0"

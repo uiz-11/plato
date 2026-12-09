@@ -391,7 +391,7 @@ test("a lesson that wasn't built offers Try again, which asks first and rebuilds
   ).toBeVisible()
 
   await alert
-    .getByRole("button", { name: "Try building Lesson 2 again" })
+    .getByRole("button", { name: "Try again to build Lesson 2" })
     .click()
   const dialog = page.getByRole("alertdialog", {
     name: "Build Lesson 2 again?",
@@ -410,10 +410,48 @@ test("Try again is hidden while ChatGPT can't build (D48)", async ({
   await page.goto("/builds/b-lesson-2")
   const alert = page.locator("[data-slot=build-alert]")
   await expect(alert.getByRole("heading")).toHaveText("Lesson 2 wasn't built")
-  await expect(alert.getByRole("button", { name: /Try building/ })).toHaveCount(
-    0
-  )
+  await expect(
+    alert.getByRole("button", { name: /Try again to build/ })
+  ).toHaveCount(0)
   await expect(
     alert.getByRole("link", { name: "Back to course" })
   ).toBeVisible()
+})
+
+test("Try again sits on the Syllabus row and in the course header, and hides when ChatGPT can't build (D48) @phone", async ({
+  page,
+}) => {
+  lesson2NotBuilt(seed)
+  // The ending's toast is not what this test measures.
+  seed.noticesShown().completeLesson(COURSE, L1.id, -1)
+  const header = page.locator("[data-slot=course-header]")
+  const row = page.locator("[data-slot=lesson-row]").nth(1)
+  const retry = page.getByRole("button", {
+    name: "Try again to build Lesson 2",
+  })
+
+  // Not connected: the row and header keep the status and reason only.
+  await page.goto(`/courses/${COURSE}/syllabus`)
+  await expect(header).toContainText("Lesson 2 wasn't built")
+  await expect(retry).toHaveCount(0)
+
+  await connect(page)
+  await page.goto(`/courses/${COURSE}/syllabus`)
+  await expect(retry).toHaveCount(2)
+  await expect(
+    header.getByRole("button", { name: /Try again to build/ })
+  ).toBeVisible()
+  if (isPhone(test.info().project.name))
+    expect(await tapTargets(page)).toEqual([])
+
+  // The row asks first, then rebuilds only that lesson.
+  await row.getByRole("button", { name: /Try again to build/ }).click()
+  const dialog = page.getByRole("alertdialog", {
+    name: "Build Lesson 2 again?",
+  })
+  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await expect(dialog).toHaveCount(0)
+  await row.getByRole("button", { name: /Try again to build/ }).click()
+  await dialog.getByRole("button", { name: "Build again" }).click()
+  await expect(page).toHaveURL(/\/builds\/(?!b-lesson-2$)[^/]+$/)
 })

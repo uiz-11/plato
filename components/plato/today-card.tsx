@@ -10,6 +10,7 @@ import type { TodayAction, TodayCard as Card_ } from "@/lib/engine/today"
 import type { SessionMinutes } from "@/lib/engine/types"
 import { cn } from "@/lib/utils"
 
+import { TryAgainButton } from "./builds/try-again"
 import { BuildStatus } from "./builds/build-status"
 import { EmptyIllustration } from "./empty-illustration"
 import { PendingSubmit } from "./pending-submit"
@@ -220,6 +221,14 @@ export function TodayCard({
                 <ActionLink href="/settings" primary>
                   Open Settings
                 </ActionLink>
+              )}
+              {card.next.retry && (
+                <TryAgainButton
+                  courseId={card.next.courseId}
+                  {...card.next.retry}
+                  label={card.next.target}
+                  className="min-h-11 md:min-h-9"
+                />
               )}
               {has(card, "view-build") && "buildId" in card.next.status && (
                 <ActionLink

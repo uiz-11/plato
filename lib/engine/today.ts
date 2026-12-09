@@ -1,6 +1,7 @@
 // Today (§7.8, spec F8, WF-A1, WF-A2): the session line, the card and the
 // rows below it. Everything here is derived on read.
 
+import { oneLineReason } from "@/lib/builds/present"
 import { isActiveBuildState, type ActiveBuildState } from "@/lib/builder/types"
 import type { BuildBlock } from "@/lib/chatgpt/state"
 import type { NotBuiltEntry, PublishedEntry } from "@/lib/content/schema"
@@ -69,6 +70,8 @@ export interface UnbuiltNext {
   line: string
   /** What happens next: the reason it wasn't built, or how it gets built. */
   detail: string
+  /** **Try again**, for a part that wasn't built while ChatGPT can build. */
+  retry: { kind: "lesson" | "checkpoint"; id: string } | null
 }
 
 export type TodayCard =
@@ -386,11 +389,17 @@ function unbuiltNext(
     detail: block
       ? `${name} can't be built until then. Built lessons still work.`
       : status.status === "not_built"
-        ? status.reason
+        ? oneLineReason(status.reason)
         : status.status === "planned"
           ? // Nothing is queued, so it will not show up on its own.
             "Build it from the course's Syllabus."
           : "It'll show up here when it's ready.",
+    retry:
+      status.status === "not_built" && !input.buildBlock
+        ? target.kind === "lesson"
+          ? { kind: "lesson", id: target.lessonId }
+          : { kind: "checkpoint", id: target.moduleId }
+        : null,
   }
 }
 

@@ -102,6 +102,8 @@ export interface CourseHeaderView {
     state: RowState
     /** The build page that explains the status. */
     buildId: string | null
+    /** **Try again**, when it wasn't built and ChatGPT can build. */
+    retry: { kind: "lesson" | "checkpoint"; id: string; label: string } | null
   } | null
   /** Why the rest of the course can't be built, once per course (FR-003). */
   connection: {
@@ -128,6 +130,8 @@ export interface PartRow {
    * built. `after` is how many other builds run first.
    */
   offer: { after: number } | null
+  /** **Try again** is offered: it wasn't built and ChatGPT can build. */
+  retry: boolean
 }
 
 /**
@@ -174,6 +178,12 @@ function unbuiltHeader(
       : unbuiltLine(name, s.status),
     state: waits ? "waiting" : s.status,
     buildId: !waits && "buildId" in s ? s.buildId : null,
+    retry:
+      s.status === "not_built" && readBuildBlock() === null
+        ? next.kind === "lesson"
+          ? { kind: "lesson", id: next.lessonId, label: name }
+          : { kind: "checkpoint", id: next.moduleId, label: name }
+        : null,
   }
 }
 
@@ -220,6 +230,7 @@ function partRow(
     buildId: "buildId" in s ? s.buildId : null,
     reason: s.status === "not_built" ? s.reason : null,
     offer: state === "planned" && ready.ok ? { after: ready.after } : null,
+    retry: s.status === "not_built" && block === null,
   }
 }
 

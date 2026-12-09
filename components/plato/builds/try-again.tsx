@@ -67,7 +67,7 @@ export function TryAgainButton({
         size={size}
         className={className}
         disabled={pending}
-        aria-label={`Try building ${label} again`}
+        aria-label={`Try again to build ${label}`}
         onClick={() => setOpen(true)}
       >
         Try again
