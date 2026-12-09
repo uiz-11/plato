@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { axe } from "./audit"
 import { ENC, Seed } from "./seed"
+import { ratingsReady } from "./rating"
 
 // e2e journey 4 (§10, T18, WF-E7, WF-G1, WF-G2): finish a module's last
 // lesson, come back the next day, take its checkpoint after the reviews, and
@@ -63,6 +64,7 @@ test("journey 4: finish a module, then its checkpoint the next day @phone", asyn
   for (let n = 1; n <= 3; n++) {
     await expect(item(page, `Review ${n} of 3 · ${ENC.title}`)).toBeVisible()
     await page.getByRole("button", { name: "Show answer" }).click()
+    await ratingsReady(page)
     await page.getByRole("button", { name: "Remembered" }).click()
   }
 

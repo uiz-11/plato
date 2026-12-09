@@ -21,6 +21,7 @@ import {
 import { axe, isPhone, tapTargets } from "./audit"
 import { fakeChatGPTURL } from "./auth"
 import { ENC, Seed } from "./seed"
+import { ratingsReady } from "./rating"
 
 // Learning with a partial course (v1.2 T008; FR-011, FR-012, D30, D31): the
 // fixture course published by the app with only Lesson 1 built. Its next
@@ -130,6 +131,7 @@ async function answerReviews(page: Page) {
       page.getByRole("heading", { name: `Review ${n} of 3 · ${ENC.title}` })
     ).toBeVisible()
     await page.getByRole("button", { name: "Show answer" }).click()
+    await ratingsReady(page)
     await page.getByRole("button", { name: "Remembered" }).click()
   }
 }

@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { fakeChatGPTURL } from "./auth"
 import { LEAP, Seed } from "./seed"
+import { ratingsReady } from "./rating"
 
 // US1 · Connect my ChatGPT plan (tasks T005; spec FR-001–FR-005, SC-001),
 // against the fake provider (e2e/fake-chatgpt.ts): the first-visit offer,
@@ -291,6 +292,7 @@ test("a lesson, its reviews and the checkpoint use none of the plan (SC-006)", a
       page.getByRole("heading", { name: `Review ${n} of 3 · ${LEAP.title}` })
     ).toBeVisible()
     await page.getByRole("button", { name: "Show answer" }).click()
+    await ratingsReady(page)
     await page.getByRole("button", { name: "Remembered" }).click()
   }
   await page
