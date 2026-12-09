@@ -10,6 +10,7 @@ import { stringify } from "yaml"
 
 import { plainTextMarkup, validateCourse } from "@/lib/content/validate"
 
+import { AMOUNT_RULE, unescapedAmounts } from "./amounts"
 import { findingProblem, type Problem } from "./gates"
 import type {
   KeptSource,
@@ -178,7 +179,30 @@ export function writeOutline(
   ws.write(`${base}/built.json`, '{ "built": [] }\n')
   return validateCourse(x.courseId, { root: join(ws.root, root) })
     .findings.filter((f) => f.level === "error")
-    .map((f) => findingProblem(f, x.courseId))
+    .map((f) => {
+      const problem = findingProblem(f, x.courseId)
+      // The model knows its sources by address, not by place in this list.
+      const message = problem.message.replace(
+        /sources\[(\d+)\]/,
+        (all, i) => `${all} (${x.sources[Number(i)]?.url})`
+      )
+      return { ...problem, message }
+    })
+}
+
+/** The Markdown fields, where two amounts would pair into a formula. */
+function amounts(scope: ScopeOut): Problem[] {
+  return (["outOfScope", "policyNote"] as const).flatMap((field) => {
+    const found = unescapedAmounts(scope[field] ?? "")
+    return found.length
+      ? [
+          {
+            message: `${field}: unescaped amount "${found[0].text}". ${AMOUNT_RULE}`,
+            files: [],
+          },
+        ]
+      : []
+  })
 }
 
 /**
@@ -200,7 +224,8 @@ export function draftOutlineProblems(
     keyQuestions: [],
   }))
   try {
-    return writeOutline(ws, { ...x, courseId: x.scope.slug, sources }, "draft/")
+    const draft = { ...x, courseId: x.scope.slug, sources }
+    return [...writeOutline(ws, draft, "draft/"), ...amounts(x.scope)]
   } finally {
     rmSync(join(ws.root, "draft"), { recursive: true, force: true })
   }

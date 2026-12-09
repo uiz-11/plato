@@ -111,6 +111,19 @@ describe("outlineCourse", () => {
   })
 })
 
+describe("writeOutline findings", () => {
+  it("name the source they are about by its address", () => {
+    const sources = [input.sources[0], { ...input.sources[1], date: "2024-13" }]
+    expect(
+      writeOutline(ws, { ...input, sources }).map((p) => p.message)
+    ).toContainEqual(
+      expect.stringContaining(
+        "sources[1] (https://example.com/src-second).date"
+      )
+    )
+  })
+})
+
 describe("draftOutlineProblems", () => {
   const check = (s: ScopeOut, policies = kq.policies) =>
     draftOutlineProblems(ws, {
@@ -126,6 +139,17 @@ describe("draftOutlineProblems", () => {
       check({ ...scope, policyNote: "Views differ." }, ["contested"])
     ).toEqual([])
     expect([...ws.files().keys()]).toEqual([])
+  })
+
+  it("refuses an unescaped amount in either Markdown field", () => {
+    const text = "Plans at $100 a month or $5 a day."
+    for (const field of ["outOfScope", "policyNote"] as const)
+      expect(check({ ...scope, [field]: text })).toEqual([
+        expect.stringContaining(`${field}: unescaped amount`),
+      ])
+    expect(check({ ...scope, outOfScope: "Plans at \\$100 or \\$5." })).toEqual(
+      []
+    )
   })
 
   it("finds what only Scope can change", () => {
