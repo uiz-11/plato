@@ -67,7 +67,7 @@ Plato runs as **one** Docker container with its data on a persistent volume. Fol
 Use either or both:
 
 1. **Host snapshots** of the disk or volume behind `plato-data`, if your host or file system takes them.
-2. **Backups** from `npm run db:backup`. Each is a folder with a consistent copy of the database, `plato.db`, and the courses the app built, `built/`. It leaves out ChatGPT credentials and unfinished builds, so a restored server shows *Not connected*, and those requests as they were before the unfinished build, as after a cancel. It is safe while the server runs. Schedule it on the host, for example daily with cron:
+2. **Backups** from `npm run db:backup`. Each is a folder with a consistent copy of the database, `plato.db`, the courses the app built, `built/`, and the kept sources of unfinished courses, `course-sources/`. It leaves out ChatGPT credentials and unfinished builds, so a restored server shows *Not connected*, and those requests as they were before the unfinished build, as after a cancel. It is safe while the server runs. Schedule it on the host, for example daily with cron:
 
    ```bash
    0 3 * * * docker exec plato npm run db:backup
@@ -93,9 +93,9 @@ Locally, `npm run db:backup` writes `backups/plato-<timestamp>/` beside the data
 
 ### From a backup
 
-`db:restore` checks the backup and stages it: the database as `<PLATO_DB_PATH>.restore` and the built courses as `<PLATO_BUILT_DIR>.restore`. It refuses a backup made by a newer version of Plato than the one that is running. The server swaps both in at its next start, before it builds anything. It folds the current database's WAL into the main file and moves it aside as `plato.db.pre-restore-<timestamp>`, and the current courses as `built.pre-restore-<timestamp>`, so you can undo the restore. Then it applies any newer migrations to the restored database. The live files are never replaced while the server has them open. A v1 backup, a lone `.db` file, restores the database and keeps the current built courses.
+`db:restore` checks the backup and stages it: the database as `<PLATO_DB_PATH>.restore`, the built courses as `<PLATO_BUILT_DIR>.restore` and the kept sources as `course-sources.restore` beside the database. It refuses a backup made by a newer version of Plato than the one that is running. The server swaps them in at its next start, before it builds anything. It folds the current database's WAL into the main file and moves it aside as `plato.db.pre-restore-<timestamp>`, the current courses as `built.pre-restore-<timestamp>` and the current kept sources as `course-sources.pre-restore-<timestamp>`, so you can undo the restore. Then it applies any newer migrations to the restored database. The live files are never replaced while the server has them open. A v1 backup, a lone `.db` file, restores the database and keeps the current built courses and sources.
 
-Restart within an hour of staging. An older staged restore is not applied: the server renames it to `….restore-expired-<timestamp>` and logs a warning, so a forgotten restore can't roll the data back at some later restart. To cancel a staged restore, delete `plato.db.restore` and `built.restore`. A restore also works over a corrupt database: if the current file cannot be checkpointed, it is moved aside as it is, with its `-wal` and `-shm` files. If the staged restore turns out not to be one this version can read, the server renames it to `….restore-rejected-<timestamp>`, logs why, and starts with the current data.
+Restart within an hour of staging. An older staged restore is not applied: the server renames it to `….restore-expired-<timestamp>` and logs a warning, so a forgotten restore can't roll the data back at some later restart. To cancel a staged restore, delete `plato.db.restore`, `built.restore` and `course-sources.restore`. A restore also works over a corrupt database: if the current file cannot be checkpointed, it is moved aside as it is, with its `-wal` and `-shm` files. If the staged restore turns out not to be one this version can read, the server renames it to `….restore-rejected-<timestamp>`, logs why, and starts with the current data.
 
 On the server, copy the backup onto the volume, stage it, and restart. This works on a fresh volume too, once the new container has started:
 
@@ -111,7 +111,7 @@ docker exec plato npm run db:restore -- /data/plato-2026-11-25T10-00-00-000Z
 docker restart plato
 ```
 
-`docker logs plato` shows `Restored the database from /data/plato.db.restore` at start-up, with the number of built courses. Then [connect ChatGPT](docs/deployment.md#8-connect-chatgpt) again. To undo, stage the `pre-restore` database the same way. If the restore also moved courses aside as `built.pre-restore-<timestamp>`, move them back to be staged with it. Then restart:
+`docker logs plato` shows `Restored the database from /data/plato.db.restore` at start-up, with the number of built courses. Then [connect ChatGPT](docs/deployment.md#8-connect-chatgpt) again. To undo, stage the `pre-restore` database the same way. If the restore also moved courses aside as `built.pre-restore-<timestamp>`, or sources as `course-sources.pre-restore-<timestamp>`, move them back to be staged with it. Then restart:
 
 ```bash
 docker exec plato npm run db:restore -- /data/plato.db.pre-restore-<timestamp>
@@ -119,6 +119,10 @@ docker exec plato npm run db:restore -- /data/plato.db.pre-restore-<timestamp>
 
 ```bash
 docker exec plato mv /data/built.pre-restore-<timestamp> /data/built.restore
+```
+
+```bash
+docker exec plato mv /data/course-sources.pre-restore-<timestamp> /data/course-sources.restore
 ```
 
 ```bash

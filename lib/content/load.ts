@@ -417,6 +417,8 @@ export type BuiltTargets = {
   checkpoints: ReadonlySet<string>
   /** `<kind>-<id>` of every target, in publication order. */
   order: readonly string[]
+  /** `<kind>-<id>` to the figures its entry lists (D23). */
+  assets: ReadonlyMap<string, readonly string[]>
 }
 
 /**
@@ -451,6 +453,7 @@ export function readBuiltTargets(
     lessons: targets.lesson,
     checkpoints: targets.checkpoint,
     order: built.map((t) => `${t.kind}-${t.id}`),
+    assets: new Map(built.map((t) => [`${t.kind}-${t.id}`, t.assets ?? []])),
   }
 }
 

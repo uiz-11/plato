@@ -153,6 +153,13 @@ export function addFiles(root: string, { kind, id }: Target) {
       }
 }
 
+/** The figures a lesson's brief uses; a checkpoint has none. */
+function figuresOf({ kind, id }: Target): string[] {
+  if (kind !== "lesson") return []
+  const { brief } = source().lessonsById.get(id)!
+  return [...brief.matchAll(/^::figure\{src="([^"]+)"/gm)].map((m) => m[1])
+}
+
 export function writeBuilt(root: string, built: Target[]) {
   writeFileSync(
     join(root, "courses", PARTIAL_ID, "built.json"),
@@ -160,6 +167,7 @@ export function writeBuilt(root: string, built: Target[]) {
       built: built.map((t) => ({
         ...t,
         publishedAt: "2026-12-01T00:00:00Z",
+        ...(figuresOf(t).length ? { assets: figuresOf(t) } : {}),
       })),
     })
   )

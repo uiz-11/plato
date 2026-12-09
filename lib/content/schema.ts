@@ -261,6 +261,8 @@ export const BuiltList = z.strictObject({
       /** A lesson id, or the module id of a checkpoint. */
       id: Id,
       publishedAt: z.iso.datetime({ offset: true }),
+      /** A lesson's `::figure` files in `assets/`, for the backup (D23). */
+      assets: z.array(z.string()).optional(),
     })
   ),
 })
