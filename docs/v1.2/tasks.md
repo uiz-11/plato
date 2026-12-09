@@ -40,7 +40,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 ## Phase 5 — Learning with a partial course
 
 - [x] T008 Make `lib/engine/` and `lib/dal/` work with unbuilt content: session planning skips it and picks again after reviews within the remaining session budget (K1), reviews, mastery and completion count only built content, the course page and Today show the build status of an unbuilt next activity, and *Answers* and *Sources* read the outline. Verify with engine tests and e2e: a lesson built during a session's reviews is taken in the same session; one still building is not, and its status shows; a course is *Complete* only when every lesson and checkpoint is built and finished; *Answers* lists unbuilt lessons under their key questions (FR-011–FR-013).
-- [ ] T009 Show build status in *Syllabus*, the course page and Today, following the [wireframes](wireframes/index.html): each unbuilt lesson and checkpoint with its status and action, and the connection action once per course when ChatGPT cannot build. Verify on desktop and phone with keyboard and axe checks (FR-003, FR-011).
+- [ ] T009 Show build status in *Syllabus*, the course page and Today, following the [wireframes](wireframes/index.html): each unbuilt lesson and checkpoint with its status and action, including **Build lesson** and, once its module's lessons are built, **Build checkpoint** (D44), and the connection action once per course when ChatGPT cannot build. Verify on desktop and phone with keyboard and axe checks; a _Planned_ checkpoint whose module's lessons are all built, such as one whose build was cancelled, offers **Build checkpoint**, which queues it; one whose module has an unbuilt lesson offers none (FR-003, FR-011).
 
 ## Phase 6 — Polish
 
