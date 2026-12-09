@@ -541,7 +541,11 @@ describe("backup folders (T013)", () => {
     expect(requestIds(freshDb)).toContain("kept")
     expect(ids(freshBuilt)).toEqual(["tides-7f3k"])
     expect(existsSync(join(freshBuilt, "courses", "tides-7f3k"))).toBe(true)
-    expect(readdirSync(fresh).sort()).toEqual(["built", "plato.db"])
+    expect(readdirSync(fresh).sort()).toEqual([
+      "built",
+      "course-sources",
+      "plato.db",
+    ])
   })
 
   it("moves the live catalog aside with the database", () => {

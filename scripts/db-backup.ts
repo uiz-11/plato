@@ -4,7 +4,9 @@
 // PLATO_DB_PATH (default `plato.db`) made with `VACUUM INTO`, and `built/`,
 // the courses the app built and published from PLATO_BUILT_DIR, which the
 // database's *Done* builds and learner progress refer to. It leaves out
-// credentials and unfinished builds. Safe while the server runs. Without a
+// credentials and unfinished builds. `course-sources/` holds the kept sources
+// of unfinished courses, whose lessons are copied only as far as published
+// (v1.2 D22). Safe while the server runs. Without a
 // name it writes `backups/plato-<timestamp>/` beside the database. The image
 // ships this script, so on the host run it inside the container.
 
@@ -27,7 +29,7 @@ try {
   const info = backup(src, builtDirOf(), dest)
   console.log(`Backed up ${src} to ${dest}`)
   console.log(
-    `${info.migrations} migrations, ${info.requests} requests, ${info.attempts} attempts, ${info.courses} built courses.`
+    `${info.migrations} migrations, ${info.requests} requests, ${info.attempts} attempts, ${info.courses} built courses, ${info.stores} source stores.`
   )
 } catch (error) {
   console.error(

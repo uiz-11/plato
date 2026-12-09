@@ -44,6 +44,9 @@ export function migrateOrExit(): void {
           (restored.builtPrevious
             ? `; the previous built catalog is at ${restored.builtPrevious}`
             : "") +
+          (restored.sourcesPrevious
+            ? `; the previous source stores are at ${restored.sourcesPrevious}`
+            : "") +
           (restored.previous
             ? `; the previous database is at ${restored.previous}`
             : "") +

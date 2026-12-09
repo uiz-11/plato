@@ -12,6 +12,7 @@ docs
 *.db-*
 *.db.*
 backups
+course-sources*
 .env*
 Dockerfile
 .dockerignore

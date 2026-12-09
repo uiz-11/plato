@@ -58,6 +58,7 @@ next-env.d.ts
 *.db.restore
 *.db.pre-restore-*
 /backups/
+/course-sources*/
 
 # e2e auth state (global setup)
 /e2e/.auth/

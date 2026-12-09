@@ -451,6 +451,34 @@ const REFUSED: Case[] = [
       ),
     'unknown lesson "nope"',
   ],
+  // The figures `built.json` lists for the backup (D23).
+  [
+    "a figure its entry does not list",
+    LESSONS.slice(2, 3),
+    (root) => edit(root, "built.json", (d) => delete d.built[0].assets),
+    "lists the assets [] but uses [paint-mixing.svg]",
+  ],
+  [
+    "a listed figure the lesson does not use",
+    [first],
+    (root) =>
+      edit(root, "built.json", (d) => (d.built[0].assets = ["other.svg"])),
+    "lists the assets [other.svg] but uses []",
+  ],
+  [
+    "another figure in place of the one used",
+    LESSONS.slice(2, 3),
+    (root) =>
+      edit(root, "built.json", (d) => (d.built[0].assets = ["other.svg"])),
+    "lists the assets [other.svg] but uses [paint-mixing.svg]",
+  ],
+  [
+    "a figure listed beside the one used",
+    LESSONS.slice(2, 3),
+    (root) =>
+      edit(root, "built.json", (d) => d.built[0].assets.push("other.svg")),
+    "lists the assets [paint-mixing.svg, other.svg]",
+  ],
 ]
 
 describe("a partial course that breaks a publication check is refused", () => {

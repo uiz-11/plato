@@ -2,7 +2,8 @@
 //
 // Checks a backup (a folder from `db:backup`, or a lone database file as v1
 // wrote) and stages it: the database as `<PLATO_DB_PATH>.restore` and a
-// folder's built catalog as `<PLATO_BUILT_DIR>.restore`. The server swaps
+// folder's built catalog as `<PLATO_BUILT_DIR>.restore` and its source stores
+// as `course-sources.restore` beside the database. The server swaps
 // them in when it next starts, before its build runner, moving the current
 // ones aside as `….pre-restore-<timestamp>`, so restart the server
 // afterwards, within an hour: an older staged restore is ignored. To cancel,
@@ -12,7 +13,12 @@
 
 import { join, resolve } from "node:path"
 
-import { builtDirOf, pendingBuiltPath, stageRestore } from "../lib/db/files.ts"
+import {
+  builtDirOf,
+  pendingBuiltPath,
+  pendingSourcesPath,
+  stageRestore,
+} from "../lib/db/files.ts"
 
 const args = process.argv.slice(2)
 if (args.length !== 1 || args[0].startsWith("-")) {
@@ -40,7 +46,9 @@ try {
   console.log("Restart the server within an hour to restore it.")
   console.log(
     `To cancel instead, delete ${staged}` +
-      (courses === null ? "." : ` and ${pendingBuiltPath(builtDir)}.`)
+      (courses === null
+        ? "."
+        : `, ${pendingBuiltPath(builtDir)} and ${pendingSourcesPath(dbPath)}.`)
   )
 } catch (error) {
   console.error(

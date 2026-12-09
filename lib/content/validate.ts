@@ -514,6 +514,7 @@ class CourseChecks {
     this.policies()
     this.copyright()
     this.assets()
+    this.listedAssets()
     if (this.entries) this.outlineRules(this.entries)
   }
 
@@ -1440,6 +1441,31 @@ class CourseChecks {
           [],
           "stray file: no ::figure uses this asset"
         )
+  }
+
+  /**
+   * `built.json` names each lesson's figures, because the backup copies
+   * those and cannot read a brief (v1.2 D23).
+   */
+  private listedAssets() {
+    if (!this.entries) return
+    const { dir, course } = this.c
+    for (const [target, listed] of readBuiltTargets(dir, dir, course).assets) {
+      const id = target.startsWith("lesson-")
+        ? target.slice("lesson-".length)
+        : null
+      const used = new Set(id ? this.briefs.get(id)?.figures : [])
+      const same =
+        listed.length === used.size &&
+        [...used].every((name) => listed.includes(name))
+      if (!same)
+        this.out.error(
+          "files",
+          `${this.base}/built.json`,
+          [],
+          `${target} lists the assets [${listed.join(", ")}] but uses [${[...used].join(", ")}]`
+        )
+    }
   }
 }
 

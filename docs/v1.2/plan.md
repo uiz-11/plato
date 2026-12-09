@@ -80,8 +80,8 @@ The exact file names and the partial-mode rule list are settled in `decisions.md
 ### Source store and backup
 
 - On publishing the outline, the outline build moves its outline JSON, kept source text and notes into `<database folder>/course-sources/<course-id>/`, outside the build workspace, which is deleted as before. The store is removed once every lesson and checkpoint is built.
-- `db:backup` and `db:restore` include the store and the built lists. A partial course folder grows while the server runs, and the backup process cannot take the publication lock, so the backup reads each built list first and copies only the lessons and checkpoints it lists. Active builds are not backed up (v1.1), so after a restore unbuilt lessons show *Planned* or their last *Not built* reason.
-- T003 measures the store's size for the fixture courses and the T012 real build (spec Assumptions).
+- `db:backup` and `db:restore` include the store and the built lists. A partial course folder grows while the server runs, and the backup process cannot take the publication lock, so the backup copies a course's store, then reads its built list and copies only the lessons and checkpoints it lists (D22). Active builds are not backed up (v1.1), so after a restore unbuilt lessons show *Planned* or their last *Not built* reason.
+- T003 measures the store's size for the fixture courses and the T012 real build (spec Assumptions). Fixtures (T003): `leap-years` 3.5 kB in 10 files, `how-encryption-works` 11 kB in 22 files. Their source pages are short stand-ins; a real store holds up to 10 sources of up to 120,000 characters each, which T012 measures.
 
 ### Publication
 
