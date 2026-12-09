@@ -30,7 +30,18 @@ import {
 } from "./types"
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
-type Conn = Db | Tx
+export type Conn = Db | Tx
+
+/**
+ * Runs in the transaction that ends a build *Done*, so what follows a
+ * publication commits with it (v1.2 D39, D44).
+ */
+export type DoneHook = (
+  tx: Conn,
+  buildId: string,
+  next: BuildSnapshot,
+  at: number
+) => void
 
 export interface NewBuild {
   id: string
@@ -60,7 +71,7 @@ export interface CarriedStages {
  * begins at Write (v1.2 D16).
  */
 export function createBuild(
-  db: Db,
+  db: Conn,
   b: NewBuild,
   at: number,
   carry: CarriedStages | null = null
@@ -152,9 +163,16 @@ export function applyEvent(
   db: Db,
   id: string,
   event: BuildEvent,
-  at: number
+  at: number,
+  onDone?: DoneHook
 ): BuildSnapshot {
-  return db.transaction((tx) => applyIn(tx, id, event, at))
+  return db.transaction((tx) => {
+    const before = onDone ? loadBuild(tx, id).state : null
+    const next = applyIn(tx, id, event, at)
+    if (onDone && before !== "done" && next.state === "done")
+      onDone(tx, id, next, at)
+    return next
+  })
 }
 
 function applyIn(

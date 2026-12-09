@@ -99,6 +99,24 @@ function submit(
   return r
 }
 
+/**
+ * A request whose queued build is a whole-course build, as a v1.1 build the
+ * upgrade kept (v1.2 D18): new requests build their outline first (D38), so
+ * only these reach Write.
+ */
+function submitCourse(
+  fixture: Parameters<Harness["submit"]>[0],
+  knobs?: Parameters<Harness["submit"]>[1]
+) {
+  const r = submit(fixture, knobs)
+  h.db
+    .update(build)
+    .set({ targetKind: "course" })
+    .where(eq(build.id, built(r)))
+    .run()
+  return r
+}
+
 function built(r: ReturnType<typeof submit>): string {
   if (!r.build.ok) throw new Error(`Not queued: ${r.build.reason}`)
   return r.build.buildId
@@ -365,13 +383,22 @@ describe("queue blocking (FR-008, FR-010, T010)", () => {
     expect(continueBuild(deps, built(b))).toEqual({ ok: true })
     await h.drain()
     expect(state(built(b)).state).toBe("done")
-    expect(h.calls.every((c) => c.buildId === built(b))).toBe(true)
+    // Only b's request spent usage: its outline, then the Lesson 1 it queued.
+    const ofB = new Set(
+      h.db
+        .select({ id: build.id })
+        .from(build)
+        .where(eq(build.requestId, b.requestId))
+        .all()
+        .map((r) => r.id)
+    )
+    expect(h.calls.every((c) => ofB.has(c.buildId))).toBe(true)
   }, 60_000)
 })
 
 describe("the usage limit across entry points (FR-011, FR-012, T010)", () => {
   it("survives cancellation, and every entry point reports and honours it", async () => {
-    const failed = submit("leap-years", { omitBrief: "leap-rule" })
+    const failed = submitCourse("leap-years", { omitBrief: "leap-rule" })
     await h.drain()
     expect(state(built(failed)).state).toBe("not_built")
     const calls = h.calls.length
@@ -491,7 +518,7 @@ describe("manual versus automatic recovery (FR-011, FR-013, T010)", () => {
 
 describe("starting over (FR-010, US3 scenario 4)", () => {
   it("offers start-over after a gate fails three times, and cancelling it restores the reason", async () => {
-    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    const r = submitCourse("leap-years", { omitBrief: "leap-rule" })
     await h.drain()
     const failed = state(built(r))
     expect(failed.state).toBe("not_built")
@@ -523,7 +550,7 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
 
   // Issue #62: start-over began again at Key questions after Write failed.
   it("keeps the passed stages and begins at the one that failed", async () => {
-    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    const r = submitCourse("leap-years", { omitBrief: "leap-rule" })
     await h.drain()
     const failed = state(built(r))
     expect([failed.state, failed.stage]).toEqual(["not_built", "write"])
@@ -561,7 +588,7 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
 
   // Issue #62: a Check fix broke course.yaml on the last attempt.
   it("repairs a draft a fix broke without spending an attempt", async () => {
-    const r = submit("leap-years", {
+    const r = submitCourse("leap-years", {
       claimUnsupportedOnce: "leap-rule",
       breakYamlOnFix: true,
     })
@@ -580,7 +607,7 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
 
   // Issue #62: a fix flipped an answer key back and forth across attempts.
   it("shows a fix the problems earlier attempts fixed", async () => {
-    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    const r = submitCourse("leap-years", { omitBrief: "leap-rule" })
     await h.drain()
     const fixes = h.db
       .select({ attempt: buildStep.attempt, state: buildStep.state })
@@ -600,7 +627,9 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
 
   // Issue #62: a problem a fix could not clear is replaced, not fixed again.
   it("replaces an exercise that one fix could not clear", async () => {
-    const r = submit("leap-years", { solveWrongTwice: "e-tropical-recall" })
+    const r = submitCourse("leap-years", {
+      solveWrongTwice: "e-tropical-recall",
+    })
     await h.drain()
     const b = state(built(r))
     expect(b.state).toBe("done")
@@ -622,7 +651,7 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
   }, 60_000)
 
   it("begins at Key questions when the failed build's files are gone", async () => {
-    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    const r = submitCourse("leap-years", { omitBrief: "leap-rule" })
     await h.drain()
     rmSync(join(h.workspaces, built(r)), { recursive: true })
     const again = startOver(deps, built(r))
@@ -632,7 +661,7 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
   }, 60_000)
 
   it("keeps the failed build's files across a restart while its start-over runs", async () => {
-    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    const r = submitCourse("leap-years", { omitBrief: "leap-rule" })
     await h.drain()
     const again = startOver(deps, built(r))
     if (!again.ok) throw new Error(again.reason)
@@ -655,7 +684,7 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
   })
 
   it("needs a usable connection", async () => {
-    const r = submit("leap-years", { omitBrief: "leap-rule" })
+    const r = submitCourse("leap-years", { omitBrief: "leap-rule" })
     await h.drain()
     h.conn.active = null
     expect(startOver(deps, built(r))).toEqual({

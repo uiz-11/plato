@@ -28,9 +28,15 @@ import { join } from "node:path"
 import { and, eq, inArray } from "drizzle-orm"
 
 import { courseHash } from "@/lib/builder/evidence"
-import { applyEvent, BuildNotRunning, loadBuild } from "@/lib/builder/store"
+import { targetAudit, targetFiles, type Part } from "@/lib/builder/part"
+import {
+  applyEvent,
+  BuildNotRunning,
+  loadBuild,
+  type DoneHook,
+} from "@/lib/builder/store"
 import type { Publisher } from "@/lib/builder/stages"
-import { ACTIVE_BUILD_STATES } from "@/lib/builder/types"
+import { ACTIVE_BUILD_STATES, isPartKind } from "@/lib/builder/types"
 import { Workspace } from "@/lib/builder/workspace"
 import {
   ContentError,
@@ -39,9 +45,17 @@ import {
   readPublished,
   type CatalogRoots,
 } from "@/lib/content/load"
-import { PublishedManifest, type PublishedEntry } from "@/lib/content/schema"
+import {
+  BuiltList,
+  PublishedManifest,
+  type PublishedEntry,
+} from "@/lib/content/schema"
+import { validateCourse } from "@/lib/content/validate"
 import type { Db } from "@/lib/db/client"
+import { copyListed, readBuiltList } from "@/lib/db/files"
 import { build } from "@/lib/db/schema"
+
+import { removeSources, saveSources } from "./sources"
 
 /** Where unfinished copies wait; never part of the catalog. */
 const STAGING = ".staging"
@@ -49,6 +63,11 @@ const STAGING = ".staging"
 /** The course id is already in the catalog: publishing would shadow it. */
 export class PublishConflict extends Error {
   override name = "PublishConflict"
+}
+
+/** The live course with the part added fails its checks (v1.2 D40). */
+export class PartRefused extends Error {
+  override name = "PartRefused"
 }
 
 // ---------------------------------------------------------------------------
@@ -142,6 +161,34 @@ export function committedEntry(
 /** The course id a build plans to publish, from its workspace. */
 export type PlannedCourse = (buildId: string) => string | null
 
+/**
+ * Whether a build's publication committed (v1.2 D42): a course or outline
+ * build's entry in the built manifest, or a lesson or checkpoint build's
+ * target in its course's `built.json`. Returns the course id, or null.
+ */
+export function committedCourse(
+  builtRoot: string,
+  b: {
+    id: string
+    requestId: string
+    targetKind: string
+    targetId: string | null
+    courseId: string | null
+  },
+  planned: PlannedCourse
+): string | null {
+  if (isPartKind(b.targetKind as never)) {
+    if (!b.courseId || !b.targetId) return null
+    try {
+      const part = { kind: b.targetKind, id: b.targetId } as Part
+      return isListed(liveList(builtRoot, b.courseId), part) ? b.courseId : null
+    } catch {
+      return null
+    }
+  }
+  return committedEntry(builtRoot, b.requestId, planned(b.id))?.id ?? null
+}
+
 // ---------------------------------------------------------------------------
 // Ids in use
 
@@ -176,6 +223,8 @@ export interface PublisherDeps {
   db: Db
   buildId: string
   roots: CatalogRoots
+  /** The per-course source stores (v1.2 D20). */
+  sources: string
   /** Milliseconds since the epoch. */
   now: () => number
 }
@@ -185,9 +234,11 @@ export interface PublisherDeps {
  * the request's entry has committed, a repeat returns it unchanged.
  */
 export function appPublisher(deps: PublisherDeps): Publisher {
-  return ({ courseId, requestId, root, hash }) =>
+  return ({ courseId, requestId, root, hash, target }) =>
     withPublicationLock(deps.roots.built, () =>
-      publishLocked(deps, { courseId, requestId, root, hash })
+      target
+        ? publishPartLocked(deps, { courseId, root, part: target })
+        : publishLocked(deps, { courseId, requestId, root, hash })
     )
 }
 
@@ -244,6 +295,11 @@ async function publishLocked(
   // The course loads from its new place before anything can open it.
   loadCourseDir(target, null, built, "built")
 
+  // An outline's store is in place before its course can be seen (v1.2 D21,
+  // D39); recovery removes it if the entry below never commits.
+  if (loadBuild(deps.db, deps.buildId).targetKind === "outline")
+    saveSources(deps.sources, c.courseId, new Workspace(c.root))
+
   writeBuiltManifest(built, [
     ...manifest,
     {
@@ -258,6 +314,280 @@ async function publishLocked(
 /** The checked-course hash of `<root>/courses/<id>/`. */
 function folderHash(root: string, courseId: string): string {
   return courseHash(new Workspace(root), courseId)
+}
+
+// ---------------------------------------------------------------------------
+// Lessons and checkpoints (v1.2 D40–D43)
+
+const courseDirOf = (builtRoot: string, courseId: string) =>
+  join(builtRoot, "courses", courseId)
+
+/** The live `built.json` of an in-app course, parsed. */
+function liveList(builtRoot: string, courseId: string) {
+  return readBuiltList(courseDirOf(builtRoot, courseId))
+}
+
+const isListed = (
+  list: { built: { kind: string; id: string }[] },
+  part: Part
+) => list.built.some((t) => t.kind === part.kind && t.id === part.id)
+
+/** Writes `text` to `file` through a dot-named temporary and a rename. */
+function writeAtomic(file: string, text: string): void {
+  mkdirSync(join(file, ".."), { recursive: true })
+  const tmp = join(file, "..", `.${randomUUID()}.tmp`)
+  writeFileSync(tmp, text, { flag: "wx" })
+  try {
+    renameSync(tmp, file)
+  } catch (error) {
+    rmSync(tmp, { force: true })
+    throw error
+  }
+}
+
+/** Every file of `dir`, relative, without dot names; none if it is missing. */
+function filesIn(dir: string): string[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && !e.name.startsWith("."))
+    .map((e) => join(e.parentPath, e.name).slice(dir.length + 1))
+}
+
+/** What a part build adds to its course, read from its workspace. */
+function partFiles(root: string, courseId: string, part: Part) {
+  const base = `courses/${courseId}/`
+  const ws = BuiltList.parse(
+    JSON.parse(readFileSync(join(root, base, "built.json"), "utf8"))
+  )
+  const entry = ws.built.find((t) => t.kind === part.kind && t.id === part.id)
+  if (!entry)
+    throw new Error(`The workspace does not list ${part.kind} ${part.id}`)
+  const audit = targetAudit(courseId, part)
+  return {
+    entry,
+    content: [
+      ...targetFiles(courseId, part),
+      ...(entry.assets ?? []).map((a) => `${base}assets/${a}`),
+    ].map((p) => p.slice(base.length)),
+    audit: filesIn(join(root, audit)).map(
+      (f) => `${audit.slice(base.length)}/${f}`
+    ),
+  }
+}
+
+async function publishPartLocked(
+  deps: PublisherDeps,
+  c: { courseId: string; root: string; part: Part }
+): Promise<{ courseId: string }> {
+  const live = courseDirOf(deps.roots.built, c.courseId)
+  const list = liveList(deps.roots.built, c.courseId)
+  // (1) One active build per target: listed means this build committed.
+  if (isListed(list, c.part)) return { courseId: c.courseId }
+  // (2) Under the lock: a build cancelled before this point never publishes.
+  const { state } = loadBuild(deps.db, deps.buildId)
+  if (state !== "building") throw new BuildNotRunning(state)
+
+  const from = join(c.root, "courses", c.courseId)
+  const { entry, content, audit } = partFiles(c.root, c.courseId, c.part)
+  const listed = {
+    ...entry,
+    publishedAt: new Date(deps.now()).toISOString(),
+  }
+  const next = { built: [...list.built, listed] }
+
+  // (3) The live course's listed content with the part added, checked.
+  const stage = join(deps.roots.built, STAGING, randomUUID())
+  try {
+    const staged = join(stage, "courses", c.courseId)
+    copyListed(live, staged, list)
+    for (const f of [...content, ...audit]) {
+      mkdirSync(join(staged, f, ".."), { recursive: true })
+      cpSync(join(from, f), join(staged, f))
+    }
+    writeFileSync(join(staged, "built.json"), JSON.stringify(next, null, 1))
+    const errors = validateCourse(c.courseId, {
+      root: stage,
+      publish: true,
+    }).findings.filter((f) => f.level === "error")
+    if (errors.length)
+      throw new PartRefused(
+        `The course with this ${c.part.kind} fails its checks: ${errors[0].message}`
+      )
+  } finally {
+    rmSync(stage, { recursive: true, force: true })
+  }
+
+  // (4) Into the live course, where nothing shows them until (6). Audit files
+  // join the folder one by one, keeping an earlier build's reports (D43).
+  for (const f of [...content, ...audit]) {
+    mkdirSync(join(live, f, ".."), { recursive: true })
+    cpSync(join(from, f), join(live, f))
+  }
+  // (5) The lesson's passages, before the listing (D21).
+  if (c.part.kind === "lesson") {
+    const passages = join("passages", `${c.part.id}.json`)
+    writeAtomic(
+      join(deps.sources, c.courseId, passages),
+      readFileSync(join(c.root, passages), "utf8")
+    )
+  }
+  // (6) The commit.
+  writeAtomic(join(live, "built.json"), `${JSON.stringify(next, null, 1)}\n`)
+  // (7) A complete course needs its store no more.
+  if (isComplete(deps.roots.built, c.courseId))
+    removeSources(deps.sources, c.courseId)
+  return { courseId: c.courseId }
+}
+
+/** Whether `built.json` lists every lesson and checkpoint of the outline. */
+export function isComplete(builtRoot: string, courseId: string): boolean {
+  const course = loadCourseDir(
+    courseDirOf(builtRoot, courseId),
+    null,
+    builtRoot,
+    "built"
+  )
+  return (
+    course.outline.every((l) => course.lessonsById.has(l.id)) &&
+    course.course.modules.every((m) => course.checkpoints.has(m.id))
+  )
+}
+
+/**
+ * A part build that ended without publishing (v1.2 D43): its reports on other
+ * lessons join the live audit folder, and what a stopped publication of it
+ * left unlisted goes. Run under the lock, before its workspace is removed.
+ */
+export function finishUnpublishedPart(
+  builtRoot: string,
+  workspaceRoot: string,
+  courseId: string,
+  part: Part
+): Promise<void> {
+  return withPublicationLock(builtRoot, () =>
+    finishUnpublishedPartNow(builtRoot, workspaceRoot, courseId, part)
+  )
+}
+
+/** `finishUnpublishedPart` for recovery, when nothing else can hold the lock. */
+export function finishUnpublishedPartNow(
+  builtRoot: string,
+  workspaceRoot: string,
+  courseId: string,
+  part: Part
+): void {
+  {
+    const live = courseDirOf(builtRoot, courseId)
+    if (!existsSync(live)) return
+    const audit = targetAudit(courseId, part).slice(
+      `courses/${courseId}/`.length
+    )
+    const kept = join(workspaceRoot, "courses", courseId, audit)
+    for (const f of filesIn(kept))
+      if (/^errors-.+\.yaml$/.test(f)) {
+        mkdirSync(join(live, audit), { recursive: true })
+        cpSync(join(kept, f), join(live, audit, f))
+      }
+    if (!isListed(liveList(builtRoot, courseId), part))
+      removeUnlisted(live, courseId, [part])
+  }
+}
+
+/**
+ * Removes the files of `parts` from a live course that does not list them:
+ * their content and their audit files, except reports on other lessons.
+ */
+function removeUnlisted(live: string, courseId: string, parts: Part[]) {
+  const base = `courses/${courseId}/`
+  for (const part of parts) {
+    for (const f of targetFiles(courseId, part))
+      rmSync(join(live, f.slice(base.length)), { force: true })
+    const audit = join(live, targetAudit(courseId, part).slice(base.length))
+    for (const f of filesIn(audit))
+      if (!/^errors-.+\.yaml$/.test(f)) rmSync(join(audit, f), { force: true })
+  }
+}
+
+/**
+ * Recovery of part publications (v1.2 D41): in each in-app course, files of
+ * lessons and checkpoints `built.json` does not list are removed, as are
+ * figures no entry names and the store's passages of unlisted lessons,
+ * except for the parts in `keep` (`<course>/<kind>-<id>`), whose builds at
+ * Publish may still commit. A complete course's store goes (D21).
+ */
+export function discardUnlistedParts(
+  builtRoot: string,
+  sourcesRoot: string,
+  keep: ReadonlySet<string> = new Set()
+): string[] {
+  const removed: string[] = []
+  for (const courseId of folders(join(builtRoot, "courses"))) {
+    const live = courseDirOf(builtRoot, courseId)
+    if (!existsSync(join(live, "built.json"))) continue
+    let list: ReturnType<typeof liveList>
+    try {
+      list = liveList(builtRoot, courseId)
+    } catch {
+      continue // Unreadable: removing what it may name would lose it.
+    }
+    const kept = (part: Part) => keep.has(`${courseId}/${part.kind}-${part.id}`)
+    const unlisted: Part[] = []
+    const lessonIds = new Set(
+      filesIn(join(live, "lessons")).map((f) => f.replace(/\.(yaml|md)$/, ""))
+    )
+    for (const id of lessonIds) unlisted.push({ kind: "lesson", id })
+    for (const f of filesIn(join(live, "checkpoints")))
+      unlisted.push({ kind: "checkpoint", id: f.replace(/\.yaml$/, "") })
+    for (const f of filesIn(join(live, "_audit"))) {
+      const m = /^(lesson|checkpoint)-([^/]+)\//.exec(f)
+      if (m) unlisted.push({ kind: m[1] as Part["kind"], id: m[2] })
+    }
+    const gone = unlisted.filter((p) => !isListed(list, p) && !kept(p))
+    removeUnlisted(live, courseId, gone)
+    removed.push(...new Set(gone.map((p) => `${courseId}/${p.kind}-${p.id}`)))
+    if (![...keep].some((k) => k.startsWith(`${courseId}/`))) {
+      const named = new Set(list.built.flatMap((t) => t.assets ?? []))
+      for (const f of filesIn(join(live, "assets")))
+        if (!named.has(f)) rmSync(join(live, "assets", f), { force: true })
+    }
+    const passages = join(sourcesRoot, courseId, "passages")
+    for (const f of filesIn(passages)) {
+      const part: Part = { kind: "lesson", id: f.replace(/\.json$/, "") }
+      if (!isListed(list, part) && !kept(part))
+        rmSync(join(passages, f), { force: true })
+    }
+    try {
+      if (isComplete(builtRoot, courseId)) removeSources(sourcesRoot, courseId)
+    } catch {
+      // A course that does not load is left as it is.
+    }
+  }
+  return removed
+}
+
+/**
+ * Removes stores no course needs (v1.2 D21): dot-named leftovers, and stores
+ * whose course is not in the built manifest, unless an active build at
+ * Publish (`keep`) may still commit it.
+ */
+export function discardOrphanStores(
+  builtRoot: string,
+  sourcesRoot: string,
+  keep: ReadonlySet<string> = new Set()
+): void {
+  if (!existsSync(sourcesRoot)) return
+  let listed: Set<string>
+  try {
+    listed = new Set(readBuiltManifest(builtRoot).map((e) => e.id))
+  } catch (error) {
+    if (error instanceof ContentError) return
+    throw error
+  }
+  for (const e of readdirSync(sourcesRoot, { withFileTypes: true })) {
+    if (!e.isDirectory()) continue
+    if (e.name.startsWith(".") || (!listed.has(e.name) && !keep.has(e.name)))
+      rmSync(join(sourcesRoot, e.name), { recursive: true, force: true })
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -284,9 +614,13 @@ export function cancelBuild(
   return withPublicationLock(roots.built, (): CancelResult => {
     const row = db
       .select({
+        id: build.id,
         requestId: build.requestId,
         origin: build.origin,
         stage: build.stage,
+        targetKind: build.targetKind,
+        targetId: build.targetId,
+        courseId: build.courseId,
       })
       .from(build)
       .where(
@@ -300,7 +634,7 @@ export function cancelBuild(
     if (
       row.origin === "app" &&
       row.stage === "publish" &&
-      committedEntry(roots.built, row.requestId, planned(buildId))
+      committedCourse(roots.built, row, planned)
     )
       return { cancelled: false, reason: "published" }
     applyEvent(db, buildId, { type: "cancel" }, at)
@@ -320,11 +654,18 @@ export function completeCommittedPublications(
   db: Db,
   roots: CatalogRoots,
   at: number,
-  planned: PlannedCourse
+  planned: PlannedCourse,
+  onDone?: DoneHook
 ): string[] {
   const done: string[] = []
   for (const b of db
-    .select({ id: build.id, requestId: build.requestId })
+    .select({
+      id: build.id,
+      requestId: build.requestId,
+      targetKind: build.targetKind,
+      targetId: build.targetId,
+      courseId: build.courseId,
+    })
     .from(build)
     .where(
       and(
@@ -336,9 +677,9 @@ export function completeCommittedPublications(
       )
     )
     .all()) {
-    const entry = committedEntry(roots.built, b.requestId, planned(b.id))
-    if (!entry) continue
-    applyEvent(db, b.id, { type: "published", courseId: entry.id }, at)
+    const courseId = committedCourse(roots.built, b, planned)
+    if (!courseId) continue
+    applyEvent(db, b.id, { type: "published", courseId }, at, onDone)
     done.push(b.id)
   }
   return done

@@ -17,6 +17,7 @@ import {
   loadBuild,
   StepNeedsApproval,
   StepStore,
+  type DoneHook,
 } from "@/lib/builder/store"
 import type { PauseReason } from "@/lib/builder/types"
 import type { FetchedPage } from "@/lib/builder/web"
@@ -45,6 +46,10 @@ export interface DriveDeps {
   /** Milliseconds since the epoch. */
   now: () => number
   publish: Publisher
+  /** Copies the course and its store in, for a lesson or checkpoint build (v1.2 D32). */
+  seed?: (workspace: Workspace) => void
+  /** Runs in the transaction that ends the build *Done* (v1.2 D39, D44). */
+  onDone?: DoneHook
   takenIds: () => ReadonlySet<string>
   displayCheck?: DisplayCheck | null
   fetchPage?: (url: string, signal?: AbortSignal) => Promise<FetchedPage>
@@ -112,10 +117,11 @@ export function applyIfAllowed(
   db: Db,
   buildId: string,
   event: Parameters<typeof applyEvent>[2],
-  at: number
+  at: number,
+  onDone?: DoneHook
 ): boolean {
   try {
-    applyEvent(db, buildId, event, at)
+    applyEvent(db, buildId, event, at, onDone)
     return true
   } catch (error) {
     if (error instanceof TransitionError) return false
@@ -155,6 +161,8 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
         workspace: deps.workspace,
         now,
         publish: deps.publish,
+        seed: deps.seed,
+        onDone: deps.onDone,
         takenIds: deps.takenIds,
         displayCheck: deps.displayCheck ?? null,
         fetchPage: deps.fetchPage,

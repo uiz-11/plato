@@ -1,11 +1,19 @@
 import { randomUUID } from "node:crypto"
-import { rmSync } from "node:fs"
+import { readFileSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 
+import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { clearContentCache } from "@/lib/content/load"
+import { clearContentCache, getCourse } from "@/lib/content/load"
 import type { Db } from "@/lib/db/client"
-import { build, courseRequest, session } from "@/lib/db/schema"
+import {
+  build,
+  chatgptRegistration,
+  courseRequest,
+  lessonProgress,
+  session,
+} from "@/lib/db/schema"
 import type { BuildState } from "@/lib/builder/types"
 import type { ReviewQueueItem } from "@/lib/engine/session"
 import { LEAP, putLesson, putSchedule, setNow, setupDal } from "@/test/dal"
@@ -412,5 +420,116 @@ describe("a built checkpoint of a partial course", () => {
       heading: "Module 1 mastery",
       score: "5 of 6 right",
     })
+  })
+})
+
+describe("builds Plato queues as the learner goes (v1.2 T006, D44)", () => {
+  const REQUEST = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b"
+
+  /**
+   * The course as the app published it: its manifest entry names its request,
+   * and ChatGPT can build on registration r1.
+   */
+  function asAppCourse() {
+    const file = join(root, "published.json")
+    const m = JSON.parse(readFileSync(file, "utf8")) as {
+      courses: { id: string; requestId?: string }[]
+    }
+    for (const c of m.courses) if (c.id === ENC) c.requestId = REQUEST
+    writeFileSync(file, JSON.stringify(m))
+    clearContentCache()
+    db.insert(courseRequest)
+      .values({ id: REQUEST, text: "Encryption", createdAt: at })
+      .run()
+    db.insert(chatgptRegistration)
+      .values({
+        id: "r1",
+        clientId: "oaiapp_r1",
+        subject: "user-r1",
+        planUsage: true,
+        createdAt: at,
+        updatedAt: at,
+      })
+      .run()
+    g.__platoChatgpt = {
+      status: () => ({
+        state: "connected",
+        active: { id: "r1", usageLimited: false },
+      }),
+    }
+  }
+
+  const partBuilds = () =>
+    db
+      .select({
+        kind: build.targetKind,
+        id: build.targetId,
+        state: build.state,
+      })
+      .from(build)
+      .all()
+
+  function modules() {
+    return getCourse(ENC)!.course.modules
+  }
+
+  it("entering a lesson for the first time queues the next one, and coming back after a cancel does not", async () => {
+    useCourse([L1])
+    asAppCourse()
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    await getPlayerUnit(id)
+    expect(partBuilds()).toEqual([
+      { kind: "lesson", id: L2.id, state: "queued" },
+    ])
+
+    db.update(build)
+      .set({ state: "cancelled", finishedAt: at })
+      .where(eq(build.targetId, L2.id))
+      .run()
+    await getPlayerUnit(id)
+    expect(partBuilds()).toEqual([
+      { kind: "lesson", id: L2.id, state: "cancelled" },
+    ])
+  })
+
+  it("starting a session queues a checkpoint once its module is built and its last lesson started", async () => {
+    useCourse(LESSONS)
+    asAppCourse()
+    const [first] = modules()
+    for (const l of first.lessons)
+      putLesson(db, ENC, l, { at: at - 864e5, day: "2026-11-23" })
+    await startNewSession({ kind: "standard", courseId: ENC })
+    expect(partBuilds()).toContainEqual({
+      kind: "checkpoint",
+      id: first.id,
+      state: "queued",
+    })
+  })
+
+  it("queues nothing when one of a step's builds cannot be queued, and the lesson still starts", async () => {
+    // Module 1 built, its earlier lessons done: entering its last lesson
+    // queues the next lesson and then the module's checkpoint.
+    useCourse(LESSONS)
+    const [first] = modules()
+    rmSync(root, { recursive: true, force: true })
+    useCourse(LESSONS.filter((t) => first.lessons.includes(t.id)))
+    asAppCourse()
+    for (const l of first.lessons.slice(0, -1))
+      putLesson(db, ENC, l, { at: at - 864e5, day: "2026-11-23" })
+    // The checkpoint's build cannot be written.
+    db.$client.exec(
+      "CREATE TRIGGER no_checkpoints BEFORE INSERT ON build WHEN NEW.target_kind = 'checkpoint' BEGIN SELECT RAISE(ABORT, 'no room'); END"
+    )
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    await getPlayerUnit(id)
+    // Not half of it: the next lesson's build went with the checkpoint's.
+    expect(partBuilds()).toEqual([])
+    expect(
+      db
+        .select()
+        .from(lessonProgress)
+        .all()
+        .some((r) => r.lessonId === first.lessons.at(-1))
+    ).toBe(true)
   })
 })

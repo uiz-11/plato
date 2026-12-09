@@ -1,6 +1,9 @@
 import "server-only"
 
-import { dirname, join, resolve } from "node:path"
+import { existsSync, readFileSync } from "node:fs"
+import { basename, dirname, join, resolve } from "node:path"
+
+import { eq } from "drizzle-orm"
 
 import { connectionModel, type BuilderModel } from "@/lib/builder/model"
 import { getChatGPT } from "@/lib/chatgpt/app"
@@ -8,9 +11,12 @@ import { now } from "@/lib/clock"
 import {
   catalogPublished,
   catalogRoots,
+  getCourse,
   readNotBuilt,
 } from "@/lib/content/load"
 import { dbPath, getDb } from "@/lib/db/client"
+import { build } from "@/lib/db/schema"
+import { sourcesDirOf } from "@/lib/db/files"
 import {
   FixtureModel,
   fixturePage,
@@ -46,6 +52,7 @@ export function getRunner(): BuildRunner {
       connectionModel(getChatGPT(), registrationId, webSearch),
     roots: catalogRoots(),
     workspaces: workspacesDir(),
+    sources: sourcesDirOf(dbPath()),
     now,
     displayCheck: appDisplayCheck(),
     ...fixtureBuilder(),
@@ -58,10 +65,42 @@ function fixtureBuilder(): Partial<RunnerDeps> {
   const id = builderFixture()
   if (!id) return {}
   return {
-    model: (_registrationId, { build }): BuilderModel =>
-      new FixtureModel(loadFixture(id), build.workspace, build.requestId, {}),
+    model: (_registrationId, { build: b }): BuilderModel =>
+      new FixtureModel(
+        loadFixture(id),
+        b.workspace,
+        b.requestId,
+        fixturePart(b.workspace)
+      ),
     fetchPage: async (url) => fixturePage(url),
   }
+}
+
+/** A lesson or checkpoint build plays its part of the fixture (v1.2 T006). */
+function fixturePart(workspace: { root: string }) {
+  const row = getDb()
+    .select({
+      kind: build.targetKind,
+      id: build.targetId,
+      courseId: build.courseId,
+    })
+    .from(build)
+    .where(eq(build.id, basename(workspace.root)))
+    .get()
+  if (!row || (row.kind !== "lesson" && row.kind !== "checkpoint") || !row.id)
+    return {}
+  const listed = join(
+    catalogRoots().built,
+    "courses",
+    row.courseId!,
+    "built.json"
+  )
+  const built = existsSync(listed)
+    ? (
+        JSON.parse(readFileSync(listed, "utf8")) as { built: { id: string }[] }
+      ).built.map((t) => t.id)
+    : []
+  return { part: { kind: row.kind, id: row.id, built } }
 }
 
 /** Recovers interrupted builds and publications, then works the queue. */
@@ -76,6 +115,7 @@ export function actionDeps(): ActionDeps {
     db: getDb(),
     connection: getChatGPT(),
     runner: getRunner(),
+    course: (id) => getCourse(id),
     catalog: () => ({
       published: catalogPublished(roots),
       notBuilt: readNotBuilt(roots.deployed),

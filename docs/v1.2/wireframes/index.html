@@ -621,7 +621,7 @@
   <p class="sub">A lesson that isn't built yet shows its build status where a built lesson shows its learning status. A row shows one or the other, never both. Build statuses use v1.1's colored dot and a word; <i>Building</i> is the #69 blue dot everywhere, in rows and in the sidebar. Learning statuses keep v1's shapes.</p>
   <div class="legend">
     <div class="hdr2">Status</div><div class="hdr2">Means</div><div class="hdr2">Row action</div>
-    <div><span class="sd plan">Planned</span></div><div>In the outline. Nothing queued yet.</div><div>⋯ › Build lesson (hidden while ChatGPT can't build)</div>
+    <div><span class="sd plan">Planned</span></div><div>In the outline. Nothing queued yet.</div><div>⋯ › Build lesson, or Build checkpoint once its module's lessons are built (hidden while ChatGPT can't build)</div>
     <div><span class="sd wait">Queued</span></div><div>Waiting behind another build</div><div>⋯ › View build, Cancel build</div>
     <div><span class="sd run">Building</span></div><div>Write, Check or Publish is running</div><div>Row opens its build page. ⋯ › Cancel build</div>
     <div><span class="sd pause">Paused</span></div><div>Usage ran out mid-build (v1.1 FR-011)</div><div>Row opens its build page</div>
@@ -632,6 +632,7 @@
   <ol class="notes">
     <li><span class="n">1</span><span><b>Waiting for ChatGPT</b> is a display state, not a new build status. It shows on <i>Planned</i> rows when FR-003 stops Plato from queuing builds, so the learner can see why nothing is happening. <span class="ref">FR-003, FR-011</span></span></li>
     <li><span class="n">2</span><span>Building uses the #69 accent (F), replacing v1.1's ink spinner, so one status looks the same in every place. It's the only status that moves.</span></li>
+    <li><span class="n">3</span><span>A checkpoint row's ⋯ offers what a lesson's does, except Skip; <b>Build checkpoint</b> also needs every lesson of its module built (C3). A row whose menu would be empty has no ⋯. <span class="ref">FR-003, FR-007</span></span></li>
   </ol>
 </section>
 
@@ -669,7 +670,7 @@
       <ol class="notes">
         <li><span class="n">1</span><span>One line, shown only on a partial course. Gone once every lesson is built. It explains why most rows say <i>Planned</i>.</span></li>
         <li><span class="n">2</span><span>The status in the header is not a disabled button. It's status text with a <b>View build</b> link, so it isn't read as a button that does nothing. <span class="ref">FR-011</span></span></li>
-        <li><span class="n">3</span><span>Checkpoints have no ⋯. They queue on their own (FR-003), so there's nothing for the learner to pick.</span></li>
+        <li><span class="n">3</span><span>A checkpoint queues on its own once its module's last lesson has been started and every lesson of the module is built, unless the learner cancelled its build. A cancelled checkpoint stays <i>Planned</i> and isn't queued again. So once every lesson of its module is built, a <i>Planned</i> checkpoint has ⋯ › <b>Build checkpoint</b>, the same as <b>Build lesson</b>: hidden while ChatGPT can't build, and the menu says it uses the plan. Before that it has no ⋯, because the build couldn't finish and would only spend usage. C3 draws it. In B1–C2 every checkpoint's module still has a lesson that isn't built, so their <i>Planned</i> checkpoints have no ⋯. <span class="ref">FR-003, FR-007</span></span></li>
       </ol>
     </figure>
 
@@ -766,7 +767,7 @@
             <div class="list">
               <div class="srow"><span>1. Why there are two bulges</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="slotr"></span><span class="ic">⋯</span></div>
               <div class="srow"><span>2. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span class="slotr"></span><span class="ic">⋯</span></div>
-              <div class="srow ck"><span>Checkpoint 1</span><span class="sd run">Building</span><span class="slotr"></span><span></span></div>
+              <div class="srow ck"><span>Checkpoint 1</span><span class="sd run">Building</span><span class="slotr"></span><span class="ic">⋯</span></div>
             </div>
             <div class="mod">Module 2 · Coasts change the tide</div>
             <div class="list">
@@ -818,6 +819,40 @@
         <li><span class="n">2</span><span>Other causes use the same alert with different words. <i>Not eligible</i>: “This ChatGPT account can't build courses. Switch accounts in Settings.” <i>Usage limit</i>: “You've reached your ChatGPT usage limit. Building continues when usage is available.” In that case there's no button, and a build that was running shows <i>Paused</i>.</span></li>
         <li><span class="n">3</span><span>Courses that are fully built never show this alert.</span></li>
         <li><span class="n">4</span><span>In all three cases (not connected, not eligible, usage limit), actions that start a build are hidden: <b>Build lesson</b> in ⋯, and <b>Try again</b> on <i>Not built</i> rows (the reason <span class="tip">i</span> stays). <b>Cancel build</b> still shows. <span class="ref">FR-003</span></span></li>
+      </ol>
+    </figure>
+    <figure class="d">
+      <figcaption>C3 · Checkpoint 1's build was cancelled, its ⋯ open <span>FR-003 · FR-007</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav"><span class="sd run">Building Lesson 4</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="padding-bottom:40px">
+            <div class="hd"><div class="cover">Tides</div><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min · as of Dec 2026</div></div>
+              <div class="pstat"><span class="btn">▶ Start Lesson 3</span></div></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div><div class="t">2 of 4 completed</div><div class="s">Plato builds each lesson when you get close to it.</div></div>
+            <div class="mod">Module 1 · The pull of the Moon</div>
+            <div class="list">
+              <div class="srow"><span>1. Why there are two bulges</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow"><span>2. Spring and neap tides</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow ck" style="position:relative"><span>Checkpoint 1</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic" style="background:var(--fill)">⋯</span>
+                <div class="menu" style="right:0;top:40px;width:240px">
+                  <div class="hov fix">Build checkpoint<small>Uses your ChatGPT plan. Starts after 1 other build.</small></div>
+                </div></div>
+            </div>
+            <div class="mod">Module 2 · Coasts change the tide</div>
+            <div class="list">
+              <div class="srow"><span>3. Why some bays have huge tides</span><span class="lstat"><span class="dot"></span>Not started</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow"><span>4. Predicting tomorrow's tide</span><span class="sd run">Building</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow ck"><span>Checkpoint 2</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><span class="n">1</span><span>The learner cancelled Checkpoint 1's build, so it went back to <i>Planned</i> and Plato won't queue it again. Both lessons of Module 1 are built, so its ⋯ has <b>Build checkpoint</b>. Like <b>Build lesson</b>, it starts without a second prompt, so the menu says it uses the plan. <span class="ref">FR-003, FR-007</span></span></li>
+        <li><span class="n">2</span><span>Checkpoint 2 has no ⋯ yet: Lesson 4 isn't built, so a checkpoint build couldn't finish and would only spend usage.</span></li>
       </ol>
     </figure>
   </div>

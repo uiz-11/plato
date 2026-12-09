@@ -250,7 +250,8 @@ export class Seed {
 
   /**
    * A queued build of one lesson or checkpoint of `courseId` (v1.2 D13). The
-   * server's runner leaves it queued until T006 (D19).
+   * server's runner takes it like any build (D38): hold the queue in front of
+   * it to keep it queued.
    */
   partBuild(
     id: string,

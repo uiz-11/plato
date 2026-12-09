@@ -1,13 +1,12 @@
 import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { applyEvent, loadBuild } from "@/lib/builder/store"
+import { applyEvent } from "@/lib/builder/store"
 import { build, buildStage } from "@/lib/db/schema"
 import { createHarness, type Harness } from "@/test/runner"
 
 import {
   canStartOver,
-  continueBuild,
   startOver,
   type ActionDeps,
 } from "./requests"
@@ -45,37 +44,6 @@ function actions(): ActionDeps {
     now: () => h.clock.t,
   }
 }
-
-describe("an outline build the app cannot run yet", () => {
-  it("stays Queued without a request while a course build runs", async () => {
-    const outline = h.submit("leap-years")
-    asKind(outline.buildId, "outline")
-    const course = h.submit("leap-years")
-    await h.drain()
-    expect(loadBuild(h.db, course.buildId).state).toBe("done")
-    expect(loadBuild(h.db, outline.buildId).state).toBe("queued")
-    expect(h.calls.filter((c) => c.buildId === outline.buildId)).toEqual([])
-  })
-
-  it("stays Paused on Continue, so it blocks nothing", async () => {
-    const outline = h.submit("leap-years")
-    asKind(outline.buildId, "outline")
-    applyEvent(
-      h.db,
-      outline.buildId,
-      { type: "pause", reason: "usage_limit" },
-      h.clock.t
-    )
-    expect(continueBuild(actions(), outline.buildId)).toEqual({
-      ok: false,
-      reason: "not_paused",
-    })
-    expect(loadBuild(h.db, outline.buildId).state).toBe("paused")
-    const course = h.submit("leap-years")
-    await h.drain()
-    expect(loadBuild(h.db, course.buildId).state).toBe("done")
-  })
-})
 
 describe("Start over by kind (D18)", () => {
   /** A build that failed Key questions on its third attempt. */

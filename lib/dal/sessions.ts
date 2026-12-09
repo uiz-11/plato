@@ -18,6 +18,7 @@ import {
 import { checkpointQueue, moduleById } from "@/lib/engine/status"
 import type { SessionKind } from "@/lib/engine/types"
 
+import { queueFollowUps } from "./build-follow"
 import { DalError } from "./errors"
 import {
   loadAssemblyState,
@@ -101,6 +102,8 @@ export async function startNewSession(
       reviews: reviewQueue,
       target: a.target,
     })
+    // A session start checks its course's checkpoints (v1.2 D44(b)).
+    if (course) queueFollowUps(tx, course.loaded, null, at)
     tx.insert(session)
       .values({
         id,

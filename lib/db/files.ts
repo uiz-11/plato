@@ -389,14 +389,14 @@ function copyVisible(
   })
 }
 
-interface ListedCourse {
+export interface ListedCourse {
   /** `built.json` as it was read. */
   text: string
   built: { kind: "lesson" | "checkpoint"; id: string; assets?: string[] }[]
 }
 
 /** An in-app course's `built.json`, with names that are safe to copy. */
-function readBuiltList(course: string): ListedCourse {
+export function readBuiltList(course: string): ListedCourse {
   const file = join(course, "built.json")
   const text = readFileSync(file, "utf8")
   let built: unknown
@@ -423,7 +423,7 @@ function readBuiltList(course: string): ListedCourse {
 }
 
 /** Copies what `built.json` lists, and nothing a publication left (D23). */
-function copyListed(from: string, to: string, list: ListedCourse): void {
+export function copyListed(from: string, to: string, list: ListedCourse): void {
   const copy = (...path: string[]) => {
     const dest = join(to, ...path)
     mkdirSync(dirname(dest), { recursive: true })

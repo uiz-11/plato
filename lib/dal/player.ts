@@ -125,6 +125,7 @@ import type {
   SessionPosition,
 } from "@/lib/engine/types"
 
+import { queueFollowUps } from "./build-follow"
 import { DalError } from "./errors"
 import {
   fromLessonProgress,
@@ -581,6 +582,9 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         })
         .run()
     }
+    // Starting Lesson N queues Lesson N+1; any entry checks the checkpoints
+    // (v1.2 D44). Only the first entry starts the lesson.
+    queueFollowUps(tx, cp.loaded, { id: pos.lessonId, first: !before }, at)
     const lessonPos = entered.row.position!
     const kind = playerUnitKind(pos, lessonPos)
     const number = lessonNumber(cp.course, pos.lessonId)
@@ -631,6 +635,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
   }
 
   if (pos.unit === "checkpoint") {
+    if (cp) queueFollowUps(tx, cp.loaded, null, at) // v1.2 D44(b)
     if (!cp) throw new Error(`Session ${row.id} has a checkpoint but no course`)
     const status = checkpointStatus(cp, pos.moduleId)
     return {

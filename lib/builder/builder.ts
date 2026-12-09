@@ -12,7 +12,7 @@ import type { Db } from "@/lib/db/client"
 import type { BuildSnapshot } from "./machine"
 import type { BuilderModel } from "./model"
 import { STAGES, type DisplayCheck, type Publisher } from "./stages"
-import { applyEvent, loadBuild, StepStore } from "./store"
+import { applyEvent, type DoneHook, loadBuild, StepStore } from "./store"
 import { fetchPublic, type FetchedPage } from "./web"
 import { isPartKind } from "./types"
 import type { Workspace } from "./workspace"
@@ -35,6 +35,8 @@ export interface BuilderDeps {
    * or checkpoint build (v1.2 D32).
    */
   seed?: (workspace: Workspace) => void
+  /** Runs in the transaction that ends the build *Done* (v1.2 D39, D44). */
+  onDone?: DoneHook
   fetchPage?: (url: string, signal?: AbortSignal) => Promise<FetchedPage>
   signal?: AbortSignal
   /** The learner chose Continue on an interrupted step (FR-013). */
@@ -95,7 +97,8 @@ export async function runBuilder(deps: BuilderDeps): Promise<BuildSnapshot> {
             result: outcome.result,
             courseId: outcome.courseId,
           },
-          at
+          at,
+          deps.onDone
         )
         break
       case "failed":
