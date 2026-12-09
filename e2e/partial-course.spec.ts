@@ -109,7 +109,8 @@ test.afterEach(() => {
 async function answerReviews(page: Page) {
   for (let n = 1; n <= 3; n++) {
     await expect(
-      page.getByText(`Review ${n} of 3 · ${ENC.title}`)
+      // The live region repeats the heading's text.
+      page.getByRole("heading", { name: `Review ${n} of 3 · ${ENC.title}` })
     ).toBeVisible()
     await page.getByRole("button", { name: "Show answer" }).click()
     await page.getByRole("button", { name: "Remembered" }).click()
