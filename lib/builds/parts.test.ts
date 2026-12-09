@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { asc, eq } from "drizzle-orm"
+import { and, asc, eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { applyEvent, loadBuild } from "@/lib/builder/store"
@@ -26,7 +26,7 @@ import { partStatus } from "@/lib/engine/status"
 import { createHarness, type Harness } from "@/test/runner"
 
 import {
-  queueOnLessonStart,
+  queueOnLessonEntry,
   queueReadyCheckpoints,
   queuePartByHand,
 } from "./follow"
@@ -107,17 +107,31 @@ function started(courseId: string, lessonId: string) {
     .run()
 }
 
-/** The learner enters `lessonId` (D44(a)), as the player does. */
+/**
+ * The learner enters `lessonId`, as the player does (D44): the first entry
+ * starts it and queues the next lesson; every entry checks the checkpoints.
+ */
 function enter(courseId: string, lessonId: string, registrationId = "r1") {
   h.db.transaction((tx) => {
+    const first = !tx
+      .select({ id: lessonProgress.lessonId })
+      .from(lessonProgress)
+      .where(
+        and(
+          eq(lessonProgress.courseId, courseId),
+          eq(lessonProgress.lessonId, lessonId)
+        )
+      )
+      .get()
     tx.insert(lessonProgress)
       .values({ courseId, lessonId, updatedAt: h.clock.t })
       .onConflictDoNothing()
       .run()
-    queueOnLessonStart(
+    queueOnLessonEntry(
       tx,
       course(courseId),
       lessonId,
+      first,
       registrationId,
       h.clock.t
     )
@@ -252,6 +266,20 @@ describe("queuing when a lesson starts (FR-003, D44(a))", () => {
     expect(
       builds().filter((b) => b.targetKind === "lesson" && b.targetId === second)
     ).toHaveLength(1)
+  }, 60_000)
+
+  it("does not queue Lesson N+1 again when the learner cancelled it and comes back to Lesson N", async () => {
+    const { courseId } = await outlinePublished()
+    const [first, second] = course(courseId).course.modules[0].lessons
+    enter(courseId, first)
+    expect(await h.runner.cancel(partBuild("lesson", second)!.id)).toEqual({
+      cancelled: true,
+    })
+    enter(courseId, first)
+    expect(partBuild("lesson", second)!.state).toBe("cancelled")
+    expect(status(courseId, "lesson", second)).toBe("planned")
+    // Building it is still the learner's choice.
+    expect(buildPart(actions(), courseId, "lesson", second).ok).toBe(true)
   }, 60_000)
 
   it("queues nothing and raises nothing when the connection cannot build", async () => {

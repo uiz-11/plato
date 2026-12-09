@@ -7,7 +7,7 @@ import "server-only"
 
 import type { Conn } from "@/lib/builder/store"
 import { getRunner } from "@/lib/builds/app"
-import { queueOnLessonStart, queueReadyCheckpoints } from "@/lib/builds/follow"
+import { queueOnLessonEntry, queueReadyCheckpoints } from "@/lib/builds/follow"
 import { getChatGPT } from "@/lib/chatgpt/app"
 import type { LoadedCourse } from "@/lib/content/load"
 
@@ -20,28 +20,41 @@ function buildingRegistration(): string | null {
 }
 
 /**
- * In the caller's transaction: on entering `lessonId`, its next lesson and
- * ready checkpoints; with no lesson, ready checkpoints only.
+ * In the caller's transaction: on entering a lesson, its next lesson on the
+ * first entry and ready checkpoints; with no lesson, ready checkpoints only.
  */
 export function queueFollowUps(
   tx: Conn,
   course: LoadedCourse,
-  lessonId: string | null,
+  /** The lesson entered, and whether this is its first entry. */
+  lesson: { id: string; first: boolean } | null,
   at: number
 ): void {
   if (!course.course.lessonOutlines) return
   try {
     const registrationId = buildingRegistration()
     if (!registrationId) return
-    if (lessonId) queueOnLessonStart(tx, course, lessonId, registrationId, at)
-    else
-      queueReadyCheckpoints(
-        tx,
-        course,
-        course.course.modules.map((m) => m.id),
-        registrationId,
-        at
-      )
+    // In a savepoint: a failure queues nothing, and the learner's step still
+    // commits.
+    tx.transaction((sp) => {
+      if (lesson)
+        queueOnLessonEntry(
+          sp,
+          course,
+          lesson.id,
+          lesson.first,
+          registrationId,
+          at
+        )
+      else
+        queueReadyCheckpoints(
+          sp,
+          course,
+          course.course.modules.map((m) => m.id),
+          registrationId,
+          at
+        )
+    })
     // The runner looks again once this commits; it polls anyway.
     queueMicrotask(() => getRunner().poke())
   } catch (error) {

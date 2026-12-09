@@ -143,6 +143,32 @@ export function queueOnLessonStart(
   )
 }
 
+/**
+ * The learner enters `lessonId` (D44): the first entry starts the lesson and
+ * queues the next one; every entry checks the course's checkpoints. A later
+ * entry never queues the next lesson, so one the learner cancelled stays so.
+ */
+export function queueOnLessonEntry(
+  tx: Conn,
+  course: LoadedCourse,
+  lessonId: string,
+  firstEntry: boolean,
+  registrationId: string,
+  at: number
+): void {
+  if (firstEntry) {
+    queueOnLessonStart(tx, course, lessonId, registrationId, at)
+    return
+  }
+  queueReadyCheckpoints(
+    tx,
+    course,
+    course.course.modules.map((m) => m.id),
+    registrationId,
+    at
+  )
+}
+
 /** A built course by id, with its manifest entry, as the catalog loads it. */
 function loadBuilt(builtRoot: string, courseId: string): LoadedCourse | null {
   const entry = readBuiltManifest(builtRoot).find((e) => e.id === courseId)
