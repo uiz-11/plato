@@ -257,6 +257,17 @@ describe("backing up a partial course", () => {
     expect(existsSync(join(dir, "backup"))).toBe(false)
   })
 
+  it("fails when the stores cannot be reached, rather than leaving one out", () => {
+    setUp([first])
+    chmodSync(stores, 0)
+    try {
+      expect(() => take()).toThrow(/EACCES|permission/i)
+    } finally {
+      chmodSync(stores, 0o700)
+    }
+    expect(existsSync(join(dir, "backup"))).toBe(false)
+  })
+
   it("refuses a built list that names a path outside the course", () => {
     setUp([first])
     write(

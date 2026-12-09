@@ -326,6 +326,14 @@ function copyBuilt(
 }
 
 /**
+ * Whether `path` is there. Unlike `existsSync`, only a missing file is "no":
+ * a store that cannot be reached must fail the backup, not be left out.
+ */
+function present(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false }) !== undefined
+}
+
+/**
  * Copies an in-app course while lessons may publish into it (v1.2 D22): the
  * store, then `built.json`, then what that list names. A store is removed
  * only once the list is complete, so if it goes before its copy is done, the
@@ -343,11 +351,11 @@ function copyInApp(
     try {
       copy()
     } catch (error) {
-      if (existsSync(store)) throw error
+      if (present(store)) throw error
     }
   }
   const passages = join(store, "passages")
-  if (existsSync(store)) {
+  if (present(store)) {
     onStep("store found")
     fromStore(() => copyVisible(store, storeDest, (path) => path !== passages))
   }
@@ -357,11 +365,11 @@ function copyInApp(
   fromStore(() => {
     for (const t of list.built) {
       const file = join("passages", `${t.id}.json`)
-      if (t.kind === "lesson" && existsSync(join(store, file)))
+      if (t.kind === "lesson" && present(join(store, file)))
         cpSync(join(store, file), join(storeDest, file))
     }
   })
-  if (!existsSync(store)) {
+  if (!present(store)) {
     rmSync(storeDest, { recursive: true, force: true })
     list = readBuiltList(course)
   }
