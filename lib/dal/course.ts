@@ -237,8 +237,10 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
             c.lessons.get(id)?.position ?? null
           ),
           mastery: status === "completed" ? conceptMastery(id) : null,
-          menu:
-            status === "skipped"
+          // Only a built lesson can be skipped (lessons.ts refuses others).
+          menu: !c.loaded.lessonsById.has(id)
+            ? null
+            : status === "skipped"
               ? "unskip"
               : status === "completed"
                 ? null

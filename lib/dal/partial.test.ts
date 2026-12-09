@@ -277,6 +277,7 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
       lessonId: L2.id,
       title: "Fingerprints for data",
       status: "not_started",
+      menu: null,
     })
   })
 })
