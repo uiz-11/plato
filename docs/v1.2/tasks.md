@@ -22,7 +22,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 **Independent Test** — As in the spec's User Story 1.
 
-- [ ] T004 [US1] Add the outline target to `lib/builder/`: Key questions, Scope, Research, the outline step and Publish. Settle in `decisions.md` how the outline step writes `course.yaml` and the gate it passes. Verify with new `builder:eval` scenarios: an outline publishes a *Ready* partial course whose outline holds every key question, module, lesson and source, and no lesson files; the outline build's result holds the outline, kept source text and notes that the source store needs; a failed outline ends *Not built* with no course, as in v1.1 (FR-001, FR-002, FR-009).
+- [x] T004 [US1] Add the outline target to `lib/builder/`: Key questions, Scope, Research, the outline step and Publish. Settle in `decisions.md` how the outline step writes `course.yaml` and the gate it passes. Verify with new `builder:eval` scenarios: an outline publishes a *Ready* partial course whose outline holds every key question, module, lesson and source, and no lesson files; the outline build's result holds the outline, kept source text and notes that the source store needs; a failed outline ends *Not built* with no course, as in v1.1 (FR-001, FR-002, FR-009).
 
 ## Phase 3 — User Story 2 · Build the next lesson when I need it (Priority: P1)
 

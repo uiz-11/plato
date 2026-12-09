@@ -27,6 +27,11 @@ export const FIXTURES = join(
 export type { FixtureId }
 
 export interface Knobs {
+  /** Builds the course's outline only (v1.2 T004). */
+  outline?: boolean
+  /** Changes a task's JSON answer; `call` counts that task's calls from 1. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  answer?: (task: string, value: any, call: number) => unknown
   /** Key questions declines with this reason. */
   decline?: string
   /** Write leaves this lesson's brief out, and fixes never add it. */
@@ -146,7 +151,10 @@ export class FixtureModel implements BuilderModel {
     const input = req.input
       .map((i) => (typeof i.content === "string" ? i.content : ""))
       .join("\n")
-    const json = (v: unknown) => ({ output: [message(JSON.stringify(v))] })
+    const nth = this.calls.filter((t) => t === task).length
+    const json = (v: unknown) => ({
+      output: [message(JSON.stringify(this.knobs.answer?.(task, v, nth) ?? v))],
+    })
     const c = this.fixture.course
     switch (task) {
       case "draft key questions":

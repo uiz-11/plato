@@ -62,6 +62,7 @@ export async function runBuilder(deps: BuilderDeps): Promise<BuildSnapshot> {
       model: deps.model,
       signal: deps.signal,
       ws: deps.workspace,
+      kind: snap.targetKind,
       request: deps.request,
       attempt: snap.stages[snap.stage].attempts,
       now: deps.now,

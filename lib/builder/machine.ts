@@ -10,6 +10,7 @@ import {
   isActiveBuildState,
   type BuildStage,
   type BuildState,
+  type TargetKind,
   type PauseReason,
   type StageStatus,
 } from "./types"
@@ -21,6 +22,8 @@ export interface StageSnapshot {
 }
 
 export interface BuildSnapshot {
+  /** What the build publishes (v1.2 D13). */
+  targetKind: TargetKind
   state: BuildState
   stage: BuildStage
   pauseReason: PauseReason | null
@@ -84,8 +87,11 @@ const PAUSE_MESSAGES: Record<PauseReason, string> = {
 }
 
 /** A new build: every stage waiting, nothing done (FR-017). */
-export function initialSnapshot(): BuildSnapshot {
+export function initialSnapshot(
+  targetKind: TargetKind = "course"
+): BuildSnapshot {
   return {
+    targetKind,
     state: "queued",
     stage: BUILD_STAGES[0],
     pauseReason: null,
@@ -199,7 +205,11 @@ export function transition(b: BuildSnapshot, e: BuildEvent): Transition {
         next.progress = 1000
         return { next, activity: `${label} passed. The course is ready` }
       }
-      const stage = BUILD_STAGES[i + 1]
+      // An outline has nothing to write or check (v1.2 D28).
+      const stage =
+        b.targetKind === "outline" && b.stage === "research"
+          ? "publish"
+          : BUILD_STAGES[i + 1]
       next.stage = stage
       next.stages[stage] = {
         ...b.stages[stage],
