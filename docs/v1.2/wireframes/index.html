@@ -621,7 +621,7 @@
   <p class="sub">A lesson that isn't built yet shows its build status where a built lesson shows its learning status. A row shows one or the other, never both. Build statuses use v1.1's colored dot and a word; <i>Building</i> is the #69 blue dot everywhere, in rows and in the sidebar. Learning statuses keep v1's shapes.</p>
   <div class="legend">
     <div class="hdr2">Status</div><div class="hdr2">Means</div><div class="hdr2">Row action</div>
-    <div><span class="sd plan">Planned</span></div><div>In the outline. Nothing queued yet.</div><div>⋯ › Build lesson (hidden while ChatGPT can't build)</div>
+    <div><span class="sd plan">Planned</span></div><div>In the outline. Nothing queued yet.</div><div>⋯ › Build lesson, or Build checkpoint once its module's lessons are built (hidden while ChatGPT can't build)</div>
     <div><span class="sd wait">Queued</span></div><div>Waiting behind another build</div><div>⋯ › View build, Cancel build</div>
     <div><span class="sd run">Building</span></div><div>Write, Check or Publish is running</div><div>Row opens its build page. ⋯ › Cancel build</div>
     <div><span class="sd pause">Paused</span></div><div>Usage ran out mid-build (v1.1 FR-011)</div><div>Row opens its build page</div>
@@ -655,13 +655,13 @@
             <div class="list">
               <div class="srow"><span>1. Why there are two bulges</span><span class="sd run">Building</span><span class="slotr"></span><span class="ic">⋯</span></div>
               <div class="srow"><span>2. Spring and neap tides</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic">⋯</span></div>
-              <div class="srow ck"><span>Checkpoint 1</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow ck"><span>Checkpoint 1</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span></span></div>
             </div>
             <div class="mod">Module 2 · Coasts change the tide</div>
             <div class="list">
               <div class="srow"><span>3. Why some bays have huge tides</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic">⋯</span></div>
               <div class="srow"><span>4. Predicting tomorrow's tide</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic">⋯</span></div>
-              <div class="srow ck"><span>Checkpoint 2</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span class="ic">⋯</span></div>
+              <div class="srow ck"><span>Checkpoint 2</span><span class="sd plan dim">Planned</span><span class="slotr"></span><span></span></div>
             </div>
           </div>
         </div>
@@ -669,7 +669,7 @@
       <ol class="notes">
         <li><span class="n">1</span><span>One line, shown only on a partial course. Gone once every lesson is built. It explains why most rows say <i>Planned</i>.</span></li>
         <li><span class="n">2</span><span>The status in the header is not a disabled button. It's status text with a <b>View build</b> link, so it isn't read as a button that does nothing. <span class="ref">FR-011</span></span></li>
-        <li><span class="n">3</span><span>A checkpoint queues on its own once its module's lessons are built, unless the learner cancelled its build. A cancelled checkpoint stays <i>Planned</i> and isn't queued again, so a <i>Planned</i> checkpoint has ⋯ › <b>Build checkpoint</b>, the same as <b>Build lesson</b>: hidden while ChatGPT can't build, and the menu says it uses the plan. <span class="ref">FR-003, FR-007</span></span></li>
+        <li><span class="n">3</span><span>A checkpoint queues on its own once its module's last lesson has been started and every lesson of the module is built, unless the learner cancelled its build. A cancelled checkpoint stays <i>Planned</i> and isn't queued again. So once every lesson of its module is built, a <i>Planned</i> checkpoint has ⋯ › <b>Build checkpoint</b>, the same as <b>Build lesson</b>: hidden while ChatGPT can't build, and the menu says it uses the plan. Before that it has no ⋯, because the build couldn't finish and would only spend usage. No checkpoint drawn on this page qualifies yet, so none has ⋯. <span class="ref">FR-003, FR-007</span></span></li>
       </ol>
     </figure>
 
