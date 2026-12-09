@@ -47,9 +47,13 @@ import {
 import {
   appPublisher,
   cancelBuild,
-  committedEntry,
+  committedCourse,
   completeCommittedPublications,
+  discardOrphanStores,
   discardUncommitted,
+  discardUnlistedParts,
+  finishUnpublishedPart,
+  finishUnpublishedPartNow,
   plannedCourseId,
   takenCourseIds,
   type CancelResult,
@@ -185,7 +189,7 @@ export class BuildRunner {
     )
     if (result.cancelled) {
       if (this.current?.buildId === buildId) this.current.controller.abort()
-      else this.cleanUp(buildId)
+      else await this.cleanUp(buildId)
     }
     this.poke()
     return result
@@ -244,6 +248,8 @@ export class BuildRunner {
       this.planned
     )
     const discarded = discardUncommitted(roots.built, this.publishing())
+    discardUnlistedParts(roots.built, this.deps.sources, this.publishingParts())
+    discardOrphanStores(roots.built, this.deps.sources, this.publishing())
     const active = new Set(
       db
         .select({ id: build.id })
@@ -268,6 +274,15 @@ export class BuildRunner {
     for (const name of names)
       if (!active.has(name) && !this.keepsForStartOver(name))
         try {
+          // A part build that ended unpublished leaves its reports first (D43).
+          const part = this.endedPart(name)
+          if (part)
+            finishUnpublishedPartNow(
+              roots.built,
+              this.workspaceDir(name),
+              part.courseId,
+              part.part
+            )
           this.removeWorkspace(name)
         } catch (error) {
           this.log.error(
@@ -298,6 +313,57 @@ export class BuildRunner {
     return ids
   }
 
+  /** `<course>/<kind>-<id>` of active part builds at Publish (v1.2 D41). */
+  private publishingParts(): Set<string> {
+    return new Set(
+      this.deps.db
+        .select({
+          kind: build.targetKind,
+          id: build.targetId,
+          courseId: build.courseId,
+        })
+        .from(build)
+        .where(
+          and(
+            eq(build.origin, "app"),
+            eq(build.stage, "publish"),
+            inArray(build.state, [...ACTIVE_BUILD_STATES]),
+            inArray(build.targetKind, ["lesson", "checkpoint"])
+          )
+        )
+        .all()
+        .map((r) => `${r.courseId}/${r.kind}-${r.id}`)
+    )
+  }
+
+  /** A lesson or checkpoint build that ended without publishing, if it is one. */
+  private endedPart(
+    buildId: string
+  ): {
+    courseId: string
+    part: { kind: "lesson" | "checkpoint"; id: string }
+  } | null {
+    const row = this.deps.db
+      .select({
+        state: build.state,
+        kind: build.targetKind,
+        id: build.targetId,
+        courseId: build.courseId,
+      })
+      .from(build)
+      .where(eq(build.id, buildId))
+      .get()
+    if (
+      !row ||
+      !isPartKind(row.kind) ||
+      !row.id ||
+      !row.courseId ||
+      !["not_built", "cancelled"].includes(row.state)
+    )
+      return null
+    return { courseId: row.courseId, part: { kind: row.kind, id: row.id } }
+  }
+
   /** The course id a build's workspace plans to publish. */
   private readonly planned = (buildId: string) =>
     plannedCourseId(this.workspaceDir(buildId))
@@ -323,10 +389,18 @@ export class BuildRunner {
    * cancelled one's copy too. A start-over that did not end cancelled
    * supersedes its failed build, whose kept workspace goes with it.
    */
-  private cleanUp(buildId: string): void {
+  private async cleanUp(buildId: string): Promise<void> {
     const { state } = loadBuild(this.deps.db, buildId)
     if (state === "building" || state === "queued" || state === "paused") return
-    if (state === "cancelled")
+    const part = this.endedPart(buildId)
+    if (part)
+      await finishUnpublishedPart(
+        this.deps.roots.built,
+        this.workspaceDir(buildId),
+        part.courseId,
+        part.part
+      )
+    else if (state === "cancelled")
       discardUncommitted(this.deps.roots.built, this.publishing())
     const of = this.deps.db
       .select({ startOverOf: build.startOverOf })
@@ -378,14 +452,14 @@ export class BuildRunner {
 
     // Its course committed before the build could record it (recovery).
     if (front.stage === "publish") {
-      const entry = committedEntry(
+      const courseId = committedCourse(
         this.deps.roots.built,
-        front.requestId,
-        this.planned(front.id)
+        front,
+        this.planned
       )
-      if (entry) {
-        this.apply(front.id, { type: "published", courseId: entry.id })
-        this.cleanUp(front.id)
+      if (courseId) {
+        this.apply(front.id, { type: "published", courseId })
+        await this.cleanUp(front.id)
         return true
       }
     }
@@ -468,6 +542,7 @@ export class BuildRunner {
           db,
           buildId,
           roots: this.deps.roots,
+          sources: this.deps.sources,
           now,
         }),
         ...(isPartKind(row.targetKind) && row.courseId
@@ -498,7 +573,7 @@ export class BuildRunner {
       })
     } finally {
       this.current = null
-      this.cleanUp(buildId)
+      await this.cleanUp(buildId)
     }
   }
 }
