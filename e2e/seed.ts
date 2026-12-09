@@ -258,9 +258,14 @@ export class Seed {
     requestId: string,
     courseId: string,
     targetKind: "lesson" | "checkpoint",
-    targetId: string
+    targetId: string,
+    notBuiltReason?: string
   ): this {
-    this.build(id, requestId, { state: "queued", stage: "write" })
+    this.build(id, requestId, {
+      state: notBuiltReason ? "not_built" : "queued",
+      stage: "write",
+      notBuiltReason,
+    })
     this.db
       .prepare(
         "UPDATE build SET course_id = ?, target_kind = ?, target_id = ? WHERE id = ?"
@@ -282,6 +287,18 @@ export class Seed {
       )
       .run(courseId, targetKind, targetId, id)
     return this
+  }
+
+  /**
+   * A build paused until the learner continues it, at the front of the queue:
+   * the server's runner leaves it and every build behind it alone, so a part
+   * build queued after it stays queued.
+   */
+  holdQueue(): this {
+    return this.request("r-hold", "Held request").build("b-hold", "r-hold", {
+      state: "paused",
+      pauseReason: "interrupted",
+    })
   }
 
   /**

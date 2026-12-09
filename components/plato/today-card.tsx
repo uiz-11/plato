@@ -4,14 +4,22 @@ import { CoffeeIcon, PlayIcon, SparklesIcon } from "lucide-react"
 import { startSession } from "@/app/actions/sessions"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { buildBlockLine } from "@/lib/engine/labels"
+import { buildBlockLine, UNBUILT_STATUS_WORD } from "@/lib/engine/labels"
+import type { PartStatus } from "@/lib/engine/status"
 import type { TodayAction, TodayCard as Card_ } from "@/lib/engine/today"
 import type { SessionMinutes } from "@/lib/engine/types"
 import { cn } from "@/lib/utils"
 
+import { TryAgainButton } from "./builds/try-again"
+import { BuildStatus } from "./builds/build-status"
 import { EmptyIllustration } from "./empty-illustration"
 import { PendingSubmit } from "./pending-submit"
 import { SessionLengthMenu } from "./session-length-menu"
+
+function buildWord(status: PartStatus["status"]) {
+  const word = status === "built" ? status : UNBUILT_STATUS_WORD[status]
+  return word[0].toUpperCase() + word.slice(1)
+}
 
 /** The card's heading and the line under it, per state (WF-A2). */
 function cardText(card: Card_): { title: string; line?: string } {
@@ -145,6 +153,12 @@ export function TodayCard({
 }) {
   const { title, line } = cardText(card)
   const empty = card.kind === "first-run" || card.kind === "caught-up"
+  const unbuilt =
+    card.kind === "unbuilt"
+      ? card.next
+      : card.kind === "session"
+        ? card.unbuilt
+        : undefined
   const secondary = has(card, "reviews-only") || has(card, "full-lesson")
 
   return (
@@ -164,6 +178,16 @@ export function TodayCard({
             {title}
           </h2>
           {line && <p className="text-sm text-muted-foreground">{line}</p>}
+          {unbuilt && (
+            <BuildStatus
+              state={unbuilt.block ? "waiting" : unbuilt.status.status}
+              className={cn(empty && "justify-self-center")}
+            >
+              {unbuilt.block
+                ? "Waiting for ChatGPT"
+                : buildWord(unbuilt.status.status)}
+            </BuildStatus>
+          )}
         </CardHeader>
         <CardContent
           className={cn(
@@ -197,6 +221,14 @@ export function TodayCard({
                 <ActionLink href="/settings" primary>
                   Open Settings
                 </ActionLink>
+              )}
+              {card.next.retry && (
+                <TryAgainButton
+                  courseId={card.next.courseId}
+                  {...card.next.retry}
+                  label={card.next.target}
+                  className="min-h-11 md:min-h-9"
+                />
               )}
               {has(card, "view-build") && "buildId" in card.next.status && (
                 <ActionLink

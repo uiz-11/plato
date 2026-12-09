@@ -410,6 +410,7 @@ describe("getSyllabusView", () => {
     ])
     expect(m1.checkpoint).toEqual({
       number: 1,
+      build: null,
       status: "locked",
       label: "Locked · complete Lesson 2",
     })

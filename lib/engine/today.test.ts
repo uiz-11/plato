@@ -451,6 +451,23 @@ describe("Today's card with an unbuilt next activity", () => {
     })
   })
 
+  it("offers Try again with the reason on one line, unless ChatGPT cannot build (D48, D49)", () => {
+    const reason = "The sources fell short.\nSecond line."
+    const parts = [l2("not_built", reason)]
+    expect(todayCard(input({ courses: [waiting], parts }))).toMatchObject({
+      kind: "unbuilt",
+      next: {
+        detail: "The sources fell short.",
+        retry: { kind: "lesson", id: expect.any(String) },
+      },
+    })
+    expect(
+      todayCard(
+        input({ courses: [waiting], parts, buildBlock: "not_connected" })
+      )
+    ).toMatchObject({ kind: "unbuilt", next: { retry: null } })
+  })
+
   it("shows the connection action when ChatGPT cannot build (FR-003)", () => {
     const card = todayCard(
       input({ courses: [waiting], buildBlock: "not_connected" })

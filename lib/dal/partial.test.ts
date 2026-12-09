@@ -218,10 +218,11 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
     expect(header.mainButton).toBeNull()
     expect(header.unbuilt).toEqual({
       line: "Lesson 2 is queued",
+      state: "queued",
       buildId,
-      block: null,
-      blockLine: null,
+      retry: null,
     })
+    expect(header.connection).toBeNull()
     // leap-years is Ready and can start, so Today offers it first (D31).
     expect((await getTodayView()).card).toMatchObject({
       kind: "ready",
@@ -245,8 +246,14 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
     expect(header.mainButton).toBeNull()
     expect(header.unbuilt).toMatchObject({
       line: "Lesson 2 is waiting for ChatGPT",
-      block: "not_connected",
-      blockLine: "Reconnect ChatGPT to build the rest of this course",
+      state: "waiting",
+      buildId: null,
+    })
+    expect(header.connection).toEqual({
+      title: "Reconnect ChatGPT to build the rest of this course",
+      detail:
+        "Lessons 2–4 and 2 checkpoints can't be built until you do. Built lessons still work.",
+      settings: true,
     })
     for (const id of L1_CONCEPTS)
       putSchedule(db, ENC, id, { dueDay: DAY, lastEventDay: "2026-11-23" })
@@ -264,10 +271,103 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
     connection("not_connected")
     expect((await getCourseHeader(ENC)).unbuilt).toEqual({
       line: "Lesson 2 wasn't built",
+      state: "not_built",
       buildId,
-      block: null,
-      blockLine: null,
+      // Reconnecting is what a retry needs first (D48).
+      retry: null,
     })
+    connection("connected")
+    expect((await getCourseHeader(ENC)).unbuilt?.retry).toEqual({
+      kind: "lesson",
+      id: L2.id,
+      label: "Lesson 2",
+    })
+    expect(
+      (await getSyllabusView(ENC)).modules[0].lessons[1].build?.retry
+    ).toBe(true)
+  })
+
+  it.each([
+    [
+      "connected",
+      true,
+      "You've reached your ChatGPT usage limit",
+      "then",
+      false,
+    ],
+    [
+      "not_eligible",
+      false,
+      "This ChatGPT account can't build courses",
+      "you switch accounts",
+      true,
+    ],
+  ])(
+    "words the course's connection notice for %s (WF-C2)",
+    async (state, usageLimited, title, until, settings) => {
+      useCourse([L1])
+      connection(state, usageLimited)
+      const notice = (await getCourseHeader(ENC)).connection!
+      expect(notice.title).toContain(title)
+      expect(notice.detail).toContain(`can't be built until ${until}.`)
+      expect(notice.settings).toBe(settings)
+    }
+  )
+
+  it("offers Build lesson on a Planned lesson, and Build checkpoint only once its module's lessons are built (D44(c))", async () => {
+    useCourse([L1])
+    putBuild(L2.id, "queued")
+    const view = async () => (await getSyllabusView(ENC)).modules
+    const lessons = (await view())[0].lessons
+    // Queued Lesson 2 has a build, not an offer; Lesson 3 is Planned.
+    expect(lessons[1].build).toMatchObject({ state: "queued", offer: null })
+    const [, m2] = await view()
+    expect(m2.lessons[0].build).toMatchObject({
+      state: "planned",
+      offer: { after: 1 },
+    })
+    // Lessons are unbuilt: no Build checkpoint.
+    expect((await view())[0].checkpoint.build!.offer).toBeNull()
+    expect(m2.checkpoint.build!.offer).toBeNull()
+
+    useCourse([L1, L2])
+    expect((await view())[0].checkpoint.build).toMatchObject({
+      state: "planned",
+      offer: { after: 1 },
+    })
+    // Module 2 still has unbuilt lessons.
+    expect((await view())[1].checkpoint.build!.offer).toBeNull()
+  })
+
+  it("offers nothing while ChatGPT cannot build", async () => {
+    useCourse([L1, L2])
+    connection("not_connected")
+    const [m1, m2] = (await getSyllabusView(ENC)).modules
+    expect(m1.checkpoint.build).toMatchObject({ state: "waiting", offer: null })
+    expect(m2.lessons[0].build).toMatchObject({ state: "waiting", offer: null })
+  })
+
+  it("a queued build keeps its status and build page when ChatGPT cannot build, in the header and in Syllabus (WF-C2)", async () => {
+    useCourse([L1])
+    putLesson(db, ENC, L1.id, { at: at - 864e5, day: "2026-11-23" })
+    const buildId = putBuild(L2.id, "queued")
+    connection("not_connected")
+    expect((await getCourseHeader(ENC)).unbuilt).toMatchObject({
+      line: "Lesson 2 is queued",
+      state: "queued",
+      buildId,
+    })
+    const [m1, m2] = (await getSyllabusView(ENC)).modules
+    expect(m1.lessons[1].build).toMatchObject({ state: "queued", buildId })
+    // Only a Planned part waits for ChatGPT.
+    expect(m2.lessons[0].build).toMatchObject({ state: "waiting" })
+  })
+
+  it("shows no connection notice on a course built whole", async () => {
+    useCourse([...LESSONS, ...CHECKPOINTS])
+    connection("not_connected")
+    expect((await getCourseHeader(ENC)).connection).toBeNull()
+    expect((await getSyllabusView(ENC)).partial).toBe(false)
   })
 
   it("keeps the main button for a built next lesson", async () => {

@@ -5,6 +5,7 @@ import { asc, eq } from "drizzle-orm"
 import { notFound } from "next/navigation"
 import { cache } from "react"
 
+import { ACTIVE_BUILD_STATES } from "@/lib/builder/types"
 import { requireLearner } from "@/lib/auth/learner"
 import { today } from "@/lib/clock"
 import { getRenderedCourse } from "@/lib/content/render"
@@ -13,6 +14,9 @@ import { answerNote, conceptSchedule } from "@/lib/db/schema"
 import type { BuildBlock } from "@/lib/chatgpt/state"
 import {
   buildBlockLine,
+  lessonRangeLabel,
+  UNBUILT_STATUS_WORD,
+  type UnbuiltStatus,
   checkpointRowLabel,
   completedLabel,
   COURSE_STATUS_LABEL,
@@ -35,16 +39,23 @@ import {
   completedCount,
   courseStatus,
   lessonNumber,
+  moduleById,
   nextTarget,
   statusOf,
   targetStatus,
+  type PartStatus,
   type CheckpointStatus,
   type CourseStatus,
   type LessonStatus,
 } from "@/lib/engine/status"
 
 import { readBuildBlock } from "./chatgpt"
-import { loadCourseState, readRequestBuilds, type CourseState } from "./load"
+import {
+  isPartial,
+  loadCourseState,
+  readRequestBuilds,
+  type CourseState,
+} from "./load"
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -88,12 +99,39 @@ export interface CourseHeaderView {
   unbuilt: {
     /** "Lesson 1 is building", "Lesson 1 wasn't built". */
     line: string
+    state: RowState
     /** The build page that explains the status. */
     buildId: string | null
-    block: BuildBlock | null
-    /** The connection's fix, when `block` is set. */
-    blockLine: string | null
+    /** **Try again**, when it wasn't built and ChatGPT can build. */
+    retry: { kind: "lesson" | "checkpoint"; id: string; label: string } | null
   } | null
+  /** Why the rest of the course can't be built, once per course (FR-003). */
+  connection: {
+    title: string
+    detail: string
+    /** Settings can fix it; a usage limit only needs time. */
+    settings: boolean
+  } | null
+}
+
+/** An unbuilt part's build status, or that it waits for ChatGPT (WF-A). */
+export type RowState = UnbuiltStatus | "waiting"
+
+export interface PartRow {
+  state: RowState
+  label: string
+  /** The part's build, when it has one. */
+  buildId: string | null
+  /** Why it wasn't built. */
+  reason: string | null
+  /**
+   * *Build lesson* or *Build checkpoint* is offered (FR-003, D44(c)): the
+   * part is *Planned*, ChatGPT can build, and a checkpoint's lessons are
+   * built. `after` is how many other builds run first.
+   */
+  offer: { after: number } | null
+  /** **Try again** is offered: it wasn't built and ChatGPT can build. */
+  retry: boolean
 }
 
 /**
@@ -120,6 +158,7 @@ export const getCourseHeader = cache(async function getCourseHeader(
     ].join(" · "),
     mainButton: label ? { label } : null,
     unbuilt: next?.built === false ? unbuiltHeader(c, next) : null,
+    connection: connectionNotice(c),
   }
 })
 
@@ -129,17 +168,72 @@ function unbuiltHeader(
 ): CourseHeaderView["unbuilt"] {
   const s = targetStatus(c, next, readRequestBuilds(getDb()))
   if (s.status === "built") return null
-  // Only a part waiting to start waits for the connection; one that wasn't
-  // built keeps its reason and build page (FR-003).
-  const block = waitsForConnection(s.status) ? readBuildBlock() : null
+  // Only a _Planned_ part waits for the connection; one with a build keeps its
+  // status and build page (FR-003).
+  const waits = waitsForConnection(s.status) && readBuildBlock() !== null
   const name = targetLabel(c, next)
   return {
-    line: block
+    line: waits
       ? `${name} is waiting for ChatGPT`
       : unbuiltLine(name, s.status),
+    state: waits ? "waiting" : s.status,
+    buildId: !waits && "buildId" in s ? s.buildId : null,
+    retry:
+      s.status === "not_built" && readBuildBlock() === null
+        ? next.kind === "lesson"
+          ? { kind: "lesson", id: next.lessonId, label: name }
+          : { kind: "checkpoint", id: next.moduleId, label: name }
+        : null,
+  }
+}
+
+function connectionNotice(c: CourseState): CourseHeaderView["connection"] {
+  if (!isPartial(c)) return null
+  const block = readBuildBlock()
+  if (!block) return null
+  const lessons = c.loaded.outline
+    .filter((l) => !c.loaded.lessonsById.has(l.id))
+    .map((l) => lessonNumber(c.course, l.id))
+  const checkpoints = c.course.modules
+    .filter((m) => !c.loaded.checkpoints.has(m.id))
+    .map((m) => checkpointNumber(c.course, m.id))
+  const parts = [
+    lessons.length > 0 && lessonRangeLabel(lessons),
+    checkpoints.length === 1 && `Checkpoint ${checkpoints[0]}`,
+    checkpoints.length > 1 && `${checkpoints.length} checkpoints`,
+  ].filter(Boolean)
+  const until =
+    block === "usage_limit"
+      ? "then"
+      : block === "not_eligible"
+        ? "you switch accounts"
+        : "you do"
+  return {
+    title: buildBlockLine(block, "this course"),
+    detail: `${parts.join(" and ")} can't be built until ${until}. Built lessons still work.`,
+    settings: block !== "usage_limit",
+  }
+}
+
+/** A part's row in *Syllabus*; null once it is built (FR-011). */
+function partRow(
+  s: PartStatus,
+  block: BuildBlock | null,
+  /** What its build needs first is built, and the builds ahead of it. */
+  ready: { ok: boolean; after: number }
+): PartRow | null {
+  if (s.status === "built") return null
+  // Nothing queues while ChatGPT can't build, so say what *Planned* waits for.
+  const state = s.status === "planned" && block ? "waiting" : s.status
+  const word =
+    state === "waiting" ? "waiting for ChatGPT" : UNBUILT_STATUS_WORD[state]
+  return {
+    state,
+    label: word[0].toUpperCase() + word.slice(1),
     buildId: "buildId" in s ? s.buildId : null,
-    block,
-    blockLine: block ? buildBlockLine(block, "this course") : null,
+    reason: s.status === "not_built" ? s.reason : null,
+    offer: state === "planned" && ready.ok ? { after: ready.after } : null,
+    retry: s.status === "not_built" && block === null,
   }
 }
 
@@ -165,6 +259,8 @@ export interface SyllabusLesson {
   mastery: ConceptMastery[] | null
   /** What the ⋯ menu offers (§9.4). */
   menu: "skip" | "unskip" | null
+  /** An unbuilt lesson's build status, shown instead of its learning one. */
+  build: PartRow | null
 }
 
 export interface SyllabusModule {
@@ -176,10 +272,13 @@ export interface SyllabusModule {
     status: CheckpointStatus
     /** "Locked · complete Lesson 3", "Open", … */
     label: string
+    build: PartRow | null
   }
 }
 
 export interface SyllabusView {
+  /** Some lesson or checkpoint is not built yet (v1.2). */
+  partial: boolean
   /** "{k} of {n} completed" */
   completed: string
   outOfScope: HastRoot
@@ -216,7 +315,29 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
       }
     })
 
+  const partial = isPartial(c)
+  const builds = partial ? readRequestBuilds(getDb()) : []
+  const block = partial ? readBuildBlock() : null
+  const after = builds.filter(
+    (b) =>
+      b.origin === "app" &&
+      (ACTIVE_BUILD_STATES as readonly string[]).includes(b.state)
+  ).length
+  const build = (target: Parameters<typeof targetStatus>[1]) =>
+    partial
+      ? partRow(targetStatus(c, target, builds), block, {
+          // A checkpoint build needs every lesson of its module (D44(c)).
+          ok:
+            target.kind === "lesson" ||
+            moduleById(c.course, target.moduleId).lessons.every((l) =>
+              c.loaded.lessonsById.has(l)
+            ),
+          after,
+        })
+      : null
+
   return {
+    partial,
     completed: completedLabel(completed, total),
     outOfScope: rendered.outOfScope,
     policyNote: rendered.policyNote,
@@ -226,10 +347,10 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
       lessons: m.lessons.map((id) => {
         const status = statusOf(c, id)
         return {
+          build: build({ kind: "lesson", lessonId: id }),
           lessonId: id,
           number: lessonNumber(c.course, id),
-          // An unbuilt lesson's title comes from the outline (T009 adds its
-          // build status).
+          // An unbuilt lesson's title comes from the outline.
           title: c.loaded.outline.find((l) => l.id === id)!.title,
           status,
           statusLabel: syllabusLessonLabel(
@@ -251,6 +372,7 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
         number: checkpointNumber(c.course, m.id),
         status: checkpointStatus(c, m.id),
         label: checkpointRowLabel(c, m.id),
+        build: build({ kind: "checkpoint", moduleId: m.id }),
       },
     })),
   }
