@@ -721,6 +721,28 @@
   .srow.open { border-bottom: 0; }
   .corrs { padding: 0 0 12px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
   .quote { font-size: 12px; color: var(--mid); border-left: 2px solid var(--line); padding-left: 8px; font-style: italic; }
+  /* v1.2 walk-through fixes */
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .ba > div { display: flex; flex-direction: column; gap: 8px; }
+  .ba .k.bad { color: var(--destructive); } .ba .k.good { color: #047857; }
+  .pane { background: var(--paper); border: 1px solid var(--edge); border-radius: var(--r-l); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .pane.ph { width: 300px; }
+  .prow { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .prow .meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--mid); }
+  .prow.squash { grid-template-columns: 70px auto auto auto; }
+  .prow.stack { grid-template-columns: 1fr auto; }
+  .prow.stack .meta { grid-column: 1; }
+  .prow.stack .btn { grid-column: 2; grid-row: 1 / span 2; }
+  .sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--destructive); flex: none; display: inline-block; }
+  .sdot.wait { background: none; border: 1.5px solid #e0a21b; }
+  .sdot.plan { background: none; border: 1.5px solid var(--faint); }
+  .hstat { display: flex; gap: 10px; align-items: center; font-size: 12px; justify-content: flex-end; }
+  .hstat .link2, .tcard .link2 { text-decoration: underline; text-underline-offset: 3px; }
+  .tcard { border: 1px solid var(--edge); border-radius: var(--r-l); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: var(--paper); }
+  .tcard .st { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--mid); }
+  .x { position: relative; } .x::after { content: ""; position: absolute; inset: -3px; border: 2px solid var(--destructive); border-radius: 8px; }
+  .tipst { display: block; background: var(--ink); color: #fff; font-size: 12px; line-height: 1.5; border-radius: var(--r-m); padding: 8px 10px; max-width: 300px; }
+  .tipst .link { color: #fff; }
 </style>
 </head>
 <body>
@@ -739,6 +761,7 @@
   <a href="#reading">F · Reading mode #32</a>
   <a href="#build">G · Build controls #63</a>
   <a href="#corrections">H · Corrections #92</a>
+  <a href="#walk">I · v1.2 walk-through fixes</a>
 </nav>
 
 <!-- ============================================================ -->
@@ -1455,6 +1478,86 @@
     <li><b>H-Q3</b> Several corrections on one lesson stack in order under the row, newest last. A correction to a correction isn't expected.</li>
     <li><b>H-Q4</b> The issue mentions replacing lessons the learner hasn't taken; that's a separate idea and isn't drawn.</li>
   </ul>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="walk">
+  <h2>I. v1.2 walk-through fixes</h2>
+  <p class="sub">Five rough spots QA found walking v1.2 on fixtures. Each gets the smallest change that fixes it, within v1.2's decisions (top-of-course notice when ChatGPT is disconnected, Build lesson in ⋯ because the next lesson queues itself). Before is as built; after is the fix.</p>
+
+  <div class="row">
+    <figure class="d">
+      <figcaption>I1 · Phone: a Not built row squeezes the title <span>Syllabus · phone</span></figcaption>
+      <div class="ba">
+        <div><div class="k bad">Now</div><div class="pane ph"><div class="prow squash"><span>2.<br>Fingerprints<br>for data</span><span class="meta"><span class="sdot"></span>Not built</span><span class="tip">i</span><span class="btn sm">Try again</span></div><div class="prow"><span>Checkpoint 1</span><span class="meta"><span class="sdot plan"></span>Planned</span></div></div></div>
+        <div><div class="k good">Fix</div><div class="pane ph"><div class="prow stack"><span>2. Fingerprints for data</span><span class="meta"><span class="sdot"></span>Not built <span class="tip">i</span></span><span class="btn sm ghost">Try again</span></div><div class="prow"><span>Checkpoint 1</span><span class="meta"><span class="sdot plan"></span>Planned</span></div></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>On a phone the status (and ⓘ) moves under the title and the button sits to the right of both lines, like the mastery meter already does under a concept. The title keeps the full width. The button becomes outline in rows, so the page's one solid button stays in the header (see I2). Desktop is unchanged.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>I2 · Two Try again on one screen <span>Course header + Syllabus</span></figcaption>
+      <div class="ba">
+        <div><div class="k bad">Now</div><div class="pane">
+          <div class="hstat"><span class="sdot"></span>Lesson 2 wasn't built <span class="btn sm x">Try again</span><span class="link2">View build</span></div>
+          <div class="prow" style="grid-template-columns:1fr auto auto"><span>2. Fingerprints for data</span><span class="meta"><span class="sdot"></span>Not built <span class="tip">i</span></span><span class="btn sm x">Try again</span></div>
+        </div></div>
+        <div><div class="k good">Fix</div><div class="pane">
+          <div class="hstat"><span class="sdot"></span>Lesson 2 wasn't built <span class="btn sm">Try again</span><span class="link2">View build</span></div>
+          <div class="prow" style="grid-template-columns:1fr auto auto"><span>2. Fingerprints for data</span><span class="meta"><span class="sdot"></span>Not built <span class="tip">i</span></span><span></span></div>
+        </div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>One Try again per failure. When the failed item is the one the header reports (the course's next lesson or checkpoint), the header keeps the button, since it shows on every tab, and the row keeps only its status and ⓘ. Any other failed row keeps its own (outline) Try again.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>I3 · Today says “not built” with nothing to do <span>Today · session card</span></figcaption>
+      <div class="ba">
+        <div><div class="k bad">Now</div><div class="tcard"><div class="t">Your session</div><div class="s">3 reviews. Lesson 2 wasn't built.</div><div class="st"><span class="sdot"></span>Not built</div><div class="acts" style="justify-content:flex-start"><span class="btn sm">▷ Start session</span><span class="btn sm ghost">15 min ⌄</span></div></div></div>
+        <div><div class="k good">Fix</div><div class="tcard"><div class="t">Your session</div><div class="s">3 reviews. Lesson 2 wasn't built.</div><div class="st"><span class="sdot"></span>Not built <span class="tip">i</span> <span class="link2" style="color:var(--ink)">Try again</span></div><div class="acts" style="justify-content:flex-start"><span class="btn sm">▷ Start session</span><span class="btn sm ghost">15 min ⌄</span></div></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The status line gets the same ⓘ (reason, View build link) and a quiet <b>Try again</b> text button, which opens the same confirm dialog as on the course. The session stays the main action: reviews can go ahead without the lesson.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>I4 · Build checkpoint only in a row's ⋯ <span>Course header</span></figcaption>
+      <div class="ba">
+        <div><div class="k bad">Now</div><div class="pane">
+          <div class="hstat"><span class="sdot plan"></span>Lesson 3 is planned</div>
+          <div class="prow" style="grid-template-columns:1fr auto 26px"><b>Checkpoint 1</b><span class="meta"><span class="sdot plan"></span>Planned</span><span class="ic">⋯</span></div>
+        </div></div>
+        <div><div class="k good">Fix</div><div class="pane">
+          <div class="hstat"><span class="sdot plan"></span>Checkpoint 1 is planned <span class="btn sm">Build checkpoint</span></div>
+          <div class="prow" style="grid-template-columns:1fr auto 26px"><b>Checkpoint 1</b><span class="meta"><span class="sdot plan"></span>Planned</span><span class="ic">⋯</span></div>
+        </div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>v1.2 keeps Build lesson in ⋯ because the next lesson queues itself. When the course's next item is <i>Planned</i> and won't queue by itself (a checkpoint, or one cancelled before, D44), the header names it and offers <b>Build lesson</b> / <b>Build checkpoint</b>, with the same usage line as the menu. Other rows keep ⋯ only.</span></li>
+        <li><i class="n">2</i><span>Also: the header said “Lesson 3 is planned” while the next item was Checkpoint 1. It should name the real next item.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>I5 · Try again vanishes when ChatGPT is disconnected <span>Build page · Syllabus ⓘ · Today</span></figcaption>
+      <div class="ba">
+        <div><div class="k bad">Now · build page</div><div class="alrt bad"><span class="ai">!</span><div class="grow"><div class="t">Lesson 2 wasn't built</div><div class="s">The sources didn't back up two of the lesson's claims.</div></div><div class="acts"><span class="btn sm">Back to course</span></div></div></div>
+        <div><div class="k good">Fix · build page</div><div class="alrt bad"><span class="ai">!</span><div class="grow"><div class="t">Lesson 2 wasn't built</div><div class="s">The sources didn't back up two of the lesson's claims. Reconnect ChatGPT to try again.</div></div><div class="acts"><span class="btn sm">Open Settings</span><span class="btn sm">Back to course</span></div></div></div>
+      </div>
+      <div class="ba" style="margin-top:12px">
+        <div><div class="k good">Fix · Syllabus ⓘ</div><div class="tipst">The sources didn't back up two of the lesson's claims. <span class="link">View build</span><br><b>Reconnect ChatGPT to try again.</b></div></div>
+        <div><div class="k good">Fix · Today</div><div class="tcard"><div class="s">3 reviews. Lesson 2 wasn't built.</div><div class="st"><span class="sdot"></span>Not built · <span class="link2" style="color:var(--ink)">Reconnect ChatGPT to try again</span></div></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Wherever Try again would be, the disconnected state says why it's missing and how to get it back, in one line. On the course page the rows stay quiet as decided for v1.2: the top-of-course notice already has <b>Open Settings</b>, and the row's ⓘ adds the one line. The build page and Today have no such notice, so they get the line and a way to Settings.</span></li>
+      </ol>
+    </figure>
+  </div>
 </section>
 </body>
 </html>
