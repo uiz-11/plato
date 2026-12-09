@@ -44,8 +44,8 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 6 — Polish
 
-- [ ] T010 [P] Give the building light an accent colour ([#69](https://github.com/uiz-11/plato/issues/69)). Verify: the colour meets 3:1 contrast against its background in light and dark modes; queued, building and paused stay distinct without colour; the pulse stops under reduced motion.
-- [ ] T011 [P] Straighten the Sources dividers ([#68](https://github.com/uiz-11/plato/issues/68)). Verify with a screenshot of "How encryption keeps secrets": straight dividers between entries, none after a group's last entry, group spacing unchanged.
+- [x] T010 [P] Give the building light an accent colour ([#69](https://github.com/uiz-11/plato/issues/69)). Verify: the colour meets 3:1 contrast against its background in light and dark modes; queued, building and paused stay distinct without colour; the pulse stops under reduced motion.
+- [x] T011 [P] Straighten the Sources dividers ([#68](https://github.com/uiz-11/plato/issues/68)). Verify with a screenshot of "How encryption keeps secrets": straight dividers between entries, none after a group's last entry, group spacing unchanged.
 - [x] T013 Keep exercises from giving their answer away ([#117](https://github.com/uiz-11/plato/issues/117)): add the issue's two rules to every writer and fixer prompt that lesson and checkpoint builds use. Verify: a test fails when either rule is removed from any of those prompts; `builder:eval` passes. The check itself runs in T012.
 
 ## Phase 7 — Release
