@@ -3,7 +3,7 @@
 // publication and event-stream tests only.
 
 import { randomUUID } from "node:crypto"
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -17,6 +17,12 @@ import {
 } from "@/lib/chatgpt/connection"
 import { loadCourseDir, type CatalogRoots } from "@/lib/content/load"
 import type { Db } from "@/lib/db/client"
+import {
+  BACKUP_BUILT,
+  BACKUP_DB,
+  BACKUP_SOURCES,
+  sourcesDirOf,
+} from "@/lib/db/files"
 import { build, chatgptRegistration, courseRequest } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 import {
@@ -59,6 +65,8 @@ export interface Harness {
   workspaces: string
   /** The source stores (v1.2 D20). */
   sources: string
+  /** The database file, for `db:backup` (v1.2 FR-009). */
+  dbPath: string
   conn: FakeConnection
   runner: BuildRunner
   /** Model requests so far, across every build. */
@@ -83,12 +91,21 @@ export interface Harness {
   close: () => void
 }
 
-export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
-  const t = createTestDb()
+export function createHarness(
+  deps: Partial<RunnerDeps> = {},
+  /** A `db:backup` folder to start from, as after a restore (v1.2 FR-009). */
+  restoreFrom?: string
+): Harness {
+  const t = createTestDb(restoreFrom && join(restoreFrom, BACKUP_DB))
   const dir = mkdtempSync(join(tmpdir(), "plato-runner-"))
   const roots = { deployed: FIXTURES, built: join(dir, "built") }
   const workspaces = join(dir, "builds")
-  const sources = join(dir, "course-sources")
+  // Where the backup script finds the stores: beside the database (D20).
+  const sources = sourcesDirOf(t.path)
+  if (restoreFrom) {
+    cpSync(join(restoreFrom, BACKUP_BUILT), roots.built, { recursive: true })
+    cpSync(join(restoreFrom, BACKUP_SOURCES), sources, { recursive: true })
+  }
   const conn = new FakeConnection()
   const clock = { t: Date.parse("2026-12-01T09:00:00Z") }
   const now = () => ++clock.t
@@ -107,6 +124,7 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
         createdAt: now(),
         updatedAt: now(),
       })
+      .onConflictDoNothing()
       .run()
 
   /** The model for the build now running, as a fresh process would make it. */
@@ -184,6 +202,7 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
     roots,
     workspaces,
     sources,
+    dbPath: t.path,
     conn,
     runner: make(),
     calls,

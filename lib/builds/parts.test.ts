@@ -3,7 +3,16 @@
 // their course, and Plato queues what follows. Driven through the runner with
 // the fixture model, as a learner's builds run.
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { asc, eq } from "drizzle-orm"
@@ -11,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { applyEvent, loadBuild } from "@/lib/builder/store"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
+import { backup } from "@/lib/db/files"
 import { build, lessonProgress } from "@/lib/db/schema"
 import { partStatus } from "@/lib/engine/status"
 import { createHarness, type Harness } from "@/test/runner"
@@ -399,4 +409,169 @@ describe("the store once the course is complete (D21, D40)", () => {
     )
     expect(existsSync(join(h.sources, courseId))).toBe(false)
   }, 120_000)
+})
+
+/**
+ * A publisher that stops the process once, while publishing `target`: before
+ * the listing, having moved the lesson's files in, or right after it. The
+ * build stays _Building_ at Publish, as after a crash.
+ */
+function stopping(at: "before" | "after", courseId: string, target: string) {
+  let once = true
+  return (deps: Parameters<typeof appPublisher>[0]) => {
+    const real = appPublisher(deps)
+    return async (c: Parameters<ReturnType<typeof appPublisher>>[0]) => {
+      if (!once || c.target?.id !== target) return real(c)
+      once = false
+      if (at === "after") await real(c)
+      else
+        for (const ext of ["yaml", "md"])
+          cpSync(
+            join(c.root, "courses", courseId, "lessons", `${target}.${ext}`),
+            live(courseId, "lessons", `${target}.${ext}`)
+          )
+      void h.runner.stop()
+      throw new Error("The process stopped")
+    }
+  }
+}
+
+const timesListed = (courseId: string, id: string) =>
+  listed(courseId).filter((t) => t === `lesson:${id}`).length
+
+describe("a restart during lesson publication (D40, D41)", () => {
+  it("before the listing publishes the lesson once, from its kept workspace", async () => {
+    const { courseId } = await outlinePublished()
+    const second = course(courseId).course.modules[0].lessons[1]
+    h.restart({ publisher: stopping("before", courseId, second) })
+    buildPart(actions(), courseId, "lesson", second)
+    await h.drain()
+    const b = partBuild("lesson", second)!
+    expect([b.state, b.stage]).toEqual(["building", "publish"])
+    expect(existsSync(live(courseId, "lessons", `${second}.md`))).toBe(true)
+    expect(timesListed(courseId, second)).toBe(0)
+
+    h.restart()
+    h.runner.recover()
+    // Its build may still commit, so its files stay.
+    expect(existsSync(live(courseId, "lessons", `${second}.md`))).toBe(true)
+    await h.drain()
+    expect(partBuild("lesson", second)!.state).toBe("done")
+    expect(timesListed(courseId, second)).toBe(1)
+  }, 60_000)
+
+  it("after the listing completes the build as Done, listed once", async () => {
+    const { courseId } = await outlinePublished()
+    const second = course(courseId).course.modules[0].lessons[1]
+    h.restart({ publisher: stopping("after", courseId, second) })
+    buildPart(actions(), courseId, "lesson", second)
+    await h.drain()
+    expect(partBuild("lesson", second)!.state).toBe("building")
+    expect(timesListed(courseId, second)).toBe(1)
+
+    h.restart()
+    expect(h.runner.recover().completed).toEqual([
+      partBuild("lesson", second)!.id,
+    ])
+    expect(partBuild("lesson", second)!.state).toBe("done")
+    expect(timesListed(courseId, second)).toBe(1)
+  }, 60_000)
+
+  it("cancelled after a stop, leaves nothing behind, and a new build of the lesson publishes", async () => {
+    const { courseId } = await outlinePublished()
+    const second = course(courseId).course.modules[0].lessons[1]
+    h.restart({ publisher: stopping("before", courseId, second) })
+    buildPart(actions(), courseId, "lesson", second)
+    await h.drain()
+    h.restart()
+    const stopped = partBuild("lesson", second)!.id
+    expect(await h.runner.cancel(stopped)).toEqual({ cancelled: true })
+    expect(existsSync(live(courseId, "lessons", `${second}.md`))).toBe(false)
+    expect(status(courseId, "lesson", second)).toBe("planned")
+
+    // The old build's clean-up never removes what the new one publishes.
+    expect(buildPart(actions(), courseId, "lesson", second).ok).toBe(true)
+    await h.drain()
+    expect(timesListed(courseId, second)).toBe(1)
+    expect(existsSync(live(courseId, "lessons", `${second}.md`))).toBe(true)
+  }, 60_000)
+})
+
+describe("reports on other lessons (D35, D43)", () => {
+  it("reach the course's audit before the workspace goes, also after a stop in between, and stay when the lesson later publishes", async () => {
+    const { courseId } = await outlinePublished()
+    const second = course(courseId).course.modules[0].lessons[1]
+    await failLesson(courseId, second)
+    const failed = partBuild("lesson", second)!.id
+    // The build ended, but the process stopped before its workspace was
+    // cleaned up: its reports are still only there.
+    const report = join(
+      "courses",
+      courseId,
+      "_audit",
+      `lesson-${second}`,
+      `errors-${failed}.yaml`
+    )
+    mkdirSync(join(h.workspaces, failed, report, ".."), { recursive: true })
+    const first = course(courseId).course.modules[0].lessons[0]
+    writeFileSync(
+      join(h.workspaces, failed, report),
+      `errors:\n  - lesson: ${first}\n    passage: A passage\n    issue: It is wrong\n`
+    )
+
+    h.restart()
+    h.runner.recover()
+    expect(existsSync(join(h.roots.built, report))).toBe(true)
+    expect(existsSync(join(h.workspaces, failed))).toBe(false)
+
+    const retry = tryAgain(courseId, second)
+    // A report that reaches the live folder after the retry copied the
+    // course: publication merges the audit folder and keeps it (D40).
+    const late = report.replace(`errors-${failed}`, "errors-late")
+    h.hook.fn = (_n, _task, buildId) => {
+      if (buildId === retry && !existsSync(join(h.roots.built, late)))
+        cpSync(join(h.roots.built, report), join(h.roots.built, late))
+    }
+    await h.drain()
+    h.hook.fn = null
+    expect(status(courseId, "lesson", second)).toBe("built")
+    expect(existsSync(join(h.roots.built, report))).toBe(true)
+    expect(existsSync(join(h.roots.built, late))).toBe(true)
+  }, 60_000)
+})
+
+describe("backup, restore and upgrade (FR-009, D46)", () => {
+  it("restores a partial course that builds its next lesson, and a lesson queued at the backup as Planned", async () => {
+    const { requestId, courseId } = await outlinePublished()
+    const second = course(courseId).course.modules[0].lessons[1]
+    const queued = buildPart(actions(), courseId, "lesson", second)
+    expect(queued.ok).toBe(true)
+    const dir = mkdtempSync(join(tmpdir(), "plato-t006-"))
+    const dest = join(dir, "backup")
+    backup(h.dbPath, h.roots.built, dest)
+    h.close()
+
+    h = createHarness({}, dest)
+    h.adopt(requestId, FIXTURE)
+    try {
+      // Active builds are not backed up: the queued lesson is Planned again.
+      expect(status(courseId, "lesson", second)).toBe("planned")
+      expect(buildPart(actions(), courseId, "lesson", second).ok).toBe(true)
+      await h.drain()
+      expect(status(courseId, "lesson", second)).toBe("built")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 60_000)
+
+  it("keeps a queued lesson build across a restart on the same data and finishes it", async () => {
+    const { courseId } = await outlinePublished()
+    const second = course(courseId).course.modules[0].lessons[1]
+    buildPart(actions(), courseId, "lesson", second)
+    h.restart()
+    h.runner.recover()
+    expect(partBuild("lesson", second)!.state).toBe("queued")
+    await h.drain()
+    expect(partBuild("lesson", second)!.state).toBe("done")
+  }, 60_000)
 })
