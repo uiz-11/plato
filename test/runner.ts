@@ -16,7 +16,8 @@ import {
   type UnavailableReason,
 } from "@/lib/chatgpt/connection"
 import { loadCourseDir, type CatalogRoots } from "@/lib/content/load"
-import type { Db } from "@/lib/db/client"
+import { openDb, type Db } from "@/lib/db/client"
+import { migrate } from "@/lib/db/migrate"
 import {
   BACKUP_BUILT,
   BACKUP_DB,
@@ -94,15 +95,24 @@ export interface Harness {
 export function createHarness(
   deps: Partial<RunnerDeps> = {},
   /** A `db:backup` folder to start from, as after a restore (v1.2 FR-009). */
-  restoreFrom?: string
+  restoreFrom?: string,
+  /** A data folder a real restore filled (`plato.db`, `built/` and
+   *  `course-sources/`): opened again here, as a restarted process does, and
+   *  removed by `close`. */
+  restoredDir?: string
 ): Harness {
-  const t = createTestDb(restoreFrom && join(restoreFrom, BACKUP_DB))
+  const t = restoredDir
+    ? reopen(join(restoredDir, BACKUP_DB), restoredDir)
+    : createTestDb(restoreFrom && join(restoreFrom, BACKUP_DB))
   const dir = mkdtempSync(join(tmpdir(), "plato-runner-"))
-  const roots = { deployed: FIXTURES, built: join(dir, "built") }
+  const roots = {
+    deployed: FIXTURES,
+    built: restoredDir ? join(restoredDir, BACKUP_BUILT) : join(dir, "built"),
+  }
   const workspaces = join(dir, "builds")
   // Where the backup script finds the stores: beside the database (D20).
   const sources = sourcesDirOf(t.path)
-  if (restoreFrom) {
+  if (restoreFrom && !restoredDir) {
     cpSync(join(restoreFrom, BACKUP_BUILT), roots.built, { recursive: true })
     cpSync(join(restoreFrom, BACKUP_SOURCES), sources, { recursive: true })
   }
@@ -239,6 +249,20 @@ export function createHarness(
     },
   }
   return h
+}
+
+/** The database of a restored data folder, opened afresh. */
+function reopen(path: string, folder: string) {
+  const db = openDb(path)
+  migrate(db)
+  return {
+    db,
+    path,
+    close() {
+      db.$client.close()
+      rmSync(folder, { recursive: true, force: true })
+    },
+  }
 }
 
 /** The ids `built.json` of a built course lists. */
