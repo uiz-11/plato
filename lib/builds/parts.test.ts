@@ -30,9 +30,12 @@ import {
   queueReadyCheckpoints,
   queuePartByHand,
 } from "./follow"
+import { claimNotices } from "./notices"
+import { partLabel, partProgress, type PartNamer } from "./part-label"
 import { appPublisher, readBuiltManifest } from "./publication"
 import { enqueuePartBuild } from "./queue"
 import { buildPart, type ActionDeps } from "./requests"
+import { buildDetail } from "./view"
 
 let h: Harness
 beforeEach(() => {
@@ -573,5 +576,36 @@ describe("backup, restore and upgrade (FR-009, D46)", () => {
     expect(partBuild("lesson", second)!.state).toBe("queued")
     await h.drain()
     expect(partBuild("lesson", second)!.state).toBe("done")
+  }, 60_000)
+})
+
+describe("a lesson build in lesson wording (D45)", () => {
+  it("is named by its target on the build page and in its notice, with its own stages and progress", async () => {
+    const { courseId } = await outlinePublished()
+    const c = course(courseId)
+    const first = c.course.modules[0].lessons[0]
+    const id = partBuild("lesson", first)!.id
+    const name: PartNamer = (cid, kind, target) =>
+      partLabel(course(cid), kind, target)
+    const label = `Lesson 1: ${c.outline.find((l) => l.id === first)!.title}`
+
+    const detail = buildDetail(h.db, id, h.clock.t, 0, name)!
+    expect(detail.request).toBe(label)
+    expect(detail.part).toEqual({ kind: "lesson", id: first })
+    expect(detail.stages.map((s) => s.stage)).toEqual([
+      "write",
+      "check",
+      "publish",
+    ])
+    expect(detail.progress).toBe(1000)
+    expect(partProgress(500)).toBe(0)
+
+    const notice = claimNotices(h.db, "s", h.clock.t, 0, name).find(
+      (n) => n.buildId === id
+    )!
+    expect([notice.request, notice.message]).toEqual([
+      label,
+      `${label} is ready`,
+    ])
   }, 60_000)
 })
