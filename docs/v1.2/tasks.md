@@ -46,12 +46,13 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 - [ ] T010 [P] Give the building light an accent colour ([#69](https://github.com/uiz-11/plato/issues/69)). Verify: the colour meets 3:1 contrast against its background in light and dark modes; queued, building and paused stay distinct without colour; the pulse stops under reduced motion.
 - [ ] T011 [P] Straighten the Sources dividers ([#68](https://github.com/uiz-11/plato/issues/68)). Verify with a screenshot of "How encryption keeps secrets": straight dividers between entries, none after a group's last entry, group spacing unchanged.
+- [ ] T013 Keep exercises from giving their answer away ([#117](https://github.com/uiz-11/plato/issues/117)): add the issue's two rules to every writer and fixer prompt that lesson and checkpoint builds use. Verify: a test fails when either rule is removed from any of those prompts; `builder:eval` passes. The check itself runs in T012.
 
 ## Phase 7 — Release
 
-- [ ] T012 Pass CI, `builder:eval` and an e2e journey for a partial course: outline, Lesson 1, Lesson 2 failing then retried, a checkpoint, then backup and restore, after which the restored course builds its next lesson. Then run one real app build of the v1.1 tides request on `main`, once, recorded with `npm run build:report`: SC-001: Lesson 1 is openable within 9 min 15 s of submitting the request. SC-002: complete Lesson 1, wait until the queue is empty, and `build:report` lists exactly the outline, Lesson 1 and Lesson 2 builds, plus the checkpoint only if Lesson 1 is its module's only lesson. Record the times, tokens per build, the model and the source store's size in `plan.md`. If a target is missed or the build fails, record why and ask the maintainer before running anything again.
+- [ ] T012 Pass CI, `builder:eval` and an e2e journey for a partial course: outline, Lesson 1, Lesson 2 failing then retried, a checkpoint, then backup and restore, after which the restored course builds its next lesson. Then run one real app build of the v1.1 tides request on `main`, once, recorded with `npm run build:report`: SC-001: Lesson 1 is openable within 9 min 15 s of submitting the request. SC-002: complete Lesson 1, wait until the queue is empty, and `build:report` lists exactly the outline, Lesson 1 and Lesson 2 builds, plus the checkpoint only if Lesson 1 is its module's only lesson. Read every choice and spot-the-error exercise that build wrote (guesses and checkpoint questions included, when built) against T013's rules, and record how many were read and the ids that break either. Record the times, tokens per build, the model, the source store's size and the T013 count in `plan.md`. If a target is missed or the build fails, record why and ask the maintainer before running anything again.
 
-**Time reserved** — 1.5 working days after T001–T011 merge, not cut: 1 day for acceptance and 0.5 day for T012, including its single real build and the record. Fixing what is found, and waiting for the maintainer before any rerun, are extra.
+**Time reserved** — 1.5 working days after T001–T011 and T013 merge, not cut: 1 day for acceptance and 0.5 day for T012, including its single real build and the record. Fixing what is found, and waiting for the maintainer before any rerun, are extra.
 
 ## Dependencies & Execution Order
 
@@ -64,7 +65,8 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | T007 | T006 |
 | T008 | T001, T002 |
 | T009 | T006, T008 |
-| T012 | T001–T011 |
+| T013 | T005 |
+| T012 | T001–T011, T013 |
 
 ## Notes
 
