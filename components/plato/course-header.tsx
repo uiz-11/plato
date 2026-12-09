@@ -39,11 +39,12 @@ export function CourseHeader({ header }: { header: CourseHeaderView }) {
       </div>
       {header.unbuilt && (
         // The next lesson or checkpoint is not built: its status, not a
-        // button that does nothing (v1.2 FR-011, D31). As tall as the button
-        // it stands in for, so nothing moves when the part is ready.
+        // button that does nothing (v1.2 FR-011, D31). On a phone it is one
+        // full-width block where the button goes, as tall as the button, so
+        // nothing moves when the part is ready (WF-I1).
         <div
           data-slot="course-build-status"
-          className="flex min-h-11 items-center justify-between gap-3 text-sm md:min-h-9 md:justify-end"
+          className="flex min-h-11 w-full items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-muted px-3.5 text-sm md:min-h-9 md:w-auto md:justify-end md:rounded-none md:bg-transparent md:px-0"
         >
           <BuildStatus
             state={header.unbuilt.state}
