@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test"
 
 import { axe } from "./audit"
 import { ENC, LEAP, Seed } from "./seed"
+import { ratingsReady } from "./rating"
 
 // e2e journey 7 (§10, T19, WF-J): one review, one exercise, the ticks and a
 // sticky note, using only the keyboard. Focus follows each new item, Tab
@@ -50,6 +51,7 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
   await page.keyboard.press("Enter")
   // Focus moves to what replaced Show answer: the first rating.
   await expect(page.getByRole("button", { name: "Forgot" })).toBeFocused()
+  await ratingsReady(page)
   await page.keyboard.press("3")
 
   // The lesson arrives at Recall: focus is on its heading, not lost to the

@@ -11,6 +11,14 @@ import { ActionBar } from "./action-bar"
 const GRADES: readonly Grade[] = ["forgot", "partly", "remembered"]
 
 /**
+ * After the answer is shown, ratings are ignored for this long. The rating
+ * buttons appear where **Show answer** was, so a double tap would otherwise
+ * grade the review with its second tap (#139). It also holds when the learner
+ * is asked to answer first.
+ */
+export const RATING_GUARD_MS = 400
+
+/**
  * Whether a key press is not a player shortcut (1/2/3): it is already
  * handled, typed in a text field, or pressed inside an open menu or dialog
  * (the ⋯ menu, a sheet), where it belongs to that overlay.
@@ -65,6 +73,17 @@ export function RecallPrompt({
   const rating = mode === "rate" && revealed && rated == null
   const after = useRef<HTMLDivElement>(null)
   const [justRevealed, setJustRevealed] = useState(false)
+  // Set from the reveal until the guard has passed: ratings are ignored.
+  const [guarded, setGuarded] = useState(false)
+  const rate = (grade: Grade) => {
+    if (!guarded) onRate?.(grade)
+  }
+
+  useEffect(() => {
+    if (!justRevealed) return
+    const id = setTimeout(() => setGuarded(false), RATING_GUARD_MS)
+    return () => clearTimeout(id)
+  }, [justRevealed])
 
   // Focus moves to what replaces **Show answer**: the first rating, or Next.
   useEffect(() => {
@@ -72,7 +91,7 @@ export function RecallPrompt({
   }, [justRevealed])
 
   useEffect(() => {
-    if (!rating || !onRate || pending) return
+    if (!rating || !onRate || pending || guarded) return
     const onKey = (e: KeyboardEvent) => {
       if (notAShortcut(e)) return
       const grade = GRADES[Number(e.key) - 1]
@@ -83,7 +102,7 @@ export function RecallPrompt({
     }
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
-  }, [rating, onRate, pending])
+  }, [rating, onRate, pending, guarded])
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -112,6 +131,7 @@ export function RecallPrompt({
             onClick={() => {
               setRevealed(true)
               setJustRevealed(true)
+              setGuarded(true)
             }}
           >
             Show answer
@@ -120,6 +140,7 @@ export function RecallPrompt({
           <div
             role="group"
             aria-labelledby={ratingId}
+            data-ready={!guarded}
             className="flex flex-col gap-2"
           >
             <p id={ratingId} className="text-sm font-medium">
@@ -133,7 +154,7 @@ export function RecallPrompt({
                   size="lg"
                   disabled={pending}
                   className="min-h-11"
-                  onClick={() => onRate?.(g)}
+                  onClick={() => rate(g)}
                   aria-keyshortcuts={String(i + 1)}
                 >
                   {GRADE_LABEL[g]}

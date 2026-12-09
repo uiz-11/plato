@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { axe } from "./audit"
 import { ENC, LEAP, Seed } from "./seed"
+import { ratingsReady } from "./rating"
 
 // The player core (T15, §8.4): a reviews-only session runs end to end, a
 // reload resumes at the same item, and typed text survives a reload.
@@ -25,6 +26,32 @@ const sessionId = (page: Page) =>
 
 const reviewLabel = (n: number) => `Review ${n} of 3 · ${LEAP.title}` as const
 
+test("a double tap on Show answer does not grade the review (#139) @phone", async ({
+  page,
+}) => {
+  leapDue()
+  await page.goto("/")
+  await page.getByRole("button", { name: "Reviews only" }).click()
+  await expect(
+    page.getByRole("heading", { name: reviewLabel(1) })
+  ).toBeVisible()
+
+  // The second tap lands where the ratings now are: it grades nothing.
+  await page.getByRole("button", { name: "Show answer" }).dblclick()
+  await expect(page.getByText("How well did you remember?")).toBeVisible()
+  // Neither does a number key pressed at once.
+  await page.keyboard.press("1")
+  await expect(
+    page.getByRole("heading", { name: reviewLabel(1) })
+  ).toBeVisible()
+  expect(seed.reviewGrades()).toEqual([])
+
+  // A moment later a rating counts, as before.
+  await ratingsReady(page)
+  await page.getByRole("button", { name: "Remembered" }).click()
+  await expect.poll(() => seed.reviewGrades()).toEqual(["remembered"])
+})
+
 test("a reviews-only session runs end to end and resumes after a reload @phone", async ({
   page,
 }) => {
@@ -44,6 +71,7 @@ test("a reviews-only session runs end to end and resumes after a reload @phone",
   await page.getByRole("button", { name: "Show answer" }).click()
   await expect(page.getByText("How well did you remember?")).toBeVisible()
   expect(await axe(page)).toEqual([])
+  await ratingsReady(page)
   await page.getByRole("button", { name: "Remembered" }).click()
   await expect(
     page.getByRole("heading", { name: reviewLabel(2) })
@@ -61,11 +89,13 @@ test("a reviews-only session runs end to end and resumes after a reload @phone",
 
   // The keyboard rates too: 1 Forgot, 2 Partly, 3 Remembered.
   await page.getByRole("button", { name: "Show answer" }).click()
+  await ratingsReady(page)
   await page.keyboard.press("2")
   await expect(
     page.getByRole("heading", { name: reviewLabel(3) })
   ).toBeVisible()
   await page.getByRole("button", { name: "Show answer" }).click()
+  await ratingsReady(page)
   await page.getByRole("button", { name: "Forgot" }).click()
 
   // WF-E8, plain: the summary and the way home.
@@ -226,6 +256,7 @@ test("a tab that falls behind catches up instead of looping", async ({
       other.getByRole("heading", { name: reviewLabel(n) })
     ).toBeVisible()
     await other.getByRole("button", { name: "Show answer" }).click()
+    await ratingsReady(other)
     await other.getByRole("button", { name: "Remembered" }).click()
   }
   await expect(
@@ -236,6 +267,7 @@ test("a tab that falls behind catches up instead of looping", async ({
   // The first tab's answer is stale: it is ignored, and the tab moves to
   // where the session really is.
   await page.getByRole("button", { name: "Show answer" }).click()
+  await ratingsReady(page)
   await page.getByRole("button", { name: "Forgot" }).click()
   await expect(
     page.getByRole("heading", { name: reviewLabel(3) })
@@ -244,6 +276,7 @@ test("a tab that falls behind catches up instead of looping", async ({
 
   // From there it carries on normally.
   await page.getByRole("button", { name: "Show answer" }).click()
+  await ratingsReady(page)
   await page.getByRole("button", { name: "Partly" }).click()
   await expect(
     page.getByText("3 reviews. Next time, Checkpoint 1.")
