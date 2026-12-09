@@ -36,9 +36,12 @@ test("a double tap on Show answer does not grade the review (#139) @phone", asyn
     page.getByRole("heading", { name: reviewLabel(1) })
   ).toBeVisible()
 
-  // The second tap lands where the ratings now are: it grades nothing.
-  await page.getByRole("button", { name: "Show answer" }).dblclick()
+  // A real double tap is ~100-300 ms apart (dblclick() is only a few ms), so
+  // the second tap at 150 ms lands on the ratings and must grade nothing.
+  await page.getByRole("button", { name: "Show answer" }).click()
   await expect(page.getByText("How well did you remember?")).toBeVisible()
+  await page.waitForTimeout(150)
+  await page.getByRole("button", { name: "Remembered" }).click()
   // Neither does a number key pressed at once.
   await page.keyboard.press("1")
   await expect(
