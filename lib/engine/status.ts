@@ -14,6 +14,8 @@ import {
   type ActiveBuildState,
   type BuildOrigin,
   type BuildState,
+  type PartKind,
+  type TargetKind,
 } from "@/lib/builder/types"
 
 import type { Day, LessonPosition, SelfMark } from "./types"
@@ -368,4 +370,61 @@ export function requestStatus(
     status: "not_started",
     reservedByOperator: (request.operatorReservedAt ?? null) !== null,
   }
+}
+
+// ---------------------------------------------------------------------------
+// Build status of lessons and checkpoints (v1.2 FR-011, D17)
+
+export type PartBuild = {
+  id: string
+  seq: number
+  courseId: string | null
+  targetKind: TargetKind
+  targetId: string | null
+  state: BuildState
+  notBuiltReason: string | null
+}
+
+export type PartStatus =
+  | { status: "built" }
+  | { status: "planned" }
+  | { status: ActiveBuildState; buildId: string }
+  | { status: "not_built"; buildId: string; reason: string }
+
+/**
+ * A lesson (by id) or checkpoint (by module id): *built* when its course holds
+ * it, else as its newest build that is not cancelled left it, else *Planned*.
+ * A course built whole holds every part.
+ */
+export function partStatus(
+  course: {
+    id: string
+    lessonsById: ReadonlyMap<string, unknown>
+    checkpoints: ReadonlyMap<string, unknown>
+  },
+  kind: PartKind,
+  targetId: string,
+  builds: readonly PartBuild[]
+): PartStatus {
+  const parts = kind === "lesson" ? course.lessonsById : course.checkpoints
+  if (parts.has(targetId)) return { status: "built" }
+  let latest: PartBuild | null = null
+  for (const b of builds)
+    if (
+      b.courseId === course.id &&
+      b.targetKind === kind &&
+      b.targetId === targetId &&
+      b.state !== "cancelled" &&
+      (!latest || b.seq > latest.seq)
+    )
+      latest = b
+  // *Done* but not listed: a restore dropped the publication.
+  if (!latest || latest.state === "done") return { status: "planned" }
+  return latest.state === "not_built"
+    ? {
+        status: "not_built",
+        buildId: latest.id,
+        reason: latest.notBuiltReason!,
+      }
+    : { status: latest.state as ActiveBuildState, buildId: latest.id }
 }

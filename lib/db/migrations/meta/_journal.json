@@ -64,6 +64,13 @@
       "when": 1796685037242,
       "tag": "0008_session_from_course",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796770386724,
+      "tag": "0009_v1_2_build_targets",
+      "breakpoints": true
     }
   ]
 }

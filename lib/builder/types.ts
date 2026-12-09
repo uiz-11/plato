@@ -56,6 +56,36 @@ export const STAGE_STATUSES = [
 ] as const
 export type StageStatus = (typeof STAGE_STATUSES)[number]
 
+/**
+ * What a build publishes (v1.2 D13). `course` is a whole course, as before
+ * v1.2; `outline` is a course's outline; `lesson` and `checkpoint` add one
+ * part to an outline course.
+ */
+export const TARGET_KINDS = [
+  "course",
+  "outline",
+  "lesson",
+  "checkpoint",
+] as const
+export type TargetKind = (typeof TARGET_KINDS)[number]
+
+/** The kinds that publish part of a course, named by a target id. */
+export const PART_KINDS = [
+  "lesson",
+  "checkpoint",
+] as const satisfies readonly TargetKind[]
+export type PartKind = (typeof PART_KINDS)[number]
+
+/** The kinds that make a request's course; one is active at a time (D15). */
+export const COURSE_KINDS = [
+  "course",
+  "outline",
+] as const satisfies readonly TargetKind[]
+
+export function isPartKind(kind: TargetKind): kind is PartKind {
+  return (PART_KINDS as readonly TargetKind[]).includes(kind)
+}
+
 /** Each gate has at most three attempts, including the first (FR-018). */
 export const MAX_GATE_ATTEMPTS = 3
 

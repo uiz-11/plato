@@ -9,12 +9,14 @@
 
 import { randomUUID } from "node:crypto"
 
-import { and, desc, eq, gt, ne, notInArray } from "drizzle-orm"
+import { and, desc, eq, gt, inArray, ne, notInArray } from "drizzle-orm"
 
 import { applyEvent, loadBuild, type CarriedStages } from "@/lib/builder/store"
 import {
   ACTIVE_BUILD_STATES,
   BUILD_STAGES,
+  COURSE_KINDS,
+  isPartKind,
   MAX_GATE_ATTEMPTS,
   type BuildStage,
   type PauseReason,
@@ -27,7 +29,12 @@ import { build, buildStage, courseRequest } from "@/lib/db/schema"
 import { requestStatus } from "@/lib/engine/status"
 
 import type { CancelResult } from "./publication"
-import { BuildAlreadyActive, enqueueBuild, RequestReserved } from "./queue"
+import {
+  BuildAlreadyActive,
+  enqueueBuild,
+  RequestReserved,
+  RUNNABLE_KINDS,
+} from "./queue"
 
 /** What the actions need of the ChatGPT connection. */
 export interface ActionConnection {
@@ -108,14 +115,21 @@ function enqueue(
   deps: ActionDeps,
   requestId: string,
   registration: { id: string; usageLimited: boolean },
-  startOverOf: string | null = null
+  startOverOf: string | null = null,
+  targetKind: "course" | "outline" = "course"
 ): StartResult {
   const buildId = randomUUID()
   const carry = startOverOf ? carriedStages(deps, startOverOf, buildId) : null
   try {
     enqueueBuild(
       deps.db,
-      { requestId, registrationId: registration.id, startOverOf, carry },
+      {
+        requestId,
+        registrationId: registration.id,
+        startOverOf,
+        carry,
+        targetKind,
+      },
       deps.now(),
       buildId
     )
@@ -135,12 +149,19 @@ function enqueue(
   return { ok: true, buildId, usageLimited: registration.usageLimited }
 }
 
+/** The active build that makes the request's course, if any. */
 function activeBuildOf(db: Db, requestId: string): string | null {
   return (
     db
       .select({ id: build.id, state: build.state })
       .from(build)
-      .where(and(eq(build.requestId, requestId), eq(build.origin, "app")))
+      .where(
+        and(
+          eq(build.requestId, requestId),
+          eq(build.origin, "app"),
+          inArray(build.targetKind, [...COURSE_KINDS])
+        )
+      )
       .orderBy(desc(build.seq))
       .all()
       .find((b) => ["queued", "building", "paused"].includes(b.state))?.id ??
@@ -258,7 +279,14 @@ export function continueBuild(
   buildId: string
 ): ContinueResult {
   const row = appBuild(deps.db, buildId)
-  if (!row || row.state !== "paused" || !row.pauseReason)
+  // A build the runner cannot take yet stays as it is (v1.2 D19): continuing
+  // it would leave it *Building* and block the one-running-build rule.
+  if (
+    !row ||
+    row.state !== "paused" ||
+    !row.pauseReason ||
+    !RUNNABLE_KINDS.includes(row.targetKind)
+  )
     return { ok: false, reason: "not_paused" }
   const reason = row.pauseReason
   if (reason === "access_lost" || reason === "not_eligible")
@@ -332,7 +360,9 @@ function startOverOpen(
   whileActive: boolean
 ): boolean {
   const row = appBuild(db, buildId)
-  if (!row || row.state !== "not_built") return false
+  // A lesson or checkpoint is retried on its own, not started over (D18).
+  if (!row || row.state !== "not_built" || isPartKind(row.targetKind))
+    return false
   // A later `not-built.json` decision is the request's outcome now (a build
   // wins a tie, as in `requestStatus`).
   const at = row.finishedAt ?? 0
@@ -416,5 +446,11 @@ export function startOver(deps: ActionDeps, buildId: string): StartResult {
     return { ok: false, reason: "unavailable" }
   const reg = usable(deps)
   if (!reg.ok) return { ok: false, reason: "connection", state: reg.state }
-  return enqueue(deps, row.requestId, reg, buildId)
+  return enqueue(
+    deps,
+    row.requestId,
+    reg,
+    buildId,
+    row.targetKind === "outline" ? "outline" : "course"
+  )
 }
