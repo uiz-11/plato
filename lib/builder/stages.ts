@@ -60,12 +60,22 @@ import {
   type KeptSource,
 } from "./outputs"
 import * as P from "./prompts"
-import { MAX_GATE_ATTEMPTS, type BuildStage } from "./types"
+import { MAX_GATE_ATTEMPTS, type BuildStage, type TargetKind } from "./types"
 import {
   labelUncertain,
   labelUncertainYaml,
   markUnresolved,
 } from "./unresolved"
+import {
+  draftOutlineProblems,
+  keyQuestionText,
+  plainKeyQuestions,
+  plainScope,
+  plainSources,
+  scopeIds,
+  sourceText,
+  writeOutline,
+} from "./outline"
 import { unescapePlainText } from "./plain"
 import {
   HELD_PATH,
@@ -103,6 +113,8 @@ export type Publisher = (course: {
 
 export interface StageContext extends TaskContext {
   ws: Workspace
+  /** What this build publishes (v1.2 D13). */
+  kind: TargetKind
   request: { id: string; text: string }
   /** The current stage attempt, from 1. */
   attempt: number
@@ -256,11 +268,13 @@ async function keyQuestions(ctx: StageContext): Promise<StageOutcome> {
   }
   if (out.decision === "decline")
     return { type: "declined", reason: out.reason }
+  const outline = ctx.kind === "outline"
+  if (outline) out = plainKeyQuestions(out)
   const problems = await gate(
     ctx,
     "key_questions",
     "key questions",
-    () => keyQuestionsGate(out),
+    () => [...keyQuestionsGate(out), ...(outline ? keyQuestionText(out) : [])],
     () => writeJson(ctx.ws, STAGE_FILES.keyQuestions, out)
   )
   return problems.length
@@ -297,11 +311,23 @@ async function scope(ctx: StageContext): Promise<StageOutcome> {
   } catch (e) {
     return { type: "failed", problems: malformed(ctx, "scope", e) }
   }
+  const outline = ctx.kind === "outline"
+  if (outline) out = plainScope(out)
   const problems = await gate(
     ctx,
     "scope",
     "scope",
-    () => scopeGate(out, kq),
+    () => {
+      const found = scopeGate(out, kq)
+      return found.length || !outline
+        ? found
+        : draftOutlineProblems(ctx.ws, {
+            requestId: ctx.request.id,
+            asOf: monthOf(ctx),
+            kq,
+            scope: out,
+          })
+    },
     () => writeJson(ctx.ws, STAGE_FILES.scope, out)
   )
   if (problems.length) return { type: "failed", problems }
@@ -329,8 +355,11 @@ async function scope(ctx: StageContext): Promise<StageOutcome> {
 // ---------------------------------------------------------------------------
 // Research
 
-function sourceIds(urls: readonly string[]): string[] {
-  const used = new Set<string>()
+function sourceIds(
+  urls: readonly string[],
+  taken: readonly string[] = []
+): string[] {
+  const used = new Set<string>(taken)
   return urls.map((u) => {
     const base = `src-${
       host(u)
@@ -345,6 +374,39 @@ function sourceIds(urls: readonly string[]): string[] {
     used.add(id)
     return id
   })
+}
+
+const monthOf = (ctx: StageContext) =>
+  new Date(ctx.now()).toISOString().slice(0, 7)
+
+/**
+ * Writes and checks the outline the build publishes (v1.2 D26, D27), and
+ * records its hash for Publish, as Check does for a course.
+ */
+function outlineStep(
+  ctx: StageContext,
+  kq: KeyQuestionsOut,
+  scope: ScopeOut,
+  sources: readonly KeptSource[]
+): Problem[] {
+  const { courseId } = readJson<{ courseId: string }>(
+    ctx.ws,
+    STAGE_FILES.course
+  )
+  const problems = writeOutline(ctx.ws, {
+    courseId,
+    requestId: ctx.request.id,
+    asOf: monthOf(ctx),
+    kq,
+    scope,
+    sources,
+  })
+  if (!problems.length)
+    writeJson(ctx.ws, CHECKED_PATH, {
+      courseId,
+      hash: courseHash(ctx.ws, courseId),
+    })
+  return problems
 }
 
 async function research(ctx: StageContext): Promise<StageOutcome> {
@@ -381,6 +443,17 @@ async function research(ctx: StageContext): Promise<StageOutcome> {
     return { type: "failed", problems: malformed(ctx, "research", e) }
   }
 
+  const outline = ctx.kind === "outline"
+  if (outline) {
+    // Before any page is fetched, so a retry costs little (v1.2 D27).
+    proposed = plainSources(proposed)
+    const found = sourceText(proposed)
+    if (found.length) {
+      writeJson(ctx.ws, gateFile("research", ctx.attempt), found)
+      return { type: "failed", problems: found }
+    }
+  }
+
   // Learner-named sources first (FR-017), then the rest, de-duplicated.
   // Search citations carry OpenAI's utm_source, which courses must not keep.
   const isNamed = (u: string) => named.some((n) => sameUrl(n, u))
@@ -394,7 +467,10 @@ async function research(ctx: StageContext): Promise<StageOutcome> {
   ]
     .filter((s, i, all) => all.findIndex((t) => t.url === s.url) === i)
     .slice(0, MAX_SOURCES)
-  const ids = sourceIds(ordered.map((s) => s.url))
+  const ids = sourceIds(
+    ordered.map((s) => s.url),
+    ctx.kind === "outline" ? scopeIds(sc) : []
+  )
 
   const kept: KeptSource[] = []
   for (const [i, s] of ordered.entries()) {
@@ -466,10 +542,13 @@ async function research(ctx: StageContext): Promise<StageOutcome> {
     ctx,
     "research",
     "sources",
-    () => [
-      ...learnerSourcesGate(named, proposed),
-      ...researchGate(kept, kq, sc, year),
-    ],
+    () => {
+      const found = [
+        ...learnerSourcesGate(named, proposed),
+        ...researchGate(kept, kq, sc, year),
+      ]
+      return found.length || !outline ? found : outlineStep(ctx, kq, sc, kept)
+    },
     () => writeJson(ctx.ws, STAGE_FILES.sources, kept)
   )
   return problems.length

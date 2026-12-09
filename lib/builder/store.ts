@@ -133,6 +133,7 @@ export function loadBuild(db: Conn, id: string): BuildSnapshot {
     }
   return {
     ...snap,
+    targetKind: row.targetKind,
     state: row.state,
     stage: row.stage,
     pauseReason: row.pauseReason,
