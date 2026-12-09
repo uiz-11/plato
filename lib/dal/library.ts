@@ -39,11 +39,15 @@ export interface LibraryView {
 export async function getLibraryView(): Promise<LibraryView> {
   await requireLearner()
   const db = getDb()
-  const { courses, requests, builds } = db.transaction((tx) => ({
-    courses: loadCourseStates(tx, { publishedOnly: true }),
-    requests: readRequests(tx),
-    builds: readRequestBuilds(tx),
-  }))
+  const { courses, requests, builds } = db.transaction(
+    (tx) => ({
+      courses: loadCourseStates(tx, { publishedOnly: true }),
+      requests: readRequests(tx),
+      builds: readRequestBuilds(tx),
+    }),
+    // Read-only: it need not wait for a writer (D25).
+    { behavior: "deferred" }
+  )
   const rows = todayRows({
     courses,
     requests,

@@ -27,13 +27,17 @@ export async function getTodayView(): Promise<TodayPageView> {
   await requireLearner()
   const db = getDb()
   const day = today()
-  const { minutes, shown, state, requests, builds } = db.transaction((tx) => ({
-    minutes: readSettings(tx).sessionMinutes,
-    shown: shownUp(tx),
-    state: loadAssemblyState(tx, day, { publishedOnly: true }),
-    requests: readRequests(tx),
-    builds: readRequestBuilds(tx),
-  }))
+  const { minutes, shown, state, requests, builds } = db.transaction(
+    (tx) => ({
+      minutes: readSettings(tx).sessionMinutes,
+      shown: shownUp(tx),
+      state: loadAssemblyState(tx, day, { publishedOnly: true }),
+      requests: readRequests(tx),
+      builds: readRequestBuilds(tx),
+    }),
+    // Read-only: it need not wait for a writer (D25).
+    { behavior: "deferred" }
+  )
   const view = todayView({
     today: day,
     minutes,
