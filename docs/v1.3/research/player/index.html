@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player walk-through</title>
+<style>
+  :root { --ink:#1a1a1a; --muted:#6b6b6b; --line:#e4e4e4; --soft:#f6f6f4; --block:#b3261e; --awk:#b26a00; --minor:#5b6b7b; --bg:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 -apple-system, "Inter", "Segoe UI", sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:32px 16px 80px; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  h2 { font-size:19px; margin:44px 0 10px; padding-top:16px; border-top:1px solid var(--line); }
+  h3 { font-size:16px; margin:0 0 6px; }
+  p.sub, .meta { color:var(--muted); }
+  table.sum { border-collapse:collapse; width:100%; font-size:14px; margin-top:8px; }
+  table.sum th, table.sum td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  table.sum th { font-weight:600; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  .sev { display:inline-block; font-size:12px; font-weight:600; padding:1px 8px; border-radius:99px; white-space:nowrap; }
+  .sev.block { background:#fbe9e7; color:var(--block); }
+  .sev.awk { background:#fdf1dc; color:var(--awk); }
+  .sev.minor { background:#eef1f4; color:var(--minor); }
+  .tag { font-size:12px; font-weight:600; border:1px solid var(--line); border-radius:6px; padding:0 6px; white-space:nowrap; }
+  .tag.new { border-color:var(--ink); }
+  article { margin:22px 0 0; padding:18px; border:1px solid var(--line); border-radius:12px; }
+  article .head { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; margin-bottom:6px; }
+  article .head h3 { margin:0; flex:1 1 320px; }
+  dl { display:grid; grid-template-columns:110px 1fr; gap:4px 12px; margin:8px 0 12px; font-size:14px; }
+  dt { color:var(--muted); }
+  dd { margin:0; }
+  .shots { display:flex; gap:12px; flex-wrap:wrap; }
+  .shots figure { margin:0; flex:1 1 260px; max-width:100%; }
+  .shots figure.ph { flex:0 1 220px; }
+  .shots img { width:100%; border:1px solid var(--line); border-radius:8px; display:block; }
+  .shots figcaption { font-size:12px; color:var(--muted); margin-top:4px; }
+  .opp { background:var(--soft); border:none; }
+  code { font-size:13px; background:var(--soft); padding:0 4px; border-radius:4px; }
+  @media (max-width:600px) { dl { grid-template-columns:1fr; } dt { margin-top:6px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Player walk-through</h1>
+<p class="sub">Input for the v1.3 scope meeting (theme: the player). Walked as a learner on the fixture courses, desktop (1280×800) and phone (390×844), on <code>main</code> 1d46ed1. No real builds, no ChatGPT usage.</p>
+<p class="meta">Walked: a first lesson through every step (with a wrong answer and its retry) · a session of reviews then the next lesson · a checkpoint and what follows it · leaving mid-Read and coming back · time running out mid-step · double-tapping a reveal button. Severity: <span class="sev block">Blocks</span> stops the learner · <span class="sev awk">Awkward</span> works but hurts learning or trust · <span class="sev minor">Minor</span> polish. The v1.2 walk-through covered builds, so nothing here repeats it.</p>
+
+<h2>Summary</h2>
+<table class="sum">
+  <thead><tr><th>#</th><th>Where</th><th>Problem</th><th>Severity</th><th>Issue</th></tr></thead>
+  <tbody>
+    <tr><td>P1</td><td>Reviews → Warm up</td><td>The same question twice in a row</td><td><span class="sev awk">Awkward</span></td><td><span class="tag new">New</span></td></tr>
+    <tr><td>P2</td><td>Review, Show answer</td><td>A double tap grades the review, with no undo</td><td><span class="sev awk">Awkward</span></td><td><span class="tag new">New</span></td></tr>
+    <tr><td>P3</td><td>Checkpoint result</td><td>“3 of 6 right”, but nothing says which, and every concept reads “Not yet reviewed”</td><td><span class="sev awk">Awkward</span></td><td><span class="tag">#29</span> in part · <span class="tag new">New</span></td></tr>
+    <tr><td>P4</td><td>Time runs out</td><td>No warning at 0 min; the session ends between Read and Recall</td><td><span class="sev awk">Awkward</span></td><td><span class="tag new">New</span></td></tr>
+    <tr><td>P5</td><td>Resume mid-Read</td><td>“Picking up where you stopped”, but the page is back at the top</td><td><span class="sev awk">Awkward</span></td><td><span class="tag new">New</span></td></tr>
+    <tr><td>P6</td><td>Checkpoint, spot the error</td><td>Part 2's fixes give away Part 1's answer</td><td><span class="sev awk">Awkward</span></td><td><span class="tag">#117</span></td></tr>
+    <tr><td>P7</td><td>Every step, desktop</td><td>The main button moves between bottom left and bottom right</td><td><span class="sev minor">Minor</span></td><td><span class="tag new">New</span></td></tr>
+    <tr><td>P8</td><td>Read</td><td>Source numbers open another browser tab; 16 px targets on a phone. (Q2)(Q1) can't be opened</td><td><span class="sev minor">Minor</span></td><td><span class="tag new">New</span></td></tr>
+    <tr><td>P9</td><td>Exercise feedback</td><td>“In the brief” doesn't look like something to tap</td><td><span class="sev minor">Minor</span></td><td><span class="tag new">New</span></td></tr>
+    <tr><td>P10</td><td>Checkpoint header</td><td>“open” / “done” badge doesn't say anything to a learner</td><td><span class="sev minor">Minor</span></td><td><span class="tag new">New</span></td></tr>
+    <tr><td>P11</td><td>Add to your answers</td><td>Q2 comes before Q1</td><td><span class="sev minor">Minor</span></td><td><span class="tag new">New</span></td></tr>
+    <tr><td>P12</td><td>Ratings, desktop</td><td>Keys 1/2/3 work but nothing shows it</td><td><span class="sev minor">Minor</span></td><td><span class="tag new">New</span></td></tr>
+  </tbody>
+</table>
+<p class="meta">Nothing blocked a learner. Existing issues seen but not repeated: #31 (no way back to Read from Recall), #32 (Read is long and dense on a phone), #29 (the four-dot meter on the checkpoint result). #63, #65 and #92 are outside the player.</p>
+
+<h2>Problems</h2>
+
+<article>
+  <div class="head"><h3>P1 · Reviews, then the same question as a warm-up</h3><span class="sev awk">Awkward</span><span class="tag new">New</span></div>
+  <dl>
+    <dt>Where</dt><dd>A session of “3 reviews, then Lesson 2”. Review 3 is “In a symmetric cipher, what decrypts the ciphertext?”; one tap later, Lesson 2's Warm up 1 asks it again, word for word.</dd>
+    <dt>Why it matters</dt><dd>The second time the answer is still on screen in the learner's head, so it is not retrieval, just a repeat. It reads like a glitch and wastes a minute of a 15-minute session. With 3 reviews and 3 warm-ups all from Lesson 1, the learner sees Lesson 1 six times before Lesson 2 starts.</dd>
+    <dt>Direction</dt><dd>When a concept was reviewed earlier in the same session, skip its warm-up (or swap in another Lesson 1 concept).</dd>
+  </dl>
+  <div class="shots">
+    <figure><img src="shots/d-w2-07-shown.png" alt=""><figcaption>Review 3 of 3, answer shown</figcaption></figure>
+    <figure><img src="shots/d-w2-08-s.png" alt=""><figcaption>Next screen: Warm up 1 of 3, same question</figcaption></figure>
+  </div>
+</article>
+
+<article>
+  <div class="head"><h3>P2 · A double tap on Show answer grades the review</h3><span class="sev awk">Awkward</span><span class="tag new">New</span></div>
+  <dl>
+    <dt>Where</dt><dd>Review. <b>Show answer</b> is replaced in place by <b>Forgot / Partly / Remembered</b>, so the pointer is already over a grade. Tested: a double click on desktop saved <i>Forgot</i>; a double tap on a phone (full-width button, tap in the middle) saved <i>Partly</i>. The review moved on; there is no undo.</dd>
+    <dt>Why it matters</dt><dd>A wrong grade silently changes when the concept comes back. On desktop the hover state also makes <i>Forgot</i> look pre-selected (screenshot).</dd>
+    <dt>Direction</dt><dd>Ignore taps on the grades for ~400 ms after the reveal, or put the grades above the answer's old button position; show “You said: Forgot · Change” briefly.</dd>
+  </dl>
+  <div class="shots">
+    <figure><img src="shots/d-w2-03-shown.png" alt=""><figcaption>Right after Show answer: the cursor sits on Forgot</figcaption></figure>
+  </div>
+</article>
+
+<article>
+  <div class="head"><h3>P3 · The checkpoint result doesn't say what went wrong</h3><span class="sev awk">Awkward</span><span class="tag">#29</span> in part <span class="tag new">New</span></div>
+  <dl>
+    <dt>Where</dt><dd>End of Checkpoint 1: “Module 1 mastery · 3 of 6 right”, then six concepts, each with four empty dots and “Not yet reviewed”, then Continue (into Lesson 3).</dd>
+    <dt>Why it matters</dt><dd>The learner just answered six questions and the page looks as if nothing was recorded. It doesn't say which three were wrong or which concepts they belong to, and there is no way to look back at a question. A checkpoint's value is telling the learner where they are weak; here that is lost. #29 redesigns the dots, not this page.</dd>
+    <dt>Direction</dt><dd>List the questions with right/wrong and their concept; let a wrong one open its explanation; say what happens next (“these come back in reviews from tomorrow”).</dd>
+  </dl>
+  <div class="shots"><figure class="ph"><img src="shots/m-w3-14-s.png" alt=""><figcaption>Phone, after 3 of 6 right</figcaption></figure></div>
+</article>
+
+<article>
+  <div class="head"><h3>P4 · Time runs out without a word, between Read and Recall</h3><span class="sev awk">Awkward</span><span class="tag new">New</span></div>
+  <dl>
+    <dt>Where</dt><dd>Time is up while reading. The header just says “0 min left” in grey, the same style as before. After <b>Done reading</b> comes “Session complete · Part of Lesson 1. Next time, Lesson 1 from Recall.”, with confetti.</dd>
+    <dt>Why it matters</dt><dd>The learner gets no chance to decide (finish the lesson or stop), and Recall, the step that fixes the reading in memory, is moved to another day, after the reading has faded. Confetti for a cut-off session feels off.</dd>
+    <dt>Direction</dt><dd>At 0 min, a quiet line under the step: “Time's up after this step”. When the unit that would be cut is Recall, ask once: “Recall now (~3 min) or next time?” Keep confetti for finished lessons.</dd>
+  </dl>
+  <div class="shots">
+    <figure class="ph"><img src="shots/m-w4-09-over-time.png" alt=""><figcaption>Phone, over time, reading on</figcaption></figure>
+    <figure><img src="shots/d-w4-10-summary.png" alt=""><figcaption>After Done reading</figcaption></figure>
+  </div>
+</article>
+
+<article>
+  <div class="head"><h3>P5 · Resuming Read starts at the top</h3><span class="sev awk">Awkward</span><span class="tag new">New</span></div>
+  <dl>
+    <dt>Where</dt><dd>Leave with × halfway through a ~5 min read (at “The method is not the secret”). Today says “Next: Lesson 1 from Read”. Back in, the page says “Picking up where you stopped” and shows the top of the brief.</dd>
+    <dt>Why it matters</dt><dd>On a phone the brief is many screens long; the learner has to find their place, and the line above promises otherwise. Short daily sessions make this common.</dd>
+    <dt>Direction</dt><dd>Save the last section heading read; on resume scroll to it, with “Back to the top” for those who want to start over.</dd>
+  </dl>
+  <div class="shots">
+    <figure><img src="shots/d-w4-01-read-mid.png" alt=""><figcaption>Where the learner left</figcaption></figure>
+    <figure><img src="shots/d-w4-06-resumed.png" alt=""><figcaption>Where they come back</figcaption></figure>
+  </div>
+</article>
+
+<article>
+  <div class="head"><h3>P6 · Spot the error: Part 2 gives Part 1 away</h3><span class="sev awk">Awkward</span><span class="tag">#117</span></div>
+  <dl>
+    <dt>Where</dt><dd>Checkpoint 1, question 5. Both fixes in Part 2 are about “a password hash”, so only one sentence in Part 1 can be the wrong one. I picked the wrong sentence and still got Part 2 right.</dd>
+    <dt>Why it matters</dt><dd>The question can be answered without the topic. Already in #117 (rule 2: fixes must not reveal which sentence is wrong); this is one more live example, in a checkpoint.</dd>
+  </dl>
+  <div class="shots"><figure class="ph"><img src="shots/m-w3-11-answered.png" alt=""><figcaption>Phone, checkpoint 5 of 6</figcaption></figure></div>
+</article>
+
+<article>
+  <div class="head"><h3>P7 · The main button jumps sides on desktop</h3><span class="sev minor">Minor</span><span class="tag new">New</span></div>
+  <dl>
+    <dt>Where</dt><dd><b>Lock in guess</b>, <b>Check</b>, <b>Submit</b>, <b>Show answer</b>, <b>Done reading</b> and <b>Continue</b> sit bottom left; <b>Next</b> after feedback sits bottom right. On a phone every main button is full width, so it is fine there.</dd>
+    <dt>Why it matters</dt><dd>The pointer has to travel 600 px and back between steps; it slows a rhythm the player otherwise has.</dd>
+    <dt>Direction</dt><dd>One place for the main action on desktop (right, with the feedback status on the left as today).</dd>
+  </dl>
+  <div class="shots">
+    <figure><img src="shots/d-w1-07-recall-write.png" alt=""><figcaption>Check: bottom left</figcaption></figure>
+    <figure><img src="shots/d-w1-16-ex2-answered.png" alt=""><figcaption>Next: bottom right</figcaption></figure>
+  </div>
+</article>
+
+<article>
+  <div class="head"><h3>P8 · Source numbers and (Q2)(Q1) while reading</h3><span class="sev minor">Minor</span><span class="tag new">New</span></div>
+  <dl>
+    <dt>Where</dt><dd>Read. A source number opens the course's Sources tab in a new browser tab; on a phone that throws the learner out of the lesson. The chips are 16 px tall (below the 24 px minimum). “(Q2) (Q1)” after “Why this matters” is plain text, so a learner can't see which key questions they are.</dd>
+    <dt>Direction</dt><dd>Open a source in a small popover (title, link out); make (Q1) show its question the same way.</dd>
+  </dl>
+  <div class="shots"><figure class="ph"><img src="shots/m-w5-03-q2.png" alt=""><figcaption>Phone, top of Read</figcaption></figure></div>
+</article>
+
+<article>
+  <div class="head"><h3>P9 · “In the brief” looks like plain text</h3><span class="sev minor">Minor</span><span class="tag new">New</span></div>
+  <dl>
+    <dt>Where</dt><dd>Exercise feedback. It is a link-style button with no underline or icon, so it reads like a label. It is the only way back to the reading from an exercise.</dd>
+    <dt>Direction</dt><dd>Underline it and add a small “opens the brief” icon.</dd>
+  </dl>
+  <div class="shots"><figure><img src="shots/d-w1-19-ex3-right.png" alt=""><figcaption>Feedback box, last line</figcaption></figure></div>
+</article>
+
+<article>
+  <div class="head"><h3>P10 · Checkpoint “open” badge</h3><span class="sev minor">Minor</span><span class="tag new">New</span></div>
+  <dl>
+    <dt>Where</dt><dd>Header during a checkpoint: “Checkpoint 1 · open”, then “done” on the result.</dd>
+    <dt>Direction</dt><dd>Drop it during the checkpoint (the “1 of 6” already says where you are), or say “Lessons 1–2”.</dd>
+  </dl>
+  <div class="shots"><figure><img src="shots/d-w2-28-s.png" alt=""><figcaption>Checkpoint 1, question 1</figcaption></figure></div>
+</article>
+
+<article>
+  <div class="head"><h3>P11 · Add to your answers starts at Q2</h3><span class="sev minor">Minor</span><span class="tag new">New</span></div>
+  <dl>
+    <dt>Where</dt><dd>Step 5 of Lesson 1 shows Q2 first, then Q1 (following the lesson's order of relevance). Elsewhere the questions are in number order.</dd>
+    <dt>Direction</dt><dd>Number order, or say why it starts there (“Most of this lesson answers Q2”).</dd>
+  </dl>
+  <div class="shots"><figure><img src="shots/d-w1-21-answers-full.png" alt=""><figcaption>Step 5</figcaption></figure></div>
+</article>
+
+<article>
+  <div class="head"><h3>P12 · Hidden number keys</h3><span class="sev minor">Minor</span><span class="tag new">New</span></div>
+  <dl>
+    <dt>Where</dt><dd>Desktop. The <i>How sure</i> and <i>How well did you remember</i> buttons answer to 1/2/3 (<code>aria-keyshortcuts</code>), but nothing on screen says so.</dd>
+    <dt>Direction</dt><dd>A small key hint on each button on desktop.</dd>
+  </dl>
+</article>
+
+<h2>Opportunities</h2>
+
+<article class="opp">
+  <h3>O1 · Try before you see: an optional answer box in reviews and warm-ups</h3>
+  <p>Reviews and warm-ups now go <b>Show answer → rate yourself</b>. Nothing makes the learner commit to an answer first, so it is easy to peek and call it “Partly”. A one-line box (“Type it, or just think it”) before <b>Show answer</b>, shown next to the answer afterwards, makes the self-rating honest and the retrieval real. It also separates the reveal and the grades on screen, which fixes P2.</p>
+</article>
+
+<article class="opp">
+  <h3>O2 · A short recap at the end of a lesson and a session</h3>
+  <p>“Lesson 1 complete” shows confetti and the next lesson's hook, nothing about what just happened. The data is already there: concepts learned, which ones were missed in Recall, when each comes back. Three lines (“You learned 3 ideas · 1 to practise · back in your review on Thursday”) give a sense of progress and tell the learner the schedule is working for them. The checkpoint result (P3) is the same idea for a module.</p>
+  <div class="shots"><figure><img src="shots/d-w1-24-complete-full.png" alt=""><figcaption>Today's lesson end</figcaption></figure></div>
+</article>
+
+<article class="opp">
+  <h3>O3 · “Last time” when a lesson resumes on another day</h3>
+  <p>Sessions are short, so lessons often span days. When one resumes after a gap, a two-line reminder of where the learner is (“You'd read up to <i>The method is not the secret</i>. Key idea so far: one key locks and unlocks.”) helps them pick up the thread, together with scrolling back to that spot (P5).</p>
+</article>
+
+</main>
+</body>
+</html>
