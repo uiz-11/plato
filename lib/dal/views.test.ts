@@ -1,3 +1,4 @@
+import Database from "better-sqlite3"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Db } from "@/lib/db/client"
@@ -175,6 +176,24 @@ describe("getTodayView", () => {
     expect((await getTodayView()).minutes).toBe(10)
   })
 })
+
+// Their transactions are read-only and deferred (v1.2 D25).
+it.each([
+  ["Today", getTodayView],
+  ["Library", getLibraryView],
+])(
+  "reads %s while another connection holds the write lock",
+  async (_, read) => {
+    db.$client.pragma("busy_timeout = 0")
+    const writer = new Database(db.$client.name)
+    writer.exec("BEGIN IMMEDIATE")
+    try {
+      await expect(read()).resolves.toBeDefined()
+    } finally {
+      writer.close()
+    }
+  }
+)
 
 describe("drafts (test hooks on)", () => {
   it("leaves drafts off Today and the Library but opens their course page", async () => {

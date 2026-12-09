@@ -21,7 +21,21 @@ export function openDb(path: string): Db {
   sqlite.pragma("foreign_keys = ON")
   // One process, but a backup or a second connection may hold the lock briefly.
   sqlite.pragma("busy_timeout = 5000")
-  return drizzle({ client: sqlite, schema })
+  return immediateByDefault(drizzle({ client: sqlite, schema }))
+}
+
+/**
+ * Starts transactions with `BEGIN IMMEDIATE` unless they ask otherwise (v1.2
+ * D25). A deferred one that reads and then writes fails with
+ * `SQLITE_BUSY_SNAPSHOT`, which `busy_timeout` does not retry, if another
+ * connection committed in between. Read-only ones pass `deferred`, so they
+ * never wait for a writer.
+ */
+function immediateByDefault(db: Db): Db {
+  const transaction = db.transaction.bind(db)
+  db.transaction = (run, config) =>
+    transaction(run, { behavior: "immediate", ...config })
+  return db
 }
 
 /**
