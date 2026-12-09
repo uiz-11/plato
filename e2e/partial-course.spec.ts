@@ -471,6 +471,12 @@ test("Try again sits on the Syllabus row and in the course header, and hides whe
     const outer = await box(header)
     expect(block.width).toBeGreaterThanOrEqual(outer.width - 1)
     expect(block.height).toBeGreaterThanOrEqual(44)
+    // A block, not a plain line: it has a fill.
+    expect(
+      await header
+        .locator("[data-slot=course-build-status]")
+        .evaluate((el) => getComputedStyle(el).backgroundColor)
+    ).not.toBe("rgba(0, 0, 0, 0)")
   }
 
   // The row asks first, then rebuilds only that lesson.
