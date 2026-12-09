@@ -692,12 +692,41 @@
   .srow2 { display: flex; gap: 12px; align-items: center; padding: 14px; border: 1px solid var(--edge); border-radius: var(--r-l); }
   .srow2 .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .srow2 .sw2 { width: 32px; height: 18px; } .srow2 .sw2::after { width: 14px; height: 14px; } .srow2 .sw2.on::after { left: 16px; }
+  /* #63: build controls */
+  #build .bs b { width: 110px; }
+  #build .ic.on { background: var(--fill); border-color: var(--ink); color: var(--ink); }
+  .bs .act3 { margin-left: auto; font-size: 12px; color: var(--mid); }
+  .bs.fail b { color: var(--destructive); }
+  .bs.fail .mk { color: var(--destructive); }
+  .bs.paus .mk { color: #b45309; font-weight: 700; }
+  .bs.keep { color: var(--ink); } .bs.repl b, .bs.repl .ex { color: var(--mid); text-decoration: line-through; text-decoration-color: var(--faint); }
+  .req { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .req .spread .link2 { text-decoration: underline; text-underline-offset: 3px; font-size: 12px; }
+  .radio { display: flex; gap: 10px; align-items: center; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-m); font-size: 12px; }
+  .radio::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--mid); flex: none; }
+  .radio.on { border-color: var(--ink); background: var(--fill); }
+  .radio.on::before { border: 4px solid var(--ink); }
+  .radio.off { color: var(--faint); border-style: dashed; } .radio.off::before { border-color: var(--line); }
+  .radio .ex { margin-left: auto; color: var(--mid); font-size: 11px; }
+  .kr { display: grid; grid-template-columns: 70px 1fr; gap: 4px 10px; font-size: 12px; padding: 8px 10px; background: #fafafa; border-radius: var(--r-m); }
+  .kr b { font-weight: 600; color: var(--mid); }
+  .main .alrt .acts .btn.pri { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .pausing { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line); border-top-color: #b45309; display: inline-block; }
+  /* #92: corrections */
+  .corr-p { border-left: 3px solid #e0a21b; padding-left: 10px; margin-left: -13px; }
+  .corr { border: 1px solid #f0dfb0; background: #fffaf0; border-radius: var(--r-m); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.55; }
+  .corr .k { color: #92400e; display: flex; gap: 8px; align-items: center; }
+  .corr .s { font-size: 11px; }
+  .upd { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; color: #92400e; border: 1px solid #f0dfb0; background: #fffaf0; border-radius: 999px; padding: 0 7px; }
+  .srow.open { border-bottom: 0; }
+  .corrs { padding: 0 0 12px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .quote { font-size: 12px; color: var(--mid); border-left: 2px solid var(--line); padding-left: 8px; font-style: italic; }
 </style>
 </head>
 <body>
 <header class="page">
   <h1>Plato v1.3 explorations</h1>
-  <p>Early sketches for four candidates that aren't in a version yet: <b>#31</b>, going back to an earlier step during a lesson; <b>#29</b>, a quieter mastery indicator; <b>#65</b>, deleting a course; and <b>#32</b>, a reading mode. Drawn on the screens as they're built today (<a href="../../v1.2/wireframes/index.html">v1.2</a>). Only what changes is drawn.</p>
+  <p>Early sketches for four candidates that aren't in a version yet: <b>#31</b>, going back to an earlier step during a lesson; <b>#29</b>, a quieter mastery indicator; <b>#65</b>, deleting a course; <b>#32</b>, a reading mode; <b>#63</b>, more control over a course build; and <b>#92</b>, corrections to published lessons. Drawn on the screens as they're built today (<a href="../../v1.2/wireframes/index.html">v1.2</a>). Only what changes is drawn.</p>
   <p>Example course: <i>How tides work</i>. Yellow notes are for the team, not the app.</p>
 </header>
 
@@ -708,6 +737,8 @@
   <a href="#open">D · Open questions #31 #29</a>
   <a href="#delete">E · Delete a course #65</a>
   <a href="#reading">F · Reading mode #32</a>
+  <a href="#build">G · Build controls #63</a>
+  <a href="#corrections">H · Corrections #92</a>
 </nav>
 
 <!-- ============================================================ -->
@@ -1196,6 +1227,233 @@
     <li><b>F-Q2</b> Scope: only inside sessions (lesson text and exercises, as the issue says). The course page's Answers tab and Sources keep their normal size. Should Answers follow too? <i>PM: Answers stays as it is for now.</i></li>
     <li><b>F-Q3</b> Saved in the app's settings like <i>Hide timer</i>, so it's the same on every device that opens this Plato. OK, or should it be per device? <i>PM: app-wide, like the timer.</i></li>
     <li><b>F-Q4</b> Browser zoom and system text size still work on top of the mode; nothing here blocks them.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="build">
+  <h2>G. Build controls (#63)</h2>
+  <p class="sub">Drawn on the outline build (Key questions, Scope, Research; v1.2 FR-001), the case in the issue. Same single-column build page as built. Three additions: <b>Pause build</b> in ⋯, <b>Rebuild from a step…</b> with a dialog that shows what's kept and what's replaced, and <b>Edit</b> on <i>Your request</i>. Every rebuild confirms first and names its usage.</p>
+  <div class="row">
+    <figure class="d">
+      <figcaption>G1 · Building, ⋯ open <span>#63</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Building</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work</div>
+              <div class="s" style="margin-top:4px"><span class="sd run">Searching sources for Lesson 3</span> · started 6 min ago</div></div><span class="ic on">⋯</span></div><div class="menu" style="top:86px; right:20px; width:190px"><div class="hov">Pause build <i class="n">1</i></div><div>Rebuild from a step… <i class="n">2</i></div><hr><div>Cancel build</div></div>
+            <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
+              <div class="bs now"><span class="mk"><span class="sd run"></span></span><b>Research</b><span class="ex">Searching sources · 9 of 14 claims checked</span></div>
+            </div><div class="req"><div class="spread"><span class="k">Your request</span></div><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span><b>Pause build</b> sits with <i>Cancel build</i>; pausing is occasional, so it doesn't need a button on the page.</span></li>
+        <li><i class="n">2</i><span>While building, <i>Rebuild from a step…</i> pauses first, then opens the same dialog as G5. <i>Edit</i> on the request shows only when the build isn't running.</span></li>
+      </ol>
+    </figure>
+    <figure class="d">
+      <figcaption>G2 · Pausing <span>#63 · “show when the pause takes effect”</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Pausing…</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work</div>
+              <div class="s" style="margin-top:4px"><span class="pausing"></span> Pausing after the current search · about 1 min</div></div><span class="ic">⋯</span></div><div class="alrt info"><span class="ai">ⅱ</span><div class="grow"><div class="t">Pausing <i class="n">1</i></div><div class="s">Research is in the middle of a search. The build pauses when that search is saved, in about a minute. Nothing already done is lost.</div></div></div>
+            <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
+              <div class="bs now"><span class="mk"><span class="pausing"></span></span><b>Research</b><span class="ex">Finishing this search, then pausing</span></div>
+            </div><div class="req"><div class="spread"><span class="k">Your request</span></div><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The pause waits for the next saved point. The status line and the stage say what it's waiting for and roughly how long. The amber ring is the pausing state; the sidebar says <i>Pausing…</i>.</span></li>
+      </ol>
+    </figure>
+    <figure class="d">
+      <figcaption>G3 · Paused by the learner <span>#63 · v1.1 FR-015</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd pause">Paused</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work</div>
+              <div class="s" style="margin-top:4px"><span class="sd pause">Paused by you</span> · 9 of 14 claims checked</div></div><span class="ic">⋯</span></div><div class="alrt warn"><span class="ai">ⅱ</span><div class="grow"><div class="t">Paused <i class="n">1</i></div><div class="s">Your progress is saved. Continue picks up in Research where it stopped.</div></div><div class="acts"><span class="btn sm pri">Continue build</span></div></div>
+            <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
+              <div class="bs paus"><span class="mk">ⅱ</span><b>Research</b><span class="ex">Paused · 9 of 14 claims checked</span></div>
+            </div><div class="req"><div class="spread"><span class="k">Your request</span><span class="link2">Edit</span></div><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The same paused layout as a usage-limit pause, with <b>Continue build</b> as its one action. ⋯ then has <i>Rebuild from a step…</i> and <i>Cancel build</i>; <i>Your request</i> gets <b>Edit</b>.</span></li>
+      </ol>
+    </figure>
+    <figure class="d">
+      <figcaption>G4 · Failed at Research <span>#63 · replaces “Start over”</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd bad">Not built</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work</div>
+              <div class="s" style="margin-top:4px"><span class="sd bad">Not built</span> · stopped at Research after 3 tries</div></div><span class="ic">⋯</span></div><div class="alrt bad"><span class="ai">!</span><div class="grow"><div class="t">Couldn't build this course <i class="n">1</i></div><div class="s">Some claims still didn't match their sources.</div></div><div class="acts"><span class="btn sm pri">Try Research again</span><span class="btn sm">Rebuild from a step…</span></div></div>
+            <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
+              <div class="bs fail"><span class="mk">✕</span><b>Research</b><span class="ex">Failed · try 3 of 3 · 3 claims didn't match</span><span class="chev"></span></div>
+            </div><div class="req"><div class="spread"><span class="k">Your request</span><span class="link2">Edit</span></div><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The main action retries the failed step with the passed steps kept, named so it's clear what runs (<i>Try Research again</i>). <i>Start over</i> goes away: rebuilding from Key questions is one choice in the dialog. The old hint “Try rephrasing it as a new request” is replaced by <b>Edit</b> on the request.</span></li>
+      </ol>
+    </figure>
+    <figure class="d">
+      <figcaption>G5 · Rebuild from a step <span>#63 · “show where it restarts and what's replaced”</span></figcaption>
+      <div class="win">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd bad">Not built</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work</div>
+              <div class="s" style="margin-top:4px"><span class="sd bad">Not built</span> · stopped at Research after 3 tries</div></div><span class="ic">⋯</span></div><div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div><div class="bs fail"><span class="mk">✕</span><b>Research</b><span class="ex">Failed</span></div></div></div>
+        </div><div class="scrim"></div>
+        <div class="dlg" style="width:440px">
+          <div class="t" style="font-size:15px">Rebuild from which step? <i class="n">1</i></div>
+          <div class="stack" style="gap:6px">
+            <div class="radio">Key questions<span class="ex">passed · 5 questions</span></div>
+            <div class="radio on">Scope<span class="ex">passed · 2 modules</span></div>
+            <div class="radio">Research<span class="ex">failed</span></div>
+          </div>
+          <div class="kr"><b>Keeps</b><span>Key questions (5 questions)</span><b>Replaces</b><span>Scope, then Research runs again <i class="n">2</i></span></div>
+          <div class="s">This uses your ChatGPT plan again.</div>
+          <div class="acts"><span class="btn ghost sm">Not now</span><span class="btn sm">Rebuild from Scope</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>One radio per step that has run (passed or failed). Steps that never ran aren't listed. The button names the step.</span></li>
+        <li><i class="n">2</i><span><i>Keeps</i> and <i>Replaces</i> update with the choice, with each step's own result in brackets.</span></li>
+      </ol>
+    </figure>
+    <figure class="d">
+      <figcaption>G6 · Editing the request <span>#63</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd bad">Not built</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work</div>
+              <div class="s" style="margin-top:4px"><span class="sd bad">Not built</span> · stopped at Research after 3 tries</div></div><span class="ic">⋯</span></div><div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div><div class="bs fail"><span class="mk">✕</span><b>Research</b><span class="ex">Failed</span></div></div>
+            <div class="req"><div class="spread"><span class="k">Your request <i class="n">1</i></span></div>
+              <div class="input area filled">How tides work. I sail a small boat on weekends and want to read tide tables with confidence. <b>Skip the astronomy maths; focus on UK coastal tides.</b></div>
+              <div class="s">Saving a changed request rebuilds from the first step, so every result follows the new text.</div>
+              <div class="acts" style="justify-content:flex-start"><span class="btn sm">Save and rebuild…</span><span class="btn ghost sm">Cancel</span></div>
+            </div></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span><i>Your request</i> turns into a text box in place, prefilled. The helper line says up front that a change rebuilds from the start. <b>Save and rebuild…</b> is disabled until the text changes.</span></li>
+      </ol>
+    </figure>
+    <figure class="d">
+      <figcaption>G7 · Confirming the edit <span>#63</span></figcaption>
+      <div class="win">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd bad">Not built</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work</div>
+              <div class="s" style="margin-top:4px"><span class="sd bad">Not built</span> · stopped at Research after 3 tries</div></div><span class="ic">⋯</span></div><div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div><div class="bs fail"><span class="mk">✕</span><b>Research</b><span class="ex">Failed</span></div></div></div>
+        </div><div class="scrim"></div>
+        <div class="dlg" style="width:440px">
+          <div class="t" style="font-size:15px">Rebuild with your edited request?</div>
+          <div class="s">The build starts again from Key questions.</div>
+          <div class="kr"><b>Keeps</b><span>Nothing</span><b>Replaces</b><span>Key questions (5 questions) and Scope (2 modules, 4 lessons). Research runs again.</span></div>
+          <div class="s">This uses your ChatGPT plan again. Your old request text isn't kept. <i class="n">1</i></div>
+          <div class="acts"><span class="btn ghost sm">Not now</span><span class="btn sm">Save and rebuild</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Same <i>Keeps / Replaces</i> block as G5, so both rebuilds read the same way. Not now goes back to the text box with the edit kept.</span></li>
+      </ol>
+    </figure>
+  </div>
+  <ul class="a11y" style="margin-top:20px">
+    <li><b>G-Q1</b> For the lead: what's the “last saved checkpoint” inside a step? Pausing at a step's end is simple but can take minutes in Research; pausing after the current search (drawn) needs Research to save part-way.</li>
+    <li><b>G-Q2</b> Lesson and checkpoint builds (Write, Check, Publish) get the same <i>Pause</i> and <i>Rebuild from a step…</i>. <i>Edit</i> on the request is only for the outline build, before the course is published; editing a published course's request would change a course the learner may have started.</li>
+    <li><b>G-Q3</b> Does a manual pause hold the build queue, as a usage-limit pause does today, or let the next build run?</li>
+    <li><b>G-Q4</b> #62 tracks why Research fails. These controls help recover; they don't fix that.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="corrections">
+  <h2>H. Corrections to published lessons (#92)</h2>
+  <p class="sub">A later lesson build finds a factual error in an earlier lesson. The original text stays; a correction sits right after the passage it corrects. Syllabus marks the lesson <i>Updated</i> and shows the correction, and review questions it affects show it and stop counting, like an ambiguous question today. Term clashes and repeats are fixed in the new lesson and show nothing here.</p>
+  <div class="row">
+    <figure class="d">
+      <figcaption>H1 · A correction in Read <span>#92 · proposal 2</span></figcaption>
+      <div class="win fit">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 1 · The Moon's pull<small>How tides work</small></span><span class="time">12 min left</span><span class="ic">⋯</span></div>
+        <div class="lsteps v3"><div class="done"><i></i><span>Warm up</span></div><div class="done"><i></i><span>Guess first</span></div><div class="now"><i></i><span>Read</span></div><div><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
+        <div class="main read" style="padding-top:20px">
+          <div class="s">~6 min read</div>
+          <div class="h">The Moon's pull</div>
+          <div class="prose"><p>The Moon pulls on the whole Earth, but more strongly on the side facing it. The water there is pulled a little more than the Earth beneath it, and it bulges towards the Moon.</p></div>
+          <div class="prose corr-p"><p>The pull is strongest at full Moon, which is why the biggest tides come when the Moon is full. <i class="n">1</i></p></div>
+          <div class="corr"><div class="k">Correction · 9 Dec <i class="n">2</i></div><div>The Moon's pull is about the same all month. The biggest tides come at both new and full Moon, when the Sun's pull lines up with the Moon's. Lesson 3 covers this.</div><div class="s">Found while building Lesson 2.</div></div>
+          <div class="prose"><p>On the far side, the Earth is pulled away from the water, leaving a second bulge. Two bulges, and the Earth turning beneath them, give most coasts two high tides a day.</p></div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="btn">Done reading</span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The corrected passage keeps its words and gets an amber rule on the left, so it reads as “see below”, not as struck out.</span></li>
+        <li><i class="n">2</i><span>The correction box comes straight after the passage: date, the corrected statement, and which build found it. Amber is the one colour used, so it doesn't look like an error from the app. Also shown when the lesson is looked back at (#31).</span></li>
+      </ol>
+    </figure>
+    <figure class="d">
+      <figcaption>H2 · Syllabus: Updated <span>#92 · proposal 2</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main">
+            <div class="chd"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="btn">▷ Continue Lesson 3</span><span class="ic">⋯</span></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div class="mod">Module 1 · Why the sea moves</div>
+            <div class="srow open"><span>1. The Moon's pull <span class="upd">▾ Updated 9 Dec <i class="n">1</i></span></span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ic">⋯</span></div>
+            <div class="corrs">
+              <div class="quote">“The pull is strongest at full Moon, which is why the biggest tides come when the Moon is full.”</div>
+              <div class="corr"><div class="k">Correction <i class="n">2</i></div><div>The Moon's pull is about the same all month. The biggest tides come at both new and full Moon, when the Sun's pull lines up with the Moon's.</div><div class="s">Found while building Lesson 2 · 1 review question no longer counts</div></div>
+            </div>
+            <div class="srow"><span>2. Two bulges, two tides</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ic">⋯</span></div>
+            <div class="srow"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ic">⋯</span></div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span><i>Updated</i> is a small toggle after the title. There's no page to reread a finished lesson today, so the correction opens in place under the row, like the Mastery disclosure.</span></li>
+        <li><i class="n">2</i><span>The disclosure quotes the original passage, then the correction. It says how many review questions stopped counting, so nobody wonders why a review went away.</span></li>
+      </ol>
+    </figure>
+    <figure class="d">
+      <figcaption>H3 · An affected question in reviews <span>#92 · proposal 4 · v1.1 FR-017</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Reviews<small>then Lesson 3</small></span><span class="time">13 min left</span><span class="ic">⋯</span></div>
+        <div class="ticks"><i class="done"></i><i class="now"></i><i></i><i></i></div>
+        <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="s">This question was written before a correction to Lesson 1, so it doesn't count toward your progress. <i class="n">1</i></div>
+          <div class="corr"><div class="k">Correction to Lesson 1</div><div>The Moon's pull is about the same all month. The biggest tides come at both new and full Moon, when the Sun's pull lines up with the Moon's.</div></div>
+          <div class="t" style="font-size:16px">When are tides biggest?</div>
+          <div class="opt">Only at full Moon</div>
+          <div class="opt">At new and full Moon</div>
+          <div class="opt">When the Moon is overhead</div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="btn">Check</span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The same muted line as an ambiguous question today, with its own reason, then the correction. The learner can still answer and see the explanation; it's not scored and doesn't move the schedule.</span></li>
+      </ol>
+    </figure>
+  </div>
+  <ul class="a11y" style="margin-top:20px">
+    <li><b>H-Q1</b> Does the learner get told when a correction lands (a Today note, a toast), or only see it in Syllabus and the next time it comes up?</li>
+    <li><b>H-Q2</b> Should <i>Updated</i> mark the course card in Library too? Proposed: no, Syllabus only.</li>
+    <li><b>H-Q3</b> Several corrections on one lesson stack in order under the row, newest last. A correction to a correction isn't expected.</li>
+    <li><b>H-Q4</b> The issue mentions replacing lessons the learner hasn't taken; that's a separate idea and isn't drawn.</li>
   </ul>
 </section>
 </body>
