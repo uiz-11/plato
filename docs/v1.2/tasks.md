@@ -35,7 +35,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 **Independent Test** — As in the spec's User Story 3.
 
-- [ ] T007 [US3] Add **Try again** for a lesson or checkpoint that ends *Not built*: a one-line reason, the plan-usage confirmation, and a rebuild of only that target with fresh attempts. Verify: Lesson 2 failing its Write gate three times leaves the outline, Lesson 1, progress and reviews unchanged (SC-003); retrying it changes no other lesson and finishes it (FR-006).
+- [x] T007 [US3] Add **Try again** for a lesson or checkpoint that ends *Not built*: a one-line reason, the plan-usage confirmation, and a rebuild of only that target with fresh attempts. Verify: Lesson 2 failing its Write gate three times leaves the outline, Lesson 1, progress and reviews unchanged (SC-003); retrying it changes no other lesson and finishes it (FR-006).
 
 ## Phase 5 — Learning with a partial course
 

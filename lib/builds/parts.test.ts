@@ -21,7 +21,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { applyEvent, loadBuild } from "@/lib/builder/store"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
 import { backup } from "@/lib/db/files"
-import { build, lessonProgress } from "@/lib/db/schema"
+import {
+  build,
+  buildStage,
+  conceptSchedule,
+  lessonProgress,
+} from "@/lib/db/schema"
 import { partStatus } from "@/lib/engine/status"
 import { createHarness, type Harness } from "@/test/runner"
 
@@ -34,7 +39,7 @@ import { claimNotices } from "./notices"
 import { partLabel, partProgress, type PartNamer } from "./part-label"
 import { appPublisher, readBuiltManifest } from "./publication"
 import { enqueuePartBuild } from "./queue"
-import { buildPart, type ActionDeps } from "./requests"
+import { buildPart, tryAgain, type ActionDeps } from "./requests"
 import { buildDetail } from "./view"
 
 let h: Harness
@@ -153,8 +158,8 @@ async function failLesson(courseId: string, lessonId: string) {
   expect(loadBuild(h.db, id.buildId).state).toBe("not_built")
 }
 
-/** *Try again* (FR-006, T007): a new build of a lesson that is Not built. */
-function tryAgain(courseId: string, lessonId: string): string {
+/** A new build of a lesson that is Not built, queued directly. */
+function requeue(courseId: string, lessonId: string): string {
   return enqueuePartBuild(
     h.db,
     {
@@ -330,7 +335,7 @@ describe("cancelling a lesson build (FR-007)", () => {
       ok: false,
       reason: "not_planned",
     })
-    const retry = tryAgain(courseId, second)
+    const retry = requeue(courseId, second)
     expect(status(courseId, "lesson", second)).toBe("queued")
     expect(await h.runner.cancel(retry)).toEqual({ cancelled: true })
     expect(partStatus(course(courseId), "lesson", second, builds())).toEqual({
@@ -386,7 +391,7 @@ describe("checkpoints (FR-003, D44(b), D44(c))", () => {
     // Every other lesson is built and the last one started, but one failed.
     expect(status(courseId, "lesson", lessons[1])).toBe("not_built")
     expect(partBuild("checkpoint", m)).toBeUndefined()
-    tryAgain(courseId, lessons[1])
+    requeue(courseId, lessons[1])
     await h.drain()
     expect(status(courseId, "lesson", lessons[1])).toBe("built")
     expect(partBuild("checkpoint", m)!.state).not.toBe("cancelled")
@@ -555,7 +560,7 @@ describe("reports on other lessons (D35, D43)", () => {
     expect(existsSync(join(h.roots.built, report))).toBe(true)
     expect(existsSync(join(h.workspaces, failed))).toBe(false)
 
-    const retry = tryAgain(courseId, second)
+    const retry = requeue(courseId, second)
     // A report that reaches the live folder after the retry copied the
     // course: publication merges the audit folder and keeps it (D40).
     const late = report.replace(`errors-${failed}`, "errors-late")
@@ -635,5 +640,122 @@ describe("a lesson build in lesson wording (D45)", () => {
       label,
       `${label} is ready`,
     ])
+  }, 60_000)
+})
+
+describe("Try again (FR-006, SC-003, D47)", () => {
+  /** The outline, Lesson 1's files, the built list, progress and reviews. */
+  function snapshot(courseId: string, lessonId: string) {
+    const read = (...p: string[]) => readFileSync(live(courseId, ...p), "utf8")
+    return {
+      outline: read("course.yaml"),
+      lesson: [
+        read("lessons", `${lessonId}.yaml`),
+        read("lessons", `${lessonId}.md`),
+      ],
+      built: read("built.json"),
+      progress: h.db.select().from(lessonProgress).all(),
+      reviews: h.db.select().from(conceptSchedule).all(),
+    }
+  }
+
+  it("Lesson 2 failing its Write gate three times changes nothing else; trying again rebuilds only it", async () => {
+    const { requestId, courseId } = await outlinePublished()
+    const [first, second] = course(courseId).course.modules[0].lessons
+    // The learner did Lesson 1, and a review of it is due.
+    started(courseId, first)
+    h.db
+      .insert(conceptSchedule)
+      .values({
+        courseId,
+        conceptId: course(courseId).lessonsById.get(first)!.lesson.concepts[0].id,
+        lessonDay: "2026-12-01",
+        dueDay: "2026-12-02",
+        lastEventDay: "2026-12-01",
+        intervalDays: 1,
+        ease: 2.5,
+        laterDayReviews: 0,
+        lastGrade: null,
+        versionCursor: 0,
+      })
+      .run()
+    const before = snapshot(courseId, first)
+
+    h.adopt(requestId, FIXTURE, { brokenPart: true })
+    expect(buildPart(actions(), courseId, "lesson", second).ok).toBe(true)
+    await h.drain()
+    const failed = partBuild("lesson", second)!
+    expect([failed.state, failed.stage]).toEqual(["not_built", "write"])
+    expect(
+      h.db
+        .select()
+        .from(buildStage)
+        .where(eq(buildStage.buildId, failed.id))
+        .all()
+        .find((s) => s.stage === "write")!.attempts
+    ).toBe(3)
+    expect(snapshot(courseId, first)).toEqual(before)
+
+    // Try again, after the learner confirmed: only Lesson 2, from Write.
+    h.adopt(requestId, FIXTURE)
+    const spent = h.calls.length
+    const again = tryAgain(actions(), courseId, "lesson", second)
+    if (!again.ok) throw new Error(again.reason)
+    expect(again.buildId).not.toBe(failed.id)
+    const retry = loadBuild(h.db, again.buildId)
+    expect([retry.state, retry.stage, retry.stages.write.attempts]).toEqual([
+      "queued",
+      "write",
+      0,
+    ])
+    await h.drain()
+    expect(status(courseId, "lesson", second)).toBe("built")
+    expect(h.calls.slice(spent).every((c) => c.buildId === again.buildId)).toBe(
+      true
+    )
+    const after = snapshot(courseId, first)
+    expect([
+      after.outline,
+      after.lesson,
+      after.progress,
+      after.reviews,
+    ]).toEqual([before.outline, before.lesson, before.progress, before.reviews])
+    expect(listed(courseId)).toEqual([`lesson:${first}`, `lesson:${second}`])
+  }, 90_000)
+
+  it("queues nothing for a part that is not Not built, or when ChatGPT cannot build", async () => {
+    const { courseId } = await outlinePublished()
+    const [first, second] = course(courseId).course.modules[0].lessons
+    const n = builds().length
+    expect(tryAgain(actions(), courseId, "lesson", first)).toEqual({
+      ok: false,
+      reason: "not_failed",
+    })
+    expect(tryAgain(actions(), courseId, "lesson", second)).toEqual({
+      ok: false,
+      reason: "not_failed",
+    })
+    await failLesson(courseId, second)
+    const limited: ActionDeps = {
+      ...actions(),
+      connection: {
+        status: () => ({
+          state: "connected",
+          active: { id: "r1", usageLimited: true },
+        }),
+        clearUsageLimit: () => {},
+      },
+    }
+    expect(tryAgain(limited, courseId, "lesson", second)).toEqual({
+      ok: false,
+      reason: "connection",
+    })
+    expect(builds()).toHaveLength(n + 1)
+    // Once it is queued again, a second Try again finds nothing to retry.
+    expect(tryAgain(actions(), courseId, "lesson", second).ok).toBe(true)
+    expect(tryAgain(actions(), courseId, "lesson", second)).toEqual({
+      ok: false,
+      reason: "not_failed",
+    })
   }, 60_000)
 })

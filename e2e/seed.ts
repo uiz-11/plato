@@ -269,6 +269,21 @@ export class Seed {
     return this
   }
 
+  /** Makes a seeded build a lesson or checkpoint build of `courseId`. */
+  asPart(
+    id: string,
+    courseId: string,
+    targetKind: "lesson" | "checkpoint",
+    targetId: string
+  ): this {
+    this.db
+      .prepare(
+        "UPDATE build SET course_id = ?, target_kind = ?, target_id = ? WHERE id = ?"
+      )
+      .run(courseId, targetKind, targetId, id)
+    return this
+  }
+
   /**
    * A build paused for the usage limit at the front of the queue, and one
    * queued behind it (`b-mrna`, `b-stoic`).

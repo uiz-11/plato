@@ -58,6 +58,7 @@ import { cn } from "@/lib/utils"
 
 import { useBuildEvents } from "./build-events"
 import { ManageUsageButton, USAGE_LIMIT, useStartBuild } from "./start-build"
+import { TryAgainButton } from "./try-again"
 
 // The build page (spec FR-015, FR-016; WF-D1–D4): the only place with stages
 // and detail. One terminal-style view: each stage, its status and its log.
@@ -500,7 +501,44 @@ function BuildAlert({
       break
     case "not_built":
       tone = "fail"
-      if (view.canStartOver) {
+      if (view.part) {
+        // A lesson or checkpoint: its full reason, and Try again (D48).
+        const part = view.part
+        title = `${part.label} wasn't built`
+        text = part.retriedAs ? (
+          <>
+            {d.notBuiltReason} It was{" "}
+            <Link
+              href={`/builds/${part.retriedAs}`}
+              className="rounded-sm underline underline-offset-4 focus-ring"
+            >
+              tried again
+            </Link>
+            .
+          </>
+        ) : (
+          d.notBuiltReason
+        )
+        actions = (
+          <>
+            {part.canTryAgain && (
+              <TryAgainButton
+                courseId={part.courseId}
+                kind={part.kind}
+                id={part.id}
+                label={part.label}
+                className={TAP}
+              />
+            )}
+            <Link
+              href={`/courses/${part.courseId}`}
+              className={cn(buttonVariants({ variant: "outline" }), TAP)}
+            >
+              Back to course
+            </Link>
+          </>
+        )
+      } else if (view.canStartOver) {
         title = "Couldn't build this course"
         text = d.notBuiltReason
         actions = (
