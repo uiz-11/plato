@@ -149,7 +149,7 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 - **SC-001** — From any item in a session, the learner can open every earlier item of the session, and every finished step and checkpoint exercise of the current lesson or checkpoint. Looking back changes no answer, grade, review date or mastery.
 - **SC-002** — After any look-back, the learner returns to the same item and phase with their unsent text intact.
 - **SC-003** — A typed answer never changes a grade, a review date or mastery; an empty box reveals the answer as in v1.2.
-- **SC-004** — Every checkpoint result names each wrong exercise's concept and lesson.
+- **SC-004** — Every checkpoint result lists each wrong exercise under its lesson with the learner's answer.
 - **SC-005** — A session whose time runs out at the end of Read moves Recall to the next session only after the learner chooses **Stop for today** or leaves.
 - **SC-006** — A learner who left Read halfway resumes at the section they last reached.
 - **SC-007** — No session asks the same concept as a review and then as a warm-up.
