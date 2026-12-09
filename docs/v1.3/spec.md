@@ -109,7 +109,7 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 
 #### Checkpoint result
 
-- **FR-007** — The checkpoint result MUST list every exercise under the lesson it tests (the later lesson when it tests two), marked right or wrong, with the learner's answer under each wrong one. Selecting an exercise MUST open its look-back (FR-002). The concept mastery summary leaves this page; mastery stays in *Syllabus*.
+- **FR-007** — The checkpoint result MUST list every exercise under the lesson it tests (the later lesson when it tests two), marked right or wrong, with the learner's answer under each wrong one. Selecting an exercise MUST open its look-back (FR-002). The concept mastery summary leaves this page; mastery stays in _Syllabus_.
 - **FR-008** — Each lesson with a wrong exercise MUST offer **Reread**, which opens its brief without leaving the session. When any exercise is wrong, the result MUST say that the missed concepts come back in reviews.
 
 #### Time up and resuming
