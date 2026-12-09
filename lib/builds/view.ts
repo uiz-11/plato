@@ -8,11 +8,14 @@ import { and, asc, desc, eq, gt, inArray, max, sql } from "drizzle-orm"
 import {
   ACTIVE_BUILD_STATES,
   BUILD_STAGES,
+  isPartKind,
   type ActivityKind,
   type BuildStage,
   type BuildState,
+  type PartKind,
   type PauseReason,
   type StageStatus,
+  type TargetKind,
 } from "@/lib/builder/types"
 import type { Db } from "@/lib/db/client"
 import {
@@ -23,6 +26,10 @@ import {
 } from "@/lib/db/schema"
 
 import { shortRequest } from "./notices"
+import { catalogPartName, partProgress, type PartNamer } from "./part-label"
+
+/** The stages a lesson or checkpoint build runs (v1.2 D16, D45). */
+const PART_STAGES = BUILD_STAGES.slice(BUILD_STAGES.indexOf("write"))
 
 /** A running build with no progress for this long has stalled (FR-015). */
 export const STALL_MS = 5 * 60 * 1000
@@ -30,8 +37,10 @@ export const STALL_MS = 5 * 60 * 1000
 export interface BuildSummary {
   id: string
   requestId: string
-  /** The request, shortened to one line. */
+  /** The request, shortened to one line; a part build's target (v1.2 D45). */
   request: string
+  /** What a lesson or checkpoint build adds; null for a course or outline. */
+  part?: { kind: PartKind; id: string } | null
   state: BuildState
   stage: BuildStage
   pauseReason: PauseReason | null
@@ -83,6 +92,8 @@ const summaryColumns = {
   pauseReason: build.pauseReason,
   notBuiltReason: build.notBuiltReason,
   courseId: build.courseId,
+  targetKind: build.targetKind,
+  targetId: build.targetId,
   progress: build.progress,
   seq: build.seq,
   createdAt: build.createdAt,
@@ -100,6 +111,8 @@ interface SummaryRow {
   pauseReason: PauseReason | null
   notBuiltReason: string | null
   courseId: string | null
+  targetKind: TargetKind
+  targetId: string | null
   progress: number
   createdAt: number
   startedAt: number | null
@@ -107,21 +120,34 @@ interface SummaryRow {
   finishedAt: number | null
 }
 
+/** A lesson or checkpoint build's target, or null for a whole course or outline. */
+function partOf(r: SummaryRow): { kind: PartKind; id: string } | null {
+  return isPartKind(r.targetKind) && r.targetId && r.courseId
+    ? { kind: r.targetKind, id: r.targetId }
+    : null
+}
+
 function toSummary(
   r: SummaryRow,
   position: number | null,
-  at: number
+  at: number,
+  name: PartNamer
 ): BuildSummary {
+  const part = partOf(r)
   return {
     id: r.id,
     requestId: r.requestId,
-    request: shortRequest(r.text),
+    // A part build is named by its target (v1.2 D45).
+    request: part
+      ? name(r.courseId!, part.kind, part.id)
+      : shortRequest(r.text),
+    part,
     state: r.state,
     stage: r.stage,
     pauseReason: r.pauseReason,
     notBuiltReason: r.notBuiltReason,
     courseId: r.courseId,
-    progress: r.progress,
+    progress: part ? partProgress(r.progress) : r.progress,
     queuePosition: position,
     createdAt: r.createdAt,
     startedAt: r.startedAt,
@@ -150,7 +176,11 @@ function queuePositions(db: Db): Map<string, number> {
 }
 
 /** In-app builds that are *Queued*, *Building* or *Paused*, in queue order. */
-export function activeBuilds(db: Db, at: number): BuildSummary[] {
+export function activeBuilds(
+  db: Db,
+  at: number,
+  name: PartNamer = catalogPartName
+): BuildSummary[] {
   const positions = queuePositions(db)
   return db
     .select(summaryColumns)
@@ -164,7 +194,7 @@ export function activeBuilds(db: Db, at: number): BuildSummary[] {
     )
     .orderBy(asc(build.seq))
     .all()
-    .map((r) => toSummary(r, positions.get(r.id) ?? null, at))
+    .map((r) => toSummary(r, positions.get(r.id) ?? null, at, name))
 }
 
 /**
@@ -175,7 +205,8 @@ export function buildDetail(
   db: Db,
   buildId: string,
   at: number,
-  afterActivity = 0
+  afterActivity = 0,
+  name: PartNamer = catalogPartName
 ): BuildDetail | null {
   const row = db
     .select(summaryColumns)
@@ -210,9 +241,10 @@ export function buildDetail(
     .orderBy(asc(buildActivity.id))
     .all()
   return {
-    ...toSummary(row, queuePositions(db).get(buildId) ?? null, at),
+    ...toSummary(row, queuePositions(db).get(buildId) ?? null, at, name),
     requestText: row.text,
-    stages: BUILD_STAGES.map((stage) => {
+    // A part build shows its own stages, from Write (D45).
+    stages: (partOf(row) ? PART_STAGES : BUILD_STAGES).map((stage) => {
       const s = stages.get(stage)
       const status = s?.status ?? "waiting"
       return {
@@ -250,7 +282,12 @@ export function buildsVersion(db: Db, at: number): string {
 }
 
 /** The most recent in-app builds that ended, newest first. */
-export function recentBuilds(db: Db, at: number, limit = 10): BuildSummary[] {
+export function recentBuilds(
+  db: Db,
+  at: number,
+  limit = 10,
+  name: PartNamer = catalogPartName
+): BuildSummary[] {
   return db
     .select(summaryColumns)
     .from(build)
@@ -264,5 +301,5 @@ export function recentBuilds(db: Db, at: number, limit = 10): BuildSummary[] {
     .orderBy(desc(build.finishedAt), desc(build.seq))
     .limit(limit)
     .all()
-    .map((r) => toSummary(r, null, at))
+    .map((r) => toSummary(r, null, at, name))
 }

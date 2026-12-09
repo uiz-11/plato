@@ -277,13 +277,13 @@ test("notices show once on the next shell visit, across tabs (FR-014, SC-004)", 
   await other.close()
 })
 
-test("a connected request builds to Ready: followed live, display-checked, published without a deploy (T009, FR-020)", async ({
+test("a connected request builds to Ready: its outline publishes, then Lesson 1 builds by itself (T009, FR-020; v1.2 FR-002, D38, D39)", async ({
   page,
 }) => {
   // The server builds every request from the leap-years fixture with the
   // scripted model (PLATO_BUILDER_FIXTURE), through the real stages, the
   // display check in headless Chromium, and in-app publication.
-  test.setTimeout(120_000)
+  test.setTimeout(150_000)
   seed.chatgpt({ offerSeen: true })
   await page.goto("/settings")
   await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
@@ -303,32 +303,28 @@ test("a connected request builds to Ready: followed live, display-checked, publi
     .fill("Why we have leap years, for a curious adult. About an hour.")
   await page.getByRole("button", { name: "Build course" }).click()
   await expect(page).toHaveURL("/")
-  await expect(page.getByText("Your course is building")).toBeVisible()
-  const row = tiles(builds(page)).filter({ hasText: "leap years" })
-  await expect(row).toBeVisible()
-  await row.click()
-  await expect(page).toHaveURL(/\/builds\//)
-  const stages = page.locator("[data-slot=build-stages] > li")
-  await expect(stages).toHaveCount(6)
 
-  // Followed live over the event stream to the end, with no reload.
-  const alert = page.locator("[data-slot=build-alert]")
-  await expect(alert.getByRole("heading")).toHaveText(
-    `${LEAP.title} is ready`,
-    { timeout: 90_000 }
-  )
-  for (let i = 0; i < 6; i++)
-    await expect(stages.nth(i)).toHaveAttribute("data-status", "passed")
-  // Check ran the display check on desktop and phone.
-  const check = page.locator("[data-stage=check]")
-  await check.locator("summary").click()
-  await expect(check).toContainText("Display check passed on desktop and phone")
+  // The outline publishes first, and the course is Ready (v1.2 FR-002).
   await expect(
-    page.locator("[data-sonner-toast]").filter({ hasText: "is ready" })
-  ).toBeVisible()
+    page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "leap years" })
+      .filter({ hasText: "is ready" })
+  ).toBeVisible({ timeout: 90_000 })
 
-  // The published course opens as Ready.
-  await alert.getByRole("link", { name: "Open course" }).click()
-  await expect(page).toHaveURL(/\/courses\/leap-years-[a-z0-9]+/)
-  await expect(page.getByText(LEAP.title).first()).toBeVisible()
+  // Lesson 1 builds by itself (D39), on its own stages through the display
+  // check, and its notice names it (D45).
+  await expect(
+    page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "Lesson 1:" })
+      .filter({ hasText: "is ready" })
+  ).toBeVisible({ timeout: 90_000 })
+
+  // The published course is Ready, and its first lesson starts.
+  await page.goto("/")
+  await expect(page.getByText(`${LEAP.title} is ready`)).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "Start Lesson 1" })
+  ).toBeVisible()
 })

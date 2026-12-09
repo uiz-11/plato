@@ -1750,6 +1750,13 @@ async function publish(ctx: StageContext): Promise<StageOutcome> {
           },
         ],
       }
+    // The live course with this part added fails its checks (v1.2 D40). The
+    // live course did not change, and no attempt can change it either.
+    if (e instanceof Error && e.name === "PartRefused")
+      return {
+        type: "failed",
+        problems: [{ message: e.message, files: [], final: true }],
+      }
     throw e
   }
   return {

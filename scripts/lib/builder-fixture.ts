@@ -429,12 +429,29 @@ export class FixtureModel implements BuilderModel {
   /** The part's files from the fixture course, with its passages. */
   private partCalls(): Record<string, unknown>[] {
     const part = this.knobs.part!
-    const dir = `courses/${this.fixture.id}`
+    // The course the build planned, which the app may have given another id.
+    const { courseId } = JSON.parse(this.ws.read("stages/course.json")) as {
+      courseId: string
+    }
+    const dir = `courses/${courseId}`
     const files: [string, string][] = []
+    // The outline's Research may have named the fixture's sources otherwise:
+    // its ids follow the pages' addresses. Cite them by the outline's ids.
+    const kept = JSON.parse(this.ws.read("stages/sources.json")) as KeptSource[]
+    const byUrl = new Map(kept.map((s) => [s.url, s.id]))
+    const renames = this.fixture.course.sources
+      .map((s) => [s.id, byUrl.get(s.url)] as const)
+      .filter((r): r is readonly [string, string] => !!r[1] && r[0] !== r[1])
+    const remap = (text: string) =>
+      renames.reduce(
+        (t, [from, to]) =>
+          t.replace(new RegExp(`(?<![\\w-])${from}(?![\\w-])`, "g"), to),
+        text
+      )
     if (part.kind === "checkpoint")
       files.push([
         `${dir}/checkpoints/${part.id}.yaml`,
-        stringify({
+        remap(stringify({
           id: part.id,
           exercises: this.fixture.checkpoints.get(part.id)!.map((e, i) =>
             i || !this.knobs.citeInCheckpoint
@@ -444,14 +461,18 @@ export class FixtureModel implements BuilderModel {
                   explanation: `${e.explanation} :cite[${this.moduleSource(part.id)}]`,
                 }
           ),
-        }),
+        })),
       ])
     else {
-      const { lesson, brief } = this.fixture.lessonsById.get(part.id)!
-      const yaml = stringify({
-        ...lesson,
-        exercises: lesson.exercises.filter((e) => e.pool !== "checkpoint"),
-      })
+      const { lesson, brief: fixtureBrief } =
+        this.fixture.lessonsById.get(part.id)!
+      const brief = remap(fixtureBrief)
+      const yaml = remap(
+        stringify({
+          ...lesson,
+          exercises: lesson.exercises.filter((e) => e.pool !== "checkpoint"),
+        })
+      )
       files.push(
         [`${dir}/lessons/${part.id}.yaml`, yaml],
         [`${dir}/lessons/${part.id}.md`, brief]
@@ -461,9 +482,6 @@ export class FixtureModel implements BuilderModel {
           `${dir}/assets/${m[1]}`,
           readFileSync(join(this.fixture.dir, "assets", m[1]), "utf8"),
         ])
-      const kept = JSON.parse(
-        this.ws.read("stages/sources.json")
-      ) as KeptSource[]
       const urls = new Map(kept.map((s) => [s.id, s.url]))
       files.push([
         passagesFile(part.id),

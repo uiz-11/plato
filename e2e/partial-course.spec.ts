@@ -86,7 +86,15 @@ async function connect(page: Page) {
 
 /** Lesson 2's build, queued behind nothing; the runner leaves it (D19). */
 function queueLesson2(seed: Seed) {
+  // A build paused for Continue holds the queue (v1.1 FR-011), so the
+  // server's runner leaves Lesson 2 queued behind it.
   seed
+    .request("r-hold", "Stoic philosophy for mornings", 30)
+    .build("b-hold", "r-hold", {
+      state: "paused",
+      stage: "research",
+      pauseReason: "interrupted",
+    })
     .request("r-partial", "How encryption works")
     .partBuild("b-lesson-2", "r-partial", COURSE, "lesson", L2.id)
 }

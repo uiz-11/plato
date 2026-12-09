@@ -203,11 +203,17 @@ describe("one part's status among other builds", () => {
   })
 })
 
-describe("a kind the app cannot run yet (D19)", () => {
-  it("does not hold back the course builds behind it", () => {
+describe("every kind in queue order (D19, D38)", () => {
+  it("takes lesson and outline builds at the front like any other", () => {
     const course = outlineCourse(request())
-    add(course, second)
-    enqueueBuild(
+    const lesson = add(course, second)
+    expect(frontOfQueue(t.db)!.id).toBe(lesson)
+    t.db
+      .update(build)
+      .set({ state: "cancelled", finishedAt: 3 })
+      .where(eq(build.id, lesson))
+      .run()
+    const outline = enqueueBuild(
       t.db,
       {
         requestId: request(),
@@ -216,13 +222,7 @@ describe("a kind the app cannot run yet (D19)", () => {
       },
       3
     )
-    expect(frontOfQueue(t.db)).toBeNull()
-    const whole = enqueueBuild(
-      t.db,
-      { requestId: request(), registrationId: null as never },
-      4
-    )
-    expect(frontOfQueue(t.db)!.id).toBe(whole)
+    expect(frontOfQueue(t.db)!.id).toBe(outline)
   })
 })
 

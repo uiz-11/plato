@@ -482,9 +482,12 @@ function BuildAlert({
         break
       }
       tone = "done"
-      title = view.course
-        ? `${view.course.title} is ready`
-        : "The course is ready"
+      // A lesson or checkpoint build names what it added (v1.2 D45).
+      title = d.part
+        ? `${d.request} is ready`
+        : view.course
+          ? `${view.course.title} is ready`
+          : "The course is ready"
       text = view.course?.meta ?? null
       actions = view.course && (
         <Link

@@ -3,7 +3,7 @@
 // publication and event-stream tests only.
 
 import { randomUUID } from "node:crypto"
-import { mkdtempSync, rmSync } from "node:fs"
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -17,6 +17,12 @@ import {
 } from "@/lib/chatgpt/connection"
 import { loadCourseDir, type CatalogRoots } from "@/lib/content/load"
 import type { Db } from "@/lib/db/client"
+import {
+  BACKUP_BUILT,
+  BACKUP_DB,
+  BACKUP_SOURCES,
+  sourcesDirOf,
+} from "@/lib/db/files"
 import { build, chatgptRegistration, courseRequest } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 import {
@@ -57,6 +63,10 @@ export interface Harness {
   db: Db
   roots: CatalogRoots
   workspaces: string
+  /** The source stores (v1.2 D20). */
+  sources: string
+  /** The database file, for `db:backup` (v1.2 FR-009). */
+  dbPath: string
   conn: FakeConnection
   runner: BuildRunner
   /** Model requests so far, across every build. */
@@ -81,11 +91,21 @@ export interface Harness {
   close: () => void
 }
 
-export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
-  const t = createTestDb()
+export function createHarness(
+  deps: Partial<RunnerDeps> = {},
+  /** A `db:backup` folder to start from, as after a restore (v1.2 FR-009). */
+  restoreFrom?: string
+): Harness {
+  const t = createTestDb(restoreFrom && join(restoreFrom, BACKUP_DB))
   const dir = mkdtempSync(join(tmpdir(), "plato-runner-"))
   const roots = { deployed: FIXTURES, built: join(dir, "built") }
   const workspaces = join(dir, "builds")
+  // Where the backup script finds the stores: beside the database (D20).
+  const sources = sourcesDirOf(t.path)
+  if (restoreFrom) {
+    cpSync(join(restoreFrom, BACKUP_BUILT), roots.built, { recursive: true })
+    cpSync(join(restoreFrom, BACKUP_SOURCES), sources, { recursive: true })
+  }
   const conn = new FakeConnection()
   const clock = { t: Date.parse("2026-12-01T09:00:00Z") }
   const now = () => ++clock.t
@@ -104,16 +124,32 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
         createdAt: now(),
         updatedAt: now(),
       })
+      .onConflictDoNothing()
       .run()
 
   /** The model for the build now running, as a fresh process would make it. */
   const model = (): BuilderModel => {
     const row = t.db
-      .select({ id: build.id, requestId: build.requestId })
+      .select({
+        id: build.id,
+        requestId: build.requestId,
+        kind: build.targetKind,
+        targetId: build.targetId,
+        courseId: build.courseId,
+      })
       .from(build)
       .where(and(eq(build.origin, "app"), eq(build.state, "building")))
       .get()!
     const f = fixtures.get(row.requestId)!
+    // A lesson or checkpoint build plays its part of the fixture (v1.2 T006).
+    const part =
+      (row.kind === "lesson" || row.kind === "checkpoint") && row.targetId
+        ? {
+            kind: row.kind,
+            id: row.targetId,
+            built: listedParts(roots.built, row.courseId!),
+          }
+        : undefined
     const fixture = loadCourseDir(
       join(FIXTURES, "courses", f.id),
       null,
@@ -123,7 +159,7 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
       fixture,
       new Workspace(join(workspaces, row.id)),
       row.requestId,
-      f.knobs
+      part ? { ...f.knobs, part } : f.knobs
     )
     return {
       webSearch: false,
@@ -150,6 +186,7 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
       model,
       roots,
       workspaces,
+      sources,
       now,
       fetchPage: async (url) => fixturePage(url),
       displayCheck: async () => ({ failures: [] }),
@@ -164,6 +201,8 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
     db: t.db,
     roots,
     workspaces,
+    sources,
+    dbPath: t.path,
     conn,
     runner: make(),
     calls,
@@ -200,4 +239,13 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
     },
   }
   return h
+}
+
+/** The ids `built.json` of a built course lists. */
+function listedParts(builtRoot: string, courseId: string): string[] {
+  const file = join(builtRoot, "courses", courseId, "built.json")
+  if (!existsSync(file)) return []
+  return (
+    JSON.parse(readFileSync(file, "utf8")) as { built: { id: string }[] }
+  ).built.map((t) => t.id)
 }

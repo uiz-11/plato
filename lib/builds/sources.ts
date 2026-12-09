@@ -9,6 +9,7 @@ import { dirname, join } from "node:path"
 
 import type { KeptSource } from "../builder/outputs"
 import type { Workspace } from "../builder/workspace"
+import { copyListed, readBuiltList } from "../db/files"
 
 /**
  * Stores the outline build's `stages/` folder and its kept sources' text and
@@ -44,4 +45,36 @@ export function removeSources(root: string, courseId: string): void {
   rmSync(removing, { recursive: true, force: true })
   renameSync(store, removing)
   rmSync(removing, { recursive: true, force: true })
+}
+
+/**
+ * The seed of a lesson or checkpoint build (v1.2 D32, D38): the course's store
+ * at its workspace paths, then the course's listed content (D23), so nothing
+ * an unfinished publication left is ever part of the copy.
+ */
+export function seedPart(
+  storeRoot: string,
+  builtRoot: string,
+  courseId: string
+): (workspace: Workspace) => void {
+  return (workspace) => {
+    const store = join(storeRoot, courseId)
+    if (!existsSync(store))
+      throw new Error(`The course ${courseId} has no source store`)
+    cpSync(store, workspace.root, {
+      recursive: true,
+      // Dot names are writes in progress (D21).
+      filter: (src) =>
+        !src
+          .slice(store.length)
+          .split("/")
+          .some((n) => n.startsWith(".")),
+    })
+    const course = join(builtRoot, "courses", courseId)
+    copyListed(
+      course,
+      join(workspace.root, "courses", courseId),
+      readBuiltList(course)
+    )
+  }
 }
