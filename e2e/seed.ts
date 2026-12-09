@@ -275,6 +275,18 @@ export class Seed {
   }
 
   /**
+   * A build paused until the learner continues it, at the front of the queue:
+   * the server's runner leaves it and every build behind it alone, so a part
+   * build queued after it stays queued.
+   */
+  holdQueue(): this {
+    return this.request("r-hold", "Held request").build("b-hold", "r-hold", {
+      state: "paused",
+      pauseReason: "interrupted",
+    })
+  }
+
+  /**
    * A build paused for the usage limit at the front of the queue, and one
    * queued behind it (`b-mrna`, `b-stoic`).
    */

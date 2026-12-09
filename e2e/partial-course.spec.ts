@@ -189,6 +189,7 @@ test("Syllabus shows each unbuilt part's build status and its actions @phone", a
 }) => {
   publishCourse([L1])
   seed
+    .holdQueue()
     .request(REQUEST, "How encryption works")
     .partBuild("b-lesson-2", REQUEST, COURSE, "lesson", L2.id)
     .partBuild(
@@ -275,7 +276,7 @@ test("a Planned checkpoint whose lessons are built offers Build checkpoint (D44(
   page,
 }) => {
   publishCourse([L1, L2])
-  seed.request(REQUEST, "How encryption works")
+  seed.holdQueue().request(REQUEST, "How encryption works")
   await connect(page)
   await page.goto(`/courses/${COURSE}/syllabus`)
   const checkpoints = page.locator("[data-slot=checkpoint-row]")
