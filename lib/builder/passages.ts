@@ -287,13 +287,14 @@ function labelYaml(yaml: string, needs: (b: Block) => boolean): string {
 const lessonsDir = (courseId: string) => `courses/${courseId}/lessons/`
 
 /** Each lesson's two files, as far as the draft has them. */
-function lessonTexts(ws: Workspace, courseId: string) {
+function lessonTexts(ws: Workspace, courseId: string, only?: string) {
   const base = lessonsDir(courseId)
   const read = (p: string) => (ws.files().has(p) ? ws.read(p) : "")
   return ws
     .list()
     .filter((p) => p.startsWith(base) && p.endsWith(".md"))
     .map((p) => p.slice(base.length, -".md".length))
+    .filter((id) => only === undefined || id === only)
     .map((id) => ({
       id,
       brief: read(`${base}${id}.md`),
@@ -349,11 +350,11 @@ export function holdPassages(
   ws: Workspace,
   courseId: string,
   sourceText: (sourceId: string) => string,
-  { start = false } = {}
+  { start = false, only }: { start?: boolean; only?: string } = {}
 ): number {
   if (!start && !ws.files().has(PASSAGES_PATH)) return 0
   const held = readHeld(ws)
-  const taken = takeIn(ws, held, lessonTexts(ws, courseId), sourceText)
+  const taken = takeIn(ws, held, lessonTexts(ws, courseId, only), sourceText)
   if (!taken.size) return 0
   // Held first: a repeat of this step must not lose them.
   ws.write(HELD_PATH, JSON.stringify(held, null, 1))
@@ -383,12 +384,13 @@ export function recordPassages(
   ws: Workspace,
   courseId: string,
   sourceText: (sourceId: string) => string,
-  { start = false } = {}
+  /** `only`: the one lesson a lesson build may change (v1.2 D34). */
+  { start = false, only }: { start?: boolean; only?: string } = {}
 ): { recorded: number; labelled: number } {
   const result = { recorded: 0, labelled: 0 }
   if (!start && !ws.files().has(PASSAGES_PATH)) return result
   const record = known(ws)
-  const files = lessonTexts(ws, courseId)
+  const files = lessonTexts(ws, courseId, only)
   result.recorded = count(takeIn(ws, record, files, sourceText))
   // The record first: a repeat of this step must not lose what it took in.
   ws.write(PASSAGES_PATH, JSON.stringify(record, null, 1))

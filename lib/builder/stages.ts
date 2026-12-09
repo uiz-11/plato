@@ -4,7 +4,7 @@
 // failed attempt saves its problems, and the next attempt fixes only those
 // (FR-018).
 
-import { stringify } from "yaml"
+import { parse, stringify } from "yaml"
 
 import { cleanSourceUrl } from "@/lib/chatgpt/responses"
 import { withIdSuffix } from "@/lib/content/ids"
@@ -53,6 +53,7 @@ import {
   ClaimsOut,
   KeyQuestionsOut,
   NotesOut,
+  PartReviewOut,
   ReviewOut,
   ScopeOut,
   SolveOut,
@@ -76,6 +77,17 @@ import {
   sourceText,
   writeOutline,
 } from "./outline"
+import {
+  idsInUse,
+  ownProblem,
+  partChecks,
+  partGate,
+  partWritable,
+  SEEDED_PATH,
+  targetAudit,
+  targetFiles,
+  type Part,
+} from "./part"
 import { unescapePlainText } from "./plain"
 import {
   HELD_PATH,
@@ -86,6 +98,7 @@ import {
   PASSAGES_PATH,
   passagesFile,
   recordPassages,
+  readPassages,
 } from "./passages"
 import { WebError, type FetchedPage } from "./web"
 import type { Workspace } from "./workspace"
@@ -109,12 +122,19 @@ export type Publisher = (course: {
   /** The content root holding `courses/<courseId>/`. */
   root: string
   hash: string
+  /** For a lesson or checkpoint build: the part to add (v1.2 D36). */
+  target?: Part
 }) => Promise<{ courseId: string }>
 
 export interface StageContext extends TaskContext {
   ws: Workspace
   /** What this build publishes (v1.2 D13). */
   kind: TargetKind
+  /** The part a lesson or checkpoint build adds; null otherwise. */
+  target: Part | null
+  buildId: string
+  /** Copies the course and its source store in (v1.2 D32). */
+  seed?: (workspace: Workspace) => void
   request: { id: string; text: string }
   /** The current stage attempt, from 1. */
   attempt: number
@@ -629,18 +649,35 @@ async function draftGate(
         : "Checked plain-text fields for escaped dollars",
     () => unescapePlainText(ctx.ws, p.courseId)
   )
-  return gate(ctx, stage, label, () => writeGate(ctx.ws, expectations(ctx, p)))
+  return gate(ctx, stage, label, () =>
+    ctx.target
+      ? partGate(
+          ctx.ws,
+          p.courseId,
+          ctx.target,
+          new Date(ctx.now()).toISOString()
+        )
+      : writeGate(ctx.ws, expectations(ctx, p))
+  )
 }
 
 /** Takes in the passages of a draft that passed the format gate (D14, D16). */
-const passagesStep = (ctx: StageContext, p: Plan, start: boolean) =>
-  codeStep(
+const passagesStep = async (ctx: StageContext, p: Plan, start: boolean) => {
+  // A checkpoint build records none, and a lesson build only its lesson's
+  // (v1.2 D34).
+  if (ctx.target?.kind === "checkpoint") return
+  await codeStep(
     ctx,
     "record passages",
     (r: { recorded: number; labelled: number }) =>
       `Recorded ${r.recorded} passages; ${r.labelled} cited blocks have none`,
-    () => recordPassages(ctx.ws, p.courseId, sourceReader(ctx, p), { start })
+    () =>
+      recordPassages(ctx.ws, p.courseId, sourceReader(ctx, p), {
+        start,
+        only: ctx.target?.id,
+      })
   )
+}
 
 /** The lessons whose files a fix may change. */
 const lessonsOf = (files: readonly string[]) => [
@@ -726,20 +763,23 @@ async function fix(
   const earlier = earlierProblems(ctx, stage)
   const { stuck, rest } = stuckProblems(fixable, [...earlier, ...triedNow])
   const lessons = lessonsOf(allowed)
-  await codeStep(
-    ctx,
-    "keep listed passages",
-    (n: number) => `Kept ${n} listed passages`,
-    () =>
-      holdPassages(ctx.ws, p.courseId, sourceReader(ctx, p), {
-        start: stage === "write",
-      })
-  )
+  const part = ctx.target
+  if (part?.kind !== "checkpoint")
+    await codeStep(
+      ctx,
+      "keep listed passages",
+      (n: number) => `Kept ${n} listed passages`,
+      () =>
+        holdPassages(ctx.ws, p.courseId, sourceReader(ctx, p), {
+          start: stage === "write",
+          only: part?.id,
+        })
+    )
   await toolLoop(ctx, {
     task: "fix the course",
-    instructions: P.FIX,
+    instructions: part ? P.FIX_PART : P.FIX,
     input: [
-      planBrief(ctx, p),
+      part ? partBrief(ctx, p, part) : planBrief(ctx, p),
       ...(earlier.length
         ? [
             `Problems earlier attempts worked on (keep those changes; the current problems below come first):\n${problemList(earlier)}`,
@@ -764,28 +804,244 @@ async function fix(
         ? [`Record new passages in: ${lessons.map(passagesFile).join(", ")}`]
         : []),
     ].join("\n\n"),
-    tools: courseTools(ctx, p.courseId, [
-      ...allowed,
-      ...lessons.map(passagesFile),
-    ]),
+    tools: part
+      ? {
+          ...courseTools(ctx, p.courseId),
+          // And a lesson's new figures, which the gate may have dropped
+          // (D33).
+          writable: (path: string) =>
+            allowed.includes(path) ||
+            lessons.map(passagesFile).includes(path) ||
+            (path.includes("/assets/") &&
+              partWritable(ctx.ws, p.courseId, part, path)),
+          readable: partReadable(ctx, p, part),
+        }
+      : courseTools(ctx, p.courseId, [
+          ...allowed,
+          ...lessons.map(passagesFile),
+        ]),
     maxTurns: FIX_TURNS,
   })
 }
 
+/**
+ * The first step of a part build (v1.2 D32): copies the course and its store
+ * in, and checks the copy before any usage is spent (D36).
+ */
+async function copyCourse(ctx: StageContext): Promise<Problem[]> {
+  return codeStep(
+    ctx,
+    "copy the course",
+    (p: Problem[]) =>
+      p.length
+        ? `The published course fails its checks: ${p[0].message}`
+        : "Copied the published course",
+    () => {
+      if (!ctx.ws.files().has(SEEDED_PATH)) {
+        if (!ctx.seed) throw new Error("A part build needs a course to copy")
+        ctx.seed(ctx.ws)
+        const { courseId } = readJson<{ courseId: string }>(
+          ctx.ws,
+          STAGE_FILES.course
+        )
+        const base = courseDir(courseId)
+        writeJson(
+          ctx.ws,
+          SEEDED_PATH,
+          ctx.ws.list().filter((f) => f.startsWith(base))
+        )
+      }
+      const { courseId } = readJson<{ courseId: string }>(
+        ctx.ws,
+        STAGE_FILES.course
+      )
+      // A retry has the target in the copy already; it is checked as a draft.
+      if (ctx.attempt > 1) return []
+      return validateCourse(courseId, { root: ctx.ws.root, publish: true })
+        .findings.filter((f) => f.level === "error")
+        .map((f) => ({
+          ...findingProblem(f, courseId),
+          files: [],
+          final: true,
+        }))
+        .map((x) => ({ ...x, message: `Published course: ${x.message}` }))
+    }
+  )
+}
+
+/** The outline entries a part is about: its lesson, or its module's. */
+function partOutline(ctx: StageContext, courseId: string, part: Part) {
+  const course = parse(ctx.ws.read(`${courseDir(courseId)}course.yaml`)) as {
+    policies: string[]
+    modules: { id: string; lessons: string[] }[]
+    lessonOutlines: { id: string; sources: string[] }[]
+  }
+  const { built } = JSON.parse(
+    ctx.ws.read(`${courseDir(courseId)}built.json`)
+  ) as { built: { kind: string; id: string }[] }
+  const mod = course.modules.find((m) =>
+    part.kind === "lesson" ? m.lessons.includes(part.id) : m.id === part.id
+  )!
+  const isBuilt = (id: string) =>
+    built.some((t) => t.kind === "lesson" && t.id === id)
+  const lessons = part.kind === "lesson" ? [part.id] : mod.lessons
+  const sources = new Set(
+    course.lessonOutlines
+      .filter((l) => lessons.includes(l.id))
+      .flatMap((l) => l.sources)
+  )
+  // The built lessons a part reads: a lesson, the ones before it in its
+  // module; a checkpoint, all of its module's (FR-005). Review reads every
+  // other built lesson of the module (FR-008).
+  const others = mod.lessons.filter(
+    (id) => isBuilt(id) && !(part.kind === "lesson" && id === part.id)
+  )
+  const earlier =
+    part.kind === "lesson"
+      ? others.filter(
+          (id) => mod.lessons.indexOf(id) < mod.lessons.indexOf(part.id)
+        )
+      : others
+  const last = course.lessonOutlines.at(-1)!.id === part.id
+  const completes =
+    part.kind === "lesson" &&
+    course.lessonOutlines.every((l) => l.id === part.id || isBuilt(l.id))
+  return { course, sources, others, earlier, last, completes }
+}
+
+const lessonText = (ctx: StageContext, courseId: string, id: string) =>
+  [`lessons/${id}.md`, `lessons/${id}.yaml`]
+    .map((f) => P.untrusted(f, ctx.ws.read(`${courseDir(courseId)}${f}`)))
+    .join("\n")
+
+/** The errors in other lessons this build has recorded (v1.2 D35). */
+const errorsPath = (ctx: StageContext, courseId: string, part: Part) =>
+  `${targetAudit(courseId, part)}/errors-${ctx.buildId}.yaml`
+
+type LessonError = PartReviewOut["errors"][number]
+
+const knownErrors = (
+  ctx: StageContext,
+  courseId: string,
+  part: Part
+): LessonError[] => {
+  const path = errorsPath(ctx, courseId, part)
+  return ctx.ws.files().has(path)
+    ? (parse(ctx.ws.read(path)) as { errors: LessonError[] }).errors
+    : []
+}
+
+/** What Write and a fix are given for one part (FR-005; v1.2 D33). */
+function partBrief(ctx: StageContext, p: Plan, part: Part): string {
+  const o = partOutline(ctx, p.courseId, part)
+  const own = targetFiles(p.courseId, part)
+  const sources = p.sources.filter((s) => o.sources.has(s.id))
+  const contested =
+    o.completes &&
+    o.course.policies.includes("contested") &&
+    // The validator counts the label anywhere in the course (D8).
+    !ctx.ws
+      .list()
+      .some(
+        (f) =>
+          f.startsWith(courseDir(p.courseId)) &&
+          /\/(lessons|checkpoints)\//.test(f) &&
+          !own.includes(f) &&
+          ctx.ws.read(f).includes(":contested[")
+      )
+  const errors = knownErrors(ctx, p.courseId, part)
+  return [
+    `Course folder: ${courseDir(p.courseId)}`,
+    part.kind === "lesson"
+      ? `Write lesson ${part.id}. Its files: ${own.join(", ")}, and passages/${part.id}.yaml`
+      : `Write the checkpoint of module ${part.id}. Its file: ${own[0]}`,
+    ...(part.kind === "lesson"
+      ? [
+          o.last
+            ? "This is the course's last lesson: it needs no hook."
+            : "This lesson needs a hook.",
+        ]
+      : []),
+    ...(contested
+      ? [
+          "This lesson completes the course's lessons and none labels a contested point: label one here with :contested[…].",
+        ]
+      : []),
+    `The course outline:\n${P.untrusted("course.yaml", ctx.ws.read(`${courseDir(p.courseId)}course.yaml`))}`,
+    `Sources (read the notes files before writing):\n${stringify(
+      sources.map((s) => ({
+        id: s.id,
+        url: s.url,
+        title: s.title,
+        notes: s.notesPath,
+      }))
+    )}`,
+    ...o.earlier.map(
+      (id) =>
+        `Built lesson ${id}, which you may not change:\n${lessonText(ctx, p.courseId, id)}`
+    ),
+    `Ids already taken: ${idsInUse(ctx.ws, p.courseId, part).join(", ") || "none"}`,
+    ...(errors.length
+      ? [
+          `Errors found in published lessons. Do not repeat them:\n${P.untrusted("errors", stringify(errors))}`,
+        ]
+      : []),
+  ].join("\n\n")
+}
+
+/** A part reads its sources' notes and its own files, nothing else (D33). */
+function partReadable(ctx: StageContext, p: Plan, part: Part) {
+  const o = partOutline(ctx, p.courseId, part)
+  const allowed = new Set([
+    ...p.sources.filter((s) => o.sources.has(s.id)).map((s) => s.notesPath),
+    ...targetFiles(p.courseId, part),
+    ...(part.kind === "lesson" ? [`passages/${part.id}.yaml`] : []),
+  ])
+  return (path: string) =>
+    allowed.has(path) || partWritable(ctx.ws, p.courseId, part, path)
+}
+
 async function write(ctx: StageContext): Promise<StageOutcome> {
+  const part = ctx.target
+  if (part) {
+    const broken = await copyCourse(ctx)
+    if (broken.length) return { type: "failed", problems: broken }
+  }
   const p = readPlan(ctx.ws)
   const prev = previousProblems(ctx, "write")
   try {
     // Fix the named files; with nothing to point at (a malformed answer),
     // write again from the top.
     if (!prev.some((x) => x.files.length))
-      await toolLoop(ctx, {
-        task: "write the course",
-        instructions: P.WRITE,
-        input: planBrief(ctx, p),
-        tools: courseTools(ctx, p.courseId),
-        maxTurns: WRITE_TURNS,
-      })
+      await toolLoop(
+        ctx,
+        part
+          ? {
+              task:
+                part.kind === "lesson"
+                  ? "write the lesson"
+                  : "write the checkpoint",
+              instructions:
+                part.kind === "lesson" ? P.WRITE_LESSON : P.WRITE_CHECKPOINT,
+              input:
+                partBrief(ctx, p, part) +
+                retryNote(previousProblems(ctx, "write")),
+              tools: {
+                ...courseTools(ctx, p.courseId),
+                writable: (path: string) =>
+                  partWritable(ctx.ws, p.courseId, part, path),
+                readable: partReadable(ctx, p, part),
+              },
+              maxTurns: WRITE_TURNS,
+            }
+          : {
+              task: "write the course",
+              instructions: P.WRITE,
+              input: planBrief(ctx, p),
+              tools: courseTools(ctx, p.courseId),
+              maxTurns: WRITE_TURNS,
+            }
+      )
     else await fix(ctx, "write", p, prev)
   } catch (e) {
     return { type: "failed", problems: malformed(ctx, "write", e) }
@@ -877,6 +1133,63 @@ function solveProblems(
   return { entry, problems }
 }
 
+/**
+ * The editorial review of one part (v1.2 D35): its findings are about the
+ * part; factual errors in other lessons are recorded at once and are no
+ * problem of this build.
+ */
+async function reviewPart(
+  ctx: StageContext,
+  p: Plan,
+  part: Part
+): Promise<PartReviewOut> {
+  const o = partOutline(ctx, p.courseId, part)
+  const { value } = await jsonTask(ctx, {
+    task: "review the course",
+    activity: (v) =>
+      `Reviewed the ${part.kind}: ${v.findings.filter((f) => !f.resolution).length} changes needed`,
+    instructions: P.REVIEW_PART,
+    input: [
+      `Topic policies: ${p.kq.policies.join(", ") || "none"}`,
+      P.untrusted(
+        "course.yaml",
+        ctx.ws.read(`${courseDir(p.courseId)}course.yaml`)
+      ),
+      `The new ${part.kind}:\n${targetFiles(p.courseId, part)
+        .map((f) => P.untrusted(f, ctx.ws.read(f)))
+        .join("\n")}`,
+      ...o.others.map(
+        (id) => `Published lesson ${id}:\n${lessonText(ctx, p.courseId, id)}`
+      ),
+    ].join("\n\n"),
+    schema: PartReviewOut,
+  })
+  // Only another built lesson of the module can be named: the publication
+  // checks refuse a report on any other, and no fix could change it.
+  const errors = value.errors.filter((e) => o.others.includes(e.lesson))
+  const dropped = value.errors.length - errors.length
+  if (value.errors.length)
+    await codeStep(
+      ctx,
+      "record errors in other lessons",
+      () =>
+        `Recorded ${errors.length} errors in other lessons${dropped ? `; ignored ${dropped} that named none` : ""}`,
+      () => {
+        const all = [...knownErrors(ctx, p.courseId, part), ...errors]
+        const unique = [
+          ...new Map(all.map((e) => [JSON.stringify(e), e])).values(),
+        ]
+        if (unique.length)
+          ctx.ws.write(
+            errorsPath(ctx, p.courseId, part),
+            stringify({ errors: unique })
+          )
+        return null
+      }
+    )
+  return value
+}
+
 async function check(ctx: StageContext): Promise<StageOutcome> {
   const p = readPlan(ctx.ws)
   const id = p.courseId
@@ -893,12 +1206,17 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   // The draft must be valid before anything is checked: a fix may break it,
   // and a start-over carries the latest draft (FR-010). It is a step either
   // way: a repair changes the files, so a replay must not read them again.
+  const part = ctx.target
   let broken = await draftGate(ctx, p, "check", fixed ? "fixed draft" : "draft")
   // A format slip is repaired here rather than costing the attempt (issue
   // #62: a policyNote fix on the last attempt ended the build).
   const repaired: Problem[] = []
   for (let repair = 1; broken.length; repair++) {
-    if (repair > DRAFT_REPAIRS || !broken.some((x) => x.files.length)) {
+    if (
+      repair > DRAFT_REPAIRS ||
+      broken.some((x) => x.final) ||
+      !broken.some((x) => x.files.length)
+    ) {
       return { type: "failed", problems: broken }
     }
     try {
@@ -922,7 +1240,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       `Planned checks: ${t.claims.length} claim sets and ${t.solve.length} exercises to check, ${t.plan.claims.length - t.claims.length + t.plan.solve.length - t.solve.length} unchanged`,
     (): CheckTodo => {
       const c = loadDraft(ctx.ws, id)
-      const plan = checkPlan(ctx.ws, c, sourceText)
+      const plan = checkPlan(ctx.ws, c, sourceText, part)
       const index = readIndex(ctx.ws)
       return {
         plan,
@@ -949,8 +1267,9 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   // Claims: each cited source re-read from its saved text, not the notes.
   for (const key of todo.claims) {
     const item = todo.plan.claims.find((x) => x.key === key)!
-    const files = lessonFiles(id, item.lesson)
-    const brief = c.lessonsById.get(item.lesson)!.brief
+    const files = part ? targetFiles(id, part) : lessonFiles(id, item.lesson)
+    const brief =
+      part?.kind === "checkpoint" ? "" : c.lessonsById.get(item.lesson)!.brief
     const s = sources.get(item.source)
     let out: ClaimsOut
     try {
@@ -1005,12 +1324,18 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
           ? unconfirmed
           : [`The passages citing ${item.source}`],
       })
+      // A checkpoint's claims are in its exercises, not in the lesson the
+      // audit entry names (v1.2 D34).
+      const checkpoint = part?.kind === "checkpoint" ? part : null
+      const where = checkpoint ? `checkpoint ${checkpoint.id}` : item.lesson
       problems.push(
         ...bad.map((m) => ({
-          message: `${item.lesson}: ${m}`,
+          message: `${where}: ${m}`,
           files,
-          subject: `claims ${item.lesson} ${item.source}`,
-          replace: `Delete the sentences in ${item.lesson} that cite ${item.source} for these claims, or cite another source that states them.`,
+          subject: `claims ${where} ${item.source}`,
+          replace: checkpoint
+            ? `Change or replace the checkpoint exercises that cite ${item.source} for these claims; the lessons cannot change.`
+            : `Delete the sentences in ${item.lesson} that cite ${item.source} for these claims, or cite another source that states them.`,
         }))
       )
     } else index.claims[key] = { hash: item.hash, entries }
@@ -1019,20 +1344,24 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   // Blind solves: the solver sees the rendered briefs and the question, never the key.
   for (const exId of todo.solve) {
     const item = todo.plan.solve.find((x) => x.exercise === exId)!
-    const x = c.lessons
-      .flatMap((l) => l.lesson.exercises)
-      .find((e) => e.id === exId)!
+    const x = [
+      ...c.lessons.flatMap((l) => l.lesson.exercises),
+      ...[...c.checkpoints.values()].flat(),
+    ].find((e) => e.id === exId)!
     const teaching = c.lessons
       .filter(({ lesson }) =>
         lesson.concepts.some((k) => x.concepts.includes(k.id))
       )
       .map(({ lesson }) => lesson.id)
-    const files = [
-      ...new Set([
-        `${courseDir(id)}lessons/${item.lesson}.yaml`,
-        ...teaching.flatMap((l) => lessonFiles(id, l)),
-      ]),
-    ]
+    // A part's fix cannot reach the lessons that teach it (v1.2 D34).
+    const files = part
+      ? targetFiles(id, part)
+      : [
+          ...new Set([
+            `${courseDir(id)}lessons/${item.lesson}.yaml`,
+            ...teaching.flatMap((l) => lessonFiles(id, l)),
+          ]),
+        ]
     let out: SolveOut
     try {
       ;({ value: out } = await jsonTask(ctx, {
@@ -1066,23 +1395,25 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   if (todo.review) {
     let out: ReviewOut | null = null
     try {
-      ;({ value: out } = await jsonTask(ctx, {
-        task: "review the course",
-        activity: (v) =>
-          `Reviewed the course: ${v.findings.filter((f) => !f.resolution).length} changes needed`,
-        instructions: P.REVIEW,
-        input: [
-          `Topic policies: ${p.kq.policies.join(", ") || "none"}`,
-          P.untrusted(
-            "course.yaml",
-            ctx.ws.read(`${courseDir(id)}course.yaml`)
-          ),
-          ...c.lessons.map(({ lesson, brief }) =>
-            P.untrusted(`lesson ${lesson.id}`, brief)
-          ),
-        ].join("\n\n"),
-        schema: ReviewOut,
-      }))
+      if (part) out = await reviewPart(ctx, p, part)
+      else
+        ({ value: out } = await jsonTask(ctx, {
+          task: "review the course",
+          activity: (v) =>
+            `Reviewed the course: ${v.findings.filter((f) => !f.resolution).length} changes needed`,
+          instructions: P.REVIEW,
+          input: [
+            `Topic policies: ${p.kq.policies.join(", ") || "none"}`,
+            P.untrusted(
+              "course.yaml",
+              ctx.ws.read(`${courseDir(id)}course.yaml`)
+            ),
+            ...c.lessons.map(({ lesson, brief }) =>
+              P.untrusted(`lesson ${lesson.id}`, brief)
+            ),
+          ].join("\n\n"),
+          schema: ReviewOut,
+        }))
     } catch (e) {
       problems.push(...malformedHere(e))
       blocking = true
@@ -1098,8 +1429,9 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       for (const f of open)
         problems.push({
           message: `Review (${f.area}): ${f.issue}`,
-          files:
-            f.lesson && c.lessonsById.has(f.lesson)
+          files: part
+            ? targetFiles(id, part)
+            : f.lesson && c.lessonsById.has(f.lesson)
               ? lessonFiles(id, f.lesson)
               : [`${courseDir(id)}course.yaml`],
           subject: `review ${f.area} ${f.lesson ?? "course"}`,
@@ -1118,7 +1450,8 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     }
   }
   writeIndex(ctx.ws, index)
-  writeAudit(ctx.ws, c, todo.plan, index)
+  const audit = part ? targetAudit(id, part) : undefined
+  writeAudit(ctx.ws, c, todo.plan, index, audit)
 
   // The display check runs whatever else failed, so one fix sees both (D9).
   // A page-level failure names no lesson, so no fix may change a file for it
@@ -1137,13 +1470,21 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
       index.display = { hash }
       writeIndex(ctx.ws, index)
     }
-    return display.failures.map((f) => ({
-      message: `Display: ${f.message}`,
-      files:
-        f.lesson && c.lessonsById.has(f.lesson)
-          ? lessonFiles(id, f.lesson)
-          : [],
-    }))
+    return display.failures.map((f) => {
+      const problem = {
+        message: `Display: ${f.message}`,
+        files:
+          // The preview names a checkpoint's items by its module.
+          part?.kind === "checkpoint" && f.lesson === `checkpoint:${part.id}`
+            ? targetFiles(id, part)
+            : f.lesson && c.lessonsById.has(f.lesson)
+              ? lessonFiles(id, f.lesson)
+              : [],
+      }
+      // A page-level failure names no file and reruns; another lesson's page
+      // is one no attempt can repair (v1.2 D36).
+      return part && f.lesson ? ownProblem(problem, id, part) : problem
+    })
   }
   let displayProblems =
     todo.display && ctx.displayCheck
@@ -1159,7 +1500,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     problems.length > 0 &&
     !blocking &&
     !displayProblems.length &&
-    canSettle(ctx.ws, id, left)
+    canSettle(ctx.ws, id, left, part)
       ? await codeStep(
           ctx,
           "mark what stays unresolved",
@@ -1171,7 +1512,7 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
             ]
               .filter(Boolean)
               .join(", ")}`,
-          () => settle(ctx.ws, c, todo.plan, id, left)
+          () => settle(ctx.ws, c, todo.plan, id, left, part)
         )
       : null
   if (settled) {
@@ -1180,14 +1521,14 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
   }
 
   // The validator's publish checks, once the evidence is complete.
-  if (!problems.length) {
-    const v = validateCourse(id, { root: ctx.ws.root, publish: true })
+  if (!problems.length)
     problems.push(
-      ...v.findings
-        .filter((f) => f.level === "error")
-        .map((f) => findingProblem(f, id))
+      ...(part
+        ? partChecks(ctx.ws, id, part, true)
+        : validateCourse(id, { root: ctx.ws.root, publish: true })
+            .findings.filter((f) => f.level === "error")
+            .map((f) => findingProblem(f, id)))
     )
-  }
   // Marking changed the course, so it is shown again.
   if (settled && ctx.displayCheck)
     displayProblems = await checkDisplay(settled.hash)
@@ -1201,12 +1542,20 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
     "check",
     "checks",
     () => problems,
-    () =>
+    () => {
       writeJson(ctx.ws, CHECKED_PATH, {
         courseId: id,
         // Marking what stays unresolved changed the course after the plan.
         hash: settled?.hash ?? todo.plan.courseHash,
       })
+      // The lesson's passages, for the source store (v1.2 D20).
+      if (part?.kind === "lesson")
+        writeJson(
+          ctx.ws,
+          `passages/${part.id}.json`,
+          readPassages(ctx.ws)[part.id] ?? {}
+        )
+    }
   )
   return final.length
     ? { type: "failed", problems: final }
@@ -1261,15 +1610,28 @@ const briefPath = (courseId: string, lessonId: string) =>
 const lessonYamlPath = (courseId: string, lessonId: string) =>
   `${courseDir(courseId)}lessons/${lessonId}.yaml`
 
+/** The brief, if any, and the YAML that hold a lesson's or part's text. */
+function settleFiles(id: string, lesson: string, part: Part | null) {
+  return part?.kind === "checkpoint"
+    ? { md: null, yaml: targetFiles(id, part)[0] }
+    : { md: briefPath(id, lesson), yaml: lessonYamlPath(id, lesson) }
+}
+
 /** Whether every unconfirmed claim has a passage to label. */
-function canSettle(ws: Workspace, id: string, left: Leftovers): boolean {
-  return left.claims.every(
-    (x) =>
-      labelUncertain(ws.read(briefPath(id, x.lesson)), x.source).count +
-        labelUncertainYaml(ws.read(lessonYamlPath(id, x.lesson)), x.source)
-          .count >
+function canSettle(
+  ws: Workspace,
+  id: string,
+  left: Leftovers,
+  part: Part | null
+): boolean {
+  return left.claims.every((x) => {
+    const f = settleFiles(id, x.lesson, part)
+    return (
+      (f.md ? labelUncertain(ws.read(f.md), x.source).count : 0) +
+        labelUncertainYaml(ws.read(f.yaml), x.source).count >
       0
-  )
+    )
+  })
 }
 
 /** Marks the leftovers in the draft and its evidence, then rewrites the audit. */
@@ -1278,15 +1640,15 @@ function settle(
   c: ReturnType<typeof loadDraft>,
   plan: CheckPlan,
   id: string,
-  left: Leftovers
+  left: Leftovers,
+  part: Part | null
 ): Settled {
   const index = readIndex(ws)
   for (const x of left.claims) {
     // Every passage citing the source: the claim may be in either file.
-    const path = briefPath(id, x.lesson)
-    ws.write(path, labelUncertain(ws.read(path), x.source).md)
-    const yamlPath = lessonYamlPath(id, x.lesson)
-    ws.write(yamlPath, labelUncertainYaml(ws.read(yamlPath), x.source).yaml)
+    const f = settleFiles(id, x.lesson, part)
+    if (f.md) ws.write(f.md, labelUncertain(ws.read(f.md), x.source).md)
+    ws.write(f.yaml, labelUncertainYaml(ws.read(f.yaml), x.source).yaml)
     index.claims[x.key] = {
       // Never reused: the brief changed under it.
       hash: "",
@@ -1304,7 +1666,7 @@ function settle(
   }
   const exercises = [...new Map(left.exercises.map((x) => [x.id, x])).values()]
   for (const x of exercises) {
-    const path = lessonYamlPath(id, x.lesson)
+    const path = settleFiles(id, x.lesson, part).yaml
     const yaml = markUnresolved(ws.read(path), x.id)
     if (yaml === null) throw new Error(`No exercise ${x.id} in ${path}`)
     ws.write(path, yaml)
@@ -1313,7 +1675,7 @@ function settle(
   if (left.findings)
     index.review = { hash: plan.courseHash, findings: left.findings }
   writeIndex(ws, index)
-  writeAudit(ws, c, plan, index)
+  writeAudit(ws, c, plan, index, part ? targetAudit(id, part) : undefined)
   return {
     claims: left.claims.length,
     exercises: exercises.length,
@@ -1371,6 +1733,7 @@ async function publish(ctx: StageContext): Promise<StageOutcome> {
           requestId: ctx.request.id,
           root: ctx.ws.root,
           hash: verified.hash,
+          ...(ctx.target ? { target: ctx.target } : {}),
         })
     )
   } catch (e) {

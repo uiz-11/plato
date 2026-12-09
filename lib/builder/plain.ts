@@ -7,8 +7,12 @@ import { isScalar, parseDocument, Scalar } from "yaml"
 import type { z } from "zod"
 
 import { ContentError, parseContentFile } from "@/lib/content/load"
-import { Course, Lesson } from "@/lib/content/schema"
-import { coursePlainFields, lessonPlainFields } from "@/lib/content/validate"
+import { CheckpointFile, Course, Lesson } from "@/lib/content/schema"
+import {
+  coursePlainFields,
+  exercisePlainFields,
+  lessonPlainFields,
+} from "@/lib/content/validate"
 
 import type { Workspace } from "./workspace"
 
@@ -67,6 +71,12 @@ export function unescapePlainText(ws: Workspace, courseId: string): number {
     const name = file.slice(base.length)
     if (/^lessons\/[^/]+\.yaml$/.test(name))
       fix(Lesson, file, (l) => lessonPlainFields(l, file))
+    else if (/^checkpoints\/[^/]+\.yaml$/.test(name))
+      fix(CheckpointFile, file, (c) =>
+        c.exercises.flatMap((e, i) =>
+          exercisePlainFields(e, file, ["exercises", i])
+        )
+      )
     else if (name === "course.yaml")
       fix(Course, file, (c) => coursePlainFields(c, file))
   }

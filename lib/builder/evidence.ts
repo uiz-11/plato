@@ -13,10 +13,16 @@ import { stringify } from "yaml"
 
 import { AUDIT_DIR, AUDIT_FILES } from "@/lib/content/audit"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
-import { renderLesson, type RenderedLesson } from "@/lib/content/render"
+import {
+  renderLesson,
+  type RenderedLesson,
+  checkpointExerciseLesson,
+  renderCheckpointExercises,
+} from "@/lib/content/render"
 import type { Exercise } from "@/lib/content/schema"
 
 import { UNCONFIRMED_TEXT } from "./passages"
+import { targetFiles, type Part } from "./part"
 import type { Workspace } from "./workspace"
 
 export { normalizeQuote, quoteFound } from "./passages"
@@ -154,11 +160,19 @@ export interface CheckPlan {
 export function checkPlan(
   ws: Workspace,
   c: LoadedCourse,
-  sourceText: (sourceId: string) => string
+  sourceText: (sourceId: string) => string,
+  /** A lesson or checkpoint build checks its target alone (v1.2 D34). */
+  part: Part | null = null
 ): CheckPlan {
   const read = (p: string) => ws.read(p)
   const claims: CheckPlan["claims"] = []
-  for (const { lesson, brief } of c.lessons) {
+  const lessons =
+    part === null
+      ? c.lessons
+      : part.kind === "lesson"
+        ? c.lessons.filter((l) => l.lesson.id === part.id)
+        : []
+  for (const { lesson, brief } of lessons) {
     const files = lessonFiles(c.id, lesson.id).map(read)
     for (const source of citedSources(`${brief}\n${files[0]}`)) {
       const entry = c.course.sources.find((s) => s.id === source)
@@ -172,14 +186,36 @@ export function checkPlan(
   }
 
   const solve: CheckPlan["solve"] = []
-  for (const { lesson } of c.lessons)
+  const hashOf = (x: Exercise) =>
+    sha(solverBriefs(c, x), solverQuestion(c, x), answerKey(x))
+  if (part?.kind === "checkpoint") {
+    const file = read(targetFiles(c.id, part)[0])
+    const exercises = c.checkpoints.get(part.id) ?? []
+    // A claim entry names a lesson an exercise citing the source is on
+    // (D10).
+    for (const source of citedSources(file)) {
+      const citing =
+        exercises.find((x) => cites(JSON.stringify(x), source)) ?? exercises[0]
+      const entry = c.course.sources.find((s) => s.id === source)
+      claims.push({
+        key: `${part.id}/${source}`,
+        lesson: checkpointExerciseLesson(c, part.id, citing),
+        source,
+        hash: sha(file, JSON.stringify(entry ?? null), sourceText(source)),
+      })
+    }
+    for (const x of exercises)
+      if (x.type !== "short")
+        solve.push({
+          exercise: x.id,
+          lesson: checkpointExerciseLesson(c, part.id, x),
+          hash: hashOf(x),
+        })
+  }
+  for (const { lesson } of lessons)
     for (const x of lesson.exercises) {
       if (x.type === "short") continue
-      solve.push({
-        exercise: x.id,
-        lesson: lesson.id,
-        hash: sha(solverBriefs(c, x), solverQuestion(c, x), answerKey(x)),
-      })
+      solve.push({ exercise: x.id, lesson: lesson.id, hash: hashOf(x) })
     }
   return { courseHash: courseHash(ws, c.id), claims, solve }
 }
@@ -299,11 +335,18 @@ export function solverBriefs(c: LoadedCourse, exercise: Exercise): string {
  * can name them.
  */
 export function solverQuestion(c: LoadedCourse, x: Exercise): string {
-  const r = render(
-    c,
-    c.lessons.find(({ lesson }) => lesson.exercises.some((e) => e.id === x.id))!
-      .lesson.id
-  ).exercises[x.id]
+  const own = c.lessons.find(({ lesson }) =>
+    lesson.exercises.some((e) => e.id === x.id)
+  )
+  // An in-app checkpoint's exercises are in no lesson file (v1.2 D37).
+  const r = own
+    ? render(c, own.lesson.id).exercises[x.id]
+    : renderCheckpointExercises(
+        c,
+        [...c.checkpoints].find(([, list]) =>
+          list.some((e) => e.id === x.id)
+        )![0]
+      )[x.id]
   const lines: string[] = []
   if (r.scenario) lines.push(`Scenario: ${solverText(r.scenario)}`)
   lines.push(`Question: ${solverText(r.prompt)}`)
@@ -329,9 +372,10 @@ export function writeAudit(
   ws: Workspace,
   c: LoadedCourse,
   plan: CheckPlan,
-  index: EvidenceIndex
+  index: EvidenceIndex,
+  /** A part's audit has its own folder (v1.2 D10). */
+  dir = `courses/${c.id}/${AUDIT_DIR}`
 ): void {
-  const dir = `courses/${c.id}/${AUDIT_DIR}`
   const claims = plan.claims.flatMap((p) => index.claims[p.key]?.entries ?? [])
   const exercises = plan.solve.flatMap((p) =>
     index.solve[p.exercise] ? [index.solve[p.exercise].entry] : []

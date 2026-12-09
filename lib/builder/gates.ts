@@ -11,8 +11,14 @@ import {
   loadCourseDir,
   parseContentFile,
 } from "@/lib/content/load"
-import { Course, Lesson, type Policy } from "@/lib/content/schema"
 import {
+  Course,
+  Lesson,
+  type Policy,
+  CheckpointFile,
+} from "@/lib/content/schema"
+import {
+  exerciseInlineFields,
   lessonInlineFields,
   validateCourse,
   type Finding,
@@ -26,6 +32,8 @@ export interface Problem {
   message: string
   /** Workspace paths a fix may change; empty when no file can fix it. */
   files: string[]
+  /** No attempt can repair it, so the build ends at once (v1.2 D36). */
+  final?: boolean
   /**
    * What the problem is about, stable across attempts, such as
    * `exercise e-x`. The same subject failing again after a fix means fixing
@@ -265,7 +273,7 @@ const AMOUNTS_SHOWN = 5
  * Briefs are read whatever else fails, and a YAML file's fields whenever
  * that file parses, so one attempt reports every amount.
  */
-function amountProblems(ws: Workspace, courseId: string): Problem[] {
+export function amountProblems(ws: Workspace, courseId: string): Problem[] {
   const base = `courses/${courseId}/`
   const p: Problem[] = []
   const check = (
@@ -311,6 +319,12 @@ function amountProblems(ws: Workspace, courseId: string): Problem[] {
       if (lesson)
         for (const f of lessonInlineFields(lesson, file))
           check(file, f.path, f.value)
+    } else if (/^checkpoints\/[^/]+\.yaml$/.test(name)) {
+      const checkpoint = parsed(CheckpointFile, file)
+      checkpoint?.exercises.forEach((e, i) => {
+        for (const f of exerciseInlineFields(e, file, ["exercises", i]))
+          check(file, f.path, f.value)
+      })
     } else if (name === "course.yaml") {
       const c = parsed(Course, file)
       if (c) check(file, ["outOfScope"], c.outOfScope)

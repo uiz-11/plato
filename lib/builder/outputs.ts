@@ -133,6 +133,15 @@ export const ReviewOut = z.strictObject({
 })
 export type ReviewOut = z.infer<typeof ReviewOut>
 
+/**
+ * The editorial review of one lesson or checkpoint: findings about it, and
+ * factual errors it found in the module's other lessons (v1.2 D35).
+ */
+export const PartReviewOut = ReviewOut.extend({
+  errors: z.array(z.strictObject({ lesson: Text, passage: Text, issue: Text })),
+})
+export type PartReviewOut = z.infer<typeof PartReviewOut>
+
 /** The kept source list, as the Research gate passes it on. */
 export interface KeptSource {
   id: string

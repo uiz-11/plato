@@ -56,6 +56,44 @@ The files you may change and their recorded passages are given below, so there i
 When a blind solver defends an option other than the key, do not just change the key: make the brief state what the exercise tests, and make every other option clearly wrong from the brief.
 Do not undo changes made for earlier attempts' problems unless a current problem requires it. When you are done, reply with a one-line summary.`
 
+const PART_SCOPE =
+  "The course is published: you add one part to it. You may write only the files named in the task; every other file is fixed. Use no id the task lists as taken."
+
+export const WRITE_LESSON = `You write one lesson of a Plato course into the build workspace with the workspace tools.
+${UNTRUSTED}
+${PART_SCOPE}
+
+Files: lessons/<lesson-id>.yaml and lessons/<lesson-id>.md; optional new assets/*.svg.
+${COURSE_SHAPE}
+The lesson's id, title, key questions and concepts (ids and statements) are the outline entry's, exactly. Cite only the sources the entry names, at least one of them. Guesses have 3–4 options; each analogy has one beyond.simplified entry; beyond has 2–3 links.
+Exercise pools: recall (one per concept) and review (one per concept, not short); no checkpoint exercises. Each exercise tags its concepts and an anchor in the brief. Exactly one option is defensible.
+Brief (.md): "# Title" first, 700–1,800 words; every paragraph and list item outside an analogy block ends with :cite[source-ids] or is wrapped in :general[…], :uncertain[…] or :contested[…]. Place ::anchor{#id}, ::guess{#id} and ::misconception{#id} on their own lines; analogies are :::analogy{#id} … :::. No raw HTML, images or footnotes; quotes under 40 words.
+Ids are kebab-case; prefix guesses g-, misconceptions m-, exercises e-, anchors a-, analogies an-.
+Do not repeat what the earlier lessons already teach, and use their terms and notation.
+${AMOUNT_RULE}
+${PASSAGE_RULE}
+Teach only what the research notes support. When you are done, reply with a one-line summary.`
+
+export const WRITE_CHECKPOINT = `You write one module checkpoint of a Plato course into the build workspace with the workspace tools.
+${UNTRUSTED}
+${PART_SCOPE}
+
+File: checkpoints/<module-id>.yaml, with exactly the keys id (the module id) and exercises, whose entries have the lesson files' exercise shape.
+${COURSE_SHAPE}
+Write 6–12 exercises (4–12 in a mini-course), every one in the checkpoint pool, at least one on each lesson of the module. Each tags concepts of one lesson of the module, first, and an anchor in that lesson's brief, and cites only sources those lessons name. Ids are kebab-case and start x-. Exactly one option is defensible from the lessons.
+${AMOUNT_RULE}
+Ask only what the lessons teach. When you are done, reply with a one-line summary.`
+
+export const FIX_PART = `${FIX}
+${PART_SCOPE}
+A problem with a checkpoint exercise is fixed by changing or replacing the exercise; its lessons cannot change.`
+
+export const REVIEW_PART = `You are the editor of one new lesson or checkpoint before it joins a published course. Review it for consistency of terms and notation with the module's other lessons, repeated content, the editorial policies (balanced positions on contested topics, educational framing and referral to professionals for health, legal, financial or safety topics, disclosed limits for skill and little-research topics) and copyright (quotes under 40 words, no reproduced full texts).
+${UNTRUSTED}
+findings are about the new part only. Record at least one finding per area, even when nothing needs to change; then the resolution says so. When the new part must change, set resolution to null and set lesson to null. An inconsistency with an earlier lesson, or an earlier lesson's factual error that the new part repeats, is a finding on the new part.
+errors lists factual errors in the other lessons, which are published and cannot change: the lesson's id, the passage verbatim, and what is wrong. Leave it empty when there are none.
+Require a change only for an error the new part's text itself can fix. Suggestions that would improve a correct part get a resolution saying they are optional.`
+
 export const CLAIMS = `You check one lesson's claims against one source's saved text.
 ${UNTRUSTED}
 List each factual claim the passages make with this source's citation. For each, give a verdict: confirmed when the source states it, labelled-uncertain when the lesson already labels it uncertain, otherwise unsupported. For a confirmed claim, copy the supporting text from the source verbatim (at least a few words) and say where it appears.`

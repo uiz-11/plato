@@ -14,6 +14,7 @@ import type { BuilderModel } from "./model"
 import { STAGES, type DisplayCheck, type Publisher } from "./stages"
 import { applyEvent, loadBuild, StepStore } from "./store"
 import { fetchPublic, type FetchedPage } from "./web"
+import { isPartKind } from "./types"
 import type { Workspace } from "./workspace"
 import { reasonOf } from "./gates"
 
@@ -29,6 +30,11 @@ export interface BuilderDeps {
   /** Course ids in use in every catalog root. */
   takenIds: () => ReadonlySet<string>
   displayCheck?: DisplayCheck | null
+  /**
+   * Copies the course and its source store into the workspace, for a lesson
+   * or checkpoint build (v1.2 D32).
+   */
+  seed?: (workspace: Workspace) => void
   fetchPage?: (url: string, signal?: AbortSignal) => Promise<FetchedPage>
   signal?: AbortSignal
   /** The learner chose Continue on an interrupted step (FR-013). */
@@ -63,6 +69,12 @@ export async function runBuilder(deps: BuilderDeps): Promise<BuildSnapshot> {
       signal: deps.signal,
       ws: deps.workspace,
       kind: snap.targetKind,
+      target:
+        isPartKind(snap.targetKind) && snap.targetId
+          ? { kind: snap.targetKind, id: snap.targetId }
+          : null,
+      buildId: deps.buildId,
+      seed: deps.seed,
       request: deps.request,
       attempt: snap.stages[snap.stage].attempts,
       now: deps.now,
@@ -90,7 +102,16 @@ export async function runBuilder(deps: BuilderDeps): Promise<BuildSnapshot> {
         applyEvent(
           deps.db,
           deps.buildId,
-          { type: "gate_failed", reason: reasonOf(outcome.problems) },
+          {
+            type: "gate_failed",
+            // What cannot be repaired is the reason, whatever else failed.
+            reason: reasonOf(
+              [...outcome.problems].sort(
+                (a, b) => Number(!!b.final) - Number(!!a.final)
+              )
+            ),
+            final: outcome.problems.some((p) => p.final),
+          },
           at
         )
         break

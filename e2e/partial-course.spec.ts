@@ -211,3 +211,17 @@ test("a built checkpoint of the partial course opens and takes answers (D4)", as
     "Right"
   )
 })
+
+// A checkpoint build's display check measures these items (v1.2 T005).
+test("the preview shows a built checkpoint's exercises, named by its module", async ({
+  page,
+}) => {
+  const [checkpoint] = CHECKPOINTS
+  publishCourse([L1, L2, checkpoint])
+  await page.goto(`/dev/preview/${COURSE}`)
+  const items = page.locator(
+    `[data-display-item^="checkpoint:${checkpoint.id}/exercise/"]`
+  )
+  await expect(items).toHaveCount(6)
+  await expect(items.first()).toContainText("AES")
+})
