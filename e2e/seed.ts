@@ -257,9 +257,14 @@ export class Seed {
     requestId: string,
     courseId: string,
     targetKind: "lesson" | "checkpoint",
-    targetId: string
+    targetId: string,
+    notBuiltReason?: string
   ): this {
-    this.build(id, requestId, { state: "queued", stage: "write" })
+    this.build(id, requestId, {
+      state: notBuiltReason ? "not_built" : "queued",
+      stage: "write",
+      notBuiltReason,
+    })
     this.db
       .prepare(
         "UPDATE build SET course_id = ?, target_kind = ?, target_id = ? WHERE id = ?"

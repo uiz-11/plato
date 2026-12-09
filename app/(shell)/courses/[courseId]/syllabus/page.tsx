@@ -1,3 +1,8 @@
+import Link from "next/link"
+
+import { BuildMenu } from "@/components/plato/builds/build-view"
+import { BuildStatus } from "@/components/plato/builds/build-status"
+import { NotBuiltReason } from "@/components/plato/builds/not-built-reason"
 import { Content, type ContentContext } from "@/components/plato/content"
 import { MasteryDisclosure } from "@/components/plato/mastery-disclosure"
 import { MasteryMeter } from "@/components/plato/mastery-meter"
@@ -6,9 +11,11 @@ import { SyllabusMenu } from "@/components/plato/syllabus-menu"
 import {
   getSyllabusView,
   type SyllabusLesson,
+  type PartRow,
   type SyllabusModule,
 } from "@/lib/dal/course"
 import { CHECKPOINT_STATUS_DOT, LESSON_STATUS_DOT } from "@/lib/engine/labels"
+import { cn } from "@/lib/utils"
 
 // Syllabus (§9.4, spec F9, WF-C1): progress, the out-of-scope line, then each
 // module's lessons and checkpoint with their exact status.
@@ -23,6 +30,11 @@ export default async function SyllabusPage(
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium">{view.completed}</p>
+        {view.partial && (
+          <p className="text-sm text-muted-foreground">
+            Plato builds each lesson when you get close to it.
+          </p>
+        )}
         {/* What the course leaves out, and any policy note, in one line
             (WF-C1.2). */}
         <p data-slot="out-of-scope" className="text-sm text-muted-foreground">
@@ -71,12 +83,19 @@ function ModuleSection({
           data-status={m.checkpoint.status}
           className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2"
         >
-          <span className="min-w-0 flex-1 text-sm font-medium">
+          <RowTitle build={m.checkpoint.build} className="text-sm font-medium">
             Checkpoint {m.checkpoint.number}
-          </span>
-          <StatusDot shape={CHECKPOINT_STATUS_DOT[m.checkpoint.status]}>
-            {m.checkpoint.label}
-          </StatusDot>
+          </RowTitle>
+          {m.checkpoint.build ? (
+            <PartState
+              build={m.checkpoint.build}
+              name={`Checkpoint ${m.checkpoint.number}`}
+            />
+          ) : (
+            <StatusDot shape={CHECKPOINT_STATUS_DOT[m.checkpoint.status]}>
+              {m.checkpoint.label}
+            </StatusDot>
+          )}
           {/* Lines the status up with the lesson rows' menus. */}
           <span aria-hidden className="w-11 md:w-8" />
         </li>
@@ -98,11 +117,23 @@ function LessonRow({
       data-status={l.status}
       className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-1"
     >
-      <span className="min-w-0 flex-1 text-sm">
+      <RowTitle build={l.build} className="text-sm">
         {l.number}. {l.title}
-      </span>
-      <StatusDot shape={LESSON_STATUS_DOT[l.status]}>{l.statusLabel}</StatusDot>
-      {l.mastery ? (
+      </RowTitle>
+      {l.build ? (
+        <PartState build={l.build} name={`Lesson ${l.number}`} />
+      ) : (
+        <StatusDot shape={LESSON_STATUS_DOT[l.status]}>
+          {l.statusLabel}
+        </StatusDot>
+      )}
+      {l.build && isActive(l.build) ? (
+        <BuildMenu
+          buildId={l.build.buildId!}
+          startOver={false}
+          part={`Lesson ${l.number}`}
+        />
+      ) : l.mastery ? (
         <MasteryDisclosure lessonNumber={l.number}>
           <ul
             aria-label={`Mastery, Lesson ${l.number}`}
@@ -131,5 +162,48 @@ function LessonRow({
         <span aria-hidden className="w-11 md:w-8" />
       )}
     </li>
+  )
+}
+
+/** A part with a build under way, which can be viewed and cancelled. */
+function isActive(b: PartRow) {
+  return b.buildId !== null && b.state !== "not_built"
+}
+
+/** A row's name; it opens the build page while the part is being built. */
+function RowTitle({
+  build,
+  className,
+  children,
+}: {
+  build: PartRow | null
+  className: string
+  children: React.ReactNode
+}) {
+  const all = cn("min-w-0 flex-1", className)
+  return build && isActive(build) ? (
+    <Link
+      href={`/builds/${build.buildId}`}
+      className={cn(all, "flex min-h-11 items-center focus-ring md:min-h-8")}
+    >
+      <span>{children}</span>
+    </Link>
+  ) : (
+    <span className={all}>{children}</span>
+  )
+}
+
+function PartState({ build, name }: { build: PartRow; name: string }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <BuildStatus state={build.state}>{build.label}</BuildStatus>
+      {build.reason && (
+        <NotBuiltReason
+          name={name}
+          reason={build.reason}
+          buildId={build.buildId!}
+        />
+      )}
+    </span>
   )
 }

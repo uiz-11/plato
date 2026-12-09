@@ -209,10 +209,10 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
     expect(header.mainButton).toBeNull()
     expect(header.unbuilt).toEqual({
       line: "Lesson 2 is queued",
+      state: "queued",
       buildId,
-      block: null,
-      blockLine: null,
     })
+    expect(header.connection).toBeNull()
     // leap-years is Ready and can start, so Today offers it first (D31).
     expect((await getTodayView()).card).toMatchObject({
       kind: "ready",
@@ -236,8 +236,14 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
     expect(header.mainButton).toBeNull()
     expect(header.unbuilt).toMatchObject({
       line: "Lesson 2 is waiting for ChatGPT",
-      block: "not_connected",
-      blockLine: "Reconnect ChatGPT to build the rest of this course",
+      state: "waiting",
+      buildId: null,
+    })
+    expect(header.connection).toEqual({
+      title: "Reconnect ChatGPT to build the rest of this course",
+      detail:
+        "Lessons 2–4 and 2 checkpoints can't be built until you do. Built lessons still work.",
+      settings: true,
     })
     for (const id of L1_CONCEPTS)
       putSchedule(db, ENC, id, { dueDay: DAY, lastEventDay: "2026-11-23" })
@@ -255,10 +261,31 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
     connection("not_connected")
     expect((await getCourseHeader(ENC)).unbuilt).toEqual({
       line: "Lesson 2 wasn't built",
+      state: "not_built",
       buildId,
-      block: null,
-      blockLine: null,
     })
+  })
+
+  it.each([
+    ["connected", true, "You've reached your ChatGPT usage limit", false],
+    ["not_eligible", false, "This ChatGPT account can't build courses", true],
+  ])(
+    "words the course's connection notice for %s (WF-C2)",
+    async (state, usageLimited, title, settings) => {
+      useCourse([L1])
+      connection(state, usageLimited)
+      const notice = (await getCourseHeader(ENC)).connection!
+      expect(notice.title).toContain(title)
+      expect(notice.detail).toContain("can't be built until then.")
+      expect(notice.settings).toBe(settings)
+    }
+  )
+
+  it("shows no connection notice on a course built whole", async () => {
+    useCourse([...LESSONS, ...CHECKPOINTS])
+    connection("not_connected")
+    expect((await getCourseHeader(ENC)).connection).toBeNull()
+    expect((await getSyllabusView(ENC)).partial).toBe(false)
   })
 
   it("keeps the main button for a built next lesson", async () => {

@@ -5,6 +5,7 @@ import { startSession } from "@/app/actions/sessions"
 import { Badge } from "@/components/ui/badge"
 import type { CourseHeaderView } from "@/lib/dal/course"
 
+import { BuildStatus } from "./builds/build-status"
 import { CoverTile } from "./course-card"
 import { PendingSubmit } from "./pending-submit"
 
@@ -37,24 +38,22 @@ export function CourseHeader({ header }: { header: CourseHeaderView }) {
       </div>
       {header.unbuilt && (
         // The next lesson or checkpoint is not built: its status, not a
-        // button that does nothing (v1.2 FR-011, D31; T009 styles it).
+        // button that does nothing (v1.2 FR-011, D31). As tall as the button
+        // it stands in for, so nothing moves when the part is ready.
         <div
           data-slot="course-build-status"
-          className="flex flex-col gap-1 text-sm md:items-end"
+          className="flex min-h-11 items-center justify-between gap-3 text-sm md:min-h-9 md:justify-end"
         >
-          <p className="font-medium">{header.unbuilt.line}</p>
-          {header.unbuilt.blockLine && (
-            <p className="text-muted-foreground">{header.unbuilt.blockLine}</p>
-          )}
-          {header.unbuilt.block && header.unbuilt.block !== "usage_limit" && (
-            <Link href="/settings" className="underline underline-offset-4">
-              Open Settings
-            </Link>
-          )}
-          {!header.unbuilt.block && header.unbuilt.buildId && (
+          <BuildStatus
+            state={header.unbuilt.state}
+            className="font-medium text-foreground"
+          >
+            {header.unbuilt.line}
+          </BuildStatus>
+          {header.unbuilt.buildId && (
             <Link
               href={`/builds/${header.unbuilt.buildId}`}
-              className="underline underline-offset-4"
+              className="inline-flex min-h-11 items-center underline underline-offset-4 focus-ring md:min-h-0"
             >
               View build
             </Link>

@@ -18,6 +18,7 @@ import {
   type Target,
 } from "../test/partial"
 
+import { axe, isPhone, tapTargets } from "./audit"
 import { fakeChatGPTURL } from "./auth"
 import { ENC, Seed } from "./seed"
 
@@ -127,10 +128,21 @@ test("the next lesson shows its build status, and the connection action when Cha
   await page.goto(`/courses/${COURSE}/syllabus`)
   const header = page.locator("[data-slot=course-header]")
   await expect(header).toContainText("Lesson 2 is waiting for ChatGPT")
-  await expect(
-    header.getByRole("link", { name: "Open Settings" })
-  ).toBeVisible()
   await expect(header.getByRole("button")).toHaveCount(0)
+  // The connection action is there once per course, on every tab.
+  const notice = page.locator("[data-slot=connection-notice]")
+  for (const tab of ["syllabus", "answers", "sources"]) {
+    await page.goto(`/courses/${COURSE}/${tab}`)
+    await expect(notice).toContainText(
+      "Reconnect ChatGPT to build the rest of this course"
+    )
+    await expect(notice).toContainText(
+      "Lessons 2–4 and 2 checkpoints can't be built until you do."
+    )
+    await expect(
+      page.getByRole("main").getByRole("link", { name: "Open Settings" })
+    ).toHaveCount(1)
+  }
   await page.goto("/")
   const card = page.locator("[data-slot=today-card]")
   // The reviews still start; the card names what holds Lesson 2 up.
@@ -145,13 +157,85 @@ test("the next lesson shows its build status, and the connection action when Cha
   queueLesson2(seed)
   await page.goto(`/courses/${COURSE}/syllabus`)
   await expect(header).toContainText("Lesson 2 is queued")
+  await expect(notice).toHaveCount(0)
   await expect(
     header.getByRole("link", { name: "View build" })
   ).toHaveAttribute("href", "/builds/b-lesson-2")
   await expect(header.getByRole("button")).toHaveCount(0)
   await page.goto("/")
   await expect(card).toContainText("3 reviews. Lesson 2 is queued.")
+  await expect(card.locator("[data-slot=build-status]")).toHaveText("Queued")
   await expect(card.getByRole("link", { name: "Open Settings" })).toHaveCount(0)
+})
+
+test("Syllabus shows each unbuilt part's build status and its actions @phone", async ({
+  page,
+}) => {
+  publishCourse([L1])
+  seed
+    .request("r-partial", "How encryption works")
+    .partBuild("b-lesson-2", "r-partial", COURSE, "lesson", L2.id)
+    .partBuild(
+      "b-lesson-3",
+      "r-partial",
+      COURSE,
+      "lesson",
+      LESSONS[2].id,
+      "The sources didn't back up two of its claims."
+    )
+    // The ending's toast is not what this test measures.
+    .noticesShown()
+  const lessons = page.locator("[data-slot=lesson-row]")
+  const checkpoint = page.locator("[data-slot=checkpoint-row]").first()
+  const status = "[data-slot=build-status]"
+
+  // Not connected: only what is merely Planned waits for ChatGPT.
+  await page.goto(`/courses/${COURSE}/syllabus`)
+  await expect(
+    page.getByText("Plato builds each lesson when you get close to it.")
+  ).toBeVisible()
+  await expect(lessons.nth(0).locator(status)).toHaveCount(0)
+  await expect(lessons.nth(1).locator(status)).toHaveText("Queued")
+  await expect(lessons.nth(2).locator(status)).toHaveText("Not built")
+  await expect(lessons.nth(3).locator(status)).toHaveText("Waiting for ChatGPT")
+  await expect(checkpoint.locator(status)).toHaveText("Waiting for ChatGPT")
+
+  await connect(page)
+  await page.goto(`/courses/${COURSE}/syllabus`)
+  await expect(lessons.nth(3).locator(status)).toHaveText("Planned")
+  await expect(checkpoint.locator(status)).toHaveText("Planned")
+  expect(await axe(page)).toEqual([])
+
+  // The reason is a toggletip, reachable by keyboard (WF-B3).
+  const why = page.getByRole("button", { name: "Why Lesson 3 wasn't built" })
+  await why.press("Enter")
+  const tip = page.getByRole("dialog", { name: "Why Lesson 3 wasn't built" })
+  await expect(tip).toContainText("didn't back up two of its claims")
+  await expect(tip.getByRole("link", { name: "Details" })).toHaveAttribute(
+    "href",
+    "/builds/b-lesson-3"
+  )
+  await page.keyboard.press("Escape")
+  await expect(tip).toHaveCount(0)
+
+  if (isPhone(test.info().project.name))
+    expect(await tapTargets(page)).toEqual([])
+
+  // A queued row opens its build page, and cancels from its menu (FR-007).
+  await expect(lessons.nth(1).getByRole("link")).toHaveAttribute(
+    "href",
+    "/builds/b-lesson-2"
+  )
+  await page.getByRole("button", { name: "Lesson 2 options" }).click()
+  await expect(
+    page.getByRole("menuitem", { name: "View build" })
+  ).toHaveAttribute("href", "/builds/b-lesson-2")
+  await page.getByRole("menuitem", { name: "Cancel build" }).click()
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Cancel build" })
+    .click()
+  await expect(lessons.nth(1).locator(status)).toHaveText("Planned")
 })
 
 test("a lesson built during the session's reviews is taken in the same session", async ({

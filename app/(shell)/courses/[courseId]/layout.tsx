@@ -2,6 +2,7 @@ import "katex/dist/katex.min.css"
 
 import type { Metadata } from "next"
 
+import { ConnectionNotice } from "@/components/plato/connection-notice"
 import { CourseHeader } from "@/components/plato/course-header"
 import { CourseTabs } from "@/components/plato/course-tabs"
 import { getCourseHeader } from "@/lib/dal/course"
@@ -24,6 +25,7 @@ export default async function CourseLayout(
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 md:p-6">
       <CourseHeader header={header} />
+      {header.connection && <ConnectionNotice notice={header.connection} />}
       <CourseTabs courseId={courseId} />
       {props.children}
     </div>
