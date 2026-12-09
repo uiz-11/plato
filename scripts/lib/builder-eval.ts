@@ -6,7 +6,7 @@
 // course, and replay after an interruption.
 
 import { randomUUID } from "node:crypto"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -14,7 +14,12 @@ import { and, asc, eq } from "drizzle-orm"
 
 import { runBuilder } from "@/lib/builder/builder"
 import { loadDraft } from "@/lib/builder/evidence"
-import { citedBlocks, readPassages, UNCONFIRMED } from "@/lib/builder/passages"
+import {
+  citedBlocks,
+  htmlToText,
+  readPassages,
+  UNCONFIRMED,
+} from "@/lib/builder/passages"
 import { applyEvent, createBuild } from "@/lib/builder/store"
 import { BUILD_STAGES, type BuildStage } from "@/lib/builder/types"
 import type { BuildSnapshot } from "@/lib/builder/machine"
@@ -26,6 +31,7 @@ import { validateCourse } from "@/lib/content/validate"
 import type { Db } from "@/lib/db/client"
 import { buildActivity, buildStep, courseRequest } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
+import { CHECKPOINTS, LESSONS, PARTIAL_ID, partialRoot } from "@/test/partial"
 
 import {
   AMOUNT,
@@ -65,6 +71,55 @@ export interface EvalRun {
   close: () => void
 }
 
+/**
+ * The published outline course of the part scenarios (the fixture with
+ * `built` done) and its source store, copied into the workspace.
+ */
+function seedPart(ws: Workspace, knobs: Knobs): void {
+  const part = knobs.part!
+  const all = [...LESSONS, ...CHECKPOINTS]
+  const root = partialRoot(
+    part.built.map((id) => all.find((t) => t.id === id)!)
+  )
+  try {
+    cpSync(
+      join(root, "courses", PARTIAL_ID),
+      join(ws.root, "courses", PARTIAL_ID),
+      { recursive: true }
+    )
+    const c = loadCourseDir(join(root, "courses", PARTIAL_ID), null, root)
+    const sources = c.course.sources.map((s) => ({
+      ...s,
+      position: s.position ?? null,
+      keyQuestions: [],
+      learnerNamed: false,
+      textPath: `sources/${s.id}.txt`,
+      notesPath: `sources/${s.id}.notes.md`,
+    }))
+    for (const s of sources) {
+      // As Research saves a page (D15).
+      const page = fixturePage(s.url)
+      ws.write(
+        s.textPath,
+        /html/.test(page.contentType) ? htmlToText(page.text) : page.text
+      )
+      ws.write(s.notesPath, `# ${s.title}\n`)
+    }
+    const json = (path: string, v: unknown) => ws.write(path, JSON.stringify(v))
+    json("stages/key-questions.json", {
+      title: c.course.title,
+      questions: c.course.keyQuestions.map((q) => q.text),
+      policies: c.course.policies,
+    })
+    json("stages/scope.json", { modules: c.course.modules })
+    json("stages/sources.json", sources)
+    json("stages/course.json", { courseId: PARTIAL_ID })
+    knobs.published?.(ws)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
 /** The clock: a fixed date, one millisecond per call. */
 function clock() {
   let t = Date.parse("2026-11-30T12:00:00Z")
@@ -96,6 +151,13 @@ export async function runFixtureBuild(
       requestId,
       origin: "app",
       ...(knobs.outline ? { targetKind: "outline" as const } : {}),
+      ...(knobs.part
+        ? {
+            targetKind: knobs.part.kind,
+            targetId: knobs.part.id,
+            courseId: fixture.id,
+          }
+        : {}),
     },
     now()
   )
@@ -112,6 +174,7 @@ export async function runFixtureBuild(
     workspace: ws,
     now,
     takenIds: () => new Set<string>(),
+    ...(knobs.part ? { seed: (w: Workspace) => seedPart(w, knobs) } : {}),
     fetchPage: async (url: string) => {
       if (knobs.unreachable?.includes(url))
         throw new WebError("The page did not load")
@@ -571,8 +634,196 @@ const OUTLINE_SCENARIOS: Scenario[] = [
   },
 ]
 
+const [L1, L2, L3, L4] = LESSONS.map((t) => t.id)
+const [CP1] = CHECKPOINTS.map((t) => t.id)
+const dir = `courses/${PARTIAL_ID}/`
+
+/** A part build that passed and published once. */
+const partPassed = (r: EvalRun) => [
+  ...fail(
+    r.snap.state === "done",
+    `ended ${r.snap.state} at ${r.snap.stage}: ${r.snap.notBuiltReason ?? ""}`
+  ),
+  ...fail(r.published.length === 1, "the part was not published exactly once"),
+]
+
+/** No file of another built lesson changed. */
+const untouched = (r: EvalRun, lesson: string) => {
+  const fixed = r.model.fixScopes.flat()
+  return fail(
+    !fixed.some((f) => f.includes(lesson)),
+    `a fix was given ${lesson}'s files`
+  )
+}
+
+/** What the model was sent for `task`. */
+const sentTo = (r: EvalRun, task: string) =>
+  r.model.inputs.filter((i) => i.task === task).map((i) => i.input)
+
+const PART_SCENARIOS: Scenario[] = [
+  {
+    name: "A lesson build sends the outline, its sources and the module's built lessons, and publishes that lesson",
+    fixture: "how-encryption-works",
+    knobs: { part: { kind: "lesson", id: L2, built: [L1] } },
+    expect: (r) => {
+      const problems = [...partPassed(r), ...logged(r)]
+      if (problems.length) return problems
+      const [input] = sentTo(r, "write the lesson")
+      const clean = [...attemptsOf(r, "write", 1), ...attemptsOf(r, "check", 1)]
+      if (clean.length) return clean
+      const audit = `${dir}_audit/lesson-${L2}/`
+      return [
+        ...fail(input.includes("lessonOutlines"), "no outline was sent"),
+        ...fail(
+          input.includes(`Built lesson ${L1}`),
+          "the earlier lesson was not sent"
+        ),
+        ...fail(
+          !/attempt|progress|mastery|answerNote/i.test(
+            input.split("lessonOutlines")[0]
+          ),
+          "learner data was sent"
+        ),
+        ...fail(
+          ["claims.yaml", "blind-solve.yaml", "review.yaml"].every((f) =>
+            r.ws.files().has(audit + f)
+          ),
+          "the lesson's audit is incomplete"
+        ),
+        ...fail(
+          r.ws.files().has(`passages/${L2}.json`),
+          "no passage record for the store"
+        ),
+        ...fail(
+          JSON.parse(r.ws.read(`${dir}built.json`)).built.some(
+            (t: { id: string }) => t.id === L2
+          ),
+          "the lesson is not in the built list"
+        ),
+      ]
+    },
+  },
+  {
+    name: "A lesson with a figure lists it, and a fix never changes another lesson",
+    fixture: "how-encryption-works",
+    knobs: {
+      part: { kind: "lesson", id: L3, built: [L1, L2] },
+      reviewOpenOnce: L1,
+      claimUnsupportedOnce: L3,
+    },
+    expect: (r) => {
+      const problems = partPassed(r)
+      if (problems.length) return problems
+      const entry = JSON.parse(r.ws.read(`${dir}built.json`)).built.at(-1)
+      return [
+        ...fail(
+          entry.id === L3 && entry.assets?.join() === "paint-mixing.svg",
+          `the entry is ${JSON.stringify(entry)}`
+        ),
+        ...fail(r.model.fixScopes.length > 0, "nothing was fixed"),
+        ...untouched(r, L1),
+        ...untouched(r, L2),
+      ]
+    },
+  },
+  {
+    name: "An error in another lesson is recorded and spends no fix attempt",
+    fixture: "how-encryption-works",
+    knobs: {
+      part: { kind: "lesson", id: L2, built: [L1] },
+      lessonErrors: [
+        { lesson: L1, passage: "A passage.", issue: "It is wrong." },
+        { lesson: "no-such-lesson", passage: "P.", issue: "I." },
+        { lesson: L4, passage: "P.", issue: "Another module." },
+      ],
+    },
+    expect: (r) => {
+      const problems = [...partPassed(r), ...attemptsOf(r, "check", 1)]
+      if (problems.length) return problems
+      const path = `${dir}_audit/lesson-${L2}/errors-b1.yaml`
+      const text = r.ws.files().has(path) ? r.ws.read(path) : ""
+      return [
+        ...fail(
+          text.includes(L1) && text.includes("A passage."),
+          "the error is not in the audit with lesson and passage"
+        ),
+        ...fail(
+          !text.includes("no-such-lesson") && !text.includes(L4),
+          "an error naming no other lesson of the module was kept"
+        ),
+        ...fail(r.model.fixScopes.length === 0, "a fix ran"),
+      ]
+    },
+  },
+  {
+    name: "A checkpoint publishes into its module",
+    fixture: "how-encryption-works",
+    knobs: { part: { kind: "checkpoint", id: CP1, built: [L1, L2] } },
+    expect: (r) => {
+      const problems = [
+        ...partPassed(r),
+        ...logged(r),
+        ...attemptsOf(r, "check", 1),
+      ]
+      if (problems.length) return problems
+      const c = loadCourseDir(
+        join(r.ws.root, "courses", PARTIAL_ID),
+        null,
+        r.ws.root
+      )
+      return [
+        ...fail(
+          (c.checkpoints.get(CP1)?.length ?? 0) > 0,
+          "the module has no checkpoint"
+        ),
+        ...fail(
+          r.ws.files().has(`${dir}_audit/checkpoint-${CP1}/claims.yaml`),
+          "no checkpoint audit"
+        ),
+        ...fail(
+          !r.ws.files().has("evidence/passages.json"),
+          "a checkpoint recorded passages"
+        ),
+      ]
+    },
+  },
+  {
+    name: "A checkpoint's failed blind solve changes the checkpoint, never a lesson",
+    fixture: "how-encryption-works",
+    knobs: {
+      part: { kind: "checkpoint", id: CP1, built: [L1, L2] },
+      solveWrongOnce: "x-secrets-key",
+    },
+    expect: (r) => [
+      ...partPassed(r),
+      ...fail(
+        r.model.fixScopes.flat().join() === `${dir}checkpoints/${CP1}.yaml`,
+        `the fix could change ${r.model.fixScopes.flat().join()}`
+      ),
+    ],
+  },
+  {
+    name: "A published course that fails its checks ends the build before any request",
+    fixture: "how-encryption-works",
+    knobs: {
+      part: { kind: "lesson", id: L2, built: [L1] },
+      published: (ws) =>
+        ws.write(`${dir}lessons/${L1}.md`, "# Broken\n\nNo citation.\n"),
+    },
+    expect: (r) => [
+      ...notBuilt(r, "write", 1),
+      ...fail(r.model.calls.length === 0, "the model was called"),
+      ...fail(
+        !!r.snap.notBuiltReason?.includes(L1),
+        `the reason names no file: ${r.snap.notBuiltReason}`
+      ),
+    ],
+  },
+]
+
 export const SCENARIOS: Scenario[] = [
   ...OUTLINE_SCENARIOS,
+  ...PART_SCENARIOS,
   {
     name: "A mini-course passes every gate and publishes",
     fixture: "leap-years",

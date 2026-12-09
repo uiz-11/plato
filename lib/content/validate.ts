@@ -1601,7 +1601,7 @@ export function lessonInlineFields(
 }
 
 /** Every inline `Md` field of one exercise at `p`. */
-function exerciseInlineFields(
+export function exerciseInlineFields(
   e: Exercise,
   file: string,
   p: Finding["path"]
@@ -1624,7 +1624,7 @@ function exerciseInlineFields(
 }
 
 /** The fields of one exercise at `p` that the app shows as plain text. */
-function exercisePlainFields(
+export function exercisePlainFields(
   e: Exercise,
   file: string,
   p: Finding["path"]

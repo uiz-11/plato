@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
 
-import { parseDocument } from "yaml"
+import { parseDocument, stringify } from "yaml"
 
 import { courseHash, loadDraft, solverQuestion } from "@/lib/builder/evidence"
 import { bareText, citedBlocks, passagesFile } from "@/lib/builder/passages"
@@ -27,6 +27,13 @@ export const FIXTURES = join(
 export type { FixtureId }
 
 export interface Knobs {
+  /** Builds one part into the fixture's outline course (v1.2 T005), with
+   *  `built` already published. */
+  part?: { kind: "lesson" | "checkpoint"; id: string; built: string[] }
+  /** Changes the published course a part build copies. */
+  published?: (workspace: Workspace) => void
+  /** The part's review names these errors in other lessons. */
+  lessonErrors?: { lesson: string; passage: string; issue: string }[]
   /** Builds the course's outline only (v1.2 T004). */
   outline?: boolean
   /** Changes a task's JSON answer; `call` counts that task's calls from 1. */
@@ -108,6 +115,8 @@ const BROKEN = "\nid: a-second-id\n"
 export class FixtureModel implements BuilderModel {
   readonly webSearch = false
   readonly calls: string[] = []
+  /** What each request was sent, by task. */
+  readonly inputs: { task: string; input: string }[] = []
   /** The files the shape mistakes of `badShape` went into. */
   private readonly misshapen = new Map<string, string>()
   /** The files each fix was allowed to change. */
@@ -151,6 +160,7 @@ export class FixtureModel implements BuilderModel {
     const input = req.input
       .map((i) => (typeof i.content === "string" ? i.content : ""))
       .join("\n")
+    this.inputs.push({ task, input })
     const nth = this.calls.filter((t) => t === task).length
     const json = (v: unknown) => ({
       output: [message(JSON.stringify(this.knobs.answer?.(task, v, nth) ?? v))],
@@ -321,9 +331,17 @@ export class FixtureModel implements BuilderModel {
           ],
         })
       }
+      case "write the lesson":
+      case "write the checkpoint":
+        return turnOf(req.input) > 0
+          ? { output: [message("Wrote it.")] }
+          : { output: this.partCalls() }
       case "blind-solve an exercise":
         return json(this.solve(input))
       case "review the course": {
+        const part = this.knobs.part
+          ? { errors: this.knobs.lessonErrors ?? [] }
+          : {}
         const open = this.knobs.reviewOpenOnce
         if (open && this.once("review"))
           return json({
@@ -335,6 +353,7 @@ export class FixtureModel implements BuilderModel {
                 lesson: open,
               },
             ],
+            ...part,
           })
         return json({
           findings: ["consistency", "policy", "copyright"].map((area) => ({
@@ -346,6 +365,7 @@ export class FixtureModel implements BuilderModel {
                 : "Nothing to change.",
             lesson: null,
           })),
+          ...part,
         })
       }
     }
@@ -391,6 +411,57 @@ export class FixtureModel implements BuilderModel {
   }
 
   /** The fixture's files, renamed to the minted id and researched sources. */
+  /** The part's files from the fixture course, with its passages. */
+  private partCalls(): Record<string, unknown>[] {
+    const part = this.knobs.part!
+    const dir = `courses/${this.fixture.id}`
+    const files: [string, string][] = []
+    if (part.kind === "checkpoint")
+      files.push([
+        `${dir}/checkpoints/${part.id}.yaml`,
+        stringify({
+          id: part.id,
+          exercises: this.fixture.checkpoints.get(part.id),
+        }),
+      ])
+    else {
+      const { lesson, brief } = this.fixture.lessonsById.get(part.id)!
+      const yaml = stringify({
+        ...lesson,
+        exercises: lesson.exercises.filter((e) => e.pool !== "checkpoint"),
+      })
+      files.push(
+        [`${dir}/lessons/${part.id}.yaml`, yaml],
+        [`${dir}/lessons/${part.id}.md`, brief]
+      )
+      for (const m of brief.matchAll(/^::figure\{src="([^"]+)"/gm))
+        files.push([
+          `${dir}/assets/${m[1]}`,
+          readFileSync(join(this.fixture.dir, "assets", m[1]), "utf8"),
+        ])
+      const kept = JSON.parse(
+        this.ws.read("stages/sources.json")
+      ) as KeptSource[]
+      const urls = new Map(kept.map((s) => [s.id, s.url]))
+      files.push([
+        passagesFile(part.id),
+        JSON.stringify(
+          citedBlocks(brief, yaml).flatMap((b) =>
+            b.sources.map((source) => ({
+              at: bareText(b.text),
+              source,
+              quote: pageQuote(urls.get(source) ?? ""),
+            }))
+          )
+        ),
+      ])
+    }
+    return files.map(([path, content], i) => {
+      this.written.set(path, content)
+      return call(`w-${i}`, "workspace_write", { path, content })
+    })
+  }
+
   private writeCalls(): Record<string, unknown>[] {
     const { courseId } = JSON.parse(this.ws.read("stages/course.json")) as {
       courseId: string
@@ -506,9 +577,10 @@ export class FixtureModel implements BuilderModel {
     if (this.draft?.hash !== hash)
       this.draft = { hash, course: loadDraft(this.ws, courseId) }
     const c = this.draft.course
-    const x = c.lessons
-      .flatMap((l) => l.lesson.exercises)
-      .find((e) => e.type !== "short" && input.endsWith(solverQuestion(c, e)))
+    const x = [
+      ...c.lessons.flatMap((l) => l.lesson.exercises),
+      ...[...c.checkpoints.values()].flat(),
+    ].find((e) => e.type !== "short" && input.endsWith(solverQuestion(c, e)))
     if (!x) throw new Error("The fixture model cannot find the exercise")
     const wrong =
       (this.knobs.solveWrongOnce === x.id && this.once(`solve:${x.id}`)) ||

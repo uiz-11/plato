@@ -74,6 +74,8 @@ export interface ToolContext {
   allowed: readonly ToolName[]
   /** Paths `workspace_write` may change; all paths when omitted (scoped fixes). */
   writable?: (path: string) => boolean
+  /** Paths the model may list and read; all paths when omitted (v1.2 D33). */
+  readable?: (path: string) => boolean
   web?: FetchOptions
 }
 
@@ -134,7 +136,9 @@ export async function runTool(
   try {
     switch (name as ToolName) {
       case "workspace_list": {
-        const files = ctx.workspace.list()
+        const files = ctx.workspace
+          .list()
+          .filter((f) => ctx.readable?.(f) ?? true)
         return {
           ok: true,
           output: JSON.stringify({ files }),
@@ -142,6 +146,11 @@ export async function runTool(
         }
       }
       case "workspace_read": {
+        if (ctx.readable && !ctx.readable(str("path")))
+          return fail(
+            `${str("path")} is outside what this task may read`,
+            `Refused a read outside the task's files`
+          )
         const { text, truncated } = clip(ctx.workspace.read(str("path")))
         return {
           ok: true,

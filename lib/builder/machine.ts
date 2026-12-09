@@ -24,6 +24,8 @@ export interface StageSnapshot {
 export interface BuildSnapshot {
   /** What the build publishes (v1.2 D13). */
   targetKind: TargetKind
+  /** The lesson or module a `lesson` or `checkpoint` build adds. */
+  targetId: string | null
   state: BuildState
   stage: BuildStage
   pauseReason: PauseReason | null
@@ -46,7 +48,7 @@ export type BuildEvent =
   /** The current stage's gate passed. Publish also names the course. */
   | { type: "gate_passed"; result?: unknown; courseId?: string }
   /** The current gate failed; the reason is shown if it was the last attempt. */
-  | { type: "gate_failed"; reason: string }
+  | { type: "gate_failed"; reason: string; final?: boolean }
   /** Key questions declined the request (FR-017). */
   | { type: "decline"; reason: string }
   /** A committed step moved the current stage forward (FR-014). */
@@ -92,6 +94,7 @@ export function initialSnapshot(
 ): BuildSnapshot {
   return {
     targetKind,
+    targetId: null,
     state: "queued",
     stage: BUILD_STAGES[0],
     pauseReason: null,
@@ -221,7 +224,8 @@ export function transition(b: BuildSnapshot, e: BuildEvent): Transition {
     }
     case "gate_failed": {
       if (b.state !== "building") refuse()
-      if (cur.attempts >= MAX_GATE_ATTEMPTS) {
+      // A `final` failure is one no attempt can repair (v1.2 D36).
+      if (e.final || cur.attempts >= MAX_GATE_ATTEMPTS) {
         cur.status = "failed"
         next.state = "not_built"
         next.notBuiltReason = e.reason
