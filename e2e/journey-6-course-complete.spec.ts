@@ -176,8 +176,11 @@ test("the budget rule ends a checkpoint between exercises", async ({
     .getByRole("textbox", { name: "Type the missing word" })
     .fill("2400")
   await confidence(page).click()
-  // The answer is saved before the test writes the database (#115).
-  await expect(page.getByRole("button", { name: "Next" })).toBeVisible()
+  // Feedback shows before the answer is saved: wait for the server, so the
+  // test does not write the database under its request (#115).
+  await expect
+    .poll(() => JSON.parse(seed.sessionRow(id).position).answered)
+    .toBeTruthy()
   // 10 seconds left: too little for the next exercise (45 s, so half is 22.5).
   seed.activeMs(id, 15 * 60_000 - 10_000)
   await page.reload()
