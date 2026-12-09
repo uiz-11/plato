@@ -27,6 +27,7 @@ import {
   ACTIVE_BUILD_STATES,
   BUILD_STAGES,
   CONTINUE_REQUIRED,
+  isPartKind,
   type BuildStage,
   type PauseReason,
 } from "@/lib/builder/types"
@@ -55,6 +56,7 @@ import {
   type PublisherDeps,
 } from "./publication"
 import { frontOfQueue } from "./queue"
+import { seedPart } from "./sources"
 import { keepsStartOverFiles } from "./requests"
 
 /** How often an idle runner looks again without being poked. */
@@ -84,6 +86,8 @@ export interface RunnerDeps {
   roots: CatalogRoots
   /** Where each build's workspace lives, one folder per build. */
   workspaces: string
+  /** The per-course source stores (`course-sources/`, v1.2 D20). */
+  sources: string
   /** Milliseconds since the epoch. */
   now: () => number
   displayCheck?: DisplayCheck | null
@@ -438,6 +442,8 @@ export class BuildRunner {
       .select({
         registrationId: build.registrationId,
         requestId: build.requestId,
+        targetKind: build.targetKind,
+        courseId: build.courseId,
         text: courseRequest.text,
       })
       .from(build)
@@ -464,6 +470,15 @@ export class BuildRunner {
           roots: this.deps.roots,
           now,
         }),
+        ...(isPartKind(row.targetKind) && row.courseId
+          ? {
+              seed: seedPart(
+                this.deps.sources,
+                this.deps.roots.built,
+                row.courseId
+              ),
+            }
+          : {}),
         takenIds: () => takenCourseIds(this.deps.roots),
         displayCheck: this.deps.displayCheck ?? null,
         fetchPage: this.deps.fetchPage,

@@ -116,7 +116,8 @@ function enqueue(
   requestId: string,
   registration: { id: string; usageLimited: boolean },
   startOverOf: string | null = null,
-  targetKind: "course" | "outline" = "course"
+  // New requests build their outline first (v1.2 D38).
+  targetKind: "course" | "outline" = "outline"
 ): StartResult {
   const buildId = randomUUID()
   const carry = startOverOf ? carriedStages(deps, startOverOf, buildId) : null
@@ -242,6 +243,20 @@ export function buildSavedRequest(
 }
 
 /** A build the learner acts on: in-app only. */
+/**
+ * The kind a start-over builds: an outline build's, or an app `course`
+ * build's that failed before Write, as an outline (v1.2 D18, D38).
+ */
+function startOverKind(failed: {
+  targetKind: string
+  stage: string
+}): "course" | "outline" {
+  if (failed.targetKind === "outline") return "outline"
+  return ["key_questions", "scope", "research"].includes(failed.stage)
+    ? "outline"
+    : "course"
+}
+
 function appBuild(db: Db, buildId: string) {
   return (
     db
@@ -446,11 +461,5 @@ export function startOver(deps: ActionDeps, buildId: string): StartResult {
     return { ok: false, reason: "unavailable" }
   const reg = usable(deps)
   if (!reg.ok) return { ok: false, reason: "connection", state: reg.state }
-  return enqueue(
-    deps,
-    row.requestId,
-    reg,
-    buildId,
-    row.targetKind === "outline" ? "outline" : "course"
-  )
+  return enqueue(deps, row.requestId, reg, buildId, startOverKind(row))
 }

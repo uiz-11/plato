@@ -11,6 +11,7 @@ import {
   readNotBuilt,
 } from "@/lib/content/load"
 import { dbPath, getDb } from "@/lib/db/client"
+import { sourcesDirOf } from "@/lib/db/files"
 import {
   FixtureModel,
   fixturePage,
@@ -46,6 +47,7 @@ export function getRunner(): BuildRunner {
       connectionModel(getChatGPT(), registrationId, webSearch),
     roots: catalogRoots(),
     workspaces: workspacesDir(),
+    sources: sourcesDirOf(dbPath()),
     now,
     displayCheck: appDisplayCheck(),
     ...fixtureBuilder(),

@@ -45,6 +45,8 @@ export interface DriveDeps {
   /** Milliseconds since the epoch. */
   now: () => number
   publish: Publisher
+  /** Copies the course and its store in, for a lesson or checkpoint build (v1.2 D32). */
+  seed?: (workspace: Workspace) => void
   takenIds: () => ReadonlySet<string>
   displayCheck?: DisplayCheck | null
   fetchPage?: (url: string, signal?: AbortSignal) => Promise<FetchedPage>
@@ -155,6 +157,7 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
         workspace: deps.workspace,
         now,
         publish: deps.publish,
+        seed: deps.seed,
         takenIds: deps.takenIds,
         displayCheck: deps.displayCheck ?? null,
         fetchPage: deps.fetchPage,

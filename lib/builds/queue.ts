@@ -44,12 +44,13 @@ export class NothingToBuild extends Error {
   override name = "NothingToBuild"
 }
 
-/**
- * The kinds the app runner takes. A build of another kind waits where it is
- * until the app can publish it, without holding back the others (v1.2 D19;
- * T006 adds the rest).
- */
-export const RUNNABLE_KINDS: readonly TargetKind[] = ["course"]
+/** The kinds the app runner takes: every kind since T006 (v1.2 D19, D38). */
+export const RUNNABLE_KINDS: readonly TargetKind[] = [
+  "course",
+  "outline",
+  "lesson",
+  "checkpoint",
+]
 
 export interface EnqueueOptions {
   requestId: string

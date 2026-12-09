@@ -57,6 +57,8 @@ export interface Harness {
   db: Db
   roots: CatalogRoots
   workspaces: string
+  /** The source stores (v1.2 D20). */
+  sources: string
   conn: FakeConnection
   runner: BuildRunner
   /** Model requests so far, across every build. */
@@ -86,6 +88,7 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
   const dir = mkdtempSync(join(tmpdir(), "plato-runner-"))
   const roots = { deployed: FIXTURES, built: join(dir, "built") }
   const workspaces = join(dir, "builds")
+  const sources = join(dir, "course-sources")
   const conn = new FakeConnection()
   const clock = { t: Date.parse("2026-12-01T09:00:00Z") }
   const now = () => ++clock.t
@@ -150,6 +153,7 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
       model,
       roots,
       workspaces,
+      sources,
       now,
       fetchPage: async (url) => fixturePage(url),
       displayCheck: async () => ({ failures: [] }),
@@ -164,6 +168,7 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
     db: t.db,
     roots,
     workspaces,
+    sources,
     conn,
     runner: make(),
     calls,
