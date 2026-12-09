@@ -285,6 +285,7 @@ function RowRetry({
       id={id}
       label={name}
       size="sm"
+      variant="outline"
       className="min-h-11 md:min-h-7"
     />
   )

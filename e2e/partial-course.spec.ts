@@ -8,7 +8,7 @@ import {
 } from "node:fs"
 import { join } from "node:path"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 import {
   CHECKPOINTS,
@@ -222,12 +222,16 @@ test("Syllabus shows each unbuilt part's build status and its actions @phone", a
   await expect(lessons.nth(3).locator(status)).toHaveText("Planned")
   await expect(checkpoint.locator(status)).toHaveText("Planned")
   // Planned is a dashed circle and Queued a solid one, so the two differ by
-  // shape and not only by colour (#133, WF-A).
-  const dashed = `${status} [data-shape=dashed]`
-  await expect(lessons.nth(3).locator(dashed)).toHaveCount(1)
-  await expect(checkpoint.locator(dashed)).toHaveCount(1)
+  // shape and not only by colour (#133, WF-A). Read what is drawn: the
+  // circle's computed dash pattern.
+  const dash = (l: Locator) =>
+    l
+      .locator(`${status} svg circle`)
+      .evaluate((el) => getComputedStyle(el).strokeDasharray)
+  expect(await dash(lessons.nth(3))).not.toBe("none")
+  expect(await dash(checkpoint)).not.toBe("none")
   await expect(lessons.nth(1).locator(status)).toHaveText("Queued")
-  await expect(lessons.nth(1).locator(dashed)).toHaveCount(0)
+  await expect(lessons.nth(1).locator(`${status} svg`)).toHaveCount(0)
   expect(await axe(page)).toEqual([])
 
   // The reason is a toggletip, reachable by keyboard (WF-B3).
@@ -448,6 +452,15 @@ test("Try again sits on the Syllabus row and in the course header, and hides whe
   await expect(
     header.getByRole("button", { name: /Try again to build/ })
   ).toBeVisible()
+  // The row's Try again is an outline button and the header's is solid
+  // (WF-A, B2, I2): the two differ in fill.
+  const fill = (l: typeof retry) =>
+    l.evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(
+    await fill(row.getByRole("button", { name: /Try again to build/ }))
+  ).not.toBe(
+    await fill(header.getByRole("button", { name: /Try again to build/ }))
+  )
   if (isPhone(test.info().project.name)) {
     expect(await tapTargets(page)).toEqual([])
     // WF-I2: the status sits under the name, and Try again to the right of

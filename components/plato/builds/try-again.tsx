@@ -27,6 +27,7 @@ export function TryAgainButton({
   id,
   label,
   size = "default",
+  variant = "default",
   className,
 }: {
   courseId: string
@@ -36,6 +37,8 @@ export function TryAgainButton({
   /** "Lesson 3" or "Checkpoint 1". */
   label: string
   size?: "sm" | "default"
+  /** A Syllabus row's is an outline button; the header's is solid (WF-A, B2, I2). */
+  variant?: "default" | "outline"
   className?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -65,6 +68,7 @@ export function TryAgainButton({
     <>
       <Button
         size={size}
+        variant={variant}
         className={className}
         disabled={pending}
         aria-label={`Try again to build ${label}`}
