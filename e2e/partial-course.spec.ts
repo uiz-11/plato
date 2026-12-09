@@ -28,6 +28,8 @@ import { ENC, Seed } from "./seed"
 // takes it once it is built, even during the session's reviews (K1).
 
 const COURSE = "partial-encryption-7f3k"
+/** The request the course was built from (a uuid, as the manifest needs). */
+const REQUEST = "5f0e8a52-6c1d-4a3b-9d27-3b6a1e0c7f41"
 const BUILT = `${process.env.PLATO_E2E_DB_PATH}.built`
 const [L1, L2] = LESSONS
 
@@ -61,7 +63,13 @@ function publishCourse(targets: Target[]) {
     writeFileSync(
       join(BUILT, "published.json"),
       JSON.stringify({
-        courses: [{ id: COURSE, publishedAt: "2026-12-01T00:00:00Z" }],
+        courses: [
+          {
+            id: COURSE,
+            publishedAt: "2026-12-01T00:00:00Z",
+            requestId: REQUEST,
+          },
+        ],
       })
     )
   } finally {
@@ -96,8 +104,8 @@ function queueLesson2(seed: Seed) {
       stage: "research",
       pauseReason: "interrupted",
     })
-    .request("r-partial", "How encryption works")
-    .partBuild("b-lesson-2", "r-partial", COURSE, "lesson", L2.id)
+    .request(REQUEST, "How encryption works")
+    .partBuild("b-lesson-2", REQUEST, COURSE, "lesson", L2.id)
 }
 
 /** Lesson 1 done three days ago, its concepts due: a review block. */
@@ -181,11 +189,11 @@ test("Syllabus shows each unbuilt part's build status and its actions @phone", a
 }) => {
   publishCourse([L1])
   seed
-    .request("r-partial", "How encryption works")
-    .partBuild("b-lesson-2", "r-partial", COURSE, "lesson", L2.id)
+    .request(REQUEST, "How encryption works")
+    .partBuild("b-lesson-2", REQUEST, COURSE, "lesson", L2.id)
     .partBuild(
       "b-lesson-3",
-      "r-partial",
+      REQUEST,
       COURSE,
       "lesson",
       LESSONS[2].id,
@@ -244,6 +252,41 @@ test("Syllabus shows each unbuilt part's build status and its actions @phone", a
     .getByRole("button", { name: "Cancel build" })
     .click()
   await expect(lessons.nth(1).locator(status)).toHaveText("Planned")
+
+  // Planned Lesson 2 now offers Build lesson, which queues it (FR-003). The
+  // checkpoint has no menu while its module has an unbuilt lesson.
+  await expect(checkpoint.getByRole("button")).toHaveCount(0)
+  await page.getByRole("button", { name: "Lesson 2 options" }).click()
+  await expect(
+    page.getByRole("menuitem", { name: /^Build lesson/ })
+  ).toContainText("Uses your ChatGPT plan.")
+  await expect(
+    page.getByRole("menuitem", { name: /Skip lesson/ })
+  ).toBeDisabled()
+  await page.getByRole("menuitem", { name: /^Build lesson/ }).click()
+  await expect(lessons.nth(1).locator(status)).not.toHaveText("Planned")
+  await expect(lessons.nth(1).getByRole("link")).toHaveAttribute(
+    "href",
+    /^\/builds\//
+  )
+})
+
+test("a Planned checkpoint whose lessons are built offers Build checkpoint (D44(c))", async ({
+  page,
+}) => {
+  publishCourse([L1, L2])
+  seed.request(REQUEST, "How encryption works")
+  await connect(page)
+  await page.goto(`/courses/${COURSE}/syllabus`)
+  const checkpoints = page.locator("[data-slot=checkpoint-row]")
+  // Module 2 still has unbuilt lessons: no menu there.
+  await expect(checkpoints.nth(1).getByRole("button")).toHaveCount(0)
+  await page.getByRole("button", { name: "Checkpoint 1 options" }).click()
+  await expect(page.getByRole("menuitem")).toHaveCount(1)
+  await page.getByRole("menuitem", { name: /^Build checkpoint/ }).click()
+  await expect(
+    checkpoints.nth(0).locator("[data-slot=build-status]")
+  ).not.toHaveText("Planned")
 })
 
 test("a lesson built during the session's reviews is taken in the same session", async ({

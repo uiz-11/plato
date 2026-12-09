@@ -289,6 +289,39 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
     }
   )
 
+  it("offers Build lesson on a Planned lesson, and Build checkpoint only once its module's lessons are built (D44(c))", async () => {
+    useCourse([L1])
+    putBuild(L2.id, "queued")
+    const view = async () => (await getSyllabusView(ENC)).modules
+    const lessons = (await view())[0].lessons
+    // Queued Lesson 2 has a build, not an offer; Lesson 3 is Planned.
+    expect(lessons[1].build).toMatchObject({ state: "queued", offer: null })
+    const [, m2] = await view()
+    expect(m2.lessons[0].build).toMatchObject({
+      state: "planned",
+      offer: { after: 1 },
+    })
+    // Lessons are unbuilt: no Build checkpoint.
+    expect((await view())[0].checkpoint.build!.offer).toBeNull()
+    expect(m2.checkpoint.build!.offer).toBeNull()
+
+    useCourse([L1, L2])
+    expect((await view())[0].checkpoint.build).toMatchObject({
+      state: "planned",
+      offer: { after: 1 },
+    })
+    // Module 2 still has unbuilt lessons.
+    expect((await view())[1].checkpoint.build!.offer).toBeNull()
+  })
+
+  it("offers nothing while ChatGPT cannot build", async () => {
+    useCourse([L1, L2])
+    connection("not_connected")
+    const [m1, m2] = (await getSyllabusView(ENC)).modules
+    expect(m1.checkpoint.build).toMatchObject({ state: "waiting", offer: null })
+    expect(m2.lessons[0].build).toMatchObject({ state: "waiting", offer: null })
+  })
+
   it("shows no connection notice on a course built whole", async () => {
     useCourse([...LESSONS, ...CHECKPOINTS])
     connection("not_connected")

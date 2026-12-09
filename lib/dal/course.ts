@@ -5,6 +5,7 @@ import { asc, eq } from "drizzle-orm"
 import { notFound } from "next/navigation"
 import { cache } from "react"
 
+import { ACTIVE_BUILD_STATES } from "@/lib/builder/types"
 import { requireLearner } from "@/lib/auth/learner"
 import { today } from "@/lib/clock"
 import { getRenderedCourse } from "@/lib/content/render"
@@ -38,6 +39,7 @@ import {
   completedCount,
   courseStatus,
   lessonNumber,
+  moduleById,
   nextTarget,
   statusOf,
   targetStatus,
@@ -120,6 +122,12 @@ export interface PartRow {
   buildId: string | null
   /** Why it wasn't built. */
   reason: string | null
+  /**
+   * *Build lesson* or *Build checkpoint* is offered (FR-003, D44(c)): the
+   * part is *Planned*, ChatGPT can build, and a checkpoint's lessons are
+   * built. `after` is how many other builds run first.
+   */
+  offer: { after: number } | null
 }
 
 /**
@@ -195,7 +203,12 @@ function connectionNotice(c: CourseState): CourseHeaderView["connection"] {
 }
 
 /** A part's row in *Syllabus*; null once it is built (FR-011). */
-function partRow(s: PartStatus, block: BuildBlock | null): PartRow | null {
+function partRow(
+  s: PartStatus,
+  block: BuildBlock | null,
+  /** What its build needs first is built, and the builds ahead of it. */
+  ready: { ok: boolean; after: number }
+): PartRow | null {
   if (s.status === "built") return null
   // Nothing queues while ChatGPT can't build, so say what *Planned* waits for.
   const state = s.status === "planned" && block ? "waiting" : s.status
@@ -206,6 +219,7 @@ function partRow(s: PartStatus, block: BuildBlock | null): PartRow | null {
     label: word[0].toUpperCase() + word.slice(1),
     buildId: "buildId" in s ? s.buildId : null,
     reason: s.status === "not_built" ? s.reason : null,
+    offer: state === "planned" && ready.ok ? { after: ready.after } : null,
   }
 }
 
@@ -290,8 +304,23 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
   const partial = isPartial(c)
   const builds = partial ? readRequestBuilds(getDb()) : []
   const block = partial ? readBuildBlock() : null
+  const after = builds.filter(
+    (b) =>
+      b.origin === "app" &&
+      (ACTIVE_BUILD_STATES as readonly string[]).includes(b.state)
+  ).length
   const build = (target: Parameters<typeof targetStatus>[1]) =>
-    partial ? partRow(targetStatus(c, target, builds), block) : null
+    partial
+      ? partRow(targetStatus(c, target, builds), block, {
+          // A checkpoint build needs every lesson of its module (D44(c)).
+          ok:
+            target.kind === "lesson" ||
+            moduleById(c.course, target.moduleId).lessons.every((l) =>
+              c.loaded.lessonsById.has(l)
+            ),
+          after,
+        })
+      : null
 
   return {
     partial,

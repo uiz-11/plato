@@ -2,6 +2,7 @@ import Link from "next/link"
 
 import { BuildMenu } from "@/components/plato/builds/build-view"
 import { BuildStatus } from "@/components/plato/builds/build-status"
+import { PartMenu } from "@/components/plato/part-menu"
 import { NotBuiltReason } from "@/components/plato/builds/not-built-reason"
 import { Content, type ContentContext } from "@/components/plato/content"
 import { MasteryDisclosure } from "@/components/plato/mastery-disclosure"
@@ -96,8 +97,19 @@ function ModuleSection({
               {m.checkpoint.label}
             </StatusDot>
           )}
-          {/* Lines the status up with the lesson rows' menus. */}
-          <span aria-hidden className="w-11 md:w-8" />
+          {m.checkpoint.build?.offer ? (
+            <PartMenu
+              courseId={courseId}
+              kind="checkpoint"
+              id={m.moduleId}
+              name={`Checkpoint ${m.checkpoint.number}`}
+              offer={m.checkpoint.build.offer}
+              skipHint={false}
+            />
+          ) : (
+            // Lines the status up with the lesson rows' menus.
+            <span aria-hidden className="w-11 md:w-8" />
+          )}
         </li>
       </ul>
     </section>
@@ -132,6 +144,15 @@ function LessonRow({
           buildId={l.build.buildId!}
           startOver={false}
           part={`Lesson ${l.number}`}
+        />
+      ) : l.build?.state === "planned" || l.build?.state === "waiting" ? (
+        <PartMenu
+          courseId={courseId}
+          kind="lesson"
+          id={l.lessonId}
+          name={`Lesson ${l.number}`}
+          offer={l.build.offer}
+          skipHint
         />
       ) : l.mastery ? (
         <MasteryDisclosure lessonNumber={l.number}>
