@@ -30,6 +30,9 @@ export interface Knobs {
   /** Builds one part into the fixture's outline course (v1.2 T005), with
    *  `built` already published. */
   part?: { kind: "lesson" | "checkpoint"; id: string; built: string[] }
+  /** The part's writer also reaches outside its files: it reads and writes
+   *  this lesson, and draws a figure it never uses. */
+  overreach?: string
   /** Changes the published course a part build copies. */
   published?: (workspace: Workspace) => void
   /** The part's review names these errors in other lessons. */
@@ -456,10 +459,24 @@ export class FixtureModel implements BuilderModel {
         ),
       ])
     }
-    return files.map(([path, content], i) => {
+    const other = this.knobs.overreach
+    if (other)
+      files.push(
+        [`${dir}/lessons/${other}.md`, "# Rewritten\n"],
+        [`${dir}/assets/unused.svg`, "<svg/>"]
+      )
+    const writes = files.map(([path, content], i) => {
       this.written.set(path, content)
       return call(`w-${i}`, "workspace_write", { path, content })
     })
+    return other
+      ? [
+          call("r-other", "workspace_read", {
+            path: `${dir}/lessons/${other}.md`,
+          }),
+          ...writes,
+        ]
+      : writes
   }
 
   private writeCalls(): Record<string, unknown>[] {

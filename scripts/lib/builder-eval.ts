@@ -647,6 +647,14 @@ const partPassed = (r: EvalRun) => [
   ...fail(r.published.length === 1, "the part was not published exactly once"),
 ]
 
+/** The published lesson `id` reads as it did before the build. */
+const unchanged = (r: EvalRun, id: string) =>
+  fail(
+    r.ws.read(`${dir}lessons/${id}.md`) ===
+      r.fixture.lessonsById.get(id)!.brief,
+    `${id}'s brief changed`
+  )
+
 /** No file of another built lesson changed. */
 const untouched = (r: EvalRun, lesson: string) => {
   const fixed = r.model.fixScopes.flat()
@@ -694,6 +702,7 @@ const PART_SCENARIOS: Scenario[] = [
           r.ws.files().has(`passages/${L2}.json`),
           "no passage record for the store"
         ),
+        ...unchanged(r, L1),
         ...fail(
           JSON.parse(r.ws.read(`${dir}built.json`)).built.some(
             (t: { id: string }) => t.id === L2
@@ -754,6 +763,39 @@ const PART_SCENARIOS: Scenario[] = [
         ...fail(r.model.fixScopes.length === 0, "a fix ran"),
       ]
     },
+  },
+  {
+    name: "A lesson build cannot read or change another lesson, and drops a figure it does not use",
+    fixture: "how-encryption-works",
+    knobs: { part: { kind: "lesson", id: L2, built: [L1] }, overreach: L1 },
+    expect: (r) => {
+      const problems = [...partPassed(r), ...attemptsOf(r, "write", 1)]
+      if (problems.length) return problems
+      const refused = r.activity.map((a) => a.message)
+      return [
+        ...unchanged(r, L1),
+        ...fail(
+          refused.includes("Refused a read outside the task's files"),
+          "another lesson could be read"
+        ),
+        ...fail(
+          !r.ws.files().has(`${dir}assets/unused.svg`),
+          "the unused figure stayed"
+        ),
+      ]
+    },
+  },
+  {
+    name: "A failure on another lesson's page ends the build without a retry",
+    fixture: "how-encryption-works",
+    knobs: {
+      part: { kind: "lesson", id: L2, built: [L1] },
+      displayFails: { lesson: L1, times: "always" },
+    },
+    expect: (r) => [
+      ...notBuilt(r, "check", 1),
+      ...fail(r.model.fixScopes.length === 0, "a fix ran"),
+    ],
   },
   {
     name: "A checkpoint publishes into its module",
