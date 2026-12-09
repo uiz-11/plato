@@ -81,7 +81,8 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 ### Edge Cases
 
 - Looking back while the session time runs out: the session ends at the next point where it would end today (v1 FR-023), after the learner returns.
-- Leaving with **×** or reloading while looking back returns the learner to their real place, as after **×** today (v1 D3). The look-back is not saved as their place.
+- Leaving with **×** or reloading while looking back returns the learner to their real place, as after **×** today (v1 D3). The look-back is not saved as their place. Unsent typed text is kept as today (v1 D1).
+- Leaving with **×** on the Recall question (FR-010) counts as next time. Reloading on it asks again, since nothing was chosen.
 - Two tabs on one session: one tab looking back does not block the other. **Back to …** opens the session's current place, which may have moved on in the other tab.
 - A skipped lesson, or a Warm up with no earlier lesson, has nothing to look back at for that step.
 - Double tap after **Show answer** still cannot grade (v1.2 patch, [#139](https://github.com/uiz-11/plato/issues/139)); the answer box does not change this.
@@ -100,7 +101,7 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 #### Answer before revealing
 
 - **FR-005** — Each review recall prompt and each warm-up MUST offer an optional answer box before **Show answer**. **Show answer** MUST work with the box empty.
-- **FR-006** — After the reveal, the learner's typed answer MUST show next to the prepared answer. It MUST NOT be marked or change the grade; the learner rates the review themselves as in v1 FR-019. The typed answer MUST be kept with the review or warm-up so that a look-back shows it (FR-002).
+- **FR-006** — After the reveal, the learner's typed answer MUST show next to the prepared answer. It MUST NOT be marked or change the grade; the learner rates the review themselves as in v1 FR-019. The typed answer MUST be kept with the review or warm-up so that a look-back shows it (FR-002). An item answered with the box empty, or before this release, shows no typed answer.
 
 #### Checkpoint result
 
@@ -116,7 +117,7 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 
 #### Warm up
 
-- **FR-013** — Warm up MUST skip a concept the learner was already reviewed on in the same session, and take the next concept of the same lesson in its place when one is left. If none is left, Warm up has fewer prompts, or none.
+- **FR-013** — Warm up MUST skip a concept reviewed earlier in the same session, and take the next concept of the same lesson in its place when one is left. If none is left, Warm up has fewer prompts, or none.
 
 ### Changes to the Baseline
 
@@ -144,6 +145,6 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 
 ## Assumptions
 
-- Looking back covers only the current session and the current lesson or checkpoint. Rereading earlier lessons from the course page is not in this release.
+- Looking back covers the current session, including a lesson finished earlier in it, and the current lesson or checkpoint (FR-001). Rereading lessons from the course page is not in this release.
 - The look-back view for each item is built from what Plato already stores; the v1.3 plan says where any missing piece (such as the typed answer) is kept.
 - A lesson summary (O2), "Last time" on resume (O3), reading mode (#32), build controls (#63), deleting courses (#65) and corrections (#92) are planned for v1.4.
