@@ -29,7 +29,7 @@ import type { Db } from "@/lib/db/client"
 import { build, buildStage, courseRequest } from "@/lib/db/schema"
 import { requestStatus } from "@/lib/engine/status"
 
-import { queuePartByHand } from "./follow"
+import { queuePartByHand, queueRetry } from "./follow"
 import type { CancelResult } from "./publication"
 import {
   BuildAlreadyActive,
@@ -503,6 +503,44 @@ export function buildPart(
     return { ok: false, reason: "unavailable" }
   }
   if (!buildId) return { ok: false, reason: "not_planned" }
+  deps.runner.poke()
+  return { ok: true, buildId }
+}
+
+export type TryAgainResult =
+  | { ok: true; buildId: string }
+  /** ChatGPT cannot build now: not connected, not eligible, or at a limit. */
+  | { ok: false; reason: "connection" }
+  /** The part is not _Not built_: built, building, queued, paused or planned. */
+  | { ok: false; reason: "not_failed" }
+  | { ok: false; reason: "unavailable" }
+
+/**
+ * *Try again* on a lesson or checkpoint that ended _Not built_ (v1.2 FR-006,
+ * D47), once the learner confirmed it uses plan usage again: rebuilds only
+ * that target, with fresh attempts.
+ */
+export function tryAgain(
+  deps: ActionDeps,
+  courseId: string,
+  kind: "lesson" | "checkpoint",
+  id: string
+): TryAgainResult {
+  const reg = usable(deps)
+  if (!reg.ok || reg.usageLimited) return { ok: false, reason: "connection" }
+  const course = deps.course?.(courseId) ?? null
+  if (!course?.course.lessonOutlines)
+    return { ok: false, reason: "unavailable" }
+  let buildId: string | null
+  try {
+    buildId = deps.db.transaction((tx) =>
+      queueRetry(tx, course, kind, id, reg.id, deps.now())
+    )
+  } catch (error) {
+    console.error(`Couldn't queue ${kind} ${id} again`, error)
+    return { ok: false, reason: "unavailable" }
+  }
+  if (!buildId) return { ok: false, reason: "not_failed" }
   deps.runner.poke()
   return { ok: true, buildId }
 }

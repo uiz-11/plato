@@ -244,3 +244,29 @@ export function queuePartByHand(
     at
   )
 }
+
+/**
+ * *Try again* (FR-006, D47): a new build of one _Not built_ lesson or
+ * checkpoint, from Write with no attempts spent. Returns its id, or null when
+ * the target is not _Not built_.
+ */
+export function queueRetry(
+  tx: Conn,
+  course: LoadedCourse,
+  kind: PartKind,
+  id: string,
+  registrationId: string,
+  at: number
+): string | null {
+  if (!course.course.lessonOutlines) return null
+  if (
+    partStatus(course, kind, id, partBuilds(tx, course.id)).status !==
+    "not_built"
+  )
+    return null
+  return enqueuePartBuild(
+    tx,
+    { course, kind, targetId: id, registrationId },
+    at
+  )
+}

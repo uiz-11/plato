@@ -36,6 +36,9 @@ export interface Knobs {
   /** The part's writer also reaches outside its files: it reads and writes
    *  this lesson, and draws a figure it never uses. */
   overreach?: string
+  /** The part's brief cites a source the course does not have, which no
+   *  fix removes: its Write gate fails every attempt (v1.2 T007). */
+  brokenPart?: boolean
   /** Changes the published course a part build copies. */
   published?: (workspace: Workspace) => void
   /** The part's review names these errors in other lessons. */
@@ -451,22 +454,27 @@ export class FixtureModel implements BuilderModel {
     if (part.kind === "checkpoint")
       files.push([
         `${dir}/checkpoints/${part.id}.yaml`,
-        remap(stringify({
-          id: part.id,
-          exercises: this.fixture.checkpoints.get(part.id)!.map((e, i) =>
-            i || !this.knobs.citeInCheckpoint
-              ? e
-              : {
-                  ...e,
-                  explanation: `${e.explanation} :cite[${this.moduleSource(part.id)}]`,
-                }
-          ),
-        })),
+        remap(
+          stringify({
+            id: part.id,
+            exercises: this.fixture.checkpoints.get(part.id)!.map((e, i) =>
+              i || !this.knobs.citeInCheckpoint
+                ? e
+                : {
+                    ...e,
+                    explanation: `${e.explanation} :cite[${this.moduleSource(part.id)}]`,
+                  }
+            ),
+          })
+        ),
       ])
     else {
-      const { lesson, brief: fixtureBrief } =
-        this.fixture.lessonsById.get(part.id)!
-      const brief = remap(fixtureBrief)
+      const { lesson, brief: fixtureBrief } = this.fixture.lessonsById.get(
+        part.id
+      )!
+      const brief =
+        remap(fixtureBrief) +
+        (this.knobs.brokenPart ? "\n\nA claim. :cite[src-missing]\n" : "")
       const yaml = remap(
         stringify({
           ...lesson,

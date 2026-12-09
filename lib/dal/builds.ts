@@ -29,6 +29,9 @@ import {
 import { getDb } from "@/lib/db/client"
 import { build } from "@/lib/db/schema"
 import { plural } from "@/lib/engine/labels"
+import { partStatus } from "@/lib/engine/status"
+
+import { readBuildBlock } from "./chatgpt"
 
 /** The build page (spec FR-015, FR-016; WF-D1–D4). */
 export interface BuildPageView {
@@ -62,6 +65,20 @@ export interface BuildPageView {
   laterByOperator: boolean
   /** The published course, once *Done* (WF-D4). */
   course: { id: string; title: string; meta: string } | null
+  /**
+   * A lesson or checkpoint build's target (v1.2 D47, D48): its course, its
+   * short name ("Lesson 3"), whether **Try again** is offered (this build is
+   * the target's latest outcome, _Not built_, and ChatGPT can build now), and
+   * the build that tried it again since, if one did. Null for a course build.
+   */
+  part: {
+    courseId: string
+    kind: "lesson" | "checkpoint"
+    id: string
+    label: string
+    canTryAgain: boolean
+    retriedAs: string | null
+  } | null
 }
 
 /** One in-app build for its page, or null for an unknown build. */
@@ -123,8 +140,14 @@ export async function getBuildPage(
       ? detail.stage
       : null
 
+  const part =
+    detail.part && detail.courseId
+      ? partView(db, buildId, detail.courseId, detail.part, detail.request)
+      : null
+
+  // A part build's later builds are its target's, in `part` (D48).
   const later =
-    detail.state === "not_built" && row
+    detail.state === "not_built" && row && !part
       ? (db
           .select({ id: build.id, origin: build.origin })
           .from(build)
@@ -150,6 +173,55 @@ export async function getBuildPage(
     accounts,
     startOverOf: row?.startOverOf ?? null,
     course,
+    part,
+  }
+}
+
+/** What a lesson or checkpoint build's page offers (v1.2 D47, D48). */
+function partView(
+  db: ReturnType<typeof getDb>,
+  buildId: string,
+  courseId: string,
+  target: { kind: "lesson" | "checkpoint"; id: string },
+  name: string
+): NonNullable<BuildPageView["part"]> {
+  const builds = db
+    .select({
+      id: build.id,
+      seq: build.seq,
+      courseId: build.courseId,
+      targetKind: build.targetKind,
+      targetId: build.targetId,
+      state: build.state,
+      notBuiltReason: build.notBuiltReason,
+    })
+    .from(build)
+    .where(
+      and(
+        eq(build.courseId, courseId),
+        eq(build.targetKind, target.kind),
+        eq(build.targetId, target.id)
+      )
+    )
+    .all()
+  const self = builds.find((b) => b.id === buildId)
+  const retried = builds
+    .filter((b) => self && b.seq > self.seq && b.state !== "cancelled")
+    .sort((a, b) => b.seq - a.seq)[0]
+  const loaded = getCourse(courseId)
+  const status = loaded
+    ? partStatus(loaded, target.kind, target.id, builds)
+    : null
+  return {
+    courseId,
+    ...target,
+    // "Lesson 3: Why leap years exist" → "Lesson 3".
+    label: /^(Lesson|Checkpoint) \d+/.exec(name)?.[0] ?? name,
+    canTryAgain:
+      status?.status === "not_built" &&
+      status.buildId === buildId &&
+      readBuildBlock() === null,
+    retriedAs: retried?.id ?? null,
   }
 }
 

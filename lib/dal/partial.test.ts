@@ -32,6 +32,7 @@ import {
   getSourcesView,
   getSyllabusView,
 } from "./course"
+import { getBuildPage } from "./builds"
 import { applyPlayerEvent, getPlayerUnit } from "./player"
 import { startNewSession } from "./sessions"
 import { getTodayView } from "./today"
@@ -537,6 +538,72 @@ describe("builds Plato queues as the learner goes (v1.2 T006, D44)", () => {
       id: first.id,
       state: "queued",
     })
+  })
+
+  it("offers Try again on a part's latest failure only, and links an older one to its retry (D48)", async () => {
+    useCourse([L1])
+    asAppCourse()
+    const put = (id: string, seq: number, state: BuildState) =>
+      db
+        .insert(build)
+        .values({
+          id,
+          seq,
+          requestId: REQUEST,
+          origin: "app",
+          registrationId: "r1",
+          state,
+          stage: "write",
+          notBuiltReason:
+            state === "not_built" ? "The sources fell short." : null,
+          courseId: ENC,
+          targetKind: "lesson",
+          targetId: L2.id,
+          createdAt: at,
+          updatedAt: at,
+          finishedAt: state === "queued" ? null : at,
+        })
+        .run()
+    put("b-failed", 10, "not_built")
+    expect((await getBuildPage("b-failed"))!.part).toMatchObject({
+      label: "Lesson 2",
+      canTryAgain: true,
+      retriedAs: null,
+    })
+
+    // Tried again: the failure is no longer the latest outcome.
+    put("b-retry", 11, "queued")
+    expect((await getBuildPage("b-failed"))!.part).toMatchObject({
+      canTryAgain: false,
+      retriedAs: "b-retry",
+    })
+
+    // The retry was cancelled: the failure is the latest outcome again.
+    db.update(build)
+      .set({ state: "cancelled", finishedAt: at })
+      .where(eq(build.id, "b-retry"))
+      .run()
+    expect((await getBuildPage("b-failed"))!.part).toMatchObject({
+      canTryAgain: true,
+      retriedAs: null,
+    })
+
+    // Tried again and failed again: only the newer failure offers it.
+    put("b-failed-again", 12, "not_built")
+    expect((await getBuildPage("b-failed"))!.part).toMatchObject({
+      canTryAgain: false,
+      retriedAs: "b-failed-again",
+    })
+    expect((await getBuildPage("b-failed-again"))!.part).toMatchObject({
+      canTryAgain: true,
+      retriedAs: null,
+    })
+
+    // And never while ChatGPT cannot build.
+    connection("not_connected")
+    expect((await getBuildPage("b-failed-again"))!.part!.canTryAgain).toBe(
+      false
+    )
   })
 
   it("queues nothing when one of a step's builds cannot be queued, and the lesson still starts", async () => {
