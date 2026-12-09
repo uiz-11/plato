@@ -168,8 +168,8 @@ function unbuiltHeader(
 ): CourseHeaderView["unbuilt"] {
   const s = targetStatus(c, next, readRequestBuilds(getDb()))
   if (s.status === "built") return null
-  // Only a part waiting to start waits for the connection; one that wasn't
-  // built keeps its reason and build page (FR-003).
+  // Only a _Planned_ part waits for the connection; one with a build keeps its
+  // status and build page (FR-003).
   const waits = waitsForConnection(s.status) && readBuildBlock() !== null
   const name = targetLabel(c, next)
   return {
@@ -202,12 +202,15 @@ function connectionNotice(c: CourseState): CourseHeaderView["connection"] {
     checkpoints.length === 1 && `Checkpoint ${checkpoints[0]}`,
     checkpoints.length > 1 && `${checkpoints.length} checkpoints`,
   ].filter(Boolean)
-  const reconnect = block !== "usage_limit" && block !== "not_eligible"
+  const until =
+    block === "usage_limit"
+      ? "then"
+      : block === "not_eligible"
+        ? "you switch accounts"
+        : "you do"
   return {
     title: buildBlockLine(block, "this course"),
-    detail: `${parts.join(" and ")} can't be built until ${
-      reconnect ? "you do" : "then"
-    }. Built lessons still work.`,
+    detail: `${parts.join(" and ")} can't be built until ${until}. Built lessons still work.`,
     settings: block !== "usage_limit",
   }
 }

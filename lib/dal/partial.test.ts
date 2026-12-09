@@ -288,16 +288,28 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
   })
 
   it.each([
-    ["connected", true, "You've reached your ChatGPT usage limit", false],
-    ["not_eligible", false, "This ChatGPT account can't build courses", true],
+    [
+      "connected",
+      true,
+      "You've reached your ChatGPT usage limit",
+      "then",
+      false,
+    ],
+    [
+      "not_eligible",
+      false,
+      "This ChatGPT account can't build courses",
+      "you switch accounts",
+      true,
+    ],
   ])(
     "words the course's connection notice for %s (WF-C2)",
-    async (state, usageLimited, title, settings) => {
+    async (state, usageLimited, title, until, settings) => {
       useCourse([L1])
       connection(state, usageLimited)
       const notice = (await getCourseHeader(ENC)).connection!
       expect(notice.title).toContain(title)
-      expect(notice.detail).toContain("can't be built until then.")
+      expect(notice.detail).toContain(`can't be built until ${until}.`)
       expect(notice.settings).toBe(settings)
     }
   )
@@ -333,6 +345,22 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
     const [m1, m2] = (await getSyllabusView(ENC)).modules
     expect(m1.checkpoint.build).toMatchObject({ state: "waiting", offer: null })
     expect(m2.lessons[0].build).toMatchObject({ state: "waiting", offer: null })
+  })
+
+  it("a queued build keeps its status and build page when ChatGPT cannot build, in the header and in Syllabus (WF-C2)", async () => {
+    useCourse([L1])
+    putLesson(db, ENC, L1.id, { at: at - 864e5, day: "2026-11-23" })
+    const buildId = putBuild(L2.id, "queued")
+    connection("not_connected")
+    expect((await getCourseHeader(ENC)).unbuilt).toMatchObject({
+      line: "Lesson 2 is queued",
+      state: "queued",
+      buildId,
+    })
+    const [m1, m2] = (await getSyllabusView(ENC)).modules
+    expect(m1.lessons[1].build).toMatchObject({ state: "queued", buildId })
+    // Only a Planned part waits for ChatGPT.
+    expect(m2.lessons[0].build).toMatchObject({ state: "waiting" })
   })
 
   it("shows no connection notice on a course built whole", async () => {

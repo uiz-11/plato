@@ -164,7 +164,7 @@ function LessonRow({
           startOver={false}
           part={`Lesson ${l.number}`}
         />
-      ) : l.build?.state === "planned" || l.build?.state === "waiting" ? (
+      ) : l.build?.offer ? (
         <PartMenu
           courseId={courseId}
           kind="lesson"
