@@ -23,6 +23,7 @@ import type { ScheduleRow } from "@/lib/engine/schedule"
 import {
   lastUsedAt,
   type LessonProgress,
+  type PartBuild,
   type RequestBuild,
 } from "@/lib/engine/status"
 import type { TodayCourse } from "@/lib/engine/today"
@@ -147,12 +148,23 @@ function courseState(
         .filter((a) => a.courseId === id && a.exerciseId !== null)
         .map((a) => a.exerciseId as string)
     ),
+    builtLessons: new Set(loaded.lessonsById.keys()),
+    builtCheckpoints: new Set(loaded.checkpoints.keys()),
     lastUsedAt: lastUsedAt(lessons.values(), started),
     hadSession: started.length > 0,
     // Drafts (test hooks only) sort as published at the epoch.
     publishedAt: loaded.published?.publishedAt ?? "1970-01-01T00:00:00Z",
     length: loaded.lengthLabel,
   }
+}
+
+/** Whether the course still has lessons or checkpoints to build (v1.2). */
+export function isPartial(c: Pick<CourseState, "loaded">): boolean {
+  const { loaded } = c
+  return (
+    loaded.lessonsById.size < loaded.outline.length ||
+    loaded.checkpoints.size < loaded.course.modules.length
+  )
 }
 
 /** One course's state, or null when it is not listed. */
@@ -251,8 +263,11 @@ export function readRequests(db: Conn) {
     .all()
 }
 
-/** Every build's outcome, for request statuses (spec FR-009). */
-export function readRequestBuilds(db: Conn): RequestBuild[] {
+/**
+ * Every build's outcome, for request statuses (spec FR-009) and the build
+ * status of lessons and checkpoints (v1.2 D17, D31).
+ */
+export function readRequestBuilds(db: Conn): Array<RequestBuild & PartBuild> {
   return db
     .select({
       id: build.id,
@@ -262,6 +277,9 @@ export function readRequestBuilds(db: Conn): RequestBuild[] {
       state: build.state,
       notBuiltReason: build.notBuiltReason,
       finishedAt: build.finishedAt,
+      courseId: build.courseId,
+      targetKind: build.targetKind,
+      targetId: build.targetId,
     })
     .from(build)
     .all()

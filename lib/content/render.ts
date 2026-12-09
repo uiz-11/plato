@@ -663,12 +663,7 @@ export function renderLesson(
     lesson,
     assetsDir: join(course.dir, "assets"),
   }
-  const md = (value: string, path: (string | number)[], blank = false) =>
-    renderInline(value, ctx, { file: files.yaml, path, blank })
-  const opts = (list: Opt[], path: (string | number)[]): RenderedOptions =>
-    Object.fromEntries(
-      list.map((o, i) => [o.id, md(o.text, [...path, i, "text"])])
-    )
+  const { md, opts } = inlineRenderers(ctx, files.yaml)
 
   const whyThisMatters = md(lesson.whyThisMatters, ["whyThisMatters"])
   for (const q of lesson.keyQuestions)
@@ -723,11 +718,112 @@ export function renderLesson(
   }
 }
 
+type Md = (
+  value: string,
+  path: (string | number)[],
+  blank?: boolean
+) => HastRoot
+type Opts = (list: Opt[], path: (string | number)[]) => RenderedOptions
+
+/** Inline renderers for one content file, against `ctx`. */
+function inlineRenderers(
+  ctx: RenderContext,
+  file: string
+): { md: Md; opts: Opts } {
+  const md: Md = (value, path, blank = false) =>
+    renderInline(value, ctx, { file, path, blank })
+  const opts: Opts = (list, path) =>
+    Object.fromEntries(
+      list.map((o, i) => [o.id, md(o.text, [...path, i, "text"])])
+    )
+  return { md, opts }
+}
+
+/**
+ * The built lesson of `moduleId` a checkpoint exercise is on: the one whose
+ * brief holds its anchor, which its "In the brief" link opens; else the one
+ * teaching its first concept (a checkpoint exercise tags concepts of its
+ * module, v1.2 D4, D7).
+ */
+export function checkpointExerciseLesson(
+  course: LoadedCourse,
+  moduleId: string,
+  exercise: Pick<Exercise, "id" | "anchor" | "concepts">
+): string {
+  const lessons = (
+    course.course.modules.find((m) => m.id === moduleId)?.lessons ?? []
+  ).flatMap((id) => course.lessonsById.get(id) ?? [])
+  const anchor = new RegExp(
+    `^::anchor\\{#${exercise.anchor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\}`,
+    "m"
+  )
+  const found =
+    lessons.find((l) => anchor.test(l.brief)) ??
+    lessons.find((l) =>
+      l.lesson.concepts.some((c) => c.id === exercise.concepts[0])
+    )
+  if (!found)
+    throw new Error(
+      `course "${course.id}" has no lesson of "${moduleId}" for exercise "${exercise.id}"`
+    )
+  return found.lesson.id
+}
+
+/**
+ * Renders a checkpoint's exercises, each in the context of the built lesson
+ * it is on (`checkpointExerciseLesson`): that lesson's guesses and
+ * misconceptions resolve, and its figures load. For an in-app course, whose
+ * checkpoint exercises live in `checkpoints/<module-id>.yaml` and in no lesson
+ * file (v1.2 D4); `exercises` defaults to that file's. Keyed by exercise id,
+ * with the lesson each is on. Throws on content the validator would reject.
+ * Not memoized; `getRenderedCheckpoint` is.
+ */
+export function renderCheckpointExercises(
+  course: LoadedCourse,
+  moduleId: string,
+  exercises: readonly Exercise[] = course.checkpoints.get(moduleId) ?? []
+): Record<string, RenderedExercise & { lessonId: string }> {
+  const file = `courses/${course.id}/checkpoints/${moduleId}.yaml`
+  return Object.fromEntries(
+    exercises.map((e, i) => {
+      const lessonId = checkpointExerciseLesson(course, moduleId, e)
+      const { md, opts } = inlineRenderers(
+        {
+          sourceNumbers: course.sourceNumbers,
+          lesson: course.lessonsById.get(lessonId)!.lesson,
+          assetsDir: join(course.dir, "assets"),
+        },
+        file
+      )
+      return [
+        e.id,
+        { ...renderExercise(e, ["exercises", i], md, opts), lessonId },
+      ]
+    })
+  )
+}
+
+/**
+ * A built checkpoint's rendered exercises (`renderCheckpointExercises`), or
+ * null when the course or checkpoint is unknown. Memoized in production.
+ */
+export function getRenderedCheckpoint(
+  courseId: string,
+  moduleId: string,
+  opts: LoadOptions = {}
+): Record<string, RenderedExercise & { lessonId: string }> | null {
+  const course = getCourse(courseId, opts)
+  if (!course?.checkpoints.has(moduleId)) return null
+  return memo(`rendered-checkpoint\0${course.dir}\0${moduleId}`, () =>
+    readOnly(renderCheckpointExercises(course, moduleId))
+  )
+}
+
 function renderExercise(
   e: Exercise,
   path: (string | number)[],
-  md: (value: string, path: (string | number)[], blank?: boolean) => HastRoot,
-  opts: (list: Opt[], path: (string | number)[]) => RenderedOptions
+  md: Md,
+  opts: Opts
 ): RenderedExercise {
   const out: RenderedExercise = {
     prompt: md(e.prompt, [...path, "prompt"], e.type === "fill"),

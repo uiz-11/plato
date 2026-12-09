@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { PlayIcon } from "lucide-react"
 
 import { startSession } from "@/app/actions/sessions"
@@ -34,6 +35,32 @@ export function CourseHeader({ header }: { header: CourseHeaderView }) {
           <p className="text-xs text-muted-foreground">{header.meta}</p>
         </div>
       </div>
+      {header.unbuilt && (
+        // The next lesson or checkpoint is not built: its status, not a
+        // button that does nothing (v1.2 FR-011, D31; T009 styles it).
+        <div
+          data-slot="course-build-status"
+          className="flex flex-col gap-1 text-sm md:items-end"
+        >
+          <p className="font-medium">{header.unbuilt.line}</p>
+          {header.unbuilt.blockLine && (
+            <p className="text-muted-foreground">{header.unbuilt.blockLine}</p>
+          )}
+          {header.unbuilt.block && header.unbuilt.block !== "usage_limit" && (
+            <Link href="/settings" className="underline underline-offset-4">
+              Open Settings
+            </Link>
+          )}
+          {!header.unbuilt.block && header.unbuilt.buildId && (
+            <Link
+              href={`/builds/${header.unbuilt.buildId}`}
+              className="underline underline-offset-4"
+            >
+              View build
+            </Link>
+          )}
+        </div>
+      )}
       {header.mainButton && (
         <form
           action={startSession.bind(null, {

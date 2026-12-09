@@ -8,14 +8,17 @@ import {
   RECALL_EXERCISES_MIN,
   WARMUP_PROMPTS,
 } from "./constants"
+import { UNBUILT_STATUS_WORD, unbuiltLine } from "./labels"
 import {
   lessonNumber,
   lessonStatus,
   moduleOfLesson,
   statusOf,
   syllabusLessons,
+  targetStatus,
   type CourseProgress,
   type LessonProgress,
+  type PartBuild,
 } from "./status"
 import type { Day, LessonPosition } from "./types"
 
@@ -375,21 +378,29 @@ export function completeLesson(
  * - otherwise, on any lesson but the course's last: the hook, prefixed with
  *   "Next, Lesson M:" when *M* is not *Completed*;
  * - otherwise none.
+ * A next part that is not built says its status instead: "Checkpoint N is
+ * building.", "Next, Lesson M (queued): …" (v1.2 D31).
  */
 export function celebrationLine(
   cp: CourseProgress,
-  lesson: Pick<Lesson, "id" | "hook">
+  lesson: Pick<Lesson, "id" | "hook">,
+  builds: readonly PartBuild[] = []
 ): string | null {
   const { course } = cp
   const mod = moduleOfLesson(course, lesson.id)
   if (mod.lessons.every((id) => statusOf(cp, id) === "completed")) {
     const n = course.modules.indexOf(mod) + 1
-    return `Checkpoint ${n} is open.`
+    const s = targetStatus(cp, { kind: "checkpoint", moduleId: mod.id }, builds)
+    return s.status === "built"
+      ? `Checkpoint ${n} is open.`
+      : `${unbuiltLine(`Checkpoint ${n}`, s.status)}.`
   }
   const order = syllabusLessons(course)
   const next = order[order.indexOf(lesson.id) + 1]
   if (next === undefined || !lesson.hook) return null
-  return statusOf(cp, next) === "completed"
-    ? lesson.hook.text
-    : `Next, Lesson ${lessonNumber(course, next)}: ${lesson.hook.text}`
+  if (statusOf(cp, next) === "completed") return lesson.hook.text
+  const s = targetStatus(cp, { kind: "lesson", lessonId: next }, builds)
+  const status =
+    s.status === "built" ? "" : ` (${UNBUILT_STATUS_WORD[s.status]})`
+  return `Next, Lesson ${lessonNumber(course, next)}${status}: ${lesson.hook.text}`
 }

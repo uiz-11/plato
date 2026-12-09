@@ -123,17 +123,42 @@ export const done = (
 export const skipped = (lessonId: string, over: Partial<LessonProgress> = {}) =>
   row(lessonId, { skipped: true, ...over })
 
+/**
+ * A course with progress. Everything is built unless `built` names the built
+ * lessons and checkpoints (module ids) of a partial course (v1.2 D29); an
+ * unbuilt checkpoint has no exercises, as the loader leaves it.
+ */
 export function progress(
   rows: LessonProgress[] = [],
   answered: string[] = [],
-  course: Course = testCourse()
+  course: Course = testCourse(),
+  built?: { lessons: string[]; checkpoints: string[] }
 ): CourseProgress {
+  const lessons = course.modules.flatMap((m) => m.lessons)
+  const checkpoints = built?.checkpoints ?? course.modules.map((m) => m.id)
   return {
-    course,
+    course: built
+      ? {
+          ...course,
+          modules: course.modules.map((m) =>
+            checkpoints.includes(m.id) ? m : { ...m, checkpoint: [] }
+          ),
+        }
+      : course,
     lessons: new Map(rows.map((r) => [r.lessonId, r])),
     checkpointAnswered: new Set(answered),
+    builtLessons: new Set(built?.lessons ?? lessons),
+    builtCheckpoints: new Set(checkpoints),
   }
 }
+
+/** A partial course: `lessons` and `checkpoints` built, the rest not. */
+export const partial = (
+  rows: LessonProgress[],
+  lessons: string[],
+  checkpoints: string[] = [],
+  answered: string[] = []
+) => progress(rows, answered, testCourse(), { lessons, checkpoints })
 
 export const M1 = ["x1", "x2", "x3", "x4", "x5", "x6"]
 export const M2 = ["y1", "y2", "y3", "y4", "y5", "y6"]

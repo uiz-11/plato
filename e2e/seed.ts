@@ -249,6 +249,26 @@ export class Seed {
   }
 
   /**
+   * A queued build of one lesson or checkpoint of `courseId` (v1.2 D13). The
+   * server's runner leaves it queued until T006 (D19).
+   */
+  partBuild(
+    id: string,
+    requestId: string,
+    courseId: string,
+    targetKind: "lesson" | "checkpoint",
+    targetId: string
+  ): this {
+    this.build(id, requestId, { state: "queued", stage: "write" })
+    this.db
+      .prepare(
+        "UPDATE build SET course_id = ?, target_kind = ?, target_id = ? WHERE id = ?"
+      )
+      .run(courseId, targetKind, targetId, id)
+    return this
+  }
+
+  /**
    * A build paused for the usage limit at the front of the queue, and one
    * queued behind it (`b-mrna`, `b-stoic`).
    */

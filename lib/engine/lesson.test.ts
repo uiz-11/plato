@@ -27,6 +27,7 @@ import {
   done,
   progress,
   row,
+  partial,
   skipped,
   testCourse,
   testLesson,
@@ -418,5 +419,36 @@ describe("completion and the celebration line", () => {
         lessons.l1
       )
     ).toBe("Why does it break?")
+  })
+
+  // v1.2 D31: a next part that is not built says its status.
+  it("says the status of an unbuilt next lesson or checkpoint", () => {
+    const building = {
+      id: "b1",
+      seq: 1,
+      courseId: "c",
+      targetKind: "lesson" as const,
+      targetId: "l2",
+      state: "building" as const,
+      notBuiltReason: null,
+    }
+    expect(
+      celebrationLine(partial([done("l1")], ["l1"]), lessons.l1, [building])
+    ).toBe("Next, Lesson 2 (building): Why does it break?")
+    expect(celebrationLine(partial([done("l1")], ["l1"]), lessons.l1)).toBe(
+      "Next, Lesson 2 (planned): Why does it break?"
+    )
+    const failed = {
+      ...building,
+      targetKind: "checkpoint" as const,
+      targetId: "m1",
+      state: "not_built" as const,
+      notBuiltReason: "Too few exercises",
+    }
+    const m1 = partial([done("l1"), done("l2")], ["l1", "l2"])
+    expect(celebrationLine(m1, lessons.l2, [failed])).toBe(
+      "Checkpoint 1 wasn't built."
+    )
+    expect(celebrationLine(m1, lessons.l2)).toBe("Checkpoint 1 is planned.")
   })
 })
