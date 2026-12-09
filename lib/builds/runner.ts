@@ -59,6 +59,7 @@ import {
   type CancelResult,
   type PublisherDeps,
 } from "./publication"
+import { followPublication } from "./follow"
 import { frontOfQueue } from "./queue"
 import { seedPart } from "./sources"
 import { keepsStartOverFiles } from "./requests"
@@ -245,7 +246,8 @@ export class BuildRunner {
       db,
       roots,
       this.deps.now(),
-      this.planned
+      this.planned,
+      this.onDone
     )
     const discarded = discardUncommitted(roots.built, this.publishing())
     discardUnlistedParts(roots.built, this.deps.sources, this.publishingParts())
@@ -337,9 +339,7 @@ export class BuildRunner {
   }
 
   /** A lesson or checkpoint build that ended without publishing, if it is one. */
-  private endedPart(
-    buildId: string
-  ): {
+  private endedPart(buildId: string): {
     courseId: string
     part: { kind: "lesson" | "checkpoint"; id: string }
   } | null {
@@ -363,6 +363,12 @@ export class BuildRunner {
       return null
     return { courseId: row.courseId, part: { kind: row.kind, id: row.id } }
   }
+
+  /** What follows a publication, in its build's last transaction (D39, D44). */
+  private readonly onDone = followPublication({
+    builtRoot: this.deps.roots.built,
+    canBuild: (registrationId) => this.unusable(registrationId) === null,
+  })
 
   /** The course id a build's workspace plans to publish. */
   private readonly planned = (buildId: string) =>
@@ -458,7 +464,13 @@ export class BuildRunner {
         this.planned
       )
       if (courseId) {
-        this.apply(front.id, { type: "published", courseId })
+        applyIfAllowed(
+          this.deps.db,
+          front.id,
+          { type: "published", courseId },
+          this.deps.now(),
+          this.onDone
+        )
         await this.cleanUp(front.id)
         return true
       }
@@ -538,6 +550,7 @@ export class BuildRunner {
           }),
         workspace,
         now,
+        onDone: this.onDone,
         publish: (this.deps.publisher ?? appPublisher)({
           db,
           buildId,

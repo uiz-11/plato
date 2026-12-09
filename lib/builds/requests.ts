@@ -23,11 +23,13 @@ import {
 } from "@/lib/builder/types"
 import { TransitionError } from "@/lib/builder/machine"
 import type { ConnectionState } from "@/lib/chatgpt/state"
+import type { LoadedCourse } from "@/lib/content/load"
 import type { NotBuiltEntry, PublishedEntry } from "@/lib/content/schema"
 import type { Db } from "@/lib/db/client"
 import { build, buildStage, courseRequest } from "@/lib/db/schema"
 import { requestStatus } from "@/lib/engine/status"
 
+import { queuePartByHand } from "./follow"
 import type { CancelResult } from "./publication"
 import {
   BuildAlreadyActive,
@@ -75,6 +77,8 @@ export interface ActionDeps {
   }
   /** Milliseconds since the epoch. */
   now: () => number
+  /** A published course by id, for lesson and checkpoint builds (v1.2 D44). */
+  course?: (courseId: string) => LoadedCourse | null
 }
 
 /** Why a build could not start. */
@@ -462,4 +466,43 @@ export function startOver(deps: ActionDeps, buildId: string): StartResult {
   const reg = usable(deps)
   if (!reg.ok) return { ok: false, reason: "connection", state: reg.state }
   return enqueue(deps, row.requestId, reg, buildId, startOverKind(row))
+}
+
+export type BuildPartResult =
+  | { ok: true; buildId: string }
+  /** ChatGPT cannot build now: not connected, not eligible, or at a limit. */
+  | { ok: false; reason: "connection" }
+  /** The part is built, building, queued, paused or *Not built*, or a
+   *  checkpoint's module is not built yet. */
+  | { ok: false; reason: "not_planned" }
+  | { ok: false; reason: "unavailable" }
+
+/**
+ * *Build lesson* or *Build checkpoint* on *Syllabus* (v1.2 FR-003, D44(c)):
+ * queues a _Planned_ part of an in-app course. Nothing it refuses is an
+ * error to show; the page shows the status and connection action instead.
+ */
+export function buildPart(
+  deps: ActionDeps,
+  courseId: string,
+  kind: "lesson" | "checkpoint",
+  id: string
+): BuildPartResult {
+  const reg = usable(deps)
+  if (!reg.ok || reg.usageLimited) return { ok: false, reason: "connection" }
+  const course = deps.course?.(courseId) ?? null
+  if (!course?.course.lessonOutlines)
+    return { ok: false, reason: "unavailable" }
+  let buildId: string | null
+  try {
+    buildId = deps.db.transaction((tx) =>
+      queuePartByHand(tx, course, kind, id, reg.id, deps.now())
+    )
+  } catch (error) {
+    console.error(`Couldn't queue the build of ${kind} ${id}`, error)
+    return { ok: false, reason: "unavailable" }
+  }
+  if (!buildId) return { ok: false, reason: "not_planned" }
+  deps.runner.poke()
+  return { ok: true, buildId }
 }

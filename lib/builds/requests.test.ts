@@ -383,7 +383,16 @@ describe("queue blocking (FR-008, FR-010, T010)", () => {
     expect(continueBuild(deps, built(b))).toEqual({ ok: true })
     await h.drain()
     expect(state(built(b)).state).toBe("done")
-    expect(h.calls.every((c) => c.buildId === built(b))).toBe(true)
+    // Only b's request spent usage: its outline, then the Lesson 1 it queued.
+    const ofB = new Set(
+      h.db
+        .select({ id: build.id })
+        .from(build)
+        .where(eq(build.requestId, b.requestId))
+        .all()
+        .map((r) => r.id)
+    )
+    expect(h.calls.every((c) => ofB.has(c.buildId))).toBe(true)
   }, 60_000)
 })
 

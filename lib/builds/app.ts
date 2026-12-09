@@ -8,6 +8,7 @@ import { now } from "@/lib/clock"
 import {
   catalogPublished,
   catalogRoots,
+  getCourse,
   readNotBuilt,
 } from "@/lib/content/load"
 import { dbPath, getDb } from "@/lib/db/client"
@@ -78,6 +79,7 @@ export function actionDeps(): ActionDeps {
     db: getDb(),
     connection: getChatGPT(),
     runner: getRunner(),
+    course: (id) => getCourse(id),
     catalog: () => ({
       published: catalogPublished(roots),
       notBuilt: readNotBuilt(roots.deployed),

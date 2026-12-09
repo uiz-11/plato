@@ -7,11 +7,13 @@ import { requireLearner } from "@/lib/auth/learner"
 import { actionDeps } from "@/lib/builds/app"
 import type { CancelResult } from "@/lib/builds/publication"
 import {
+  buildPart as queuePart,
   buildSavedRequest,
   cancelAppBuild,
   continueBuild as continuePaused,
   startOver,
   submitRequest,
+  type BuildPartResult,
   type ContinueResult,
   type StartResult,
 } from "@/lib/builds/requests"
@@ -81,6 +83,26 @@ export async function cancelBuild(buildId: unknown): Promise<CancelResult> {
 export async function startOverBuild(buildId: unknown): Promise<StartResult> {
   await requireLearner()
   const result = startOver(actionDeps(), Id.parse(buildId))
+  refresh()
+  return result
+}
+
+/**
+ * *Build lesson* or *Build checkpoint* on *Syllabus* (v1.2 FR-003, D44(c)):
+ * queues a _Planned_ part of an in-app course. A refusal is not an error.
+ */
+export async function buildPart(
+  courseId: unknown,
+  kind: unknown,
+  id: unknown
+): Promise<BuildPartResult> {
+  await requireLearner()
+  const result = queuePart(
+    actionDeps(),
+    Id.parse(courseId),
+    z.enum(["lesson", "checkpoint"]).parse(kind),
+    Id.parse(id)
+  )
   refresh()
   return result
 }

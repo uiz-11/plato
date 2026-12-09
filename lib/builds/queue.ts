@@ -9,6 +9,7 @@ import { and, asc, eq, inArray } from "drizzle-orm"
 import {
   createBuild,
   type CarriedStages,
+  type Conn,
   type NewBuild,
 } from "@/lib/builder/store"
 import {
@@ -106,7 +107,7 @@ export interface EnqueuePartOptions {
  * usage on one (v1.2 FR-014, D15).
  */
 export function enqueuePartBuild(
-  db: Db,
+  db: Conn,
   { course, kind, targetId, registrationId }: EnqueuePartOptions,
   at: number,
   id: string = randomUUID()
@@ -144,7 +145,7 @@ export function enqueuePartBuild(
 }
 
 function insert(
-  db: Db,
+  db: Conn,
   b: NewBuild,
   at: number,
   carry: CarriedStages | null

@@ -29,7 +29,12 @@ import { and, eq, inArray } from "drizzle-orm"
 
 import { courseHash } from "@/lib/builder/evidence"
 import { targetAudit, targetFiles, type Part } from "@/lib/builder/part"
-import { applyEvent, BuildNotRunning, loadBuild } from "@/lib/builder/store"
+import {
+  applyEvent,
+  BuildNotRunning,
+  loadBuild,
+  type DoneHook,
+} from "@/lib/builder/store"
 import type { Publisher } from "@/lib/builder/stages"
 import { ACTIVE_BUILD_STATES, isPartKind } from "@/lib/builder/types"
 import { Workspace } from "@/lib/builder/workspace"
@@ -649,7 +654,8 @@ export function completeCommittedPublications(
   db: Db,
   roots: CatalogRoots,
   at: number,
-  planned: PlannedCourse
+  planned: PlannedCourse,
+  onDone?: DoneHook
 ): string[] {
   const done: string[] = []
   for (const b of db
@@ -673,7 +679,7 @@ export function completeCommittedPublications(
     .all()) {
     const courseId = committedCourse(roots.built, b, planned)
     if (!courseId) continue
-    applyEvent(db, b.id, { type: "published", courseId }, at)
+    applyEvent(db, b.id, { type: "published", courseId }, at, onDone)
     done.push(b.id)
   }
   return done

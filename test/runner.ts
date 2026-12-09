@@ -3,7 +3,7 @@
 // publication and event-stream tests only.
 
 import { randomUUID } from "node:crypto"
-import { mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -112,11 +112,26 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
   /** The model for the build now running, as a fresh process would make it. */
   const model = (): BuilderModel => {
     const row = t.db
-      .select({ id: build.id, requestId: build.requestId })
+      .select({
+        id: build.id,
+        requestId: build.requestId,
+        kind: build.targetKind,
+        targetId: build.targetId,
+        courseId: build.courseId,
+      })
       .from(build)
       .where(and(eq(build.origin, "app"), eq(build.state, "building")))
       .get()!
     const f = fixtures.get(row.requestId)!
+    // A lesson or checkpoint build plays its part of the fixture (v1.2 T006).
+    const part =
+      (row.kind === "lesson" || row.kind === "checkpoint") && row.targetId
+        ? {
+            kind: row.kind,
+            id: row.targetId,
+            built: listedParts(roots.built, row.courseId!),
+          }
+        : undefined
     const fixture = loadCourseDir(
       join(FIXTURES, "courses", f.id),
       null,
@@ -126,7 +141,7 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
       fixture,
       new Workspace(join(workspaces, row.id)),
       row.requestId,
-      f.knobs
+      part ? { ...f.knobs, part } : f.knobs
     )
     return {
       webSearch: false,
@@ -205,4 +220,13 @@ export function createHarness(deps: Partial<RunnerDeps> = {}): Harness {
     },
   }
   return h
+}
+
+/** The ids `built.json` of a built course lists. */
+function listedParts(builtRoot: string, courseId: string): string[] {
+  const file = join(builtRoot, "courses", courseId, "built.json")
+  if (!existsSync(file)) return []
+  return (
+    JSON.parse(readFileSync(file, "utf8")) as { built: { id: string }[] }
+  ).built.map((t) => t.id)
 }
