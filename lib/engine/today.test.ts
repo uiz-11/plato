@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import { DAILY_CAP } from "./constants"
 import { initialSchedule, type ScheduleRow } from "./schedule"
-import type { CourseProgress } from "./status"
-import { done, M1, M2, progress, row, skipped } from "./test-course"
+import type { CourseProgress, PartBuild } from "./status"
+import { done, M1, M2, partial, progress, row, skipped } from "./test-course"
 import {
   todayCard,
   todayRows,
@@ -404,6 +404,155 @@ describe("rows below the card", () => {
       ready: [],
       builds: [],
       requested: [],
+    })
+  })
+})
+
+// v1.2 FR-011, D31: Today's next activity when it is not built.
+describe("Today's card with an unbuilt next activity", () => {
+  const l2 = (state: PartBuild["state"], reason: string | null = null) => ({
+    id: "b1",
+    seq: 1,
+    courseId: "a",
+    targetKind: "lesson" as const,
+    targetId: "l2",
+    state,
+    notBuiltReason: reason,
+  })
+  const waiting = course("a", partial([done("l1")], ["l1"]), { lastUsedAt: 10 })
+
+  it("shows the build status instead of a start action", () => {
+    const card = todayCard(
+      input({ courses: [waiting], parts: [l2("building")] })
+    )
+    expect(card).toMatchObject({
+      kind: "unbuilt",
+      text: "Lesson 2 is building",
+      actions: ["view-build", "open-course"],
+      next: {
+        courseId: "a",
+        target: "Lesson 2",
+        status: { status: "building", buildId: "b1" },
+        block: null,
+      },
+    })
+    expect(card.actions).not.toContain("start-session")
+    expect(card.actions).not.toContain("full-lesson")
+  })
+
+  it("says why it wasn't built", () => {
+    const card = todayCard(
+      input({ courses: [waiting], parts: [l2("not_built", "No sources")] })
+    )
+    expect(card).toMatchObject({
+      kind: "unbuilt",
+      text: "Lesson 2 wasn't built",
+      next: { status: { status: "not_built", reason: "No sources" } },
+    })
+  })
+
+  it("shows the connection action when ChatGPT cannot build (FR-003)", () => {
+    const card = todayCard(
+      input({ courses: [waiting], buildBlock: "not_connected" })
+    )
+    expect(card).toMatchObject({
+      kind: "unbuilt",
+      text: "Lesson 2 is waiting for ChatGPT",
+      actions: ["open-settings", "open-course"],
+      next: { block: "not_connected" },
+    })
+    // A usage limit has nothing to fix in Settings.
+    expect(
+      todayCard(input({ courses: [waiting], buildBlock: "usage_limit" }))
+        .actions
+    ).toEqual(["open-course"])
+  })
+
+  it("still starts the due reviews, and says what comes after them", () => {
+    const card = todayCard(
+      input({ courses: [waiting], schedules: due(4), parts: [l2("queued")] })
+    )
+    expect(card).toMatchObject({
+      kind: "session",
+      line: "4 reviews",
+      text: "Your session: 4 reviews. Lesson 2 is queued.",
+      actions: ["start-session"],
+    })
+  })
+
+  it("a Ready course whose first lesson is still building shows its status", () => {
+    const fresh = course("a", partial([], []))
+    expect(
+      todayCard(
+        input({
+          courses: [fresh],
+          parts: [{ ...l2("building"), targetId: "l1" }],
+        })
+      )
+    ).toMatchObject({ kind: "unbuilt", text: "Lesson 1 is building" })
+  })
+
+  it("a part that wasn't built keeps its reason and build page when ChatGPT cannot build", () => {
+    const card = todayCard(
+      input({
+        courses: [waiting],
+        parts: [l2("not_built", "No sources")],
+        buildBlock: "not_connected",
+      })
+    )
+    expect(card).toMatchObject({
+      kind: "unbuilt",
+      text: "Lesson 2 wasn't built",
+      actions: ["view-build", "open-course"],
+      next: { block: null, detail: "No sources" },
+    })
+  })
+
+  it("a planned part points to the course; a queued one will show up", () => {
+    expect(todayCard(input({ courses: [waiting] }))).toMatchObject({
+      text: "Lesson 2 is planned",
+      actions: ["open-course"],
+      next: { detail: "Build it from the course's Syllabus." },
+    })
+    expect(
+      todayCard(input({ courses: [waiting], parts: [l2("queued")] }))
+    ).toMatchObject({
+      next: { detail: "It'll show up here when it's ready." },
+    })
+  })
+
+  it("keeps the connection action on a session card whose reviews come first (FR-003)", () => {
+    const card = todayCard(
+      input({
+        courses: [waiting],
+        schedules: due(4),
+        buildBlock: "not_connected",
+      })
+    )
+    expect(card).toMatchObject({
+      kind: "session",
+      text: "Your session: 4 reviews. Lesson 2 is waiting for ChatGPT.",
+      actions: ["start-session", "open-settings"],
+    })
+  })
+
+  it("does not hide a Ready course that can start", () => {
+    const fresh = course("b", progress(), {
+      publishedAt: "2026-01-02T00:00:00Z",
+    })
+    expect(
+      todayCard(input({ courses: [waiting, fresh], parts: [l2("queued")] }))
+    ).toMatchObject({ kind: "ready", courseId: "b" })
+  })
+
+  it("offers the newest Ready course that can start, not a newer unbuilt one", () => {
+    const older = course("b", progress())
+    const newer = course("c", partial([], []), {
+      publishedAt: "2026-02-01T00:00:00Z",
+    })
+    expect(todayCard(input({ courses: [older, newer] }))).toMatchObject({
+      kind: "ready",
+      courseId: "b",
     })
   })
 })

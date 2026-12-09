@@ -12,6 +12,7 @@ import {
   playerUnitKind,
   reviewCount,
   reviewQueueItem,
+  sessionTarget,
   startsBudgetUnit,
   unitKey,
   wouldHoldWork,
@@ -19,8 +20,8 @@ import {
   type LessonEstimateShape,
   type NextUnitInput,
 } from "./session"
-import type { CourseProgress } from "./status"
-import { done, M1, progress, row } from "./test-course"
+import type { CourseProgress, PartBuild } from "./status"
+import { done, M1, partial, progress, row } from "./test-course"
 import type {
   LessonPosition,
   SessionKind,
@@ -453,5 +454,112 @@ describe("player units", () => {
 
   it("a lesson unit needs its position", () => {
     expect(() => playerUnitKind(lesson, null)).toThrow()
+  })
+})
+
+// v1.2 D30, K1: session planning with unbuilt lessons and checkpoints.
+describe("a partial course's session", () => {
+  const l2Unbuilt = partial([done("l1")], ["l1"])
+  const build = (state: PartBuild["state"]): PartBuild => ({
+    id: "b1",
+    seq: 1,
+    courseId: "c",
+    targetKind: "lesson",
+    targetId: "l2",
+    state,
+    notBuiltReason: state === "not_built" ? "No sources" : null,
+  })
+  const base = {
+    kind: "standard" as SessionKind,
+    minutes: 15 as SessionMinutes,
+    today: TODAY,
+    schedules: dueRows(40),
+    reviewsAnsweredToday: 0,
+    courses: [candidate("c", l2Unbuilt, 5)],
+  }
+
+  it("prefers another course whose next lesson is built", () => {
+    const waiting = candidate("waiting", l2Unbuilt, 50)
+    const other = candidate("other", progress([row("l1")]), 10)
+    expect(chooseSessionCourse([waiting, other])?.course.id).toBe("other")
+    expect(chooseSessionCourse([waiting])?.course.id).toBe("waiting")
+  })
+
+  it("never takes an unbuilt target, nor jumps past it to a built one", () => {
+    const later = partial([done("l1")], ["l1", "l3", "l4"])
+    expect(sessionTarget("standard", later)).toBeNull()
+    expect(sessionTarget("full_lesson", later)).toBeNull()
+    const a = assembleSession({ ...base, courses: [candidate("c", later, 5)] })
+    expect(a.target).toBeNull()
+    expect(a.unbuilt).toEqual({
+      target: { kind: "lesson", lessonId: "l2" },
+      status: { status: "planned" },
+    })
+  })
+
+  it.each<[PartBuild["state"] | "planned", number]>([
+    ["queued", 15],
+    ["building", 15],
+    ["paused", 30],
+    ["not_built", 30],
+    ["planned", 30],
+  ])(
+    "budgets reviews as if there were a target only while its build is Queued or Building: %s → %i reviews",
+    (state, reviews) => {
+      const a = assembleSession({
+        ...base,
+        builds: state === "planned" ? [] : [build(state)],
+      })
+      expect(a.target).toBeNull()
+      expect(a.reviews).toHaveLength(reviews)
+    }
+  )
+
+  it("after the reviews, takes the lesson if it was built meanwhile and fits the budget", () => {
+    // 15 reviews of 30 s took 7.5 of 15 minutes.
+    const activeMs = 15 * EST.review * 1000
+    const position = (cp: CourseProgress, estimateSeconds: number) => {
+      const target = sessionTarget("standard", cp)
+      return nextSessionPosition({
+        kind: "standard",
+        minutes: 15,
+        activeMs,
+        madeCourseComplete: false,
+        finished: "reviews",
+        next: target ? { target, estimateSeconds } : null,
+      })
+    }
+    const built = partial([done("l1")], ["l1", "l2"])
+    expect(position(built, 300)).toEqual({ unit: "lesson", lessonId: "l2" })
+    // Still building: the session ends with its reviews.
+    expect(position(l2Unbuilt, 300)).toEqual({
+      unit: "end",
+      screen: "summary",
+    })
+    // Built, but too long for what is left (450 s left < 1000 s / 2).
+    expect(position(built, 1000)).toEqual({ unit: "end", screen: "summary" })
+  })
+
+  it("a full lesson prefers a course whose next lesson is built, not one with only a checkpoint built", () => {
+    // "cp": all lessons of m1 done, checkpoint m1 built, l3 not built.
+    const cpOnly = candidate(
+      "cp",
+      partial([done("l1"), done("l2")], ["l1", "l2"], ["m1"]),
+      20
+    )
+    const lesson = candidate("ls", partial([done("l1")], ["l1", "l2"]), 10)
+    expect(chooseSessionCourse([cpOnly, lesson])?.course.id).toBe("cp")
+    expect(
+      chooseSessionCourse([cpOnly, lesson], undefined, "full_lesson")?.course.id
+    ).toBe("ls")
+    const a = assembleSession({
+      ...base,
+      kind: "full_lesson",
+      courses: [cpOnly, lesson],
+    })
+    expect(a).toMatchObject({
+      courseId: "ls",
+      target: { kind: "lesson", lessonId: "l2" },
+    })
   })
 })

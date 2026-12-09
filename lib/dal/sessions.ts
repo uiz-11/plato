@@ -19,7 +19,12 @@ import { checkpointQueue, moduleById } from "@/lib/engine/status"
 import type { SessionKind } from "@/lib/engine/types"
 
 import { DalError } from "./errors"
-import { loadAssemblyState, readSettings, type CourseState } from "./load"
+import {
+  loadAssemblyState,
+  readRequestBuilds,
+  readSettings,
+  type CourseState,
+} from "./load"
 
 export interface StartSessionInput {
   kind: SessionKind
@@ -79,6 +84,9 @@ export async function startNewSession(
       schedules: state.schedules,
       reviewsAnsweredToday: state.reviewsAnsweredToday,
       courses: state.courses,
+      // An unbuilt next target still being built keeps time for itself
+      // (v1.2 D30).
+      builds: readRequestBuilds(tx),
     })
     const reviewQueue = a.reviews.map((r) => reviewItem(state.courses, r))
     const course = state.courses.find((c) => c.course.id === a.courseId)

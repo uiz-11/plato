@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { connectionState, type RegistrationSummary } from "./state"
+import { buildBlock, connectionState, type RegistrationSummary } from "./state"
 
 // The connection states (spec FR-003).
 
@@ -30,5 +30,16 @@ describe("connectionState", () => {
     ],
   ] as const)("%s", (_, active, hasCredentials, expected) => {
     expect(connectionState(active, hasCredentials)).toBe(expected)
+  })
+})
+
+// v1.2 FR-003: disconnected, not eligible, or at a usage limit.
+describe("buildBlock", () => {
+  it("blocks every state but Connected, and a usage limit", () => {
+    expect(buildBlock("connected", false)).toBeNull()
+    expect(buildBlock("connected", true)).toBe("usage_limit")
+    expect(buildBlock("not_connected", false)).toBe("not_connected")
+    expect(buildBlock("not_eligible", false)).toBe("not_eligible")
+    expect(buildBlock("needs_reconnecting", true)).toBe("needs_reconnecting")
   })
 })

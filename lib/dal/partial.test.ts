@@ -1,0 +1,303 @@
+import { randomUUID } from "node:crypto"
+import { rmSync } from "node:fs"
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { clearContentCache } from "@/lib/content/load"
+import type { Db } from "@/lib/db/client"
+import { build, courseRequest, session } from "@/lib/db/schema"
+import type { BuildState } from "@/lib/builder/types"
+import type { ReviewQueueItem } from "@/lib/engine/session"
+import { LEAP, putLesson, putSchedule, setNow, setupDal } from "@/test/dal"
+import {
+  LESSONS,
+  PARTIAL_ID as ENC,
+  partialRoot,
+  publish,
+  type Target,
+} from "@/test/partial"
+
+import {
+  getAnswersView,
+  getCourseHeader,
+  getSourcesView,
+  getSyllabusView,
+} from "./course"
+import { applyPlayerEvent, getPlayerUnit } from "./player"
+import { startNewSession } from "./sessions"
+import { getTodayView } from "./today"
+
+// Learning with a partial course (v1.2 T008; FR-011–FR-013, D29–D31): the
+// fixture course with only some lessons built, as the app publishes them.
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => undefined }),
+  headers: async () => new Headers(),
+}))
+
+const g = globalThis as { __platoChatgpt?: unknown }
+
+let db: Db
+let close: () => void
+let at: number
+let root: string
+const DAY = "2026-11-24"
+const [L1, L2] = LESSONS
+const L1_CONCEPTS = ["c-shared-key", "c-kerckhoffs", "c-key-length"]
+
+/** The connection as `readBuildBlock` reads it. */
+function connection(state: string, usageLimited = false) {
+  g.__platoChatgpt = {
+    status: () => ({ state, active: { usageLimited } }),
+  }
+}
+
+beforeEach(() => {
+  ;({ db, close } = setupDal())
+  at = setNow(`${DAY}T12:00:00Z`)
+  connection("connected")
+})
+afterEach(() => {
+  delete g.__platoChatgpt
+  vi.useRealTimers()
+  close()
+  rmSync(root, { recursive: true, force: true })
+})
+
+/** The course with `targets` built, as the catalog's content root. */
+function useCourse(targets: Target[]) {
+  root = partialRoot(targets)
+  vi.stubEnv("PLATO_CONTENT_DIR", root)
+  clearContentCache()
+}
+
+/** A lesson or checkpoint build of the course in `state`. */
+function putBuild(
+  targetId: string,
+  state: BuildState,
+  targetKind: "lesson" | "checkpoint" = "lesson"
+) {
+  const requestId = randomUUID()
+  const id = randomUUID()
+  db.insert(courseRequest)
+    .values({ id: requestId, text: "Encryption", createdAt: at })
+    .run()
+  db.insert(build)
+    .values({
+      id,
+      seq: Math.floor(Math.random() * 1e9),
+      requestId,
+      origin: "app",
+      state,
+      stage: "write",
+      notBuiltReason: state === "not_built" ? "The sources fell short." : null,
+      courseId: ENC,
+      targetKind,
+      targetId,
+      createdAt: at,
+      updatedAt: at,
+      finishedAt: state === "not_built" ? at : null,
+    })
+    .run()
+  return id
+}
+
+/** Lesson 1 done; leap-years' concepts due today, for a review block. */
+function lesson1DoneWithReviews() {
+  putLesson(db, ENC, L1.id, { at: at - 864e5, day: "2026-11-23" })
+  putLesson(db, LEAP, "leap-rule", { at: at - 3 * 864e5, day: "2026-11-21" })
+  for (const id of ["c-tropical-year", "c-julian", "c-gregorian-rule"])
+    putSchedule(db, LEAP, id, { dueDay: DAY, lastEventDay: "2026-11-21" })
+}
+
+const sessionRow = (id: string) =>
+  db
+    .select()
+    .from(session)
+    .all()
+    .find((s) => s.id === id)!
+
+/** Answers the whole review block. */
+async function answerAll(id: string, lastActiveMs = 1000) {
+  const n = (sessionRow(id).reviewQueue as ReviewQueueItem[]).length
+  for (let i = 0; i < n; i++) {
+    const eventId = randomUUID()
+    const reviews = { unit: "reviews" as const, index: i }
+    await applyPlayerEvent(id, {
+      id: eventId,
+      expected: { session: reviews, lesson: null },
+      activeMs: 1000,
+      event: {
+        kind: "answer",
+        answer: { kind: "rating", grade: "remembered" },
+      },
+    })
+    await applyPlayerEvent(id, {
+      id: randomUUID(),
+      expected: { session: { ...reviews, answered: eventId }, lesson: null },
+      activeMs: i === n - 1 ? lastActiveMs : 1000,
+      event: { kind: "answer-next" },
+    })
+  }
+}
+
+describe("a session in a partial course (D30, K1)", () => {
+  it("takes a lesson built during the reviews in the same session", async () => {
+    useCourse([L1])
+    lesson1DoneWithReviews()
+    putBuild(L2.id, "building")
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    // Lesson 2 is not built, so the session starts with reviews only.
+    expect(sessionRow(id).position).toEqual({ unit: "reviews", index: 0 })
+    expect((await getPlayerUnit(id)).frame.title).toBe("Reviews")
+
+    publish(root, L2, [L1, L2])
+    await answerAll(id)
+    expect(sessionRow(id)).toMatchObject({
+      position: { unit: "lesson", lessonId: L2.id },
+      endedAt: null,
+    })
+  })
+
+  it("ends with the reviews while the lesson is still building, and says so", async () => {
+    useCourse([L1])
+    lesson1DoneWithReviews()
+    putBuild(L2.id, "building")
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    await answerAll(id)
+    expect(sessionRow(id)).toMatchObject({
+      position: { unit: "end", screen: "summary" },
+      endedAt: at,
+    })
+    const view = await getPlayerUnit(id)
+    expect(view.unit).toMatchObject({
+      kind: "summary",
+      line: "3 reviews. Next time, Lesson 2 (building).",
+      keepGoing: null,
+    })
+  })
+
+  it("does not take a lesson built meanwhile when the budget has run out", async () => {
+    useCourse([L1])
+    lesson1DoneWithReviews()
+    putBuild(L2.id, "building")
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    publish(root, L2, [L1, L2])
+    await answerAll(id, 15 * 60_000)
+    expect(sessionRow(id).position).toEqual({ unit: "end", screen: "summary" })
+  })
+
+  it("never jumps past an unbuilt lesson to a later built one", async () => {
+    useCourse([L1, LESSONS[2]])
+    putLesson(db, ENC, L1.id, { at: at - 864e5, day: "2026-11-23" })
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    // No reviews and no built target: the session holds nothing.
+    expect(sessionRow(id)).toMatchObject({
+      position: { unit: "end", screen: "summary" },
+      endedAt: at,
+    })
+  })
+})
+
+describe("the course page and Today with an unbuilt next lesson (D31)", () => {
+  it("shows the build status in place of the main button", async () => {
+    useCourse([L1])
+    putLesson(db, ENC, L1.id, { at: at - 864e5, day: "2026-11-23" })
+    const buildId = putBuild(L2.id, "queued")
+    const header = await getCourseHeader(ENC)
+    expect(header.mainButton).toBeNull()
+    expect(header.unbuilt).toEqual({
+      line: "Lesson 2 is queued",
+      buildId,
+      block: null,
+      blockLine: null,
+    })
+    // leap-years is Ready and can start, so Today offers it first (D31).
+    expect((await getTodayView()).card).toMatchObject({
+      kind: "ready",
+      courseId: LEAP,
+    })
+    // With Lesson 1's reviews due, the session says what comes after them.
+    for (const id of L1_CONCEPTS)
+      putSchedule(db, ENC, id, { dueDay: DAY, lastEventDay: "2026-11-23" })
+    expect((await getTodayView()).card).toMatchObject({
+      kind: "session",
+      text: "Your session: 3 reviews. Lesson 2 is queued.",
+      actions: ["start-session"],
+    })
+  })
+
+  it("shows the connection action when ChatGPT cannot build (FR-003)", async () => {
+    useCourse([L1])
+    putLesson(db, ENC, L1.id, { at: at - 864e5, day: "2026-11-23" })
+    connection("not_connected")
+    const header = await getCourseHeader(ENC)
+    expect(header.mainButton).toBeNull()
+    expect(header.unbuilt).toMatchObject({
+      line: "Lesson 2 is waiting for ChatGPT",
+      block: "not_connected",
+      blockLine: "Reconnect ChatGPT to build the rest of this course",
+    })
+    for (const id of L1_CONCEPTS)
+      putSchedule(db, ENC, id, { dueDay: DAY, lastEventDay: "2026-11-23" })
+    expect((await getTodayView()).card).toMatchObject({
+      kind: "session",
+      text: "Your session: 3 reviews. Lesson 2 is waiting for ChatGPT.",
+      actions: ["start-session", "open-settings"],
+    })
+  })
+
+  it("a lesson that wasn't built keeps its reason's build page when ChatGPT cannot build", async () => {
+    useCourse([L1])
+    putLesson(db, ENC, L1.id, { at: at - 864e5, day: "2026-11-23" })
+    const buildId = putBuild(L2.id, "not_built")
+    connection("not_connected")
+    expect((await getCourseHeader(ENC)).unbuilt).toEqual({
+      line: "Lesson 2 wasn't built",
+      buildId,
+      block: null,
+      blockLine: null,
+    })
+  })
+
+  it("keeps the main button for a built next lesson", async () => {
+    useCourse([L1, L2])
+    putLesson(db, ENC, L1.id, { at: at - 864e5, day: "2026-11-23" })
+    const header = await getCourseHeader(ENC)
+    expect(header.mainButton).toEqual({ label: "Continue Lesson 2" })
+    expect(header.unbuilt).toBeNull()
+  })
+
+  it("counts progress over the outline, and the Syllabus loads", async () => {
+    useCourse([L1])
+    putLesson(db, ENC, L1.id, { at: at - 864e5, day: "2026-11-23" })
+    const syllabus = await getSyllabusView(ENC)
+    expect(syllabus.completed).toBe("1 of 4 completed")
+    expect(syllabus.modules[0].lessons[1]).toMatchObject({
+      lessonId: L2.id,
+      title: "Fingerprints for data",
+      status: "not_started",
+    })
+  })
+})
+
+describe("Answers and Sources read the outline (FR-013)", () => {
+  it("lists unbuilt lessons under their key questions", async () => {
+    useCourse([L1])
+    const view = await getAnswersView(ENC)
+    expect(view.keyQuestions.map((q) => [q.id, q.lessons])).toEqual([
+      ["q1", "Lessons 1, 3"],
+      ["q2", "Lessons 1, 2, 3"],
+      ["q3", "Lessons 2, 4"],
+      ["q4", "Lesson 4"],
+    ])
+  })
+
+  it("lists every source of the outline", async () => {
+    useCourse([])
+    const view = await getSourcesView(ENC)
+    const ids = view.groups.flatMap((g) => g.sources.map((s) => s.id))
+    expect(ids).toContain("src-shannon")
+    expect(ids).toContain("src-rsa")
+  })
+})

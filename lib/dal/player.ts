@@ -41,7 +41,7 @@ import {
   scoreLabel,
   sessionWork,
   summaryLine,
-  targetLabel,
+  nextTargetLabel,
 } from "@/lib/engine/labels"
 import { mastery, type Mastery } from "@/lib/engine/mastery"
 import {
@@ -110,6 +110,7 @@ import {
   nextTarget,
   skippedInSession,
   syllabusLessons,
+  targetStatus,
   type Target,
 } from "@/lib/engine/status"
 import type {
@@ -128,6 +129,7 @@ import {
   loadAssemblyState,
   loadCourseState,
   readLessonRow,
+  readRequestBuilds,
   readSettings,
   recordShownUp,
   type Conn,
@@ -1036,7 +1038,7 @@ function recallExercisesUnit(
       stage === "done"
         ? {
             heading: `Lesson ${number} complete`,
-            line: celebrationLine(cp, lesson),
+            line: celebrationLine(cp, lesson, readRequestBuilds(tx)),
           }
         : null,
   }
@@ -1196,10 +1198,14 @@ function summaryUnit(
     attempts: sessionAttempts(tx, row.id),
   })
   const next = cp ? nextTarget(cp) : null
+  const builds = readRequestBuilds(tx)
   const line = summaryLine(
     cp?.course ?? null,
     work,
-    cp && next ? targetLabel(cp, next) : null
+    // An unbuilt next part says its status (v1.2 D31).
+    cp && next
+      ? nextTargetLabel(cp, next, targetStatus(cp, next, builds))
+      : null
   )
   // **Keep going** stays in this session's course (R16).
   const courseId = row.courseId ?? undefined
@@ -1218,6 +1224,7 @@ function summaryUnit(
         schedules: state.schedules,
         reviewsAnsweredToday: state.reviewsAnsweredToday,
         courses: state.courses,
+        builds,
       })
     )
   return {

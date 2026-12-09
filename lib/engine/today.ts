@@ -2,6 +2,7 @@
 // rows below it. Everything here is derived on read.
 
 import { isActiveBuildState, type ActiveBuildState } from "@/lib/builder/types"
+import type { BuildBlock } from "@/lib/chatgpt/state"
 import type { NotBuiltEntry, PublishedEntry } from "@/lib/content/schema"
 
 import { addDays, daysBetween, isBackAfterBreak } from "./day"
@@ -13,14 +14,29 @@ import {
   firstOpenCheckpoint,
   nextTarget,
   requestStatus,
+  targetStatus,
+  type PartBuild,
+  type PartStatus,
   type RequestBuild,
   type RequestRef,
   type RequestStatusInfo,
   type Target,
 } from "./status"
-import { assembleSession, reviewCount, type CourseCandidate } from "./session"
+import {
+  assembleSession,
+  reviewCount,
+  sessionTarget,
+  type CourseCandidate,
+} from "./session"
 import { EST } from "./constants"
-import { completedLabel, plural, sessionLine, targetLabel } from "./labels"
+import {
+  completedLabel,
+  plural,
+  sessionLine,
+  targetLabel,
+  unbuiltLine,
+  waitsForConnection,
+} from "./labels"
 import type { ScheduleRow } from "./schedule"
 import type { Day, SessionMinutes } from "./types"
 
@@ -32,6 +48,28 @@ export type TodayAction =
   | "start-reviews"
   | "start-lesson-1"
   | "request-course"
+  /** An unbuilt next activity's build page (v1.2 D31). */
+  | "view-build"
+  /** ChatGPT cannot build it: fix the connection in Settings (FR-003). */
+  | "open-settings"
+  | "open-course"
+
+/**
+ * The next activity when it is not built (v1.2 FR-011, D31): its build
+ * status, and why ChatGPT cannot build it when it cannot (FR-003).
+ */
+export interface UnbuiltNext {
+  courseId: string
+  courseTitle: string
+  /** "Lesson 3", "Checkpoint 1". */
+  target: string
+  status: Exclude<PartStatus, { status: "built" }>
+  block: BuildBlock | null
+  /** "Lesson 3 is building", "Lesson 3 is waiting for ChatGPT". */
+  line: string
+  /** What happens next: the reason it wasn't built, or how it gets built. */
+  detail: string
+}
 
 export type TodayCard =
   | { kind: "welcome-back"; text: string; actions: TodayAction[] }
@@ -42,7 +80,10 @@ export type TodayCard =
       /** "Reviews only · ~{n} min" (spec F8), when that action is offered. */
       reviewsOnlyMinutes: number
       actions: TodayAction[]
+      /** The reviews come before a next activity that is not built (D31). */
+      unbuilt?: UnbuiltNext
     }
+  | { kind: "unbuilt"; next: UnbuiltNext; text: string; actions: TodayAction[] }
   | { kind: "next"; target: string; text: string; actions: TodayAction[] }
   | { kind: "reviews-due"; count: number; text: string; actions: TodayAction[] }
   | {
@@ -78,6 +119,10 @@ export interface TodayInput {
   notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "reason" | "decidedAt">[]
   /** App builds, for the requests' build statuses (spec FR-009). */
   builds?: readonly RequestBuild[]
+  /** Lesson and checkpoint builds, for an unbuilt next activity (D31). */
+  parts?: readonly PartBuild[]
+  /** Why ChatGPT cannot build now, or null (FR-003). */
+  buildBlock?: BuildBlock | null
 }
 
 /** A request not yet published, as Today and the Library list it. */
@@ -171,6 +216,7 @@ export function todayCard(input: TodayInput): TodayCard {
     schedules: input.schedules,
     reviewsAnsweredToday: input.reviewsAnsweredToday,
     courses: input.courses,
+    builds: input.parts,
   })
   const course = a.courseId
     ? (input.courses.find((c) => c.course.id === a.courseId) ?? null)
@@ -178,7 +224,11 @@ export function todayCard(input: TodayInput): TodayCard {
   const target: Target | null = a.target
   const reviewFits = a.due > 0 && a.capLeft > 0
   const fullLesson =
-    course !== null && nextTarget(course, { lessonsOnly: true }) !== null
+    course !== null && sessionTarget("full_lesson", course) !== null
+  const unbuilt =
+    course && a.unbuilt
+      ? unbuiltNext(course, a.unbuilt.target, a.unbuilt.status, input)
+      : null
 
   // 1. Back after a break, with something to do.
   if (
@@ -234,6 +284,36 @@ export function todayCard(input: TodayInput): TodayCard {
     }
   }
 
+  // Ready courses, newest first, and the newest one that can start now.
+  const readyCourses = newestFirst(
+    input.courses.filter((c) => courseStatus(c) === "ready")
+  )
+  const startable = readyCourses.find((c) => nextTarget(c)?.built !== false)
+
+  // 3b. The next activity is not built: the reviews first, with the
+  // connection action when ChatGPT cannot build it (FR-003); else a Ready
+  // course that can start; else its status (v1.2 D31).
+  if (unbuilt) {
+    if (a.reviews.length > 0) {
+      const line = sessionLine(a.reviews.length, null)
+      return {
+        kind: "session",
+        line,
+        text: `Your session: ${line}. ${unbuilt.line}.`,
+        reviewsOnlyMinutes: 0,
+        actions: [
+          "start-session",
+          ...(unbuilt.block && unbuilt.block !== "usage_limit"
+            ? (["open-settings"] as const)
+            : []),
+        ],
+        unbuilt,
+      }
+    }
+    if (startable) return readyCard(startable)
+    return unbuiltCard(unbuilt)
+  }
+
   // 4. No target; reviews due and the cap not reached.
   if (reviewFits) {
     const count = Math.min(a.due, a.capLeft)
@@ -245,19 +325,20 @@ export function todayCard(input: TodayInput): TodayCard {
     }
   }
 
-  // 5. A Ready course: the most recently published one.
-  const ready = newestFirst(
-    input.courses.filter((c) => courseStatus(c) === "ready")
-  )[0]
+  // 5. A Ready course: the most recently published one that can start, else
+  // the newest one's first lesson, which is not built yet (v1.2 D31).
+  if (startable) return readyCard(startable)
+  const ready = readyCourses[0]
   if (ready) {
-    return {
-      kind: "ready",
-      courseId: ready.course.id,
-      title: ready.course.title,
-      meta: readyMeta(ready),
-      text: `${ready.course.title} is ready`,
-      actions: ["start-lesson-1"],
-    }
+    const first = nextTarget(ready)!
+    return unbuiltCard(
+      unbuiltNext(
+        ready,
+        first,
+        targetStatus(ready, first, input.parts ?? []),
+        input
+      )
+    )
   }
 
   // 6. Nothing published.
@@ -278,6 +359,69 @@ export function todayCard(input: TodayInput): TodayCard {
         ? "All caught up."
         : `All caught up. Next reviews ${next === 1 ? "tomorrow" : `in ${next} days`}.`,
     actions: ["request-course"],
+  }
+}
+
+function unbuiltNext(
+  course: TodayCourse,
+  target: Target,
+  status: PartStatus,
+  input: Pick<TodayInput, "buildBlock">
+): UnbuiltNext {
+  if (status.status === "built") throw new Error("The target is built")
+  const name = targetLabel(course, target)
+  // Only a part waiting to start waits for the connection (FR-003).
+  const block = waitsForConnection(status.status)
+    ? (input.buildBlock ?? null)
+    : null
+  return {
+    courseId: course.course.id,
+    courseTitle: course.course.title,
+    target: name,
+    status,
+    block,
+    line: block
+      ? `${name} is waiting for ChatGPT`
+      : unbuiltLine(name, status.status),
+    detail: block
+      ? `${name} can't be built until then. Built lessons still work.`
+      : status.status === "not_built"
+        ? status.reason
+        : status.status === "planned"
+          ? // Nothing is queued, so it will not show up on its own.
+            "Build it from the course's Syllabus."
+          : "It'll show up here when it's ready.",
+  }
+}
+
+function readyCard(ready: TodayCourse): TodayCard {
+  return {
+    kind: "ready",
+    courseId: ready.course.id,
+    title: ready.course.title,
+    meta: readyMeta(ready),
+    text: `${ready.course.title} is ready`,
+    actions: ["start-lesson-1"],
+  }
+}
+
+/** The card for an unbuilt next activity with no reviews before it (D31). */
+function unbuiltCard(next: UnbuiltNext): TodayCard {
+  const build = "buildId" in next.status ? next.status.buildId : null
+  return {
+    kind: "unbuilt",
+    next,
+    text: next.line,
+    actions: [
+      ...(next.block
+        ? next.block === "usage_limit"
+          ? []
+          : (["open-settings"] as const)
+        : build
+          ? (["view-build"] as const)
+          : []),
+      "open-course",
+    ],
   }
 }
 
