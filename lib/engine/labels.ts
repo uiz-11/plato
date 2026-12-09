@@ -136,10 +136,12 @@ export const UNBUILT_STATUS_WORD: Record<UnbuiltStatus, string> = {
 
 /**
  * Whether a connection that cannot build holds the part up (FR-003): only a
- * part waiting to start. Reconnecting does not fix one that wasn't built.
+ * _Planned_ part, since nothing queues. A build that exists keeps its status
+ * and build page, as a build running when usage ran out shows _Paused_ (WF
+ * C2); reconnecting does not fix one that wasn't built.
  */
 export const waitsForConnection = (status: UnbuiltStatus) =>
-  status === "planned" || status === "queued" || status === "paused"
+  status === "planned"
 
 /** "Lesson 3 is building", "Checkpoint 1 wasn't built" (D31). */
 export function unbuiltLine(name: string, status: UnbuiltStatus): string {

@@ -684,11 +684,16 @@ function BuildAlert({
   )
 }
 
-/** ⋯ with **Cancel build**, which confirms first (WF-D4). */
-function BuildMenu({
+/**
+ * ⋯ with **Cancel build**, which confirms first (WF-D4). A *Syllabus* row
+ * names its `part` and also offers **View build** (v1.2 WF-C1).
+ */
+export function BuildMenu({
   buildId,
   startOver,
+  part,
 }: {
+  part?: string
   buildId: string
   /** A start-over: cancelling restores the earlier *Not built* (FR-010). */
   startOver: boolean
@@ -701,7 +706,12 @@ function BuildMenu({
     run(
       () => cancelBuild(buildId),
       (r) => {
-        if (r.cancelled) toast("Build cancelled. Your request is saved.")
+        if (r.cancelled)
+          toast(
+            part
+              ? `${part} build cancelled.`
+              : "Build cancelled. Your request is saved."
+          )
         else if (r.reason === "published")
           toast("The course was already published.")
         else if (r.reason === "ended") toast("This build has already ended.")
@@ -718,7 +728,7 @@ function BuildMenu({
               variant="ghost"
               size="icon"
               disabled={pending}
-              aria-label="Build actions"
+              aria-label={part ? `${part} options` : "Build actions"}
               className="size-11 shrink-0 md:size-8"
             />
           }
@@ -726,6 +736,14 @@ function BuildMenu({
           <EllipsisIcon aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
+          {part && (
+            <DropdownMenuItem
+              className="min-h-11 md:min-h-8"
+              render={<Link href={`/builds/${buildId}`} />}
+            >
+              View build
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             className="min-h-11 md:min-h-8"
             variant="destructive"
@@ -741,9 +759,11 @@ function BuildMenu({
             <AlertDialogTitle>Cancel this build?</AlertDialogTitle>
             <AlertDialogDescription>
               Usage so far still counts toward your ChatGPT plan.{" "}
-              {startOver
-                ? "Your request goes back to its earlier Not built result."
-                : "Your request stays saved to build later."}
+              {part
+                ? `${part} goes back to how it was before this build.`
+                : startOver
+                  ? "Your request goes back to its earlier Not built result."
+                  : "Your request stays saved to build later."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
