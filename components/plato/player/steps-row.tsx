@@ -107,7 +107,7 @@ export function StepsRow({
             return (
               <DropdownMenuItem
                 key={step}
-                disabled={!done && i !== at}
+                disabled={!open && i !== at}
                 className="min-h-11"
                 onClick={() => {
                   if (open) player.openLookBack({ lessonId, step })

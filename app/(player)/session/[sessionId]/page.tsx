@@ -1,6 +1,7 @@
 import "katex/dist/katex.min.css"
 
 import type { Metadata } from "next"
+import { unstable_rethrow } from "next/navigation"
 
 import { renderContent } from "@/components/plato/content"
 import { BeyondLesson, LessonBrief } from "@/components/plato/lesson-brief"
@@ -49,10 +50,16 @@ export default async function SessionPage(
   const { sessionId } = await props.params
   const view = await getPlayerUnit(sessionId)
   const { frame } = view
+  // An extra: a list that cannot be read leaves the player without Previous,
+  // not without the session.
   const lookBack = await summarizeLookBack(
     view.sessionId,
     answeredAt(view.expected)
-  )
+  ).catch((error) => {
+    unstable_rethrow(error)
+    console.error(error)
+    return { count: 0, steps: [] as string[] }
+  })
   return (
     // Keyed by the session: the outbox and the clock belong to one session.
     <PlayerRuntimeProvider

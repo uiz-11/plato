@@ -150,7 +150,6 @@ export const newEventId = () => crypto.randomUUID()
 /** Shown when the server refuses an event (§8.3); toasts are announced. */
 export const REFUSED_TOAST = "Couldn't save that. Showing where you are."
 
-/** Shown when a look-back cannot open (v1.3 D35); toasts are announced. */
 /**
  * How long opening a look-back waits for the outbox to empty (v1.3 D35): about
  * the time the header takes to show "Saving…". Past it the opening is given up
@@ -158,8 +157,12 @@ export const REFUSED_TOAST = "Couldn't save that. Showing where you are."
  */
 export const LOOKBACK_WAIT_MS = 3000
 
+/** Shown when a look-back cannot open (v1.3 D35); toasts are announced. */
 export const LOOKBACK_TOAST =
   "Couldn't open that. Try again once you're back online."
+
+/** Shown when **Previous** has nothing finished to open yet. */
+export const LOOKBACK_EMPTY_TOAST = "Nothing earlier to look at yet."
 
 /**
  * Shown when Undo on a skip no longer applies: the session moved on, or the
@@ -396,12 +399,13 @@ export function PlayerRuntimeProvider({
             document.activeElement instanceof HTMLElement
               ? document.activeElement
               : null
+          let giveUp: ReturnType<typeof setTimeout> | undefined
           const drained = await Promise.race([
             outbox.drainClean(),
-            new Promise<false>((resolve) =>
-              setTimeout(() => resolve(false), LOOKBACK_WAIT_MS)
-            ),
-          ])
+            new Promise<false>((resolve) => {
+              giveUp = setTimeout(() => resolve(false), LOOKBACK_WAIT_MS)
+            }),
+          ]).finally(() => clearTimeout(giveUp))
           const result = drained
             ? await readLookBack(sessionId).catch(() => ({
                 ok: false as const,
@@ -419,7 +423,10 @@ export function PlayerRuntimeProvider({
             ? firstScreenOf(screens, target.lessonId, target.step)
             : null
           const index = at ?? screens.length - 1
-          if (index < 0) return
+          if (index < 0) {
+            toast(LOOKBACK_EMPTY_TOAST)
+            return
+          }
           // Before the unit is hidden, so the blur that follows saves nothing.
           looking.current = true
           setLookBack({ screens, index })
@@ -438,16 +445,17 @@ export function PlayerRuntimeProvider({
             : lb
         ),
       closeLookBack: async () => {
+        // At once: the learner is not kept waiting on the network.
+        const mine = position.current
+        looking.current = false
+        setLookBack(null)
+        requestAnimationFrame(() => returnFocus.current?.focus())
         // Another tab may have moved on: take the server's place if it differs.
         const place = await currentPlace(sessionId).catch(() => null)
-        const mine = position.current
         if (place?.ok && mine && !samePosition(place.expected, mine)) {
           setResync((n) => n + 1)
           router.refresh()
         }
-        looking.current = false
-        setLookBack(null)
-        requestAnimationFrame(() => returnFocus.current?.focus())
       },
     }
   }, [

@@ -279,3 +279,35 @@ test("Time's up while looking back does not end the session @phone", async ({
   await page.getByRole("button", { name: /^Back to/ }).click()
   await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0)
 })
+
+test("Back to … closes at once, even when the server cannot be reached @phone", async ({
+  page,
+}) => {
+  leapDue()
+  await rateFirstReview(page)
+  await page.getByRole("button", { name: "Previous" }).click()
+  await expect(page.getByRole("heading", { name: review(1) })).toBeVisible()
+
+  await page.route("**/*", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue()
+  )
+  await page.getByRole("button", { name: "Back to review 2" }).click()
+  await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0, {
+    timeout: 1000,
+  })
+  await expect(page.getByRole("heading", { name: review(2) })).toBeVisible()
+})
+
+test("A finished step with nothing to open is not a choice in the phone menu @phone", async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== "phone", "the menu is a phone's")
+  // At Read with no guess answered: Guess first is done, with no item.
+  seed.startLesson(ENC.id, ENC.lessons[0], { step: "read" })
+  const id = seed.session(ENC.id, { unit: "lesson", lessonId: ENC.lessons[0] })
+  await page.goto(`/session/${id}`)
+  await page.getByRole("button", { name: /Step 3 of 5/ }).click()
+  await expect(
+    page.getByRole("menuitem", { name: /Guess first/ })
+  ).toHaveAttribute("aria-disabled", "true")
+})
