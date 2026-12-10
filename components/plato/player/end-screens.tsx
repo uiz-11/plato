@@ -15,14 +15,17 @@ import { usePlayer } from "./runtime"
 /**
  * Session complete (WF-E8): a celebration with the summary line (§7.7),
  * **Keep going** when a new session would hold work, and **Back to Today** or
- * **Back to course**, wherever the session started (#28).
+ * **Back to course**, wherever the session started (#28). No confetti when
+ * the session was cut short inside a lesson or checkpoint (v1.3 D27).
  */
 export function SessionComplete({
   line,
+  confetti,
   keepGoing,
   returnTo,
 }: {
   line: string
+  confetti: boolean
   keepGoing: { courseId: string | null; fromCourse: boolean } | null
   returnTo: string
 }) {
@@ -32,6 +35,7 @@ export function SessionComplete({
       icon={CircleCheckBigIcon}
       heading="Session complete"
       line={line}
+      confetti={confetti}
     >
       <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row">
         {keepGoing ? (

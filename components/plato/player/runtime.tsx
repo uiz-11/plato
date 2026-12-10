@@ -27,6 +27,7 @@ import type {
   ExpectedPosition,
   PlayerEnvelope,
   PlayerEvent,
+  RecallAsk,
 } from "@/lib/engine/player"
 
 import { chooseDraft, exclusiveRunner, type DraftCopy } from "./logic"
@@ -54,12 +55,14 @@ interface PlayerRuntime {
    * Sends a unit's last event once the outbox is empty; the next unit
    * arrives with the answer. Call inside a transition for a pending state.
    * Ignored while another finish or **×** is under way. Resolves true when
-   * the server applied it.
+   * the server applied it. When the server asks the Recall question
+   * instead, the tab takes its active time if larger and `onAsk` runs; that
+   * is not a rejection (v1.3 D21, D24).
    */
   finish: (
     event: PlayerEvent,
     expected: ExpectedPosition,
-    opts?: { id?: string }
+    opts?: { id?: string; onAsk?: (ask: RecallAsk) => void }
   ) => Promise<boolean>
   /**
    * The position the unit is at now, as it moves locally: a unit reports it
@@ -76,8 +79,17 @@ interface PlayerRuntime {
   lessonStep: { lessonId: string; step: LessonStep | null } | undefined
   /** Undo on the "Lesson N skipped" toast (§8.3), naming the skip's event. */
   undoSkip: (lessonId: string, skipEventId: string) => Promise<void>
-  /** **×**: saves drafts and the active time, then leaves or ends (§7.7). */
+  /**
+   * **×**: saves drafts and the active time, then leaves or ends (§7.7).
+   * An event set with `setExitEvent` is sent first, directly (v1.3 D25).
+   */
   exit: () => Promise<void>
+  /** What **×** sends before it exits, while the Recall question shows. */
+  setExitEvent: (
+    e: { event: PlayerEvent; expected: ExpectedPosition } | null
+  ) => void
+  /** The Recall question shows: no time-up line (v1.3 D26). */
+  asking: boolean
   /** A finish or **×** is under way: the other waits (× is disabled). */
   busy: boolean
   /**
@@ -142,12 +154,18 @@ function useActiveTime(serverMs: number) {
     []
   )
 
-  useEffect(() => {
-    if (serverMs > read()) {
-      base.current = serverMs
-      if (since.current !== null) since.current = performance.now()
-    }
-  }, [serverMs, read])
+  /** Takes `ms` when it is ahead of the tab's own count. */
+  const adopt = useCallback(
+    (ms: number) => {
+      if (ms > read()) {
+        base.current = ms
+        if (since.current !== null) since.current = performance.now()
+      }
+    },
+    [read]
+  )
+
+  useEffect(() => adopt(serverMs), [serverMs, adopt])
 
   useEffect(() => {
     const sync = () => {
@@ -169,7 +187,7 @@ function useActiveTime(serverMs: number) {
     }
   }, [])
 
-  return read
+  return { read, adopt }
 }
 
 export function PlayerRuntimeProvider({
@@ -182,11 +200,16 @@ export function PlayerRuntimeProvider({
   children: React.ReactNode
 }) {
   const router = useRouter()
-  const activeMs = useActiveTime(serverActiveMs)
+  const { read: activeMs, adopt: adoptActiveMs } = useActiveTime(serverActiveMs)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState("")
   const drafts = useRef(new Map<string, DraftCopy>())
   const position = useRef<ExpectedPosition | null>(null)
+  const [asking, setAsking] = useState(false)
+  const exitEvent = useRef<{
+    event: PlayerEvent
+    expected: ExpectedPosition
+  } | null>(null)
   const arrived = useRef(false)
   const [lessonStep, setLessonStep] =
     useState<PlayerRuntime["lessonStep"]>(undefined)
@@ -245,8 +268,11 @@ export function PlayerRuntimeProvider({
           arrived.current = true
           const env = envelope(event, expected, opts?.id)
           const result = await outbox.sendNow(() => finishUnit(sessionId, env))
-          if (!result.ok) rejected(result)
-          else applied = true
+          if (result.ok) applied = true
+          else if ("ask" in result && opts?.onAsk) {
+            adoptActiveMs(result.ask.activeMs)
+            opts.onAsk(result.ask)
+          } else rejected(result)
         })
         return applied
       },
@@ -279,12 +305,24 @@ export function PlayerRuntimeProvider({
         }).then(() => undefined),
       exit: () =>
         exclusive(async () => {
+          const before = exitEvent.current
+          if (before) {
+            // Never queued, so a stop that cannot be sent leaves nothing to
+            // re-send; whatever the answer, × still leaves (v1.3 D25).
+            const env = envelope(before.event, before.expected)
+            await outbox.sendNow(() => recordEvent(sessionId, env))
+          }
           const copies = [...drafts.current.values()]
           const result = await outbox.sendNow(() =>
             exitSession(sessionId, Math.round(activeMs()), copies)
           )
           if (!result.ok) rejected(result)
         }).then(() => undefined),
+      setExitEvent(e) {
+        exitEvent.current = e
+        setAsking(e !== null)
+      },
+      asking,
       setDraft(d) {
         drafts.current.set(d.key, d)
       },
@@ -308,6 +346,8 @@ export function PlayerRuntimeProvider({
     outbox,
     exclusive,
     rejected,
+    adoptActiveMs,
+    asking,
   ])
 
   return (
