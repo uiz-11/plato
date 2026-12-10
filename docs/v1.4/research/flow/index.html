@@ -92,7 +92,7 @@
 <p class="sub">Input for v1.4 scope (theme: a shorter, lighter session). Walked as a first-time learner on the fixture course <i>How encryption keeps secrets</i> (4 lessons, 2 checkpoints), desktop 1280×800 and phone 390×844, on <code>main</code> 16b1d32 with v1.3 not yet built. No real builds. Times are the app's own estimates (<code>EST</code> in <code>lib/engine/constants.ts</code>, reading at 220 words a minute); clicks and typing were counted on screen.</p>
 
 <div class="lead">
-<p><b>To decide.</b> R1 is decided (B). Pick one option for each of R2–R5 below; the total at the end updates with the picks. My picks are marked <span class="rec">Suggested</span>. R1 decides a v1.3 task too: with B or D, v1.3 T008 (FR-013, not built yet) can be dropped.</p>
+<p><b>To decide.</b> R1 is decided (B). Pick one option for each of R2–R5 below; the total at the end updates with the picks. My picks are marked <span class="rec">Suggested</span>. v1.3 stays as planned, T008 included; the fold-in comes in v1.4.</p>
 <p><b>Why.</b> A lesson takes about <b>13 min</b> after v1.3 (from Lesson 2 on). With a few reviews first, the default <b>15 min</b> session holds one lesson with almost nothing to spare. Reading is 5.5 min of it; the rest is five practice steps with four places to type. The suggested picks bring a lesson to about <b>11 min</b> and keep every step that does the retrieval.</p>
 <p class="meta">Times below are the app's own estimates (<code>EST</code>), not measured on people, all for one case: <b>Lesson 2, the day after Lesson 1, with 1 of Lesson 1's 3 points missed.</b></p>
 </div>
@@ -124,15 +124,15 @@
 
 <form class="pick" id="picks" onsubmit="return false">
 <fieldset data-r="R1">
-  <legend>R1 · Decided: B, fold into the reviews (v1.4; v1.3 T008 dropped)</legend>
+  <legend>R1 · Decided: B, fold into the reviews in v1.4 (v1.3 keeps T008)</legend>
   <label class="opt"><input type="radio" name="R1" value="A" data-s="0" data-t="0"><span class="on"><b>A · Keep Warm up</b> as v1.3 builds it</span>
     <span class="pc"><span class="p">Nothing new to build; the lesson still opens on what it builds on.</span><span class="c">Two steps that look the same, one rated and one not. T008 still to build. A second lesson in a long session warms up one finished minutes ago.</span></span><span class="ef">Effort: none in v1.4</span></label>
   <label class="opt"><input type="radio" name="R1" value="B" data-s="-20" data-t="0" checked><span class="on"><b>B · Fold into the reviews</b> <span class="rec">Suggested</span></span>
-    <span class="pc"><span class="p">One step, one way of answering. Still opens on the last lesson's points, now rated, so they count as practice. T008 can be dropped from v1.3.</span><span class="c">Points the learner got right are asked a day before they're due; rating them a day early gives a slightly shorter gap next time.</span></span><span class="ef">Effort: medium (session building, step row)</span></label>
+    <span class="pc"><span class="p">One step, one way of answering. Still opens on the last lesson's points, now rated, so they count as practice. In v1.4 it replaces the warm-up skip that v1.3 T008 adds.</span><span class="c">Points the learner got right are asked a day before they're due; rating them a day early gives a slightly shorter gap next time.</span></span><span class="ef">Effort: medium (session building, step row)</span></label>
   <label class="opt"><input type="radio" name="R1" value="C" data-s="-40" data-t="0"><span class="on"><b>C · One warm-up prompt</b>, the last lesson's main point</span>
     <span class="pc"><span class="p">Small change; keeps a visible “this builds on Lesson 1” moment.</span><span class="c">Still two look-alike steps; T008 still needed.</span></span><span class="ef">Effort: small</span></label>
   <label class="opt"><input type="radio" name="R1" value="D" data-s="-80" data-t="0"><span class="on"><b>D · Drop Warm up</b>; reviews by due date only</span>
-    <span class="pc"><span class="p">The least work and the most time saved. T008 can be dropped.</span><span class="c">The points the learner got right aren't asked before the new lesson that builds on them.</span></span><span class="ef">Effort: small</span></label>
+    <span class="pc"><span class="p">The least work and the most time saved.</span><span class="c">The points the learner got right aren't asked before the new lesson that builds on them.</span></span><span class="ef">Effort: small</span></label>
 </fieldset>
 
 <fieldset data-r="R2">
@@ -244,7 +244,7 @@
     <dt>What feels off</dt><dd>Three reviews, then three warm-ups that look and work the same (prompt, Show answer), on the same earlier lessons. A first-time learner can't tell the two apart; the only difference is that warm-ups aren't rated. Lesson 1's step row starts with <i>Warm up · none</i>, a step that isn't there.</dd>
     <dt>For learning</dt><dd>Warm up activates prior knowledge: recalling the previous lesson just before a new one that builds on it. Reviews are spaced retrieval, picked by due date. Merged, the reviews keep both jobs only if they always include the previous lesson's ideas; picking by due date alone would lose the activation.</dd>
     <dt>Proposal</dt><dd>When a session starts a lesson, its reviews always include the previous lesson's concepts (due or not, rated as usual), and the Warm up step goes.</dd>
-    <dt>Overlap with v1.3</dt><dd>v1.3 plans two warm-up changes: T008 (FR-013, a warm-up skips points already reviewed; not built yet) and the answer box in warm-ups (FR-005, T004). With R1 B or D, T008 can be dropped; the answer box stays, in reviews.</dd>
+    <dt>Overlap with v1.3</dt><dd>v1.3 plans two warm-up changes: T008 (FR-013, a warm-up skips points already reviewed; not built yet) and the answer box in warm-ups (FR-005, T004). v1.3 keeps both. R1 B in v1.4 removes Warm up, and with it T008's skip; the answer box stays, in reviews.</dd>
     <dt>Saves · effort</dt><dd>Against v1.2, ~2 min and 3 screens per lesson; against v1.3 with T008, ~20 s in the usual case and 2 min for a second lesson in one session (see the comparison above). The main gain is one step instead of two look-alikes. Medium: session building and the step row change; warm-up attempts from v1.3 become review attempts.</dd>
   </dl>
   <div class="shots">
