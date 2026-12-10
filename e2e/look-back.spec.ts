@@ -280,7 +280,7 @@ test("Time's up while looking back does not end the session @phone", async ({
   await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0)
 })
 
-test("Back to … closes at once, even when the server cannot be reached @phone", async ({
+test("Back to … closes at once, however slow the server is @phone", async ({
   page,
 }) => {
   leapDue()
@@ -288,8 +288,11 @@ test("Back to … closes at once, even when the server cannot be reached @phone"
   await page.getByRole("button", { name: "Previous" }).click()
   await expect(page.getByRole("heading", { name: review(1) })).toBeVisible()
 
+  // A slow server: requests stay open and never answer.
   await page.route("**/*", (route) =>
-    route.request().method() === "POST" ? route.abort() : route.continue()
+    route.request().method() === "POST"
+      ? new Promise<void>(() => {})
+      : route.continue()
   )
   await page.getByRole("button", { name: "Back to review 2" }).click()
   await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0, {
