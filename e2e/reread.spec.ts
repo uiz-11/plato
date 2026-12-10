@@ -105,6 +105,19 @@ for (const withSession of [false, true]) {
     const scrollY = await page.evaluate(() => window.scrollY)
     expect(scrollY).toBeGreaterThan(0)
 
+    // First, while nothing has been focused yet: opened by a click that
+    // doesn't focus the title, as in Safari, closing still returns focus to it
+    // (D4), not to the body or a title focused earlier.
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    await expect(page.getByRole("button", { name: TITLE })).not.toBeFocused()
+    await page.getByRole("button", { name: TITLE }).dispatchEvent("click")
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Close" })
+      .click()
+    await expectClosed(page, scrollY)
+
     // The whole lesson, from the top, with no guesses (D2, D3, WF-M2).
     const sheet = await openSheet(page)
     await expect(sheet.locator("[data-slot=sheet-title]")).toHaveText(
@@ -145,18 +158,6 @@ for (const withSession of [false, true]) {
       await page.mouse.click(10, 300)
       await expectClosed(page, scrollY)
     }
-
-    // Opened by a click that doesn't focus the title, as in Safari: closing
-    // still returns focus to it (D4).
-    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
-    await expect(page.getByRole("button", { name: TITLE })).not.toBeFocused()
-    await page.getByRole("button", { name: TITLE }).dispatchEvent("click")
-    await expect(page.getByRole("dialog")).toBeVisible()
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Close" })
-      .click()
-    await expectClosed(page, scrollY)
 
     expect(writes.map((r) => `${r.method()} ${r.url()}`)).toEqual([])
     await page.reload()
