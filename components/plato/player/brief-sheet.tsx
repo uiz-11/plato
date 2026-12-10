@@ -12,7 +12,7 @@ import {
 
 import { BRIEF_SHEET_PREFIX } from "./logic"
 
-/** The lesson a whole-lesson sheet names in its header (v1.3 D2). */
+/** The lesson a whole-lesson sheet names in its header (v1.3 D7). */
 export interface SheetLesson {
   number: number
   title: string
@@ -23,7 +23,7 @@ export interface SheetLesson {
  * The brief, read-only, in a sheet (§9.1, R3). With `anchor` it is "In the
  * brief", scrolled to an exercise's anchor after an answer is submitted. With
  * `lesson` it is the whole lesson, from the top: _Syllabus_'s reread and the
- * checkpoint result's **Reread** (v1.3 D2). `children` is the brief rendered
+ * checkpoint result's **Reread** (v1.3 D7). `children` is the brief rendered
  * with `BRIEF_SHEET_PREFIX`.
  */
 export function BriefSheet({
@@ -64,7 +64,7 @@ export function BriefSheet({
         side="right"
         finalFocus={finalFocus}
         // A whole lesson opens at the top: focus its body, not the brief's
-        // first link, which would scroll it down (D2).
+        // first link, which would scroll it down (D7).
         initialFocus={target.lesson ? body : undefined}
         className="w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
       >

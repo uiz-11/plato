@@ -23,7 +23,7 @@ export type SessionPosition =
 export type SessionMinutes = 10 | 15 | 20 | 30
 
 export type SessionKind = "standard" | "reviews_only" | "full_lesson"
-export type AttemptContext = "recall" | "review" | "checkpoint"
+export type AttemptContext = "recall" | "review" | "checkpoint" | "warmup"
 export type Confidence = "sure" | "not_sure" | "guess"
 export type SelfMark = "full" | "partial" | "none"
 export type Grade = "forgot" | "partly" | "remembered"

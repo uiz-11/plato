@@ -74,7 +74,11 @@ const ExerciseResponse = z.discriminatedUnion("type", [
 ])
 
 const ItemAnswer = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("rating"), grade: Grade }),
+  z.strictObject({
+    kind: z.literal("rating"),
+    grade: Grade,
+    typed: z.string().optional(),
+  }),
   z.strictObject({
     kind: z.literal("exercise"),
     response: ExerciseResponse,
@@ -84,7 +88,10 @@ const ItemAnswer = z.discriminatedUnion("kind", [
 
 // Each task adds the events of the screens it builds (§15).
 const PlayerEvent = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("warmup-next") }),
+  z.strictObject({
+    kind: z.literal("warmup-next"),
+    typed: z.string().optional(),
+  }),
   z.strictObject({ kind: z.literal("guess-lock"), optionId: Id }),
   z.strictObject({ kind: z.literal("read-done") }),
   z.strictObject({
