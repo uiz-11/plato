@@ -229,6 +229,29 @@ test.describe("the time-up notice", () => {
       button: "Sure",
     },
   ]
+  test("a footer laid out across the bar keeps its layout beside the line", async ({
+    page,
+  }) => {
+    test.skip(isPhone(), "the line sits above the buttons on a phone")
+    await places.find((p) => p.name === "checkpoint exercise")!.open(page)
+    // The first exercise fills in a word.
+    await page
+      .getByRole("textbox", { name: "Type the missing word" })
+      .fill("2400")
+    await page
+      .getByRole("group", { name: "How sure are you?" })
+      .getByRole("button", { name: "Sure", exact: true })
+      .click()
+    const next = page.getByRole("button", { name: "Next" })
+    await expect(next).toBeVisible()
+    await expect(main(page).getByText(ANY_LINE)).toHaveCount(1)
+    // Feedback's note stays at the left end of the bar and Next well apart
+    // from it, as before time was up (justify-between).
+    const bar = (await page.locator('[data-slot="action-bar"]').boundingBox())!
+    const nextBox = (await next.boundingBox())!
+    expect(nextBox.x - bar.x).toBeGreaterThan(bar.width / 3)
+  })
+
   for (const place of places)
     test(`the line on ${place.name} @phone`, async ({ page }) => {
       await place.open(page)

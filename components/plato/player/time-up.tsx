@@ -40,7 +40,11 @@ export function TimeUpRow({
           {line}
         </p>
       ) : null}
-      <div className={className}>{children}</div>
+      {/* A footer that lays its buttons out across the bar (note left, Next
+          right) keeps the row's width beside the line on desktop. */}
+      <div className={cn(className, line && className && "md:flex-1")}>
+        {children}
+      </div>
     </div>
   )
 }
