@@ -75,6 +75,9 @@ test("No key answers or writes anything behind a look-back @phone", async ({
 }) => {
   leapDue()
   await rateFirstReview(page)
+  // The live review is ready to be rated: its keys are live under the screen.
+  await page.getByRole("button", { name: "Show answer" }).click()
+  await ratingsReady(page)
   const before = seed.learnerRows()
 
   await page.getByRole("button", { name: "Previous" }).click()
@@ -90,17 +93,15 @@ test("No key answers or writes anything behind a look-back @phone", async ({
   ])
     await page.keyboard.press(key)
   await page.keyboard.press("Escape")
-  // Still looking back, still on the same screen, and the database is as it was.
+  // Still looking back, still on the same screen, and nothing was rated.
   await expect(page.getByRole("heading", { name: review(1) })).toBeVisible()
+  await page.waitForTimeout(300)
   expect(seed.learnerRows()).toEqual(before)
 
   await page.getByRole("button", { name: "Back to review 2" }).click()
   await expect(page.getByRole("heading", { name: review(2) })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Remembered" })).toBeVisible()
   expect(seed.learnerRows()).toEqual(before)
-  // Enter did not reveal the answer of the screen that was hidden: nothing
-  // is written by it, so the database alone cannot tell.
-  await expect(page.getByRole("button", { name: "Show answer" })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Answer" })).toHaveCount(0)
 })
 
 test("A look-back that cannot be read does not open @phone", async ({
