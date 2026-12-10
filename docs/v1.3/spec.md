@@ -104,7 +104,7 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 #### Answer before revealing
 
 - **FR-005** — Each review recall prompt and each warm-up MUST offer an optional answer box before **Show answer**. **Show answer** MUST work with the box empty.
-- **FR-006** — After the reveal, the learner's typed answer MUST show next to the prepared answer. It MUST NOT be marked or change the grade; the learner rates the review themselves as in v1 FR-019. The typed answer MUST be kept so that a look-back shows it (FR-002).
+- **FR-006** — After the reveal, the learner's typed answer MUST show next to the prepared answer. It MUST NOT be marked or change the grade; the learner rates the review themselves as in v1 FR-019. The typed answer MUST be kept so that a look-back shows it (FR-002). Text typed but not yet revealed MUST survive a reload or **×**, as exercise drafts do (v1 D1).
 
 #### Checkpoint result
 
