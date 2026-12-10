@@ -841,7 +841,7 @@
     <div>FR-007</div><div>Checkpoint result: exercises by lesson, right or wrong, the answer under each wrong one, each opens its look-back</div><div><a href="#ckresult">K1–K4</a></div>
     <div>FR-008</div><div>Reread on lessons with a miss; “come back in reviews” line</div><div>K1, K3</div>
     <div>FR-009</div><div>At 0 min, say the session ends after the current block or item</div><div><a href="#timeup">L1</a>, L5</div>
-    <div>FR-010</div><div>Recall now or Stop for today, at the end of Read</div><div>L2, L6</div>
+    <div>FR-010</div><div>Recall now or Stop for today, at the end of Read when Recall won't fit</div><div>L2, L2b, L6</div>
     <div>FR-011</div><div>No celebration when time ran out mid-lesson</div><div>L3</div>
     <div>FR-012</div><div>Resume Read at the last section reached, with Read from the start</div><div>L4</div>
     <div>FR-013</div><div>Warm up skips a concept reviewed earlier in the session</div><div>Behaviour only</div>
@@ -1446,13 +1446,29 @@
         <div class="lsteps v3"><div class="done go"><i></i><span>Warm up · none</span></div><div class="done go"><i></i><span>Guess first</span></div><div class="done go"><i></i><span>Read</span></div><div><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
         <div class="main center" style="gap:10px">
           <div class="h" style="font-size:20px">Recall while it's fresh?</div>
-          <div class="b" style="color:var(--mid)">Your time is up. Recall is what makes the reading stick, and it works best right after reading. It takes about 5 min. <i class="n">1</i></div>
+          <div class="b" style="color:var(--mid)">Your time is up, and Recall takes about 5 min. It's what makes the reading stick, and it works best right after reading. <i class="n">1</i></div>
           <div class="btns" style="margin-top:8px"><span class="btn">Recall now <i class="n">2</i></span><span class="btn ghost">Stop for today</span></div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Shown only when the unit that would be cut is Recall (with Answers): at other boundaries the session ends as today, since nothing fades as much there. Asked once per session. The minutes come from the same estimate session planning uses (write, tick, exercises, Answers).</span></li>
-        <li><i class="n">2</i><span><b>Recall now</b> is the default and has focus: the reason for the screen. The header keeps <i>Time's up</i> while they go on; the lesson then ends normally, with its celebration. <b>Stop for today</b> ends the session as today (L3). Previous is left off: this is a choice, not a step.</span></li>
+        <li><i class="n">1</i><span>Shown whenever the session would end before Recall (with Answers), whether or not time is up (L2b); at other boundaries the session ends as today. Asked once per session. The minutes come from the same estimate session planning uses (write, tick, exercises, Answers).</span></li>
+        <li><i class="n">2</i><span><b>Recall now</b> is the default and has focus: the reason for the screen. The header keeps its timer while they go on; the lesson then ends normally, with its celebration. <b>Stop for today</b> ends the session as today (L3). Previous is left off: this is a choice, not a step.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>L2b · Same, with time left <span>P4 · FR-010</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 1 · Two tides a day<small>How tides work</small></span><span class="time">2 min left</span><span class="ic">⋯</span></div>
+        <div class="lsteps v3"><div class="done go"><i></i><span>Warm up · none</span></div><div class="done go"><i></i><span>Guess first</span></div><div class="done go"><i></i><span>Read</span></div><div><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
+        <div class="main center" style="gap:10px">
+          <div class="h" style="font-size:20px">Recall while it's fresh?</div>
+          <div class="b" style="color:var(--mid)">Recall takes about 5 min, more than the 2 min left. It's what makes the reading stick, and it works best right after reading. <i class="n">1</i></div>
+          <div class="btns" style="margin-top:8px"><span class="btn">Recall now</span><span class="btn ghost">Stop for today</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Recall wouldn't fit in what's left, so the session would end here. The timer shows as usual; the first sentence says why instead of <i>Your time is up</i>.</span></li>
       </ol>
     </figure>
 
@@ -1520,12 +1536,12 @@
         <div class="hdr"><span class="ic">×</span><span class="grow">Lesson 1 · Two tides a day</span><span class="s up">Time's up</span><span class="ic">⋯</span></div>
         <div class="pbody" style="justify-content:center; text-align:center">
           <div class="h" style="font-size:19px">Recall while it's fresh?</div>
-          <div class="b" style="color:var(--mid)">Your time is up. Recall is what makes the reading stick, and it works best right after reading. It takes about 5 min.</div>
+          <div class="b" style="color:var(--mid)">Your time is up, and Recall takes about 5 min. It's what makes the reading stick, and it works best right after reading.</div>
         </div>
         <div class="foot"><span class="btn">Recall now</span><span class="btn ghost">Stop for today</span></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Buttons full width in the footer, the default on top, like the other end screens on a phone.</span></li>
+        <li><i class="n">1</i><span>Buttons full width in the footer, the default on top, like the other end screens on a phone. With time left, the header shows the timer and the text reads as in L2b.</span></li>
       </ol>
     </figure>
 
