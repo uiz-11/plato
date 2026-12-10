@@ -17,6 +17,8 @@ import type {
 
 import { ActionBar } from "./action-bar"
 import { Options } from "./exercise"
+import type { DraftCopy } from "./logic"
+import { ReadPlaceProvider, useReadPlace } from "./read-place"
 import { RecallPrompt } from "./recall-prompt"
 import { PickingUp } from "./recall-unit"
 import { usePlayer, useReportPosition } from "./runtime"
@@ -195,7 +197,7 @@ export function GuessUnit({
  * Read (WF-E3, WF-I2): "~7 min read", the brief with "Why this matters"
  * under its heading and the learner's guesses revealed, then "Beyond this
  * lesson", then **Done reading**. When the server finds Recall does not fit,
- * the Recall question takes the screen until it is answered (v1.3 D21).
+ * the Recall question takes the screen until it is answered (v1.3 D28).
  */
 export function ReadUnit({
   lessonId,
@@ -203,6 +205,8 @@ export function ReadUnit({
   readMinutes,
   kind,
   minutes,
+  placeKey,
+  place,
   children,
 }: {
   lessonId: string
@@ -210,6 +214,9 @@ export function ReadUnit({
   readMinutes: number
   kind: SessionKind
   minutes: number
+  /** The section reached, saved as a draft (D22). */
+  placeKey: string
+  place: DraftCopy | null
   /** The brief and Beyond, rendered on the server. */
   children: React.ReactNode
 }) {
@@ -219,24 +226,36 @@ export function ReadUnit({
   const session: SessionPosition = { unit: "lesson", lessonId }
   const lesson: LessonPosition = { step: "read" }
   useReportPosition({ session, lesson })
+  const article = useRef<HTMLElement>(null)
+  const readPlace = useReadPlace(placeKey, place, article)
+  const { resumeAt, fromStart, forget } = readPlace
 
   const done = (recall?: RecallAnswer) =>
     startTransition(async () => {
-      await player.finish(
+      readPlace.done()
+      let asked = false
+      const applied = await player.finish(
         recall ? { kind: "read-done", recall } : { kind: "read-done" },
         { session, lesson },
         {
           // Worded once, from the time the header shows now that it has
-          // taken the server's (v1.3 D24).
-          onAsk: (ask) =>
+          // taken the server's (v1.3 D31).
+          onAsk: (ask) => {
+            asked = true
             setQuestion(
               recallQuestionText(
                 ask.recallSeconds,
                 timeLeft(kind, minutes, player.activeMs())
               )
-            ),
+            )
+          },
         }
       )
+      if (applied) forget()
+      // While the question shows, the brief is gone from the page: saving
+      // the place now would save "nothing reached". The saved place stays
+      // for a reload (D22, D29).
+      else if (!asked) readPlace.undone()
     })
 
   if (question)
@@ -250,9 +269,14 @@ export function ReadUnit({
     )
   return (
     <div className="flex flex-1 flex-col gap-4">
-      {pickingUp ? <PickingUp /> : null}
+      {/* Resuming at a section, the line sits above it instead (D24). */}
+      {pickingUp && !resumeAt ? <PickingUp /> : null}
       <p className="text-xs text-muted-foreground">~{readMinutes} min read</p>
-      <article className="min-w-0">{children}</article>
+      <ReadPlaceProvider value={{ resumeAt, fromStart }}>
+        <article ref={article} className="min-w-0">
+          {children}
+        </article>
+      </ReadPlaceProvider>
       {/* Not pinned: §9 Phone pins the submit, confidence and Next buttons,
           and a pinned Done reading would cover the brief and end Read on a
           stray tap. */}
@@ -275,7 +299,7 @@ export function ReadUnit({
 /**
  * The Recall question (L2, L6): **Recall now**, the default, with focus, or
  * **Stop for today**. No footer and no **Previous**: a choice, not a step.
- * While it shows, **×** counts as **Stop for today** (v1.3 D25).
+ * While it shows, **×** counts as **Stop for today** (v1.3 D32).
  */
 function RecallQuestion({
   lessonId,

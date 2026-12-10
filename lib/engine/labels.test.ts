@@ -331,7 +331,7 @@ describe("summary line", () => {
     ])
   })
 
-  describe("confetti (v1.3 D27)", () => {
+  describe("confetti (v1.3 D34)", () => {
     const session = { id: "s2", startedAt: 100, endedAt: 200 }
     const celebrates = (
       rows: Parameters<typeof progress>[0],

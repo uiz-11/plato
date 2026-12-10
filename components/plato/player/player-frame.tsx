@@ -51,14 +51,14 @@ export interface FrameProps {
   progress?: React.ReactNode
   /** *Mark as skipped* in ⋯, while a lesson is the current unit (§9.2). */
   skip?: SkipTarget | null
-  /** Where the learner is, for the time-up line (v1.3 D26). */
+  /** Where the learner is, for the time-up line (v1.3 D33). */
   timeUp?: TimeUpPlace | null
   children: React.ReactNode
 }
 
 /**
  * Re-renders every second while the tab is visible, for the timer and the
- * time-up line, which shows with the timer hidden too (v1.3 D26).
+ * time-up line, which shows with the timer hidden too (v1.3 D33).
  */
 function useTick(on: boolean) {
   const [, setTick] = useState(0)

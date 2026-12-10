@@ -197,7 +197,7 @@ describe("timer", () => {
     expect(timerLabel(kind, minutes, ms)).toBe(want)
   })
 
-  // One function for the header and the Recall question (v1.3 D24): near 0
+  // One function for the header and the Recall question (v1.3 D31): near 0
   // the two read the same rounding and the same test for time up.
   const TAIL =
     " It's what makes the reading stick, and it works best right after reading."

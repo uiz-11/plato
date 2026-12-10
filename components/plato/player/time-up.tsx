@@ -4,7 +4,7 @@ import { createContext, use } from "react"
 
 import { cn } from "@/lib/utils"
 
-// The footer line once the session's time is up (v1.3 D26, L1, L5). The
+// The footer line once the session's time is up (v1.3 D33, L1, L5). The
 // frame decides its text; the footers that show it read it from here.
 
 const TimeUpContext = createContext<string | null>(null)

@@ -451,7 +451,7 @@ export function sessionWork({
 }
 
 /**
- * Whether the session-complete screen fires confetti (v1.3 D27): not when
+ * Whether the session-complete screen fires confetti (v1.3 D34): not when
  * the session left a lesson partial or answered in a checkpoint it did not
  * finish, even if it also finished one.
  */

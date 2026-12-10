@@ -67,7 +67,7 @@ export type PlayerEvent =
   | { kind: "guess-lock"; optionId: string }
   /**
    * `recall` answers the Recall question; without it the server asks when
-   * Recall does not fit (v1.3 D20, D21).
+   * Recall does not fit (v1.3 D27, D28).
    */
   | { kind: "read-done"; recall?: RecallAnswer }
   | { kind: "answer"; answer: ItemAnswer }
@@ -81,11 +81,11 @@ export type PlayerEvent =
   | { kind: "budget-end" }
   | { kind: "continue" }
 
-/** The answer to the Recall question (v1.3 D20). */
+/** The answer to the Recall question (v1.3 D27). */
 export type RecallAnswer = "now" | "stop"
 
 /**
- * Why the server asks instead of moving on from Read (v1.3 D21): Recall's
+ * Why the server asks instead of moving on from Read (v1.3 D28): Recall's
  * estimate and the server's active time, which the question is worded from.
  */
 export interface RecallAsk {
@@ -126,7 +126,7 @@ export type EventResult =
   | { ok: false; refused: true }
   /**
    * `read-done` without an answer when Recall does not fit: nothing was
-   * written, and the client asks the Recall question (v1.3 D21).
+   * written, and the client asks the Recall question (v1.3 D28).
    */
   | { ok: false; ask: RecallAsk }
 
@@ -269,7 +269,7 @@ export function nextReviewPosition(
 
 /** The time left, as the header and the Recall question both read it. */
 export interface TimeLeft {
-  /** No time left: the header reads *Time's up* (v1.3 D26). */
+  /** No time left: the header reads *Time's up* (v1.3 D33). */
   up: boolean
   /** Whole minutes left, rounded up; 0 once time is up. */
   minutes: number
@@ -280,8 +280,8 @@ export interface TimeLeft {
 /**
  * The frame's timer: time left, counting down from `minutes × 60 − active`,
  * or elapsed time for `full_lesson`, which is never up. In whole minutes:
- * "13 min left", then *Time's up* at 0 (v1.3 D26). The Recall question reads
- * the same result, so the two cannot disagree near 0 (v1.3 D24). Reaching
+ * "13 min left", then *Time's up* at 0 (v1.3 D33). The Recall question reads
+ * the same result, so the two cannot disagree near 0 (v1.3 D31). Reaching
  * zero ends nothing by itself (§7.7).
  */
 export function timeLeft(
@@ -301,7 +301,7 @@ export function timeLeft(
   return { up: false, minutes: left, label: `${left} min left` }
 }
 
-/** The header's timer label (§8.4, v1.3 D26). */
+/** The header's timer label (§8.4, v1.3 D33). */
 export const timerLabel = (
   kind: SessionKind,
   minutes: number,
@@ -309,7 +309,7 @@ export const timerLabel = (
 ): string => timeLeft(kind, minutes, activeMs).label
 
 /**
- * The Recall question's text (L2, v1.3 D24): the time-up wording when no
+ * The Recall question's text (L2, v1.3 D31): the time-up wording when no
  * time is left, otherwise the time-left one, with Recall's minutes rounded
  * up.
  */
@@ -324,14 +324,14 @@ export function recallQuestionText(
   return `${first} It's what makes the reading stick, and it works best right after reading.`
 }
 
-/** Where the learner is, for the time-up line (v1.3 D26). */
+/** Where the learner is, for the time-up line (v1.3 D33). */
 export type TimeUpPlace =
   | { unit: "reviews" }
   | { unit: "checkpoint" }
   | { unit: "lesson"; step: LessonStep | null; hasAnswers: boolean }
 
 /**
- * The footer line once time is up (v1.3 D26): what the learner can finish
+ * The footer line once time is up (v1.3 D33): what the learner can finish
  * before the session ends. Null where it does not show (a done lesson).
  */
 export function timeUpLine(place: TimeUpPlace): string | null {

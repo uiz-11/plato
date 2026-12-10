@@ -135,7 +135,7 @@ test.describe("the time-up notice", () => {
     ])
   })
 
-  // Each place's line once time is up (v1.3 D26), read from the screen.
+  // Each place's line once time is up (v1.3 D33), read from the screen.
   const places: Array<{
     name: string
     open: (page: Page) => Promise<void>
@@ -412,7 +412,7 @@ test.describe("the Recall question", () => {
     const lessonConfetti = await confettiCount(page)
     await page.getByRole("button", { name: "Continue" }).click()
 
-    // Time is spent, so the session ends after the lesson (v1.3 D23).
+    // Time is spent, so the session ends after the lesson (v1.3 D30).
     await expect(
       main(page).getByRole("heading", { name: "Session complete" })
     ).toBeVisible()
@@ -458,7 +458,7 @@ test.describe("the Recall question", () => {
     await expect(page.getByRole("heading", { name: QUESTION })).toBeVisible()
     await exitButton(page).click()
 
-    // The return path, not the summary (v1.3 D25).
+    // The return path, not the summary (v1.3 D32).
     await expect(page).toHaveURL("/")
     expect(seed.sessionRow(id)).toMatchObject({
       position: JSON.stringify({ unit: "end", screen: "summary" }),

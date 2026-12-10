@@ -169,7 +169,7 @@ export interface PlayerFrameView {
    */
   skip: { lessonId: string; number: number } | null
   /**
-   * Where the learner is, for the footer line once time is up (v1.3 D26);
+   * Where the learner is, for the footer line once time is up (v1.3 D33);
    * null where it never shows (results, end screens).
    */
   timeUp: TimeUpPlace | null
@@ -293,6 +293,9 @@ export interface ReadUnitView {
   readMinutes: number
   brief: BriefView
   beyond: BeyondView
+  /** The section reached, saved as a draft (D22). */
+  placeKey: string
+  place: DraftView | null
 }
 
 /** One board of step 5 (WF-E6): a key question the lesson advances. */
@@ -340,7 +343,7 @@ export interface SummaryUnitView {
   line: string
   /** **Keep going** starts a `standard` session on this course, when it holds work. */
   keepGoing: { courseId: string | null; fromCourse: boolean } | null
-  /** No confetti for a session cut short inside a lesson or checkpoint (v1.3 D27). */
+  /** No confetti for a session cut short inside a lesson or checkpoint (v1.3 D34). */
   confetti: boolean
 }
 
@@ -819,6 +822,10 @@ function readAnswered(tx: Tx, attemptId: string): AnsweredView | null {
 export const recallDraftKey = (courseId: string, lessonId: string) =>
   `recall:${courseId}:${lessonId}`
 
+/** The draft key of the Read section reached (D22). */
+export const readDraftKey = (courseId: string, lessonId: string) =>
+  `read:${courseId}:${lessonId}`
+
 function readDraft(db: Conn, key: string): DraftView | null {
   return db.select().from(draft).where(eq(draft.key, key)).get() ?? null
 }
@@ -987,6 +994,7 @@ function beyondOf(lesson: Lesson, rendered: RenderedLesson): BeyondView {
 function readUnit({ tx, cp, lessonId, pickingUp }: LessonCtx): ReadUnitView {
   const loaded = lessonOf(cp, lessonId)
   const brief = lessonBrief(tx, cp.course.id, lessonId)
+  const placeKey = readDraftKey(cp.course.id, lessonId)
   return {
     kind: "read",
     courseId: cp.course.id,
@@ -995,6 +1003,8 @@ function readUnit({ tx, cp, lessonId, pickingUp }: LessonCtx): ReadUnitView {
     readMinutes: loaded.readMinutes,
     brief,
     beyond: beyondOf(loaded.lesson, brief.lesson),
+    placeKey,
+    place: readDraft(tx, placeKey),
   }
 }
 
@@ -1314,7 +1324,7 @@ function summaryUnit(
 
 interface Applied {
   position: SessionPosition
-  /** Recall does not fit and `read-done` has no answer: nothing was written (v1.3 D21). */
+  /** Recall does not fit and `read-done` has no answer: nothing was written (v1.3 D28). */
   ask?: RecallAsk
   reviewQueue?: ReviewQueueItem[]
   checkpointQueue?: string[] | null
@@ -1376,7 +1386,7 @@ export async function applyPlayerEvent(
     const current = { ...row, activeMs }
     const applied = apply(tx, current, env, { at, day })
     // The Recall question writes nothing: no position, event id, active
-    // time or shown-up day (v1.3 D21).
+    // time or shown-up day (v1.3 D28).
     if (applied.ask) return { ok: false, ask: applied.ask }
     const ending = applied.position.unit === "end" && row.endedAt === null
     tx.update(session)
@@ -1871,7 +1881,7 @@ function applyLessonEvent(
     case "read-done": {
       const position = advance({ kind: "read-done" })
       // Decided before anything is saved: the question writes nothing
-      // (v1.3 D20, D21).
+      // (v1.3 D27, D28).
       const { fits, estimate } = fitsAt(position)
       if (!fits && event.recall === undefined && estimate !== null)
         return {
@@ -1879,6 +1889,10 @@ function applyLessonEvent(
           ask: { recallSeconds: estimate, activeMs: row.activeMs },
         }
       save(position)
+      // Nothing is kept once the reading is done (D23).
+      tx.delete(draft)
+        .where(eq(draft.key, readDraftKey(courseId, pos.lessonId)))
+        .run()
       // **Recall now** skips this one check; **Stop for today** ends here
       // with the lesson at Recall, as today.
       return fits || event.recall === "now" ? { position: pos } : ended()
@@ -2036,12 +2050,34 @@ function afterTarget(
 // --- Exit and drafts --------------------------------------------------------
 
 const DRAFT_KEY =
-  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5]|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+)$/
+  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5]|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+|read:[a-z0-9-]+:[a-z0-9-]+)$/
+
+/**
+ * A Read place is kept only while its lesson has not got past Read (D22),
+ * so a save that arrives after `read-done`, late or from another tab, leaves
+ * no row; one from Read just left the other way (Previous, a skip) is kept.
+ */
+function beforeRecall(tx: Tx, key: string): boolean {
+  const [, courseId, lessonId] = key.split(":")
+  const row = tx
+    .select({ position: lessonProgress.position })
+    .from(lessonProgress)
+    .where(
+      and(
+        eq(lessonProgress.courseId, courseId),
+        eq(lessonProgress.lessonId, lessonId)
+      )
+    )
+    .get()
+  const step = row?.position?.step
+  return step === "warmup" || step === "guess" || step === "read"
+}
 
 function upsertDrafts(tx: Tx, drafts: readonly DraftView[]): void {
   for (const d of drafts) {
     if (!DRAFT_KEY.test(d.key))
       throw new DalError("bad_draft", `Not a draft key: ${d.key}`)
+    if (d.key.startsWith("read:") && !beforeRecall(tx, d.key)) continue
     tx.insert(draft)
       .values(d)
       .onConflictDoUpdate({
@@ -2067,7 +2103,7 @@ export async function saveDraftText(d: DraftView): Promise<void> {
  * go. A session that made its course *Complete* moves to that screen first
  * (`leaveTo` null). Exiting an ended session only saves, and leaves unless
  * it is on the course-complete screen: × on the Recall question has just
- * ended it, or another tab did (v1.3 D25).
+ * ended it, or another tab did (v1.3 D32).
  */
 export async function exitPlayerSession(
   sessionId: string,

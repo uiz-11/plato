@@ -252,7 +252,7 @@ describe("undoSkip", () => {
   })
 })
 
-describe("the Recall question's answer (v1.3 D20)", () => {
+describe("the Recall question's answer (v1.3 D27)", () => {
   const L1 = "symmetric-ciphers"
   async function atRead() {
     db.delete(conceptSchedule).run() // no review is due: the lesson comes first

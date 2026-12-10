@@ -29,7 +29,7 @@ function syncBarHeight(main: HTMLElement) {
  * while the item scrolls under them, so they stay within thumb reach; on
  * desktop they follow the item. Its height is kept in `--player-bar-h` on
  * the player, so a control focused above it scrolls clear of it. Once time
- * is up it carries the time-up line (v1.3 D26); `className` lays out the
+ * is up it carries the time-up line (v1.3 D33); `className` lays out the
  * buttons.
  */
 export function ActionBar({

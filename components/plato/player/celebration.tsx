@@ -8,7 +8,7 @@ import { EmptyIllustration } from "../empty-illustration"
 /**
  * A celebration (§9.1, WF-E7): a decorative icon, a heading, one line and a
  * short `canvas-confetti` burst on arrival, with no confetti under
- * `prefers-reduced-motion`, nor with `confetti` false (v1.3 D27). The
+ * `prefers-reduced-motion`, nor with `confetti` false (v1.3 D34). The
  * heading takes focus, so the new screen is announced.
  */
 export function Celebration({

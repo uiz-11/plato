@@ -57,7 +57,7 @@ interface PlayerRuntime {
    * Ignored while another finish or **×** is under way. Resolves true when
    * the server applied it. When the server asks the Recall question
    * instead, the tab takes its active time if larger and `onAsk` runs; that
-   * is not a rejection (v1.3 D21, D24).
+   * is not a rejection (v1.3 D28, D31).
    */
   finish: (
     event: PlayerEvent,
@@ -81,14 +81,14 @@ interface PlayerRuntime {
   undoSkip: (lessonId: string, skipEventId: string) => Promise<void>
   /**
    * **×**: saves drafts and the active time, then leaves or ends (§7.7).
-   * An event set with `setExitEvent` is sent first, directly (v1.3 D25).
+   * An event set with `setExitEvent` is sent first, directly (v1.3 D32).
    */
   exit: () => Promise<void>
   /** What **×** sends before it exits, while the Recall question shows. */
   setExitEvent: (
     e: { event: PlayerEvent; expected: ExpectedPosition } | null
   ) => void
-  /** The Recall question shows: no time-up line (v1.3 D26). */
+  /** The Recall question shows: no time-up line (v1.3 D33). */
   asking: boolean
   /** A finish or **×** is under way: the other waits (× is disabled). */
   busy: boolean
@@ -308,7 +308,7 @@ export function PlayerRuntimeProvider({
           const before = exitEvent.current
           if (before) {
             // Never queued, so a stop that cannot be sent leaves nothing to
-            // re-send; whatever the answer, × still leaves (v1.3 D25).
+            // re-send; whatever the answer, × still leaves (v1.3 D32).
             const env = envelope(before.event, before.expected)
             await outbox.sendNow(() => recordEvent(sessionId, env))
           }
@@ -438,6 +438,21 @@ function readLocal(key: string): DraftCopy | null {
   }
 }
 
+/** A draft's local copy, if it has one (§8.4). */
+export const readLocalDraft = readLocal
+
+/** Mirrors a draft to `localStorage`; the server copy still saves without it. */
+export function writeLocalDraft(copy: DraftCopy): void {
+  try {
+    localStorage.setItem(
+      storageKey(copy.key),
+      JSON.stringify({ text: copy.text, updatedAt: copy.updatedAt })
+    )
+  } catch {
+    // Storage full or disabled.
+  }
+}
+
 /** Removes a draft's local copy once the server has its submitted text. */
 export function forgetLocalDraft(key: string): void {
   try {
@@ -479,14 +494,8 @@ export function useDraft(key: string, server: DraftCopy | null) {
       const copy = { key, text: value, updatedAt: Date.now() }
       latest.current = copy
       player.setDraft(copy)
-      try {
-        localStorage.setItem(
-          storageKey(key),
-          JSON.stringify({ text: copy.text, updatedAt: copy.updatedAt })
-        )
-      } catch {
-        // Storage full or disabled: the server copy still saves on blur.
-      }
+      // If storage is full or disabled, the server copy still saves on blur.
+      writeLocalDraft(copy)
     },
     [key, player]
   )

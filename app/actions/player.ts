@@ -93,7 +93,7 @@ const PlayerEvent = z.discriminatedUnion("kind", [
     typed: z.string().optional(),
   }),
   z.strictObject({ kind: z.literal("guess-lock"), optionId: Id }),
-  // The answer to the Recall question (v1.3 D20).
+  // The answer to the Recall question (v1.3 D27).
   z.strictObject({
     kind: z.literal("read-done"),
     recall: z.enum(["now", "stop"]).optional(),

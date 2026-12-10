@@ -16,7 +16,7 @@ import { usePlayer } from "./runtime"
  * Session complete (WF-E8): a celebration with the summary line (§7.7),
  * **Keep going** when a new session would hold work, and **Back to Today** or
  * **Back to course**, wherever the session started (#28). No confetti when
- * the session was cut short inside a lesson or checkpoint (v1.3 D27).
+ * the session was cut short inside a lesson or checkpoint (v1.3 D34).
  */
 export function SessionComplete({
   line,
