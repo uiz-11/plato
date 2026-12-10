@@ -272,6 +272,33 @@ test.describe("the time-up notice", () => {
 })
 
 test.describe("the Recall question", () => {
+  test("keeps Read's place while the question shows, so a reload reopens there", async ({
+    page,
+  }) => {
+    // Read left at its third section (T007); time is up.
+    const key = `read:${ENC.id}:${L1}`
+    seed.startLesson(ENC.id, L1, { step: "read" }).saveDraft(key, "2")
+    await openLesson(page, null, FULL)
+    await expect(
+      page.getByText("Picking up where you stopped · Read from the start")
+    ).toBeVisible()
+    await page.getByRole("button", { name: "Done reading" }).click()
+    await expect(page.getByRole("button", { name: "Recall now" })).toBeVisible()
+    // The brief is off the page: a scroll here must not save "nothing
+    // reached" (v1.3 D29), even after the save's debounce.
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.mouse.wheel(0, -200)
+    await page.waitForTimeout(1_500)
+    expect(seed.draft(key)).toBe("2")
+    await page.reload()
+    await expect(
+      page.getByText("Picking up where you stopped · Read from the start")
+    ).toBeVisible()
+    await expect(
+      page.getByRole("button", { name: "Done reading" })
+    ).toBeVisible()
+  })
+
   test("asks with time up, records nothing, and asks again after a reload @phone", async ({
     page,
   }) => {
