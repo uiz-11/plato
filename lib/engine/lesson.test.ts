@@ -296,8 +296,9 @@ describe("warm-up source", () => {
       ]
     )
   })
+})
 
-  // v1.3 D35, FR-013.
+describe("warm-up prompts after the session's reviews (v1.3 D35, FR-013)", () => {
   const ids = (lesson: number, reviewed: string[]) =>
     warmupPrompts(
       testLesson("l1", { concepts: lesson }),
