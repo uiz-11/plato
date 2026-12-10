@@ -284,6 +284,25 @@ test("resuming near the end of the page keeps the saved section (D21, D24)", asy
   expect(seed.draft(KEY)).toBe("2")
 })
 
+test("content growing above the resumed section keeps the place (D24)", async ({
+  page,
+}) => {
+  atRead()
+  seed.saveDraft(KEY, "2")
+  await startSession(page)
+  await expectOpenAt(page, 2)
+  // An image loading above: the browser's scroll anchoring keeps section 2
+  // where it was, so the one-third line still reads section 2.
+  await page.evaluate(() => {
+    const filler = document.createElement("div")
+    filler.style.height = "400px"
+    document.querySelector("article h1")!.after(filler)
+  })
+  await page.waitForTimeout(1500)
+  expect(await placeOf(page, 2)).toBeLessThan(1 / 3)
+  expect(seed.draft(KEY)).toBe("2")
+})
+
 test("a saved place that is not a section opens at the top (D24)", async ({
   page,
 }) => {
