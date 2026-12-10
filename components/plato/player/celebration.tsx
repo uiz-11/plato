@@ -8,24 +8,27 @@ import { EmptyIllustration } from "../empty-illustration"
 /**
  * A celebration (§9.1, WF-E7): a decorative icon, a heading, one line and a
  * short `canvas-confetti` burst on arrival, with no confetti under
- * `prefers-reduced-motion`. The heading takes focus, so the new screen is
- * announced.
+ * `prefers-reduced-motion`, nor with `confetti` false (v1.3 D34). The
+ * heading takes focus, so the new screen is announced.
  */
 export function Celebration({
   icon,
   heading,
   line,
+  confetti: fires = true,
   children,
 }: {
   icon: LucideIcon
   heading: string
   line: string | null
+  confetti?: boolean
   children: React.ReactNode
 }) {
   const ref = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     ref.current?.focus()
+    if (!fires) return
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
     let cancelled = false
     let reset: (() => void) | undefined
@@ -43,6 +46,8 @@ export function Celebration({
       cancelled = true
       reset?.()
     }
+    // Only on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (

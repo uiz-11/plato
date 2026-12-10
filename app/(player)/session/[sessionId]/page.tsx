@@ -77,6 +77,7 @@ export default async function SessionPage(
           ) : undefined
         }
         skip={frame.skip && { ...frame.skip, expected: view.expected }}
+        timeUp={frame.timeUp}
       >
         <UnitBoundary>
           {/* Keyed by the position too, so a refresh that finds the server
@@ -168,8 +169,12 @@ function Unit({ view }: { view: PlayerView }) {
           lessonId={unit.lessonId}
           pickingUp={unit.pickingUp}
           readMinutes={unit.readMinutes}
+          kind={view.kind}
+          minutes={view.minutes}
+          placeKey={unit.placeKey}
+          place={unit.place}
         >
-          <LessonBrief brief={unit.brief} />
+          <LessonBrief brief={unit.brief} sections />
           <BeyondLesson beyond={unit.beyond} courseId={unit.courseId} />
         </ReadUnit>
       )
@@ -207,6 +212,7 @@ function Unit({ view }: { view: PlayerView }) {
       return (
         <SessionComplete
           line={unit.line}
+          confetti={unit.confetti}
           keepGoing={unit.keepGoing}
           returnTo={view.returnTo}
         />

@@ -51,7 +51,7 @@ export function StepsRow({
   lessonId: string
   current: LessonStep | null
   hasWarmup: boolean
-  /** The steps that have something to look back at, as `lessonId|step` (D26, D31). */
+  /** The steps that have something to look back at, as `lessonId|step` (D41, D46). */
   lookable?: string[]
 }) {
   const player = usePlayer()
@@ -77,7 +77,7 @@ export function StepsRow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [label])
 
-  // A finished step is a button only when it has an item to open (D31).
+  // A finished step is a button only when it has an item to open (D46).
   const canOpen = (step: LessonStep, i: number) =>
     i < at && lookable.includes(`${lessonId}|${step}`)
   const looked =

@@ -28,7 +28,7 @@ export function notAShortcut(e: KeyboardEvent): boolean {
     return true
   if (inTextField(e.target)) return true
   if (document.querySelector('[role="menu"], [role="dialog"]')) return true
-  // The unit under a look-back is hidden, and its keys must not answer it (D28).
+  // The unit under a look-back is hidden, and its keys must not answer it (D43).
   if (document.querySelector('[data-slot="look-back"]')) return true
   return false
 }

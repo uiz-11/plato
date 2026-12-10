@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
+import { TimeUpRow } from "./time-up"
+
 import { usePlayer } from "./runtime"
 
 const BARS = '[data-slot="action-bar"]'
@@ -27,7 +29,7 @@ function syncBarHeight(main: HTMLElement) {
 }
 
 /**
- * **Previous** (v1.3 D22, D24, D25): opens the look-back at the last finished
+ * **Previous** (v1.3 D37, D39, D40): opens the look-back at the last finished
  * item. Disabled with `aria-disabled`, kept in place, on the session's first
  * screen so the footer does not shift. An icon on a phone.
  */
@@ -63,11 +65,14 @@ export function PreviousButton() {
  * buttons sit at the bottom of the screen. On a phone they are pinned there
  * while the item scrolls under them, so they stay within thumb reach; on
  * desktop they follow the item. Its height is kept in `--player-bar-h` on
- * the player, so a control focused above it scrolls clear of it.
+ * the player, so a control focused above it scrolls clear of it. Once time
+ * is up it carries the time-up line (v1.3 D33); `className` lays out the
+ * buttons.
  */
 export function ActionBar({
   className,
   ref,
+  children,
   ...props
 }: React.ComponentProps<"div">) {
   const own = useRef<HTMLDivElement>(null)
@@ -100,10 +105,11 @@ export function ActionBar({
       ref={setRef}
       data-slot="action-bar"
       className="sticky bottom-0 z-10 mt-auto bg-background py-2 md:static md:py-0"
+      {...props}
     >
       <div className="flex items-end gap-3">
         <PreviousButton />
-        <div className={cn("min-w-0 flex-1", className)} {...props} />
+        <TimeUpRow className={className}>{children}</TimeUpRow>
       </div>
     </div>
   )

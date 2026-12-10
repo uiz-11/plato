@@ -16,6 +16,7 @@ import {
   type MarkedAnswer,
 } from "./marking"
 import type { SessionWork } from "./labels"
+import type { LessonStep } from "./lesson"
 import type {
   Confidence,
   Grade,
@@ -64,7 +65,11 @@ export type PlayerEvent =
   /** `typed` is what the learner wrote before the answer (v1.3 D3). */
   | { kind: "warmup-next"; typed?: string }
   | { kind: "guess-lock"; optionId: string }
-  | { kind: "read-done" }
+  /**
+   * `recall` answers the Recall question; without it the server asks when
+   * Recall does not fit (v1.3 D27, D28).
+   */
+  | { kind: "read-done"; recall?: RecallAnswer }
   | { kind: "answer"; answer: ItemAnswer }
   | { kind: "answer-next" }
   | { kind: "recall-write"; text: string }
@@ -75,6 +80,18 @@ export type PlayerEvent =
   /** The client's budget check failed before a checkpoint exercise (§7.7). */
   | { kind: "budget-end" }
   | { kind: "continue" }
+
+/** The answer to the Recall question (v1.3 D27). */
+export type RecallAnswer = "now" | "stop"
+
+/**
+ * Why the server asks instead of moving on from Read (v1.3 D28): Recall's
+ * estimate and the server's active time, which the question is worded from.
+ */
+export interface RecallAsk {
+  recallSeconds: number
+  activeMs: number
+}
 
 /** Where the client was when it sent an event (§8.4). */
 export interface ExpectedPosition {
@@ -107,6 +124,11 @@ export type EventResult =
    * help, so the client drops what is queued and reloads the true state.
    */
   | { ok: false; refused: true }
+  /**
+   * `read-done` without an answer when Recall does not fit: nothing was
+   * written, and the client asks the Recall question (v1.3 D28).
+   */
+  | { ok: false; ask: RecallAsk }
 
 // --- Review items -----------------------------------------------------------
 
@@ -245,19 +267,95 @@ export function nextReviewPosition(
 
 // --- Timer (§8.4) -----------------------------------------------------------
 
+/** The time left, as the header and the Recall question both read it. */
+export interface TimeLeft {
+  /** No time left: the header reads *Time's up* (v1.3 D33). */
+  up: boolean
+  /** Whole minutes left, rounded up; 0 once time is up. */
+  minutes: number
+  /** The header's timer: "13 min left", "Time's up", or "12 min" used. */
+  label: string
+}
+
 /**
  * The frame's timer: time left, counting down from `minutes × 60 − active`,
- * or elapsed time for `full_lesson`. In whole minutes: "13 min left", "12 min".
- * Reaching zero does nothing by itself (§7.7).
+ * or elapsed time for `full_lesson`, which is never up. In whole minutes:
+ * "13 min left", then *Time's up* at 0 (v1.3 D33). The Recall question reads
+ * the same result, so the two cannot disagree near 0 (v1.3 D31). Reaching
+ * zero ends nothing by itself (§7.7).
  */
-export function timerLabel(
+export function timeLeft(
   kind: SessionKind,
   minutes: number,
   activeMs: number
+): TimeLeft {
+  if (kind === "full_lesson")
+    return {
+      up: false,
+      minutes: 0,
+      label: `${Math.floor(activeMs / 60_000)} min`,
+    }
+  const remaining = minutes * 60_000 - activeMs
+  if (remaining <= 0) return { up: true, minutes: 0, label: "Time's up" }
+  const left = Math.ceil(remaining / 60_000)
+  return { up: false, minutes: left, label: `${left} min left` }
+}
+
+/** The header's timer label (§8.4, v1.3 D33). */
+export const timerLabel = (
+  kind: SessionKind,
+  minutes: number,
+  activeMs: number
+): string => timeLeft(kind, minutes, activeMs).label
+
+/**
+ * The Recall question's text (L2, v1.3 D31): the time-up wording when no
+ * time is left, otherwise the time-left one, with Recall's minutes rounded
+ * up.
+ */
+export function recallQuestionText(
+  recallSeconds: number,
+  left: TimeLeft
 ): string {
-  if (kind === "full_lesson") return `${Math.floor(activeMs / 60_000)} min`
-  const left = Math.max(0, Math.ceil((minutes * 60_000 - activeMs) / 60_000))
-  return `${left} min left`
+  const recall = Math.ceil(recallSeconds / 60)
+  const first = left.up
+    ? `Your time is up, and Recall takes about ${recall} min.`
+    : `Recall takes about ${recall} min, more than the ${left.minutes} min left.`
+  return `${first} It's what makes the reading stick, and it works best right after reading.`
+}
+
+/** Where the learner is, for the time-up line (v1.3 D33). */
+export type TimeUpPlace =
+  | { unit: "reviews" }
+  | { unit: "checkpoint" }
+  | { unit: "lesson"; step: LessonStep | null; hasAnswers: boolean }
+
+/**
+ * The footer line once time is up (v1.3 D33): what the learner can finish
+ * before the session ends. Null where it does not show (a done lesson).
+ */
+export function timeUpLine(place: TimeUpPlace): string | null {
+  switch (place.unit) {
+    case "reviews":
+      return "Finish these reviews; you can stop after them."
+    case "checkpoint":
+      return "Finish this exercise; you can stop after it."
+    case "lesson":
+      switch (place.step) {
+        case "read":
+          return "Finish reading; you can stop after this step."
+        case "warmup":
+        case "guess":
+        case "answers":
+          return "Finish this step; you can stop after it."
+        case "recall":
+          return place.hasAnswers
+            ? "Finish Recall and Answers; you can stop after them."
+            : "Finish Recall; you can stop after it."
+        case null:
+          return null
+      }
+  }
 }
 
 /** The session-complete frame's "minutes used" (§9.2): "15 min". */

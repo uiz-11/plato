@@ -65,7 +65,7 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
     page.getByRole("textbox", { name: "What do you remember?" })
   ).toBeFocused()
   await page.keyboard.type("the method can be public; more bits, more keys")
-  // The footer reads left to right: Previous, then the main button (v1.3 D32).
+  // The footer reads left to right: Previous, then the main button (v1.3 D47).
   await page.keyboard.press("Tab")
   await expect(page.getByRole("button", { name: "Previous" })).toBeFocused()
   await page.keyboard.press("Tab")

@@ -47,7 +47,7 @@ export function exclusiveRunner(onBusy: (busy: boolean) => void) {
   }
 }
 
-// --- Look-back (v1.3 D20–D27) -----------------------------------------------
+// --- Look-back (v1.3 D35–D42) -----------------------------------------------
 
 import type { LessonStep } from "@/lib/engine/lesson"
 
@@ -63,7 +63,7 @@ export interface LookBackScreenMeta {
   step: LessonStep | null
 }
 
-/** The screens a look-back from here walks: the live screen's own answered item is not one (D22). */
+/** The screens a look-back from here walks: the live screen's own answered item is not one (D37). */
 export function screensBefore<T extends LookBackScreenMeta>(
   screens: readonly T[],
   answered: string | undefined
@@ -82,7 +82,7 @@ export function answeredAt(
   return undefined
 }
 
-/** The index of the first screen of `step` in `lessonId`, or null when it has none (D26). */
+/** The index of the first screen of `step` in `lessonId`, or null when it has none (D41). */
 export function firstScreenOf(
   screens: readonly LookBackScreenMeta[],
   lessonId: string,
@@ -92,7 +92,7 @@ export function firstScreenOf(
   return i < 0 ? null : i
 }
 
-/** **Back to …**: the live place in the words of its own heading (D23). */
+/** **Back to …**: the live place in the words of its own heading (D38). */
 export function backLabel(expected: ExpectedPosition | null): string {
   const s = expected?.session
   if (!s) return "Back"
@@ -115,4 +115,36 @@ export function backLabel(expected: ExpectedPosition | null): string {
     case "done":
       return "Back to Answers"
   }
+}
+
+/**
+ * The saved Read section (D22) as a section number, or null to open at the
+ * top: anything but a whole number below `count` (D24).
+ */
+export function parseReadPlace(
+  text: string | null | undefined,
+  count: number
+): number | null {
+  if (!text || !/^[0-9]+$/.test(text)) return null
+  const n = Number(text)
+  return n < count ? n : null
+}
+
+/**
+ * The section reached (D21): the last `##` heading whose top is at or above
+ * `line`, or the last section when the page is scrolled to its end.
+ * `tops` are the headings' tops in document order; null is none reached.
+ */
+export function readSectionReached(
+  tops: readonly number[],
+  line: number,
+  atEnd: boolean
+): number | null {
+  if (tops.length === 0) return null
+  if (atEnd) return tops.length - 1
+  let reached: number | null = null
+  tops.forEach((top, i) => {
+    if (top <= line) reached = i
+  })
+  return reached
 }

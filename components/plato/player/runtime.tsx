@@ -29,6 +29,7 @@ import type {
   ExpectedPosition,
   PlayerEnvelope,
   PlayerEvent,
+  RecallAsk,
 } from "@/lib/engine/player"
 
 import type { LookBackScreen } from "./look-back-screens"
@@ -64,12 +65,14 @@ interface PlayerRuntime {
    * Sends a unit's last event once the outbox is empty; the next unit
    * arrives with the answer. Call inside a transition for a pending state.
    * Ignored while another finish or **×** is under way. Resolves true when
-   * the server applied it.
+   * the server applied it. When the server asks the Recall question
+   * instead, the tab takes its active time if larger and `onAsk` runs; that
+   * is not a rejection (v1.3 D28, D31).
    */
   finish: (
     event: PlayerEvent,
     expected: ExpectedPosition,
-    opts?: { id?: string }
+    opts?: { id?: string; onAsk?: (ask: RecallAsk) => void }
   ) => Promise<boolean>
   /**
    * The position the unit is at now, as it moves locally: a unit reports it
@@ -86,8 +89,17 @@ interface PlayerRuntime {
   lessonStep: { lessonId: string; step: LessonStep | null } | undefined
   /** Undo on the "Lesson N skipped" toast (§8.3), naming the skip's event. */
   undoSkip: (lessonId: string, skipEventId: string) => Promise<void>
-  /** **×**: saves drafts and the active time, then leaves or ends (§7.7). */
+  /**
+   * **×**: saves drafts and the active time, then leaves or ends (§7.7).
+   * An event set with `setExitEvent` is sent first, directly (v1.3 D32).
+   */
   exit: () => Promise<void>
+  /** What **×** sends before it exits, while the Recall question shows. */
+  setExitEvent: (
+    e: { event: PlayerEvent; expected: ExpectedPosition } | null
+  ) => void
+  /** The Recall question shows: no time-up line (v1.3 D33). */
+  asking: boolean
   /** A finish or **×** is under way: the other waits (× is disabled). */
   busy: boolean
   /**
@@ -107,19 +119,19 @@ interface PlayerRuntime {
   arrived: () => boolean
   saving: boolean
   /**
-   * The look-back (v1.3 D20): the screens it walks and the one it shows, or
+   * The look-back (v1.3 D35): the screens it walks and the one it shows, or
    * null. Client state, not a position: it sends nothing and a reload lands
    * on the real place.
    */
   lookBack: { screens: LookBackScreen[]; index: number } | null
   /** Whether the live screen can open a look-back at all (Previous enabled). */
   canGoBack: boolean
-  /** A look-back is waiting to open (v1.3 D20): **Previous** is busy. */
+  /** A look-back is waiting to open (v1.3 D35): **Previous** is busy. */
   openingLookBack: boolean
   /** Opens the look-back at the last screen, or at the first of a step. */
   openLookBack: (target?: { lessonId: string; step: LessonStep }) => void
   lookBackTo: (index: number) => void
-  /** Closes it; **Back to …** compares the place with the server's (D20). */
+  /** Closes it; **Back to …** compares the place with the server's (D35). */
   closeLookBack: () => void
   /** Whether a look-back is open, readable at once from an event handler. */
   isLookingBack: () => boolean
@@ -138,9 +150,9 @@ export const newEventId = () => crypto.randomUUID()
 /** Shown when the server refuses an event (§8.3); toasts are announced. */
 export const REFUSED_TOAST = "Couldn't save that. Showing where you are."
 
-/** Shown when a look-back cannot open (v1.3 D20); toasts are announced. */
+/** Shown when a look-back cannot open (v1.3 D35); toasts are announced. */
 /**
- * How long opening a look-back waits for the outbox to empty (v1.3 D20): about
+ * How long opening a look-back waits for the outbox to empty (v1.3 D35): about
  * the time the header takes to show "Saving…". Past it the opening is given up
  * once; the outbox keeps retrying, and nothing opens later by itself.
  */
@@ -180,12 +192,18 @@ function useActiveTime(serverMs: number) {
     []
   )
 
-  useEffect(() => {
-    if (serverMs > read()) {
-      base.current = serverMs
-      if (since.current !== null) since.current = performance.now()
-    }
-  }, [serverMs, read])
+  /** Takes `ms` when it is ahead of the tab's own count. */
+  const adopt = useCallback(
+    (ms: number) => {
+      if (ms > read()) {
+        base.current = ms
+        if (since.current !== null) since.current = performance.now()
+      }
+    },
+    [read]
+  )
+
+  useEffect(() => adopt(serverMs), [serverMs, adopt])
 
   useEffect(() => {
     const sync = () => {
@@ -207,7 +225,7 @@ function useActiveTime(serverMs: number) {
     }
   }, [])
 
-  return read
+  return { read, adopt }
 }
 
 export function PlayerRuntimeProvider({
@@ -218,16 +236,21 @@ export function PlayerRuntimeProvider({
 }: {
   sessionId: string
   activeMs: number
-  /** Finished items a look-back could open from the loaded screen (D22). */
+  /** Finished items a look-back could open from the loaded screen (D37). */
   lookBackCount?: number
   children: React.ReactNode
 }) {
   const router = useRouter()
-  const activeMs = useActiveTime(serverActiveMs)
+  const { read: activeMs, adopt: adoptActiveMs } = useActiveTime(serverActiveMs)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState("")
   const drafts = useRef(new Map<string, DraftCopy>())
   const position = useRef<ExpectedPosition | null>(null)
+  const [asking, setAsking] = useState(false)
+  const exitEvent = useRef<{
+    event: PlayerEvent
+    expected: ExpectedPosition
+  } | null>(null)
   const arrived = useRef(false)
   const [lessonStep, setLessonStep] =
     useState<PlayerRuntime["lessonStep"]>(undefined)
@@ -293,8 +316,11 @@ export function PlayerRuntimeProvider({
           arrived.current = true
           const env = envelope(event, expected, opts?.id)
           const result = await outbox.sendNow(() => finishUnit(sessionId, env))
-          if (!result.ok) rejected(result)
-          else applied = true
+          if (result.ok) applied = true
+          else if ("ask" in result && opts?.onAsk) {
+            adoptActiveMs(result.ask.activeMs)
+            opts.onAsk(result.ask)
+          } else rejected(result)
         })
         return applied
       },
@@ -327,12 +353,24 @@ export function PlayerRuntimeProvider({
         }).then(() => undefined),
       exit: () =>
         exclusive(async () => {
+          const before = exitEvent.current
+          if (before) {
+            // Never queued, so a stop that cannot be sent leaves nothing to
+            // re-send; whatever the answer, × still leaves (v1.3 D32).
+            const env = envelope(before.event, before.expected)
+            await outbox.sendNow(() => recordEvent(sessionId, env))
+          }
           const copies = [...drafts.current.values()]
           const result = await outbox.sendNow(() =>
             exitSession(sessionId, Math.round(activeMs()), copies)
           )
           if (!result.ok) rejected(result)
         }).then(() => undefined),
+      setExitEvent(e) {
+        exitEvent.current = e
+        setAsking(e !== null)
+      },
+      asking,
       setDraft(d) {
         drafts.current.set(d.key, d)
       },
@@ -428,6 +466,8 @@ export function PlayerRuntimeProvider({
     exclusive,
     rejected,
     router,
+    adoptActiveMs,
+    asking,
   ])
 
   return (
@@ -518,6 +558,21 @@ function readLocal(key: string): DraftCopy | null {
   }
 }
 
+/** A draft's local copy, if it has one (§8.4). */
+export const readLocalDraft = readLocal
+
+/** Mirrors a draft to `localStorage`; the server copy still saves without it. */
+export function writeLocalDraft(copy: DraftCopy): void {
+  try {
+    localStorage.setItem(
+      storageKey(copy.key),
+      JSON.stringify({ text: copy.text, updatedAt: copy.updatedAt })
+    )
+  } catch {
+    // Storage full or disabled.
+  }
+}
+
 /** Removes a draft's local copy once the server has its submitted text. */
 export function forgetLocalDraft(key: string): void {
   try {
@@ -559,14 +614,8 @@ export function useDraft(key: string, server: DraftCopy | null) {
       const copy = { key, text: value, updatedAt: Date.now() }
       latest.current = copy
       player.setDraft(copy)
-      try {
-        localStorage.setItem(
-          storageKey(key),
-          JSON.stringify({ text: copy.text, updatedAt: copy.updatedAt })
-        )
-      } catch {
-        // Storage full or disabled: the server copy still saves on blur.
-      }
+      // If storage is full or disabled, the server copy still saves on blur.
+      writeLocalDraft(copy)
     },
     [key, player]
   )
@@ -574,7 +623,7 @@ export function useDraft(key: string, server: DraftCopy | null) {
   const blur = useCallback(() => {
     const copy = latest.current
     if (!copy || copy === server) return
-    // A look-back hides the unit and its field loses focus: no write (D29).
+    // A look-back hides the unit and its field loses focus: no write (D44).
     if (player.isLookingBack()) return
     saveDraft(copy).catch(() => {
       // Kept locally and sent again with × or the submitting event.

@@ -102,7 +102,11 @@ const PlayerEvent = z.discriminatedUnion("kind", [
     typed: z.string().optional(),
   }),
   z.strictObject({ kind: z.literal("guess-lock"), optionId: Id }),
-  z.strictObject({ kind: z.literal("read-done") }),
+  // The answer to the Recall question (v1.3 D27).
+  z.strictObject({
+    kind: z.literal("read-done"),
+    recall: z.enum(["now", "stop"]).optional(),
+  }),
   z.strictObject({
     kind: z.literal("note-stick"),
     text: z.string().trim().min(1).max(NOTE_MAX_CHARS),
@@ -249,7 +253,7 @@ export async function saveDraft(input: unknown): Promise<void> {
 }
 
 /**
- * The look-back (v1.3 D12, D20): what the session has finished, as screens
+ * The look-back (v1.3 D12, D35): what the session has finished, as screens
  * with their content rendered here. Read-only; `ok: false` when it cannot be
  * read, and the client then does not open it.
  */
@@ -267,7 +271,7 @@ export async function lookBack(
   }
 }
 
-/** The position the session is at, for **Back to …** to compare (D20). */
+/** The position the session is at, for **Back to …** to compare (D35). */
 export async function currentPlace(
   sessionId: unknown
 ): Promise<{ ok: true; expected: ExpectedPosition } | { ok: false }> {

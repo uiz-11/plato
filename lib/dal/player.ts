@@ -41,6 +41,7 @@ import {
   notesLabel,
   reviewBlockTitle,
   scoreLabel,
+  celebratesSession,
   sessionWork,
   summaryLine,
   nextTargetLabel,
@@ -79,6 +80,8 @@ import {
   withCleanTyped,
   type EventResult,
   type ItemAnswer,
+  type RecallAsk,
+  type TimeUpPlace,
   type PlayerEnvelope,
 } from "@/lib/engine/player"
 import {
@@ -165,6 +168,11 @@ export interface PlayerFrameView {
    * current unit (§9.2); `number` names it in the toast.
    */
   skip: { lessonId: string; number: number } | null
+  /**
+   * Where the learner is, for the footer line once time is up (v1.3 D33);
+   * null where it never shows (results, end screens).
+   */
+  timeUp: TimeUpPlace | null
 }
 
 /**
@@ -285,6 +293,9 @@ export interface ReadUnitView {
   readMinutes: number
   brief: BriefView
   beyond: BeyondView
+  /** The section reached, saved as a draft (D22). */
+  placeKey: string
+  place: DraftView | null
 }
 
 /** One board of step 5 (WF-E6): a key question the lesson advances. */
@@ -332,6 +343,8 @@ export interface SummaryUnitView {
   line: string
   /** **Keep going** starts a `standard` session on this course, when it holds work. */
   keepGoing: { courseId: string | null; fromCourse: boolean } | null
+  /** No confetti for a session cut short inside a lesson or checkpoint (v1.3 D34). */
+  confetti: boolean
 }
 
 /** The mastery summary after a checkpoint's last exercise (WF-G2). */
@@ -556,6 +569,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         ...live,
         title: reviewBlockTitle(cp?.course ?? null, target),
         subtitle: null,
+        timeUp: { unit: "reviews" },
       },
       unit: reviewUnit(tx, row, pos),
     }
@@ -612,6 +626,11 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         },
         skip:
           lessonPos.step === "done" ? null : { lessonId: pos.lessonId, number },
+        timeUp: {
+          unit: "lesson",
+          step: stepOf(lessonPos),
+          hasAnswers: loaded.lesson.keyQuestions.length > 0,
+        },
       },
       unit:
         lessonPos.step === "warmup"
@@ -641,6 +660,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     if (cp) queueFollowUps(tx, cp.loaded, null, at) // v1.2 D44(b)
     if (!cp) throw new Error(`Session ${row.id} has a checkpoint but no course`)
     const status = checkpointStatus(cp, pos.moduleId)
+    const unit = checkpointUnit(tx, row, cp, pos, day)
     return {
       ...base,
       expected: { session: pos, lesson: null },
@@ -650,8 +670,9 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         title: `Checkpoint ${checkpointNumber(cp.course, pos.moduleId)}`,
         subtitle: cp.course.title,
         tag: status === "done" ? "done" : "open",
+        timeUp: unit.mastery ? null : { unit: "checkpoint" },
       },
-      unit: checkpointUnit(tx, row, cp, pos, day),
+      unit,
     }
   }
 
@@ -671,6 +692,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         timer: "none",
         steps: null,
         skip: null,
+        timeUp: null,
       },
       // No event brought it here: × did.
       unit: courseCompleteUnit(tx, cp, row.lastEventId === null),
@@ -687,6 +709,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
       timer: "used",
       steps: null,
       skip: null,
+      timeUp: null,
     },
     unit: summaryUnit(tx, row, cp, settings.sessionMinutes, day),
   }
@@ -798,6 +821,10 @@ function readAnswered(tx: Tx, attemptId: string): AnsweredView | null {
 /** The draft key of a lesson's Recall text (§6). */
 export const recallDraftKey = (courseId: string, lessonId: string) =>
   `recall:${courseId}:${lessonId}`
+
+/** The draft key of the Read section reached (D22). */
+export const readDraftKey = (courseId: string, lessonId: string) =>
+  `read:${courseId}:${lessonId}`
 
 function readDraft(db: Conn, key: string): DraftView | null {
   return db.select().from(draft).where(eq(draft.key, key)).get() ?? null
@@ -967,6 +994,7 @@ function beyondOf(lesson: Lesson, rendered: RenderedLesson): BeyondView {
 function readUnit({ tx, cp, lessonId, pickingUp }: LessonCtx): ReadUnitView {
   const loaded = lessonOf(cp, lessonId)
   const brief = lessonBrief(tx, cp.course.id, lessonId)
+  const placeKey = readDraftKey(cp.course.id, lessonId)
   return {
     kind: "read",
     courseId: cp.course.id,
@@ -975,6 +1003,8 @@ function readUnit({ tx, cp, lessonId, pickingUp }: LessonCtx): ReadUnitView {
     readMinutes: loaded.readMinutes,
     brief,
     beyond: beyondOf(loaded.lesson, brief.lesson),
+    placeKey,
+    place: readDraft(tx, placeKey),
   }
 }
 
@@ -1283,6 +1313,7 @@ function summaryUnit(
   return {
     kind: "summary",
     line,
+    confetti: celebratesSession(work),
     keepGoing: holds
       ? { courseId: row.courseId, fromCourse: row.fromCourseId !== null }
       : null,
@@ -1293,6 +1324,8 @@ function summaryUnit(
 
 interface Applied {
   position: SessionPosition
+  /** Recall does not fit and `read-done` has no answer: nothing was written (v1.3 D28). */
+  ask?: RecallAsk
   reviewQueue?: ReviewQueueItem[]
   checkpointQueue?: string[] | null
   skipUndo?: SkipUndo
@@ -1352,6 +1385,9 @@ export async function applyPlayerEvent(
     const activeMs = Math.max(row.activeMs, Math.round(env.activeMs))
     const current = { ...row, activeMs }
     const applied = apply(tx, current, env, { at, day })
+    // The Recall question writes nothing: no position, event id, active
+    // time or shown-up day (v1.3 D28).
+    if (applied.ask) return { ok: false, ask: applied.ask }
     const ending = applied.position.unit === "end" && row.endedAt === null
     tx.update(session)
       .set({
@@ -1692,26 +1728,35 @@ function applyLessonEvent(
       .run()
 
   /**
-   * After a move to `to`: a step that starts a new budget unit starts only
-   * if the budget allows it (§7.7), otherwise the session ends there, and
-   * the lesson resumes at `to` next time.
+   * Whether the step at `to` may start: a step that starts a new budget
+   * unit starts only if the budget allows it (§7.7). Returns the estimate
+   * it was checked against, or null when there was no check.
    */
-  const moved = (to: LessonPosition): Applied => {
-    if (!startsBudgetUnit(from, to)) return { position: pos }
+  const fitsAt = (to: LessonPosition) => {
+    if (!startsBudgetUnit(from, to)) return { fits: true, estimate: null }
+    const estimate = lessonUnitEstimate(to, {
+      ...shape,
+      readMinutes: loaded.readMinutes,
+      recallQueueLength: current.recallQueue?.length ?? null,
+    })
     const fits = budgetAllows({
       kind: row.kind,
       minutes: row.minutes,
       activeMs: row.activeMs,
-      estimateSeconds: lessonUnitEstimate(to, {
-        ...shape,
-        readMinutes: loaded.readMinutes,
-        recallQueueLength: current.recallQueue?.length ?? null,
-      }),
+      estimateSeconds: estimate,
     })
-    return fits
-      ? { position: pos }
-      : { position: endPosition(sessionMadeComplete(tx, row, cp)) }
+    return { fits, estimate }
   }
+  const ended = (): Applied => ({
+    position: endPosition(sessionMadeComplete(tx, row, cp)),
+  })
+
+  /**
+   * After a move to `to`: when the step does not fit, the session ends
+   * there, and the lesson resumes at `to` next time.
+   */
+  const moved = (to: LessonPosition): Applied =>
+    fitsAt(to).fits ? { position: pos } : ended()
 
   /** Step 5 finished or skipped: the lesson is *Completed* (§7.3, R1). */
   const complete = (): Applied => {
@@ -1835,8 +1880,22 @@ function applyLessonEvent(
     }
     case "read-done": {
       const position = advance({ kind: "read-done" })
+      // Decided before anything is saved: the question writes nothing
+      // (v1.3 D27, D28).
+      const { fits, estimate } = fitsAt(position)
+      if (!fits && event.recall === undefined && estimate !== null)
+        return {
+          position: pos,
+          ask: { recallSeconds: estimate, activeMs: row.activeMs },
+        }
       save(position)
-      return moved(position)
+      // Nothing is kept once the reading is done (D23).
+      tx.delete(draft)
+        .where(eq(draft.key, readDraftKey(courseId, pos.lessonId)))
+        .run()
+      // **Recall now** skips this one check; **Stop for today** ends here
+      // with the lesson at Recall, as today.
+      return fits || event.recall === "now" ? { position: pos } : ended()
     }
     case "recall-write": {
       const position = advance({ kind: "recall-write" })
@@ -1991,12 +2050,34 @@ function afterTarget(
 // --- Exit and drafts --------------------------------------------------------
 
 const DRAFT_KEY =
-  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5]|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+)$/
+  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5]|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+|read:[a-z0-9-]+:[a-z0-9-]+)$/
+
+/**
+ * A Read place is kept only while its lesson has not got past Read (D22),
+ * so a save that arrives after `read-done`, late or from another tab, leaves
+ * no row; one from Read just left the other way (Previous, a skip) is kept.
+ */
+function beforeRecall(tx: Tx, key: string): boolean {
+  const [, courseId, lessonId] = key.split(":")
+  const row = tx
+    .select({ position: lessonProgress.position })
+    .from(lessonProgress)
+    .where(
+      and(
+        eq(lessonProgress.courseId, courseId),
+        eq(lessonProgress.lessonId, lessonId)
+      )
+    )
+    .get()
+  const step = row?.position?.step
+  return step === "warmup" || step === "guess" || step === "read"
+}
 
 function upsertDrafts(tx: Tx, drafts: readonly DraftView[]): void {
   for (const d of drafts) {
     if (!DRAFT_KEY.test(d.key))
       throw new DalError("bad_draft", `Not a draft key: ${d.key}`)
+    if (d.key.startsWith("read:") && !beforeRecall(tx, d.key)) continue
     tx.insert(draft)
       .values(d)
       .onConflictDoUpdate({
@@ -2020,7 +2101,9 @@ export async function saveDraftText(d: DraftView): Promise<void> {
  * **×** (§7.7, #28): saves the drafts and the active time and ends the session.
  * The position stays, so there is no end screen, and `leaveTo` says where to
  * go. A session that made its course *Complete* moves to that screen first
- * (`leaveTo` null). Exiting an ended session only saves.
+ * (`leaveTo` null). Exiting an ended session only saves, and leaves unless
+ * it is on the course-complete screen: × on the Recall question has just
+ * ended it, or another tab did (v1.3 D32).
  */
 export async function exitPlayerSession(
   sessionId: string,
@@ -2034,7 +2117,11 @@ export async function exitPlayerSession(
     upsertDrafts(tx, input.drafts)
     if (row.endedAt !== null)
       return {
-        leaveTo: row.position.unit === "end" ? null : returnPath(tx, row),
+        leaveTo:
+          row.position.unit === "end" &&
+          row.position.screen === "course-complete"
+            ? null
+            : returnPath(tx, row),
       }
     const activeMs = Math.max(row.activeMs, Math.round(input.activeMs))
     const complete = sessionMadeComplete(tx, row, courseOf(tx, row))

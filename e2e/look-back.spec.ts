@@ -64,7 +64,7 @@ test("Previous is disabled on the session's first screen @phone", async ({
     "aria-disabled",
     "true"
   )
-  // Tab goes past it, to the main button (D32).
+  // Tab goes past it, to the main button (D47).
   await page.getByRole("heading", { name: review(1) }).focus()
   await page.keyboard.press("Tab")
   await expect(page.getByRole("button", { name: "Show answer" })).toBeFocused()
