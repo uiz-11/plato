@@ -4,9 +4,9 @@
 
 **Prerequisites** — [Specification](spec.md) and [implementation plan](plan.md)
 
-**Tests** — Each story has an independent check. Verify changed screens with keyboard and axe checks on desktop and phone. Each new test fails when the behaviour it covers is removed. "Writes nothing" means a snapshot of `attempt`, `concept_schedule`, `lesson_progress`, `guess_answer`, `answer_note` and `session` (except `active_ms`) is equal before and after.
+**Tests** — Each story has an independent check. Verify changed screens with keyboard and axe checks on desktop and phone. Each new test fails when the behaviour it covers is removed. "Writes nothing" means a snapshot of `attempt`, `concept_schedule`, `lesson_progress`, `guess_answer`, `answer_note`, `draft` and `session` (except `active_ms`) is equal before and after, the first one taken once unsent text is saved.
 
-**Organization** — Storage precedes the answer box and the look-back; the checkpoint result needs the look-back and the whole-lesson brief sheet. Time up, Resume Read, Warm up and Reread are independent. Release checks close the work.
+**Organization** — Storage precedes the look-back; the answer box needs both, since a look-back shows typed answers; the checkpoint result needs the look-back and the whole-lesson brief sheet. Time up, Resume Read, Warm up and Reread are independent. Release checks close the work.
 
 ## Format
 
@@ -27,7 +27,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 **Independent Test** — As in the spec's User Story 2.
 
-- [ ] T004 [US2] Add the answer box to review prompts and warm-ups following wireframes J1–J5. Verify on desktop and phone: a typed answer shows above the prepared answer after **Show answer**, and an empty box shows the v1.2 screen; **Enter** reveals, **Shift+Enter** adds a line, and **Enter** during input-method composition (`isComposing` and `keyCode` 229) does not reveal; unrevealed text survives a reload and **×**; the box has focus on open on desktop and not on a phone; a rating within `RATING_GUARD_MS` of the reveal is still ignored (FR-005, FR-006).
+- [ ] T004 [US2] Add the answer box to review prompts and warm-ups following wireframes J1–J5. Verify on desktop and phone: a typed answer shows above the prepared answer after **Show answer**, and an empty box shows the v1.2 screen; **Enter** reveals, **Shift+Enter** adds a line, and **Enter** during input-method composition (`isComposing` and `keyCode` 229) does not reveal; unrevealed text survives a reload and **×**; the box has focus on open on desktop and not on a phone; a rating within `RATING_GUARD_MS` of the reveal is still ignored; a look-back at a review and a warm-up answered with typed text shows it as _You wrote_, and one answered with an empty box shows none (FR-005, FR-006).
 
 ## Phase 4 — User Story 3 · See what I got wrong in a checkpoint (Priority: P2)
 
@@ -46,7 +46,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 **Independent Test** — As in the spec's User Story 5.
 
-- [ ] T008 [US5] Skip concepts reviewed earlier in the session in Warm up (plan: [Warm up](plan.md#warm-up)). Verify with engine tests: a reviewed concept is replaced by the source lesson's next concept; with none left the warm-up is shorter, and with no prompts left it shows _Warm up · none_; the lesson estimate counts the prompts that show. SC-005: over 500 generated sessions with reviews and a warm-up, no concept is both reviewed and warmed up, and at least 100 of them had a reviewed concept to skip (FR-013).
+- [ ] T008 [US5] Skip concepts reviewed earlier in the session in Warm up (plan: [Warm up](plan.md#warm-up)). Verify with engine tests: a reviewed concept is replaced by the source lesson's next concept; with none left the warm-up is shorter, and with no prompts left it shows _Warm up · none_; the lesson estimate counts the prompts that show. Verify through the player too: in a seeded session whose `review` attempts include a concept the warm-up would ask, the warm-up the player shows skips it. SC-005: over 500 generated sessions with reviews and a warm-up, no concept is both reviewed and warmed up, and in at least 100 of them a reviewed concept was skipped and the warm-up shows the replacement concept or is shorter by exactly the number skipped (FR-013).
 
 ## Phase 7 — Reread a completed lesson
 
@@ -63,8 +63,9 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | Task                   | Prerequisites |
 | ---------------------- | ------------- |
 | T001, T006, T007, T009 | None          |
-| T002, T004, T008       | T001          |
+| T002, T008             | T001          |
 | T003                   | T002          |
+| T004                   | T001, T003    |
 | T005                   | T003, T009    |
 | T010                   | T001–T009     |
 
