@@ -408,11 +408,12 @@ export interface PlayerView {
 
 // --- Loading ----------------------------------------------------------------
 
-function readSession(db: Conn, id: string): SessionRow | undefined {
+export function readSession(db: Conn, id: string): SessionRow | undefined {
   return db.select().from(session).where(eq(session.id, id)).get()
 }
 
-const reviewQueueOf = (row: SessionRow) => row.reviewQueue as ReviewQueueItem[]
+export const reviewQueueOf = (row: SessionRow) =>
+  row.reviewQueue as ReviewQueueItem[]
 
 function courseOf(db: Conn, row: SessionRow): CourseState | null {
   return row.courseId === null ? null : loadCourseState(db, row.courseId)
@@ -461,7 +462,7 @@ function sessionMadeComplete(
 }
 
 /** The lesson of `cp` that teaches `conceptId`. */
-function lessonTeaching(cp: CourseState, conceptId: string) {
+export function lessonTeaching(cp: CourseState, conceptId: string) {
   const l = cp.loaded.lessons.find((l) =>
     l.lesson.concepts.some((c) => c.id === conceptId)
   )
@@ -691,6 +692,44 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
   }
 }
 
+/**
+ * One review of the queue as the player shows it. An exercise's brief goes
+ * into `briefs`, without the learner's guesses: they belong to the lesson,
+ * not to this review.
+ */
+export function reviewItemView(
+  cp: CourseState | null,
+  item: ReviewQueueItem,
+  briefs: Record<string, BriefView>
+): ReviewItemView {
+  if (!cp) throw new Error(`Review of an unknown course ${item.courseId}`)
+  const loaded = lessonTeaching(cp, item.conceptId)
+  const rendered = renderedLesson(cp.course.id, loaded.lesson.id)
+  const v = item.version
+  let version: ReviewVersionView
+  if (v.kind === "prompt") {
+    const prompt = rendered.concepts[item.conceptId]?.[v.index]
+    if (!prompt) throw new Error(`No prompt ${v.index} for ${item.conceptId}`)
+    version = { kind: "prompt", ...prompt }
+  } else {
+    const e = loaded.lesson.exercises.find((e) => e.id === v.exerciseId)
+    if (!e) throw new Error(`No exercise ${v.exerciseId}`)
+    const view = exerciseItem(rendered, e)
+    briefs[view.briefKey] ??= {
+      courseId: cp.course.id,
+      lesson: rendered,
+      guessPicks: {},
+    }
+    version = { kind: "exercise", ...view }
+  }
+  return {
+    courseId: cp.course.id,
+    courseTitle: cp.course.title,
+    conceptId: item.conceptId,
+    version,
+  }
+}
+
 function reviewUnit(
   tx: Tx,
   row: SessionRow,
@@ -702,37 +741,9 @@ function reviewUnit(
     return courses.get(id) ?? null
   }
   const briefs: Record<string, BriefView> = {}
-  const items = reviewQueueOf(row).map((item): ReviewItemView => {
-    const cp = course(item.courseId)
-    if (!cp) throw new Error(`Review of an unknown course ${item.courseId}`)
-    const loaded = lessonTeaching(cp, item.conceptId)
-    const rendered = renderedLesson(cp.course.id, loaded.lesson.id)
-    const v = item.version
-    let version: ReviewVersionView
-    if (v.kind === "prompt") {
-      const prompt = rendered.concepts[item.conceptId]?.[v.index]
-      if (!prompt) throw new Error(`No prompt ${v.index} for ${item.conceptId}`)
-      version = { kind: "prompt", ...prompt }
-    } else {
-      const e = loaded.lesson.exercises.find((e) => e.id === v.exerciseId)
-      if (!e) throw new Error(`No exercise ${v.exerciseId}`)
-      const view = exerciseItem(rendered, e)
-      // Reviews show the brief without the learner's guesses: they belong
-      // to the lesson, not to this review.
-      briefs[view.briefKey] ??= {
-        courseId: cp.course.id,
-        lesson: rendered,
-        guessPicks: {},
-      }
-      version = { kind: "exercise", ...view }
-    }
-    return {
-      courseId: cp.course.id,
-      courseTitle: cp.course.title,
-      conceptId: item.conceptId,
-      version,
-    }
-  })
+  const items = reviewQueueOf(row).map((item) =>
+    reviewItemView(course(item.courseId), item, briefs)
+  )
   return {
     kind: "reviews",
     items,
@@ -746,13 +757,16 @@ function reviewUnit(
 export const briefKey = (courseId: string, lessonId: string) =>
   `${courseId}/${lessonId}`
 
-function renderedLesson(courseId: string, lessonId: string): RenderedLesson {
+export function renderedLesson(
+  courseId: string,
+  lessonId: string
+): RenderedLesson {
   const rendered = getRenderedLesson(courseId, lessonId)
   if (!rendered) throw new Error(`No lesson ${courseId}:${lessonId}`)
   return rendered
 }
 
-function exerciseItem(
+export function exerciseItem(
   rendered: RenderedLesson,
   exercise: Exercise,
   /** A checkpoint's own rendered exercises, from its file (v1.2 D4). */
@@ -848,7 +862,7 @@ interface LessonCtx {
   pickingUp: boolean
 }
 
-function lessonOf(cp: CourseState, lessonId: string) {
+export function lessonOf(cp: CourseState, lessonId: string) {
   const loaded = cp.loaded.lessonsById.get(lessonId)
   if (!loaded) throw new Error(`No lesson ${cp.course.id}:${lessonId}`)
   return loaded
@@ -1074,7 +1088,7 @@ function recallExercisesUnit(
  * in-app course, in a built checkpoint's file, on the lesson of its module
  * it names (v1.2 D4).
  */
-function lessonWithExercise(cp: CourseState, exerciseId: string) {
+export function lessonWithExercise(cp: CourseState, exerciseId: string) {
   for (const l of cp.loaded.lessons) {
     const exercise = l.lesson.exercises.find((e) => e.id === exerciseId)
     if (exercise) return { loaded: l, exercise }
