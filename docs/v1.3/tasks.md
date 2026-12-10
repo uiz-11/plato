@@ -46,7 +46,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 **Independent Test** — As in the spec's User Story 5.
 
-- [ ] T008 [P] [US5] Skip concepts reviewed earlier in the session in Warm up (plan: [Warm up](plan.md#warm-up)). Verify with engine tests: a reviewed concept is replaced by the source lesson's next concept; with none left the warm-up is shorter, and with no prompts left it shows _Warm up · none_; the lesson estimate counts the prompts that show. Verify through the player too: in a seeded session whose `review` attempts include a concept the warm-up would ask, the warm-up the player shows skips it. SC-005: over 500 generated sessions with reviews and a warm-up, no concept is both reviewed and warmed up, and in at least 100 of them a reviewed concept was skipped and the warm-up shows the replacement concept or is shorter by exactly the number skipped (FR-013).
+- [x] T008 [P] [US5] Skip concepts reviewed earlier in the session in Warm up (plan: [Warm up](plan.md#warm-up)). Verify with engine tests: a reviewed concept is replaced by the source lesson's next concept; with none left the warm-up is shorter, and with no prompts left it shows _Warm up · none_; the lesson estimate counts the prompts that show. Verify through the player too: in a seeded session whose `review` attempts include a concept the warm-up would ask, the warm-up the player shows skips it. SC-005: over 500 generated sessions with reviews and a warm-up, no concept is both reviewed and warmed up, and in at least 100 of them a reviewed concept was skipped and the warm-up shows the replacement concept or is shorter by exactly the number skipped (FR-013).
 
 ## Phase 7 — Reread a completed lesson
 

@@ -5,6 +5,7 @@ import {
   celebrationLine,
   completeLesson,
   enterLesson,
+  entryPosition,
   firstLessonPosition,
   LessonStateError,
   PositionError,
@@ -210,7 +211,7 @@ describe("skip, undo and unskip", () => {
 })
 
 describe("entering a lesson", () => {
-  const opts = { now: 50, sessionId: "s2", hasWarmup: true }
+  const opts = { now: 50, sessionId: "s2", warmupCount: 3 }
 
   it("creates the row at the first position", () => {
     const { row: r, pickingUp } = enterLesson(undefined, "l1", opts)
@@ -234,7 +235,7 @@ describe("entering a lesson", () => {
     const { row: r, pickingUp } = enterLesson(
       skipped("l1", { position: null }),
       "l1",
-      { ...opts, hasWarmup: false }
+      { ...opts, warmupCount: 0 }
     )
     expect(r.position).toEqual({ step: "guess", index: 0 })
     expect(pickingUp).toBe(false)
@@ -287,11 +288,94 @@ describe("warm-up source", () => {
   })
 
   it("shows the source's first three concepts, first prompt each", () => {
-    expect(warmupPrompts(testLesson("l1", { concepts: 5 }))).toEqual([
-      { conceptId: "l1-k1", promptIndex: 0 },
-      { conceptId: "l1-k2", promptIndex: 0 },
-      { conceptId: "l1-k3", promptIndex: 0 },
-    ])
+    expect(warmupPrompts(testLesson("l1", { concepts: 5 }), new Set())).toEqual(
+      [
+        { conceptId: "l1-k1", promptIndex: 0 },
+        { conceptId: "l1-k2", promptIndex: 0 },
+        { conceptId: "l1-k3", promptIndex: 0 },
+      ]
+    )
+  })
+})
+
+describe("warm-up prompts after the session's reviews (v1.3 D35, FR-013)", () => {
+  const ids = (lesson: number, reviewed: string[]) =>
+    warmupPrompts(
+      testLesson("l1", { concepts: lesson }),
+      new Set(reviewed)
+    ).map((p) => p.conceptId)
+
+  it("skips a reviewed concept and takes the source's next one", () => {
+    expect(ids(5, ["l1-k2"])).toEqual(["l1-k1", "l1-k3", "l1-k4"])
+    expect(ids(5, ["l1-k1", "l1-k3"])).toEqual(["l1-k2", "l1-k4", "l1-k5"])
+  })
+
+  it("is shorter when no concept is left to take a reviewed one's place", () => {
+    expect(ids(4, ["l1-k1", "l1-k2"])).toEqual(["l1-k3", "l1-k4"])
+    expect(ids(3, ["l1-k3"])).toEqual(["l1-k1", "l1-k2"])
+  })
+
+  it("is empty when every concept was reviewed", () => {
+    expect(ids(3, ["l1-k1", "l1-k2", "l1-k3"])).toEqual([])
+  })
+
+  it("matches reviewed concepts by id only", () => {
+    // Another lesson's id, or a concept's statement, skips nothing.
+    expect(ids(3, ["l2-k1", "Point 1"])).toEqual(["l1-k1", "l1-k2", "l1-k3"])
+  })
+})
+
+describe("entering a warm-up in a later session (v1.3 D37)", () => {
+  const at = (index: number): LessonPosition => ({ step: "warmup", index })
+
+  it("starts the warm-up again from its first prompt", () => {
+    const r = row("l1", { position: at(2), lastSessionId: "s1" })
+    expect(entryPosition(r, "s2", 3)).toEqual(at(0))
+    const { row: entered } = enterLesson(r, "l1", {
+      now: 50,
+      sessionId: "s2",
+      warmupCount: 3,
+    })
+    expect(entered.position).toEqual(at(0))
+    expect(entered.lastSessionId).toBe("s2")
+  })
+
+  it("starts at Guess first when no prompts are left", () => {
+    const r = row("l1", { position: at(1), lastSessionId: "s1" })
+    expect(
+      enterLesson(r, "l1", { now: 50, sessionId: "s2", warmupCount: 0 }).row
+        .position
+    ).toEqual({ step: "guess", index: 0 })
+  })
+
+  it("keeps a warm-up position from the same session, and any later step", () => {
+    expect(
+      entryPosition(
+        skipped("l1", { position: at(2), lastSessionId: "s2" }),
+        "s2",
+        3
+      )
+    ).toEqual(at(2))
+    expect(
+      entryPosition(
+        row("l1", { position: { step: "read" }, lastSessionId: "s1" }),
+        "s2",
+        3
+      )
+    ).toEqual({ step: "read" })
+  })
+
+  it("ends a same-session warm-up whose index is past the prompts", () => {
+    // Its source changed during the session: no prompt to show at index 2.
+    const r = row("l1", { position: at(2), lastSessionId: "s2" })
+    expect(entryPosition(r, "s2", 2)).toEqual({ step: "guess", index: 0 })
+    expect(entryPosition(r, "s2", 0)).toEqual({ step: "guess", index: 0 })
+    const { row: entered } = enterLesson(r, "l1", {
+      now: 50,
+      sessionId: "s2",
+      warmupCount: 1,
+    })
+    expect(entered.position).toEqual({ step: "guess", index: 0 })
   })
 })
 
