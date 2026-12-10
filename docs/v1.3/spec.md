@@ -25,7 +25,7 @@ As a learner, I want to go back to an earlier question or step and look at it, s
 1. **Given** the learner is at Recall, **when** they open Read from the steps row, **then** Read shows the brief and their revealed guesses, and **Back to Recall** returns them to the same Recall phase, exercise and typed text.
 2. **Given** the learner is on review 3 of 3, **when** they go back to review 2, **then** it shows their answer and grade, with no way to change either.
 3. **Given** the learner is on checkpoint exercise 4, including after resuming the checkpoint in a new session, **when** they go back to exercise 2, **then** it shows their answer, confidence and feedback, read-only.
-4. **Given** a lesson was completed in an earlier session, **when** the learner selects **Reread** on it in _Syllabus_, **then** its brief opens to read, and nothing about the lesson changes.
+4. **Given** a lesson was completed in an earlier session, **when** the learner selects its title in _Syllabus_, **then** its brief opens to read, and nothing about the lesson changes.
 
 ### User Story 2 - Try before I see the answer (Priority: P1)
 
@@ -124,7 +124,7 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 
 #### Reread a completed lesson
 
-- **FR-014** — _Syllabus_ MUST offer **Reread** on each _Completed_ lesson, which opens its brief to read. Rereading MUST NOT change the lesson's status, progress, reviews or mastery.
+- **FR-014** — In _Syllabus_, selecting a _Completed_ lesson's title MUST open its brief to read. Rereading MUST NOT change the lesson's status, progress, reviews or mastery.
 
 ### Changes to the Baseline
 
@@ -132,7 +132,7 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 - v1 FR-009: Read also saves the section reached (FR-012).
 - v1 FR-015, FR-021: the checkpoint result lists each exercise by lesson in place of the concept mastery summary (FR-007, FR-008).
 - v1 FR-023: a notice at 0 min (FR-009); at the end of Read the learner can choose to finish Recall beyond the budget (FR-010); no celebration when time cuts a lesson off (FR-011).
-- v1 FR-025: _Syllabus_ offers **Reread** on completed lessons (FR-014).
+- v1 FR-025: a completed lesson's title in _Syllabus_ opens its brief (FR-014).
 - New: looking back in the player (FR-001–FR-004).
 
 ### Key Entities
@@ -154,4 +154,4 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 
 - A lesson completed in an earlier session is reread from _Syllabus_ (FR-014), without its earlier answers.
 - In a checkpoint, looking back can show an earlier exercise's feedback while the learner is on a later one. That feedback was already on screen when they answered, so the release accepts it.
-- A lesson summary (O2), "Last time" on resume (O3), reading mode (#32), build controls (#63), deleting courses (#65) and corrections (#92) are planned for v1.4.
+- A lesson summary (O2), "Last time" on resume (O3), build controls (#63), deleting courses (#65) and corrections (#92) are planned for v1.4.
