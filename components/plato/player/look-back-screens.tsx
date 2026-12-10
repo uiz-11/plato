@@ -22,7 +22,7 @@ import { briefNodes, exerciseItem } from "./nodes"
 export interface LookBackScreen {
   key: string
   kind: LookBackItem["kind"]
-  /** The attempt the screen shows, for the live screen's own item (D17). */
+  /** The attempt the screen shows, for the live screen's own item (D22). */
   attemptId: string | null
   lessonId: string | null
   /** The lesson step, for the steps row. */

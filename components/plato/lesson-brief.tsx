@@ -11,14 +11,28 @@ import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
 import { Brief, renderContent, type ContentContext } from "./content"
+import { BRIEF_SHEET_PREFIX } from "./player/logic"
 
-/** The brief, with "Why this matters" right under its `# Title`. */
-export function LessonBrief({ brief }: { brief: BriefView }) {
+/**
+ * The brief, with "Why this matters" right under its `# Title`. `reread` is
+ * the whole lesson in a `BriefSheet` (v1.3 D17): its ids under
+ * `BRIEF_SHEET_PREFIX`, and no guesses, so no earlier pick shows.
+ */
+export function LessonBrief({
+  brief,
+  surface = "player",
+  reread = false,
+}: {
+  brief: BriefView
+  surface?: ContentContext["surface"]
+  reread?: boolean
+}) {
   const ctx: ContentContext & { lesson: BriefView["lesson"] } = {
     courseId: brief.courseId,
-    surface: "player",
+    surface,
     lesson: brief.lesson,
-    guessPicks: brief.guessPicks,
+    guessPicks: reread ? undefined : brief.guessPicks,
+    idPrefix: reread ? BRIEF_SHEET_PREFIX : undefined,
   }
   const why = renderContent(brief.lesson.whyThisMatters, ctx)
   return (
@@ -26,6 +40,7 @@ export function LessonBrief({ brief }: { brief: BriefView }) {
       ctx={{
         ...ctx,
         components: {
+          ...(reread ? { "plato-guess": () => null } : {}),
           h1: (p: ComponentProps<"h1">) => (
             <>
               {/* Focusable, so arriving at Read focuses it (WF-J). */}

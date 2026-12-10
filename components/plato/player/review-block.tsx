@@ -86,7 +86,7 @@ export function ReviewBlock({
     ? reviewItemLabel(index, items.length, item.courseTitle)
     : ""
 
-  // Where the unit is now, for Back to … and the look-back's cut (D15).
+  // Where the unit is now, for Back to … and the look-back's cut (D20).
   useReportPosition({
     session: answered
       ? { unit: "reviews", index, answered: answered.attemptId }

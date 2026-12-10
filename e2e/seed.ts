@@ -373,6 +373,56 @@ export class Seed {
     return this
   }
 
+  /** The learner picked `optionId` for a guess before Read (WF-E2). */
+  guess(
+    courseId: string,
+    lessonId: string,
+    guessId: string,
+    optionId: string
+  ): this {
+    this.db
+      .prepare(
+        `INSERT INTO guess_answer (course_id, lesson_id, guess_id, option_id, answered_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(courseId, lessonId, guessId, optionId, Date.now())
+    return this
+  }
+
+  /** Unsent text saved under `key` (§8.4 Typed text). */
+  saveDraft(key: string, text: string): this {
+    this.db
+      .prepare("INSERT INTO draft (key, text, updated_at) VALUES (?, ?, ?)")
+      .run(key, text, Date.now())
+    return this
+  }
+
+  /**
+   * Every row a learner's progress lives in, for "writes nothing" (v1.3
+   * tasks.md Tests): the session's active time is left out, as it grows
+   * while a page is open.
+   */
+  learnerRows(): Record<string, unknown[]> {
+    const all = (sql: string) => this.db.prepare(sql).all()
+    return {
+      attempt: all("SELECT * FROM attempt ORDER BY id"),
+      concept_schedule: all(
+        "SELECT * FROM concept_schedule ORDER BY course_id, concept_id"
+      ),
+      lesson_progress: all(
+        "SELECT * FROM lesson_progress ORDER BY course_id, lesson_id"
+      ),
+      guess_answer: all(
+        "SELECT * FROM guess_answer ORDER BY course_id, lesson_id, guess_id"
+      ),
+      answer_note: all("SELECT * FROM answer_note ORDER BY id"),
+      draft: all("SELECT * FROM draft ORDER BY key"),
+      session: (all("SELECT * FROM session ORDER BY id") as object[]).map(
+        (r) => ({ ...r, active_ms: undefined })
+      ),
+    }
+  }
+
   /** The lesson's progress row, or undefined when it has none. */
   lessonRow(
     courseId: string,

@@ -10,7 +10,7 @@ import { usePlayer } from "./runtime"
 
 /**
  * The unit under a look-back stays mounted so its typed text, picks and the
- * outbox are untouched (v1.3 D16): hidden and `inert` while one is open.
+ * outbox are untouched (v1.3 D21): hidden and `inert` while one is open.
  */
 export function LiveUnit({ children }: { children: React.ReactNode }) {
   const { lookBack } = usePlayer()
@@ -39,7 +39,7 @@ export function LookBackLayer() {
   const label = lookBack?.screens[lookBack.index]?.label
   const open = lookBack !== null
 
-  // A screen opening, or changing, takes focus and is announced (D22).
+  // A screen opening, or changing, takes focus and is announced (D27).
   useEffect(() => {
     if (!open) return
     heading.current?.focus()

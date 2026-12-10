@@ -50,7 +50,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 7 — Reread a completed lesson
 
-- [ ] T009 [P] Make a _Completed_ lesson's title in _Syllabus_ open its brief, following wireframes M1–M4, with the whole-lesson mode of `BriefSheet` (plan: [Reread](plan.md#reread)). Settle how the page gets the brief in `decisions.md`. Verify on desktop and phone: only _Completed_ titles open a brief, with the accessible name "Reread Lesson N, title"; the sheet shows the lesson's title and reading time, from the top, with no guesses; **×**, **Esc** and a click outside close it and return focus to the title at the same scroll position; opening and closing it writes nothing (FR-014, SC-001).
+- [x] T009 [P] Make a _Completed_ lesson's title in _Syllabus_ open its brief, following wireframes M1–M4, with the whole-lesson mode of `BriefSheet` (plan: [Reread](plan.md#reread)). Settle how the page gets the brief in `decisions.md`. Verify on desktop and phone: only _Completed_ titles open a brief, with the accessible name "Reread Lesson N, title"; the sheet shows the lesson's title and reading time, from the top, with no guesses; **×**, **Esc** and a click outside close it and return focus to the title at the same scroll position; opening and closing it writes nothing (FR-014, SC-001).
 
 ## Phase 8 — Release
 

@@ -446,8 +446,8 @@ function checkpointItems(
 /**
  * What the loaded screen offers a look-back: how many items **Previous**
  * could reach, the list without the item the live screen itself shows
- * answered (`answered` is the position's attempt id; v1.3 D17), and the
- * lesson steps that have an item, as `lessonId|step`, for the steps row (D21).
+ * answered (`answered` is the position's attempt id; v1.3 D22), and the
+ * lesson steps that have an item, as `lessonId|step`, for the steps row (D26).
  */
 export async function summarizeLookBack(
   sessionId: string,
@@ -479,7 +479,7 @@ export async function summarizeLookBack(
 
 /**
  * The position a client's next event is checked against, for **Back to …**
- * to compare with its own (v1.3 D15).
+ * to compare with its own (v1.3 D20).
  */
 export async function readExpected(sessionId: string) {
   await requireLearner()

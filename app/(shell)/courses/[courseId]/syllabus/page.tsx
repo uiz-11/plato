@@ -7,7 +7,9 @@ import { TryAgainButton } from "@/components/plato/builds/try-again"
 import { NotBuiltReason } from "@/components/plato/builds/not-built-reason"
 import { Content, type ContentContext } from "@/components/plato/content"
 import { MasteryDisclosure } from "@/components/plato/mastery-disclosure"
+import { LessonBrief } from "@/components/plato/lesson-brief"
 import { MasteryMeter } from "@/components/plato/mastery-meter"
+import { RereadTitle } from "@/components/plato/reread-title"
 import { StatusDot } from "@/components/plato/status-dot"
 import { SyllabusMenu } from "@/components/plato/syllabus-menu"
 import {
@@ -152,7 +154,11 @@ function LessonRow({
       {l.build ? (
         <>
           <RowHead>
-            <RowTitle build={l.build} className="text-sm">
+            <RowTitle
+              build={l.build}
+              className="text-sm"
+              reread={rereadOf(l, courseId)}
+            >
               {l.number}. {l.title}
             </RowTitle>
             <PartState build={l.build} name={`Lesson ${l.number}`} />
@@ -167,7 +173,11 @@ function LessonRow({
         </>
       ) : (
         <>
-          <RowTitle build={null} className="text-sm">
+          <RowTitle
+            build={null}
+            className="text-sm"
+            reread={rereadOf(l, courseId)}
+          >
             {l.number}. {l.title}
           </RowTitle>
           <StatusDot shape={LESSON_STATUS_DOT[l.status]}>
@@ -240,17 +250,57 @@ function isActive(b: PartRow) {
   return b.buildId !== null && b.state !== "not_built"
 }
 
-/** A row's name; it opens the build page while the part is being built. */
+/**
+ * What a _Completed_ lesson's title opens: the whole lesson's brief, rendered
+ * here with the page (v1.3 D15, D17).
+ */
+function rereadOf(l: SyllabusLesson, courseId: string) {
+  if (!l.reread) return undefined
+  return {
+    lesson: {
+      number: l.number,
+      title: l.title,
+      readMinutes: l.reread.readMinutes,
+    },
+    brief: (
+      <LessonBrief
+        brief={{ courseId, lesson: l.reread.lesson, guessPicks: {} }}
+        surface="course"
+        reread
+      />
+    ),
+  }
+}
+
+/**
+ * A row's name; it opens the build page while the part is being built, and a
+ * _Completed_ lesson's brief to reread (v1.3 FR-014, WF-M1).
+ */
 function RowTitle({
   build,
   className,
+  reread,
   children,
 }: {
   build: PartRow | null
   className: string
+  reread?: ReturnType<typeof rereadOf>
   children: React.ReactNode
 }) {
   const all = cn("min-w-0 flex-1", className)
+  if (reread && !(build && isActive(build)))
+    return (
+      <RereadTitle
+        lesson={reread.lesson}
+        brief={reread.brief}
+        className={cn(
+          all,
+          "flex min-h-11 cursor-pointer items-center text-left focus-ring hover:underline hover:underline-offset-4 md:min-h-8"
+        )}
+      >
+        <span>{children}</span>
+      </RereadTitle>
+    )
   return build && isActive(build) ? (
     <Link
       href={`/builds/${build.buildId}`}
