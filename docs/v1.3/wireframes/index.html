@@ -1618,101 +1618,159 @@
 <!-- ============================================================ -->
 <section class="flow" id="delete">
   <h2>E. Delete a course (#65)</h2>
-  <p class="sub">The course page has no menu today. It gets a ⋯ next to the main button, with <b>Delete course</b>. A confirm dialog names the course and says exactly what goes with it. On success the learner lands on Library; on failure the dialog stays open with the error and <b>Try again</b>.</p>
+  <p class="sub">The course page has no menu today. It gets a ⋯ next to the main button, with <b>Delete course</b>. A confirm dialog names the course and says exactly what goes with it. On success the learner lands on Library; on failure the dialog stays open with the error and <b>Try again</b>. Drawn on the same course as M1. Red appears only where the app already uses it for destructive actions: the menu item and the dialog's button.</p>
   <div class="row">
 
     <figure class="d">
       <figcaption>E1 · Course ⋯ <span>#65 · WF-C1</span></figcaption>
       <div class="win">
-        <div class="chrome"><i></i><i></i><i></i><span class="url">plato.local/courses/how-tides-work</span></div>
-        <div class="app"><div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
-        <div class="main">
-          <div class="chd anchor"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work <span class="tag">in progress</span></div><div class="s">4 lessons · ~60 min · as of Dec 2026</div></div><span class="btn">▷ Continue Lesson 2</span><span class="ic on">⋯</span><i class="n">1</i>
-            <div class="menu" style="top:46px; right:0; width:180px"><div class="del">Delete course… <i class="n">2</i></div></div>
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
+          <div class="main">
+            <div class="chd anchor"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="btn">▷ Continue Lesson 3</span><span class="ic on">⋯</span><i class="n">1</i><div class="menu" style="top:46px; right:0; width:180px"><div class="del">Delete course… <i class="n">2</i></div></div></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div class="t">2 of 4 completed</div>
+            <div class="mod">Module 1 · Why the sea moves</div>
+            <div class="rrow"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span class="tl">2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ms"><span class="ic">⋯</span></span></div>
+            <div class="rrow ck"><span>Checkpoint 1</span><span class="lstat"><span class="dot lock"></span>Locked · complete Lesson 3</span><span></span><span></span></div>
           </div>
-          <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
-          <div class="t">1 of 4 completed</div>
-          <div class="mod">Module 1 · Why the sea moves</div>
-          <div class="srow"><span>1. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ic">⋯</span></div>
-          <div class="srow"><span>2. Two bulges, two tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ic">⋯</span></div>
-        </div></div>
+        </div>
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>⋯ sits at the end of the course header, after the main button, so the course's own actions live in one place. It's on every tab (Syllabus, Answers, Sources), like the header.</span></li>
-        <li><i class="n">2</i><span>For now the menu has one item, in destructive red. The menu opens under ⋯, right-aligned to it. The ellipsis in the label says a dialog comes next.</span></li>
+        <li><i class="n">2</i><span>For now the menu has one item, in destructive red (shadcn's destructive menu item). The menu opens under ⋯, right-aligned to it. The ellipsis in the label says a dialog comes next.</span></li>
       </ol>
     </figure>
 
     <figure class="d">
-      <figcaption>E2 · Confirm <span>#65</span></figcaption>
+      <figcaption>E2 · Confirm <span>#65 · WF-C1</span></figcaption>
       <div class="win">
-        <div class="chrome"><i></i><i></i><i></i><span class="url">plato.local/courses/how-tides-work</span></div>
-        <div class="app"><div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
-        <div class="main">
-          <div class="chd"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work <span class="tag">in progress</span></div><div class="s">4 lessons · ~60 min · as of Dec 2026</div></div><span class="btn">▷ Continue Lesson 2</span><span class="ic">⋯</span></div>
-          <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
-          <div class="t">1 of 4 completed</div>
-          <div class="mod">Module 1 · Why the sea moves</div>
-          <div class="srow"><span>1. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ic">⋯</span></div>
-          <div class="srow"><span>2. Two bulges, two tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ic">⋯</span></div>
-        </div></div>
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
+          <div class="main">
+            <div class="chd anchor"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="btn">▷ Continue Lesson 3</span><span class="ic">⋯</span></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div class="t">2 of 4 completed</div>
+            <div class="mod">Module 1 · Why the sea moves</div>
+            <div class="rrow"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span class="tl">2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ms"><span class="ic">⋯</span></span></div>
+            <div class="rrow ck"><span>Checkpoint 1</span><span class="lstat"><span class="dot lock"></span>Locked · complete Lesson 3</span><span></span><span></span></div>
+          </div>
+        </div>
         <div class="scrim"></div>
         <div class="dlg" style="width:420px">
-          <div class="dmedia">🗑</div>
           <div class="t" style="font-size:15px">Delete “How tides work”? <i class="n">1</i></div>
           <div class="s">The course and everything you've done in it will be deleted: <i class="n">2</i></div>
           <ul>
-            <li>Your progress: 1 of 4 lessons completed</li>
+            <li>Your progress: 2 of 4 lessons completed</li>
             <li>Your answers and 6 notes</li>
             <li>Reviews for its 9 concepts</li>
           </ul>
           <div class="s">This can't be undone. Building it again would use your ChatGPT plan. <i class="n">3</i></div>
-          <div class="acts"><span class="btn ghost sm focus">Cancel</span><span class="btn sm destr">Delete course</span></div>
+          <div class="acts"><span class="btn ghost sm">Cancel</span><span class="btn sm destr">Delete course</span></div>
         </div>
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>The title is the course's full title, in quotes, so it can't be mixed up with a similar one.</span></li>
         <li><i class="n">2</i><span>What's lost is listed with the learner's own numbers. A line is left out when it's zero (a <i>Ready</i> course with nothing started shows only “The course”).</span></li>
-        <li><i class="n">3</i><span>The usage line shows only for a course built in the app. Focus starts on <b>Cancel</b>; Esc closes. Shadcn AlertDialog with the destructive media and button, as in v1.1.</span></li>
+        <li><i class="n">3</i><span>The usage line shows only for a course built in the app. Focus starts on <b>Cancel</b>; Esc closes. The same shadcn AlertDialog as Plato's other confirms (Disconnect ChatGPT): no icon, one destructive button.</span></li>
       </ol>
     </figure>
 
     <figure class="d">
-      <figcaption>E3 · Deleting, and when it fails <span>#65</span></figcaption>
-      <div class="g2">
-        <div class="thumb">
-          <div class="when">Deleting</div>
-          <div class="t">Delete “How tides work”?</div>
-          <div class="s">The course and everything you've done in it will be deleted …</div>
-          <div class="acts"><span class="btn ghost sm off">Cancel</span><span class="btn sm destr busy"><span class="spin" style="display:inline-block; vertical-align:-2px; margin-right:6px"></span>Deleting…</span></div>
-          <div class="s">Both buttons are disabled and Esc does nothing, so the dialog can't close halfway.</div>
+      <figcaption>E3 · Deleting <span>#65 · WF-C1</span></figcaption>
+      <div class="win">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
+          <div class="main">
+            <div class="chd anchor"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="btn">▷ Continue Lesson 3</span><span class="ic">⋯</span></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div class="t">2 of 4 completed</div>
+            <div class="mod">Module 1 · Why the sea moves</div>
+            <div class="rrow"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span class="tl">2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ms"><span class="ic">⋯</span></span></div>
+            <div class="rrow ck"><span>Checkpoint 1</span><span class="lstat"><span class="dot lock"></span>Locked · complete Lesson 3</span><span></span><span></span></div>
+          </div>
         </div>
-        <div class="thumb">
-          <div class="when">Failed</div>
-          <div class="t">Delete “How tides work”?</div>
-          <div class="alrt bad"><span class="ai">!</span><div class="grow"><div class="t">Couldn't delete the course</div><div class="s">Nothing was removed. Check your connection to Plato and try again.</div></div></div>
-          <div class="acts"><span class="btn ghost sm">Cancel</span><span class="btn sm destr">Try again</span></div>
-          <div class="s">The dialog stays open; the course is still on the page behind it. Cancel closes and leaves everything as it was.</div>
+        <div class="scrim"></div>
+        <div class="dlg" style="width:420px">
+          <div class="t" style="font-size:15px">Delete “How tides work”?</div>
+          <div class="s">The course and everything you've done in it will be deleted:</div>
+          <ul>
+            <li>Your progress: 2 of 4 lessons completed</li>
+            <li>Your answers and 6 notes</li>
+            <li>Reviews for its 9 concepts</li>
+          </ul>
+          <div class="s">This can't be undone. Building it again would use your ChatGPT plan.</div>
+          <div class="acts"><span class="btn ghost sm off">Cancel</span><span class="btn sm destr busy"><span class="spin" style="display:inline-block; vertical-align:-2px; margin-right:6px"></span>Deleting… <i class="n">1</i></span></div>
         </div>
       </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Both buttons are disabled and Esc does nothing, so the dialog can't close halfway.</span></li>
+      </ol>
     </figure>
 
     <figure class="d">
-      <figcaption>E4 · Back in Library <span>#65 · WF-B</span></figcaption>
+      <figcaption>E4 · Delete failed <span>#65 · WF-C1</span></figcaption>
       <div class="win">
-        <div class="chrome"><i></i><i></i><i></i><span class="url">plato.local/library</span></div>
-        <div class="app"><div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
-        <div class="main">
-          <div class="h">Library</div>
-          <div class="k">In progress</div>
-          <div class="libg">
-            <div class="card"><div class="cover">Volcanoes</div><div class="in"><div class="t">How volcanoes erupt</div><div class="s">2 of 5 completed</div><div class="bar"><i style="width:40%"></i></div></div></div>
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
+          <div class="main">
+            <div class="chd anchor"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="btn">▷ Continue Lesson 3</span><span class="ic">⋯</span></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div class="t">2 of 4 completed</div>
+            <div class="mod">Module 1 · Why the sea moves</div>
+            <div class="rrow"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span class="tl">2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ms"><span class="ic">⋯</span></span></div>
+            <div class="rrow ck"><span>Checkpoint 1</span><span class="lstat"><span class="dot lock"></span>Locked · complete Lesson 3</span><span></span><span></span></div>
           </div>
-          <div class="k">Ready</div>
-          <div class="libg">
-            <div class="card"><div class="cover">Leap years</div><div class="in"><div class="t">Why leap years exist</div><div class="s">1 lesson · ~15 min</div></div></div>
+        </div>
+        <div class="scrim"></div>
+        <div class="dlg" style="width:420px">
+          <div class="t" style="font-size:15px">Delete “How tides work”?</div>
+          <div class="s">The course and everything you've done in it will be deleted:</div>
+          <ul>
+            <li>Your progress: 2 of 4 lessons completed</li>
+            <li>Your answers and 6 notes</li>
+            <li>Reviews for its 9 concepts</li>
+          </ul>
+          <div class="s">This can't be undone. Building it again would use your ChatGPT plan.</div>
+          <div class="s" style="color:var(--destructive)">Couldn't delete the course. Nothing was removed. Check your connection to Plato and try again. <i class="n">1</i></div>
+          <div class="acts"><span class="btn ghost sm">Cancel</span><span class="btn sm destr">Try again</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The error is one line above the buttons, in the destructive colour. The dialog stays open and the course is still on the page behind it. <b>Try again</b> repeats the delete; <b>Cancel</b> closes and leaves everything as it was.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>E5 · Back in Library <span>#65 · WF-B</span></figcaption>
+      <div class="win">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / library</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
+          <div class="main">
+            <div class="h">Library</div>
+            <div class="k">In progress</div>
+            <div class="libg">
+              <div class="card"><div class="cover">Volcanoes</div><div class="in"><div class="t">How volcanoes erupt</div><div class="s">2 of 5 completed</div><div class="bar"><i style="width:40%"></i></div></div></div>
+            </div>
+            <div class="k">Ready</div>
+            <div class="libg">
+              <div class="card"><div class="cover">Leap years</div><div class="in"><div class="t">Why leap years exist</div><div class="s">1 lesson · ~15 min</div></div></div>
+            </div>
           </div>
-        </div></div>
+        </div>
         <div class="toast float2"><span>Deleted “How tides work”. <i class="n">1</i></span><span class="ic">×</span></div>
       </div>
       <ol class="notes">
@@ -1723,41 +1781,41 @@
   </div>
   <div class="row" style="margin-top:24px; flex-direction:row; flex-wrap:wrap">
     <figure class="m">
-      <figcaption>E5 · Phone, course ⋯ <span>#65 · WF-I</span></figcaption>
+      <figcaption>E6 · Phone, course ⋯ <i class="n">1</i> <span>#65 · WF-I</span></figcaption>
       <div class="phone">
         <div class="sb"><span>9:41</span><span>●●●</span></div>
         <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
         <div class="pbody anchor">
-          <div class="chd" style="align-items:flex-start"><span class="cover">Tides</span><div class="grow"><div class="t" style="font-size:18px">How tides work <i class="n">1</i></div><div class="s"><span class="tag">in progress</span></div><div class="s">4 lessons · ~60 min</div></div><span class="ic on">⋯</span></div>
+          <div class="chd" style="align-items:flex-start"><span class="cover">Tides</span><div class="grow"><div class="t" style="font-size:18px">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="ic on">⋯</span></div>
           <div class="menu" style="top:58px; right:12px; width:180px"><div class="del" style="min-height:44px">Delete course…</div></div>
-          <span class="btn">▷ Continue Lesson 2</span>
+          <span class="btn">▷ Continue Lesson 3</span>
           <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
-          <div class="srow" style="grid-template-columns:1fr auto 26px"><span>1. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="ic">⋯</span></div>
+          <div class="rrow m one"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="ms">Mastery ›</span></div>
+          <div class="rrow m one"><span class="tl">2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="ms">Mastery ›</span></div>
         </div>
         <div class="tabbar"><div>Today</div><div class="on">Library</div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>On a phone ⋯ goes top-right of the title block, since the main button takes the full width below it. 44 px target.</span></li>
+        <li><i class="n">1</i><span>On a phone ⋯ goes top-right of the title block, since the main button takes the full width below it. 44 px target; the menu opens under it.</span></li>
       </ol>
     </figure>
     <figure class="m">
-      <figcaption>E6 · Phone, confirm <span>#65</span></figcaption>
+      <figcaption>E7 · Phone, confirm <span>#65 · WF-I</span></figcaption>
       <div class="phone">
         <div class="sb"><span>9:41</span><span>●●●</span></div>
         <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
         <div class="pbody"><div class="chd"><span class="cover">Tides</span><div class="grow"><div class="t" style="font-size:18px">How tides work</div></div></div></div>
         <div class="scrim"></div>
         <div class="dlg">
-          <div class="dmedia">🗑</div>
           <div class="t" style="font-size:15px">Delete “How tides work”?</div>
           <div class="s">The course and everything you've done in it will be deleted:</div>
-          <ul><li>Your progress: 1 of 4 lessons completed</li><li>Your answers and 6 notes</li><li>Reviews for its 9 concepts</li></ul>
+          <ul><li>Your progress: 2 of 4 lessons completed</li><li>Your answers and 6 notes</li><li>Reviews for its 9 concepts</li></ul>
           <div class="s">This can't be undone. Building it again would use your ChatGPT plan.</div>
-          <div class="stack"><span class="btn destr">Delete course</span><span class="btn ghost">Cancel</span></div>
+          <div class="stack"><span class="btn destr">Delete course <i class="n">1</i></span><span class="btn ghost">Cancel</span></div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Buttons stack full width, as shadcn's AlertDialog does on small screens.</span></li>
+        <li><i class="n">1</i><span>Buttons stack full width, the action on top, as shadcn's AlertDialog does on small screens.</span></li>
       </ol>
     </figure>
   </div>
