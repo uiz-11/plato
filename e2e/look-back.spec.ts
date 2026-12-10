@@ -314,3 +314,18 @@ test("A finished step with nothing to open is not a choice in the phone menu @ph
     page.getByRole("menuitem", { name: /Guess first/ })
   ).toHaveAttribute("aria-disabled", "true")
 })
+
+test("A reload while looking back reopens the real place and writes nothing @phone", async ({
+  page,
+}) => {
+  leapDue()
+  await rateFirstReview(page)
+  await page.getByRole("button", { name: "Previous" }).click()
+  await expect(page.getByRole("heading", { name: review(1) })).toBeVisible()
+  const before = seed.learnerRows()
+
+  await page.reload()
+  await expect(page.getByRole("heading", { name: review(2) })).toBeVisible()
+  await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0)
+  expect(seed.learnerRows()).toEqual(before)
+})
