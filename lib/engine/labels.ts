@@ -451,6 +451,20 @@ export function sessionWork({
 }
 
 /**
+ * Whether the session-complete screen fires confetti (v1.3 D27): not when
+ * the session left a lesson partial or answered in a checkpoint it did not
+ * finish, even if it also finished one.
+ */
+export function celebratesSession(
+  work: Pick<SessionWork, "lessonsPartial" | "checkpoints">
+): boolean {
+  return (
+    work.lessonsPartial.length === 0 &&
+    work.checkpoints.every((c) => c.madeDone)
+  )
+}
+
+/**
  * The summary line (§7.7, WF-E8): "9 reviews and Lesson 4. Next time,
  * Lesson 5." or "Nothing recorded. Next time, just reviews." The work is in
  * syllabus order, and consecutive completed lessons collapse to a range.

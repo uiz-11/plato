@@ -28,6 +28,7 @@ import {
 } from "@/test/dal"
 
 import { sessionWork } from "@/lib/engine/labels"
+import { lessonUnitEstimate } from "@/lib/engine/session"
 
 import { loadCourseState, reviewsAnsweredOn } from "./load"
 import {
@@ -266,6 +267,7 @@ describe("a reviews-only session", () => {
     expect(view.unit).toEqual({
       kind: "summary",
       line: "3 reviews. Next time, Checkpoint 1.",
+      confetti: true,
       // The session continues leap-years; its open checkpoint is a target.
       keepGoing: { courseId: LEAP, fromCourse: false },
     })
@@ -893,11 +895,23 @@ describe("lesson steps", () => {
     expect(db.select().from(conceptSchedule).all()).toEqual([])
   })
 
-  it("ends the session at a step the budget has no room for", async () => {
+  it("asks before Recall when the budget has no room for it, and ends on Stop for today", async () => {
     putLesson(db, ENC, L1, { at: at - 864e5, position: { step: "read" } })
     const { id } = await startNewSession({ kind: "standard", courseId: ENC })
     const view = await getPlayerUnit(id)
-    await send(id, view, { kind: "read-done" }, randomUUID(), 14 * 60_000)
+    // No answer: the server asks and nothing moves (v1.3 D21).
+    expect(
+      await send(id, view, { kind: "read-done" }, randomUUID(), 14 * 60_000)
+    ).toMatchObject({ ok: false, ask: { activeMs: 14 * 60_000 } })
+    expect(lessonRow()!.position).toEqual({ step: "read" })
+    expect(sessionRow(id).endedAt).toBeNull()
+    await send(
+      id,
+      view,
+      { kind: "read-done", recall: "stop" },
+      randomUUID(),
+      14 * 60_000
+    )
     // The lesson moved on, so the next session resumes at Recall.
     expect(lessonRow()!.position).toEqual({ step: "recall", phase: "write" })
     expect(sessionRow(id)).toMatchObject({
@@ -1606,6 +1620,8 @@ describe("a checkpoint", () => {
     expect(view.unit).toMatchObject({
       kind: "summary",
       line: "1 exercise of Checkpoint 1. Next time, Checkpoint 1.",
+      // A checkpoint left unfinished is not celebrated (v1.3 D27).
+      confetti: false,
     })
   })
 
@@ -1974,5 +1990,271 @@ describe("v1.3 storage: warm-ups and typed answers (T001)", () => {
     await draftAt("warmup:x:y:c-a")
     await draftAt("review:x:y:10")
     expect(draftRows()).toHaveLength(2)
+  })
+})
+
+describe("v1.3 time up and the Recall question (T006)", () => {
+  const L1 = "symmetric-ciphers"
+  const FULL = 15 * 60_000
+  const atRead: ExpectedPosition = {
+    session: { unit: "lesson", lessonId: L1 },
+    lesson: { step: "read" },
+  }
+  const lessonRow = (lessonId = L1) =>
+    db
+      .select()
+      .from(lessonProgress)
+      .all()
+      .find((r) => r.lessonId === lessonId)
+  const setActive = (id: string, activeMs: number) =>
+    db.update(session).set({ activeMs }).where(eq(session.id, id)).run()
+
+  /** A standard session on Lesson 1 at Read, with a draft saved. */
+  async function atReadSession(kind: "standard" | "full_lesson" = "standard") {
+    putLesson(db, ENC, L1, { at: at - 864e5, position: { step: "read" } })
+    const { id } = await startNewSession({ kind, courseId: ENC })
+    await getPlayerUnit(id)
+    await saveDraftText({
+      key: recallDraftKey(ENC, L1),
+      text: "two keys",
+      updatedAt: 1,
+    })
+    return id
+  }
+
+  /** Every row the question must leave alone (v1.3 D21). */
+  const rows = () => ({
+    lessonProgress: db.select().from(lessonProgress).all(),
+    session: db.select().from(session).all(),
+    shownUp: db.select().from(shownUpDay).all(),
+    draft: db.select().from(draft).all(),
+    attempt: db.select().from(attempt).all(),
+  })
+
+  /** `lessonUnitEstimate` at Recall for Lesson 1, before the ticks. */
+  function recallSeconds() {
+    const loaded = loadCourseState(db, ENC)!.loaded.lessonsById.get(L1)!
+    return lessonUnitEstimate(
+      { step: "recall", phase: "write" },
+      {
+        warmupCount: 0,
+        guessCount: loaded.lesson.guesses.length,
+        readMinutes: loaded.readMinutes,
+        recallQueueLength: null,
+        keyQuestionCount: loaded.lesson.keyQuestions.length,
+      }
+    )
+  }
+
+  it.each([
+    ["time up", FULL],
+    ["time left", 13 * 60_000],
+  ])(
+    "asks with %s, with Recall's estimate, and writes nothing",
+    async (_, activeMs) => {
+      const id = await atReadSession()
+      const before = rows()
+      expect(
+        await send(
+          id,
+          { expected: atRead },
+          { kind: "read-done" },
+          randomUUID(),
+          activeMs
+        )
+      ).toEqual({
+        ok: false,
+        ask: { recallSeconds: recallSeconds(), activeMs },
+      })
+      expect(rows()).toEqual(before)
+    }
+  )
+
+  it("asks on the server's larger time from a second tab, and the session goes on", async () => {
+    const id = await atReadSession()
+    setActive(id, FULL)
+    const before = rows()
+    expect(
+      await send(
+        id,
+        { expected: atRead },
+        { kind: "read-done" },
+        randomUUID(),
+        60_000
+      )
+    ).toEqual({
+      ok: false,
+      ask: { recallSeconds: recallSeconds(), activeMs: FULL },
+    })
+    expect(rows()).toEqual(before)
+    expect(sessionRow(id).endedAt).toBeNull()
+  })
+
+  it("Recall now moves on to Recall, once even if re-sent; a later stop is stale", async () => {
+    const id = await atReadSession()
+    const now = randomUUID()
+    const event = { kind: "read-done", recall: "now" } as const
+    expect(await send(id, { expected: atRead }, event, now, FULL)).toEqual({
+      ok: true,
+    })
+    expect(lessonRow()!.position).toEqual({ step: "recall", phase: "write" })
+    expect(sessionRow(id)).toMatchObject({
+      position: { unit: "lesson", lessonId: L1 },
+      lastEventId: now,
+      endedAt: null,
+    })
+    const after = rows()
+    expect(await send(id, { expected: atRead }, event, now, FULL)).toEqual({
+      ok: true,
+    })
+    expect(rows()).toEqual(after)
+    expect(
+      await send(
+        id,
+        { expected: atRead },
+        { kind: "read-done", recall: "stop" },
+        randomUUID(),
+        FULL
+      )
+    ).toEqual({ ok: false, stale: true })
+    expect(rows()).toEqual(after)
+  })
+
+  it("Stop for today ends the session at Recall, with no confetti; the next session opens there", async () => {
+    const id = await atReadSession()
+    expect(
+      await send(
+        id,
+        { expected: atRead },
+        { kind: "read-done", recall: "stop" },
+        randomUUID(),
+        FULL
+      )
+    ).toEqual({ ok: true })
+    expect(lessonRow()!.position).toEqual({ step: "recall", phase: "write" })
+    expect(sessionRow(id)).toMatchObject({
+      position: { unit: "end", screen: "summary" },
+      endedAt: at,
+    })
+    expect(db.select().from(attempt).all()).toEqual([])
+    expect((await getPlayerUnit(id)).unit).toMatchObject({
+      kind: "summary",
+      line: "Part of Lesson 1. Next time, Lesson 1 from Recall.",
+      confetti: false,
+    })
+    // × on an ended session leaves for the return path (v1.3 D25).
+    expect(await exitPlayerSession(id, { activeMs: FULL, drafts: [] })).toEqual(
+      { leaveTo: "/" }
+    )
+    const next = await startNewSession({ kind: "standard", courseId: ENC })
+    expect((await getPlayerUnit(next.id)).unit).toMatchObject({
+      kind: "recall-write-tick",
+      phase: "write",
+      pickingUp: true,
+    })
+  })
+
+  it("moves on to Recall when it fits, whatever the answer", async () => {
+    for (const recall of [undefined, "stop", "now"] as const) {
+      db.delete(session).run()
+      db.delete(lessonProgress).run()
+      db.delete(draft).run()
+      const id = await atReadSession()
+      expect(
+        await send(
+          id,
+          { expected: atRead },
+          recall ? { kind: "read-done", recall } : { kind: "read-done" },
+          randomUUID(),
+          60_000
+        )
+      ).toEqual({ ok: true })
+      expect(lessonRow()!.position).toEqual({ step: "recall", phase: "write" })
+      expect(sessionRow(id).endedAt).toBeNull()
+    }
+  })
+
+  it("ends at the other boundaries as today, with no question", async () => {
+    // Guess first → Read.
+    putLesson(db, ENC, L1, {
+      at: at - 864e5,
+      position: { step: "guess", index: 1 },
+    })
+    const guess = await startNewSession({ kind: "standard", courseId: ENC })
+    await getPlayerUnit(guess.id)
+    expect(
+      await send(
+        guess.id,
+        {
+          expected: {
+            session: { unit: "lesson", lessonId: L1 },
+            lesson: { step: "guess", index: 1 },
+          },
+        },
+        { kind: "guess-lock", optionId: "g-open-design-public" },
+        randomUUID(),
+        FULL
+      )
+    ).toEqual({ ok: true })
+    expect(sessionRow(guess.id)).toMatchObject({
+      position: { unit: "end", screen: "summary" },
+    })
+    expect(lessonRow()!.position).toEqual({ step: "read" })
+
+    // Warm up → Guess first, in Lesson 2.
+    db.delete(lessonProgress).run()
+    putLesson(db, ENC, L1, { at: at - 864e5, day: "2026-11-23" })
+    const L2 = "hash-functions"
+    putLesson(db, ENC, L2, {
+      at: at - 864e5,
+      position: { step: "warmup", index: 2 },
+    })
+    const warm = await startNewSession({ kind: "standard", courseId: ENC })
+    await getPlayerUnit(warm.id)
+    expect(
+      await send(
+        warm.id,
+        {
+          expected: {
+            session: { unit: "lesson", lessonId: L2 },
+            lesson: { step: "warmup", index: 2 },
+          },
+        },
+        { kind: "warmup-next" },
+        randomUUID(),
+        FULL
+      )
+    ).toEqual({ ok: true })
+    expect(sessionRow(warm.id)).toMatchObject({
+      position: { unit: "end", screen: "summary" },
+    })
+  })
+
+  it("never asks in a full lesson", async () => {
+    const id = await atReadSession("full_lesson")
+    expect(
+      await send(
+        id,
+        { expected: atRead },
+        { kind: "read-done" },
+        randomUUID(),
+        4 * FULL
+      )
+    ).toEqual({ ok: true })
+    expect(lessonRow()!.position).toEqual({ step: "recall", phase: "write" })
+  })
+
+  it("× on a session at the course-complete screen still shows it", async () => {
+    const id = await atReadSession()
+    db.update(session)
+      .set({
+        position: { unit: "end", screen: "course-complete" },
+        endedAt: at,
+      })
+      .where(eq(session.id, id))
+      .run()
+    expect(await exitPlayerSession(id, { activeMs: 0, drafts: [] })).toEqual({
+      leaveTo: null,
+    })
   })
 })
