@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  celebratesSession,
   checkpointItemLabel,
   checkpointRowLabel,
   courseCompleteLine,
@@ -328,5 +329,65 @@ describe("summary line", () => {
     expect(w.checkpoints).toEqual([
       { moduleId: "m1", answered: 1, madeDone: true },
     ])
+  })
+
+  describe("confetti (v1.3 D34)", () => {
+    const session = { id: "s2", startedAt: 100, endedAt: 200 }
+    const celebrates = (
+      rows: Parameters<typeof progress>[0],
+      answered: string[],
+      attempts: Parameters<typeof sessionWork>[0]["attempts"] = []
+    ) =>
+      celebratesSession(
+        sessionWork({ session, cp: progress(rows, answered), attempts })
+      )
+
+    it("celebrates a lesson read before and completed in this session", () => {
+      expect(celebrates([done("l1", 150, { lastSessionId: "s2" })], [])).toBe(
+        true
+      )
+    })
+
+    it("does not celebrate a lesson left partway", () => {
+      expect(celebrates([row("l1", { lastSessionId: "s2" })], [])).toBe(false)
+    })
+
+    it("does not celebrate a session that completed one lesson and was cut short in the next", () => {
+      expect(
+        celebrates(
+          [
+            done("l1", 150, { lastSessionId: "s2" }),
+            row("l2", { lastSessionId: "s2" }),
+          ],
+          []
+        )
+      ).toBe(false)
+    })
+
+    it("celebrates a checkpoint finished here that was half answered before", () => {
+      const before = ["x1", "x2", "x3"]
+      const here = ["x4", "x5", "x6"]
+      expect(
+        celebrates(
+          [done("l1", 50), done("l2", 50)],
+          [...before, ...here],
+          here.map((x) => ({
+            context: "checkpoint",
+            exerciseId: x,
+            isRetry: false,
+          }))
+        )
+      ).toBe(true)
+    })
+
+    it("does not celebrate a checkpoint left unfinished", () => {
+      expect(
+        celebrates(
+          [done("l1", 50), done("l2", 50)],
+          ["x1", "x2"],
+          [{ context: "checkpoint", exerciseId: "x2", isRetry: false }]
+        )
+      ).toBe(false)
+    })
   })
 })

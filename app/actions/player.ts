@@ -93,7 +93,11 @@ const PlayerEvent = z.discriminatedUnion("kind", [
     typed: z.string().optional(),
   }),
   z.strictObject({ kind: z.literal("guess-lock"), optionId: Id }),
-  z.strictObject({ kind: z.literal("read-done") }),
+  // The answer to the Recall question (v1.3 D27).
+  z.strictObject({
+    kind: z.literal("read-done"),
+    recall: z.enum(["now", "stop"]).optional(),
+  }),
   z.strictObject({
     kind: z.literal("note-stick"),
     text: z.string().trim().min(1).max(NOTE_MAX_CHARS),
