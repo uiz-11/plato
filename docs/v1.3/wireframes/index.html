@@ -778,6 +778,8 @@
   .fbk b { font-weight: 600; }
   .opt.mx { border-style: dashed; border-color: var(--faint); color: var(--ink); }
   .opt.mx::after { content: "✗ your answer"; margin-left: auto; font-size: 10px; color: var(--mid); }
+  .opt.mg { border-style: dashed; border-color: var(--faint); color: var(--ink); }
+  .opt.mg::after { content: "✗ your guess"; margin-left: auto; font-size: 10px; color: var(--mid); }
   .opt.ok2 { border: var(--bw) solid var(--ink); }
   .opt.ok2::after { content: "✓ correct"; margin-left: auto; font-size: 10px; font-weight: 700; }
   .blank { display: inline-block; width: 70px; border-bottom: 1.5px solid var(--ink); margin: 0 4px; vertical-align: -2px; }
@@ -790,7 +792,7 @@
   .kbd { display: inline-block; border: 1px solid var(--faint); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; font-size: 10px; color: var(--mid); line-height: 14px; }
   .keyb { flex: none; height: 170px; background: #d6d6d2; display: grid; place-items: center; font-size: 11px; color: var(--mid); }
   /* P3: checkpoint result, grouped by lesson */
-  .ckg { border: 1px solid var(--edge); border-radius: var(--r-l); overflow: hidden; background: var(--paper); }
+  .ckg { border: 1px solid var(--edge); border-radius: var(--r-l); overflow: hidden; background: var(--paper); flex: none; }
   .ckg .gh { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: #fafafa; border-bottom: 1px solid var(--line); font-size: 12px; flex-wrap: wrap; }
   .ckg .gh b { font-weight: 700; }
   .ckg .gh .sc { color: var(--mid); }
@@ -919,7 +921,7 @@
           <div class="prose"><p>Twice a month the Sun, Earth and Moon fall into a line. The Sun's pull adds to the Moon's, so high tides are higher and low tides lower. These are spring tides, nothing to do with the season.</p></div>
           <div class="box ok">
             <div class="k">Your guess</div>
-            <div class="opt sm wrong">Only in spring</div>
+            <div class="opt sm mg">Only in spring</div>
             <div class="opt sm right">Twice a month, at new and full Moon</div>
           </div>
         </div>
@@ -940,7 +942,7 @@
         <div class="main player" style="padding-top:20px; gap:12px">
           <div class="lb"><b>Looking back</b> · Guess 1 of 2 <i class="n">1</i></div>
           <div class="t" style="font-size:16px">When do spring tides happen?</div>
-          <div class="opt dis mine">Only in spring</div>
+          <div class="opt mg">Only in spring <i class="n">3</i></div>
           <div class="opt dis right">Twice a month, at new and full Moon</div>
           <div class="opt dis">When the Moon is closest to Earth</div>
         </div>
@@ -949,6 +951,7 @@
       <ol class="notes">
         <li><i class="n">1</i><span>One item per screen, as the learner saw it, instead of the whole step on one page as the exploration had it: Previous and the steps row now open the same screen, so there is one look-back view to learn and to build. Options are disabled; the pick and the right answer are marked, as Read already revealed them. No <i>Lock in guess</i>.</span></li>
         <li><i class="n">2</i><span>Here Previous goes on to Warm up's last prompt. A warm-up looks back the same way: the prompt, what they typed (O1, section J) and the answer, with no <i>Show answer</i>.</span></li>
+        <li><i class="n">3</i><span>A wrong pick is drawn the same everywhere, as the app already does: dashed box, ✗, and <i>your guess</i> for guesses (A2, A3) or <i>your answer</i> for exercises (A6, A8, K2).</span></li>
       </ol>
     </figure>
 
@@ -1181,9 +1184,9 @@
     <li><b>D2</b> The session timer keeps running while looking back, since it's real study time. If it runs out while looking back, the end-of-time handling (section L) comes after <b>Back to …</b>, as it would at the next step today.</li>
     <li><b>D3</b> Looking back is screen state only: it isn't saved as the learner's place. If they close with × while looking back, they resume at their real place next time.</li>
     <li><b>D4</b> For engineering: each screen needs a read-only view built from what's stored (guesses, warm-up and review answers, Recall text, ticks, exercise and checkpoint attempts with their confidence and grade). The typed answer from O1 (section J) is new and needs storing with the attempt. Worth a check with the lead on anything else that isn't stored today.</li>
-    <li><b>D5</b> Known trade-off: looking back can show an answer that helps with the item in front of the learner (say, question 4's explanation during question 5 of a checkpoint). The same feedback was already on screen a minute earlier, so it isn't a new leak; flagging it in case the spec wants checkpoints treated differently.</li>
+    <li><b>D5</b> Known trade-off: looking back can show an answer that helps with the item in front of the learner (say, question 4's explanation during question 5 of a checkpoint). The same feedback was already on screen a minute earlier, so it isn't a new leak. Accepted by the maintainer (spec Assumptions); checkpoints aren't treated differently.</li>
     <li><b>D6</b> Accessibility: finished steps are buttons inside the list (“Read, done, look back”); the real place keeps <code>aria-current="step"</code>. Opening a screen announces “Looking back at exercise 2 of 3”; the main button announces where it returns. <b>‹</b> on a phone has the name “Previous”. Disabled Previous uses <code>aria-disabled</code> so it stays in the tab order with its reason.</li>
-    <li><b>D7</b> Section C (#29) isn't on the v1.3 list as I have it. K1 drops the meters from the checkpoint result, so C2 no longer applies; C1 (Syllabus) stays a candidate for v1.4.</li>
+    <li><b>D7</b> Section C (#29) isn't in the v1.3 spec. K1 drops the meters from the checkpoint result, so C2 no longer applies; C1 (Syllabus) stays a candidate for v1.4.</li>
   </ul>
 </section>
 
@@ -1207,7 +1210,7 @@
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>One line that grows to three as they type; focused when the review opens on desktop, so they can start typing at once. Placeholder <i>Type it, or just think it</i> says both are fine. No character limit shown.</span></li>
-        <li><i class="n">2</i><span><kbd>Enter</kbd> in the box shows the answer; <kbd>Shift</kbd>+<kbd>Enter</kbd> is a new line. The key hint is desktop only.</span></li>
+        <li><i class="n">2</i><span><kbd>Enter</kbd> in the box shows the answer; <kbd>Shift</kbd>+<kbd>Enter</kbd> is a new line. The key hint is desktop only. An <kbd>Enter</kbd> that confirms an input-method candidate (Chinese, Japanese) doesn't count: while composing, Enter only picks the characters.</span></li>
       </ol>
     </figure>
 
@@ -1312,7 +1315,7 @@
           </div>
           <div class="ckg">
             <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="sc">2 of 3 right</span><span class="rr u">Reread</span></div>
-            <div class="ckrow bad"><span class="mk">✗</span><span>Which sentence is wrong, and how should it read?<span class="s">You picked the second sentence</span></span><span class="cv">›</span></div>
+            <div class="ckrow bad"><span class="mk">✗</span><span>Which sentence is wrong, and how should it read?<span class="s">You picked: the second sentence</span></span><span class="cv">›</span></div>
             <div class="ckrow"><span class="mk">✓</span><span>Why does the Moon pull harder than the Sun?</span><span class="cv">›</span></div>
             <div class="ckrow"><span class="mk">✓</span><span>Spring tides happen about every ___ days.</span><span class="cv">›</span></div>
           </div>
@@ -1365,13 +1368,16 @@
           </div>
           <div class="ckg">
             <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="rr u">Reread</span><span class="sc" style="flex-basis:100%">2 of 3 right</span></div>
-            <div class="ckrow bad"><span class="mk">✗</span><span>Which sentence is wrong?</span><span class="cv">›</span></div>
+            <div class="ckrow bad"><span class="mk">✗</span><span>Which sentence is wrong?<span class="s">You picked: the second sentence</span></span><span class="cv">›</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>Why does the Moon pull harder?</span><span class="cv">›</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>Spring tides: every ___ days</span><span class="cv">›</span></div>
           </div>
+          <div class="nextl"><span><b>What happens next</b> · The ideas behind the three you missed come back in your reviews.</span></div>
         </div>
         <div class="foot"><span class="btn">Continue</span></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The page scrolls; <i>What happens next</i> is under the last group. Rows are at least 44 px; the second line truncates with an ellipsis.</span></li>
+        <li><i class="n">1</i><span>The page scrolls (drawn at the top; <i>What happens next</i> is under the last group, below the fold). Rows are at least 44 px; the second line truncates with an ellipsis.</span></li>
       </ol>
     </figure>
 
@@ -1390,6 +1396,9 @@
           </div>
           <div class="ckg">
             <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="sc" style="margin-left:auto">3 of 3 right</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>Which sentence is wrong?</span><span class="cv">›</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>Why does the Moon pull harder?</span><span class="cv">›</span></div>
+            <div class="ckrow"><span class="mk">✓</span><span>Spring tides: every ___ days</span><span class="cv">›</span></div>
           </div>
           <div class="nextl"><span><b>What happens next</b> · Module 2 starts with Lesson 3.</span></div>
         </div>
