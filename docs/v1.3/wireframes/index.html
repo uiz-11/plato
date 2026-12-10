@@ -532,7 +532,7 @@
   .side .bldnav { white-space: nowrap; } .side .bldnav .sd { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .side .bldnav .more { margin-left: auto; font-size: 11px; color: var(--mid); flex: none; }
   /* syllabus rows: title · status · action slot · ⋯ */
-  .srow { display: grid; grid-template-columns: 1fr 170px 96px 26px; gap: 10px; align-items: center; min-height: 44px; padding: 8px 0;
+  .srow { display: grid; grid-template-columns: 1fr 170px 96px 26px; gap: 10px; align-items: center; min-height: 44px; padding: 4px 0; box-sizing: border-box;
           border-bottom: 1px solid var(--line); font-size: 13px; }
   .srow .why { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--mid); }
   .srow.ck { font-weight: 700; }
@@ -701,7 +701,7 @@
   .corr .k { color: #92400e; display: flex; gap: 8px; align-items: center; }
   .corr .s { font-size: 11px; }
   .upd { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; color: #92400e; border: 1px solid #f0dfb0; background: #fffaf0; border-radius: 999px; padding: 0 7px; }
-  .srow.open { border-bottom: 0; }
+  .srow.open, .rrow.open { border-bottom: 0; }
   .corrs { padding: 0 0 12px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
   .quote { font-size: 12px; color: var(--mid); border-left: 2px solid var(--line); padding-left: 8px; font-style: italic; }
   /* v1.2 walk-through fixes */
@@ -796,9 +796,11 @@
   .main.center .btns { width: auto; }
   .main.center > .ckmark { width: 44px; flex: none; }
   /* FR-014: Reread in Syllabus, the brief sheet */
-  .rrow { display: grid; grid-template-columns: 1fr 190px 76px 74px; gap: 10px; align-items: center; min-height: 44px; padding: 8px 0;
+  .rrow { display: grid; grid-template-columns: 1fr 190px 76px 74px; gap: 10px; align-items: center; min-height: 44px; padding: 4px 0; box-sizing: border-box;
           border-bottom: 1px solid var(--line); font-size: 13px; }
   .rrow.ck { font-weight: 700; }
+  .main > .rrow + .rrow, .main > .srow + .srow, .main > .srow + .disc, .main > .disc + .srow { margin-top: -12px; }   /* rows sit in one list, as built: no gap, only dividers */
+  .pbody > .rrow + .rrow { margin-top: -10px; }
   .rrow .rr, .rrow .ms { font-size: 12px; color: var(--ink); }
   .rrow .rr.hov, .rrow .tl.hov { text-decoration: underline; text-underline-offset: 3px; }
   .rrow .tl { white-space: nowrap; }
@@ -1991,14 +1993,14 @@
     <figure class="d">
       <figcaption>H1 · A correction in Read <span>#92 · proposal 2</span></figcaption>
       <div class="win fit">
-        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 1 · The Moon's pull<small>How tides work</small></span><span class="time">12 min left</span><span class="ic">⋯</span></div>
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 2 · The Moon's pull<small>How tides work</small></span><span class="time">12 min left</span><span class="ic">⋯</span></div>
         <div class="lsteps v3"><div class="done"><i></i><span>Warm up</span></div><div class="done"><i></i><span>Guess first</span></div><div class="now"><i></i><span>Read</span></div><div><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
         <div class="main read" style="padding-top:20px">
           <div class="s">~6 min read</div>
           <div class="h">The Moon's pull</div>
           <div class="prose"><p>The Moon pulls on the whole Earth, but more strongly on the side facing it. The water there is pulled a little more than the Earth beneath it, and it bulges towards the Moon.</p></div>
           <div class="prose corr-p"><p>The pull is strongest at full Moon, which is why the biggest tides come when the Moon is full. <i class="n">1</i></p></div>
-          <div class="corr"><div class="k">Correction · 9 Dec <i class="n">2</i></div><div>The Moon's pull is about the same all month. The biggest tides come at both new and full Moon, when the Sun's pull lines up with the Moon's. Lesson 3 covers this.</div><div class="s">Found while building Lesson 2.</div></div>
+          <div class="corr"><div class="k">Correction · 9 Dec <i class="n">2</i></div><div>The Moon's pull is about the same all month. The biggest tides come at both new and full Moon, when the Sun's pull lines up with the Moon's. Lesson 3 covers this.</div><div class="s">Found while building Lesson 3.</div></div>
           <div class="prose"><p>On the far side, the Earth is pulled away from the water, leaving a second bulge. Two bulges, and the Earth turning beneath them, give most coasts two high tides a day.</p></div>
         </div>
         <div class="pfoot"><div class="acts"><span class="btn">Done reading</span></div></div>
@@ -2018,13 +2020,13 @@
             <div class="chd"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="btn">▷ Continue Lesson 3</span><span class="ic">⋯</span></div>
             <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
             <div class="mod">Module 1 · Why the sea moves</div>
-            <div class="srow open"><span>1. The Moon's pull <span class="upd">Updated 9 Dec <i class="n">1</i></span></span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ic">⋯</span></div>
+            <div class="rrow"><span>1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
+            <div class="rrow open"><span>2. The Moon's pull <span class="upd">Updated 9 Dec <i class="n">1</i></span></span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
             <div class="corrs">
               <div class="quote">“The pull is strongest at full Moon, which is why the biggest tides come when the Moon is full.”</div>
-              <div class="corr"><div class="k">Correction <i class="n">2</i></div><div>The Moon's pull is about the same all month. The biggest tides come at both new and full Moon, when the Sun's pull lines up with the Moon's.</div><div class="s">Found while building Lesson 2 · 1 review question no longer counts</div></div>
+              <div class="corr"><div class="k">Correction <i class="n">2</i></div><div>The Moon's pull is about the same all month. The biggest tides come at both new and full Moon, when the Sun's pull lines up with the Moon's.</div><div class="s">Found while building Lesson 3 · 1 review question no longer counts</div></div>
             </div>
-            <div class="srow"><span>2. Two bulges, two tides</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ic">⋯</span></div>
-            <div class="srow"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ic">⋯</span></div>
+            <div class="rrow"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ms"><span class="ic">⋯</span></span></div>
           </div>
         </div>
       </div>
