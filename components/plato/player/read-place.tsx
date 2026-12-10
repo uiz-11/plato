@@ -93,19 +93,27 @@ function sections(article: HTMLElement | null): HTMLElement[] {
   return article ? [...article.querySelectorAll<HTMLElement>(SECTION)] : []
 }
 
-/** The section reached now, by D21. */
-function reachedNow(article: HTMLElement | null): number | null {
+/** Whether the page is scrolled to its end (D21). */
+function pageAtEnd(): boolean {
+  return (
+    window.scrollY + window.innerHeight >=
+    document.documentElement.scrollHeight - 1
+  )
+}
+
+/** The section reached now, by D21; `endRule` false leaves out its end rule. */
+function reachedNow(
+  article: HTMLElement | null,
+  endRule: boolean
+): number | null {
   const header = document.querySelector('[data-slot="player-header"]')
   const top = header ? header.getBoundingClientRect().bottom : 0
   const line = top + (window.innerHeight - top) / 3
   // Called on scroll, so the page can scroll (D21).
-  const atEnd =
-    window.scrollY + window.innerHeight >=
-    document.documentElement.scrollHeight - 1
   return readSectionReached(
     sections(article).map((h) => h.getBoundingClientRect().top),
     line,
-    atEnd
+    endRule && pageAtEnd()
   )
 }
 
@@ -133,9 +141,9 @@ export function useReadPlace(
   const timer = useRef<number | null>(null)
   const stopped = useRef(false)
   /**
-   * After the resume scroll, until the learner scrolls themselves: scrolls
-   * from the resume itself, images loading or the end of the page are not a
-   * place the learner chose.
+   * After a resume scroll that stopped at the end of the page, until the page
+   * leaves its end: the end rule would read the last section there, which is
+   * not a place the learner chose (D24).
    */
   const settled = useRef(false)
   /** A save `done()` cancelled, for `undone()` to put back. */
@@ -197,9 +205,7 @@ export function useReadPlace(
     if (!resumeAt) return
     const line = article.current?.querySelector('[data-slot="read-resume"]')
     ;(line ?? resumeAt).scrollIntoView({ block: "start" })
-    // Near the end of the page the scroll stops short, where D21's end rule
-    // would read the last section: nothing is saved until the learner moves.
-    settled.current = true
+    settled.current = pageAtEnd()
     if (runtime.current.arrived()) resumeAt.focus({ preventScroll: true })
     // Only when the resume heading is found.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -207,25 +213,17 @@ export function useReadPlace(
 
   useEffect(() => {
     const onScroll = () => {
-      if (settled.current) return
-      const n = reachedNow(article.current)
+      if (settled.current && !pageAtEnd()) settled.current = false
+      const n = reachedNow(article.current, !settled.current)
       record(n === null ? "" : String(n))
     }
     const onHidden = () => {
       if (document.visibilityState === "hidden") flush()
     }
-    const onInput = () => {
-      settled.current = false
-    }
-    const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const
     window.addEventListener("scroll", onScroll, { passive: true })
-    for (const e of inputs)
-      window.addEventListener(e, onInput, { passive: true, capture: true })
     document.addEventListener("visibilitychange", onHidden)
     return () => {
       window.removeEventListener("scroll", onScroll)
-      for (const e of inputs)
-        window.removeEventListener(e, onInput, { capture: true })
       document.removeEventListener("visibilitychange", onHidden)
     }
   }, [article, record, flush])
