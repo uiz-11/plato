@@ -1878,6 +1878,41 @@ describe("v1.3 storage: warm-ups and typed answers (T001)", () => {
     expect(reviewsAnsweredOn(db, DAY)).toBe(2)
   })
 
+  it("stores no typed text for blank input, on a rating or a warm-up", async () => {
+    const id = await startWarmup()
+    await send(
+      id,
+      { expected: warmupAt(0) },
+      { kind: "warmup-next", typed: "\n" }
+    )
+    await send(
+      id,
+      { expected: warmupAt(1) },
+      { kind: "warmup-next", typed: "   " }
+    )
+    expect(warmups().map((r) => r.response)).toEqual([
+      { lesson: L2, prompt: 0 },
+      { lesson: L2, prompt: 1 },
+    ])
+    leapDue()
+    const { id: reviews } = await startNewSession({ kind: "reviews_only" })
+    await send(
+      reviews,
+      { expected: reviewsAt(0) },
+      {
+        kind: "answer",
+        answer: { kind: "rating", grade: "partly", typed: " \n " },
+      }
+    )
+    expect(
+      db
+        .select()
+        .from(attempt)
+        .all()
+        .find((r) => r.context === "review")?.response
+    ).toEqual({ kind: "rating", grade: "partly" })
+  })
+
   it("accepts a rating with no typed text, as in v1.2", async () => {
     leapDue()
     const { id } = await startNewSession({ kind: "reviews_only" })
