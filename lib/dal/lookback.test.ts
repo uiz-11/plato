@@ -517,6 +517,23 @@ describe("readLookBack (T002)", () => {
     ).toEqual([ok, "guess"])
   })
 
+  it("lists only the last session's warm-up when a later one started it again (v1.3 D37)", async () => {
+    const earlier = await startSession()
+    db.update(session).set({ endedAt: at }).where(eq(session.id, earlier)).run()
+    warmup(earlier, L2, 0)
+    warmup(earlier, L2, 1)
+    const id = await startNewSession({ kind: "standard", courseId: ENC }).then(
+      (s) => s.id
+    )
+    setLesson(L2, { session: id, position: { step: "guess", index: 0 } })
+    const w0 = warmup(id, L2, 0)
+    const w1 = warmup(id, L2, 1)
+    const view = await readLookBack(id)
+    expect(
+      view.items.flatMap((i) => (i.kind === "warmup" ? [i.attemptId] : []))
+    ).toEqual([w0, w1])
+  })
+
   it("lists warm-ups by their prompt, not by when they were stored", async () => {
     const id = await startSession()
     setLesson(L2, { session: id, position: { step: "guess", index: 0 } })

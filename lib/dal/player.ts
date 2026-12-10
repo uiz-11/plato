@@ -488,14 +488,16 @@ export function lessonEstimate(
   if (!loaded) throw new Error(`No lesson ${lessonId}`)
   const row = cp.lessons.get(lessonId)
   const warmup = warmupIn(db, cp, lessonId, sessionId)
-  const hasWarmup = warmup.prompts.length > 0
-  return lessonUnitEstimate(entryPosition(row, sessionId, hasWarmup), {
-    warmupCount: warmup.prompts.length,
-    guessCount: loaded.lesson.guesses.length,
-    readMinutes: loaded.readMinutes,
-    recallQueueLength: row?.recallQueue?.length ?? null,
-    keyQuestionCount: loaded.lesson.keyQuestions.length,
-  })
+  return lessonUnitEstimate(
+    entryPosition(row, sessionId, warmup.prompts.length),
+    {
+      warmupCount: warmup.prompts.length,
+      guessCount: loaded.lesson.guesses.length,
+      readMinutes: loaded.readMinutes,
+      recallQueueLength: row?.recallQueue?.length ?? null,
+      keyQuestionCount: loaded.lesson.keyQuestions.length,
+    }
+  )
 }
 
 function targetEstimate(
@@ -590,7 +592,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     const entered = enterLesson(before, pos.lessonId, {
       now: at,
       sessionId: row.id,
-      hasWarmup,
+      warmupCount: warmup.prompts.length,
     })
     if (entered.row !== before) {
       const values = fromLessonProgress(cp.course.id, entered.row)
@@ -2241,10 +2243,10 @@ function restoreSkippedTo(tx: Tx, row: SessionRow, skipEventId: string) {
     now.lastSessionId !== row.id
   )
     return
-  const hasWarmup = warmupIn(tx, cp, lessonId, row.id).prompts.length > 0
+  const warmupCount = warmupIn(tx, cp, lessonId, row.id).prompts.length
   const untouched = samePosition(
     now.position,
-    entryPosition(before ?? undefined, row.id, hasWarmup)
+    entryPosition(before ?? undefined, row.id, warmupCount)
   )
   if (!untouched) return
   const where = and(

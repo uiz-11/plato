@@ -220,14 +220,18 @@ export interface EnteredLesson {
 export function entryPosition(
   row: Pick<LessonProgress, "position" | "lastSessionId"> | undefined,
   sessionId: string,
-  hasWarmup: boolean
+  warmupCount: number
 ): LessonPosition {
   const position = row?.position ?? null
   if (
     position === null ||
     (position.step === "warmup" && row?.lastSessionId !== sessionId)
   )
-    return firstLessonPosition(hasWarmup)
+    return firstLessonPosition(warmupCount > 0)
+  // Past the prompts in the same session (its source changed meanwhile):
+  // the warm-up is over.
+  if (position.step === "warmup" && position.index >= warmupCount)
+    return { step: "guess", index: 0 }
   return position
 }
 
@@ -244,7 +248,7 @@ export function entryPosition(
 export function enterLesson(
   row: LessonProgress | undefined,
   lessonId: string,
-  opts: { now: number; sessionId: string; hasWarmup: boolean }
+  opts: { now: number; sessionId: string; warmupCount: number }
 ): EnteredLesson {
   if (row && lessonStatus(row) === "completed") {
     return { row, pickingUp: false }
@@ -252,17 +256,19 @@ export function enterLesson(
   const base = row ?? emptyRow(lessonId, opts.now)
   const pickingUp =
     base.position !== null && base.lastSessionId !== opts.sessionId
+  const position = entryPosition(base, opts.sessionId, opts.warmupCount)
   const unchanged =
     row !== undefined &&
     !row.skipped &&
     row.position !== null &&
-    row.lastSessionId === opts.sessionId
+    row.lastSessionId === opts.sessionId &&
+    samePosition(row.position, position)
   if (unchanged) return { row, pickingUp: false }
   return {
     row: {
       ...base,
       skipped: false,
-      position: entryPosition(base, opts.sessionId, opts.hasWarmup),
+      position,
       lastSessionId: opts.sessionId,
       updatedAt: opts.now,
     },
