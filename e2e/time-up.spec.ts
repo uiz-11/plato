@@ -8,9 +8,20 @@ import { ENC, LEAP, Seed } from "./seed"
 // screen without confetti when a lesson was cut short.
 
 let seed: Seed
-test.beforeEach(() => {
+test.beforeEach(async ({ page }) => {
   seed = new Seed().reset()
+  // Counts the canvases confetti adds; it removes each once it has fallen.
+  await page.addInitScript(() => {
+    const w = window as unknown as { confetti: number }
+    w.confetti = 0
+    new MutationObserver((records) => {
+      for (const r of records)
+        for (const n of r.addedNodes) if (n.nodeName === "CANVAS") w.confetti++
+    }).observe(document, { childList: true, subtree: true })
+  })
 })
+const confettiCount = (page: Page) =>
+  page.evaluate(() => (window as unknown as { confetti: number }).confetti)
 test.afterAll(() => {
   seed.reset().close()
 })
@@ -375,6 +386,7 @@ test.describe("the Recall question", () => {
     ).toBeVisible()
     await expect(main(page).getByText(ANY_LINE)).toHaveCount(0)
     expect(seed.attempts("recall")).toHaveLength(2)
+    const lessonConfetti = await confettiCount(page)
     await page.getByRole("button", { name: "Continue" }).click()
 
     // Time is spent, so the session ends after the lesson (v1.3 D23).
@@ -382,7 +394,7 @@ test.describe("the Recall question", () => {
       main(page).getByRole("heading", { name: "Session complete" })
     ).toBeVisible()
     await expect(main(page).getByText(ANY_LINE)).toHaveCount(0)
-    await expect.poll(() => page.locator("canvas").count()).toBeGreaterThan(0)
+    await expect.poll(() => confettiCount(page)).toBeGreaterThan(lessonConfetti)
     expect(seed.sessionRow(id).ended_at).not.toBeNull()
   })
 
@@ -402,7 +414,7 @@ test.describe("the Recall question", () => {
     await expect(main(page).getByText(ANY_LINE)).toHaveCount(0)
     // Confetti would have drawn its canvas by now.
     await page.waitForTimeout(1_500)
-    await expect(page.locator("canvas")).toHaveCount(0)
+    expect(await confettiCount(page)).toBe(0)
     expect(seed.sessionRow(id).ended_at).not.toBeNull()
     expect(lessonPosition()).toEqual({ step: "recall", phase: "write" })
 
