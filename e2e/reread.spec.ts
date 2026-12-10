@@ -127,6 +127,10 @@ for (const withSession of [false, true]) {
       `Lesson 1 · ${LESSON_1}`
     )
     await expect(sheet.getByText(/^~\d+ min read$/)).toBeVisible()
+    // Full width on a phone (WF-M4), up to 576 px beside the page (WF-M2).
+    expect((await sheet.boundingBox())!.width).toBe(
+      isPhone(test.info().project.name) ? page.viewportSize()!.width : 576
+    )
     await expect(sheet.getByText("In the brief")).toHaveCount(0)
     await expect(
       sheet.getByRole("heading", { level: 1, name: LESSON_1 })

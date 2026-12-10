@@ -66,7 +66,7 @@ export function BriefSheet({
         // A whole lesson opens at the top: focus its body, not the brief's
         // first link, which would scroll it down (D2).
         initialFocus={target.lesson ? body : undefined}
-        className="w-full gap-0 data-[side=right]:sm:max-w-xl"
+        className="w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
       >
         <SheetHeader className="border-b">
           {target.lesson ? (
