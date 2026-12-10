@@ -570,6 +570,38 @@ describe("readLookBack (T002)", () => {
     expect((await readLookBack(id)).items).toEqual([])
   })
 
+  it("leaves out another module's checkpoint answers when the session touched one module", async () => {
+    const earlier = await startSession()
+    db.update(session).set({ endedAt: at }).where(eq(session.id, earlier)).run()
+    addAttempt({
+      session: earlier,
+      context: "checkpoint",
+      exerciseId: "x-public-clock",
+      response: mc("x"),
+      grade: "remembered",
+      confidence: "sure",
+      correct: true,
+    })
+    const id = await startNewSession({ kind: "standard", courseId: ENC }).then(
+      (s) => s.id
+    )
+    const mine = addAttempt({
+      session: id,
+      context: "checkpoint",
+      exerciseId: "x-secrets-key",
+      response: mc("x"),
+      grade: "remembered",
+      confidence: "sure",
+      correct: true,
+    })
+    const view = await readLookBack(id)
+    expect(
+      view.items.flatMap((i) =>
+        i.kind === "checkpoint-exercise" ? [i.attemptId] : []
+      )
+    ).toEqual([mine])
+  })
+
   it("writes nothing", async () => {
     const id = await startSession({
       unit: "checkpoint",
