@@ -646,7 +646,7 @@
   .opts .hdr2 { font-weight: 600; color: var(--mid); }
   .opts .rec2 { font-weight: 700; color: var(--ink); }
   .ms3 { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; padding: 6px 0; font-size: 12px; }
-  .ms3 .mm { display: inline-flex; gap: 8px; align-items: center; color: var(--mid); white-space: nowrap; }
+  .ms3 .mm { display: grid; grid-template-columns: auto 104px; gap: 8px; align-items: center; color: var(--mid); white-space: nowrap; }
   .ckl { border: 1px solid var(--edge); border-radius: var(--r-l); }
   .ckl > div { padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
   .ckl > div:last-child { border-bottom: 0; }
@@ -1151,7 +1151,7 @@
 
   <div class="row" style="margin-top:24px; flex-direction:row; flex-wrap:wrap">
     <figure class="d" style="width:620px">
-      <figcaption>C1 · Option A in Syllabus › Mastery <span>#29 · WF-C1</span></figcaption>
+      <figcaption>C1 · Option A in Syllabus › Mastery <i class="n">1</i> <span>#29 · WF-C1</span></figcaption>
       <div class="box" style="background:#fff">
         <div class="spread"><span class="t">3. Spring and neap tides</span><span class="lstat"><span class="dot full"></span>Completed</span></div>
         <div class="concepts">
@@ -1161,6 +1161,9 @@
           <div class="ms3"><span class="s">Local coastlines change the range</span><span class="mm"><span class="seg none"><i></i><i></i><i></i><i></i></span>Not yet reviewed</span></div>
         </div>
       </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Meters line up in one column: the word sits in a fixed-width column as wide as the longest label (<i>Not yet reviewed</i>), left-aligned, so the segments start at the same x on every row. Today the meter is right-aligned as a whole, so the dots shift with the word's length.</span></li>
+      </ol>
     </figure>
     <figure class="m">
       <figcaption>C2 · Option A, checkpoint summary <span>#29 · WF-G2</span></figcaption>
