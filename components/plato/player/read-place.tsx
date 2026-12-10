@@ -31,6 +31,9 @@ import {
   writeLocalDraft,
 } from "./runtime"
 
+/** The end of the section before stays in view above the resumed one (L4, D24). */
+export const RESUME_GAP_PX = 48
+
 /** How long the section stays put before it is sent to the server (D22). */
 export const READ_PLACE_DEBOUNCE_MS = 1000
 
@@ -75,7 +78,7 @@ function ResumeLine({ fromStart }: { fromStart: () => void }) {
   return (
     <p
       data-slot="read-resume"
-      className="mt-8 -mb-6 scroll-mt-20 text-xs text-muted-foreground"
+      className="mt-8 -mb-6 text-xs text-muted-foreground"
     >
       Picking up where you stopped ·{" "}
       <button
@@ -203,8 +206,17 @@ export function useReadPlace(
   // Open at the section, its line above it, at once (D24).
   useLayoutEffect(() => {
     if (!resumeAt) return
-    const line = article.current?.querySelector('[data-slot="read-resume"]')
-    ;(line ?? resumeAt).scrollIntoView({ block: "start" })
+    const line =
+      article.current?.querySelector('[data-slot="read-resume"]') ?? resumeAt
+    const header = document.querySelector('[data-slot="player-header"]')
+    const below = header ? header.getBoundingClientRect().bottom : 0
+    window.scrollTo({
+      top:
+        line.getBoundingClientRect().top +
+        window.scrollY -
+        below -
+        RESUME_GAP_PX,
+    })
     settled.current = pageAtEnd()
     if (runtime.current.arrived()) resumeAt.focus({ preventScroll: true })
     // Only when the resume heading is found.

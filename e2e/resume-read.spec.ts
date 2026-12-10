@@ -73,6 +73,9 @@ async function expectOpenAt(page: Page, n: number) {
   ]
   expect(lineBox!.y + lineBox!.height).toBeLessThanOrEqual(headBox!.y)
   expect(headBox!.y - (lineBox!.y + lineBox!.height)).toBeLessThan(40)
+  // The end of the section before shows above the line (L4).
+  const header = await page.locator("[data-slot=player-header]").boundingBox()
+  expect(lineBox!.y - (header!.y + header!.height)).toBeGreaterThanOrEqual(40)
 }
 
 const localCopy = (page: Page) =>
