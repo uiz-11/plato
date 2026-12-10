@@ -28,6 +28,8 @@ export function notAShortcut(e: KeyboardEvent): boolean {
     return true
   if (inTextField(e.target)) return true
   if (document.querySelector('[role="menu"], [role="dialog"]')) return true
+  // The unit under a look-back is hidden, and its keys must not answer it (D23).
+  if (document.querySelector('[data-slot="look-back"]')) return true
   return false
 }
 
@@ -87,7 +89,10 @@ export function RecallPrompt({
 
   // Focus moves to what replaces **Show answer**: the first rating, or Next.
   useEffect(() => {
-    if (justRevealed) after.current?.querySelector("button")?.focus()
+    if (justRevealed)
+      after.current
+        ?.querySelector<HTMLElement>('button:not([data-slot="previous"])')
+        ?.focus()
   }, [justRevealed])
 
   useEffect(() => {

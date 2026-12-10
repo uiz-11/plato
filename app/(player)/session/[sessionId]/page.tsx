@@ -2,23 +2,19 @@ import "katex/dist/katex.min.css"
 
 import type { Metadata } from "next"
 
-import { Brief, renderContent } from "@/components/plato/content"
+import { renderContent } from "@/components/plato/content"
 import { BeyondLesson, LessonBrief } from "@/components/plato/lesson-brief"
 import { CheckpointUnit } from "@/components/plato/player/checkpoint-unit"
 import {
   CourseComplete,
   SessionComplete,
 } from "@/components/plato/player/end-screens"
-import type {
-  ExerciseItem,
-  ExerciseNodes,
-} from "@/components/plato/player/exercise"
 import {
   GuessUnit,
   ReadUnit,
   WarmupUnit,
 } from "@/components/plato/player/lesson-steps"
-import { BRIEF_SHEET_PREFIX } from "@/components/plato/player/logic"
+import { briefNodes, exerciseItem } from "@/components/plato/player/nodes"
 import { PlayerFrame } from "@/components/plato/player/player-frame"
 import { RecallExercises } from "@/components/plato/player/recall-exercises"
 import { RecallUnit } from "@/components/plato/player/recall-unit"
@@ -32,13 +28,10 @@ import {
   UnitBoundary,
 } from "@/components/plato/player/runtime"
 import { StepsRow } from "@/components/plato/player/steps-row"
-import {
-  getPlayerUnit,
-  type BriefView,
-  type ExerciseItemView,
-  type PlayerView,
-} from "@/lib/dal/player"
-import type { RenderedOptions } from "@/lib/content/render"
+import { LiveUnit, LookBackLayer } from "@/components/plato/player/look-back"
+import { answeredAt } from "@/components/plato/player/logic"
+import { summarizeLookBack } from "@/lib/dal/lookback"
+import { getPlayerUnit, type PlayerView } from "@/lib/dal/player"
 
 export const metadata: Metadata = { title: "Session" }
 
@@ -53,12 +46,17 @@ export default async function SessionPage(
   const { sessionId } = await props.params
   const view = await getPlayerUnit(sessionId)
   const { frame } = view
+  const lookBack = await summarizeLookBack(
+    view.sessionId,
+    answeredAt(view.expected)
+  )
   return (
     // Keyed by the session: the outbox and the clock belong to one session.
     <PlayerRuntimeProvider
       key={view.sessionId}
       sessionId={view.sessionId}
       activeMs={view.activeMs}
+      lookBackCount={lookBack.count}
     >
       <PlayerFrame
         kind={view.kind}
@@ -70,19 +68,26 @@ export default async function SessionPage(
         subtitle={frame.subtitle}
         tag={frame.tag}
         timer={frame.timer}
-        progress={frame.steps ? <StepsRow {...frame.steps} /> : undefined}
+        progress={
+          frame.steps ? (
+            <StepsRow {...frame.steps} lookable={lookBack.steps} />
+          ) : undefined
+        }
         skip={frame.skip && { ...frame.skip, expected: view.expected }}
       >
         <UnitBoundary>
           {/* Keyed by the position too, so a refresh that finds the server
               elsewhere in the same unit (another tab) starts it afresh. */}
-          <Unit
-            key={`${view.unitKey}|${JSON.stringify(view.expected)}`}
-            view={view}
-          />
-          <ArrivalFocus
-            key={`focus|${view.unitKey}|${JSON.stringify(view.expected)}`}
-          />
+          <LiveUnit>
+            <Unit
+              key={`${view.unitKey}|${JSON.stringify(view.expected)}`}
+              view={view}
+            />
+            <ArrivalFocus
+              key={`focus|${view.unitKey}|${JSON.stringify(view.expected)}`}
+            />
+          </LiveUnit>
+          <LookBackLayer />
         </UnitBoundary>
       </PlayerFrame>
     </PlayerRuntimeProvider>
@@ -229,51 +234,4 @@ function Unit({ view }: { view: PlayerView }) {
         />
       )
   }
-}
-
-/** An exercise's rendered fields as nodes, with its answer key (§8.4). */
-function exerciseItem(courseId: string, view: ExerciseItemView): ExerciseItem {
-  const ctx = { courseId, surface: "player" as const }
-  const r = view.rendered
-  const options = (o: RenderedOptions | undefined) =>
-    o
-      ? Object.fromEntries(
-          Object.entries(o).map(([id, tree]) => [id, renderContent(tree, ctx)])
-        )
-      : undefined
-  const nodes: ExerciseNodes = {
-    prompt: renderContent(r.prompt, ctx),
-    explanation: renderContent(r.explanation, ctx),
-    scenario: r.scenario ? renderContent(r.scenario, ctx) : undefined,
-    options: options(r.options),
-    sentences: options(r.sentences),
-    fixes: options(r.fixes),
-  }
-  return {
-    exercise: view.exercise,
-    nodes,
-    briefKey: view.briefKey,
-    draftKey: view.draftKey,
-  }
-}
-
-/** Each brief a unit points to, rendered once for `BriefSheet` (§8.4). */
-function briefNodes(
-  briefs: Record<string, BriefView>
-): Record<string, React.ReactNode> {
-  return Object.fromEntries(
-    Object.entries(briefs).map(([key, b]) => [
-      key,
-      <Brief
-        key={key}
-        ctx={{
-          courseId: b.courseId,
-          surface: "player",
-          lesson: b.lesson,
-          guessPicks: b.guessPicks,
-          idPrefix: BRIEF_SHEET_PREFIX,
-        }}
-      />,
-    ])
-  )
 }

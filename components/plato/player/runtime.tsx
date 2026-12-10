@@ -15,13 +15,15 @@ import { unstable_rethrow, useRouter } from "next/navigation"
 import { toast } from "sonner"
 
 import {
+  currentPlace,
   exitSession,
   finishUnit,
+  lookBack as readLookBack,
   recordEvent,
   saveDraft,
   undoSkip,
 } from "@/app/actions/player"
-import { stepOf, type LessonStep } from "@/lib/engine/lesson"
+import { samePosition, stepOf, type LessonStep } from "@/lib/engine/lesson"
 import type {
   EventResult,
   ExpectedPosition,
@@ -29,7 +31,15 @@ import type {
   PlayerEvent,
 } from "@/lib/engine/player"
 
-import { chooseDraft, exclusiveRunner, type DraftCopy } from "./logic"
+import type { LookBackScreen } from "./look-back-screens"
+import {
+  answeredAt,
+  chooseDraft,
+  exclusiveRunner,
+  firstScreenOf,
+  screensBefore,
+  type DraftCopy,
+} from "./logic"
 import { Outbox } from "./outbox"
 
 // What every player screen shares (§8.4): the outbox, the active time, the
@@ -96,6 +106,21 @@ interface PlayerRuntime {
    */
   arrived: () => boolean
   saving: boolean
+  /**
+   * The look-back (v1.3 D15): the screens it walks and the one it shows, or
+   * null. Client state, not a position: it sends nothing and a reload lands
+   * on the real place.
+   */
+  lookBack: { screens: LookBackScreen[]; index: number } | null
+  /** Whether the live screen can open a look-back at all (Previous enabled). */
+  canGoBack: boolean
+  /** Opens the look-back at the last screen, or at the first of a step. */
+  openLookBack: (target?: { lessonId: string; step: LessonStep }) => void
+  lookBackTo: (index: number) => void
+  /** Closes it; **Back to …** compares the place with the server's (D15). */
+  closeLookBack: () => void
+  /** Whether a look-back is open, readable at once from an event handler. */
+  isLookingBack: () => boolean
 }
 
 const Ctx = createContext<PlayerRuntime | null>(null)
@@ -110,6 +135,10 @@ export const newEventId = () => crypto.randomUUID()
 
 /** Shown when the server refuses an event (§8.3); toasts are announced. */
 export const REFUSED_TOAST = "Couldn't save that. Showing where you are."
+
+/** Shown when a look-back cannot open (v1.3 D15); toasts are announced. */
+export const LOOKBACK_TOAST =
+  "Couldn't open that. Try again once you're back online."
 
 /**
  * Shown when Undo on a skip no longer applies: the session moved on, or the
@@ -175,10 +204,13 @@ function useActiveTime(serverMs: number) {
 export function PlayerRuntimeProvider({
   sessionId,
   activeMs: serverActiveMs,
+  lookBackCount = 0,
   children,
 }: {
   sessionId: string
   activeMs: number
+  /** Finished items a look-back could open from the loaded screen (D17). */
+  lookBackCount?: number
   children: React.ReactNode
 }) {
   const router = useRouter()
@@ -191,6 +223,11 @@ export function PlayerRuntimeProvider({
   const [lessonStep, setLessonStep] =
     useState<PlayerRuntime["lessonStep"]>(undefined)
   const [busy, setBusy] = useState(false)
+  const [lookBack, setLookBack] = useState<PlayerRuntime["lookBack"]>(null)
+  const [sent, setSent] = useState(false)
+  const looking = useRef(false)
+  const opening = useRef(false)
+  const returnFocus = useRef<HTMLElement | null>(null)
   const [exclusive] = useState(() => exclusiveRunner(setBusy))
   const [resync, setResync] = useState(0)
   // The client's idea of the position was wrong: drop the unit's local
@@ -234,6 +271,7 @@ export function PlayerRuntimeProvider({
       send(event, expected, opts) {
         const env = envelope(event, expected, opts?.id)
         outbox.push(env, opts?.onSent)
+        setSent(true)
         return env.id
       },
       finish: async (event, expected, opts) => {
@@ -296,8 +334,70 @@ export function PlayerRuntimeProvider({
         // The same text twice in a row would not be announced again.
         setMessage((m) => (m === text ? `${text}\u00a0` : text))
       },
+      lookBack,
+      canGoBack: lookBackCount > 0 || sent,
+      isLookingBack: () => looking.current,
+      openLookBack: async (target) => {
+        // A second press while it opens, or while it is open, does nothing.
+        if (opening.current || looking.current) return
+        opening.current = true
+        try {
+          returnFocus.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null
+          const drained = await outbox.drainClean()
+          const result = drained
+            ? await readLookBack(sessionId).catch(() => ({
+                ok: false as const,
+              }))
+            : { ok: false as const }
+          if (!result.ok) {
+            toast(LOOKBACK_TOAST)
+            return
+          }
+          const screens = screensBefore(
+            result.screens,
+            answeredAt(position.current)
+          )
+          const at = target
+            ? firstScreenOf(screens, target.lessonId, target.step)
+            : null
+          const index = at ?? screens.length - 1
+          if (index < 0) return
+          // Before the unit is hidden, so the blur that follows saves nothing.
+          looking.current = true
+          setLookBack({ screens, index })
+        } finally {
+          opening.current = false
+        }
+      },
+      lookBackTo: (index) =>
+        setLookBack((lb) =>
+          lb
+            ? {
+                ...lb,
+                index: Math.max(0, Math.min(index, lb.screens.length - 1)),
+              }
+            : lb
+        ),
+      closeLookBack: async () => {
+        // Another tab may have moved on: take the server's place if it differs.
+        const place = await currentPlace(sessionId).catch(() => null)
+        const mine = position.current
+        if (place?.ok && mine && !samePosition(place.expected, mine)) {
+          setResync((n) => n + 1)
+          router.refresh()
+        }
+        looking.current = false
+        setLookBack(null)
+        requestAnimationFrame(() => returnFocus.current?.focus())
+      },
     }
   }, [
+    lookBack,
+    lookBackCount,
+    sent,
     sessionId,
     activeMs,
     saving,
@@ -308,6 +408,7 @@ export function PlayerRuntimeProvider({
     outbox,
     exclusive,
     rejected,
+    router,
   ])
 
   return (
@@ -454,10 +555,12 @@ export function useDraft(key: string, server: DraftCopy | null) {
   const blur = useCallback(() => {
     const copy = latest.current
     if (!copy || copy === server) return
+    // A look-back hides the unit and its field loses focus: no write (D24).
+    if (player.isLookingBack()) return
     saveDraft(copy).catch(() => {
       // Kept locally and sent again with × or the submitting event.
     })
-  }, [server])
+  }, [server, player])
 
   /**
    * The text was submitted: × no longer saves it as a draft. The local copy

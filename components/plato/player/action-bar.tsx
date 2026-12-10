@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef } from "react"
 
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+
+import { usePlayer } from "./runtime"
 
 const BARS = '[data-slot="action-bar"]'
 
@@ -21,6 +24,34 @@ function syncBarHeight(main: HTMLElement) {
   }
   const height = Math.max(...pinned.map((bar) => bar.offsetHeight))
   main.style.setProperty("--player-bar-h", `${height}px`)
+}
+
+/**
+ * **Previous** (v1.3 D17, D19, D20): opens the look-back at the last finished
+ * item. Disabled with `aria-disabled`, kept in place, on the session's first
+ * screen so the footer does not shift. An icon on a phone.
+ */
+function PreviousButton() {
+  const player = usePlayer()
+  const enabled = player.canGoBack
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      data-slot="previous"
+      aria-disabled={enabled ? undefined : true}
+      className={cn(
+        "min-h-11 min-w-11 shrink-0 px-2 md:min-h-8 md:px-3",
+        !enabled && "text-muted-foreground opacity-50"
+      )}
+      onClick={() => {
+        if (enabled) player.openLookBack()
+      }}
+    >
+      <span aria-hidden>‹</span>
+      <span className="sr-only md:not-sr-only">Previous</span>
+    </Button>
+  )
 }
 
 /**
@@ -64,11 +95,12 @@ export function ActionBar({
     <div
       ref={setRef}
       data-slot="action-bar"
-      className={cn(
-        "sticky bottom-0 z-10 mt-auto bg-background py-2 md:static md:py-0",
-        className
-      )}
-      {...props}
-    />
+      className="sticky bottom-0 z-10 mt-auto bg-background py-2 md:static md:py-0"
+    >
+      <div className="flex items-end gap-3">
+        <PreviousButton />
+        <div className={cn("min-w-0 flex-1", className)} {...props} />
+      </div>
+    </div>
   )
 }

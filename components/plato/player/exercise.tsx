@@ -147,9 +147,20 @@ export function ExerciseCard({
     answer: ExerciseItemAnswer,
     opts?: { next?: boolean; onSent?: () => void }
   ) => void
-  onNext: () => void
+  /** Null in a look-back: the answered exercise is shown read-only. */
+  onNext: (() => void) | null
 }) {
   const { exercise } = item
+  if (exercise.type === "short" && onNext === null) {
+    return (
+      <ShortRead
+        exercise={exercise}
+        nodes={item.nodes}
+        answered={answered}
+        brief={brief}
+      />
+    )
+  }
   if (exercise.type === "short") {
     if (!draftKey) throw new Error("A short answer needs a draft key")
     return (
@@ -162,7 +173,7 @@ export function ExerciseCard({
         draft={draft ?? null}
         pending={pending}
         onAnswer={onAnswer}
-        onNext={onNext}
+        onNext={onNext ?? (() => {})}
       />
     )
   }
@@ -211,7 +222,7 @@ function AutoExercise({
   brief: React.ReactNode | null
   pending: boolean
   onAnswer: (answer: ExerciseItemAnswer) => void
-  onNext: () => void
+  onNext: (() => void) | null
 }) {
   const given = answered?.answer?.response
   const [optionId, setOptionId] = useState(
@@ -701,6 +712,63 @@ function ShortAnswer({
   )
 }
 
+/** A short answer as it was finished, read-only (v1.3 look-back, FR-002). */
+function ShortRead({
+  exercise,
+  nodes,
+  answered,
+  brief,
+}: {
+  exercise: Extract<Exercise, { type: "short" }>
+  nodes: ExerciseNodes
+  answered: ExerciseAnswered | null
+  brief: React.ReactNode | null
+}) {
+  const given = answered?.answer?.response
+  const stored = given?.type === "short" ? given : null
+  return (
+    <div className="flex flex-1 flex-col gap-6">
+      <div className="text-lg leading-relaxed font-medium">{nodes.prompt}</div>
+      <div className="flex flex-col gap-3">
+        <section className="rounded-lg border border-dashed p-4 text-sm">
+          <h3 className="mb-1 text-xs font-medium text-muted-foreground">
+            You wrote
+          </h3>
+          <p className="whitespace-pre-wrap">{stored?.text ?? ""}</p>
+        </section>
+        <section className="rounded-lg border bg-muted/40 p-4 text-sm">
+          <h3 className="mb-1 text-xs font-medium text-muted-foreground">
+            Sample answer
+          </h3>
+          <p>{exercise.sample}</p>
+        </section>
+      </div>
+      <ul aria-label="What you covered" className="flex flex-col gap-2">
+        {exercise.checklist.map((point, i) => (
+          <li key={i} className="flex min-h-11 items-start gap-3 text-sm">
+            <Checkbox
+              className="mt-0.5"
+              checked={stored?.ticked.includes(i) ?? false}
+              disabled
+            />
+            <span>{point}</span>
+          </li>
+        ))}
+      </ul>
+      <Feedback
+        result={null}
+        explanation={nodes.explanation}
+        explanationOpen
+        anchor={exercise.anchor}
+        brief={brief}
+        focus={false}
+        pending={false}
+        onNext={null}
+      />
+    </div>
+  )
+}
+
 // --- Feedback ---------------------------------------------------------------
 
 /**
@@ -731,7 +799,8 @@ export function Feedback({
   /** Beside Next, e.g. a short answer's tick line. */
   footer?: React.ReactNode
   pending: boolean
-  onNext: () => void
+  /** Null in a look-back (v1.3 D17): the footer there has no Next of its own. */
+  onNext: (() => void) | null
 }) {
   const player = usePlayer()
   const [why, setWhy] = useState(explanationOpen)
@@ -781,21 +850,23 @@ export function Feedback({
           ) : null}
         </div>
       </section>
-      <ActionBar className="flex items-center justify-between gap-3">
-        {footer ? (
-          <span className="text-sm text-muted-foreground">{footer}</span>
-        ) : (
-          <span />
-        )}
-        <Button
-          size="lg"
-          disabled={pending}
-          className="min-h-11 flex-1 md:flex-none"
-          onClick={onNext}
-        >
-          Next
-        </Button>
-      </ActionBar>
+      {onNext ? (
+        <ActionBar className="flex items-center justify-between gap-3">
+          {footer ? (
+            <span className="text-sm text-muted-foreground">{footer}</span>
+          ) : (
+            <span />
+          )}
+          <Button
+            size="lg"
+            disabled={pending}
+            className="min-h-11 flex-1 md:flex-none"
+            onClick={onNext}
+          >
+            Next
+          </Button>
+        </ActionBar>
+      ) : null}
       {brief ? (
         <BriefSheet open={sheet} onOpenChange={setSheet} anchor={anchor}>
           {brief}

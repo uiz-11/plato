@@ -21,7 +21,12 @@ import type {
 } from "@/lib/engine/types"
 
 import { DalError } from "./errors"
-import { loadCourseState, type Conn, type CourseState } from "./load"
+import {
+  loadCourseState,
+  readLessonRow,
+  type Conn,
+  type CourseState,
+} from "./load"
 import {
   briefKey,
   exerciseItem,
@@ -192,6 +197,14 @@ export async function readLookBack(sessionId: string): Promise<LookBackView> {
   const db = getDb()
   const row = readSession(db, sessionId)
   if (!row) throw new DalError("unknown_session", `No session ${sessionId}`)
+  return buildLookBack(db, row)
+}
+
+/** The list for a loaded session row (D6); the player page counts it too. */
+export function buildLookBack(
+  db: Conn,
+  row: NonNullable<ReturnType<typeof readSession>>
+): LookBackView {
   const briefs: Record<string, BriefView> = {}
   const items: LookBackItem[] = []
 
@@ -415,4 +428,57 @@ function checkpointItems(
       })
     }
   }
+}
+
+/**
+ * What the loaded screen offers a look-back: how many items **Previous**
+ * could reach, the list without the item the live screen itself shows
+ * answered (`answered` is the position's attempt id; v1.3 D17), and the
+ * lesson steps that have an item, as `lessonId|step`, for the steps row (D21).
+ */
+export async function summarizeLookBack(
+  sessionId: string,
+  answered: string | undefined
+): Promise<{ count: number; steps: string[] }> {
+  const { items } = await readLookBack(sessionId)
+  const before = items.filter(
+    (i) => !("attemptId" in i) || i.attemptId !== answered
+  )
+  const stepOf = (i: LookBackItem) =>
+    i.kind === "warmup"
+      ? "warmup"
+      : i.kind === "guess"
+        ? "guess"
+        : i.kind === "read"
+          ? "read"
+          : i.kind === "recall-notes" || i.kind === "recall-exercise"
+            ? "recall"
+            : i.kind === "answers-note"
+              ? "answers"
+              : null
+  const steps = new Set<string>()
+  for (const i of before) {
+    const step = stepOf(i)
+    if (step && "lessonId" in i) steps.add(`${i.lessonId}|${step}`)
+  }
+  return { count: before.length, steps: [...steps] }
+}
+
+/**
+ * The position a client's next event is checked against, for **Back to …**
+ * to compare with its own (v1.3 D15).
+ */
+export async function readExpected(sessionId: string) {
+  await requireLearner()
+  const db = getDb()
+  const row = readSession(db, sessionId)
+  if (!row) throw new DalError("unknown_session", `No session ${sessionId}`)
+  const lesson =
+    row.position.unit === "lesson" && row.courseId
+      ? (readLessonRow(db, {
+          courseId: row.courseId,
+          lessonId: row.position.lessonId,
+        })?.position ?? null)
+      : null
+  return { session: row.position, lesson }
 }
