@@ -56,9 +56,12 @@ async function openSheet(page: Page) {
   await expect(sheet).toBeVisible()
   // Settled: mid-transition it is part transparent, which axe reads as low
   // contrast.
-  await page.evaluate(() =>
-    Promise.all(document.getAnimations().map((a) => a.finished))
-  )
+  await page.evaluate(async () => {
+    // Transitions start a frame after the class change.
+    for (let i = 0; i < 2; i++)
+      await new Promise((r) => requestAnimationFrame(r))
+    await Promise.all(document.getAnimations().map((a) => a.finished))
+  })
   return sheet
 }
 
