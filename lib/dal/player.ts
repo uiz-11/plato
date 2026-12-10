@@ -51,7 +51,7 @@ import {
   celebrationLine,
   completeLesson,
   enterLesson,
-  firstLessonPosition,
+  entryPosition,
   PositionError,
   samePosition,
   selectRecallExercises,
@@ -63,6 +63,7 @@ import {
   type LessonEvent,
   type LessonShape,
   type LessonStep,
+  type WarmupPrompt,
 } from "@/lib/engine/lesson"
 import {
   checkpointQueueAfter,
@@ -473,16 +474,23 @@ export function lessonTeaching(cp: CourseState, conceptId: string) {
   return l
 }
 
-/** The estimate of a lesson target's first budget unit (§7.7). */
-function lessonEstimate(cp: CourseState, lessonId: string): number {
+/**
+ * The estimate of a lesson target's first budget unit in a session (§7.7),
+ * counting the warm-up prompts that will show (v1.3 D36).
+ */
+export function lessonEstimate(
+  db: Conn,
+  cp: CourseState,
+  lessonId: string,
+  sessionId: string
+): number {
   const loaded = cp.loaded.lessonsById.get(lessonId)
   if (!loaded) throw new Error(`No lesson ${lessonId}`)
   const row = cp.lessons.get(lessonId)
-  const source = warmupSource(cp, lessonId)
-  const sourceLesson = source ? cp.loaded.lessonsById.get(source) : undefined
-  const position = row?.position ?? firstLessonPosition(source !== null)
-  return lessonUnitEstimate(position, {
-    warmupCount: sourceLesson ? warmupPrompts(sourceLesson.lesson).length : 0,
+  const warmup = warmupIn(db, cp, lessonId, sessionId)
+  const hasWarmup = warmup.prompts.length > 0
+  return lessonUnitEstimate(entryPosition(row, sessionId, hasWarmup), {
+    warmupCount: warmup.prompts.length,
     guessCount: loaded.lesson.guesses.length,
     readMinutes: loaded.readMinutes,
     recallQueueLength: row?.recallQueue?.length ?? null,
@@ -490,9 +498,14 @@ function lessonEstimate(cp: CourseState, lessonId: string): number {
   })
 }
 
-function targetEstimate(cp: CourseState, target: Target): number {
+function targetEstimate(
+  db: Conn,
+  cp: CourseState,
+  target: Target,
+  sessionId: string
+): number {
   return target.kind === "lesson"
-    ? lessonEstimate(cp, target.lessonId)
+    ? lessonEstimate(db, cp, target.lessonId, sessionId)
     : checkpointExerciseEstimate
 }
 
@@ -568,7 +581,8 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     if (!cp) throw new Error(`Session ${row.id} has a lesson but no course`)
     const loaded = cp.loaded.lessonsById.get(pos.lessonId)
     if (!loaded) throw new Error(`No lesson ${pos.lessonId}`)
-    const hasWarmup = warmupSource(cp, pos.lessonId) !== null
+    const warmup = warmupIn(tx, cp, pos.lessonId, row.id)
+    const hasWarmup = warmup.prompts.length > 0
     const before = readLessonRow(tx, {
       courseId: cp.course.id,
       lessonId: pos.lessonId,
@@ -599,6 +613,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
       cp,
       lessonId: pos.lessonId,
       pickingUp: entered.pickingUp,
+      warmup,
     }
     return {
       ...base,
@@ -867,6 +882,7 @@ interface LessonCtx {
   cp: CourseState
   lessonId: string
   pickingUp: boolean
+  warmup: SessionWarmup
 }
 
 export function lessonOf(cp: CourseState, lessonId: string) {
@@ -899,22 +915,63 @@ function lessonBrief(db: Conn, courseId: string, lessonId: string): BriefView {
   }
 }
 
-/** The warm-up's prompts from its source lesson (§7.3). */
-function warmupOf(cp: CourseState, lessonId: string) {
-  const source = warmupSource(cp, lessonId)
-  if (source === null) return null
+/**
+ * The concepts session `sessionId` has reviewed in the course: the distinct
+ * concept ids of its `review` attempts there, retries included (v1.3 D35).
+ */
+export function reviewedInSession(
+  db: Conn,
+  sessionId: string,
+  courseId: string
+): Set<string> {
+  const rows = db
+    .selectDistinct({ conceptId: attempt.conceptId })
+    .from(attempt)
+    .where(
+      and(
+        eq(attempt.sessionId, sessionId),
+        eq(attempt.courseId, courseId),
+        eq(attempt.context, "review")
+      )
+    )
+    .all()
+  return new Set(rows.flatMap((r) => (r.conceptId ? [r.conceptId] : [])))
+}
+
+/** A lesson's warm-up in a session; no prompts means no warm-up. */
+export interface SessionWarmup {
+  sourceId: string | null
+  prompts: WarmupPrompt[]
+}
+
+/**
+ * A lesson's warm-up in a session: its source lesson (§7.3) and the prompts
+ * left after the session's reviews. Everything that asks whether a lesson
+ * has a warm-up, or how long it is, reads it here (v1.3 D36).
+ */
+export function warmupIn(
+  db: Conn,
+  cp: CourseState,
+  lessonId: string,
+  sessionId: string
+): SessionWarmup {
+  const sourceId = warmupSource(cp, lessonId)
+  if (sourceId === null) return { sourceId, prompts: [] }
   return {
-    sourceId: source,
-    prompts: warmupPrompts(lessonOf(cp, source).lesson),
+    sourceId,
+    prompts: warmupPrompts(
+      lessonOf(cp, sourceId).lesson,
+      reviewedInSession(db, sessionId, cp.course.id)
+    ),
   }
 }
 
 function warmupUnit(
-  { cp, lessonId, pickingUp }: LessonCtx,
+  { cp, lessonId, pickingUp, warmup: w }: LessonCtx,
   index: number
 ): WarmupUnitView {
-  const w = warmupOf(cp, lessonId)
-  if (!w) throw new Error(`Lesson ${lessonId} has no warm-up`)
+  if (w.sourceId === null || w.prompts.length === 0)
+    throw new Error(`Lesson ${lessonId} has no warm-up`)
   const rendered = renderedLesson(cp.course.id, w.sourceId)
   return {
     kind: "warmup",
@@ -1679,9 +1736,9 @@ function applyLessonEvent(
     }
   }
 
-  const warmup = warmupOf(cp, pos.lessonId)
+  const warmup = warmupIn(tx, cp, pos.lessonId, row.id)
   const shape: LessonShape = {
-    warmupCount: warmup?.prompts.length ?? 0,
+    warmupCount: warmup.prompts.length,
     guessCount: lesson.guesses.length,
     recallQueueLength: current.recallQueue?.length ?? 0,
     keyQuestionCount: lesson.keyQuestions.length,
@@ -1784,7 +1841,7 @@ function applyLessonEvent(
       // A saved index past the warm-up's prompts (its content changed) still
       // moves on; there is no prompt to record.
       const index = from.step === "warmup" ? from.index : -1
-      const prompt = warmup?.prompts[index]
+      const prompt = warmup.prompts[index]
       if (prompt) {
         const typed = cleanTyped(event.typed)
         tx.insert(attempt)
@@ -1987,7 +2044,7 @@ function afterTarget(
     finished,
     next:
       cp && target
-        ? { target, estimateSeconds: targetEstimate(cp, target) }
+        ? { target, estimateSeconds: targetEstimate(tx, cp, target, row.id) }
         : null,
   })
   if (position.unit === "checkpoint" && cp) {
@@ -2184,9 +2241,10 @@ function restoreSkippedTo(tx: Tx, row: SessionRow, skipEventId: string) {
     now.lastSessionId !== row.id
   )
     return
+  const hasWarmup = warmupIn(tx, cp, lessonId, row.id).prompts.length > 0
   const untouched = samePosition(
     now.position,
-    before?.position ?? firstLessonPosition(warmupSource(cp, lessonId) !== null)
+    entryPosition(before ?? undefined, row.id, hasWarmup)
   )
   if (!untouched) return
   const where = and(
