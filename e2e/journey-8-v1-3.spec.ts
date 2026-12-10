@@ -7,10 +7,10 @@ import { ENC, Seed } from "./seed"
 // composition) stay in each task's own spec; this journey only shows that the
 // stories work together on one course and in one session.
 //
-// Written so far: Resume Read (T007, SC-004) and Reread (T009, SC-001).
-// To add as their tasks merge, in this order: reviews with typed answers and a
-// warm-up (T004, T008), a look-back from Recall (T003), time up at Read with
-// Recall now (T006), a checkpoint over two sessions (T005).
+// Written so far: Resume Read (T007), time up at Read with Recall now (T006)
+// and Reread (T009). To add as their tasks merge: reviews with typed answers
+// (T004), a warm-up (T008), a look-back from Recall (T003), a checkpoint over
+// two sessions (T005).
 
 let seed: Seed
 test.beforeAll(() => {
@@ -52,9 +52,7 @@ const placeOf = (page: Page, n: number) =>
     return (h.getBoundingClientRect().top - top) / (window.innerHeight - top)
   })
 
-test("journey 8: resume Read, then reread a finished lesson @phone", async ({
-  page,
-}) => {
+test("journey 8: the v1.3 stories in one session @phone", async ({ page }) => {
   // Lesson 2 finished earlier; lesson 1 waits at Read; nothing else is due.
   seed
     .reset()
@@ -78,12 +76,28 @@ test("journey 8: resume Read, then reread a finished lesson @phone", async ({
     expect(await placeOf(page, 2)).toBeLessThan(1 / 3)
   })
 
-  await test.step("US4 · Done reading keeps no place (SC-004)", async () => {
+  await test.step("US4 · time up at Read asks once, and Recall now goes on (SC-004)", async () => {
+    // The session's 15 minutes are used: Recall no longer fits.
+    const id = new URL(page.url()).pathname.split("/").at(-1)!
+    seed.activeMs(id, 15 * 60_000)
+    await page.reload()
     await page.getByRole("button", { name: "Done reading" }).click()
+    await expect(page.getByText("Recall while it's fresh?")).toBeVisible()
+    // Until the answer arrives, Read stays the place: nothing of Recall is
+    // recorded, and the saved section is kept for a reload (D29).
+    expect(JSON.parse(seed.lessonRow(ENC.id, READING)!.position!)).toEqual({
+      step: "read",
+    })
+    expect(seed.draft(PLACE)).toBe("2")
+    expect(seed.sessionRow(id).ended_at).toBeNull()
+
+    await page.getByRole("button", { name: "Recall now" }).click()
     await expect(
       page.getByRole("textbox", { name: "What do you remember?" })
     ).toBeVisible()
+    // Done reading keeps no place (D23).
     expect(seed.draft(PLACE)).toBeUndefined()
+    expect(seed.sessionRow(id).ended_at).toBeNull()
   })
 
   await test.step("Reread · a finished lesson opens from Syllabus and writes nothing (SC-001)", async () => {
