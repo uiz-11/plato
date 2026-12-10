@@ -48,7 +48,7 @@ export const TYPED_MAX = 2000
 export function cleanTyped(typed: string | undefined): string | undefined {
   const text = typed?.trim()
   if (!text) return undefined
-  return Array.from(text).slice(0, TYPED_MAX).join("").trim() || undefined
+  return Array.from(text).slice(0, TYPED_MAX).join("")
 }
 
 /** An answer with its `typed` text cleaned, or left out when blank. */
