@@ -64,6 +64,10 @@ test("Previous is disabled on the session's first screen @phone", async ({
     "aria-disabled",
     "true"
   )
+  // Tab goes past it, to the main button (D32).
+  await page.getByRole("heading", { name: review(1) }).focus()
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: "Show answer" })).toBeFocused()
 })
 
 test("No key answers or writes anything behind a look-back @phone", async ({
@@ -167,6 +171,12 @@ test("Back to … in a tab that fell behind lands where the other tab is @phone"
   await other.getByRole("button", { name: "Remembered" }).click()
   await expect(other.getByRole("heading", { name: review(3) })).toBeVisible()
   await expect.poll(() => seed.reviewGrades().length).toBe(2)
+  // Its move to the next review is a separate event: wait until the server
+  // has it, or closing the tab would drop it.
+  const id = page.url().split("/").pop()!
+  await expect
+    .poll(() => JSON.parse(seed.sessionRow(id).position))
+    .toMatchObject({ unit: "reviews", index: 2 })
   await other.close()
 
   // The list is read from the server: it holds the other tab's answer too.

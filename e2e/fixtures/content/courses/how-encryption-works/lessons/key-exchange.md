@@ -8,7 +8,7 @@ Symmetric ciphers need both sides to hold the same key, and for centuries that m
 
 ::anchor{#a-clock-maths}
 
-The trick rests on *modular arithmetic*, which you already use when reading a clock. Five hours after 10 o'clock is not 15 o'clock but 3 o'clock, because the hours wrap around at 12. Mathematicians write this as $15 \bmod 12 = 3$: divide by the *modulus* and keep the remainder. :general[Modular arithmetic is standard school mathematics.]
+The trick rests on _modular arithmetic_, which you already use when reading a clock. Five hours after 10 o'clock is not 15 o'clock but 3 o'clock, because the hours wrap around at 12. Mathematicians write this as $15 \bmod 12 = 3$: divide by the _modulus_ and keep the remainder. :general[Modular arithmetic is standard school mathematics.]
 
 ::guess{#g-clock}
 
@@ -46,7 +46,7 @@ Picture it with paint. Alice and Bob agree in public on a common yellow. Each se
 
 ::anchor{#a-hard-problem}
 
-An eavesdropper, Eve, sees $p$, $g$, $A$ and $B$. To get the secret she needs $a$ or $b$. Recovering $a$ from $A = g^a \bmod p$ is the *discrete logarithm problem*, and for a well-chosen prime of 2048 bits, a number more than 600 decimal digits long, no known method on ordinary computers solves it in any useful time. :cite[src-diffie-hellman]
+An eavesdropper, Eve, sees $p$, $g$, $A$ and $B$. To get the secret she needs $a$ or $b$. Recovering $a$ from $A = g^a \bmod p$ is the _discrete logarithm problem_, and for a well-chosen prime of 2048 bits, a number more than 600 decimal digits long, no known method on ordinary computers solves it in any useful time. :cite[src-diffie-hellman]
 
 ::misconception{#m-eavesdrop-sees}
 

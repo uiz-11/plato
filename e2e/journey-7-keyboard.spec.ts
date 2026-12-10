@@ -65,6 +65,9 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
     page.getByRole("textbox", { name: "What do you remember?" })
   ).toBeFocused()
   await page.keyboard.type("the method can be public; more bits, more keys")
+  // The footer reads left to right: Previous, then the main button (v1.3 D32).
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: "Previous" })).toBeFocused()
   await page.keyboard.press("Tab")
   await expect(page.getByRole("button", { name: "Check" })).toBeFocused()
   await page.keyboard.press("Enter")
@@ -91,6 +94,8 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
   await page.keyboard.press("Space")
   await expect(announcer(page)).toHaveText("2 of 3 recalled")
   await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: "Previous" })).toBeFocused()
+  await page.keyboard.press("Tab")
   await expect(
     page.getByRole("button", { name: "Practice what you missed (2)" })
   ).toBeFocused()
@@ -109,6 +114,8 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
   await expect(radio("Alice's public key")).toBeChecked()
   await page.keyboard.press("ArrowUp")
   await expect(radio("The same key Alice used")).toBeChecked()
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: "Previous" })).toBeFocused()
   await page.keyboard.press("Tab")
   const sure = page
     .getByRole("group", { name: "How sure are you?" })
@@ -135,6 +142,8 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
   await expect(sheet).toBeHidden()
   await expect(inBrief).toBeFocused()
   await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: "Previous" })).toBeFocused()
+  await page.keyboard.press("Tab")
   await expect(page.getByRole("button", { name: "Next" })).toBeFocused()
   await page.keyboard.press("Enter")
 
@@ -150,6 +159,8 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
     })
   ).toBeFocused()
   await page.keyboard.type("so experts can find the weak spots")
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: "Previous" })).toBeFocused()
   await page.keyboard.press("Tab")
   await expect(page.getByRole("button", { name: "Submit" })).toBeFocused()
   await page.keyboard.press("Enter")
@@ -175,6 +186,8 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
     page.getByRole("textbox", { name: "Your note for Q2" })
   ).toBeFocused()
   await page.keyboard.type("one shared key, so it must stay secret")
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: "Previous" })).toBeFocused()
   await page.keyboard.press("Tab")
   await expect(
     page.getByRole("button", { name: "Skip this step" })

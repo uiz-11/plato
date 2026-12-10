@@ -41,6 +41,8 @@ export function PreviousButton() {
       data-slot="previous"
       aria-disabled={enabled && !player.openingLookBack ? undefined : true}
       aria-busy={player.openingLookBack || undefined}
+      // Nothing to open: Tab goes past it rather than stopping on it.
+      tabIndex={enabled ? undefined : -1}
       className={cn(
         "min-h-11 min-w-11 shrink-0 px-2 md:min-h-8 md:px-3",
         (!enabled || player.openingLookBack) &&
