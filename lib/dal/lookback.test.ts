@@ -375,6 +375,15 @@ describe("readLookBack (T002)", () => {
     })
     guess(L2, "g-hash-length", "g-hash-length-film")
     warmup(earlier, L2, 0)
+    const earlierRecall = addAttempt({
+      session: earlier,
+      context: "recall",
+      exerciseId: "e-fingerprint-recall",
+      response: mc("x"),
+      grade: "remembered",
+      confidence: "sure",
+      correct: true,
+    })
 
     const id = await startNewSession({ kind: "standard", courseId: ENC }).then(
       (s) => s.id
@@ -383,7 +392,13 @@ describe("readLookBack (T002)", () => {
     setLesson(L2, { session: id, position: { step: "recall", phase: "write" } })
     const view = await readLookBack(id)
     // L1 stays out. L2's steps from the earlier session are in, once each.
-    expect(kinds(view.items)).toEqual(["warmup", "guess", "read"])
+    expect(kinds(view.items)).toEqual([
+      "warmup",
+      "guess",
+      "read",
+      "recall-exercise",
+    ])
+    expect(view.items[3]).toMatchObject({ attemptId: earlierRecall })
     expect(
       view.items.every((i) => !("lessonId" in i) || i.lessonId === L2)
     ).toBe(true)
@@ -500,6 +515,82 @@ describe("readLookBack (T002)", () => {
     expect(
       view.items.map((i) => (i.kind === "review" ? i.attemptId : i.kind))
     ).toEqual([ok, "guess"])
+  })
+
+  it("lists warm-ups by their prompt, not by when they were stored", async () => {
+    const id = await startSession()
+    setLesson(L2, { session: id, position: { step: "guess", index: 0 } })
+    const w2 = warmup(id, L2, 2)
+    const w0 = warmup(id, L2, 0)
+    const w1 = warmup(id, L2, 1)
+    const view = await readLookBack(id)
+    expect(
+      view.items.flatMap((i) => (i.kind === "warmup" ? [i.attemptId] : []))
+    ).toEqual([w0, w1, w2])
+  })
+
+  it("lists a Recall exercise answered again after a wrong Sure as two items", async () => {
+    const id = await startSession()
+    setLesson(L2, {
+      session: id,
+      position: { step: "recall", phase: "exercises", index: 2 },
+    })
+    const ex = (isRetry: boolean, optionId: string) =>
+      addAttempt({
+        session: id,
+        context: "recall",
+        exerciseId: "e-fingerprint-recall",
+        response: mc(optionId),
+        grade: isRetry ? "remembered" : "forgot",
+        confidence: "sure",
+        correct: isRetry,
+        isRetry,
+      })
+    const first = ex(false, "a")
+    const retry = ex(true, "b")
+    const view = await readLookBack(id)
+    const items = view.items.flatMap((i) =>
+      i.kind === "recall-exercise" ? [i] : []
+    )
+    expect(items.map((i) => [i.attemptId, i.isRetry])).toEqual([
+      [first, false],
+      [retry, true],
+    ])
+  })
+
+  it("lists a checkpoint's answers from an earlier session when this session is at it and has answered nothing yet", async () => {
+    const earlier = await startSession()
+    db.update(session).set({ endedAt: at }).where(eq(session.id, earlier)).run()
+    const answered = [
+      "x-secrets-key",
+      "x-secrets-bits",
+      "x-secrets-vendor",
+    ].map((exerciseId) =>
+      addAttempt({
+        session: earlier,
+        context: "checkpoint",
+        exerciseId,
+        response: mc("x"),
+        grade: "remembered",
+        confidence: "sure",
+        correct: true,
+      })
+    )
+    const id = await startNewSession({ kind: "standard", courseId: ENC }).then(
+      (s) => s.id
+    )
+    db.update(session)
+      .set({
+        position: { unit: "checkpoint", moduleId: "shared-secrets", index: 3 },
+      })
+      .where(eq(session.id, id))
+      .run()
+    const view = await readLookBack(id)
+    expect(
+      view.items.flatMap((i) =>
+        i.kind === "checkpoint-exercise" ? [i.attemptId] : []
+      )
+    ).toEqual(answered)
   })
 
   it("orders answers that share a millisecond by insertion, not by id", async () => {
