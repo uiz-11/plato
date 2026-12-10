@@ -4,7 +4,7 @@ import Database from "better-sqlite3"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Db } from "@/lib/db/client"
-import { draft, session } from "@/lib/db/schema"
+import { attempt, draft, session } from "@/lib/db/schema"
 import { startNewSession } from "@/lib/dal/sessions"
 import { LEAP, putLesson, putSchedule, setNow, setupDal } from "@/test/dal"
 
@@ -65,6 +65,27 @@ describe("player actions", () => {
     expect(db.select().from(session).get()?.position).toEqual({
       unit: "end",
       screen: "summary",
+    })
+  })
+
+  it("accepts typed text on a rating, and refuses typed text that is not text", async () => {
+    const { id } = await startNewSession({ kind: "reviews_only" })
+    const typed = (value: unknown) => ({
+      ...rating(0),
+      event: {
+        kind: "answer",
+        answer: { kind: "rating", grade: "partly", typed: value },
+      },
+    })
+    expect(await recordEvent(id, typed(7))).toEqual({
+      ok: false,
+      refused: true,
+    })
+    expect(await recordEvent(id, typed("x".repeat(5000)))).toEqual({ ok: true })
+    expect(db.select().from(attempt).get()?.response).toEqual({
+      kind: "rating",
+      grade: "partly",
+      typed: "x".repeat(2000),
     })
   })
 

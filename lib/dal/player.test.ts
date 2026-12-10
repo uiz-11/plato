@@ -27,14 +27,19 @@ import {
   setupDal,
 } from "@/test/dal"
 
+import { sessionWork } from "@/lib/engine/labels"
+
+import { loadCourseState, reviewsAnsweredOn } from "./load"
 import {
   applyPlayerEvent,
   exitPlayerSession,
   getPlayerUnit,
   noteDraftKey,
   recallDraftKey,
+  reviewDraftKey,
   saveDraftText,
   shortDraftKey,
+  warmupDraftKey,
   undoPlayerSkip,
   type PlayerView,
 } from "./player"
@@ -877,7 +882,14 @@ describe("lesson steps", () => {
       step: "guess",
       index: 0,
     })
-    expect(db.select().from(attempt).all()).toEqual([])
+    // Three warm-up rows and nothing else: no review, no schedule (v1.3 D1).
+    expect(
+      db
+        .select()
+        .from(attempt)
+        .all()
+        .map((r) => r.context)
+    ).toEqual(["warmup", "warmup", "warmup"])
     expect(db.select().from(conceptSchedule).all()).toEqual([])
   })
 
@@ -1670,5 +1682,249 @@ describe("requireLearner refusals", () => {
   ])("%s redirects to /unlock", async (_, call) => {
     lockGate()
     expect(await digestOf(call())).toMatch(/^NEXT_REDIRECT;[a-z]+;\/unlock;/)
+  })
+})
+
+describe("v1.3 storage: warm-ups and typed answers (T001)", () => {
+  const L1 = "symmetric-ciphers"
+  const L2 = "hash-functions"
+  const L1_CONCEPTS = ["c-shared-key", "c-kerckhoffs", "c-key-length"]
+  const warmupAt = (index: number): ExpectedPosition => ({
+    session: { unit: "lesson", lessonId: L2 },
+    lesson: { step: "warmup", index },
+  })
+  const warmups = () =>
+    db
+      .select()
+      .from(attempt)
+      .all()
+      .filter((a) => a.context === "warmup")
+  const draftRows = () => db.select().from(draft).all()
+  const lessonRowOf = (lessonId: string) =>
+    db
+      .select()
+      .from(lessonProgress)
+      .all()
+      .find((r) => r.lessonId === lessonId)
+  const draftAt = (key: string, text = "typed so far") =>
+    saveDraftText({ key, text, updatedAt: at })
+
+  /** A session on `ENC` that starts at Lesson 2's warm-up. */
+  async function startWarmup() {
+    putLesson(db, ENC, L1, { at: at - 864e5, day: "2026-11-23" })
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    await getPlayerUnit(id) // loading puts the lesson at its first step
+    return id
+  }
+
+  /** The summary's inputs, as the end screen reads them. */
+  const summaryOf = (id: string) => {
+    const cp = loadCourseState(db, ENC)!
+    return sessionWork({
+      session: { id, startedAt: sessionRow(id).startedAt, endedAt: null },
+      cp,
+      attempts: db.select().from(attempt).all(),
+    })
+  }
+
+  it("a three-prompt warm-up writes three warmup attempts and changes nothing else", async () => {
+    const id = await startWarmup()
+    const schedulesBefore = db.select().from(conceptSchedule).all()
+    const workBefore = summaryOf(id)
+    const typed = [undefined, "  a shared key  ", "   "]
+    for (let i = 0; i < 3; i++)
+      await send(
+        id,
+        { expected: warmupAt(i) },
+        { kind: "warmup-next", ...(typed[i] ? { typed: typed[i] } : {}) }
+      )
+
+    const rows = warmups()
+    expect(rows).toHaveLength(3)
+    expect(rows.map((r) => r.response)).toEqual([
+      { lesson: L2, prompt: 0 },
+      { lesson: L2, prompt: 1, typed: "a shared key" },
+      { lesson: L2, prompt: 2 },
+    ])
+    expect(rows.map((r) => r.conceptId)).toEqual(L1_CONCEPTS)
+    for (const r of rows)
+      expect(r).toMatchObject({
+        sessionId: id,
+        courseId: ENC,
+        exerciseId: null,
+        grade: null,
+        correct: null,
+        confidence: null,
+        selfMark: null,
+        isRetry: false,
+        day: DAY,
+      })
+    expect(db.select().from(conceptSchedule).all()).toEqual(schedulesBefore)
+    expect(reviewsAnsweredOn(db, DAY)).toBe(0)
+    expect(summaryOf(id)).toEqual(workBefore)
+  })
+
+  it("a re-sent warmup-next writes no second row", async () => {
+    const id = await startWarmup()
+    const first = randomUUID()
+    await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" }, first)
+    expect(
+      await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" }, first)
+    ).toEqual({ ok: true })
+    const second = randomUUID()
+    await send(id, { expected: warmupAt(1) }, { kind: "warmup-next" }, second)
+    // The first, re-sent after the session moved on.
+    expect(
+      await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" }, first)
+    ).toEqual({ ok: true })
+    expect(warmups()).toHaveLength(2)
+    expect(lessonRowOf(L2)!.position).toEqual({ step: "warmup", index: 2 })
+  })
+
+  it("keeps a typed answer's first 2,000 characters, counted as characters", async () => {
+    const id = await startWarmup()
+    const long = "答".repeat(2001)
+    const emoji = "😀".repeat(2001)
+    for (const [i, typed] of [long, emoji, "x".repeat(2000)].entries())
+      expect(
+        await send(
+          id,
+          { expected: warmupAt(i) },
+          { kind: "warmup-next", typed }
+        )
+      ).toEqual({ ok: true })
+    const typedOf = warmups().map(
+      (r) => (r.response as { typed: string }).typed
+    )
+    expect(Array.from(typedOf[0])).toHaveLength(2000)
+    expect(typedOf[0]).toBe("答".repeat(2000))
+    expect(Array.from(typedOf[1])).toHaveLength(2000)
+    expect(typedOf[1]).toBe("😀".repeat(2000))
+    expect(typedOf[2]).toBe("x".repeat(2000))
+  })
+
+  it("stores a review's typed text and grades and schedules it like the same rating without it", async () => {
+    leapDue()
+    const { id } = await startNewSession({ kind: "reviews_only" })
+    const queue = sessionRow(id).reviewQueue as ReviewQueueItem[]
+    const first = randomUUID()
+    const typed = "  the moon pulls the water  "
+    await send(
+      id,
+      { expected: reviewsAt(0) },
+      {
+        kind: "answer",
+        answer: { kind: "rating", grade: "partly", typed },
+      },
+      first
+    )
+    await send(id, { expected: reviewsAt(0, first) }, { kind: "answer-next" })
+    const second = randomUUID()
+    await send(
+      id,
+      { expected: reviewsAt(1) },
+      { kind: "answer", answer: { kind: "rating", grade: "partly" } },
+      second
+    )
+
+    const [a, b] = ["a", "b"].map((_, i) =>
+      db
+        .select()
+        .from(attempt)
+        .all()
+        .find((r) => r.id === [first, second][i])!
+    )
+    expect(a.response).toEqual({
+      kind: "rating",
+      grade: "partly",
+      typed: "the moon pulls the water",
+    })
+    expect(b.response).toEqual({ kind: "rating", grade: "partly" })
+    expect({
+      ...a,
+      id: "",
+      conceptId: "",
+      response: null,
+      answeredAt: 0,
+    }).toEqual({ ...b, id: "", conceptId: "", response: null, answeredAt: 0 })
+    const schedule = (conceptId: string) => {
+      const {
+        courseId,
+        conceptId: _c,
+        ...rest
+      } = db
+        .select()
+        .from(conceptSchedule)
+        .all()
+        .find((s) => s.conceptId === conceptId)!
+      void courseId
+      void _c
+      return rest
+    }
+    expect(schedule(queue[0].conceptId)).toEqual(schedule(queue[1].conceptId))
+    expect(reviewsAnsweredOn(db, DAY)).toBe(2)
+  })
+
+  it("accepts a rating with no typed text, as in v1.2", async () => {
+    leapDue()
+    const { id } = await startNewSession({ kind: "reviews_only" })
+    await send(id, { expected: reviewsAt(0) }, rate("forgot"))
+    expect(db.select().from(attempt).all()[0].response).toEqual({
+      kind: "rating",
+      grade: "forgot",
+    })
+  })
+
+  it("saves a review draft and deletes it with the rating, not before", async () => {
+    leapDue()
+    const { id } = await startNewSession({ kind: "reviews_only" })
+    const queue = sessionRow(id).reviewQueue as ReviewQueueItem[]
+    const item = queue[0]
+    if (item.version.kind !== "prompt") throw new Error("expected a prompt")
+    const key = reviewDraftKey(LEAP, item.conceptId, item.version.index)
+    const other = reviewDraftKey(LEAP, item.conceptId, item.version.index + 1)
+    await draftAt(key, "unrevealed")
+    await draftAt(other)
+    // A reload in between keeps it.
+    await getPlayerUnit(id)
+    expect(draftRows().find((d) => d.key === key)?.text).toBe("unrevealed")
+
+    await send(id, { expected: reviewsAt(0) }, rate())
+    expect(draftRows().map((d) => d.key)).toEqual([other])
+  })
+
+  it("saves a warm-up draft by concept and deletes it when that prompt is left", async () => {
+    const id = await startWarmup()
+    const keys = L1_CONCEPTS.map((c) => warmupDraftKey(ENC, L2, c))
+    for (const key of keys) await draftAt(key)
+    await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" })
+    expect(
+      draftRows()
+        .map((d) => d.key)
+        .sort()
+    ).toEqual([keys[1], keys[2]].sort())
+  })
+
+  it("refuses a draft key of the wrong shape", async () => {
+    const bad = [
+      "warmup:x:y:1.5",
+      "warmup:x:y:",
+      "warmup:x:y",
+      "warmup:X:y:c-a",
+      "warmup:x:y:c-a:0",
+      "review:x:y:-1",
+      "review:x:y:1.5",
+      "review:x:y:a",
+      "review:x:y",
+      "review:X:y:1",
+      "review:x:y:1\n",
+    ]
+    for (const key of bad)
+      await expect(draftAt(key), key).rejects.toMatchObject({
+        code: "bad_draft",
+      })
+    await draftAt("warmup:x:y:c-a")
+    await draftAt("review:x:y:10")
+    expect(draftRows()).toHaveLength(2)
   })
 })

@@ -69,12 +69,14 @@ import {
   isCheckpointRetry,
   isRecallRetry,
   isReviewRetry,
+  cleanTyped,
   madeCourseComplete,
   markExerciseItem,
   markReviewItem,
   nextReviewPosition,
   recallQueueAfter,
   reviewQueueAfter,
+  withCleanTyped,
   type EventResult,
   type ItemAnswer,
   type PlayerEnvelope,
@@ -820,6 +822,20 @@ function recallUnit(
   }
 }
 
+/** The draft key of a review prompt's unrevealed text (v1.3 D4). */
+export const reviewDraftKey = (
+  courseId: string,
+  conceptId: string,
+  promptIndex: number
+) => `review:${courseId}:${conceptId}:${promptIndex}`
+
+/** The draft key of a warm-up prompt's unrevealed text (v1.3 D4). */
+export const warmupDraftKey = (
+  courseId: string,
+  lessonId: string,
+  conceptId: string
+) => `warmup:${courseId}:${lessonId}:${conceptId}`
+
 /** The draft key of a short answer's text (§6). */
 export const shortDraftKey = (courseId: string, exerciseId: string) =>
   `short:${courseId}:${exerciseId}`
@@ -1290,7 +1306,7 @@ export async function applyPlayerEvent(
     if (!row) throw new DalError("unknown_session", `No session ${sessionId}`)
     if (row.lastEventId === env.id) return { ok: true }
     if (
-      env.event.kind === "answer" &&
+      (env.event.kind === "answer" || env.event.kind === "warmup-next") &&
       tx
         .select({ id: attempt.id })
         .from(attempt)
@@ -1403,13 +1419,22 @@ function applyReviewEvent(
       conceptId: item.conceptId,
       exerciseId:
         item.version.kind === "exercise" ? item.version.exerciseId : null,
-      response: event.answer,
+      response: withCleanTyped(event.answer),
       ...marked,
       isRetry,
       day,
       answeredAt: at,
     })
     .run()
+  if (item.version.kind === "prompt")
+    tx.delete(draft)
+      .where(
+        eq(
+          draft.key,
+          reviewDraftKey(item.courseId, item.conceptId, item.version.index)
+        )
+      )
+      .run()
 
   // The schedule and the version cursor move on a first answer only (§7.4).
   const where = and(
@@ -1730,6 +1755,38 @@ function applyLessonEvent(
   switch (event.kind) {
     case "warmup-next": {
       const position = advance({ kind: "warmup-next" })
+      // The prompt just left is one attempt row, never an answer to grade or
+      // schedule (v1.3 D1, D2).
+      const index = from.step === "warmup" ? from.index : -1
+      const prompt = warmup?.prompts[index]
+      if (!prompt)
+        throw new Error(`No warm-up prompt at ${JSON.stringify(from)}`)
+      const typed = cleanTyped(event.typed)
+      tx.insert(attempt)
+        .values({
+          id: env.id,
+          sessionId: row.id,
+          context: "warmup",
+          courseId,
+          conceptId: prompt.conceptId,
+          response: {
+            lesson: pos.lessonId,
+            prompt: index,
+            ...(typed ? { typed } : {}),
+          },
+          isRetry: false,
+          day,
+          answeredAt: at,
+        })
+        .run()
+      tx.delete(draft)
+        .where(
+          eq(
+            draft.key,
+            warmupDraftKey(courseId, pos.lessonId, prompt.conceptId)
+          )
+        )
+        .run()
       save(position)
       return moved(position)
     }
@@ -1918,7 +1975,7 @@ function afterTarget(
 // --- Exit and drafts --------------------------------------------------------
 
 const DRAFT_KEY =
-  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5])$/
+  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5]|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+)$/
 
 function upsertDrafts(tx: Tx, drafts: readonly DraftView[]): void {
   for (const d of drafts) {

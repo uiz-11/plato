@@ -29,7 +29,7 @@ import type {
 /** What the learner gave for one item. */
 export type ItemAnswer =
   /** A recall prompt, self-rated (WF-D1). */
-  | { kind: "rating"; grade: Grade }
+  | { kind: "rating"; grade: Grade; typed?: string }
   /** An exercise; automatically marked types carry a confidence. */
   | {
       kind: "exercise"
@@ -37,9 +37,32 @@ export type ItemAnswer =
       confidence: Confidence | null
     }
 
+/** The most a typed answer keeps, in Unicode code points (v1.3 D3). */
+export const TYPED_MAX = 2000
+
+/**
+ * What the learner typed before an answer: trimmed and cut to `TYPED_MAX`
+ * code points (never splitting one), `undefined` when blank (v1.3 D3). A long
+ * text is cut, not refused, so the rating or the warm-up step still counts.
+ */
+export function cleanTyped(typed: string | undefined): string | undefined {
+  const text = typed?.trim()
+  if (!text) return undefined
+  return Array.from(text).slice(0, TYPED_MAX).join("").trim() || undefined
+}
+
+/** An answer with its `typed` text cleaned, or left out when blank. */
+export function withCleanTyped(answer: ItemAnswer): ItemAnswer {
+  if (answer.kind !== "rating") return answer
+  const { typed, ...rest } = answer
+  const clean = cleanTyped(typed)
+  return clean ? { ...rest, typed: clean } : rest
+}
+
 /** The events the player sends (§8.4), with what each carries. */
 export type PlayerEvent =
-  | { kind: "warmup-next" }
+  /** `typed` is what the learner wrote before the answer (v1.3 D3). */
+  | { kind: "warmup-next"; typed?: string }
   | { kind: "guess-lock"; optionId: string }
   | { kind: "read-done" }
   | { kind: "answer"; answer: ItemAnswer }

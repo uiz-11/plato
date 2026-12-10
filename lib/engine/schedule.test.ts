@@ -334,6 +334,7 @@ describe("reviewEventConcepts", () => {
       [],
     ],
     ["a Recall exercise", { context: "recall", isRetry: false }, []],
+    ["a warm-up prompt", { context: "warmup", isRetry: false }, []],
   ] as const)("%s", (_, event, expected) => {
     expect(reviewEventConcepts(event, schedules, D)).toEqual(expected)
   })

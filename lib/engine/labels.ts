@@ -21,7 +21,7 @@ import {
   type Target,
 } from "./status"
 import type { LessonStep } from "./lesson"
-import type { Confidence, Grade, LessonPosition } from "./types"
+import type { AttemptContext, Confidence, Grade, LessonPosition } from "./types"
 
 export { MASTERY_LABEL }
 
@@ -389,7 +389,7 @@ export interface SummaryInput {
   cp: CourseProgress | null
   /** The session's attempts. */
   attempts: ReadonlyArray<{
-    context: "recall" | "review" | "checkpoint"
+    context: AttemptContext
     exerciseId: string | null
     isRetry: boolean
   }>
