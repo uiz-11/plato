@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { guessItemLabel, warmupItemLabel } from "@/lib/engine/labels"
 import type { LessonPosition, SessionPosition } from "@/lib/engine/types"
 
-import { ActionBar } from "./action-bar"
+import { ActionBar, PreviousButton } from "./action-bar"
 import { Options } from "./exercise"
 import { RecallPrompt } from "./recall-prompt"
 import { PickingUp } from "./recall-unit"
@@ -211,10 +211,11 @@ export function ReadUnit({
       {/* Not pinned: §9 Phone pins the submit, confidence and Next buttons,
           and a pinned Done reading would cover the brief and end Read on a
           stray tap. */}
-      <div className="mt-2">
+      <div className="mt-2 flex items-center gap-2">
+        <PreviousButton />
         <Button
           size="lg"
-          className="min-h-11 w-full md:w-auto"
+          className="min-h-11 flex-1 md:flex-none"
           disabled={pending || player.busy}
           onClick={() =>
             startTransition(async () => {

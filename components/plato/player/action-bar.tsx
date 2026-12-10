@@ -31,7 +31,7 @@ function syncBarHeight(main: HTMLElement) {
  * item. Disabled with `aria-disabled`, kept in place, on the session's first
  * screen so the footer does not shift. An icon on a phone.
  */
-function PreviousButton() {
+export function PreviousButton() {
   const player = usePlayer()
   const enabled = player.canGoBack
   return (

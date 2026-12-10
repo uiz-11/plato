@@ -217,3 +217,50 @@ test("A finished step opens its first item from the steps row @phone", async ({
   await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0)
   expect(seed.learnerRows()).toEqual(before)
 })
+
+test("Opening a look-back saves no draft, and the text is still there after @phone", async ({
+  page,
+}) => {
+  seed
+    .startLesson(ENC.id, ENC.lessons[0], { step: "recall", phase: "write" })
+    .guess(...GUESS)
+  const id = seed.session(ENC.id, { unit: "lesson", lessonId: ENC.lessons[0] })
+  await page.goto(`/session/${id}`)
+  const box = page.getByRole("textbox", { name: "What do you remember?" })
+  await box.fill("one shared secret key")
+  const key = `recall:${ENC.id}:${ENC.lessons[0]}`
+  expect(seed.draft(key)).toBeUndefined()
+  const before = seed.learnerRows()
+
+  // The field loses focus when the unit is made inert; that must not save.
+  // Opened without a mouse press, so the field keeps focus until the unit
+  // is made inert: a plain click would blur it, and save, on mouse down.
+  await box.focus()
+  await page
+    .locator('[data-slot="previous"]')
+    .evaluate((b) => (b as HTMLElement).click())
+  await expect(page.locator('[data-slot="look-back"]')).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(seed.draft(key)).toBeUndefined()
+  expect(seed.learnerRows()).toEqual(before)
+
+  await page.getByRole("button", { name: /^Back to/ }).click()
+  await expect(box).toHaveValue("one shared secret key")
+})
+
+test("Time's up while looking back does not end the session @phone", async ({
+  page,
+}) => {
+  seed.startLesson(ENC.id, ENC.lessons[0], { step: "read" }).guess(...GUESS)
+  const id = seed.session(ENC.id, { unit: "lesson", lessonId: ENC.lessons[0] })
+  seed.activeMs(id, 15 * 60_000 - 3000)
+  await page.goto(`/session/${id}`)
+  await page.getByRole("button", { name: "Previous" }).click()
+  await expect(page.locator('[data-slot="look-back"]')).toBeVisible()
+  // Well past the limit.
+  await page.waitForTimeout(5000)
+  await expect(page.locator('[data-slot="look-back"]')).toBeVisible()
+  expect(seed.sessionRow(id).ended_at).toBeNull()
+  await page.getByRole("button", { name: /^Back to/ }).click()
+  await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0)
+})
