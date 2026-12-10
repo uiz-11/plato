@@ -1,0 +1,188 @@
+import { expect, test, type Page } from "@playwright/test"
+
+import { ENC, Seed } from "./seed"
+
+// Resume Read (v1.3 T007, FR-012, SC-004, wireframe L4, D20–D26): Read
+// follows the brief's `##` section the learner is at, saves its number as a
+// draft, and reopens there with "Picking up where you stopped · Read from the
+// start"; Done reading keeps nothing.
+
+let seed: Seed
+test.beforeAll(() => {
+  seed = new Seed().reset()
+})
+test.afterAll(() => {
+  seed.reset().close()
+})
+
+// Lesson 1's brief has four `##` sections.
+const LESSON = ENC.lessons[0]
+const TITLE = "Locks with one key"
+const SECTIONS = [
+  "One key for both directions",
+  "The method is not the secret",
+  "Why longer keys matter",
+  "The catch",
+]
+const KEY = `read:${ENC.id}:${LESSON}`
+const LINE = "Picking up where you stopped · Read from the start"
+const FROM_START = "Read from the start"
+
+/** Lesson 1 at Read, nothing else due. */
+function atRead() {
+  seed.reset().startLesson(ENC.id, LESSON, { step: "read" })
+}
+
+async function startSession(page: Page) {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Start session" }).click()
+  await expect(page.getByRole("button", { name: "Done reading" })).toBeVisible()
+}
+
+const section = (page: Page, n: number) =>
+  page.getByRole("heading", { level: 2, name: SECTIONS[n], exact: true })
+
+/** Scrolls so section `n`'s heading sits just under the player header. */
+async function scrollToSection(page: Page, n: number) {
+  await section(page, n).evaluate((h) => {
+    const header = document.querySelector('[data-slot="player-header"]')!
+    const below = header.getBoundingClientRect().bottom + 8
+    window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - below)
+  })
+}
+
+/** The heading's top, as a fraction of the viewport below the header. */
+async function placeOf(page: Page, n: number): Promise<number> {
+  return section(page, n).evaluate((h) => {
+    const header = document.querySelector('[data-slot="player-header"]')!
+    const top = header.getBoundingClientRect().bottom
+    return (h.getBoundingClientRect().top - top) / (window.innerHeight - top)
+  })
+}
+
+/** Opened at section `n`: its heading in the top third, the line above it. */
+async function expectOpenAt(page: Page, n: number) {
+  await expect.poll(() => placeOf(page, n)).toBeGreaterThanOrEqual(0)
+  expect(await placeOf(page, n)).toBeLessThan(1 / 3)
+  const line = page.getByText(LINE)
+  await expect(line).toBeVisible()
+  await expect(line).toHaveCount(1)
+  const [lineBox, headBox] = [
+    await line.boundingBox(),
+    await section(page, n).boundingBox(),
+  ]
+  expect(lineBox!.y + lineBox!.height).toBeLessThanOrEqual(headBox!.y)
+  expect(headBox!.y - (lineBox!.y + lineBox!.height)).toBeLessThan(40)
+}
+
+const localCopy = (page: Page) =>
+  page.evaluate((k) => localStorage.getItem(`plato:draft:${k}`), KEY)
+
+test("Read reopens at the section reached after × and a reload, and Read from the start goes to the title @phone", async ({
+  page,
+}) => {
+  atRead()
+  await startSession(page)
+  // Nothing saved: the top, with only the plain line of a lesson picked up
+  // from an earlier session (D24).
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await expect(page.getByRole("button", { name: FROM_START })).toHaveCount(0)
+
+  await scrollToSection(page, 2)
+  // Sent about 1 s after the section last changed (D22).
+  await expect.poll(() => seed.draft(KEY), { timeout: 5000 }).toBe("2")
+
+  await page
+    .getByRole("button", { name: "Exit session, progress saved" })
+    .click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.getByRole("button", { name: "Start session" }).click()
+  await expectOpenAt(page, 2)
+
+  // A reload stays in the same session, and still opens there (D24).
+  await page.reload()
+  await expectOpenAt(page, 2)
+
+  // Read from the start: the title, scrolled to and focused (D25).
+  await page.getByRole("button", { name: FROM_START }).click()
+  const title = page
+    .getByRole("main")
+    .getByRole("heading", { level: 1, name: TITLE })
+  await expect(title).toBeFocused()
+  await expect(title).toBeInViewport()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  // Above the first section nothing is reached (D21, D22).
+  await expect.poll(() => seed.draft(KEY), { timeout: 5000 }).toBe("")
+})
+
+test("scrolling back up moves the place back (D21)", async ({ page }) => {
+  atRead()
+  await startSession(page)
+  await scrollToSection(page, 2)
+  await expect.poll(() => seed.draft(KEY), { timeout: 5000 }).toBe("2")
+  await scrollToSection(page, 0)
+  await expect.poll(() => seed.draft(KEY), { timeout: 5000 }).toBe("0")
+  await page
+    .getByRole("button", { name: "Exit session, progress saved" })
+    .click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.getByRole("button", { name: "Start session" }).click()
+  await expectOpenAt(page, 0)
+})
+
+test("Done reading right after a scroll keeps nothing (D23) @phone", async ({
+  page,
+}) => {
+  atRead()
+  await startSession(page)
+  await scrollToSection(page, 3)
+  // Mirrored locally at once; the server save is still pending.
+  await expect.poll(() => localCopy(page)).toContain('"text":"3"')
+  expect(seed.draft(KEY)).toBeUndefined()
+  await page.getByRole("button", { name: "Done reading" }).click()
+  await expect(
+    page.getByRole("textbox", { name: "What do you remember?" })
+  ).toBeVisible()
+  await page.waitForTimeout(2000)
+  expect(seed.draft(KEY)).toBeUndefined()
+  expect(await localCopy(page)).toBeNull()
+})
+
+test("a saved place that is not a section opens at the top (D24)", async ({
+  page,
+}) => {
+  for (const text of ["abc", "-1", "4", "99", ""]) {
+    atRead()
+    seed.saveDraft(KEY, text)
+    await startSession(page)
+    expect(await page.evaluate(() => window.scrollY), text).toBe(0)
+    await expect(page.getByRole("button", { name: FROM_START })).toHaveCount(0)
+  }
+})
+
+test("a brief too short to scroll saves nothing (D21)", async ({ page }) => {
+  atRead()
+  await startSession(page)
+  // Wider than the page, so it cannot scroll.
+  await page.setViewportSize({ width: 1280, height: 8000 })
+  await page.mouse.wheel(0, 600)
+  await page.waitForTimeout(1500)
+  expect(seed.draft(KEY)).toBeUndefined()
+})
+
+test("scrolling the reread sheet saves nothing (D26)", async ({ page }) => {
+  seed
+    .reset()
+    .completeLesson(ENC.id, ENC.lessons[0], -1)
+    .startLesson(ENC.id, ENC.lessons[1], { step: "read" })
+  await page.goto(`/courses/${ENC.id}/syllabus`)
+  const before = seed.learnerRows()
+  await page.getByRole("button", { name: /^Reread Lesson 1,/ }).click()
+  const sheet = page.getByRole("dialog")
+  await expect(sheet).toBeVisible()
+  await sheet.locator(".overflow-y-auto").evaluate((el) => {
+    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2
+  })
+  await page.waitForTimeout(1500)
+  expect(seed.learnerRows()).toEqual(before)
+})
