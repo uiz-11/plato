@@ -146,6 +146,17 @@ for (const withSession of [false, true]) {
       await expectClosed(page, scrollY)
     }
 
+    // Opened by a click that doesn't focus the title, as in Safari: closing
+    // still returns focus to it (D4).
+    await page.locator("body").focus()
+    await page.getByRole("button", { name: TITLE }).dispatchEvent("click")
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Close" })
+      .click()
+    await expectClosed(page, scrollY)
+
     expect(writes.map((r) => `${r.method()} ${r.url()}`)).toEqual([])
     await page.reload()
     await expect(page.getByRole("button", { name: TITLE })).toBeVisible()
