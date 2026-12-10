@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { lessonSkippedToast } from "@/lib/engine/labels"
+import { cn } from "@/lib/utils"
 import {
   minutesUsedLabel,
   timeLeft,
@@ -216,7 +217,11 @@ export function PlayerFrame({
         {time !== null && !hidden ? (
           <span
             data-slot="player-timer"
-            className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+            // Time's up in the foreground colour (L1 note 1, v1.3 D33).
+            className={cn(
+              "text-xs whitespace-nowrap tabular-nums",
+              left?.up ? "text-foreground" : "text-muted-foreground"
+            )}
           >
             {time}
           </span>

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 import { axe } from "./audit"
 import { ENC, LEAP, Seed } from "./seed"
@@ -105,8 +105,15 @@ test.describe("the time-up notice", () => {
     await expect(timer(page)).toHaveText("1 min left")
     await expect(main(page).getByText(ANY_LINE)).toHaveCount(0)
     await recordAnnouncements(page)
+    const color = (l: Locator) => l.evaluate((el) => getComputedStyle(el).color)
+    const body = await page
+      .locator("body")
+      .evaluate((el) => getComputedStyle(el).color)
+    expect(await color(timer(page))).not.toBe(body)
     // No reload: the frame's own clock crosses 0.
     await expect(timer(page)).toHaveText("Time's up", { timeout: 5_000 })
+    // In the foreground colour once time is up (L1 note 1, D33).
+    expect(await color(timer(page))).toBe(body)
     await expect(main(page).getByText(READ_LINE)).toBeVisible()
     await expectLineLayout(page, READ_LINE, "Done reading")
     // Some ticks later, still said once.
