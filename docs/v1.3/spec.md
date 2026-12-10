@@ -65,7 +65,7 @@ As a learner, I want to know when time is up, choose whether to finish Recall no
 **Acceptance Scenarios**
 
 1. **Given** the session reaches 0 min during a step, **when** the learner looks at the step, **then** it says the session ends after this step.
-2. **Given** the time left is less than Recall takes, including none, **when** the learner finishes Read, **then** Plato asks once whether to do Recall now or stop for today.
+2. **Given** Recall does not fit the time left, including none (FR-010), **when** the learner finishes Read, **then** Plato asks once whether to do Recall now or stop for today.
 3. **Given** time ran out before the lesson finished, **when** the session's end screen shows, **then** it has no celebration.
 4. **Given** the learner left Read halfway, **when** they resume, **then** Read opens at the section they last reached, with a way back to the top.
 
