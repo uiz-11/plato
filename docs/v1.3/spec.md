@@ -33,11 +33,11 @@ As a learner, I want to type my answer before I reveal it in a review or warm-up
 
 **Why this priority** — Nothing makes the learner commit before **Show answer**, so it is easy to peek and rate "Partly".
 
-**Independent test** — Reveal a review and a warm-up with a typed answer, and another review with the box empty. Verify that grading works the same in all three.
+**Independent test** — Reveal a review and a warm-up with a typed answer, and another review with the box empty. Verify that each review is rated as before and the warm-up still leaves the review schedule intact.
 
 **Acceptance Scenarios**
 
-1. **Given** a review recall prompt or a warm-up, **when** the learner types an answer and selects **Show answer**, **then** their answer shows next to the prepared answer, and grading works as before.
+1. **Given** a review recall prompt or a warm-up, **when** the learner types an answer and selects **Show answer**, **then** their answer shows next to the prepared answer, and the review is rated, or the warm-up moves on, as before.
 2. **Given** the box is empty, **when** the learner selects **Show answer**, **then** the answer reveals as in v1.2.
 
 ### User Story 3 - See what I got wrong in a checkpoint (Priority: P2)
