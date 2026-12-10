@@ -4,6 +4,7 @@ import type { Lesson } from "@/lib/content/schema"
 import type { Exercise } from "@/lib/content/schema"
 
 import {
+  cleanTyped,
   isRecallRetry,
   madeCourseComplete,
   markExerciseItem,
@@ -15,6 +16,8 @@ import {
   reviewQueueAfter,
   isReviewRetry,
   timerLabel,
+  TYPED_MAX,
+  withCleanTyped,
 } from "./player"
 import type { ReviewQueueItem } from "./session"
 
@@ -213,5 +216,30 @@ describe("madeCourseComplete", () => {
     [false, { ...none, lessonsCompleted: ["l1"] }, false],
   ])("complete=%s → %s", (complete, work, want) => {
     expect(madeCourseComplete(complete, work)).toBe(want)
+  })
+})
+
+describe("typed answers (v1.3 D3)", () => {
+  it("trims, and treats blank as absent", () => {
+    expect(cleanTyped("  two tides \n")).toBe("two tides")
+    expect(cleanTyped("   ")).toBeUndefined()
+    expect(cleanTyped(undefined)).toBeUndefined()
+  })
+
+  it("cuts to 2,000 code points without splitting one", () => {
+    expect(TYPED_MAX).toBe(2000)
+    expect(cleanTyped("a".repeat(2001))).toBe("a".repeat(2000))
+    expect(cleanTyped("答".repeat(2001))).toBe("答".repeat(2000))
+    expect(cleanTyped("😀".repeat(2001))).toBe("😀".repeat(2000))
+    expect(cleanTyped("a".repeat(2000))).toBe("a".repeat(2000))
+  })
+
+  it("keeps a rating's grade and drops a blank typed text", () => {
+    expect(
+      withCleanTyped({ kind: "rating", grade: "partly", typed: " " })
+    ).toEqual({ kind: "rating", grade: "partly" })
+    expect(
+      withCleanTyped({ kind: "rating", grade: "partly", typed: " x " })
+    ).toEqual({ kind: "rating", grade: "partly", typed: "x" })
   })
 })
