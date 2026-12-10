@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 
 import { Brief, renderContent, type ContentContext } from "./content"
 import { BRIEF_SHEET_PREFIX } from "./player/logic"
+import { SectionHeading } from "./player/read-place"
 
 /**
  * The brief, with "Why this matters" right under its `# Title`. `reread` is
@@ -22,10 +23,13 @@ export function LessonBrief({
   brief,
   surface = "player",
   reread = false,
+  sections = false,
 }: {
   brief: BriefView
   surface?: ContentContext["surface"]
   reread?: boolean
+  /** In the Read unit: `##` headings are sections it follows (D20). */
+  sections?: boolean
 }) {
   const ctx: ContentContext & { lesson: BriefView["lesson"] } = {
     courseId: brief.courseId,
@@ -57,6 +61,7 @@ export function LessonBrief({
               </p>
             </>
           ),
+          ...(sections ? { h2: SectionHeading } : {}),
         },
       }}
     />
