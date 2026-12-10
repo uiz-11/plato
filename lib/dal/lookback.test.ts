@@ -273,6 +273,7 @@ describe("readLookBack (T002)", () => {
     expect(a).toMatchObject({
       kind: "review",
       attemptId: r1,
+      index: 0,
       typed: "one key",
       grade: "partly",
       confidence: null,
@@ -281,6 +282,7 @@ describe("readLookBack (T002)", () => {
     expect(b).toMatchObject({
       kind: "review",
       attemptId: r2,
+      index: 1,
       grade: "forgot",
       confidence: "sure",
       correct: false,

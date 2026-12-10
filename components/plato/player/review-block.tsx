@@ -21,7 +21,7 @@ import {
   type ExerciseItemAnswer,
 } from "./exercise"
 import { RecallPrompt } from "./recall-prompt"
-import { newEventId, usePlayer } from "./runtime"
+import { newEventId, usePlayer, useReportPosition } from "./runtime"
 
 export type ReviewItem = {
   courseId: string
@@ -85,6 +85,14 @@ export function ReviewBlock({
   const label = item
     ? reviewItemLabel(index, items.length, item.courseTitle)
     : ""
+
+  // Where the unit is now, for Back to … and the look-back's cut (D15).
+  useReportPosition({
+    session: answered
+      ? { unit: "reviews", index, answered: answered.attemptId }
+      : { unit: "reviews", index },
+    lesson: null,
+  })
 
   // Each new item focuses its heading and is announced (WF-J). The first
   // one is left alone, so a page load does not jump.

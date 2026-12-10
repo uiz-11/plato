@@ -29,6 +29,9 @@ import {
 } from "@/components/plato/player/runtime"
 import { StepsRow } from "@/components/plato/player/steps-row"
 import { LiveUnit, LookBackLayer } from "@/components/plato/player/look-back"
+// The look-back action renders these screens on demand; naming them here puts
+// their client components in this page's client manifest.
+import "@/components/plato/player/look-back-screens"
 import { answeredAt } from "@/components/plato/player/logic"
 import { summarizeLookBack } from "@/lib/dal/lookback"
 import { getPlayerUnit, type PlayerView } from "@/lib/dal/player"

@@ -1,3 +1,4 @@
+import { reviewItemLabel } from "@/lib/engine/labels"
 import { renderContent } from "@/components/plato/content"
 import { LessonBrief } from "@/components/plato/lesson-brief"
 import type { LookBackItem, LookBackView } from "@/lib/dal/lookback"
@@ -84,11 +85,9 @@ export function lookBackScreens(list: LookBackView): LookBackScreen[] {
     }
     switch (item.kind) {
       case "review": {
-        const n = next("review", null)
-        const total = countOf(list.items, "review", null)
         const r = item.review
         const ctx = { courseId: r.courseId, surface: "player" as const }
-        const label = `Review ${n} of ${total} · ${r.courseTitle}`
+        const label = reviewItemLabel(item.index, item.total, r.courseTitle)
         if (r.version.kind === "prompt")
           return {
             ...base,

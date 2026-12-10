@@ -58,7 +58,13 @@ export interface LookBackAnswer {
 }
 
 export type LookBackItem =
-  | ({ kind: "review"; review: ReviewItemView } & LookBackAnswer)
+  | ({
+      kind: "review"
+      review: ReviewItemView
+      /** 0-based place in the session's queue, and the queue's length. */
+      index: number
+      total: number
+    } & LookBackAnswer)
   | {
       kind: "warmup"
       courseId: string
@@ -234,7 +240,14 @@ export function buildLookBack(
     const review = ifContentKnown(() =>
       reviewItemView(course(item.courseId), item, briefs)
     )
-    if (review) items.push({ kind: "review", review, ...answerOf(a) })
+    if (review)
+      items.push({
+        kind: "review",
+        review,
+        index: i,
+        total: queue.length,
+        ...answerOf(a),
+      })
   })
 
   const cp = row.courseId ? course(row.courseId) : null
