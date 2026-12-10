@@ -175,6 +175,8 @@ test("a session from the course page returns there", async ({ page }) => {
   seed.activeMs(second, 15 * 60_000)
   await page.reload()
   await page.getByRole("button", { name: "Done reading" }).click()
+  // Recall does not fit: the question first (v1.3 D21).
+  await page.getByRole("button", { name: "Stop for today" }).click()
   await expect(
     page.getByRole("button", { name: "Back to course" })
   ).toBeVisible()

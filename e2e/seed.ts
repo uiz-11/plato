@@ -417,6 +417,7 @@ export class Seed {
       ),
       answer_note: all("SELECT * FROM answer_note ORDER BY id"),
       draft: all("SELECT * FROM draft ORDER BY key"),
+      shown_up_day: all("SELECT * FROM shown_up_day ORDER BY day"),
       session: (all("SELECT * FROM session ORDER BY id") as object[]).map(
         (r) => ({ ...r, active_ms: undefined })
       ),
@@ -544,7 +545,11 @@ export class Seed {
   session(
     courseId: string,
     position: { unit: string; [key: string]: unknown },
-    opts: { checkpointQueue?: string[]; activeMs?: number } = {}
+    opts: {
+      checkpointQueue?: string[]
+      activeMs?: number
+      kind?: "standard" | "full_lesson"
+    } = {}
   ): string {
     const id = randomUUID()
     const now = Date.now()
@@ -553,10 +558,11 @@ export class Seed {
         `INSERT INTO session
            (id, kind, minutes, course_id, review_queue, checkpoint_queue,
             position, active_ms, started_at, ended_at)
-         VALUES (?, 'standard', 15, ?, '[]', ?, ?, ?, ?, ?)`
+         VALUES (?, ?, 15, ?, '[]', ?, ?, ?, ?, ?)`
       )
       .run(
         id,
+        opts.kind ?? "standard",
         courseId,
         opts.checkpointQueue ? JSON.stringify(opts.checkpointQueue) : null,
         JSON.stringify(position),
