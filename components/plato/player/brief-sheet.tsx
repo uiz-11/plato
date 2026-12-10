@@ -30,14 +30,11 @@ export function BriefSheet({
   open,
   onOpenChange,
   children,
-  finalFocus,
   ...target
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   children: React.ReactNode
-  /** Where focus goes on close; by default, where it was before opening. */
-  finalFocus?: React.RefObject<HTMLElement | null>
 } & (
   { anchor: string; lesson?: never } | { lesson: SheetLesson; anchor?: never }
 )) {
@@ -62,7 +59,6 @@ export function BriefSheet({
     >
       <SheetContent
         side="right"
-        finalFocus={finalFocus}
         // A whole lesson opens at the top: focus its body, not the brief's
         // first link, which would scroll it down (D2).
         initialFocus={target.lesson ? body : undefined}

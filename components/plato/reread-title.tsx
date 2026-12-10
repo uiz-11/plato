@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useState } from "react"
 
 import { BriefSheet, type SheetLesson } from "./player/brief-sheet"
 
@@ -21,13 +21,9 @@ export function RereadTitle({
   children: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  // Back on the title whatever closed the sheet (D4); Safari doesn't focus a
-  // clicked button, so "where focus was" isn't enough.
-  const title = useRef<HTMLButtonElement>(null)
   return (
     <>
       <button
-        ref={title}
         type="button"
         aria-label={`Reread Lesson ${lesson.number}, ${lesson.title}`}
         className={className}
@@ -35,12 +31,7 @@ export function RereadTitle({
       >
         {children}
       </button>
-      <BriefSheet
-        open={open}
-        onOpenChange={setOpen}
-        lesson={lesson}
-        finalFocus={title}
-      >
+      <BriefSheet open={open} onOpenChange={setOpen} lesson={lesson}>
         {brief}
       </BriefSheet>
     </>
