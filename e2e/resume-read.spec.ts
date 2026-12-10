@@ -173,10 +173,12 @@ test("nothing is saved while Done reading is on its way (D23)", async ({
   await page.getByRole("button", { name: "Done reading" }).click()
   await scrollToSection(page, 2)
   await page.waitForTimeout(1500)
-  expect(sent).toEqual([])
   await expect(
     page.getByRole("textbox", { name: "What do you remember?" })
   ).toBeVisible()
+  // Server actions queue behind read-done, so a save would go out now.
+  await page.waitForTimeout(1500)
+  expect(sent).toEqual([])
   expect(seed.draft(KEY)).toBeUndefined()
   expect(await localCopy(page)).toBeNull()
 })
