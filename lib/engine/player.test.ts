@@ -15,7 +15,10 @@ import {
   nextReviewPosition,
   reviewQueueAfter,
   isReviewRetry,
+  recallQuestionText,
+  timeLeft,
   timerLabel,
+  timeUpLine,
   TYPED_MAX,
   withCleanTyped,
 } from "./player"
@@ -187,11 +190,75 @@ describe("timer", () => {
     ["standard", 15, 0, "15 min left"],
     ["standard", 15, 2 * 60_000 + 1, "13 min left"],
     ["standard", 15, 14 * 60_000 + 59_000, "1 min left"],
-    ["standard", 15, 20 * 60_000, "0 min left"],
+    ["standard", 15, 20 * 60_000, "Time's up"],
     ["reviews_only", 10, 30_000, "10 min left"],
     ["full_lesson", 15, 12 * 60_000 + 59_000, "12 min"],
   ] as const)("%s %i min, %i ms → %s", (kind, minutes, ms, want) => {
     expect(timerLabel(kind, minutes, ms)).toBe(want)
+  })
+
+  // One function for the header and the Recall question (v1.3 D31): near 0
+  // the two read the same rounding and the same test for time up.
+  const TAIL =
+    " It's what makes the reading stick, and it works best right after reading."
+  it.each([
+    [
+      61_000,
+      "2 min left",
+      "Recall takes about 5 min, more than the 2 min left.",
+    ],
+    [
+      60_000,
+      "1 min left",
+      "Recall takes about 5 min, more than the 1 min left.",
+    ],
+    [
+      59_000,
+      "1 min left",
+      "Recall takes about 5 min, more than the 1 min left.",
+    ],
+    [1, "1 min left", "Recall takes about 5 min, more than the 1 min left."],
+    [0, "Time's up", "Your time is up, and Recall takes about 5 min."],
+    [-30_000, "Time's up", "Your time is up, and Recall takes about 5 min."],
+  ])("%i ms left: header and question agree", (remaining, label, first) => {
+    const left = timeLeft("standard", 15, 15 * 60_000 - remaining)
+    expect(left.label).toBe(label)
+    expect(recallQuestionText(255, left)).toBe(first + TAIL)
+  })
+
+  it("rounds Recall's minutes up, and a full lesson is never up", () => {
+    expect(recallQuestionText(240, timeLeft("standard", 15, 0))).toMatch(
+      /^Recall takes about 4 min, more than the 15 min left\./
+    )
+    expect(recallQuestionText(241, timeLeft("standard", 15, 0))).toMatch(
+      /about 5 min/
+    )
+    expect(timeLeft("full_lesson", 15, 60 * 60_000)).toEqual({
+      up: false,
+      minutes: 0,
+      label: "60 min",
+    })
+  })
+
+  it.each([
+    [{ unit: "reviews" }, "Finish these reviews; you can stop after them."],
+    [{ unit: "checkpoint" }, "Finish this exercise; you can stop after it."],
+    ...(
+      [
+        ["warmup", true, "Finish this step; you can stop after it."],
+        ["guess", true, "Finish this step; you can stop after it."],
+        ["read", true, "Finish reading; you can stop after this step."],
+        ["recall", true, "Finish Recall and Answers; you can stop after them."],
+        ["recall", false, "Finish Recall; you can stop after it."],
+        ["answers", true, "Finish this step; you can stop after it."],
+        [null, true, null],
+      ] as const
+    ).map(
+      ([step, hasAnswers, line]) =>
+        [{ unit: "lesson", step, hasAnswers }, line] as const
+    ),
+  ] as const)("time-up line at %j", (place, line) => {
+    expect(timeUpLine(place)).toBe(line)
   })
 
   it("rounds the minutes used", () => {

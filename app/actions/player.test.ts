@@ -251,3 +251,61 @@ describe("undoSkip", () => {
     expect(refresh).toHaveBeenCalled()
   })
 })
+
+describe("the Recall question's answer (v1.3 D27)", () => {
+  const L1 = "symmetric-ciphers"
+  async function atRead() {
+    db.delete(conceptSchedule).run() // no review is due: the lesson comes first
+    putLesson(db, ENC, L1, {
+      at: Date.now() - 864e5,
+      position: { step: "read" },
+    })
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    await getPlayerUnit(id)
+    return id
+  }
+  const readDone = (event: Record<string, unknown>) => ({
+    id: randomUUID(),
+    expected: {
+      session: { unit: "lesson", lessonId: L1 },
+      lesson: { step: "read" },
+    },
+    activeMs: 15 * 60_000,
+    event: { kind: "read-done", ...event },
+  })
+
+  it("refuses any answer but now or stop", async () => {
+    const id = await atRead()
+    for (const recall of ["later", "", null, true])
+      expect(await finishUnit(id, readDone({ recall }))).toEqual({
+        ok: false,
+        refused: true,
+      })
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it("refuses an answer on any other event", async () => {
+    const { id } = await startNewSession({ kind: "reviews_only" })
+    const answer = rating(0)
+    expect(
+      await recordEvent(id, {
+        ...answer,
+        event: { ...answer.event, recall: "now" },
+      })
+    ).toEqual({ ok: false, refused: true })
+    expect(await recordEvent(id, answer)).toEqual({ ok: true })
+  })
+
+  it("passes the question on without a refresh, then applies the answer", async () => {
+    const id = await atRead()
+    expect(await finishUnit(id, readDone({}))).toMatchObject({
+      ok: false,
+      ask: { activeMs: 15 * 60_000 },
+    })
+    expect(refresh).not.toHaveBeenCalled()
+    expect(await finishUnit(id, readDone({ recall: "now" }))).toEqual({
+      ok: true,
+    })
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+})
