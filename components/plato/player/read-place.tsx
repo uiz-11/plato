@@ -236,13 +236,11 @@ export function useReadPlace(
 
   /** **Read from the start** (D25): the title, scrolled to and focused. */
   const fromStart = useCallback(() => {
-    // Saved here too: already at the top, the scroll fires no event.
-    record("")
     window.scrollTo({ top: 0 })
     article.current
       ?.querySelector<HTMLElement>("h1")
       ?.focus({ preventScroll: true })
-  }, [article, record])
+  }, [article])
 
   return { resumeAt, fromStart, done, undone, forget }
 }
