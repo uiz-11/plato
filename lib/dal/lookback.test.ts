@@ -143,6 +143,14 @@ const guess = (lessonId: string, guessId: string, optionId: string) =>
     .values({ courseId: ENC, lessonId, guessId, optionId, answeredAt: at })
     .run()
 
+const warmupFor = (s: string, conceptId: string) =>
+  addAttempt({
+    session: s,
+    context: "warmup",
+    conceptId,
+    response: { lesson: L2, prompt: 0 },
+  })
+
 const kinds = (items: LookBackItem[]) => items.map((i) => i.kind)
 const reviewQueue = (id: string, queue: ReviewQueueItem[]) =>
   db.update(session).set({ reviewQueue: queue }).where(eq(session.id, id)).run()
@@ -463,6 +471,35 @@ describe("readLookBack (T002)", () => {
       [SYMMETRIC[0], true],
       [SYMMETRIC[1], false],
     ])
+  })
+
+  it("leaves out a stored answer whose content is gone or that is not to its queue item's question", async () => {
+    const id = await startSession({ unit: "reviews", index: 3 })
+    const q = (conceptId: string): ReviewQueueItem => ({
+      courseId: ENC,
+      conceptId,
+      version: { kind: "prompt", index: 0 },
+    })
+    reviewQueue(id, [q("c-gone"), q(SYMMETRIC[0]), q(SYMMETRIC[1])])
+    const rate = (conceptId: string) =>
+      addAttempt({
+        session: id,
+        context: "review",
+        conceptId,
+        response: { kind: "rating", grade: "partly" },
+        grade: "partly",
+      })
+    rate("c-gone") // its concept no longer exists in any lesson
+    rate(SYMMETRIC[2]) // not an answer to the second queue item
+    const ok = rate(SYMMETRIC[1])
+    setLesson(L2, { session: id, position: { step: "guess", index: 1 } })
+    warmupFor(id, "c-gone")
+    guess(L2, "g-hash-length", "g-hash-length-film")
+    const view = await readLookBack(id)
+    // The rest of the list still reads.
+    expect(
+      view.items.map((i) => (i.kind === "review" ? i.attemptId : i.kind))
+    ).toEqual([ok, "guess"])
   })
 
   it("orders answers that share a millisecond by insertion, not by id", async () => {

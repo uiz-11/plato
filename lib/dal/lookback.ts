@@ -150,6 +150,19 @@ function answerOf(a: AttemptRow): LookBackAnswer {
 }
 
 /**
+ * `build()`, or null when content the answer points to is gone: a course
+ * rebuilt or edited after the answer. One such item must not take the whole
+ * list down, so it is left out (T002 review).
+ */
+function ifContentKnown<T>(build: () => T): T | null {
+  try {
+    return build()
+  } catch {
+    return null
+  }
+}
+
+/**
  * The session's attempts of one context, in the order they were answered.
  * `answered_at` can tie (two answers in one millisecond), so `rowid`, the
  * insertion order, breaks it (D13).
@@ -196,8 +209,19 @@ export async function readLookBack(sessionId: string): Promise<LookBackView> {
     .orderBy(asc(attempt.answeredAt), asc(sql`${attempt}.rowid`))
     .all()
   reviewAttempts.slice(0, queue.length).forEach((a, i) => {
-    const review = reviewItemView(course(queue[i].courseId), queue[i], briefs)
-    items.push({ kind: "review", review, ...answerOf(a) })
+    const item = queue[i]
+    // The pairing is by order; a stored answer that is not to this item's
+    // concept (or exercise) is never shown under its question.
+    const version = item.version
+    if (
+      a.conceptId !== item.conceptId ||
+      (version.kind === "exercise" && a.exerciseId !== version.exerciseId)
+    )
+      return
+    const review = ifContentKnown(() =>
+      reviewItemView(course(item.courseId), item, briefs)
+    )
+    if (review) items.push({ kind: "review", review, ...answerOf(a) })
   })
 
   const cp = row.courseId ? course(row.courseId) : null
@@ -253,11 +277,12 @@ function lessonItems(
       )) {
       const conceptId = a.conceptId
       if (!conceptId) continue
-      const source = lessonTeaching(cp, conceptId)
       // A warm-up asks the first prompt of its concept.
-      const prompt = renderedLesson(courseId, source.lesson.id).concepts[
-        conceptId
-      ]?.[0]
+      const prompt = ifContentKnown(
+        () =>
+          renderedLesson(courseId, lessonTeaching(cp, conceptId).lesson.id)
+            .concepts[conceptId]?.[0]
+      )
       if (!prompt) continue
       items.push({
         kind: "warmup",
@@ -372,9 +397,14 @@ function checkpointItems(
       : null
     for (const a of all) {
       if (!a.exerciseId || !mod.checkpoint.includes(a.exerciseId)) continue
-      const { loaded, exercise } = lessonWithExercise(cp, a.exerciseId)
-      const rendered = renderedLesson(courseId, loaded.lesson.id)
-      const item = exerciseItem(rendered, exercise, own)
+      const exerciseId = a.exerciseId
+      const found = ifContentKnown(() => {
+        const { loaded, exercise } = lessonWithExercise(cp, exerciseId)
+        const rendered = renderedLesson(courseId, loaded.lesson.id)
+        return { rendered, item: exerciseItem(rendered, exercise, own) }
+      })
+      if (!found) continue
+      const { rendered, item } = found
       briefs[item.briefKey] ??= { courseId, lesson: rendered, guessPicks: {} }
       items.push({
         kind: "checkpoint-exercise",
