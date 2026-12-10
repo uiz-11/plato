@@ -809,7 +809,6 @@
   /* P4: time's up */
   .ptop .time.up, .hdr .s.up { color: var(--ink); font-weight: 700; }
   .upl { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink); }
-  .upl::before { content: "◷"; color: var(--mid); }
   .ckmark { width: 44px; height: 44px; border-radius: 50%; background: var(--fill); display: grid; place-items: center; font-size: 18px; color: var(--mid); margin: 0 auto; }
   .main.center .btns { width: auto; }
   .main.center > .ckmark { width: 44px; flex: none; }
@@ -818,7 +817,8 @@
           border-bottom: 1px solid var(--line); font-size: 13px; }
   .rrow.ck { font-weight: 700; }
   .rrow .rr, .rrow .ms { font-size: 12px; color: var(--ink); }
-  .rrow .rr.hov { text-decoration: underline; text-underline-offset: 3px; }
+  .rrow .rr.hov, .rrow .tl.hov { text-decoration: underline; text-underline-offset: 3px; }
+  .rrow .tl { white-space: nowrap; }
   .rrow .ms { display: flex; justify-content: flex-end; }
   .rrow.m { grid-template-columns: 1fr auto auto; gap: 4px 12px; font-size: 13px; }
   .rrow.m .ti { grid-column: 1 / -1; }
@@ -1483,7 +1483,9 @@
       <div class="win">
         <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 1 · Two tides a day<small>How tides work</small></span><span class="time">15 min left</span><span class="ic">⋯</span></div>
         <div class="lsteps v3"><div class="done go"><i></i><span>Warm up · none</span></div><div class="done go"><i></i><span>Guess first</span></div><div class="now"><i></i><span>Read</span></div><div><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
-        <div class="main read" style="padding-top:20px">
+        <div class="main read" style="padding-top:0; position:relative">
+          <div class="lines" style="opacity:.45"><div class="ln w80"></div><div class="ln w60"></div></div>
+          <div style="position:absolute; right:6px; top:38%; width:4px; height:56px; border-radius:2px; background:var(--faint)"></div>
           <div class="lb">Picking up where you stopped · <span class="u" style="color:var(--ink)">Back to the top</span> <i class="n">1</i></div>
           <div class="h">Why the bulges move round</div>
           <div class="prose"><p>Earth turns once a day under the two bulges, so most coasts pass through both: two high tides and two low tides. The Moon moves on a little each day, so the next high tide comes about 50 minutes later.</p></div>
@@ -1492,7 +1494,7 @@
         <div class="pfoot"><div class="acts"><span class="btn ghost sm">‹ Previous</span><span class="grow"></span><span class="btn">Done reading</span></div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The page opens scrolled to the last section heading the learner reached, so the line that says “where you stopped” is now true. <b>Back to the top</b> sits in that line, which shows only on a resume, and scrolls to the brief's title. The phone is the same line above the heading.</span></li>
+        <li><i class="n">1</i><span>Drawn mid-brief: the faded lines above are the end of the previous section, and the scrollbar is partway down. The page opens scrolled to the last section heading the learner reached, so the line that says “where you stopped” is now true. <b>Back to the top</b> sits in that line, which shows only on a resume, and scrolls to the brief's title. The phone is the same line above the heading.</span></li>
       </ol>
     </figure>
 
@@ -1539,7 +1541,7 @@
 <!-- ============================================================ -->
 <section class="flow" id="reread">
   <h2>M. Reread a completed lesson (FR-014)</h2>
-  <p class="sub">Each <i>Completed</i> lesson in Syllabus gets <b>Reread</b>. It opens the lesson's brief in the same sheet the player uses for <i>In the brief</i> and the checkpoint result's Reread (K1): read-only, from the top, without the learner's old guesses. Closing it leaves Syllabus exactly as it was; status, progress, reviews and mastery don't change.</p>
+  <p class="sub">The title of each <i>Completed</i> lesson in Syllabus becomes a link (FR-014's Reread, with no extra button). It opens the lesson's brief in the same sheet the player uses for <i>In the brief</i> and the checkpoint result's Reread (K1): read-only, from the top, without the learner's old guesses. Closing it leaves Syllabus exactly as it was; status, progress, reviews and mastery don't change.</p>
   <div class="row">
 
     <figure class="d">
@@ -1553,15 +1555,15 @@
             <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
             <div class="t">2 of 4 completed</div>
             <div class="mod">Module 1 · Why the sea moves</div>
-            <div class="rrow"><span>1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="rr hov">Reread <i class="n">1</i></span><span class="ms">Mastery ›</span></div>
-            <div class="rrow"><span>2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="rr">Reread</span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span class="tl hov">1. Two tides a day <i class="n">1</i></span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span class="tl">2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
             <div class="rrow"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ms"><span class="ic">⋯</span></span></div>
             <div class="rrow ck"><span>Checkpoint 1</span><span class="lstat"><span class="dot lock"></span>Locked · complete Lesson 3</span><span></span><span></span></div>
           </div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span><b>Reread</b> is a text button with the same weight as <i>Mastery ›</i>, between the status and Mastery, on completed lessons only. <i>In progress</i> lessons don't get it: the learner continues them instead, and their brief is in the player (#31). Underline on hover, focus ring on keyboard; its accessible name is “Reread Lesson 1, Two tides a day”.</span></li>
+        <li><i class="n">1</i><span>A completed lesson's title is the link; there is no separate Reread button. Underline on hover (drawn), focus ring on keyboard; its accessible name is “Reread Lesson 1, Two tides a day”. <i>In progress</i> and locked titles stay plain text: the learner continues those instead, and their brief is in the player (#31).</span></li>
       </ol>
     </figure>
 
@@ -1575,7 +1577,7 @@
             <div class="chd"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="btn">▷ Continue Lesson 3</span></div>
             <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
             <div class="mod">Module 1 · Why the sea moves</div>
-            <div class="rrow"><span>1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="rr">Reread</span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
           </div>
         </div>
         <div class="scrim"></div>
@@ -1589,7 +1591,7 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The player's brief sheet (right side, up to 576 px wide), opened from the top. When it's opened as a whole lesson (here, and Reread on the checkpoint result), its title is the lesson's name and reading time instead of <i>In the brief</i>, since there's no exercise it points from. No guesses, notes or progress inside: just the brief, sources and diagrams as in Read. × , Esc or a click outside close it and return focus to the Reread button.</span></li>
+        <li><i class="n">1</i><span>The player's brief sheet (right side, up to 576 px wide), opened from the top. When it's opened as a whole lesson (here, and Reread on the checkpoint result), its title is the lesson's name and reading time instead of <i>In the brief</i>, since there's no exercise it points from. No guesses, notes or progress inside: just the brief, sources and diagrams as in Read. × , Esc or a click outside close it and return focus to the lesson title.</span></li>
       </ol>
     </figure>
 
@@ -1605,14 +1607,14 @@
           <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
           <div class="t">2 of 4 completed</div>
           <div class="mod" style="margin-top:0">Module 1 · Why the sea moves</div>
-          <div class="rrow m"><span class="ti">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="rr">Reread <i class="n">1</i></span><span class="ms">Mastery ›</span></div>
-          <div class="rrow m"><span class="ti">2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="rr">Reread</span><span class="ms">Mastery ›</span></div>
+          <div class="rrow m one"><span class="tl">1. Two tides a day <i class="n">1</i></span><span class="lstat"><span class="dot full"></span>Completed</span><span class="ms">Mastery ›</span></div>
+          <div class="rrow m one"><span class="tl">2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="ms">Mastery ›</span></div>
           <div class="rrow m one"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress</span><span class="ms"><span class="ic">⋯</span></span></div>
         </div>
         <div class="tabbar"><div>Today</div><div class="on">Library</div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>On a phone a completed row doesn't have room for four things on one line, so it takes two: the title, then status, Reread and Mastery. Rows that aren't completed keep today's layout. Reread's touch target is 44 px tall.</span></li>
+        <li><i class="n">1</i><span>With no Reread button, a completed row keeps today's one-line layout; the title is the link, with a 44 px tall touch target.</span></li>
       </ol>
     </figure>
 
