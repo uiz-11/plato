@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { LEAP, Seed } from "./seed"
+import { ENC, LEAP, Seed } from "./seed"
 import { ratingsReady } from "./rating"
 
 // Looking back (v1.3 T003, FR-001–FR-004): read-only screens over the live
@@ -114,7 +114,7 @@ test("A look-back that cannot be read does not open @phone", async ({
   await expect(page.getByRole("heading", { name: review(2) })).toBeVisible()
 })
 
-test("Previous waits for an unsent rating and opens once it is saved @phone", async ({
+test("Previous gives up after 3 s with a rating unsent, and nothing opens later @phone", async ({
   page,
 }) => {
   leapDue()
@@ -130,13 +130,27 @@ test("Previous waits for an unsent rating and opens once it is saved @phone", as
       : route.continue()
   )
   await page.getByRole("button", { name: "Remembered" }).click()
-  await page.getByRole("button", { name: "Previous" }).click()
+  const previous = page.getByRole("button", { name: "Previous" })
+  await previous.click()
+  // The press is seen to land: busy, no spinner.
+  await expect(previous).toHaveAttribute("aria-busy", "true")
+  await expect(previous).toHaveAttribute("aria-disabled", "true")
+  // About 3 s later: the toast, nothing opened, the rating still unsent.
+  await expect(
+    page.getByText("Couldn't open that. Try again once you're back online.")
+  ).toBeVisible({ timeout: 6000 })
+  await expect(previous).not.toHaveAttribute("aria-busy", "true")
   await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0)
   expect(seed.reviewGrades()).toEqual([])
 
+  // Back online the rating is saved, and no look-back opens by itself.
   offline = false
+  await expect
+    .poll(() => seed.reviewGrades(), { timeout: 20_000 })
+    .toEqual(["remembered"])
+  await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0)
+  await previous.click()
   await expect(page.getByRole("heading", { name: review(1) })).toBeVisible()
-  expect(seed.reviewGrades()).toEqual(["remembered"])
 })
 
 test("Back to … in a tab that fell behind lands where the other tab is @phone", async ({
@@ -166,4 +180,40 @@ test("Back to … in a tab that fell behind lands where the other tab is @phone"
   await page.getByRole("button", { name: "Remembered" }).click()
   await expect.poll(() => seed.reviewGrades().length).toBe(3)
   await expect(page.getByText("Couldn't save that")).toHaveCount(0)
+})
+
+const GUESS = [ENC.id, ENC.lessons[0], "g-caesar", "g-caesar-millions"] as const
+
+function lessonAtRead() {
+  seed.startLesson(ENC.id, ENC.lessons[0], { step: "read" }).guess(...GUESS)
+  const id = seed.session(ENC.id, { unit: "lesson", lessonId: ENC.lessons[0] })
+  return id
+}
+
+test("A finished step opens its first item from the steps row @phone", async ({
+  page,
+}) => {
+  const id = lessonAtRead()
+  await page.goto(`/session/${id}`)
+  await expect(page.locator("header h1")).toHaveText(
+    "Lesson 1 · Locks with one key"
+  )
+  const before = seed.learnerRows()
+  const phone = test.info().project.name === "phone"
+  if (phone) await page.getByRole("button", { name: /Step 3 of 5/ }).click()
+  const guess = phone
+    ? page.getByRole("menuitem", { name: /Guess first/ })
+    : page
+        .getByRole("list", { name: "Lesson steps" })
+        .getByRole("button", { name: /Guess first/ })
+  await guess.click()
+  await expect(page.locator('[data-slot="look-back"]')).toBeVisible()
+  await expect(
+    page.locator('[data-slot="look-back"] h2').first()
+  ).toContainText("Guess 1 of")
+  expect(seed.learnerRows()).toEqual(before)
+
+  await page.getByRole("button", { name: /^Back to/ }).click()
+  await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0)
+  expect(seed.learnerRows()).toEqual(before)
 })

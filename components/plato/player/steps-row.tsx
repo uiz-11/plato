@@ -109,7 +109,7 @@ export function StepsRow({
                 key={step}
                 disabled={!done && i !== at}
                 className="min-h-11"
-                onSelect={() => {
+                onClick={() => {
                   if (open) player.openLookBack({ lessonId, step })
                 }}
               >

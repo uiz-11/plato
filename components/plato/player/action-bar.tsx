@@ -39,10 +39,12 @@ function PreviousButton() {
       type="button"
       variant="ghost"
       data-slot="previous"
-      aria-disabled={enabled ? undefined : true}
+      aria-disabled={enabled && !player.openingLookBack ? undefined : true}
+      aria-busy={player.openingLookBack || undefined}
       className={cn(
         "min-h-11 min-w-11 shrink-0 px-2 md:min-h-8 md:px-3",
-        !enabled && "text-muted-foreground opacity-50"
+        (!enabled || player.openingLookBack) &&
+          "text-muted-foreground opacity-50"
       )}
       onClick={() => {
         if (enabled) player.openLookBack()

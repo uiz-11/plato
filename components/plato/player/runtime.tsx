@@ -114,6 +114,8 @@ interface PlayerRuntime {
   lookBack: { screens: LookBackScreen[]; index: number } | null
   /** Whether the live screen can open a look-back at all (Previous enabled). */
   canGoBack: boolean
+  /** A look-back is waiting to open (v1.3 D20): **Previous** is busy. */
+  openingLookBack: boolean
   /** Opens the look-back at the last screen, or at the first of a step. */
   openLookBack: (target?: { lessonId: string; step: LessonStep }) => void
   lookBackTo: (index: number) => void
@@ -137,6 +139,13 @@ export const newEventId = () => crypto.randomUUID()
 export const REFUSED_TOAST = "Couldn't save that. Showing where you are."
 
 /** Shown when a look-back cannot open (v1.3 D20); toasts are announced. */
+/**
+ * How long opening a look-back waits for the outbox to empty (v1.3 D20): about
+ * the time the header takes to show "Saving…". Past it the opening is given up
+ * once; the outbox keeps retrying, and nothing opens later by itself.
+ */
+export const LOOKBACK_WAIT_MS = 3000
+
 export const LOOKBACK_TOAST =
   "Couldn't open that. Try again once you're back online."
 
@@ -227,6 +236,7 @@ export function PlayerRuntimeProvider({
   const [sent, setSent] = useState(false)
   const looking = useRef(false)
   const opening = useRef(false)
+  const [openingLookBack, setOpeningLookBack] = useState(false)
   const returnFocus = useRef<HTMLElement | null>(null)
   const [exclusive] = useState(() => exclusiveRunner(setBusy))
   const [resync, setResync] = useState(0)
@@ -336,17 +346,24 @@ export function PlayerRuntimeProvider({
       },
       lookBack,
       canGoBack: lookBackCount > 0 || sent,
+      openingLookBack,
       isLookingBack: () => looking.current,
       openLookBack: async (target) => {
         // A second press while it opens, or while it is open, does nothing.
         if (opening.current || looking.current) return
         opening.current = true
+        setOpeningLookBack(true)
         try {
           returnFocus.current =
             document.activeElement instanceof HTMLElement
               ? document.activeElement
               : null
-          const drained = await outbox.drainClean()
+          const drained = await Promise.race([
+            outbox.drainClean(),
+            new Promise<false>((resolve) =>
+              setTimeout(() => resolve(false), LOOKBACK_WAIT_MS)
+            ),
+          ])
           const result = drained
             ? await readLookBack(sessionId).catch(() => ({
                 ok: false as const,
@@ -370,6 +387,7 @@ export function PlayerRuntimeProvider({
           setLookBack({ screens, index })
         } finally {
           opening.current = false
+          setOpeningLookBack(false)
         }
       },
       lookBackTo: (index) =>
@@ -397,6 +415,7 @@ export function PlayerRuntimeProvider({
   }, [
     lookBack,
     lookBackCount,
+    openingLookBack,
     sent,
     sessionId,
     activeMs,
