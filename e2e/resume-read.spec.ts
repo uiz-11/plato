@@ -247,6 +247,43 @@ test("arriving from Guess first opens at the section, focused (D24) @phone", asy
   await expect(section(page, 2)).toBeFocused()
 })
 
+test("resuming near the end of the page keeps the saved section (D21, D24)", async ({
+  page,
+}) => {
+  atRead()
+  await startSession(page)
+  const { below, header } = await section(page, 2).evaluate((h) => ({
+    below:
+      document.documentElement.scrollHeight -
+      (h.getBoundingClientRect().top + window.scrollY),
+    header: document
+      .querySelector('[data-slot="player-header"]')!
+      .getBoundingClientRect().bottom,
+  }))
+  // Taller than what follows section 2's heading: the resume scroll stops at
+  // the end of the page, where the end rule would read the last section.
+  await page.setViewportSize({
+    width: page.viewportSize()!.width,
+    height: Math.ceil(below + header + 120),
+  })
+  seed.saveDraft(KEY, "2")
+  await page
+    .getByRole("button", { name: "Exit session, progress saved" })
+    .click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.getByRole("button", { name: "Start session" }).click()
+  await expect(page.getByRole("button", { name: FROM_START })).toBeVisible()
+  expect(
+    await page.evaluate(
+      () =>
+        window.scrollY + window.innerHeight >=
+        document.documentElement.scrollHeight - 1
+    )
+  ).toBe(true)
+  await page.waitForTimeout(1500)
+  expect(seed.draft(KEY)).toBe("2")
+})
+
 test("a saved place that is not a section opens at the top (D24)", async ({
   page,
 }) => {

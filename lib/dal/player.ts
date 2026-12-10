@@ -2008,10 +2008,11 @@ const DRAFT_KEY =
   /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5]|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+|read:[a-z0-9-]+:[a-z0-9-]+)$/
 
 /**
- * A Read place is kept only while its lesson is at Read (D22), so a save
- * that arrives after `read-done`, late or from another tab, leaves no row.
+ * A Read place is kept only while its lesson has not got past Read (D22),
+ * so a save that arrives after `read-done`, late or from another tab, leaves
+ * no row; one from Read just left the other way (Previous, a skip) is kept.
  */
-function atRead(tx: Tx, key: string): boolean {
+function beforeRecall(tx: Tx, key: string): boolean {
   const [, courseId, lessonId] = key.split(":")
   const row = tx
     .select({ position: lessonProgress.position })
@@ -2023,14 +2024,15 @@ function atRead(tx: Tx, key: string): boolean {
       )
     )
     .get()
-  return row?.position?.step === "read"
+  const step = row?.position?.step
+  return step === "warmup" || step === "guess" || step === "read"
 }
 
 function upsertDrafts(tx: Tx, drafts: readonly DraftView[]): void {
   for (const d of drafts) {
     if (!DRAFT_KEY.test(d.key))
       throw new DalError("bad_draft", `Not a draft key: ${d.key}`)
-    if (d.key.startsWith("read:") && !atRead(tx, d.key)) continue
+    if (d.key.startsWith("read:") && !beforeRecall(tx, d.key)) continue
     tx.insert(draft)
       .values(d)
       .onConflictDoUpdate({

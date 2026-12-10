@@ -211,7 +211,7 @@ export function ReadUnit({
   const lesson: LessonPosition = { step: "read" }
   useReportPosition({ session, lesson })
   const article = useRef<HTMLElement>(null)
-  const { resumeAt, fromStart, done, forget } = useReadPlace(
+  const { resumeAt, fromStart, done, undone, forget } = useReadPlace(
     placeKey,
     place,
     article
@@ -242,6 +242,7 @@ export function ReadUnit({
                 { session, lesson }
               )
               if (applied) forget()
+              else undone()
             })
           }
         >

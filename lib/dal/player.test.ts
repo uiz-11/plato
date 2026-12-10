@@ -2017,6 +2017,15 @@ describe("Resume Read (T007)", () => {
     expect(rows().map((d) => d.key)).toEqual([other])
   })
 
+  it("keeps a save that lands just after leaving Read for Guess first (D22)", async () => {
+    putLesson(db, ENC, L1, {
+      at: at - 864e5,
+      position: { step: "guess", index: 1 },
+    })
+    await saveDraftText({ key, text: "2", updatedAt: 5 })
+    expect(rows()).toMatchObject([{ key, text: "2" }])
+  })
+
   it("drops a save for a lesson with no progress (D22)", async () => {
     await saveDraftText({ key, text: "1", updatedAt: 5 })
     expect(rows()).toEqual([])

@@ -111,8 +111,9 @@ function reachedNow(article: HTMLElement | null): number | null {
 
 /**
  * Follows and saves the section reached (D21–D23), and finds where Read
- * resumes (D24). `done()` stops it for **Done reading**; `forget()` drops the
- * local copy once `read-done` is applied.
+ * resumes (D24). `done()` stops it for **Done reading**, `undone()` starts it
+ * again if that event does not go through, and `forget()` drops the local copy
+ * once it is applied.
  */
 export function useReadPlace(
   key: string,
@@ -120,11 +121,19 @@ export function useReadPlace(
   article: RefObject<HTMLElement | null>
 ) {
   const player = usePlayer()
+  // The runtime object changes with `busy` and `saving`; the listeners below
+  // stay put, so a pending save keeps its debounce.
+  const runtime = useRef(player)
+  useEffect(() => {
+    runtime.current = player
+  }, [player])
   const [resumeAt, setResumeAt] = useState<HTMLElement | null>(null)
-  const last = useRef<string | null>(null)
+  const last = useRef<DraftCopy | null>(null)
   const pending = useRef<DraftCopy | null>(null)
   const timer = useRef<number | null>(null)
   const stopped = useRef(false)
+  /** Where the resume scroll left the page: not a place the learner chose. */
+  const settled = useRef<number | null>(null)
 
   const flush = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current)
@@ -139,24 +148,24 @@ export function useReadPlace(
 
   const record = useCallback(
     (text: string) => {
-      if (stopped.current || text === last.current) return
-      last.current = text
+      if (stopped.current || text === last.current?.text) return
       const copy = { key, text, updatedAt: Date.now() }
-      player.setDraft(copy)
+      last.current = copy
+      runtime.current.setDraft(copy)
       writeLocalDraft(copy)
       pending.current = copy
       if (timer.current !== null) window.clearTimeout(timer.current)
       timer.current = window.setTimeout(flush, READ_PLACE_DEBOUNCE_MS)
     },
-    [key, player, flush]
+    [key, flush]
   )
 
   // Where to open: the newer of the local and the server copy (D22, D24).
   useLayoutEffect(() => {
     const best = chooseDraft(readLocalDraft(key), server)
     if (!best) return
-    last.current = best.text
-    player.setDraft(best)
+    last.current = best
+    runtime.current.setDraft(best)
     const all = sections(article.current)
     const n = parseReadPlace(best.text, all.length)
     // Restoring the saved place after hydration: localStorage is not
@@ -172,13 +181,20 @@ export function useReadPlace(
     if (!resumeAt) return
     const line = article.current?.querySelector('[data-slot="read-resume"]')
     ;(line ?? resumeAt).scrollIntoView({ block: "start" })
-    if (player.arrived()) resumeAt.focus({ preventScroll: true })
+    // Near the end of the page the scroll stops short, where D21's end rule
+    // would read the last section: that spot saves nothing.
+    settled.current = window.scrollY
+    if (runtime.current.arrived()) resumeAt.focus({ preventScroll: true })
     // Only when the resume heading is found.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeAt])
 
   useEffect(() => {
     const onScroll = () => {
+      if (settled.current !== null) {
+        if (window.scrollY === settled.current) return
+        settled.current = null
+      }
       const n = reachedNow(article.current)
       record(n === null ? "" : String(n))
     }
@@ -190,10 +206,16 @@ export function useReadPlace(
     return () => {
       window.removeEventListener("scroll", onScroll)
       document.removeEventListener("visibilitychange", onHidden)
-      // Leaving Read another way (Previous) keeps the place (D23).
-      if (!stopped.current) flush()
     }
   }, [article, record, flush])
+
+  // Leaving Read another way (⋯ Mark as skipped) keeps the place (D23).
+  useEffect(
+    () => () => {
+      if (!stopped.current) flush()
+    },
+    [flush]
+  )
 
   /** **Done reading**: nothing more is saved (D23). */
   const done = useCallback(() => {
@@ -201,18 +223,26 @@ export function useReadPlace(
     if (timer.current !== null) window.clearTimeout(timer.current)
     timer.current = null
     pending.current = null
-    player.clearDraft(key)
-  }, [key, player])
+    runtime.current.clearDraft(key)
+  }, [key])
+
+  /** **Done reading** did not go through: Read goes on saving. */
+  const undone = useCallback(() => {
+    stopped.current = false
+    if (last.current) runtime.current.setDraft(last.current)
+  }, [])
 
   const forget = useCallback(() => forgetLocalDraft(key), [key])
 
   /** **Read from the start** (D25): the title, scrolled to and focused. */
   const fromStart = useCallback(() => {
+    // Saved here too: already at the top, the scroll fires no event.
+    record("")
     window.scrollTo({ top: 0 })
     article.current
       ?.querySelector<HTMLElement>("h1")
       ?.focus({ preventScroll: true })
-  }, [article])
+  }, [article, record])
 
-  return { resumeAt, fromStart, done, forget }
+  return { resumeAt, fromStart, done, undone, forget }
 }
