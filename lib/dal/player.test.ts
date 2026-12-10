@@ -1764,6 +1764,19 @@ describe("v1.3 storage: warm-ups and typed answers (T001)", () => {
     expect(summaryOf(id)).toEqual(workBefore)
   })
 
+  it("moves on from a saved warm-up index past its prompts, recording nothing", async () => {
+    const id = await startWarmup()
+    db.update(lessonProgress)
+      .set({ position: { step: "warmup", index: 5 } })
+      .where(eq(lessonProgress.lessonId, L2))
+      .run()
+    expect(
+      await send(id, { expected: warmupAt(5) }, { kind: "warmup-next" })
+    ).toEqual({ ok: true })
+    expect(lessonRowOf(L2)!.position).toEqual({ step: "guess", index: 0 })
+    expect(warmups()).toEqual([])
+  })
+
   it("a re-sent warmup-next writes no second row", async () => {
     const id = await startWarmup()
     const first = randomUUID()

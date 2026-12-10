@@ -1757,36 +1757,38 @@ function applyLessonEvent(
       const position = advance({ kind: "warmup-next" })
       // The prompt just left is one attempt row, never an answer to grade or
       // schedule (v1.3 D1, D2).
+      // A saved index past the warm-up's prompts (its content changed) still
+      // moves on; there is no prompt to record.
       const index = from.step === "warmup" ? from.index : -1
       const prompt = warmup?.prompts[index]
-      if (!prompt)
-        throw new Error(`No warm-up prompt at ${JSON.stringify(from)}`)
-      const typed = cleanTyped(event.typed)
-      tx.insert(attempt)
-        .values({
-          id: env.id,
-          sessionId: row.id,
-          context: "warmup",
-          courseId,
-          conceptId: prompt.conceptId,
-          response: {
-            lesson: pos.lessonId,
-            prompt: index,
-            ...(typed ? { typed } : {}),
-          },
-          isRetry: false,
-          day,
-          answeredAt: at,
-        })
-        .run()
-      tx.delete(draft)
-        .where(
-          eq(
-            draft.key,
-            warmupDraftKey(courseId, pos.lessonId, prompt.conceptId)
+      if (prompt) {
+        const typed = cleanTyped(event.typed)
+        tx.insert(attempt)
+          .values({
+            id: env.id,
+            sessionId: row.id,
+            context: "warmup",
+            courseId,
+            conceptId: prompt.conceptId,
+            response: {
+              lesson: pos.lessonId,
+              prompt: index,
+              ...(typed ? { typed } : {}),
+            },
+            isRetry: false,
+            day,
+            answeredAt: at,
+          })
+          .run()
+        tx.delete(draft)
+          .where(
+            eq(
+              draft.key,
+              warmupDraftKey(courseId, pos.lessonId, prompt.conceptId)
+            )
           )
-        )
-        .run()
+          .run()
+      }
       save(position)
       return moved(position)
     }
