@@ -65,7 +65,7 @@ As a learner, I want to know when time is up, choose whether to finish Recall no
 **Acceptance Scenarios**
 
 1. **Given** the session reaches 0 min during a step, **when** the learner looks at the step, **then** it says the session ends after this step.
-2. **Given** time is up, **when** the learner finishes Read, **then** Plato asks once whether to do Recall now or stop for today.
+2. **Given** Recall does not fit the time left, including none (FR-010), **when** the learner finishes Read, **then** Plato asks once whether to do Recall now or stop for today.
 3. **Given** time ran out before the lesson finished, **when** the session's end screen shows, **then** it has no celebration.
 4. **Given** the learner left Read halfway, **when** they resume, **then** Read opens at the section they last reached, with a way back to the top.
 
@@ -114,7 +114,7 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 #### Time up and resuming
 
 - **FR-009** — When the session reaches 0 min, the player MUST say that the session ends after the current block or item (v1 FR-023).
-- **FR-010** — When time is up at the end of Read, Plato MUST ask once whether to do Recall now, with Recall's estimated time. **Recall now** continues into Recall and Add to your answers beyond the session budget, and the lesson ends as usual. **Stop for today** ends the session as today.
+- **FR-010** — When the session would end between Read and Recall because Recall does not fit the time left, whether or not time is up, Plato MUST ask once whether to do Recall now, with Recall's estimated time and the time left. **Recall now** continues into Recall and Add to your answers beyond the session budget, and the lesson ends as usual. **Stop for today** ends the session as today.
 - **FR-011** — The end screen of a session whose time ran out before its lesson finished MUST NOT show a celebration.
 - **FR-012** — Plato MUST save the last section of the brief the learner reached in Read. Resuming Read MUST open at that section, with a way back to the top.
 
