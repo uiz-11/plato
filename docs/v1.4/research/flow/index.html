@@ -42,7 +42,7 @@
 <body>
 <main>
 <h1>Learning flow review</h1>
-<p class="sub">Input for v1.4 scope (theme: a shorter, lighter session). Walked as a first-time learner on the fixture course <i>How encryption keeps secrets</i> (4 lessons, 2 checkpoints), desktop 1280×800, on <code>main</code> 16b1d32 with v1.3 not yet built. No real builds. Times are the app's own estimates (<code>EST</code> in <code>lib/engine/constants.ts</code>, reading at 220 words a minute); clicks and typing were counted on screen.</p>
+<p class="sub">Input for v1.4 scope (theme: a shorter, lighter session). Walked as a first-time learner on the fixture course <i>How encryption keeps secrets</i> (4 lessons, 2 checkpoints), desktop 1280×800 and phone 390×844, on <code>main</code> 16b1d32 with v1.3 not yet built. No real builds. Times are the app's own estimates (<code>EST</code> in <code>lib/engine/constants.ts</code>, reading at 220 words a minute); clicks and typing were counted on screen.</p>
 
 <div class="lead">
 <p><b>Finding.</b> A lesson takes about <b>14 min</b> (from Lesson 2 on). With three reviews first, the default <b>15 min</b> session holds exactly one lesson, with nothing to spare: a day with more reviews or a longer brief runs over, or ends after Read. Reading is about 5.5 min of the lesson; the other 8.5 min are five practice steps, with four places to type.</p>
@@ -53,7 +53,7 @@
 <div class="tw"><table class="sum">
   <thead><tr><th>#</th><th>Step</th><th>Proposal</th><th></th><th>Saves</th><th>Loses</th><th>Effort</th></tr></thead>
   <tbody>
-    <tr><td>R1</td><td>Warm up</td><td>Fold into the session's reviews</td><td><span class="sev cut">Merge</span></td><td class="n">~2 min</td><td>Little: reviews already retrieve the earlier lessons</td><td>Medium</td></tr>
+    <tr><td>R1</td><td>Warm up</td><td>Fold into the session's reviews</td><td><span class="sev cut">Merge</span></td><td class="n">~2 min</td><td>Nothing, if the reviews always include the previous lesson</td><td>Medium</td></tr>
     <tr><td>R2</td><td>Add to your answers</td><td>Off in the lesson; offered on the course's Answers tab and after a module</td><td><span class="sev opt">Optional</span></td><td class="n">~1.5 min</td><td>Some elaboration, for those who skip it</td><td>Small</td></tr>
     <tr><td>R3</td><td>Recall exercises</td><td>At most 2; short answers checked by tick only once</td><td><span class="sev light">Lighter</span></td><td class="n">~0.5–1 min</td><td>One practice item on a weak lesson</td><td>Small</td></tr>
     <tr><td>R4</td><td>Guess first</td><td>One guess instead of two</td><td><span class="sev light">Lighter</span></td><td class="n">~0.5 min</td><td>Little</td><td>Small</td></tr>
@@ -89,8 +89,9 @@
   <dl>
     <dt>Where</dt><dd>Start of every lesson after the first.</dd>
     <dt>What feels off</dt><dd>Three reviews, then three warm-ups that look and work the same (prompt, Show answer), on the same earlier lessons. A first-time learner can't tell the two apart; the only difference is that warm-ups aren't rated. Lesson 1's step row starts with <i>Warm up · none</i>, a step that isn't there.</dd>
-    <dt>For learning</dt><dd>Both are retrieval of earlier lessons; reviews are spaced and scheduled, warm-ups are not. Making sure the previous lesson's ideas are in today's reviews gives the same priming.</dd>
-    <dt>Proposal</dt><dd>When a session starts a lesson, add the previous lesson's due-soonest concepts to its reviews (rated as usual) and drop the Warm up step. v1.3 FR-013 (skip a reviewed concept) no longer needs doing.</dd>
+    <dt>For learning</dt><dd>Warm up activates prior knowledge: recalling the previous lesson just before a new one that builds on it. Reviews are spaced retrieval, picked by due date. Merged, the reviews keep both jobs only if they always include the previous lesson's ideas; picking by due date alone would lose the activation.</dd>
+    <dt>Proposal</dt><dd>When a session starts a lesson, its reviews always include the previous lesson's concepts (due or not, rated as usual), and the Warm up step goes.</dd>
+    <dt>Overlap with v1.3</dt><dd>v1.3 is building two warm-up changes: FR-013 (a warm-up skips concepts already reviewed) and the answer box in warm-ups (FR-005). If v1.4 takes R1, FR-013 is no longer needed; the answer box stays, in reviews. The maintainer decides R1 first, then whether v1.3 keeps FR-013.</dd>
     <dt>Saves · effort</dt><dd>~2 min and 3 screens per lesson. Medium: session building and the step row change; warm-up attempts from v1.3 become review attempts.</dd>
   </dl>
   <div class="shots">
@@ -116,7 +117,7 @@
   <dl>
     <dt>Where</dt><dd>Recall, after the tick screen.</dd>
     <dt>What feels off</dt><dd>A short-answer exercise asks for typing, then shows the sample answer, then asks again to <i>Tick what you covered</i>, then shows an explanation: four things on one screen, after the learner has already ticked their recall. Ticking nothing on the recall screen leads to “Practice what you missed (3)”.</dd>
-    <dt>For learning</dt><dd>Practising the missed points is valuable; the second self-check adds little over the confidence rating.</dd>
+    <dt>For learning</dt><dd>Practising the missed points is valuable, and it doesn't stop at the lesson: every missed point comes back in the spaced reviews of the following days, so one fewer exercise today costs little. The second self-check adds little over the confidence rating.</dd>
     <dt>Proposal</dt><dd>At most two exercises per lesson (today 2–3). A short answer shows the sample answer and the confidence buttons, without its own tick list.</dd>
     <dt>Saves · effort</dt><dd>0.5–1 min. Small to medium: the exercise count is a constant; the short-answer check changes how it is scored.</dd>
   </dl>
@@ -139,6 +140,7 @@
   <dl>
     <dt>What feels off</dt><dd>Nothing tells a new learner why they guess before reading or write before checking. The step names (<i>Guess first</i>, <i>Recall</i>, <i>Answers</i>) are the only explanation, and the blank “What do you remember?” box after six minutes of reading is the most likely place to give up.</dd>
     <dt>Proposal</dt><dd>The first time each step appears, one muted line under its title: “Guessing first makes the answer stick when you read it.” “Writing it down before checking is what makes it last.” Gone after the first lesson.</dd>
+    <dt>A way in</dt><dd>Recall also gets a starting point instead of a blank box: “This lesson made 3 points. What were they?” (the count is the lesson's key points), and a <i>Show a hint</i> link that lists the brief's section headings. The count costs nothing in learning; the headings make it cued recall, a little easier and a little less effective, so they stay behind the link.</dd>
     <dt>Saves · effort</dt><dd>No time; fewer people stop. Small.</dd>
   </dl>
   <div class="shots">
@@ -173,8 +175,24 @@
   </tbody>
 </table></div>
 
+<h2>On a phone</h2>
+<p class="sub">Reviews, then Lesson 2 and a checkpoint, at 390×844. The steps and counts are the same as on desktop; two costs grow.</p>
+<div class="tw"><table class="sum">
+  <thead><tr><th>Where</th><th>On a phone</th><th>Bears on</th></tr></thead>
+  <tbody>
+    <tr><td>Read</td><td>5.6 screens of scrolling for a ~4 min brief</td><td>Keep (R6); brief length is the builder's</td></tr>
+    <tr><td>Typing</td><td>Four boxes per lesson with the on-screen keyboard: Recall, one short answer, two in Add to your answers</td><td>R2, R3</td></tr>
+    <tr><td>Short-answer feedback</td><td>You wrote, Sample answer, three ticks and the explanation fill the screen; the explanation ends up just above <b>Next</b></td><td>R3</td></tr>
+    <tr><td>Recall</td><td>A blank box to fill with the on-screen keyboard, right after 5–6 screens of reading</td><td>R5</td></tr>
+  </tbody>
+</table></div>
+<div class="shots" style="margin-top:14px">
+  <figure style="flex:0 1 220px"><img src="shots/phone-recall-write.png" alt=""><figcaption>Recall on a phone</figcaption></figure>
+  <figure style="flex:0 1 220px"><img src="shots/phone-short-answer.png" alt=""><figcaption>Short-answer feedback on a phone</figcaption></figure>
+</div>
+
 <h2>Method and limits</h2>
-<p class="sub">Walked with a script that answers every screen like a learner (first option, short typed text, <i>Not sure</i>, <i>Partly</i>) and logs each screen; the walk was fast, so the 15 min budget never cut it and the whole course ran in one session. Times are the app's estimates, not measured on people. Phone not walked this round; typing costs more there, which favours R2 and R3. The fixture course's briefs may be longer or shorter than real ones.</p>
+<p class="sub">Walked with a script that answers every screen like a learner (first option, short typed text, <i>Not sure</i>, <i>Partly</i>) and logs each screen; the walk was fast, so the 15 min budget never cut it and the whole course ran in one session. Times are the app's estimates, not measured on people. The fixture course's briefs may be longer or shorter than real ones.</p>
 </main>
 </body>
 </html>
