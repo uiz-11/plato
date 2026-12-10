@@ -4,7 +4,7 @@ import { axe, isPhone, tapTargets } from "./audit"
 import { ENC, Seed } from "./seed"
 
 // Rereading a completed lesson from Syllabus (v1.3 T009, FR-014, SC-001,
-// wireframes M1–M4, D6–D10): only a Completed title opens the brief, the sheet
+// wireframes M1–M4, D15–D19): only a Completed title opens the brief, the sheet
 // names the lesson and opens at the top with no guesses, every way of closing
 // returns focus to the title, and nothing is written.
 
@@ -34,8 +34,9 @@ function seedCourse(withSession: boolean) {
 }
 
 /**
- * Requests that could write (D10): anything but a GET, a Server Action, or
- * an `/api/` call. The brief's images and fonts may load.
+ * Requests that could write (D19): anything but a GET, a Server Action, or
+ * an `/api/` call other than the shell's build stream. The brief's images and
+ * fonts may load.
  */
 function watchWrites(page: Page): Request[] {
   const seen: Request[] = []
@@ -43,7 +44,9 @@ function watchWrites(page: Page): Request[] {
     if (
       r.method() !== "GET" ||
       r.headers()["next-action"] !== undefined ||
-      new URL(r.url()).pathname.startsWith("/api/")
+      (new URL(r.url()).pathname.startsWith("/api/") &&
+        // The shell's build stream: read-only, and it reconnects on its own.
+        new URL(r.url()).pathname !== "/api/builds/events")
     )
       seen.push(r)
   })
@@ -65,7 +68,7 @@ async function openSheet(page: Page) {
   return sheet
 }
 
-/** Closed, with focus back on the title and the page where it was (D9). */
+/** Closed, with focus back on the title and the page where it was (D18). */
 async function expectClosed(page: Page, scrollY: number) {
   await expect(page.getByRole("dialog")).toBeHidden()
   await expect(page.getByRole("button", { name: TITLE })).toBeFocused()
@@ -82,7 +85,7 @@ for (const withSession of [false, true]) {
     const before = seed.learnerRows()
     const writes = watchWrites(page)
 
-    // Only Completed titles open a brief (D9): the others stay plain text.
+    // Only Completed titles open a brief (D18): the others stay plain text.
     const rows = page.locator("[data-slot=lesson-row]")
     await expect(rows).toHaveCount(ENC.lessons.length)
     for (const i of [1, 2, 3]) {
@@ -110,7 +113,7 @@ for (const withSession of [false, true]) {
 
     // First, while nothing has been focused yet: opened by a click that
     // doesn't focus the title, as in Safari, closing still returns focus to it
-    // (D9), not to the body or a title focused earlier.
+    // (D18), not to the body or a title focused earlier.
     await page.evaluate(() => (document.activeElement as HTMLElement).blur())
     await expect(page.getByRole("button", { name: TITLE })).not.toBeFocused()
     await page.getByRole("button", { name: TITLE }).dispatchEvent("click")
@@ -121,7 +124,7 @@ for (const withSession of [false, true]) {
       .click()
     await expectClosed(page, scrollY)
 
-    // The whole lesson, from the top, with no guesses (D7, D8, WF-M2).
+    // The whole lesson, from the top, with no guesses (D16, D17, WF-M2).
     const sheet = await openSheet(page)
     await expect(sheet.locator("[data-slot=sheet-title]")).toHaveText(
       `Lesson 1 · ${LESSON_1}`

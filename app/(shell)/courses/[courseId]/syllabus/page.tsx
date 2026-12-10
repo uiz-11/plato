@@ -252,7 +252,7 @@ function isActive(b: PartRow) {
 
 /**
  * What a _Completed_ lesson's title opens: the whole lesson's brief, rendered
- * here with the page (v1.3 D6, D8).
+ * here with the page (v1.3 D15, D17).
  */
 function rereadOf(l: SyllabusLesson, courseId: string) {
   if (!l.reread) return undefined

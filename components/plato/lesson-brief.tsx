@@ -15,7 +15,7 @@ import { BRIEF_SHEET_PREFIX } from "./player/logic"
 
 /**
  * The brief, with "Why this matters" right under its `# Title`. `reread` is
- * the whole lesson in a `BriefSheet` (v1.3 D8): its ids under
+ * the whole lesson in a `BriefSheet` (v1.3 D17): its ids under
  * `BRIEF_SHEET_PREFIX`, and no guesses, so no earlier pick shows.
  */
 export function LessonBrief({

@@ -265,7 +265,7 @@ export interface SyllabusLesson {
   menu: "skip" | "unskip" | null
   /** An unbuilt lesson's build status, shown instead of its learning one. */
   build: PartRow | null
-  /** A *Completed* lesson's brief and reading time, to reread (v1.3 FR-014, D6). */
+  /** A *Completed* lesson's brief and reading time, to reread (v1.3 FR-014, D15). */
   reread: { lesson: RenderedLesson; readMinutes: number } | null
 }
 
@@ -321,7 +321,7 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
       }
     })
 
-  // v1.3 D6: rendered with the page, from the memoized HAST.
+  // v1.3 D15: rendered with the page, from the memoized HAST.
   const reread = (lessonId: string): SyllabusLesson["reread"] => {
     const loaded = c.loaded.lessonsById.get(lessonId)
     const lesson = loaded && getRenderedLesson(courseId, lessonId)
