@@ -35,6 +35,7 @@ import {
   exitPlayerSession,
   getPlayerUnit,
   noteDraftKey,
+  readDraftKey,
   recallDraftKey,
   reviewDraftKey,
   saveDraftText,
@@ -1974,5 +1975,58 @@ describe("v1.3 storage: warm-ups and typed answers (T001)", () => {
     await draftAt("warmup:x:y:c-a")
     await draftAt("review:x:y:10")
     expect(draftRows()).toHaveLength(2)
+  })
+})
+
+describe("Resume Read (T007)", () => {
+  const L1 = "symmetric-ciphers"
+  const key = readDraftKey(ENC, L1)
+  const rows = () => db.select().from(draft).all()
+  const atRead = async () => {
+    putLesson(db, ENC, L1, { at: at - 864e5, position: { step: "read" } })
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    return id
+  }
+
+  it("keeps the section reached while at Read and shows it with the unit (D22)", async () => {
+    const id = await atRead()
+    await saveDraftText({ key, text: "2", updatedAt: 5 })
+    const view = await getPlayerUnit(id)
+    if (view.unit.kind !== "read") throw new Error(view.unit.kind)
+    expect(view.unit.placeKey).toBe(key)
+    expect(view.unit.place).toMatchObject({ key, text: "2", updatedAt: 5 })
+    // Nothing reached is a row with the empty text, not a deleted row.
+    await saveDraftText({ key, text: "", updatedAt: 6 })
+    expect(rows()).toMatchObject([{ key, text: "" }])
+  })
+
+  it("deletes it with read-done, and drops a later save without an error (D22, D23)", async () => {
+    const id = await atRead()
+    await saveDraftText({ key, text: "2", updatedAt: 5 })
+    const other = recallDraftKey(ENC, L1)
+    await saveDraftText({ key: other, text: "keys", updatedAt: 5 })
+    await send(id, await getPlayerUnit(id), { kind: "read-done" })
+    expect(rows().map((d) => d.key)).toEqual([other])
+
+    // A debounce or another tab, after the reading is done.
+    await saveDraftText({ key, text: "3", updatedAt: 7 })
+    await exitPlayerSession(id, {
+      activeMs: 0,
+      drafts: [{ key, text: "4", updatedAt: 8 }],
+    })
+    expect(rows().map((d) => d.key)).toEqual([other])
+  })
+
+  it("drops a save for a lesson with no progress (D22)", async () => {
+    await saveDraftText({ key, text: "1", updatedAt: 5 })
+    expect(rows()).toEqual([])
+  })
+
+  it("refuses a read key of the wrong shape", async () => {
+    for (const bad of ["read:x", "read:x:y:0", "read:X:y", "read:x:"])
+      await expect(
+        saveDraftText({ key: bad, text: "1", updatedAt: 1 }),
+        bad
+      ).rejects.toMatchObject({ code: "bad_draft" })
   })
 })

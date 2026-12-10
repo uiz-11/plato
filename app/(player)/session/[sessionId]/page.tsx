@@ -160,8 +160,10 @@ function Unit({ view }: { view: PlayerView }) {
           lessonId={unit.lessonId}
           pickingUp={unit.pickingUp}
           readMinutes={unit.readMinutes}
+          placeKey={unit.placeKey}
+          place={unit.place}
         >
-          <LessonBrief brief={unit.brief} />
+          <LessonBrief brief={unit.brief} sections />
           <BeyondLesson beyond={unit.beyond} courseId={unit.courseId} />
         </ReadUnit>
       )

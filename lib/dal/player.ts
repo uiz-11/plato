@@ -285,6 +285,9 @@ export interface ReadUnitView {
   readMinutes: number
   brief: BriefView
   beyond: BeyondView
+  /** The section reached, saved as a draft (D22). */
+  placeKey: string
+  place: DraftView | null
 }
 
 /** One board of step 5 (WF-E6): a key question the lesson advances. */
@@ -799,6 +802,10 @@ function readAnswered(tx: Tx, attemptId: string): AnsweredView | null {
 export const recallDraftKey = (courseId: string, lessonId: string) =>
   `recall:${courseId}:${lessonId}`
 
+/** The draft key of the Read section reached (D22). */
+export const readDraftKey = (courseId: string, lessonId: string) =>
+  `read:${courseId}:${lessonId}`
+
 function readDraft(db: Conn, key: string): DraftView | null {
   return db.select().from(draft).where(eq(draft.key, key)).get() ?? null
 }
@@ -967,6 +974,7 @@ function beyondOf(lesson: Lesson, rendered: RenderedLesson): BeyondView {
 function readUnit({ tx, cp, lessonId, pickingUp }: LessonCtx): ReadUnitView {
   const loaded = lessonOf(cp, lessonId)
   const brief = lessonBrief(tx, cp.course.id, lessonId)
+  const placeKey = readDraftKey(cp.course.id, lessonId)
   return {
     kind: "read",
     courseId: cp.course.id,
@@ -975,6 +983,8 @@ function readUnit({ tx, cp, lessonId, pickingUp }: LessonCtx): ReadUnitView {
     readMinutes: loaded.readMinutes,
     brief,
     beyond: beyondOf(loaded.lesson, brief.lesson),
+    placeKey,
+    place: readDraft(tx, placeKey),
   }
 }
 
@@ -1836,6 +1846,10 @@ function applyLessonEvent(
     case "read-done": {
       const position = advance({ kind: "read-done" })
       save(position)
+      // Nothing is kept once the reading is done (D23).
+      tx.delete(draft)
+        .where(eq(draft.key, readDraftKey(courseId, pos.lessonId)))
+        .run()
       return moved(position)
     }
     case "recall-write": {
@@ -1991,12 +2005,32 @@ function afterTarget(
 // --- Exit and drafts --------------------------------------------------------
 
 const DRAFT_KEY =
-  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5]|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+)$/
+  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5]|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+|read:[a-z0-9-]+:[a-z0-9-]+)$/
+
+/**
+ * A Read place is kept only while its lesson is at Read (D22), so a save
+ * that arrives after `read-done`, late or from another tab, leaves no row.
+ */
+function atRead(tx: Tx, key: string): boolean {
+  const [, courseId, lessonId] = key.split(":")
+  const row = tx
+    .select({ position: lessonProgress.position })
+    .from(lessonProgress)
+    .where(
+      and(
+        eq(lessonProgress.courseId, courseId),
+        eq(lessonProgress.lessonId, lessonId)
+      )
+    )
+    .get()
+  return row?.position?.step === "read"
+}
 
 function upsertDrafts(tx: Tx, drafts: readonly DraftView[]): void {
   for (const d of drafts) {
     if (!DRAFT_KEY.test(d.key))
       throw new DalError("bad_draft", `Not a draft key: ${d.key}`)
+    if (d.key.startsWith("read:") && !atRead(tx, d.key)) continue
     tx.insert(draft)
       .values(d)
       .onConflictDoUpdate({

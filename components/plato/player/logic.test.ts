@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { chooseDraft, exclusiveRunner } from "./logic"
+import {
+  chooseDraft,
+  exclusiveRunner,
+  parseReadPlace,
+  readSectionReached,
+} from "./logic"
 
 describe("chooseDraft", () => {
   const draft = (text: string, updatedAt: number) => ({
@@ -47,5 +52,39 @@ describe("exclusiveRunner", () => {
       })
     ).rejects.toThrow("redirect")
     expect(await run(async () => {})).toBe(true)
+  })
+})
+
+describe("parseReadPlace (v1.3 D24)", () => {
+  it("reads a whole number below the section count", () => {
+    expect(parseReadPlace("0", 5)).toBe(0)
+    expect(parseReadPlace("4", 5)).toBe(4)
+  })
+
+  it.each([null, undefined, "", "abc", "-1", "99", "5", "1.5", " 2", "2 "])(
+    "opens at the top for %j",
+    (text) => {
+      expect(parseReadPlace(text, 5)).toBeNull()
+    }
+  )
+})
+
+describe("readSectionReached (v1.3 D21)", () => {
+  const tops = [100, 400, 700]
+
+  it("is the last heading at or above the line", () => {
+    expect(readSectionReached(tops, 399, false)).toBe(0)
+    expect(readSectionReached(tops, 400, false)).toBe(1)
+    expect(readSectionReached(tops, 401, false)).toBe(1)
+    expect(readSectionReached([-900, -300, 50], 250, false)).toBe(2)
+  })
+
+  it("is none above the first heading", () => {
+    expect(readSectionReached(tops, 99, false)).toBeNull()
+    expect(readSectionReached([], 500, true)).toBeNull()
+  })
+
+  it("is the last section at the end of a page that can scroll", () => {
+    expect(readSectionReached(tops, 99, true)).toBe(2)
   })
 })

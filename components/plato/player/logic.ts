@@ -46,3 +46,35 @@ export function exclusiveRunner(onBusy: (busy: boolean) => void) {
     }
   }
 }
+
+/**
+ * The saved Read section (D22) as a section number, or null to open at the
+ * top: anything but a whole number below `count` (D24).
+ */
+export function parseReadPlace(
+  text: string | null | undefined,
+  count: number
+): number | null {
+  if (!text || !/^[0-9]+$/.test(text)) return null
+  const n = Number(text)
+  return n < count ? n : null
+}
+
+/**
+ * The section reached (D21): the last `##` heading whose top is at or above
+ * `line`, or the last section when the page can scroll and is at its end.
+ * `tops` are the headings' tops in document order; null is none reached.
+ */
+export function readSectionReached(
+  tops: readonly number[],
+  line: number,
+  atEnd: boolean
+): number | null {
+  if (tops.length === 0) return null
+  if (atEnd) return tops.length - 1
+  let reached: number | null = null
+  tops.forEach((top, i) => {
+    if (top <= line) reached = i
+  })
+  return reached
+}

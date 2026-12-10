@@ -8,6 +8,8 @@ import type { LessonPosition, SessionPosition } from "@/lib/engine/types"
 
 import { ActionBar } from "./action-bar"
 import { Options } from "./exercise"
+import type { DraftCopy } from "./logic"
+import { ReadPlaceProvider, useReadPlace } from "./read-place"
 import { RecallPrompt } from "./recall-prompt"
 import { PickingUp } from "./recall-unit"
 import { usePlayer, useReportPosition } from "./runtime"
@@ -190,11 +192,16 @@ export function ReadUnit({
   lessonId,
   pickingUp,
   readMinutes,
+  placeKey,
+  place,
   children,
 }: {
   lessonId: string
   pickingUp: boolean
   readMinutes: number
+  /** The section reached, saved as a draft (D22). */
+  placeKey: string
+  place: DraftCopy | null
   /** The brief and Beyond, rendered on the server. */
   children: React.ReactNode
 }) {
@@ -203,11 +210,22 @@ export function ReadUnit({
   const session: SessionPosition = { unit: "lesson", lessonId }
   const lesson: LessonPosition = { step: "read" }
   useReportPosition({ session, lesson })
+  const article = useRef<HTMLElement>(null)
+  const { resumeAt, fromStart, done, forget } = useReadPlace(
+    placeKey,
+    place,
+    article
+  )
   return (
     <div className="flex flex-1 flex-col gap-4">
-      {pickingUp ? <PickingUp /> : null}
+      {/* Resuming at a section, the line sits above it instead (D24). */}
+      {pickingUp && !resumeAt ? <PickingUp /> : null}
       <p className="text-xs text-muted-foreground">~{readMinutes} min read</p>
-      <article className="min-w-0">{children}</article>
+      <ReadPlaceProvider value={{ resumeAt, fromStart }}>
+        <article ref={article} className="min-w-0">
+          {children}
+        </article>
+      </ReadPlaceProvider>
       {/* Not pinned: §9 Phone pins the submit, confidence and Next buttons,
           and a pinned Done reading would cover the brief and end Read on a
           stray tap. */}
@@ -218,7 +236,12 @@ export function ReadUnit({
           disabled={pending || player.busy}
           onClick={() =>
             startTransition(async () => {
-              await player.finish({ kind: "read-done" }, { session, lesson })
+              done()
+              const applied = await player.finish(
+                { kind: "read-done" },
+                { session, lesson }
+              )
+              if (applied) forget()
             })
           }
         >
