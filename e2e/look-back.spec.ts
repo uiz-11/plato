@@ -97,6 +97,10 @@ test("No key answers or writes anything behind a look-back @phone", async ({
   await page.getByRole("button", { name: "Back to review 2" }).click()
   await expect(page.getByRole("heading", { name: review(2) })).toBeVisible()
   expect(seed.learnerRows()).toEqual(before)
+  // Enter did not reveal the answer of the screen that was hidden: nothing
+  // is written by it, so the database alone cannot tell.
+  await expect(page.getByRole("button", { name: "Show answer" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Answer" })).toHaveCount(0)
 })
 
 test("A look-back that cannot be read does not open @phone", async ({
