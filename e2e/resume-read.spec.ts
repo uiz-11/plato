@@ -155,6 +155,61 @@ test("Done reading right after a scroll keeps nothing (D23) @phone", async ({
   expect(sent.slice(atDone)).toEqual([])
 })
 
+test("nothing is saved while Done reading is on its way (D23)", async ({
+  page,
+}) => {
+  atRead()
+  await startSession(page)
+  const sent: string[] = []
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.postData()?.includes(KEY)) sent.push(r.url())
+  })
+  // Hold read-done back, so the learner can still scroll before Recall.
+  await page.route("**/session/**", async (route) => {
+    if (route.request().postData()?.includes("read-done"))
+      await new Promise((r) => setTimeout(r, 2500))
+    await route.continue()
+  })
+  await page.getByRole("button", { name: "Done reading" }).click()
+  await scrollToSection(page, 2)
+  await page.waitForTimeout(1500)
+  expect(sent).toEqual([])
+  await expect(
+    page.getByRole("textbox", { name: "What do you remember?" })
+  ).toBeVisible()
+  expect(seed.draft(KEY)).toBeUndefined()
+  expect(await localCopy(page)).toBeNull()
+})
+
+test("the end of the page counts as the last section (D21)", async ({
+  page,
+}) => {
+  atRead()
+  await startSession(page)
+  // Tall enough that at the end of the page the last heading is still below
+  // the one-third line, yet the page can scroll.
+  const { below, header, height } = await section(page, 3).evaluate((h) => ({
+    below:
+      document.documentElement.scrollHeight -
+      (h.getBoundingClientRect().top + window.scrollY),
+    header: document
+      .querySelector('[data-slot="player-header"]')!
+      .getBoundingClientRect().bottom,
+    height: document.documentElement.scrollHeight,
+  }))
+  const tall = Math.ceil(1.5 * below + header + 40)
+  expect(tall).toBeLessThan(height - 100)
+  await page.setViewportSize({
+    width: page.viewportSize()!.width,
+    height: tall,
+  })
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight)
+  )
+  expect(await placeOf(page, 3)).toBeGreaterThan(1 / 3)
+  await expect.poll(() => seed.draft(KEY), { timeout: 5000 }).toBe("3")
+})
+
 test("the place is sent at once when the page turns hidden (D22)", async ({
   page,
 }) => {
