@@ -148,7 +148,8 @@ for (const withSession of [false, true]) {
 
     // Opened by a click that doesn't focus the title, as in Safari: closing
     // still returns focus to it (D4).
-    await page.locator("body").focus()
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    await expect(page.getByRole("button", { name: TITLE })).not.toBeFocused()
     await page.getByRole("button", { name: TITLE }).dispatchEvent("click")
     await expect(page.getByRole("dialog")).toBeVisible()
     await page
