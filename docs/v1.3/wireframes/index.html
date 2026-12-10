@@ -672,6 +672,10 @@
   /* phone body text */
   .phone .prose p { font-size: 14px; }
   /* #63: build controls */
+  .chg { border: 1px solid var(--edge); border-radius: var(--r-m); padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+  .chg .k { font-size: 11px; color: var(--mid); }
+  .chg ins { text-decoration: none; background: var(--fill); border-bottom: 1.5px solid var(--ink); }
+  .chg del { color: var(--mid); }
   #build .bs b { width: 110px; }
   #build .ic.on { background: var(--fill); border-color: var(--ink); color: var(--ink); }
   .bs .act3 { margin-left: auto; font-size: 12px; color: var(--mid); }
@@ -1857,14 +1861,14 @@
         <div class="app">
           <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Pausing…</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work</div>
-              <div class="s" style="margin-top:4px"><span class="pausing"></span> Pausing after the current search · about 1 min</div></div><span class="ic">⋯</span></div><div class="alrt info"><span class="ai">ⅱ</span><div class="grow"><div class="t">Pausing <i class="n">1</i></div><div class="s">Research is in the middle of a search. The build pauses when that search is saved, in about a minute. Nothing already done is lost.</div></div></div>
+              <div class="s" style="margin-top:4px"><span class="pausing"></span> Pausing after the current search · about 1 min <i class="n">1</i></div></div><span class="ic">⋯</span></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
               <div class="bs now"><span class="mk"><span class="pausing"></span></span><b>Research</b><span class="ex">Finishing this search, then pausing</span></div>
             </div><div class="req"><div class="spread"><span class="k">Your request</span></div><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The pause waits for the next saved point. The status line and the stage say what it's waiting for and roughly how long. The amber ring is the pausing state; the sidebar says <i>Pausing…</i>.</span></li>
+        <li><i class="n">1</i><span>The pause waits for the next saved point, so the search already paid for isn't thrown away. No extra card: the status line and the stage say what it's waiting for and roughly how long. The amber ring is the pausing state; the sidebar says <i>Pausing…</i>.</span></li>
       </ol>
     </figure>
     <figure class="d">
@@ -1958,13 +1962,15 @@
         <div class="dlg" style="width:440px">
           <div class="t" style="font-size:15px">Rebuild with your edited request?</div>
           <div class="s">The build starts again from Key questions.</div>
+          <div class="chg"><div class="k">Your change <i class="n">1</i></div><div>…want to read tide tables with confidence. <ins>Skip the astronomy maths; focus on UK coastal tides.</ins></div></div>
           <div class="kr"><b>Keeps</b><span>Nothing</span><b>Replaces</b><span>Key questions (5 questions) and Scope (2 modules, 4 lessons). Research runs again.</span></div>
-          <div class="s">This uses your ChatGPT plan again. Your old request text isn't kept. <i class="n">1</i></div>
+          <div class="s">This uses your ChatGPT plan again. Your old request text isn't kept. <i class="n">2</i></div>
           <div class="acts"><span class="btn ghost sm">Not now</span><span class="btn sm">Save and rebuild</span></div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Same <i>Keeps / Replaces</i> block as G5, so both rebuilds read the same way. Not now goes back to the text box with the edit kept.</span></li>
+        <li><i class="n">1</i><span>The last look at the old text before it's gone: added words are highlighted, removed words struck through. Only the changed sentences show, with a few words before them (…), so a long request doesn't fill the dialog.</span></li>
+        <li><i class="n">2</i><span>Same <i>Keeps / Replaces</i> block as G5, so both rebuilds read the same way. Not now goes back to the text box with the edit kept.</span></li>
       </ol>
     </figure>
   </div>
