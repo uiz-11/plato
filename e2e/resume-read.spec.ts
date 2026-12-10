@@ -135,17 +135,59 @@ test("Done reading right after a scroll keeps nothing (D23) @phone", async ({
 }) => {
   atRead()
   await startSession(page)
+  const sent: string[] = []
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.postData()?.includes(KEY)) sent.push(r.url())
+  })
   await scrollToSection(page, 3)
   // Mirrored locally at once; the server save is still pending.
   await expect.poll(() => localCopy(page)).toContain('"text":"3"')
   expect(seed.draft(KEY)).toBeUndefined()
   await page.getByRole("button", { name: "Done reading" }).click()
+  const atDone = sent.length
   await expect(
     page.getByRole("textbox", { name: "What do you remember?" })
   ).toBeVisible()
   await page.waitForTimeout(2000)
   expect(seed.draft(KEY)).toBeUndefined()
   expect(await localCopy(page)).toBeNull()
+  // The pending save was cancelled, not just dropped by the server.
+  expect(sent.slice(atDone)).toEqual([])
+})
+
+test("the place is sent at once when the page turns hidden (D22)", async ({
+  page,
+}) => {
+  atRead()
+  await startSession(page)
+  await scrollToSection(page, 2)
+  await expect.poll(() => localCopy(page)).toContain('"text":"2"')
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden" })
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  // Well before the 1 s debounce.
+  await expect
+    .poll(() => seed.draft(KEY), { timeout: 600, intervals: [50] })
+    .toBe("2")
+})
+
+test("arriving from Guess first opens at the section, focused (D24) @phone", async ({
+  page,
+}) => {
+  seed
+    .reset()
+    .startLesson(ENC.id, LESSON, { step: "guess", index: 1 })
+    .guess(ENC.id, LESSON, "g-caesar", "g-caesar-millions")
+    .saveDraft(KEY, "2")
+  await page.goto("/")
+  await page.getByRole("button", { name: "Start session" }).click()
+  await page
+    .getByText("A public, well-studied algorithm with a long random key")
+    .click()
+  await page.getByRole("button", { name: "Lock in guess" }).click()
+  await expectOpenAt(page, 2)
+  await expect(section(page, 2)).toBeFocused()
 })
 
 test("a saved place that is not a section opens at the top (D24)", async ({

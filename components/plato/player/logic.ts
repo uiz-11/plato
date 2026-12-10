@@ -62,7 +62,7 @@ export function parseReadPlace(
 
 /**
  * The section reached (D21): the last `##` heading whose top is at or above
- * `line`, or the last section when the page can scroll and is at its end.
+ * `line`, or the last section when the page is scrolled to its end.
  * `tops` are the headings' tops in document order; null is none reached.
  */
 export function readSectionReached(

@@ -98,10 +98,10 @@ function reachedNow(article: HTMLElement | null): number | null {
   const header = document.querySelector('[data-slot="player-header"]')
   const top = header ? header.getBoundingClientRect().bottom : 0
   const line = top + (window.innerHeight - top) / 3
-  const doc = document.documentElement
-  const scrollable = doc.scrollHeight > window.innerHeight + 1
+  // Called on scroll, so the page can scroll (D21).
   const atEnd =
-    scrollable && window.scrollY + window.innerHeight >= doc.scrollHeight - 1
+    window.scrollY + window.innerHeight >=
+    document.documentElement.scrollHeight - 1
   return readSectionReached(
     sections(article).map((h) => h.getBoundingClientRect().top),
     line,
