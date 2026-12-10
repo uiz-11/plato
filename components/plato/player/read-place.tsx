@@ -132,8 +132,14 @@ export function useReadPlace(
   const pending = useRef<DraftCopy | null>(null)
   const timer = useRef<number | null>(null)
   const stopped = useRef(false)
-  /** Where the resume scroll left the page: not a place the learner chose. */
-  const settled = useRef<number | null>(null)
+  /**
+   * After the resume scroll, until the learner scrolls themselves: scrolls
+   * from the resume itself, images loading or the end of the page are not a
+   * place the learner chose.
+   */
+  const settled = useRef(false)
+  /** A save `done()` cancelled, for `undone()` to put back. */
+  const cancelled = useRef<DraftCopy | null>(null)
 
   const flush = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current)
@@ -176,14 +182,24 @@ export function useReadPlace(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
+  // Read sets the scroll itself: a reload must not restore the old offset
+  // after the resume scroll (D24).
+  useEffect(() => {
+    const was = history.scrollRestoration
+    history.scrollRestoration = "manual"
+    return () => {
+      history.scrollRestoration = was
+    }
+  }, [])
+
   // Open at the section, its line above it, at once (D24).
   useLayoutEffect(() => {
     if (!resumeAt) return
     const line = article.current?.querySelector('[data-slot="read-resume"]')
     ;(line ?? resumeAt).scrollIntoView({ block: "start" })
     // Near the end of the page the scroll stops short, where D21's end rule
-    // would read the last section: that spot saves nothing.
-    settled.current = window.scrollY
+    // would read the last section: nothing is saved until the learner moves.
+    settled.current = true
     if (runtime.current.arrived()) resumeAt.focus({ preventScroll: true })
     // Only when the resume heading is found.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -191,20 +207,25 @@ export function useReadPlace(
 
   useEffect(() => {
     const onScroll = () => {
-      if (settled.current !== null) {
-        if (window.scrollY === settled.current) return
-        settled.current = null
-      }
+      if (settled.current) return
       const n = reachedNow(article.current)
       record(n === null ? "" : String(n))
     }
     const onHidden = () => {
       if (document.visibilityState === "hidden") flush()
     }
+    const onInput = () => {
+      settled.current = false
+    }
+    const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const
     window.addEventListener("scroll", onScroll, { passive: true })
+    for (const e of inputs)
+      window.addEventListener(e, onInput, { passive: true, capture: true })
     document.addEventListener("visibilitychange", onHidden)
     return () => {
       window.removeEventListener("scroll", onScroll)
+      for (const e of inputs)
+        window.removeEventListener(e, onInput, { capture: true })
       document.removeEventListener("visibilitychange", onHidden)
     }
   }, [article, record, flush])
@@ -222,6 +243,7 @@ export function useReadPlace(
     stopped.current = true
     if (timer.current !== null) window.clearTimeout(timer.current)
     timer.current = null
+    cancelled.current = pending.current
     pending.current = null
     runtime.current.clearDraft(key)
   }, [key])
@@ -230,7 +252,10 @@ export function useReadPlace(
   const undone = useCallback(() => {
     stopped.current = false
     if (last.current) runtime.current.setDraft(last.current)
-  }, [])
+    pending.current = cancelled.current
+    cancelled.current = null
+    flush()
+  }, [flush])
 
   const forget = useCallback(() => forgetLocalDraft(key), [key])
 
