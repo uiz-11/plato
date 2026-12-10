@@ -2212,6 +2212,12 @@ describe("v1.3 time up and the Recall question (T006)", () => {
     })
     const warm = await startNewSession({ kind: "standard", courseId: ENC })
     await getPlayerUnit(warm.id)
+    // Entering in a new session starts the warm-up again (v1.3 D37): put
+    // this session at its last prompt, so the next step is Guess first.
+    db.update(lessonProgress)
+      .set({ position: { step: "warmup", index: 2 } })
+      .where(eq(lessonProgress.lessonId, L2))
+      .run()
     expect(
       await send(
         warm.id,
