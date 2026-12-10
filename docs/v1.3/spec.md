@@ -154,4 +154,4 @@ As a learner, I want a warm-up not to ask what I was just reviewed on.
 
 - A lesson completed in an earlier session is reread from _Syllabus_ (FR-014), without its earlier answers.
 - In a checkpoint, looking back can show an earlier exercise's feedback while the learner is on a later one. That feedback was already on screen when they answered, so the release accepts it.
-- A lesson summary (O2), "Last time" on resume (O3), reading mode (#32), build controls (#63), deleting courses (#65) and corrections (#92) are planned for v1.4.
+- A lesson summary (O2), "Last time" on resume (O3), build controls (#63), deleting courses (#65) and corrections (#92) are planned for v1.4.
