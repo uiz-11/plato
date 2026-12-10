@@ -8,7 +8,11 @@ import { cache } from "react"
 import { ACTIVE_BUILD_STATES } from "@/lib/builder/types"
 import { requireLearner } from "@/lib/auth/learner"
 import { today } from "@/lib/clock"
-import { getRenderedCourse } from "@/lib/content/render"
+import {
+  getRenderedCourse,
+  getRenderedLesson,
+  type RenderedLesson,
+} from "@/lib/content/render"
 import { getDb } from "@/lib/db/client"
 import { answerNote, conceptSchedule } from "@/lib/db/schema"
 import type { BuildBlock } from "@/lib/chatgpt/state"
@@ -261,6 +265,8 @@ export interface SyllabusLesson {
   menu: "skip" | "unskip" | null
   /** An unbuilt lesson's build status, shown instead of its learning one. */
   build: PartRow | null
+  /** A *Completed* lesson's brief and reading time, to reread (v1.3 FR-014, D1). */
+  reread: { lesson: RenderedLesson; readMinutes: number } | null
 }
 
 export interface SyllabusModule {
@@ -315,6 +321,13 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
       }
     })
 
+  // v1.3 D1: rendered with the page, from the memoized HAST.
+  const reread = (lessonId: string): SyllabusLesson["reread"] => {
+    const loaded = c.loaded.lessonsById.get(lessonId)
+    const lesson = loaded && getRenderedLesson(courseId, lessonId)
+    return loaded && lesson ? { lesson, readMinutes: loaded.readMinutes } : null
+  }
+
   const partial = isPartial(c)
   const builds = partial ? readRequestBuilds(getDb()) : []
   const block = partial ? readBuildBlock() : null
@@ -358,6 +371,7 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
             c.lessons.get(id)?.position ?? null
           ),
           mastery: status === "completed" ? conceptMastery(id) : null,
+          reread: status === "completed" ? reread(id) : null,
           // Only a built lesson can be skipped (lessons.ts refuses others).
           menu: !c.loaded.lessonsById.has(id)
             ? null
