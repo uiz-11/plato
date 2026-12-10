@@ -840,12 +840,12 @@
     <div>FR-006</div><div>Typed answer next to the prepared answer; the learner still rates</div><div>J2, J3, J5, A7</div>
     <div>FR-007</div><div>Checkpoint result: exercises by lesson, right or wrong, the answer under each wrong one, each opens its look-back</div><div><a href="#ckresult">K1–K4</a></div>
     <div>FR-008</div><div>Reread on lessons with a miss; “come back in reviews” line</div><div>K1, K3</div>
-    <div>FR-009</div><div>At 0 min, say the session ends after the current block or item</div><div><a href="#timeup">L1</a>, L4</div>
-    <div>FR-010</div><div>Recall now or Stop for today, at the end of Read</div><div>L2, L5</div>
+    <div>FR-009</div><div>At 0 min, say the session ends after the current block or item</div><div><a href="#timeup">L1</a>, L5</div>
+    <div>FR-010</div><div>Recall now or Stop for today, at the end of Read</div><div>L2, L6</div>
     <div>FR-011</div><div>No celebration when time ran out mid-lesson</div><div>L3</div>
-    <div>FR-012</div><div>Resume Read at the last section reached, with Read from the start</div><div>L6</div>
+    <div>FR-012</div><div>Resume Read at the last section reached, with Read from the start</div><div>L4</div>
     <div>FR-013</div><div>Warm up skips a concept reviewed earlier in the session</div><div>Behaviour only</div>
-    <div>FR-014</div><div>Reread on each Completed lesson in Syllabus</div><div><a href="#reread">M1–M4</a></div>
+    <div>FR-014</div><div>A Completed lesson's title in Syllabus opens its brief</div><div><a href="#reread">M1–M4</a></div>
   </div>
   <p>Sections C, E, G and H are earlier explorations for later versions (#29, #65, #63, #92), kept here until v1.4 starts; reading mode (#32) was dropped; I is the v1.2 walk-through, already shipped.</p>
 </header>
@@ -873,7 +873,7 @@
   <div class="sflow">
     <span class="st">Review 1<small>…</small></span><span class="ar">‹</span><span class="st">Review 3</span><span class="ar">‹</span><span class="st">Warm up 1–3<small>Lesson 3</small></span><span class="ar">‹</span><span class="st">Guess 1–2</span><span class="ar">‹</span><span class="st">Read</span><span class="ar">‹</span><span class="st">Recall notes</span><span class="ar">‹</span><span class="st">Exercise 1–3</span><span class="ar">‹</span><span class="st">Answers</span><span class="ar">‹</span><span class="st">Checkpoint Q1–6</span>
   </div>
-  <p class="sub" style="margin-top:-10px">The order <b>Previous</b> walks: the session's own order, one screen per item. A wrong <i>Sure</i> that came back later is two screens, in the order they happened. The first screen of the session has no Previous.</p>
+  <p class="sub" style="margin-top:-10px">The order <b>Previous</b> walks: the session's own order, one screen per item. A wrong <i>Sure</i> that came back later is two screens, in the order they happened. On the session's first screen Previous is disabled, kept in place (A7).</p>
   <div class="row">
 
     <figure class="d">
@@ -1025,7 +1025,7 @@
       <div class="win">
         <div class="ptop"><span class="ic">×</span><span class="ttl">Checkpoint 1 <span class="tag dark">open</span></span><span class="time">9 min left</span><span class="ic">⋯</span></div>
         <div class="main player" style="padding-top:20px; gap:12px">
-          <div class="lb">4 of 6 · Lessons 1–2</div>
+          <div class="lb">4 of 6 · Lesson 1</div>
           <div class="t" style="font-size:16px">What causes the second high tide, on the side of Earth away from the Moon?</div>
           <div class="opt mx">The Sun pulls the water there</div>
           <div class="opt ok2">The Moon pulls Earth away from that water</div>
@@ -1303,9 +1303,12 @@
             <div class="ckrow"><span class="mk">✓</span><span>Which way does the tidal bulge face?</span><span class="cv">›</span></div>
           </div>
           <div class="ckg">
-            <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="sc">2 of 3 right</span><span class="rr u">Reread</span></div>
+            <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="sc">1 of 2 right</span><span class="rr u">Reread</span></div>
             <div class="ckrow bad"><span class="mk">✗</span><span>Which sentence is wrong, and how should it read?<span class="s">You picked: the second sentence</span></span><span class="cv">›</span></div>
             <div class="ckrow"><span class="mk">✓</span><span>Why does the Moon pull harder than the Sun?</span><span class="cv">›</span></div>
+          </div>
+          <div class="ckg">
+            <div class="gh"><b>Lesson 3 · Spring and neap tides</b><span class="sc">1 of 1 right</span></div>
             <div class="ckrow"><span class="mk">✓</span><span>Spring tides happen about every ___ days.</span><span class="cv">›</span></div>
           </div>
           <div class="nextl"><span><b>What happens next</b> · The ideas behind the three you missed come back in your reviews. <i class="n">3</i></span></div>
@@ -1325,7 +1328,7 @@
       <div class="win">
         <div class="ptop"><span class="ic">×</span><span class="ttl">Checkpoint 1 <span class="tag solid">done</span></span><span class="time">7 min left</span><span class="ic">⋯</span></div>
         <div class="main player" style="padding-top:20px; gap:12px">
-          <div class="lb">1 of 6 · Lesson 1</div>
+          <div class="lb">4 of 6 · Lesson 1</div>
           <div class="t" style="font-size:16px">What causes the second high tide, on the side of Earth away from the Moon?</div>
           <div class="opt mx">The Sun pulls the water there</div>
           <div class="opt ok2">The Moon pulls Earth away from that water</div>
@@ -1356,9 +1359,12 @@
             <div class="ckrow"><span class="mk">✓</span><span>Which way does the bulge face?</span><span class="cv">›</span></div>
           </div>
           <div class="ckg">
-            <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="rr u">Reread</span><span class="sc" style="flex-basis:100%">2 of 3 right</span></div>
+            <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="rr u">Reread</span><span class="sc" style="flex-basis:100%">1 of 2 right</span></div>
             <div class="ckrow bad"><span class="mk">✗</span><span>Which sentence is wrong?<span class="s">You picked: the second sentence</span></span><span class="cv">›</span></div>
             <div class="ckrow"><span class="mk">✓</span><span>Why does the Moon pull harder?</span><span class="cv">›</span></div>
+          </div>
+          <div class="ckg">
+            <div class="gh"><b>Lesson 3 · Spring and neap tides</b><span class="sc" style="margin-left:auto">1 of 1 right</span></div>
             <div class="ckrow"><span class="mk">✓</span><span>Spring tides: every ___ days</span><span class="cv">›</span></div>
           </div>
           <div class="nextl"><span><b>What happens next</b> · The ideas behind the three you missed come back in your reviews.</span></div>
@@ -1384,12 +1390,15 @@
             <div class="ckrow"><span class="mk">✓</span><span>Which way does the bulge face?</span><span class="cv">›</span></div>
           </div>
           <div class="ckg">
-            <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="sc" style="margin-left:auto">3 of 3 right</span></div>
+            <div class="gh"><b>Lesson 2 · The Moon's pull</b><span class="sc" style="margin-left:auto">2 of 2 right</span></div>
             <div class="ckrow"><span class="mk">✓</span><span>Which sentence is wrong?</span><span class="cv">›</span></div>
             <div class="ckrow"><span class="mk">✓</span><span>Why does the Moon pull harder?</span><span class="cv">›</span></div>
+          </div>
+          <div class="ckg">
+            <div class="gh"><b>Lesson 3 · Spring and neap tides</b><span class="sc" style="margin-left:auto">1 of 1 right</span></div>
             <div class="ckrow"><span class="mk">✓</span><span>Spring tides: every ___ days</span><span class="cv">›</span></div>
           </div>
-          <div class="nextl"><span><b>What happens next</b> · Module 2 starts with Lesson 3.</span></div>
+          <div class="nextl"><span><b>What happens next</b> · Module 2 starts with Lesson 4.</span></div>
         </div>
         <div class="foot"><span class="btn">Continue</span></div>
       </div>
@@ -1409,7 +1418,7 @@
 <!-- ============================================================ -->
 <section class="flow" id="timeup">
   <h2>L. Time up and resuming (P4, P5 · FR-009 to FR-012)</h2>
-  <p class="sub">Today at 0 min nothing changes on screen, and the session can end between Read and Recall, which moves Recall to a day when the reading has faded. Three changes: the header says time is up and one line in the footer says what that means; if the cut would fall between Read and Recall, the learner chooses once; a session that was cut short doesn't get confetti. Sessions still end only at a unit boundary, as built. L6 is P5: Read resumes where the learner stopped.</p>
+  <p class="sub">Today at 0 min nothing changes on screen, and the session can end between Read and Recall, which moves Recall to a day when the reading has faded. Three changes: the header says time is up and one line in the footer says what that means; if the cut would fall between Read and Recall, the learner chooses once; a session that was cut short doesn't get confetti. Sessions still end only at a unit boundary, as built. L4 is P5: Read resumes where the learner stopped.</p>
   <div class="row">
 
     <figure class="d">
@@ -1464,7 +1473,7 @@
     </figure>
 
     <figure class="d">
-      <figcaption>L6 · Resuming Read where the learner stopped <span>P5 · FR-012 · WF-E3</span></figcaption>
+      <figcaption>L4 · Resuming Read where the learner stopped <span>P5 · FR-012 · WF-E3</span></figcaption>
       <div class="win">
         <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 1 · Two tides a day<small>How tides work</small></span><span class="time">15 min left</span><span class="ic">⋯</span></div>
         <div class="lsteps v3"><div class="done go"><i></i><span>Warm up · none</span></div><div class="done go"><i></i><span>Guess first</span></div><div class="now"><i></i><span>Read</span></div><div><i></i><span>Recall</span></div><div class="optl"><i></i><span>Answers</span></div></div>
@@ -1487,7 +1496,7 @@
   <div class="row" style="flex-direction:row; flex-wrap:wrap; margin-top:24px">
 
     <figure class="m">
-      <figcaption>L4 · Phone, time's up while reading <span>P4</span></figcaption>
+      <figcaption>L5 · Phone, time's up while reading <span>P4</span></figcaption>
       <div class="phone">
         <div class="sb"><span>9:41</span><span>●●●</span></div>
         <div class="hdr"><span class="ic">×</span><span class="grow">Lesson 1 · Two tides a day</span><span class="s up">Time's up</span><span class="ic">⋯</span></div>
@@ -1505,7 +1514,7 @@
     </figure>
 
     <figure class="m">
-      <figcaption>L5 · Phone, Recall now or next time <span>P4</span></figcaption>
+      <figcaption>L6 · Phone, Recall now or next time <span>P4</span></figcaption>
       <div class="phone">
         <div class="sb"><span>9:41</span><span>●●●</span></div>
         <div class="hdr"><span class="ic">×</span><span class="grow">Lesson 1 · Two tides a day</span><span class="s up">Time's up</span><span class="ic">⋯</span></div>
@@ -2013,7 +2022,7 @@
     <figure class="d">
       <figcaption>H2 · Syllabus: Updated <span>#92 · proposal 2</span></figcaption>
       <div class="win fit">
-        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work</div></div>
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
         <div class="app">
           <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main">
@@ -2038,9 +2047,10 @@
     <figure class="d">
       <figcaption>H3 · An affected question in reviews <span>#92 · proposal 4 · v1.1 FR-017</span></figcaption>
       <div class="win">
-        <div class="ptop"><span class="ic">×</span><span class="ttl">Reviews<small>then Lesson 3</small></span><span class="time">13 min left</span><span class="ic">⋯</span></div>
-        <div class="ticks"><i class="done"></i><i class="now"></i><i></i><i></i></div>
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Reviews then Lesson 3</span><span class="time">13 min left</span><span class="ic">⋯</span></div>
         <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="rsegs"><i class="done"></i><i class="now"></i><i></i></div>
+          <div class="s">Review 2 of 3 · How tides work</div>
           <div class="s">This question was written before a correction to Lesson 2, so it doesn't count toward your progress. <i class="n">1</i></div>
           <div class="corr"><div class="k">Correction to Lesson 2</div><div>The Moon's pull is about the same all month. The biggest tides come at both new and full Moon, when the Sun's pull lines up with the Moon's.</div></div>
           <div class="t" style="font-size:16px">When are tides biggest?</div>
