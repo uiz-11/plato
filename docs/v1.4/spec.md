@@ -61,13 +61,13 @@ As a learner, I want to see when a later lesson found an error in an earlier one
 
 **Why this priority** — Since v1.2, a lesson build can find a factual error in an earlier published lesson, but it only records it in the course audit, where the learner never sees it.
 
-**Independent test** — With a fake builder, build Lesson 3 so that it finds a factual error in Lesson 1, then open Lesson 1 and a review of an exercise the error affects.
+**Independent test** — With a fake builder, build Lesson 3 so that it finds a factual error in Lesson 1, then open Lesson 1, a checkpoint with an exercise the error affects, and the reviews of its concept.
 
 **Acceptance Scenarios**
 
 1. **Given** a lesson build found a factual error in an earlier lesson, **when** the learner opens that lesson's brief, **then** the correction shows next to the passage it corrects, and the original text is still there.
 2. **Given** a lesson has a correction, **when** the learner views _Syllabus_, **then** the lesson is marked as corrected, with a way to its correction.
-3. **Given** a correction affects an exercise, **when** that exercise comes up in a review or checkpoint, **then** it shows the correction and is not scored.
+3. **Given** a correction affects an exercise, **when** the learner meets it in a checkpoint, **then** it shows the correction and is not counted, and reviews ask its concept with another version instead.
 
 ### Edge Cases
 
@@ -98,7 +98,7 @@ As a learner, I want to see when a later lesson found an error in an earlier one
 
 - **FR-005** — The learner MUST be able to pause a _Building_ build. If a model call or source fetch is running, the build page MUST say that the build pauses after it, and the build MUST pause once it finishes, keeping its result. A learner's pause is a _Paused_ build with its own reason and **Continue** (v1.1 FR-011). Like any pause, it keeps the build's place in the queue and later builds wait (v1.1 FR-008); the learner can cancel instead. Continuing MUST resume from where the build paused, without repeating finished work. If the awaited call fails, the build handles the failure as it would without the pause (v1.1 FR-013, FR-018) and then pauses if it is still running. A pause requested before a restart is kept. A _Queued_ build cannot be paused; it can be cancelled.
 - **FR-006** — Before an outline build publishes, the learner MUST be able to rebuild a _Paused_ or _Not built_ build from any step that has started: the steps before it are kept, and that step and every later step run again, each gate with its three attempts again (v1.1 FR-018). Only started steps are offered. This extends the start-over of v1.1 FR-010 to any started step.
-- **FR-007** — While a request has no published course, the learner MUST be able to edit its text, under the rules of v1 FR-001, and rebuild it. Saving the text and rebuilding are one action, confirmed under FR-008: the rebuild starts from Key questions, and an active build of the request is cancelled under v1.1 FR-010 only then. Not confirming leaves the request and its build as they were.
+- **FR-007** — While a request has no published course, the learner MUST be able to edit its text, under the rules of v1 FR-001, and rebuild it. Saving the text and rebuilding are one action, confirmed under FR-008: the rebuild starts from Key questions, and an active build of the request is cancelled under v1.1 FR-010 only then. Not confirming leaves the request and its build as they were. A request that never started is edited and saved without building, and spends nothing.
 - **FR-008** — Before any rebuild (FR-006, FR-007), Plato MUST say where it starts, which step results it replaces, and that it uses the learner's plan again, and start only after the learner confirms. A rebuild is an AI entry point (v1.1 FR-006).
 
 #### Delete a course
@@ -111,7 +111,7 @@ As a learner, I want to see when a later lesson found an error in an earlier one
 - **FR-011** — When a lesson or checkpoint build finds a factual error in another built lesson (v1.2 FR-008), it MUST ask the model for a correction of that passage and check the correction against the course's sources as it checks lesson claims (v1.1 Check). A correction that passes MUST be published with the build; one that does not stays in the course audit only. A correction MUST NOT use a model call of its own outside a lesson or checkpoint build.
 - **FR-012** — A lesson or checkpoint build MUST also correct errors already in the course audit, under FR-011. A correction applies only to a passage found exactly once in its lesson, and a passage has at most one correction; otherwise the error stays in the audit only. Affected exercises that do not exist are ignored.
 - **FR-013** — A lesson's brief MUST show each correction next to the passage it corrects and keep the original text. _Syllabus_ MUST mark a corrected lesson, with a way to its corrections. Later lesson and checkpoint builds MUST receive the corrections with the lessons they correct (v1.2 FR-005).
-- **FR-014** — An exercise that a correction names as affected MUST show the correction and MUST NOT be scored, as an exercise that fails the blind solve (v1.1 Check): not in the checkpoint score, the first review interval or reviews, from the time it is published. Answers, scores and schedules recorded before then are not changed.
+- **FR-014** — An exercise that a correction names as affected MUST NOT be scored, as an exercise that fails the blind solve (v1.1 Check): not in the checkpoint score, the first review interval or reviews, from the time it is published. In a checkpoint it MUST show the correction and be marked not counted; reviews MUST NOT ask it, and ask its concept with another version when there is one. Answers, scores and schedules recorded before then are not changed.
 
 ### Changes to the Baseline
 
@@ -135,7 +135,7 @@ As a learner, I want to see when a later lesson found an error in an earlier one
 - **SC-001** — In the flow review's case (Lesson 2 the day after Lesson 1, one of its three concepts missed, one short answer among the Recall exercises), the lesson's estimate is at most 11.5 minutes (13.3 in v1.3), and the lesson asks for typing twice (Recall's write box and the short answer) instead of four times (plus the two Add to your answers notes); the optional review answer box is not counted.
 - **SC-002** — Pausing, continuing and rebuilding never repeat a finished model call except in the steps the learner chose to rebuild, and every rebuild is confirmed first.
 - **SC-003** — After a course is deleted, no record, file or draft Plato keeps refers to it, and every other course's data is unchanged.
-- **SC-004** — Every correction that passes its check shows in its lesson and _Syllabus_, and no exercise it affects is scored.
+- **SC-004** — Every correction that passes its check shows in its lesson and _Syllabus_, and no exercise it affects is scored or asked in reviews.
 
 ## Assumptions
 
