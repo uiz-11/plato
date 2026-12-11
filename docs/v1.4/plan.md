@@ -56,7 +56,7 @@ components/plato/player/, components/plato/builds/, components/plato/course-head
 Today the only place a lesson becomes _Completed_ is `complete()` in `lib/dal/player.ts`, reached from the last `note-stick` or `answers-skip` (FR-002).
 
 - The last `answer-next` goes to `done` and calls `complete()`, which keeps its schedules (`lessonCompletionSchedules`) and its `note:` draft cleanup. The `answers` step, its events, `boardsOf` and the board views go.
-- The steps row becomes Guess first · Read · Recall (A2, A5). `EST.answersBoard` leaves `lessonEstimateSeconds` and `lessonUnitEstimate`.
+- The steps row loses Add to your answers; after Warm up goes too (lead-in reviews), it reads Guess first · Read · Recall (A2, A5). `EST.answersBoard` leaves `lessonEstimateSeconds` and `lessonUnitEstimate`.
 - The look-back keeps showing notes stuck in a lesson before the upgrade; new sessions make none.
 
 ### Recall
