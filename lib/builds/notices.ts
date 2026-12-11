@@ -48,6 +48,8 @@ const PAUSED: Record<PauseReason, string> = {
   interrupted: "paused and needs you to continue",
   // The learner asked for it, so no notice is raised (v1.4 FR-005); kept for the type.
   learner: "paused by you",
+  // Raises no notice either (v1.4 FR-010); kept for the type.
+  all: "paused with all builds",
 }
 
 /** The request text, cut to one short line. */

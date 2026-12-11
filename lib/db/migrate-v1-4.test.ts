@@ -116,7 +116,10 @@ it("keeps every build and child row, trigger and index, and passes the integrity
   })
   migrate(db)
   expect(counts(db.$client)).toEqual(rows)
-  expect(objects(db.$client)).toEqual(before)
+  // The unique index on the queue order is new; every other index and trigger stays.
+  expect(objects(db.$client)).toEqual(
+    [...before, "index:build_queue_order"].sort()
+  )
   expect(db.$client.pragma("integrity_check", { simple: true })).toBe("ok")
   expect(db.$client.pragma("foreign_key_check")).toEqual([])
   expect(
@@ -124,12 +127,32 @@ it("keeps every build and child row, trigger and index, and passes the integrity
   ).toContainEqual(expect.objectContaining({ name: "pause_requested_at" }))
 })
 
-it("accepts the learner reason, refuses an unknown one, and raises a notice only for the old reasons", () => {
+it("numbers every build that can still run by `seq`, leaves an ended one null, and adds the switch to settings", () => {
+  migrate(db)
+  const order = db.$client
+    .prepare("SELECT id, seq, queue_order AS qo FROM build ORDER BY seq")
+    .all()
+  expect(order).toEqual([
+    { id: "b1", seq: 1, qo: 1 }, // paused
+    { id: "b2", seq: 2, qo: 2 }, // paused by the seeded interruption
+    { id: "b3", seq: 3, qo: null }, // not built: ended before v1.4
+  ])
+  expect(
+    db.$client.prepare("SELECT builds_paused_at AS at FROM settings").get()
+  ).toEqual({ at: null })
+  expect(() =>
+    db.$client.prepare("UPDATE build SET queue_order = 1 WHERE id = 'b2'").run()
+  ).toThrow(/UNIQUE/)
+})
+
+it("accepts the learner and all reasons, refuses an unknown one, and raises a notice only for the old reasons", () => {
   migrate(db)
   const d = db.$client
   const n = notices(d)
-  d.prepare("UPDATE build SET pause_reason = 'learner' WHERE id = 'b1'").run()
-  expect(notices(d)).toBe(n) // the learner's own pause leaves no notice
+  for (const reason of ["learner", "all"]) {
+    d.prepare("UPDATE build SET pause_reason = ? WHERE id = 'b1'").run(reason)
+    expect(notices(d)).toBe(n) // the learner's own pauses leave no notice
+  }
   d.prepare(
     "UPDATE build SET pause_reason = 'usage_limit' WHERE id = 'b1'"
   ).run()

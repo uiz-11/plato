@@ -173,6 +173,7 @@ describe("the build status of a lesson", () => {
         ...rows()[0],
         id: "done",
         seq: 99,
+        queueOrder: null, // an ended build, as after a restore
         state: "done",
         notBuiltReason: null,
       })

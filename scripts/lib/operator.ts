@@ -501,6 +501,8 @@ export const PAUSED: Record<PauseReason, string> = {
     "Paused: a step was interrupted. Run the command again to repeat it.",
   // Only the app's learner pauses a build this way (v1.4); an operator build never does.
   learner: "Paused: the build was paused. Run the command again to continue.",
+  // The app's learner pauses all builds (v1.4 FR-010); an operator build never waits on that.
+  all: "Paused: all builds are paused. Run the command again to continue.",
 }
 
 /** Prints a build's activity as it is appended (FR-019). */

@@ -470,3 +470,36 @@ describe("a learner's pause request (v1.4 FR-005)", () => {
     expect(notices()).toEqual([{ pause_reason: "usage_limit" }])
   })
 })
+
+describe("the queue order of a build (v1.4 D3)", () => {
+  const order = (id: string) =>
+    db
+      .select({ seq: build.seq, queueOrder: build.queueOrder })
+      .from(build)
+      .where(eq(build.id, id))
+      .get()!
+
+  const add = (id: string) => {
+    db.insert(courseRequest)
+      .values({ id: `r-${id}`, text: id, createdAt: 1 })
+      .run()
+    createBuild(db, { id, requestId: `r-${id}`, origin: "app" }, now())
+  }
+
+  it("starts as the creation order, and a build created later goes after one moved to the end", () => {
+    expect(order("b1")).toEqual({ seq: 1, queueOrder: 1 })
+    add("b2")
+    expect(order("b2")).toEqual({ seq: 2, queueOrder: 2 })
+    // What Continue does: after every other build (T005).
+    db.update(build).set({ queueOrder: 3 }).where(eq(build.id, "b1")).run()
+    add("b3")
+    expect(order("b3")).toEqual({ seq: 3, queueOrder: 4 })
+  })
+
+  it("is never shared by two builds", () => {
+    add("b2")
+    expect(() =>
+      db.update(build).set({ queueOrder: 1 }).where(eq(build.id, "b2")).run()
+    ).toThrow(/UNIQUE/)
+  })
+})

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "877fad49-c84c-48ed-a54e-bad2a8b5838c",
+  "id": "d4e58022-c8bb-4737-802c-4482e946bba1",
   "prevId": "e35aa3e8-31bb-46d1-bf65-85f0fb9c151e",
   "tables": {
     "answer_note": {
@@ -274,6 +274,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "queue_order": {
+          "name": "queue_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "not_built_reason": {
           "name": "not_built_reason",
           "type": "text",
@@ -362,6 +369,14 @@
           ],
           "isUnique": true
         },
+        "build_queue_order": {
+          "name": "build_queue_order",
+          "columns": [
+            "queue_order"
+          ],
+          "isUnique": true,
+          "where": "\"build\".\"queue_order\" IS NOT NULL"
+        },
         "build_one_active_per_request": {
           "name": "build_one_active_per_request",
           "columns": [
@@ -441,7 +456,7 @@
         },
         "build_pause_reason": {
           "name": "build_pause_reason",
-          "value": "(\"build\".\"state\" = 'paused') = (\"build\".\"pause_reason\" IS NOT NULL) AND (\"build\".\"pause_reason\" IS NULL OR \"build\".\"pause_reason\" IN ('usage_limit', 'access_lost', 'not_eligible', 'different_account', 'interrupted', 'learner'))"
+          "value": "(\"build\".\"state\" = 'paused') = (\"build\".\"pause_reason\" IS NOT NULL) AND (\"build\".\"pause_reason\" IS NULL OR \"build\".\"pause_reason\" IN ('usage_limit', 'access_lost', 'not_eligible', 'different_account', 'interrupted', 'learner', 'all'))"
         },
         "build_not_built_reason": {
           "name": "build_not_built_reason",
@@ -1533,6 +1548,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "builds_paused_at": {
+          "name": "builds_paused_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "updated_at": {
           "name": "updated_at",

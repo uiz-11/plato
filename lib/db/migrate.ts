@@ -26,7 +26,7 @@ export function migrate(
 }
 
 /**
- * Migration 0010 adds the `learner` pause reason, which only widens the
+ * Migration 0010 adds the `learner` and `all` pause reasons, which only widen the
  * `build_pause_reason` CHECK. drizzle-kit would rebuild `build` for that, and
  * inside the migrator's transaction a rebuild deletes every build's stages,
  * steps, activity and notices (v1.2 D14). So the stored table definition is
@@ -37,7 +37,7 @@ export function migrate(
  * another connection keeps the old definition. better-sqlite3 refuses all
  * of it unless `unsafeMode` is on, so it is on for this call only.
  *
- * Does nothing when the table already allows `learner`, so it runs after
+ * Does nothing when the table already allows `learner` and `all`, so it runs after
  * every migration. Returns whether it changed the table.
  */
 export function widenPauseReasonCheck(db: Db): boolean {
@@ -47,11 +47,11 @@ export function widenPauseReasonCheck(db: Db): boolean {
       "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'build'"
     )
     .get() as { sql: string } | undefined
-  if (!row || row.sql.includes("'learner'")) return false
+  if (!row || row.sql.includes("'learner', 'all'")) return false
   const from = "'different_account', 'interrupted'"
   if (row.sql.split(from).length !== 2)
     throw new Error("The build table's pause reasons are not as 0010 expects")
-  const to = "'different_account', 'interrupted', 'learner'"
+  const to = "'different_account', 'interrupted', 'learner', 'all'"
   sqlite.unsafeMode(true)
   try {
     sqlite

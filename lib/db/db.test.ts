@@ -55,7 +55,13 @@ describe("database", () => {
 
   it("seeds the one settings row with defaults", () => {
     expect(db.select().from(settings).all()).toEqual([
-      { id: 1, sessionMinutes: 15, hideTimer: false, updatedAt: 0 },
+      {
+        id: 1,
+        sessionMinutes: 15,
+        hideTimer: false,
+        buildsPausedAt: null,
+        updatedAt: 0,
+      },
     ])
   })
 

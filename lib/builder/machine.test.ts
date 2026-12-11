@@ -213,5 +213,21 @@ describe("build machine", () => {
         pauseReason: null,
       })
     })
+
+    it("pauses all builds as `all`, which resumes by itself and gives way to the learner's reason", () => {
+      const paused = run([{ type: "pause", reason: "all" }], building())
+      expect(paused).toMatchObject({ state: "paused", pauseReason: "all" })
+      // Resuming all builds is its recovery: no Continue (FR-010).
+      expect(run([{ type: "resume" }], paused)).toMatchObject({
+        state: "building",
+        pauseReason: null,
+      })
+      // The learner can pause it on its own at once (FR-005)...
+      const own = run([{ type: "pause", reason: "learner" }], paused)
+      expect(own).toMatchObject({ state: "paused", pauseReason: "learner" })
+      // ...and pausing all builds never takes that away from them.
+      expect(transition(own, { type: "pause", reason: "all" }).next).toBe(own)
+      expect(() => transition(own, { type: "resume" })).toThrow(TransitionError)
+    })
   })
 })
