@@ -48,6 +48,15 @@ async function expectStep(page: Page, n: number, step: string) {
 test("journey 2: a lesson from Today, through Recall, resumed the next day @phone", async ({
   page,
 }) => {
+  // Counts the canvases confetti adds (as time-up.spec does).
+  await page.addInitScript(() => {
+    const w = window as unknown as { confetti: number }
+    w.confetti = 0
+    new MutationObserver((records) => {
+      for (const r of records)
+        for (const n of r.addedNodes) if (n.nodeName === "CANVAS") w.confetti++
+    }).observe(document, { childList: true, subtree: true })
+  })
   // Today: only Ready courses, so it offers Lesson 1 of one.
   await page.goto("/")
   await expect(
@@ -159,10 +168,15 @@ test("journey 2: a lesson from Today, through Recall, resumed the next day @phon
   await page.getByRole("button", { name: "Next" }).click()
 
   // The last exercise's Next completes the lesson (v1.4 FR-002, A5): Lesson
-  // complete (WF-E7), with the next lesson's hook.
+  // complete (WF-E7) with its confetti, and the next lesson's hook.
   await expect(
     page.getByRole("heading", { name: "Lesson 1 complete" })
   ).toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { confetti: number }).confetti)
+    )
+    .toBeGreaterThan(0)
   await expect(
     page.getByText(
       "Next, Lesson 2: How can you tell that a file you downloaded is exactly the one its author published?"
