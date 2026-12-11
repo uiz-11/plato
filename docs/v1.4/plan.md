@@ -8,14 +8,14 @@
 
 ## Summary
 
-v1.4 has three independent parts. The lesson loses three steps: Warm up's concepts move into the session's reviews, Add to your answers leaves the lesson, and Recall asks two exercises with a short answer rated once. These are player and engine changes with no migration; lessons saved at a removed step are converted when read. A build can be paused at the next model call or source fetch, on its own or with all builds, and an outline build can be rebuilt from a started step. A build the learner pauses leaves the queue; pausing all builds is a switch that stops the queue. Pause adds two pause reasons, a pause request, a queue order and the switch; rebuild generalises today's start-over. Deleting a course or request removes every row and file Plato keeps for it, with the built manifest as the commit point.
+v1.4 has three independent parts. The lesson loses three steps: Warm up's concepts move into the session's reviews, Add to your answers leaves the lesson, and Recall asks two exercises with a short answer rated once. These are player and engine changes with no migration; lessons saved at a removed step are converted when read. A build can be paused at the next model call or source fetch, one at a time or all at once, and an outline build can be rebuilt from a started step. A build the learner pauses leaves the queue; pausing all builds pauses each one that way, and resuming all continues each one. Pause adds one pause reason, a pause request and a queue order; rebuild generalises today's start-over. Deleting a course or request removes every row and file Plato keeps for it, with the built manifest as the commit point.
 
 ## Technical Context
 
 As in [v1.3](../v1.3/plan.md#technical-context). Changes:
 
-- **Storage** — Migration `0010`: `build.pause_requested_at`, `build.queue_order`, `settings.builds_paused_at`, and the pause reasons `learner` and `all` added to the `build_pause_reason` CHECK. New keys inside existing JSON: `leadIn` on `session.review_queue` items and on review `attempt.response`, and `rating` on a Recall short answer's `attempt.response`.
-- **Builder** — `StepStore.run` checks for a pause request, and for all builds paused, before new work. Stages and prompts are unchanged, so v1.4 needs no real build.
+- **Storage** — Migration `0010`: `build.pause_requested_at`, `build.queue_order`, and the pause reason `learner` added to the `build_pause_reason` CHECK. New keys inside existing JSON: `leadIn` on `session.review_queue` items and on review `attempt.response`, and `rating` on a Recall short answer's `attempt.response`.
+- **Builder** — `StepStore.run` checks for a pause request before new work. Stages and prompts are unchanged, so v1.4 needs no real build.
 
 ## Constitution Check
 
@@ -84,22 +84,24 @@ The exact rule for "at its first step", the JSON shapes and the flag's name are 
 A learner pause is recorded, not acted on at once (FR-005).
 
 - **Record** — `pause_requested_at` on `build`. _Pausing_ is a _Building_ build with it set. Any transition out of _Building_ clears it.
-- **Check** — `StepStore.run` is where every new model call and source fetch starts. Before new work, it applies `pause` with reason `learner` when the build has a pause request, else with reason `all` when all builds are paused (FR-010), and stops the run. The call already awaited commits as today, so its result is kept, and a replayed step passes without the check.
-- **Failures** — `driveBuild` handles a failed call as usual. A retry is new work, so it meets the check and pauses instead of spending. While `driveBuild` waits before a retry (up to 30 s), no call runs: a pause request, or all builds being paused, wakes the wait without aborting a call, and the build pauses at once.
-- **Restart** — A _Building_ build with a pause request is paused before it runs again; with all builds paused and no request, it is paused with reason `all`.
-- **Reasons** — `learner` and `all` join `PAUSE_REASONS`. `learner` also joins `CONTINUE_REQUIRED`, so only **Continue** (`continueBuild`) resumes it. `all` resumes when all builds are resumed, never by itself while they are paused. Neither raises a shell notice: `0010` recreates the trigger `build_notice_on_change` so that it skips both.
-- **Refused** — A _Queued_ build cannot be paused, although the machine allows `pause` from queued. A build paused with `all` can be paused by the learner: its reason becomes `learner` at once (FR-005).
+- **Check** — `StepStore.run` is where every new model call and source fetch starts. Before new work, it applies `pause` with reason `learner` when the build has a pause request, and stops the run. The call already awaited commits as today, so its result is kept, and a replayed step passes without the check.
+- **Failures** — `driveBuild` handles a failed call as usual. A retry is new work, so it meets the check and pauses instead of spending. While `driveBuild` waits before a retry (up to 30 s), no call runs: a pause request wakes the wait without aborting a call, and the build pauses at once.
+- **Restart** — A _Building_ build with a pause request is paused before it runs again.
+- **Reason** — `learner` joins `PAUSE_REASONS` and `CONTINUE_REQUIRED`, so only **Continue** (`continueBuild`) resumes it. It raises no shell notice: `0010` recreates the trigger `build_notice_on_change` so that it skips `learner`.
+- **Queued** — A _Queued_ build pauses at once with `learner`, using the machine's `pause` from queued (FR-005). A _Paused_ or ended build cannot be paused.
 
 How migration `0010` widens the CHECK is settled in `decisions.md` after a spike in T004: an in-place change of the stored CHECK, or a hand-written copy of `build` and its four child tables. Never a drizzle-kit rebuild (v1.2 D14).
 
 ### The queue
 
-Today the runner takes the lowest `seq` among active builds, and a paused build at the front holds every build behind it (`frontOfQueue`, `lib/builds/queue.ts`; `tick`, `lib/builds/runner.ts`). v1.4 keeps that for Plato's own pauses and changes it for the learner's (FR-005, FR-010).
+Today the runner takes the lowest `seq` among active builds, and a paused build at the front holds every build behind it (`frontOfQueue`, `lib/builds/queue.ts`; `tick`, `lib/builds/runner.ts`). v1.4 keeps that for Plato's own pauses and changes it for the learner's (FR-005, FR-010, FR-011).
 
 - **Order** — The queue runs in `queue_order`, not `seq`. `seq` stays the order builds were created in, which a request's builds and parts are compared by (a later build, the newest build of a part). A new build and a build the learner continues both get one more than the largest `seq` or `queue_order` so far, so neither can land before a build that joined the queue earlier, and builds continued one after another run in that order.
-- **Front** — The front is the first active build in `queue_order` that is not paused with `learner` and has no active build of its own request with a lower `seq`. So a learner-paused build leaves the queue, and the later parts of its course wait behind it until it ends or is cancelled; a continued build at the end of the queue does not deadlock behind a later part of its own request that sits ahead of it. A build paused by Plato (v1.1 FR-008, FR-011) or with `all` at the front still holds the queue.
+- **Front** — The front is the first active build in `queue_order` that is not paused with `learner` and has no active build of its own request with a lower `seq`. So a learner-paused build leaves the queue, and the later parts of its course wait behind it until it ends or is cancelled; a continued build at the end of the queue does not deadlock behind a later part of its own request that sits ahead of it. A build paused by Plato (v1.1 FR-008, FR-011) at the front still holds the queue.
 - **Continue** — On a build the learner paused, moves it to the end and resumes it when it becomes the front; if nothing else can run first, that is at once. On a build Plato paused (`usage_limit`, `different_account`, `interrupted`), it keeps its `queue_order` and resumes in place, as in v1.1 (FR-011).
-- **All builds paused** — `settings.builds_paused_at` is set by **Pause all builds** and cleared by **Resume all builds**, so it survives a restart. While set, the runner starts and resumes nothing; a _Building_ build pauses with `all` at its next call as above. `tick` checks the switch before its other branches, so a _Queued_ front stays _Queued_ instead of being paused for an unusable connection. On resume, the front, which is the build paused with `all`, resumes without **Continue**, then the queue runs in order. Builds paused with `learner` stay paused, and Plato's own pauses keep their rules (FR-010).
+- **Pause all** (FR-010) — One server action pauses each active build in its own transaction, as **Pause build** would: a _Queued_ build at once, a _Building_ one by its pause request, and a build Plato paused by changing its reason to `learner`. A build that changed meanwhile, such as one cancelled in another tab, is skipped. Nothing is stored for "all": a build started afterwards runs as usual.
+- **Resume all** (FR-011) — One server action continues each _Paused_ build in its own transaction, as **Continue** would, in the order of their `queue_order`, so the builds the learner paused rejoin the end in the order they had before. That includes Plato's pauses whose **Continue** repeats an interrupted call or uses another account. A build that changed meanwhile is skipped; one whose cause remains pauses again with its reason; a _Building_ build with a pause request has the request cleared and keeps running.
+- **Sidebar button** — Its state is worked out from the active builds each time, by the wireframes' rule table (B9), so it needs no storage and survives a restart.
 
 ### Rebuild from a step
 
