@@ -46,6 +46,7 @@
   main { padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
   .lead p { margin:6px 0; }
   .rec { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.03em; padding:0 7px; border-radius:99px; background:var(--light-bg); color:var(--light); vertical-align:1px; }
+  .sug { display:inline-block; font-size:11px; font-weight:500; letter-spacing:.03em; padding:0 6px; border-radius:99px; border:1px solid var(--line); color:var(--muted); vertical-align:1px; }
   figure.cmp { margin:16px 0; padding:16px; border:1px solid var(--line); border-radius:12px; }
   figure.cmp figcaption { font-size:13px; color:var(--muted); margin-bottom:10px; }
   .bars { display:grid; gap:6px; }
@@ -92,12 +93,12 @@
 <p class="sub">Input for v1.4 scope (theme: a shorter, lighter session). Walked as a first-time learner on the fixture course <i>How encryption keeps secrets</i> (4 lessons, 2 checkpoints), desktop 1280×800 and phone 390×844, on <code>main</code> 16b1d32 with v1.3 not yet built. No real builds. Times are the app's own estimates (<code>EST</code> in <code>lib/engine/constants.ts</code>, reading at 220 words a minute); clicks and typing were counted on screen.</p>
 
 <div class="lead">
-<p><b>To decide.</b> R1 is decided (B). Pick one option for each of R2–R5 below; the total at the end updates with the picks. My picks are marked <span class="rec">Suggested</span>. v1.3 stays as planned, T008 included; the fold-in comes in v1.4.</p>
-<p><b>Why.</b> A lesson takes about <b>13 min</b> after v1.3 (from Lesson 2 on). With a few reviews first, the default <b>15 min</b> session holds one lesson with almost nothing to spare. Reading is 5.5 min of it; the rest is five practice steps with four places to type. The suggested picks bring a lesson to about <b>11 min</b> and keep every step that does the retrieval.</p>
+<p><b>Decided.</b> The maintainer picked <b>R1 B · R2 C · R3 B · R4 A · R5 A</b>: Warm up folds into the reviews; <i>Add to your answers</i> moves to the Answers tab only; at most 2 Recall exercises, with no second tick list; Guess first keeps 2 guesses; no first-time lines. Each pick is marked <span class="rec">Decided</span>; my earlier suggestions stay marked <span class="sug">Suggested</span>. v1.3 stays as planned, T008 included; all of this comes in v1.4.</p>
+<p><b>Why.</b> A lesson takes about <b>13 min</b> after v1.3 (from Lesson 2 on). With a few reviews first, the default <b>15 min</b> session holds one lesson with almost nothing to spare. Reading is 5.5 min of it; the rest is five practice steps with four places to type. The picks bring a lesson to about <b>11.3 min</b> and keep every step that does the retrieval.</p>
 <p class="meta">Times below are the app's own estimates (<code>EST</code>), not measured on people, all for one case: <b>Lesson 2, the day after Lesson 1, with 1 of Lesson 1's 3 points missed.</b></p>
 </div>
 
-<h2 id="r1">R1 · Warm up and reviews <span class="rec">Decided: B</span></h2>
+<h2 id="r1">R1 · Warm up and reviews</h2>
 <p>Before a lesson, the session asks <b>reviews</b> (points due today, rated <i>Forgot / Partly / Remembered</i>), then <b>Warm up</b> (three points of the last lesson, same screen, not rated). To a learner they are the same thing twice. v1.3 already plans T008: Warm up skips points the reviews just asked.</p>
 
 <figure class="cmp">
@@ -127,7 +128,7 @@
   <legend>R1 · Decided: B, fold into the reviews in v1.4 (v1.3 keeps T008)</legend>
   <label class="opt"><input type="radio" name="R1" value="A" data-s="0" data-t="0"><span class="on"><b>A · Keep Warm up</b> as v1.3 builds it</span>
     <span class="pc"><span class="p">Nothing new to build; the lesson still opens on what it builds on.</span><span class="c">Two steps that look the same, one rated and one not. T008 still to build. A second lesson in a long session warms up one finished minutes ago.</span></span><span class="ef">Effort: none in v1.4</span></label>
-  <label class="opt"><input type="radio" name="R1" value="B" data-s="-20" data-t="0" checked><span class="on"><b>B · Fold into the reviews</b> <span class="rec">Suggested</span></span>
+  <label class="opt"><input type="radio" name="R1" value="B" data-s="-20" data-t="0" checked><span class="on"><b>B · Fold into the reviews</b> <span class="rec">Decided</span> <span class="sug">Suggested</span></span>
     <span class="pc"><span class="p">One step, one way of answering. Still opens on the last lesson's points, now rated, so they count as practice. In v1.4 it replaces the warm-up skip that v1.3 T008 adds.</span><span class="c">Points the learner got right are asked a day before they're due; rating them a day early gives a slightly shorter gap next time.</span></span><span class="ef">Effort: medium (session building, step row)</span></label>
   <label class="opt"><input type="radio" name="R1" value="C" data-s="-40" data-t="0"><span class="on"><b>C · One warm-up prompt</b>, the last lesson's main point</span>
     <span class="pc"><span class="p">Small change; keeps a visible “this builds on Lesson 1” moment.</span><span class="c">Still two look-alike steps; T008 still needed.</span></span><span class="ef">Effort: small</span></label>
@@ -136,44 +137,44 @@
 </fieldset>
 
 <fieldset data-r="R2">
-  <legend>R2 · Add to your answers <span class="meta">(last step of each lesson, 2 typing boxes)</span></legend>
+  <legend>R2 · Add to your answers · Decided: C <span class="meta">(last step of each lesson, 2 typing boxes)</span></legend>
   <label class="opt"><input type="radio" name="R2" value="A" data-s="0" data-t="0"><span class="on"><b>A · Keep</b> as an optional step in the lesson</span>
     <span class="pc"><span class="p">Everyone is offered the elaboration every lesson.</span><span class="c">It opens on “Q2”, which a new learner has never seen; it comes after two rounds of typing, so most skip it or type a word.</span></span><span class="ef">Effort: none</span></label>
-  <label class="opt"><input type="radio" name="R2" value="B" data-s="-90" data-t="-2" checked><span class="on"><b>B · Out of the lesson</b>; on the Answers tab and once at the end of each module <span class="rec">Suggested</span></span>
+  <label class="opt"><input type="radio" name="R2" value="B" data-s="-90" data-t="-2"><span class="on"><b>B · Out of the lesson</b>; on the Answers tab and once at the end of each module <span class="sug">Suggested</span></span>
     <span class="pc"><span class="p">Asked where the key questions make sense, once per module instead of every lesson.</span><span class="c">Less elaboration for learners who would have done it each lesson. The end-of-module prompt is a new screen.</span></span><span class="ef">Effort: small to medium</span></label>
-  <label class="opt"><input type="radio" name="R2" value="C" data-s="-90" data-t="-2"><span class="on"><b>C · Answers tab only</b></span>
+  <label class="opt"><input type="radio" name="R2" value="C" data-s="-90" data-t="-2" checked><span class="on"><b>C · Answers tab only</b> <span class="rec">Decided</span></span>
     <span class="pc"><span class="p">The least work.</span><span class="c">Only learners who go looking for it will ever write an answer.</span></span><span class="ef">Effort: small</span></label>
   <label class="opt"><input type="radio" name="R2" value="D" data-s="-45" data-t="-1"><span class="on"><b>D · Keep it in the lesson, one question</b>, written out instead of “Q2”</span>
     <span class="pc"><span class="p">Keeps elaboration every lesson at half the cost.</span><span class="c">Still a typing step at the end of a long lesson.</span></span><span class="ef">Effort: small</span></label>
 </fieldset>
 
 <fieldset data-r="R3">
-  <legend>R3 · Recall exercises <span class="meta">(after ticking what you recalled; 2–3 now)</span></legend>
+  <legend>R3 · Recall exercises · Decided: B <span class="meta">(after ticking what you recalled; 2–3 now)</span></legend>
   <label class="opt"><input type="radio" name="R3" value="A" data-s="0" data-t="0"><span class="on"><b>A · Keep</b> 2–3, short answers ticked again</span>
     <span class="pc"><span class="p">The most practice on the day.</span><span class="c">A short answer asks the learner to tick a second time, with four things on one screen (crowded on a phone).</span></span><span class="ef">Effort: none</span></label>
-  <label class="opt"><input type="radio" name="R3" value="B" data-s="-15" data-t="0" checked><span class="on"><b>B · At most 2</b>, and a short answer shows the sample answer and the confidence buttons, no second tick list <span class="rec">Suggested</span></span>
+  <label class="opt"><input type="radio" name="R3" value="B" data-s="-15" data-t="0" checked><span class="on"><b>B · At most 2</b> <span class="rec">Decided</span>, and a short answer shows the sample answer and the confidence buttons, no second tick list <span class="sug">Suggested</span></span>
     <span class="pc"><span class="p">One check instead of two. Saves 45 s more on a day with 3 or more points missed.</span><span class="c">One fewer exercise on a weak lesson; missed points still come back in the next days' reviews.</span></span><span class="ef">Effort: small to medium (scoring of short answers)</span></label>
   <label class="opt"><input type="radio" name="R3" value="C" data-s="-60" data-t="0"><span class="on"><b>C · Only for missed points</b> (0–2), no second tick list</span>
     <span class="pc"><span class="p">A learner who recalled everything goes straight on.</span><span class="c">Ticks are self-rated and tend to be generous, so the learner who rates themselves too high gets no practice.</span></span><span class="ef">Effort: small to medium</span></label>
 </fieldset>
 
 <fieldset data-r="R4">
-  <legend>R4 · Guess first <span class="meta">(2 guesses before reading)</span></legend>
-  <label class="opt"><input type="radio" name="R4" value="A" data-s="0" data-t="0"><span class="on"><b>A · Keep 2</b></span>
+  <legend>R4 · Guess first · Decided: A <span class="meta">(2 guesses before reading)</span></legend>
+  <label class="opt"><input type="radio" name="R4" value="A" data-s="0" data-t="0" checked><span class="on"><b>A · Keep 2</b> <span class="rec">Decided</span></span>
     <span class="pc"><span class="p">Both guesses' answers stick a little better.</span><span class="c">30 s more before the reading starts.</span></span><span class="ef">Effort: none</span></label>
-  <label class="opt"><input type="radio" name="R4" value="B" data-s="-30" data-t="0" checked><span class="on"><b>B · 1 guess</b>, on the lesson's main idea <span class="rec">Suggested</span></span>
+  <label class="opt"><input type="radio" name="R4" value="B" data-s="-30" data-t="0"><span class="on"><b>B · 1 guess</b>, on the lesson's main idea <span class="sug">Suggested</span></span>
     <span class="pc"><span class="p">Keeps most of the effect of guessing first.</span><span class="c">Little.</span></span><span class="ef">Effort: small</span></label>
   <label class="opt"><input type="radio" name="R4" value="C" data-s="-60" data-t="0"><span class="on"><b>C · No guess</b></span>
     <span class="pc"><span class="p">Reading starts at once.</span><span class="c">Loses a cheap step with good evidence behind it.</span></span><span class="ef">Effort: small</span></label>
 </fieldset>
 
 <fieldset data-r="R5">
-  <legend>R5 · Saying why <span class="meta">(no time saved; fewer people give up)</span></legend>
-  <label class="opt"><input type="radio" name="R5" value="A" data-s="0" data-t="0"><span class="on"><b>A · Nothing</b>, as now</span>
+  <legend>R5 · Saying why · Decided: A <span class="meta">(no time saved; fewer people give up)</span></legend>
+  <label class="opt"><input type="radio" name="R5" value="A" data-s="0" data-t="0" checked><span class="on"><b>A · Nothing</b> <span class="rec">Decided</span>, as now</span>
     <span class="pc"><span class="p">No work.</span><span class="c">Nothing says why to guess before reading or write before checking; the blank Recall box after reading is where people stop.</span></span><span class="ef">Effort: none</span></label>
   <label class="opt"><input type="radio" name="R5" value="B" data-s="0" data-t="0"><span class="on"><b>B · One line under each step</b>, the first time only</span>
     <span class="pc"><span class="p">E.g. “Writing it down before checking is what makes it last.” Gone after the first lesson.</span><span class="c">Recall still opens on a blank box.</span></span><span class="ef">Effort: small</span></label>
-  <label class="opt"><input type="radio" name="R5" value="C" data-s="0" data-t="0" checked><span class="on"><b>C · B, plus a way into Recall</b>: “This lesson made 3 points. What were they?” and a <i>Show a hint</i> link <span class="rec">Suggested</span></span>
+  <label class="opt"><input type="radio" name="R5" value="C" data-s="0" data-t="0"><span class="on"><b>C · B, plus a way into Recall</b>: “This lesson made 3 points. What were they?” and a <i>Show a hint</i> link <span class="sug">Suggested</span></span>
     <span class="pc"><span class="p">The count costs nothing; the hint (section headings) is there only for those who need it.</span><span class="c">The hint makes recall a little easier, so a little less effective, for those who open it.</span></span><span class="ef">Effort: small</span></label>
   <label class="opt"><input type="radio" name="R5" value="D" data-s="0" data-t="0"><span class="on"><b>D · The line every time</b></span>
     <span class="pc"><span class="p">Always there for someone coming back after a break.</span><span class="c">Read once, then it's noise on every lesson.</span></span><span class="ef">Effort: small</span></label>
@@ -181,7 +182,7 @@
 </form>
 
 <section class="total" aria-live="polite">
-  <div class="tot-n"><div><span class="k">Lesson</span><b id="t-min">10.8 min</b><span class="meta">v1.3: 13.3 min</span></div>
+  <div class="tot-n"><div><span class="k">Lesson</span><b id="t-min">11.3 min</b><span class="meta">v1.3: 13.3 min</span></div>
   <div><span class="k">Places to type</span><b id="t-type">2</b><span class="meta">v1.3: 4</span></div>
   <div><span class="k">Left in a 15 min session</span><b id="t-room">4.3 min</b><span class="meta">room for <span id="t-rev">8</span> reviews · v1.3: 1.7 min, 3</span></div></div>
   <p class="picks-line"><span id="t-line">R1 B · R2 B · R3 B · R4 B · R5 C</span> <button type="button" id="copy">Copy picks</button></p>
