@@ -1,4 +1,5 @@
 import {
+  copyFileSync,
   cpSync,
   mkdtempSync,
   readFileSync,
@@ -13,6 +14,7 @@ import { migrate as applyMigrations } from "drizzle-orm/better-sqlite3/migrator"
 import { afterEach, beforeEach, expect, it } from "vitest"
 
 import { openDb, type Db } from "./client"
+import { applyPendingRestore, stageRestore } from "./files"
 import { migrate, migrationsFolder, widenPauseReasonCheck } from "./migrate"
 
 // Migration 0010 on a v1.3 database (v1.4 T004; plan: Pause; D1): the `learner`
@@ -181,4 +183,32 @@ it("leaves unsafe mode off afterwards", () => {
   expect(() =>
     db.$client.exec("UPDATE sqlite_master SET sql = sql WHERE 0")
   ).toThrow(/may not be modified/)
+})
+
+it("restores a v1.3 backup through the same migration and keeps its builds", () => {
+  const rows = counts(db.$client)
+  db.$client.pragma("wal_checkpoint(TRUNCATE)")
+  const backup = join(dir, "v13-backup.db")
+  copyFileSync(path, backup)
+  const live = join(dir, "live.db")
+  const current = openDb(live)
+  migrate(current)
+  current.$client.close()
+
+  stageRestore(backup, live, migrationsFolder)
+  const result = applyPendingRestore(live, { migrationsFolder })
+  expect(result?.status).toBe("restored")
+  const restored = openDb(live)
+  try {
+    migrate(restored) // what the next start does
+    expect(counts(restored.$client)).toEqual(rows)
+    restored.$client
+      .prepare("UPDATE build SET pause_reason = 'learner' WHERE id = 'b1'")
+      .run()
+    expect(restored.$client.pragma("integrity_check", { simple: true })).toBe(
+      "ok"
+    )
+  } finally {
+    restored.$client.close()
+  }
 })
