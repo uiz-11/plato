@@ -41,6 +41,18 @@ describe("groupByLesson", () => {
   })
 })
 
+describe("groupByLesson, another module", () => {
+  it("leaves out rows of lessons the module does not have", () => {
+    const rows = [
+      { lessonId: "other", right: false },
+      { lessonId: "b", right: true },
+    ]
+    const g = groupByLesson(["a", "b"], rows)
+    expect(g.map((x) => x.lessonId)).toEqual(["b"])
+    expect(g[0]!.rows).toHaveLength(1)
+  })
+})
+
 describe("nextLine", () => {
   it("is absent when nothing was missed", () => {
     expect(nextLine(0)).toBeNull()

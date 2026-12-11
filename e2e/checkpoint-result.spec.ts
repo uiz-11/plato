@@ -227,3 +227,39 @@ test("A result with nothing wrong has no line about reviews and no Reread @phone
   await expect(page.getByText("come back in your reviews")).toHaveCount(0)
   await expect(page.getByRole("button", { name: /^Reread/ })).toHaveCount(0)
 })
+
+test("Module 2's result lists only Module 2's questions, with Module 1's answered too @phone", async ({
+  page,
+}) => {
+  // Module 1 finished earlier, all right.
+  for (const exerciseId of QUEUE)
+    seed.attempt("checkpoint", ENC.id, {
+      offset: -2,
+      sessionId: "module-1-session",
+      exerciseId,
+    })
+  const second = ENC.checkpoints.slice(6)
+  const live = seed.session(
+    ENC.id,
+    { unit: "checkpoint", moduleId: "public-keys", index: second.length },
+    { checkpointQueue: second }
+  )
+  second.forEach((exerciseId, i) =>
+    seed.attempt("checkpoint", ENC.id, {
+      offset: 0,
+      sessionId: live,
+      exerciseId,
+      correct: i !== 0,
+      response: mc("x-public-clock-none"),
+    })
+  )
+  await page.goto(`/session/${live}`)
+  await expect(
+    page.getByRole("heading", { name: "Module 2 checkpoint" })
+  ).toBeVisible()
+  await expect(page.getByText("5 of 6 right").first()).toBeVisible()
+  await expect(rows(page)).toHaveCount(6)
+  await expect(
+    page.getByRole("region", { name: /^Lesson [12] ·/ })
+  ).toHaveCount(0)
+})
