@@ -5,7 +5,6 @@ import { useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-import { backLabel } from "./logic"
 import { ReviewSegments } from "./review-segments"
 import { usePlayer } from "./runtime"
 
@@ -54,7 +53,7 @@ export function LookBackLayer() {
   if (!screen) return null
   const first = lookBack.index === 0
   const last = lookBack.index === screens.length - 1
-  const back = backLabel(player.current())
+  const back = player.backLabel()
   const place = player.current()?.session
   // Past the reviews (the live unit is a lesson): every segment is behind them.
   const liveIndex =

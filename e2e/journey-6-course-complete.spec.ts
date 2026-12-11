@@ -66,12 +66,12 @@ test("journey 6: finish the course, then course complete and the summary", async
     .click()
   await next(page)
 
-  const mastery = page.getByRole("heading", { name: "Module 1 mastery" })
+  const result = page.getByRole("heading", { name: "Module 1 checkpoint" })
   // Arriving from the last exercise focuses the heading; a reload does not.
-  await expect(mastery).toBeFocused()
+  await expect(result).toBeFocused()
   await page.reload()
-  await expect(mastery).toBeVisible()
-  await expect(mastery).not.toBeFocused()
+  await expect(result).toBeVisible()
+  await expect(result).not.toBeFocused()
   await expect(page.getByText("3 of 4 right")).toBeVisible()
   await page.getByRole("button", { name: "Continue" }).click()
 
@@ -145,7 +145,7 @@ test("× after the last exercise shows course complete, then leaves", async ({
   await page.getByRole("button", { name: "Submit" }).click()
   await next(page)
   await expect(
-    page.getByRole("heading", { name: "Module 1 mastery" })
+    page.getByRole("heading", { name: "Module 1 checkpoint" })
   ).toBeVisible()
 
   const exit = page.getByRole("button", {

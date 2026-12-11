@@ -4,8 +4,13 @@
 
 import { Brief, renderContent } from "@/components/plato/content"
 import type { RenderedOptions } from "@/lib/content/render"
-import type { BriefView, ExerciseItemView } from "@/lib/dal/player"
+import type {
+  BriefView,
+  CheckpointResultView,
+  ExerciseItemView,
+} from "@/lib/dal/player"
 
+import type { CheckpointResultNodes } from "./checkpoint-result"
 import type { ExerciseItem, ExerciseNodes } from "./exercise"
 import { BRIEF_SHEET_PREFIX } from "./logic"
 
@@ -57,4 +62,44 @@ export function briefNodes(
       />,
     ])
   )
+}
+
+/** The checkpoint result's questions, answers and briefs as nodes (v1.3 D53, D56). */
+export function resultNodes(
+  courseId: string,
+  result: CheckpointResultView
+): CheckpointResultNodes {
+  const ctx = { courseId, surface: "player" as const }
+  return {
+    heading: result.heading,
+    score: result.score,
+    nextLine: result.nextLine,
+    groups: result.groups.map((g) => ({
+      lessonId: g.lessonId,
+      number: g.number,
+      title: g.title,
+      readMinutes: g.readMinutes,
+      right: g.right,
+      total: g.total,
+      brief: result.briefs[g.lessonId]
+        ? (briefNodes({ [g.lessonId]: result.briefs[g.lessonId]! })[
+            g.lessonId
+          ] ?? null)
+        : null,
+      rows: g.rows.map((r) => ({
+        exerciseId: r.exerciseId,
+        attemptId: r.attemptId,
+        right: r.right,
+        prompt: renderContent(r.prompt, ctx),
+        answer: r.answer
+          ? {
+              label: r.answer.label,
+              node: r.answer.hast
+                ? renderContent(r.answer.hast, ctx)
+                : r.answer.text,
+            }
+          : null,
+      })),
+    })),
+  }
 }

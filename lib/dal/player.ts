@@ -37,7 +37,7 @@ import {
   courseCompleteLine,
   lessonTitle,
   moduleLessonsLabel,
-  moduleMasteryHeading,
+  moduleCheckpointHeading,
   notesLabel,
   reviewBlockTitle,
   scoreLabel,
@@ -46,7 +46,11 @@ import {
   summaryLine,
   nextTargetLabel,
 } from "@/lib/engine/labels"
-import { mastery, type Mastery } from "@/lib/engine/mastery"
+import {
+  groupByLesson,
+  laterLesson,
+  nextLine,
+} from "@/lib/engine/checkpoint-result"
 import {
   advanceLesson,
   celebrationLine,
@@ -348,19 +352,50 @@ export interface SummaryUnitView {
   confetti: boolean
 }
 
-/** The mastery summary after a checkpoint's last exercise (WF-G2). */
-export interface MasterySummaryView {
-  /** "Module 1 mastery". */
+/** What a wrong answer on the result says under its question (K1 note 4). */
+export interface ResultAnswerView {
+  label: "You picked" | "You wrote"
+  /** Typed text, or null when the answer is an option (`hast`). */
+  text: string | null
+  hast: HastRoot | null
+}
+
+export interface ResultRowView {
+  exerciseId: string
+  /** The first (non-retry) attempt: the row opens the look-back at it (D55). */
+  attemptId: string
+  right: boolean
+  prompt: HastRoot
+  /** Set on a wrong row. */
+  answer: ResultAnswerView | null
+}
+
+export interface ResultGroupView {
+  lessonId: string
+  number: number
+  title: string
+  readMinutes: number
+  right: number
+  total: number
+  rows: ResultRowView[]
+}
+
+/** The checkpoint result after the last exercise (WF-K1, v1.3 D53). */
+export interface CheckpointResultView {
+  /** "Module 1 checkpoint". */
   heading: string
-  /** "7 of 10 right". */
+  /** "3 of 6 right". */
   score: string
-  /** One row per concept of the module, in syllabus order. */
-  concepts: { conceptId: string; statement: string; mastery: Mastery }[]
+  groups: ResultGroupView[]
+  /** The line about reviews; null when nothing was wrong (D57). */
+  nextLine: string | null
+  /** The whole-lesson brief of each lesson with a miss, for **Reread** (D56). */
+  briefs: Record<string, BriefView>
 }
 
 /**
- * A checkpoint (WF-G1): each exercise in `checkpoint_queue`, then the
- * mastery summary (WF-G2) once `index` reaches the queue's length (§8.4).
+ * A checkpoint (WF-G1): each exercise in `checkpoint_queue`, then the result
+ * (WF-K1) once `index` reaches the queue's length (§8.4).
  */
 export interface CheckpointUnitView {
   kind: "checkpoint"
@@ -379,7 +414,7 @@ export interface CheckpointUnitView {
   /** Each short answer's draft (§8.4 Typed text), by draft key. */
   drafts: Record<string, DraftView>
   /** Set once the last exercise is answered. */
-  mastery: MasterySummaryView | null
+  result: CheckpointResultView | null
 }
 
 /** Course complete (WF-G3): the course's shape, then its key questions. */
@@ -677,7 +712,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     if (cp) queueFollowUps(tx, cp.loaded, null, at) // v1.2 D44(b)
     if (!cp) throw new Error(`Session ${row.id} has a checkpoint but no course`)
     const status = checkpointStatus(cp, pos.moduleId)
-    const unit = checkpointUnit(tx, row, cp, pos, day)
+    const unit = checkpointUnit(tx, row, cp, pos)
     return {
       ...base,
       expected: { session: pos, lesson: null },
@@ -687,7 +722,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         title: `Checkpoint ${checkpointNumber(cp.course, pos.moduleId)}`,
         subtitle: cp.course.title,
         tag: status === "done" ? "done" : "open",
-        timeUp: unit.mastery ? null : { unit: "checkpoint" },
+        timeUp: unit.result ? null : { unit: "checkpoint" },
       },
       unit,
     }
@@ -1195,8 +1230,7 @@ function checkpointUnit(
   tx: Tx,
   row: SessionRow,
   cp: CourseState,
-  pos: Extract<SessionPosition, { unit: "checkpoint" }>,
-  day: Day
+  pos: Extract<SessionPosition, { unit: "checkpoint" }>
 ): CheckpointUnitView {
   const courseId = cp.course.id
   const mod = moduleById(cp.course, pos.moduleId)
@@ -1234,63 +1268,133 @@ function checkpointUnit(
     answered: !over && pos.answered ? readAnswered(tx, pos.answered) : null,
     briefs,
     drafts,
-    mastery: over ? masterySummary(tx, cp, mod.id, day) : null,
+    result: over ? checkpointResult(tx, cp, mod.id) : null,
   }
 }
 
-/** WF-G2: the score from every session's answers, then each concept. */
-function masterySummary(
+/**
+ * WF-K1: the module's exercises from every session's attempts, grouped by
+ * lesson (v1.3 D53, D54). Right and wrong come from the first non-retry
+ * attempt by the rule `checkpointScore` uses, and the score is its result.
+ */
+function checkpointResult(
   tx: Tx,
   cp: CourseState,
-  moduleId: string,
-  day: Day
-): MasterySummaryView {
+  moduleId: string
+): CheckpointResultView {
   const courseId = cp.course.id
   const mod = moduleById(cp.course, moduleId)
   const attempts = tx
-    .select({
-      exerciseId: attempt.exerciseId,
-      correct: attempt.correct,
-      selfMark: attempt.selfMark,
-      isRetry: attempt.isRetry,
-      answeredAt: attempt.answeredAt,
-    })
+    .select()
     .from(attempt)
     .where(
       and(eq(attempt.courseId, courseId), eq(attempt.context, "checkpoint"))
     )
+    .orderBy(attempt.answeredAt, sql`rowid`)
     .all()
     .flatMap((a) => (a.exerciseId ? [{ ...a, exerciseId: a.exerciseId }] : []))
-  const { right, total } = checkpointScore(
-    mod,
-    attempts,
-    new Set(
-      mod.checkpoint.filter(
-        (id) => lessonWithExercise(cp, id).exercise.unresolved
+  const unresolved = new Set(
+    mod.checkpoint.filter(
+      (id) => lessonWithExercise(cp, id).exercise.unresolved
+    )
+  )
+  const { right, total } = checkpointScore(mod, attempts, unresolved)
+  const own = cp.course.lessonOutlines
+    ? getRenderedCheckpoint(courseId, mod.id)
+    : null
+  const lessonOfConcept = new Map(
+    mod.lessons.flatMap((lessonId) =>
+      lessonOf(cp, lessonId).lesson.concepts.map(
+        (c) => [c.id, lessonId] as const
       )
     )
   )
-  const schedules = new Map(
-    tx
-      .select()
-      .from(conceptSchedule)
-      .where(eq(conceptSchedule.courseId, courseId))
-      .all()
-      .map((r) => [r.conceptId, r])
-  )
+  // Asked order: the module's exercises as first answered.
+  const first = new Map<string, (typeof attempts)[number]>()
+  for (const a of attempts) {
+    if (a.isRetry || !mod.checkpoint.includes(a.exerciseId)) continue
+    if (!first.has(a.exerciseId)) first.set(a.exerciseId, a)
+  }
+  const rows = [...first.values()].flatMap((a) => {
+    if (unresolved.has(a.exerciseId)) return []
+    const { loaded, exercise } = lessonWithExercise(cp, a.exerciseId)
+    const rendered = renderedLesson(courseId, loaded.lesson.id)
+    const view = exerciseItem(rendered, exercise, own)
+    const ok = a.correct === true || a.selfMark === "full"
+    return [
+      {
+        lessonId: laterLesson(
+          mod.lessons,
+          lessonOfConcept,
+          exercise.concepts,
+          loaded.lesson.id
+        ),
+        exerciseId: a.exerciseId,
+        attemptId: a.id,
+        right: ok,
+        prompt: view.rendered.prompt,
+        answer: ok ? null : resultAnswer(view, a.response as ItemAnswer | null),
+      },
+    ]
+  })
+  const groups = groupByLesson(mod.lessons, rows).map((g) => ({
+    lessonId: g.lessonId,
+    number: lessonNumber(cp.course, g.lessonId),
+    title: lessonOf(cp, g.lessonId).lesson.title,
+    readMinutes: lessonOf(cp, g.lessonId).readMinutes,
+    right: g.right,
+    total: g.rows.length,
+    rows: g.rows.map((r) => ({
+      exerciseId: r.exerciseId,
+      attemptId: r.attemptId,
+      right: r.right,
+      prompt: r.prompt,
+      answer: r.answer,
+    })),
+  }))
+  const briefs: Record<string, BriefView> = {}
+  for (const g of groups)
+    if (g.right < g.total)
+      briefs[g.lessonId] = {
+        courseId,
+        lesson: renderedLesson(courseId, g.lessonId),
+        guessPicks: {},
+      }
   return {
-    heading: moduleMasteryHeading(checkpointNumber(cp.course, moduleId)),
+    heading: moduleCheckpointHeading(checkpointNumber(cp.course, moduleId)),
     score: scoreLabel(right, total),
-    concepts: mod.lessons.flatMap((lessonId) =>
-      lessonOf(cp, lessonId).lesson.concepts.map((c) => {
-        const s = schedules.get(c.id)
-        return {
-          conceptId: c.id,
-          statement: c.statement,
-          mastery: s ? mastery(s, day) : ("not_yet_reviewed" as const),
-        }
-      })
-    ),
+    groups,
+    nextLine: nextLine(total - right),
+    briefs,
+  }
+}
+
+/** What the learner gave, in the words under a wrong row (D55). */
+function resultAnswer(
+  view: ExerciseItemView,
+  given: ItemAnswer | null
+): ResultAnswerView | null {
+  if (given?.kind !== "exercise") return null
+  const r = given.response
+  const options = (o: Record<string, HastRoot> | undefined, id: string) =>
+    o?.[id] ?? null
+  switch (r.type) {
+    case "mc":
+    case "scenario":
+      return {
+        label: "You picked",
+        text: null,
+        hast: options(view.rendered.options, r.optionId),
+      }
+    case "spot":
+      return {
+        label: "You picked",
+        text: null,
+        hast: options(view.rendered.sentences, r.sentenceId),
+      }
+    case "fill":
+    case "short":
+      return { label: "You wrote", text: r.text, hast: null }
   }
 }
 
