@@ -63,6 +63,7 @@ Today the only place a lesson becomes _Completed_ is `complete()` in `lib/dal/pl
 
 - **Two exercises** (FR-003) — `RECALL_EXERCISES_MAX` becomes 2, so `selectRecallExercises` and the estimates follow. `requeueWrongSure` adds retries to the same queue as today, and they do not count toward the two.
 - **Rated short answer** (FR-004) — A Recall short answer stores `{ type: "short", text, rating }`, with `rating` right, partly or not. `markExercise` maps it to the self-mark full, partial or none and reuses `gradeFromSelfMark`. The server refuses `rating` in a checkpoint and `ticked` in Recall.
+- **Feedback** — After **Submit**, a Recall short answer shows what the learner wrote, the sample answer and **In the brief**, with no explanation and no **Why?** (FR-004): today `ShortAnswer` passes `explanationOpen` to `Feedback` (`components/plato/player/exercise.tsx`), which a checkpoint keeps.
 - **Screen** — After **Submit**, the three ratings sit in the footer, worst to best, and pressing one moves on (A3, A4). They use `RATING_GUARD_MS`, since they appear where **Submit** was. A checkpoint keeps the checklist (`ShortAnswer`), and the look-back shows whichever the answer stored.
 
 ### Lead-in reviews
