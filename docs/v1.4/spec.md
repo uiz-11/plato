@@ -73,7 +73,11 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
 #### A shorter lesson
 
 - **FR-001** — The Warm up step MUST be removed. Instead, the session's reviews ask concepts from the previous lesson:
-  - Which lesson gets them: a lesson the session starts at its first step, when only the session's reviews came before it. A lesson after a checkpoint or another lesson in the same session gets none. A lesson in a session started with **Keep going** (v1 FR-023) gets none.
+  - When: a session's first lesson gets them, if it starts from its beginning and only reviews (or nothing) came before it.
+  - Not when the learner has just studied. These lessons get none:
+    - a lesson after a checkpoint or another lesson in the same session;
+    - a lesson that resumes partway through;
+    - any lesson in a session started with **Keep going** (v1 FR-023).
   - Which concepts: the first three concepts (all, if fewer) of the course's last _Completed_ lesson. Skipped lessons do not count. Each is asked once in the session, also in **Full lesson** (v1 FR-023).
   - Scoring: a concept due for review is reviewed as usual (v1 FR-019). A concept not yet due is asked and rated the same way, but its rating MUST NOT change its review schedule or mastery, as Warm up did.
   - Time: they are asked even when the daily review cap is reached. They do not count toward the cap or the reviews' share of the session (v1 FR-020, FR-022). The lesson's time estimate includes them, as it included Warm up.
