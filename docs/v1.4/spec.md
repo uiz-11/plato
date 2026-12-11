@@ -90,7 +90,7 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
 #### Build control
 
 - **FR-005** — The learner MUST be able to pause a _Building_ build, or a build paused because all builds are paused (FR-010). That one takes the learner's reason at once and leaves the queue.
-  - If a model call or source fetch is running, the build page says the build pauses after it. The build pauses once it finishes, and its result is kept.
+  - If a model call or source fetch is running, the build page says the build pauses after it. The build pauses once it finishes, and its result is kept. If none is running, such as while waiting to retry, it pauses at once.
   - If that call fails, the build handles the failure as usual (v1.1 FR-013, FR-018), then pauses if it is still running.
   - The paused build is _Paused_ with its own reason and **Continue** (v1.1 FR-011). It leaves the queue, so the next build of another request starts. Later builds of the same request, such as the course's other lessons, wait until it ends or is cancelled. It is still the request's one active build (v1.1 FR-008). The learner can cancel or rebuild it instead.
   - **Continue** puts the build back at the end of the queue, in the order the learner continues builds. If no other build is running or can run first, it starts at once. It resumes where it paused, without repeating finished work.
