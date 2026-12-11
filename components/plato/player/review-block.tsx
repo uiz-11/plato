@@ -84,7 +84,6 @@ export function ReviewBlock({
   answered: startAnswered,
   briefs,
   drafts,
-  answeredAt,
 }: {
   items: ReviewItem[]
   index: number
@@ -93,8 +92,6 @@ export function ReviewBlock({
   briefs: Record<string, React.ReactNode>
   /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
   drafts: Record<string, DraftView>
-  /** When each box's item was last answered, by draft key (v1.3 D60). */
-  answeredAt: Record<string, number>
 }) {
   const player = usePlayer()
   const [items, setItems] = useState(startItems)
@@ -212,7 +209,6 @@ export function ReviewBlock({
           pending={pending}
           draftKey={item.draftKey}
           draft={drafts[item.draftKey] ?? null}
-          answeredAt={answeredAt[item.draftKey] ?? null}
           onRate={rate}
           onNext={() => answered && next(answered.attemptId)}
         />

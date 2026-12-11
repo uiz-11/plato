@@ -55,6 +55,8 @@ export interface BoxAnswer {
   typed?: string
   /** Call once the event is sent: the box's local copy is dropped. */
   onSent: () => void
+  /** Call if the event was not sent after all: the text is a draft again. */
+  onUnsent?: () => void
 }
 
 /** Whether focus is in a prompt's answer box (v1.3 D63). */
@@ -106,7 +108,6 @@ export function RecallPrompt({
   pending = false,
   draftKey,
   draft = null,
-  answeredAt = null,
   onRate,
   onNext,
 }: {
@@ -122,8 +123,6 @@ export function RecallPrompt({
   /** The box's draft key; without one the box saves nothing (D59). */
   draftKey?: string
   draft?: DraftView | null
-  /** When this box's item was last answered: older local copies drop (D60). */
-  answeredAt?: number | null
   onRate?: (grade: Grade, box: BoxAnswer) => void
   onNext?: (box: BoxAnswer) => void
 }) {
@@ -135,7 +134,7 @@ export function RecallPrompt({
   const after = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const composing = useRef(false)
-  const typed = useDraft(draftKey ?? "", draft, answeredAt)
+  const typed = useDraft(draftKey ?? "", draft)
   const [justRevealed, setJustRevealed] = useState(false)
   // Set from the reveal until the guard has passed: ratings are ignored.
   const [guarded, setGuarded] = useState(false)
@@ -146,6 +145,7 @@ export function RecallPrompt({
     return {
       typed: cleanTyped(typed.text) === undefined ? undefined : typed.text,
       onSent: typed.forget,
+      onUnsent: typed.unsubmit,
     }
   }
   const rateWith = (grade: Grade) => onRate?.(grade, boxAnswer())
@@ -248,6 +248,11 @@ export function RecallPrompt({
             }}
             onBlur={typed.blur}
             onKeyDown={(e) => {
+              // A held Enter's repeats add no blank lines (D62).
+              if (e.key === "Enter" && e.repeat && !e.shiftKey) {
+                e.preventDefault()
+                return
+              }
               if (
                 !revealsOnEnter({
                   ...e,

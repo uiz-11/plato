@@ -193,6 +193,7 @@ test("a held Enter reveals and rates nothing, nor moves a warm-up on", async ({
   await page.keyboard.up("Enter")
   await page.waitForTimeout(300)
   await expect(box(page)).toBeVisible()
+  await expect(box(page)).toHaveValue("")
   await expect(youWrote(page)).toHaveCount(0)
 })
 
@@ -261,11 +262,12 @@ test("unrevealed text survives a reload, a reveal and × @phone", async ({
   await expect(box(page)).toHaveValue("by four, not by 100")
 })
 
-test("a local copy older than the item's last answer is dropped", async ({
+test("a local copy sent in another session is dropped, one sent in this one kept", async ({
   page,
 }) => {
-  // A rating applied whose reply never came back leaves its local copy; the
-  // same prompt, due again, must not open with it (D60).
+  // A rating applied whose reply never came back leaves its local copy,
+  // marked with the session that sent it; the same prompt in a later
+  // session must not open with it (D60).
   await reviews(page)
   await box(page).fill("x")
   const key = await page.evaluate(() =>
@@ -273,16 +275,20 @@ test("a local copy older than the item's last answer is dropped", async ({
       .find((k) => k.startsWith("plato:draft:review:"))!
       .slice("plato:draft:".length)
   )
-  const concept = key.split(":")[2]!
-  await page.evaluate(
-    ([key, at]) =>
-      localStorage.setItem(
-        `plato:draft:${key}`,
-        JSON.stringify({ key, text: "old answer", updatedAt: at })
-      ),
-    [key, Date.now() - 2 * 24 * 60 * 60 * 1000] as const
-  )
-  seed.attempt("review", LEAP.id, { offset: -1, conceptId: concept })
+  const put = (sentIn: string | null) =>
+    page.evaluate(
+      ([key, sentIn]) =>
+        localStorage.setItem(
+          `plato:draft:${key}`,
+          JSON.stringify({
+            text: "old answer",
+            updatedAt: Date.now() + 60_000,
+            ...(sentIn ? { sentIn } : {}),
+          })
+        ),
+      [key, sentIn] as const
+    )
+  await put("an-earlier-session")
   await page.reload()
   await hydrated(page)
   await expect(box(page)).toHaveValue("")
@@ -293,10 +299,11 @@ test("a local copy older than the item's last answer is dropped", async ({
     )
   ).toBeNull()
 
-  // A copy newer than the last answer stays.
-  await box(page).fill("new answer")
+  // Sent in this session (a failed send, then a reload): kept.
+  const session = new URL(page.url()).pathname.split("/").at(-1)!
+  await put(session)
   await page.reload()
-  await expect(box(page)).toHaveValue("new answer")
+  await expect(box(page)).toHaveValue("old answer")
 })
 
 test("a warm-up's unrevealed text survives a reload", async ({ page }) => {
@@ -328,8 +335,18 @@ test("a rating that cannot be sent keeps the text for a reload", async ({
   await page.getByRole("button", { name: "Remembered" }).click()
   await page.waitForTimeout(500)
   expect(seed.reviewGrades()).toEqual([])
-  // The local copy stays until the server has the rating (D60). Posts stay
-  // blocked, so no retry lands before the reload.
+  // The local copy stays until the server has the rating, marked as sent in
+  // this session (D60). Posts stay blocked, so no retry lands first.
+  const session = new URL(page.url()).pathname.split("/").at(-1)!
+  expect(
+    await page.evaluate(() => {
+      const k = Object.keys(localStorage).find((k) =>
+        k.startsWith("plato:draft:review:")
+      )!
+      return (JSON.parse(localStorage.getItem(k)!) as { sentIn?: string })
+        .sentIn
+    })
+  ).toBe(session)
   await page.reload()
   await expect(
     page.getByRole("heading", { name: reviewLabel(1) })

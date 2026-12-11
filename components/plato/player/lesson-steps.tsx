@@ -77,7 +77,6 @@ export function WarmupUnit({
   prompts,
   index: startIndex,
   drafts,
-  answeredAt,
 }: {
   lessonId: string
   pickingUp: boolean
@@ -91,8 +90,6 @@ export function WarmupUnit({
   index: number
   /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
   drafts: Record<string, DraftView>
-  /** When each box's item was last answered, by draft key (v1.3 D60). */
-  answeredAt: Record<string, number>
 }) {
   const player = usePlayer()
   const [index, setIndex] = useState(startIndex)
@@ -105,7 +102,7 @@ export function WarmupUnit({
   const item = prompts[index]
   if (!item) return null
 
-  const next = ({ typed, onSent }: BoxAnswer) => {
+  const next = ({ typed, onSent, onUnsent }: BoxAnswer) => {
     const event = { kind: "warmup-next", typed } as const
     if (index + 1 < prompts.length) {
       player.send(event, { session, lesson }, { onSent })
@@ -113,6 +110,7 @@ export function WarmupUnit({
     } else {
       startTransition(async () => {
         if (await player.finish(event, { session, lesson })) onSent()
+        else onUnsent?.()
       })
     }
   }
@@ -130,7 +128,6 @@ export function WarmupUnit({
         pending={pending || player.busy}
         draftKey={item.draftKey}
         draft={drafts[item.draftKey] ?? null}
-        answeredAt={answeredAt[item.draftKey] ?? null}
         onNext={next}
       />
     </div>
