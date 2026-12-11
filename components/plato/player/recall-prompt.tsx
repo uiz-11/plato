@@ -230,7 +230,7 @@ export function RecallPrompt({
             placeholder="Type it, or just think it"
             aria-keyshortcuts="Enter"
             // One line that grows to three, then scrolls (J1 note 1).
-            className="max-h-[calc(3lh+1rem+2px)] min-h-0 resize-none overflow-y-auto"
+            className="max-h-[calc(3lh+1rem+2px)] min-h-11 resize-none overflow-y-auto md:min-h-0"
             onChange={(e) =>
               typed.change(
                 composing.current ? e.target.value : cutTyped(e.target.value)

@@ -54,7 +54,7 @@ export function PreviousButton({
       tabIndex={enabled ? undefined : -1}
       className={cn(
         small
-          ? "min-h-8 self-start px-2 text-xs"
+          ? "min-h-11 self-start px-2 text-xs"
           : "min-h-11 min-w-11 shrink-0 px-2 md:min-h-8 md:px-3",
         (!enabled || player.openingLookBack) &&
           "text-muted-foreground opacity-50",

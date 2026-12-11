@@ -259,8 +259,8 @@ test("a rating that cannot be sent keeps the text for a reload", async ({
   await page.getByRole("button", { name: "Remembered" }).click()
   await page.waitForTimeout(500)
   expect(seed.reviewGrades()).toEqual([])
-  // The local copy stays until the server has the rating (D60).
-  await page.unroute("**/*")
+  // The local copy stays until the server has the rating (D60). Posts stay
+  // blocked, so no retry lands before the reload.
   await page.reload()
   await expect(
     page.getByRole("heading", { name: reviewLabel(1) })
