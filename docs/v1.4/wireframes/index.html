@@ -826,6 +826,9 @@
   /* ---- v1.4 additions ---- */
   .lsteps.s3 { grid-template-columns: repeat(3, 1fr); }
   #delete .bs b { width: 110px; }   /* C8 draws the build page */
+  .mwrap { position: relative; display: inline-flex; flex: none; }   /* a ⋯ and its menu */
+  .mwrap > .menu { top: calc(100% + 4px); right: 0; z-index: 5; }
+  .radio::before { box-sizing: border-box; }
   table.statetbl { border-collapse: collapse; background: var(--paper); font-size: 12px; max-width: 900px; border-radius: var(--r-m); }
   table.statetbl th, table.statetbl td { border-bottom: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
   table.statetbl th { color: var(--mid); font-weight: 600; }
@@ -998,7 +1001,7 @@
         <div class="app">
           <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Building</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work. I sail a small boat on weekends and want to…</div>
-              <div class="s" style="margin-top:4px"><span class="sd run">Searching sources</span> · started 6 min ago</div></div><span class="ic on">⋯</span></div><div class="menu" style="top:86px; right:20px; width:190px"><div class="hov">Pause build <i class="n">1</i></div><div>Cancel build</div><hr><div class="del">Delete request… <i class="n">2</i></div></div>
+              <div class="s" style="margin-top:4px"><span class="sd run">Searching sources</span> · started 6 min ago</div></div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:190px"><div class="hov">Pause build <i class="n">1</i></div><div>Cancel build</div><hr><div class="del">Delete request… <i class="n">2</i></div></div></span></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
               <div class="bs now"><span class="mk"><span class="sd run"></span></span><b>Research</b><span class="ex">Searching sources · 9 of 14 claims checked</span></div>
             </div><div class="req"><div class="spread"><span class="k">▾ Your request</span><span class="link2">Edit</span></div><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
@@ -1175,7 +1178,7 @@
         <div class="app">
           <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
           <div class="main">
-            <div class="chd anchor"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="btn">▷ Continue Lesson 3</span><span class="ic on">⋯</span><i class="n">1</i><div class="menu" style="top:46px; right:0; width:180px"><div class="del">Delete course… <i class="n">2</i></div></div></div>
+            <div class="chd anchor"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="btn">▷ Continue Lesson 3</span><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:180px"><div class="del">Delete course… <i class="n">2</i></div></div></span><i class="n">1</i></div>
             <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
             <div class="t">2 of 4 completed</div>
             <div class="mod">Module 1 · Why the sea moves</div>
@@ -1338,8 +1341,8 @@
         <div class="sb"><span>9:41</span><span>●●●</span></div>
         <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
         <div class="pbody anchor">
-          <div class="chd" style="align-items:flex-start"><span class="cover">Tides</span><div class="grow"><div class="t" style="font-size:18px">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="ic on">⋯</span></div>
-          <div class="menu" style="top:58px; right:12px; width:180px"><div class="del" style="min-height:44px">Delete course…</div></div>
+          <div class="chd" style="align-items:flex-start"><span class="cover">Tides</span><div class="grow"><div class="t" style="font-size:18px">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:180px"><div class="del" style="min-height:44px">Delete course…</div></div></span></div>
+          
           <span class="btn">▷ Continue Lesson 3</span>
           <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
           <div class="rrow m one"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="ms">Mastery ›</span></div>
@@ -1407,8 +1410,8 @@
             </div>
             <div class="k">Requests</div>
             <div class="libg">
-              <div style="position:relative"><div class="card req"><div class="in" style="padding-right:36px"><div class="s" style="color:var(--ink)">Why volcanoes erupt, for a trip to Iceland.</div><div class="s">Not started</div></div></div><span class="ic on" style="position:absolute; top:8px; right:8px">⋯</span>
-                <div class="menu" style="top:40px; right:8px; width:170px"><div>Build course</div><div>Edit request… <i class="n">2</i></div><hr><div class="del">Delete request… <i class="n">1</i></div></div></div>
+              <div style="position:relative"><div class="card req"><div class="in" style="padding-right:36px"><div class="s" style="color:var(--ink)">Why volcanoes erupt, for a trip to Iceland.</div><div class="s">Not started</div></div></div><span class="mwrap" style="position:absolute; top:8px; right:8px"><span class="ic on">⋯</span><div class="menu" style="width:170px"><div>Build course</div><div>Edit request… <i class="n">2</i></div><hr><div class="del">Delete request… <i class="n">1</i></div></div></span>
+                </div>
             </div>
           </div>
         </div>
