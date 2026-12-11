@@ -98,17 +98,6 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
   - A _Queued_ build cannot be paused; it can be cancelled.
 - **FR-006** — Before an outline build publishes, the learner MUST be able to rebuild a _Paused_ or _Not built_ build from Key questions, Scope or Research, whichever has started. The steps before it are kept. That step and every later step run again, each gate with its three attempts (v1.1 FR-018). This extends the start-over of v1.1 FR-010 to these steps.
 - **FR-007** — Before a rebuild, Plato MUST say where it starts and that it uses the learner's plan again. It starts only after the learner confirms. A rebuild is an AI entry point (v1.1 FR-006).
-- **FR-010** — The learner MUST be able to pause all builds and resume them.
-  - While all builds are paused, no build starts.
-  - A running build pauses after the model call or source fetch now running, as in FR-005.
-  - That build becomes _Paused_ with the reason that all builds are paused. Resuming all builds is its recovery (v1.1 FR-011). It keeps its place at the front of the queue. The learner can still pause it on its own (FR-005), cancel it or rebuild it.
-  - If that call fails or Plato pauses the build itself, the usual rules apply first (v1.1 FR-013, FR-018, FR-011).
-  - Queued builds stay _Queued_, in order. New builds, rebuilds and builds the learner continues join the end of the queue.
-  - On resume, the build at the front continues where it paused, without **Continue**. Then the queue runs in order.
-  - A resume does not continue a build the learner paused on its own (FR-005), and does not clear a pause Plato made itself.
-  - Plato says that all builds are paused in the app's navigation and on the page of each queued or running build. Other places show the build's own status.
-  - The pause is kept after a restart.
-  - A pause that Plato makes itself (v1.1 FR-008, FR-011) still holds up the queue. Builds run only when neither pause holds.
 
 #### Delete a course
 
@@ -120,6 +109,20 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
   - open Library afterwards.
 
   A session open on the deleted course, such as in another tab, ends at its next save without saving anything and returns to Today. Answers or drafts that arrive later for the deleted course are dropped. If deletion fails, the course or request stays, builds cancelled before the failure stay cancelled, and Plato says so with a way to try again.
+
+#### Pause all builds
+
+- **FR-010** — The learner MUST be able to pause all builds and resume them.
+  - While all builds are paused, no build starts.
+  - A running build pauses after the model call or source fetch now running, as in FR-005.
+  - That build becomes _Paused_ with the reason that all builds are paused. Resuming all builds is its recovery (v1.1 FR-011). It keeps its place at the front of the queue. The learner can still pause it on its own (FR-005), cancel it or rebuild it.
+  - If that call fails or Plato pauses the build itself, the usual rules apply first (v1.1 FR-013, FR-018, FR-011).
+  - Queued builds stay _Queued_, in order. New builds, rebuilds and builds the learner continues join the end of the queue.
+  - On resume, the build at the front continues where it paused, without **Continue**. Then the queue runs in order.
+  - A resume does not continue a build the learner paused on its own (FR-005), and does not clear a pause Plato made itself.
+  - Plato says that all builds are paused in the app's navigation and on the page of each queued or running build. Other places show the build's own status.
+  - The pause is kept after a restart.
+  - A pause that Plato makes itself (v1.1 FR-008, FR-011) still holds up the queue. Builds run only when neither pause holds.
 
 ### Changes to the Baseline
 
