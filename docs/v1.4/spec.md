@@ -114,7 +114,7 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
 
 - **FR-010** — The learner MUST be able to pause all builds and resume them.
   - While paused, no build starts. The running build pauses after its current model call or source fetch (FR-005). It becomes _Paused_ with the reason that all builds are paused and keeps the front of the queue.
-  - Queued builds stay _Queued_, in order. New builds, rebuilds and continued builds join the end.
+  - Queued builds stay _Queued_, in order. New builds, rebuilds and builds the learner paused and continues join the end.
   - On resume, the build at the front continues without **Continue** (v1.1 FR-011), then the queue runs in order.
 - **FR-011** — Pausing all builds MUST keep the other pauses as they are:
   - The learner can still pause, cancel or rebuild the build it stopped (FR-005).
