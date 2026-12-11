@@ -510,14 +510,20 @@ export class Seed {
       conceptId?: string
       exerciseId?: string
       sessionId?: string
+      /** Default: right. */
+      correct?: boolean | null
+      selfMark?: "full" | "partial" | "none"
+      /** What the learner gave, as stored (`ItemAnswer`). */
+      response?: unknown
+      isRetry?: boolean
     }
   ): this {
     this.db
       .prepare(
         `INSERT INTO attempt
            (id, session_id, context, course_id, concept_id, exercise_id,
-            correct, is_retry, day, answered_at)
-         VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`
+            correct, self_mark, response, is_retry, day, answered_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         randomUUID(),
@@ -526,6 +532,14 @@ export class Seed {
         courseId,
         opts.conceptId ?? null,
         opts.exerciseId ?? null,
+        opts.correct === undefined
+          ? 1
+          : opts.correct === null
+            ? null
+            : +opts.correct,
+        opts.selfMark ?? null,
+        opts.response === undefined ? null : JSON.stringify(opts.response),
+        opts.isRetry ? 1 : 0,
         day(opts.offset),
         at(opts.offset)
       )

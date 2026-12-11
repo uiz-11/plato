@@ -35,6 +35,7 @@ import type {
 import type { LookBackScreen } from "./look-back-screens"
 import {
   answeredAt,
+  backLabel,
   chooseDraft,
   exclusiveRunner,
   firstScreenOf,
@@ -128,8 +129,17 @@ interface PlayerRuntime {
   canGoBack: boolean
   /** A look-back is waiting to open (v1.3 D39): **Previous** is busy. */
   openingLookBack: boolean
-  /** Opens the look-back at the last screen, or at the first of a step. */
-  openLookBack: (target?: { lessonId: string; step: LessonStep }) => void
+  /**
+   * Opens the look-back at the last screen, at the first of a step, or at
+   * the screen of an attempt (a row of the checkpoint result, v1.3 D55).
+   */
+  openLookBack: (
+    target?: { lessonId: string; step: LessonStep } | { attemptId: string }
+  ) => void
+  /** The **Back to …** button's name: the unit's own words (D42). */
+  backLabel: () => string
+  /** A unit whose place is not in the position (the result) names it here. */
+  setBackLabel: (label: string | null) => void
   lookBackTo: (index: number) => void
   /** Closes it; **Back to …** compares the place with the server's (D39). */
   closeLookBack: () => void
@@ -249,6 +259,7 @@ export function PlayerRuntimeProvider({
   const [message, setMessage] = useState("")
   const drafts = useRef(new Map<string, DraftCopy>())
   const position = useRef<ExpectedPosition | null>(null)
+  const backOverride = useRef<string | null>(null)
   const [asking, setAsking] = useState(false)
   const exitEvent = useRef<{
     event: PlayerEvent
@@ -391,6 +402,10 @@ export function PlayerRuntimeProvider({
       canGoBack: lookBackCount > 0 || sent,
       openingLookBack,
       isLookingBack: () => looking.current,
+      backLabel: () => backOverride.current ?? backLabel(position.current),
+      setBackLabel(label) {
+        backOverride.current = label
+      },
       openLookBack: async (target) => {
         // A second press while it opens, or while it is open, does nothing.
         if (opening.current || looking.current) return
@@ -426,10 +441,12 @@ export function PlayerRuntimeProvider({
             result.screens,
             answeredAt(position.current)
           )
-          const at = target
-            ? firstScreenOf(screens, target.lessonId, target.step)
-            : null
-          const index = at ?? screens.length - 1
+          const at = !target
+            ? null
+            : "attemptId" in target
+              ? screens.findIndex((s) => s.attemptId === target.attemptId)
+              : firstScreenOf(screens, target.lessonId, target.step)
+          const index = at === null || at < 0 ? screens.length - 1 : at
           if (index < 0) return
           // Before the unit is hidden, so the blur that follows saves nothing.
           looking.current = true
@@ -719,6 +736,15 @@ export function useDraft(key: string, server: DraftCopy | null) {
  * Reports the unit's current position to the runtime as it moves locally,
  * so ⋯ *Mark as skipped* can send it as its expected position (§8.4).
  */
+/** Names **Back to …** while this unit is on screen (v1.3 D42, D55). */
+export function useBackLabel(label: string): void {
+  const { setBackLabel } = usePlayer()
+  useLayoutEffect(() => {
+    setBackLabel(label)
+    return () => setBackLabel(null)
+  }, [label, setBackLabel])
+}
+
 export function useReportPosition(expected: ExpectedPosition): void {
   const { report } = usePlayer()
   const key = JSON.stringify(expected)

@@ -348,8 +348,8 @@ export const lessonSkippedToast = (n: number) => `Lesson ${n} skipped`
 /** "Lesson N complete" (WF-E7). */
 export const lessonCompleteHeading = (n: number) => `Lesson ${n} complete`
 
-/** "Module N mastery" and "7 of 10 right" (WF-G2). */
-export const moduleMasteryHeading = (n: number) => `Module ${n} mastery`
+/** "Module N checkpoint" and "7 of 10 right" (WF-K1). */
+export const moduleCheckpointHeading = (n: number) => `Module ${n} checkpoint`
 export const scoreLabel = (right: number, total: number) =>
   `${right} of ${total} right`
 

@@ -15,7 +15,11 @@ import {
   ReadUnit,
   WarmupUnit,
 } from "@/components/plato/player/lesson-steps"
-import { briefNodes, exerciseItem } from "@/components/plato/player/nodes"
+import {
+  briefNodes,
+  exerciseItem,
+  resultNodes,
+} from "@/components/plato/player/nodes"
 import { PlayerFrame } from "@/components/plato/player/player-frame"
 import { RecallExercises } from "@/components/plato/player/recall-exercises"
 import { RecallUnit } from "@/components/plato/player/recall-unit"
@@ -239,7 +243,7 @@ function Unit({ view }: { view: PlayerView }) {
           answered={unit.answered}
           briefs={briefNodes(unit.briefs)}
           drafts={unit.drafts}
-          mastery={unit.mastery}
+          result={unit.result ? resultNodes(unit.courseId, unit.result) : null}
           kind={view.kind}
           minutes={view.minutes}
         />
