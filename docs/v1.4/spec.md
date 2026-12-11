@@ -115,11 +115,10 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
 - **FR-010** — The learner MUST be able to pause all builds and resume them.
   - While paused, no build starts. The running build pauses after its current model call or source fetch (FR-005). It becomes _Paused_ with the reason that all builds are paused and keeps the front of the queue.
   - Queued builds stay _Queued_, in order. New builds, rebuilds and builds the learner paused and continues join the end.
-  - On resume, the build at the front continues without **Continue** (v1.1 FR-011), then the queue runs in order.
-- **FR-011** — Pausing all builds MUST keep the other pauses as they are:
+  - Resuming all builds continues every paused build, as **Continue** does for each (FR-005, v1.1 FR-011). The build it stopped continues first, then the queue runs in order.
+- **FR-011** — Pausing all builds MUST work with the other pauses:
   - The learner can still pause, cancel or rebuild the build it stopped (FR-005).
-  - A resume does not continue a build the learner paused, and does not clear a pause Plato made.
-  - A pause Plato makes still holds up the queue (v1.1 FR-008). Builds run only when neither pause holds.
+  - A pause Plato makes still holds up the queue (v1.1 FR-008). If its cause remains at a resume, it pauses again with the same reason.
   - If the running call fails or Plato pauses the build, the usual rules apply first (v1.1 FR-013, FR-018).
 - **FR-012** — While all builds are paused, the app's navigation and the page of each queued or running build MUST say so. Other places show the build's own status. The pause is kept after a restart.
 
