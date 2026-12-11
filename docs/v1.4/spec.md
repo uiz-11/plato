@@ -92,8 +92,8 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
 - **FR-005** — The learner MUST be able to pause a _Building_ build.
   - If a model call or source fetch is running, the build page says the build pauses after it. The build pauses once it finishes, and its result is kept.
   - If that call fails, the build handles the failure as usual (v1.1 FR-013, FR-018), then pauses if it is still running.
-  - The paused build is _Paused_ with its own reason and **Continue** (v1.1 FR-011). It leaves the queue, so the next build starts. The learner can cancel it instead.
-  - **Continue** puts the build back at the end of the queue. When its turn comes, it resumes where it paused, without repeating finished work.
+  - The paused build is _Paused_ with its own reason and **Continue** (v1.1 FR-011). It leaves the queue, so the next build of another request starts. Later builds of the same request, such as the course's other lessons, wait until it ends or is cancelled. It is still the request's one active build (v1.1 FR-008). The learner can cancel or rebuild it instead.
+  - **Continue** puts the build back at the end of the queue, in the order the learner continues builds. If no other build is running or can run first, it starts at once. It resumes where it paused, without repeating finished work.
   - A pause requested before a restart is kept.
   - A _Queued_ build cannot be paused; it can be cancelled.
 - **FR-006** — Before an outline build publishes, the learner MUST be able to rebuild a _Paused_ or _Not built_ build from any step that has started. The steps before it are kept. That step and every later step run again, each gate with its three attempts (v1.1 FR-018). Publish is not offered: running it again alone cannot change its result, so a rebuild from Research covers it. This extends the start-over of v1.1 FR-010 to any started step.
@@ -101,9 +101,11 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
 - **FR-010** — The learner MUST be able to pause all builds and resume them.
   - While all builds are paused, no build starts.
   - A running build pauses after the model call or source fetch now running, as in FR-005.
-  - Queued builds stay queued, in order. New builds and rebuilds join the queue.
-  - On resume, the build that was running continues first, without **Continue**. Then the queue runs in order.
-  - A build the learner paused on its own (FR-005) stays paused after a resume.
+  - That build becomes _Paused_ with the reason that all builds are paused. Resuming all builds is its recovery (v1.1 FR-011). It keeps its place at the front of the queue. The learner can still pause it on its own (FR-005), cancel it or rebuild it.
+  - If that call fails or Plato pauses the build itself, the usual rules apply first (v1.1 FR-013, FR-018, FR-011).
+  - Queued builds stay _Queued_, in order. New builds, rebuilds and builds the learner continues join the end of the queue.
+  - On resume, the build at the front continues where it paused, without **Continue**. Then the queue runs in order.
+  - A resume does not continue a build the learner paused on its own (FR-005), and does not clear a pause Plato made itself.
   - Wherever a queued or running build shows, Plato says all builds are paused.
   - The pause is kept after a restart.
   - A pause that Plato makes itself (v1.1 FR-008, FR-011) still holds up the queue. Builds run only when neither pause holds.
@@ -132,14 +134,14 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
 
 ### Key Entities
 
-None new: v1.4 adds no build status. A learner's pause is a _Paused_ build with its own reason (FR-005). Pausing all builds is a switch for the whole app, not a build status (FR-010).
+None new: v1.4 adds no build status. A learner's pause is a _Paused_ build with its own reason (FR-005). Pausing all builds is a switch for the whole app, not a build status. The build it stops is _Paused_ with its own reason (FR-010).
 
 ## Success Criteria
 
 ### Measurable Outcomes
 
 - **SC-001** — In the flow review's case (Lesson 2 the day after Lesson 1, one of its three concepts missed, one short answer among the Recall exercises), the lesson's estimate is at most 11.5 minutes (13.3 in v1.3). The lesson asks for typing twice (Recall's write box and the short answer) instead of four times (plus the two Add to your answers notes). The optional review answer box is not counted.
-- **SC-002** — Pausing one or all builds, continuing, resuming and rebuilding never repeat a finished model call except in the steps the learner chose to rebuild, and every rebuild is confirmed first. With two requests, a build the learner paused never holds up the other, and while all builds are paused neither starts.
+- **SC-002** — Pausing one or all builds, continuing, resuming and rebuilding never repeat a finished model call except in the steps the learner chose to rebuild, and every rebuild is confirmed first. Counted by the fake builder's model calls, with two requests: within 5 s after a learner's pause takes effect, the other build makes its next call; while all builds are paused, no call starts in 60 s; within 5 s after a resume, the build at the front makes its next call.
 - **SC-003** — After a course is deleted, no record, file or draft Plato keeps refers to it, and every other course's data is unchanged.
 
 ## Assumptions
