@@ -1427,7 +1427,7 @@ describe("a checkpoint", () => {
       total: 4,
       index: 0,
       answered: null,
-      mastery: null,
+      result: null,
     })
     expect(view.unit.items.map((i) => i.exercise.id)).toEqual([
       "x-leap-2100",
@@ -1505,18 +1505,29 @@ describe("a checkpoint", () => {
     expect(view.frame.tag).toBe("done")
     if (view.unit.kind !== "checkpoint") throw new Error("not a checkpoint")
     expect(view.unit.index).toBe(5)
-    expect(view.unit.mastery).toEqual({
-      heading: "Module 1 mastery",
+    const result = view.unit.result
+    expect(result).toMatchObject({
+      heading: "Module 1 checkpoint",
       score: "3 of 4 right",
-      concepts: [
-        expect.objectContaining({
-          conceptId: "c-tropical-year",
-          mastery: expect.any(String),
-        }),
-        expect.objectContaining({ conceptId: "c-julian", mastery: "good" }),
-        expect.objectContaining({ conceptId: "c-gregorian-rule" }),
-      ],
+      nextLine:
+        "The idea behind the one you missed comes back in your reviews.",
     })
+    // Every exercise listed once, the retry not a row, the miss first in its group.
+    const rows = result!.groups.flatMap((g) => g.rows)
+    expect(rows.map((r) => r.exerciseId).sort()).toEqual([
+      "x-leap-2100",
+      "x-leap-drift",
+      "x-leap-julian",
+      "x-leap-why",
+    ])
+    expect(rows.filter((r) => !r.right)).toHaveLength(1)
+    expect(rows.find((r) => !r.right)!.answer).not.toBeNull()
+    for (const g of result!.groups) {
+      const firstRight = g.rows.findIndex((r) => r.right)
+      expect(g.rows.slice(firstRight < 0 ? g.rows.length : firstRight)).toEqual(
+        g.rows.filter((r) => r.right)
+      )
+    }
 
     // Continue: the course is now Complete, so course complete first.
     expect(await send(id, { expected: cpAt(5) }, { kind: "continue" })).toEqual(

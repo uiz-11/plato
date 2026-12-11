@@ -368,7 +368,7 @@ const playerScreens: Array<{
     },
   },
   {
-    name: "mastery summary",
+    name: "checkpoint result",
     open: async (page, seed) => {
       seed.completeCourse(LEAP, -1)
       const id = seed.session(

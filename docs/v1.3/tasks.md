@@ -33,7 +33,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 **Independent Test** — As in the spec's User Story 3.
 
-- [ ] T005 [US3] Replace the checkpoint mastery summary with the result list following wireframes K1–K4 (plan: [Checkpoint result](plan.md#checkpoint-result)). Verify: a checkpoint answered over two sessions with three of six wrong lists all six under their lessons, an exercise testing two lessons under the later one, wrong ones first, with the learner's answer under each wrong one (SC-003); the score equals `checkpointScore`; **Reread** shows only on lessons with a miss and opens the whole-lesson sheet and writes nothing; each row opens its look-back with **Back to results**, and **Previous** and **Next** walk the checkpoint in the order asked; the line about reviews shows only when an exercise is wrong; the mastery summary is gone (FR-007, FR-008).
+- [x] T005 [US3] Replace the checkpoint mastery summary with the result list following wireframes K1–K4 (plan: [Checkpoint result](plan.md#checkpoint-result)). Verify: a checkpoint answered over two sessions with three of six wrong lists all six under their lessons, an exercise testing two lessons under the later one, wrong ones first, with the learner's answer under each wrong one (SC-003); the score equals `checkpointScore`; **Reread** shows only on lessons with a miss and opens the whole-lesson sheet and writes nothing; each row opens its look-back with **Back to results**, and **Previous** and **Next** walk the checkpoint in the order asked; the line about reviews shows only when an exercise is wrong; the mastery summary is gone (FR-007, FR-008).
 
 ## Phase 5 — User Story 4 · End and resume a session without losing my place (Priority: P2)
 
