@@ -101,6 +101,8 @@ export const PAUSE_REASONS = [
   "different_account",
   /** Extended outage, or an interrupted step that needs approval to repeat. */
   "interrupted",
+  /** The learner paused the build (v1.4 FR-005). Waits for Continue. */
+  "learner",
 ] as const
 export type PauseReason = (typeof PAUSE_REASONS)[number]
 
@@ -112,6 +114,7 @@ export const CONTINUE_REQUIRED: ReadonlySet<PauseReason> = new Set([
   "usage_limit",
   "different_account",
   "interrupted",
+  "learner",
 ])
 
 /** A step is one model request or tool use (spec Key Entities). */

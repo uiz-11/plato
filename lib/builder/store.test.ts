@@ -418,3 +418,55 @@ describe("step store", () => {
     expect(replay.state).toEqual(first.state)
   })
 })
+
+describe("a learner's pause request (v1.4 FR-005)", () => {
+  const column = () =>
+    db
+      .select({ at: build.pauseRequestedAt, state: build.state })
+      .from(build)
+      .where(eq(build.id, "b1"))
+      .get()!
+
+  it("is stored on a Building build, and cleared when it pauses", () => {
+    applyEvent(db, "b1", { type: "request_pause", at: 7 }, now())
+    expect(column()).toEqual({ at: 7, state: "building" })
+    expect(loadBuild(db, "b1").pauseRequestedAt).toBe(7)
+    applyEvent(db, "b1", { type: "pause", reason: "learner" }, now())
+    expect(column()).toEqual({ at: null, state: "paused" })
+  })
+
+  it("is refused for a Queued build and writes nothing", () => {
+    db.insert(courseRequest)
+      .values({ id: "r2", text: "Moons", createdAt: 1 })
+      .run()
+    createBuild(db, { id: "b2", requestId: "r2", origin: "app" }, now())
+    const snapshot = () => ({
+      builds: db.select().from(build).all(),
+      activity: db.select().from(buildActivity).all(),
+    })
+    const before = snapshot()
+    expect(() =>
+      applyEvent(db, "b2", { type: "request_pause", at: 9 }, now())
+    ).toThrow(TransitionError)
+    expect(snapshot()).toEqual(before)
+  })
+
+  it("adds a line to the activity log once, however often it is asked", () => {
+    applyEvent(db, "b1", { type: "request_pause", at: 7 }, now())
+    applyEvent(db, "b1", { type: "request_pause", at: 8 }, now())
+    expect(column().at).toBe(7)
+    expect(
+      activity().filter((a) => a.message === "Pause requested")
+    ).toHaveLength(1)
+  })
+
+  it("raises no shell notice when the learner pauses, and does for a usage limit", () => {
+    const notices = () =>
+      db.$client.prepare("SELECT pause_reason FROM build_notice").all()
+    applyEvent(db, "b1", { type: "pause", reason: "learner" }, now())
+    expect(notices()).toEqual([])
+    applyEvent(db, "b1", { type: "continue" }, now())
+    applyEvent(db, "b1", { type: "pause", reason: "usage_limit" }, now())
+    expect(notices()).toEqual([{ pause_reason: "usage_limit" }])
+  })
+})

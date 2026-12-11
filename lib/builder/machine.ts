@@ -29,6 +29,8 @@ export interface BuildSnapshot {
   state: BuildState
   stage: BuildStage
   pauseReason: PauseReason | null
+  /** When the learner asked to pause this *Building* build, or null (v1.4 FR-005). */
+  pauseRequestedAt: number | null
   notBuiltReason: string | null
   courseId: string | null
   /** Thousandths; never decreases (FR-014). */
@@ -43,6 +45,11 @@ export type BuildEvent =
   | { type: "pause"; reason: PauseReason }
   /** The cause cleared by itself: only reasons that need no Continue. */
   | { type: "resume" }
+  /**
+   * The learner asked to pause a running build (v1.4 FR-005). Only a
+   * *Building* build takes it; the runner pauses it before its next new work.
+   */
+  | { type: "request_pause"; at: number }
   /** The learner chose Continue (FR-011). */
   | { type: "continue" }
   /** The current stage's gate passed. Publish also names the course. */
@@ -86,6 +93,7 @@ const PAUSE_MESSAGES: Record<PauseReason, string> = {
   not_eligible: "Paused: ChatGPT refused usage for this account",
   different_account: "Paused: a different ChatGPT account is active",
   interrupted: "Paused: the interrupted work needs approval to repeat",
+  learner: "Paused by the learner",
 }
 
 /** A new build: every stage waiting, nothing done (FR-017). */
@@ -98,6 +106,7 @@ export function initialSnapshot(
     state: "queued",
     stage: BUILD_STAGES[0],
     pauseReason: null,
+    pauseRequestedAt: null,
     notBuiltReason: null,
     courseId: null,
     progress: 0,
@@ -133,8 +142,18 @@ export interface Transition {
   activity: string | null
 }
 
-/** Applies one event, or throws `TransitionError` if it is not allowed. */
+/**
+ * Applies one event, or throws `TransitionError` if it is not allowed. A build
+ * that is no longer *Building* has no pause request (v1.4 FR-005).
+ */
 export function transition(b: BuildSnapshot, e: BuildEvent): Transition {
+  const t = apply(b, e)
+  if (t.next.state !== "building" && t.next.pauseRequestedAt !== null)
+    t.next = { ...t.next, pauseRequestedAt: null }
+  return t
+}
+
+function apply(b: BuildSnapshot, e: BuildEvent): Transition {
   const refuse = () => {
     throw new TransitionError(e.type, b.state)
   }
@@ -176,6 +195,13 @@ export function transition(b: BuildSnapshot, e: BuildEvent): Transition {
       next.pauseReason = e.reason
       if (cur.status !== "waiting") cur.status = "paused"
       return { next, activity: PAUSE_MESSAGES[e.reason] }
+    }
+    case "request_pause": {
+      if (b.state !== "building") refuse()
+      // Asking twice keeps the first time.
+      if (b.pauseRequestedAt !== null) return { next: b, activity: null }
+      next.pauseRequestedAt = e.at
+      return { next, activity: "Pause requested" }
     }
     case "resume":
     case "continue": {

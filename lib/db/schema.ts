@@ -326,6 +326,9 @@ export const build = sqliteTable(
     state: text("state").$type<BuildState>().notNull().default("queued"),
     stage: text("stage").$type<BuildStage>().notNull().default("key_questions"),
     pauseReason: text("pause_reason").$type<PauseReason>(),
+    // When the learner asked to pause a *Building* build (v1.4 FR-005); the
+    // build pauses before its next model call or source fetch.
+    pauseRequestedAt: ms("pause_requested_at"),
     // The one-line *Not built* reason (FR-018).
     notBuiltReason: text("not_built_reason"),
     // The failed build this one starts over (FR-010). Cancelling it restores

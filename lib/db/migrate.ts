@@ -12,9 +12,68 @@ import { applyPendingRestore } from "./files"
 // runs with its own directory as the working directory.
 export const migrationsFolder = join(process.cwd(), "lib/db/migrations")
 
-/** Applies pending migrations. Called once at server start (instrumentation.ts). */
-export function migrate(db: Db = getDb()): void {
-  applyMigrations(db, { migrationsFolder })
+/**
+ * Applies pending migrations, then the schema edits SQL cannot make. The one
+ * way to migrate: server start (instrumentation.ts), restore, the operator
+ * scripts and the tests all come through here (v1.4 D1).
+ */
+export function migrate(
+  db: Db = getDb(),
+  folder: string = migrationsFolder
+): void {
+  applyMigrations(db, { migrationsFolder: folder })
+  widenPauseReasonCheck(db)
+}
+
+/**
+ * Migration 0010 adds the `learner` pause reason, which only widens the
+ * `build_pause_reason` CHECK. drizzle-kit would rebuild `build` for that, and
+ * inside the migrator's transaction a rebuild deletes every build's stages,
+ * steps, activity and notices (v1.2 D14). So the stored table definition is
+ * edited in place, as the SQLite ALTER TABLE documentation describes for a
+ * change that leaves the file format as it is: in one transaction, read
+ * `schema_version`, edit `sqlite_master` under `writable_schema`, write
+ * `schema_version + 1`, turn `writable_schema` off. Without the new version
+ * another connection keeps the old definition. better-sqlite3 refuses all
+ * of it unless `unsafeMode` is on, so it is on for this call only.
+ *
+ * Does nothing when the table already allows `learner`, so it runs after
+ * every migration. Returns whether it changed the table.
+ */
+export function widenPauseReasonCheck(db: Db): boolean {
+  const sqlite = db.$client
+  const row = sqlite
+    .prepare(
+      "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'build'"
+    )
+    .get() as { sql: string } | undefined
+  if (!row || row.sql.includes("'learner'")) return false
+  const from = "'different_account', 'interrupted'"
+  if (row.sql.split(from).length !== 2)
+    throw new Error("The build table's pause reasons are not as 0010 expects")
+  const to = "'different_account', 'interrupted', 'learner'"
+  sqlite.unsafeMode(true)
+  try {
+    sqlite
+      .transaction(() => {
+        const version = sqlite.pragma("schema_version", {
+          simple: true,
+        }) as number
+        sqlite.pragma("writable_schema = ON")
+        sqlite
+          .prepare(
+            "UPDATE sqlite_master SET sql = replace(sql, ?, ?) WHERE type = 'table' AND name = 'build'"
+          )
+          .run(from, to)
+        sqlite.pragma(`schema_version = ${version + 1}`)
+        sqlite.pragma("writable_schema = OFF")
+      })
+      .immediate()
+  } finally {
+    sqlite.pragma("writable_schema = OFF")
+    sqlite.unsafeMode(false)
+  }
+  return true
 }
 
 /**
