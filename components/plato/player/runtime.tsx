@@ -598,7 +598,8 @@ export function forgetLocalDraft(key: string): void {
  * Typed text (§8.4): every change is mirrored to `localStorage`, and reaches
  * the server on blur, in the event that submits it and in **×**. On load, a
  * local copy newer than the server's wins. `submit()` stops saving it as a
- * draft; `forget()` drops the local copy once the server has the text.
+ * draft; `forget()` drops the local copy once the server has the text. An
+ * empty `key` (the dev preview, v1.3 D59) keeps the text and saves nothing.
  */
 export function useDraft(key: string, server: DraftCopy | null) {
   const player = usePlayer()
@@ -606,6 +607,7 @@ export function useDraft(key: string, server: DraftCopy | null) {
   const latest = useRef<DraftCopy | null>(server)
 
   useEffect(() => {
+    if (!key) return
     const local = readLocal(key)
     const best = chooseDraft(local, server)
     if (best) {
@@ -623,6 +625,7 @@ export function useDraft(key: string, server: DraftCopy | null) {
   const change = useCallback(
     (value: string) => {
       setText(value)
+      if (!key) return
       const copy = { key, text: value, updatedAt: Date.now() }
       latest.current = copy
       player.setDraft(copy)
@@ -649,10 +652,12 @@ export function useDraft(key: string, server: DraftCopy | null) {
    */
   const submit = useCallback(() => {
     latest.current = null
-    player.clearDraft(key)
+    if (key) player.clearDraft(key)
   }, [key, player])
 
-  const forget = useCallback(() => forgetLocalDraft(key), [key])
+  const forget = useCallback(() => {
+    if (key) forgetLocalDraft(key)
+  }, [key])
 
   return { text, change, blur, submit, forget }
 }

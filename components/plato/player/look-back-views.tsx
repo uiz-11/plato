@@ -9,6 +9,7 @@ import {
   type ExerciseAnswered,
   type ExerciseItem,
 } from "./exercise"
+import { YouWrote } from "./recall-prompt"
 
 // The read-only screens of a look-back (v1.3, wireframes A2–A8, J2): what the
 // learner finished, as they finished it. Nothing here sends, grades or saves.
@@ -28,14 +29,7 @@ export function PromptLook({
   return (
     <div className="flex flex-1 flex-col gap-6">
       <div className="text-lg leading-relaxed font-medium">{prompt}</div>
-      {typed ? (
-        <section className="rounded-lg border border-dashed p-4 text-sm">
-          <h3 className="mb-1 text-xs font-medium text-muted-foreground">
-            You wrote
-          </h3>
-          <p className="whitespace-pre-wrap">{typed}</p>
-        </section>
-      ) : null}
+      {typed ? <YouWrote text={typed} /> : null}
       <section className="rounded-lg border p-4 text-sm">
         <h3 className="mb-1 text-xs font-medium text-muted-foreground">
           Answer
