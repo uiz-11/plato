@@ -54,7 +54,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 8 — Release
 
-- [ ] T010 Pass CI and an e2e journey through every story: reviews with typed answers, a warm-up, a lesson looked back at from Recall, time up at Read with **Recall now**, a checkpoint over two sessions with three wrong, and a reread from _Syllabus_. Record in `plan.md` each SC with its evidence.
+- [x] T010 Pass CI and an e2e journey through every story: reviews with typed answers, a warm-up, a lesson looked back at from Recall, time up at Read with **Recall now**, a checkpoint over two sessions with three wrong, and a reread from _Syllabus_. Record in `plan.md` each SC with its evidence.
 
 **Time reserved** — 3 working days for QA after T001–T009 merge, not cut: day 1 the look-back on desktop and phone; day 2 the answer box, checkpoint result, time up, Resume Read and Warm up; day 3 Reread, full regression, mutation checks and phone sizes. Each round of regression after fixes adds 0.5 day.
 
