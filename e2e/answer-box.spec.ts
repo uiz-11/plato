@@ -299,6 +299,11 @@ test("a local copy sent in another session is dropped, one sent in this one kept
     )
   ).toBeNull()
 
+  // Never sent (no mark): kept, as any unsent draft is, in any session.
+  await put(null)
+  await page.reload()
+  await expect(box(page)).toHaveValue("old answer")
+
   // Sent in this session (a failed send, then a reload): kept.
   const session = new URL(page.url()).pathname.split("/").at(-1)!
   await put(session)
