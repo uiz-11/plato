@@ -194,7 +194,13 @@ export interface ExerciseItemView {
 }
 
 export type ReviewVersionView =
-  | { kind: "prompt"; prompt: HastRoot; answer: HastRoot }
+  | {
+      kind: "prompt"
+      prompt: HastRoot
+      answer: HastRoot
+      /** The answer box's draft key (v1.3 D4, D59). */
+      draftKey: string
+    }
   | ({ kind: "exercise" } & ExerciseItemView)
 
 export interface ReviewItemView {
@@ -229,6 +235,8 @@ export interface ReviewUnitView {
   answered: AnsweredView | null
   /** Each distinct brief the block's exercises point to, by `briefKey`. */
   briefs: Record<string, BriefView>
+  /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
+  drafts: Record<string, DraftView>
 }
 
 export interface DraftView {
@@ -264,8 +272,11 @@ export interface WarmupUnitView {
   pickingUp: boolean
   /** "from Lesson 2". */
   sourceNumber: number
-  prompts: { prompt: HastRoot; answer: HastRoot }[]
+  /** Each prompt with its answer box's draft key (v1.3 D4, D59). */
+  prompts: { prompt: HastRoot; answer: HastRoot; draftKey: string }[]
   index: number
+  /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
+  drafts: Record<string, DraftView>
 }
 
 /** Guess first (WF-E2): each guess with its options, in authored order. */
@@ -785,7 +796,11 @@ export function reviewItemView(
   if (v.kind === "prompt") {
     const prompt = rendered.concepts[item.conceptId]?.[v.index]
     if (!prompt) throw new Error(`No prompt ${v.index} for ${item.conceptId}`)
-    version = { kind: "prompt", ...prompt }
+    version = {
+      kind: "prompt",
+      ...prompt,
+      draftKey: reviewDraftKey(cp.course.id, item.conceptId, v.index),
+    }
   } else {
     const e = loaded.lesson.exercises.find((e) => e.id === v.exerciseId)
     if (!e) throw new Error(`No exercise ${v.exerciseId}`)
@@ -825,7 +840,26 @@ function reviewUnit(
     index: pos.index,
     answered: pos.answered ? readAnswered(tx, pos.answered) : null,
     briefs,
+    drafts: draftsOf(
+      tx,
+      items.map((i) =>
+        i.version.kind === "prompt" ? i.version.draftKey : null
+      )
+    ),
   }
+}
+
+/** The saved drafts of `keys`, by key; a key with none is left out. */
+function draftsOf(
+  tx: Tx,
+  keys: readonly (string | null)[]
+): Record<string, DraftView> {
+  const drafts: Record<string, DraftView> = {}
+  for (const key of keys) {
+    const d = key ? readDraft(tx, key) : null
+    if (key && d) drafts[key] = d
+  }
+  return drafts
 }
 
 /** The key of a lesson's brief in a unit's `briefs`. */
@@ -1024,24 +1058,32 @@ export function warmupIn(
 }
 
 function warmupUnit(
-  { cp, lessonId, pickingUp, warmup: w }: LessonCtx,
+  { tx, cp, lessonId, pickingUp, warmup: w }: LessonCtx,
   index: number
 ): WarmupUnitView {
   if (w.sourceId === null || w.prompts.length === 0)
     throw new Error(`Lesson ${lessonId} has no warm-up`)
   const rendered = renderedLesson(cp.course.id, w.sourceId)
+  const prompts = w.prompts.map((p) => {
+    const r = rendered.concepts[p.conceptId]?.[p.promptIndex]
+    if (!r) throw new Error(`No prompt for ${p.conceptId}`)
+    return {
+      ...r,
+      draftKey: warmupDraftKey(cp.course.id, lessonId, p.conceptId),
+    }
+  })
   return {
     kind: "warmup",
     courseId: cp.course.id,
     lessonId,
     pickingUp,
     sourceNumber: lessonNumber(cp.course, w.sourceId),
-    prompts: w.prompts.map((p) => {
-      const r = rendered.concepts[p.conceptId]?.[p.promptIndex]
-      if (!r) throw new Error(`No prompt for ${p.conceptId}`)
-      return r
-    }),
+    prompts,
     index,
+    drafts: draftsOf(
+      tx,
+      prompts.map((p) => p.draftKey)
+    ),
   }
 }
 

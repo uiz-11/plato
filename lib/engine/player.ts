@@ -49,6 +49,16 @@ export const TYPED_MAX = 2000
 export function cleanTyped(typed: string | undefined): string | undefined {
   const text = typed?.trim()
   if (!text) return undefined
+  return cutTyped(text)
+}
+
+/**
+ * `text` cut to `TYPED_MAX` code points, never splitting one: the answer
+ * box's limit, counted as the server counts it (v1.3 D3, D61).
+ */
+export function cutTyped(text: string): string {
+  // A string's UTF-16 length is never below its code point count.
+  if (text.length <= TYPED_MAX) return text
   return Array.from(text).slice(0, TYPED_MAX).join("")
 }
 

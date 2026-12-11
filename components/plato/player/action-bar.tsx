@@ -33,7 +33,14 @@ function syncBarHeight(main: HTMLElement) {
  * item. Disabled with `aria-disabled`, kept in place, on the session's first
  * screen so the footer does not shift. An icon on a phone.
  */
-export function PreviousButton() {
+export function PreviousButton({
+  small = false,
+  className,
+}: {
+  /** A small text button, under a review's grades on a phone (D64, J5). */
+  small?: boolean
+  className?: string
+}) {
   const player = usePlayer()
   const enabled = player.canGoBack
   return (
@@ -46,16 +53,21 @@ export function PreviousButton() {
       // Nothing to open: Tab goes past it rather than stopping on it.
       tabIndex={enabled ? undefined : -1}
       className={cn(
-        "min-h-11 min-w-11 shrink-0 px-2 md:min-h-8 md:px-3",
+        small
+          ? "min-h-11 self-start px-2 text-xs"
+          : "min-h-11 min-w-11 shrink-0 px-2 md:min-h-8 md:px-3",
         (!enabled || player.openingLookBack) &&
-          "text-muted-foreground opacity-50"
+          "text-muted-foreground opacity-50",
+        className
       )}
       onClick={() => {
         if (enabled) player.openLookBack()
       }}
     >
       <span aria-hidden>‹</span>
-      <span className="sr-only md:not-sr-only">Previous</span>
+      <span className={small ? undefined : "sr-only md:not-sr-only"}>
+        Previous
+      </span>
     </Button>
   )
 }
@@ -73,8 +85,12 @@ export function ActionBar({
   className,
   ref,
   children,
+  previousBelow = false,
   ...props
-}: React.ComponentProps<"div">) {
+}: React.ComponentProps<"div"> & {
+  /** On a phone, **Previous** goes under the buttons as small text (D64, J5). */
+  previousBelow?: boolean
+}) {
   const own = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -108,8 +124,15 @@ export function ActionBar({
       {...props}
     >
       <div className="flex items-end gap-3">
-        <PreviousButton />
-        <TimeUpRow className={className}>{children}</TimeUpRow>
+        <PreviousButton
+          className={previousBelow ? "max-md:hidden" : undefined}
+        />
+        <TimeUpRow className={className}>
+          {children}
+          {previousBelow ? (
+            <PreviousButton small className="md:hidden" />
+          ) : null}
+        </TimeUpRow>
       </div>
     </div>
   )

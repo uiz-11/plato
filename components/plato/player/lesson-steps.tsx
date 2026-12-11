@@ -19,7 +19,9 @@ import { ActionBar, PreviousButton } from "./action-bar"
 import { Options } from "./exercise"
 import type { DraftCopy } from "./logic"
 import { ReadPlaceProvider, useReadPlace } from "./read-place"
-import { RecallPrompt } from "./recall-prompt"
+import type { DraftView } from "@/lib/dal/player"
+
+import { inAnswerBox, RecallPrompt, type BoxAnswer } from "./recall-prompt"
 import { PickingUp } from "./recall-unit"
 import { usePlayer, useReportPosition } from "./runtime"
 import { TimeUpRow } from "./time-up"
@@ -38,7 +40,8 @@ function useItemHeading(index: number, label: string) {
       first.current = false
       return
     }
-    heading.current?.focus()
+    // On desktop a prompt's answer box has just taken focus (v1.3 D63).
+    if (!inAnswerBox()) heading.current?.focus()
     player.announce(label)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index])
@@ -73,12 +76,20 @@ export function WarmupUnit({
   sourceNumber,
   prompts,
   index: startIndex,
+  drafts,
 }: {
   lessonId: string
   pickingUp: boolean
   sourceNumber: number
-  prompts: { prompt: React.ReactNode; answer: React.ReactNode }[]
+  /** Each prompt with its answer box's draft key (v1.3 D59). */
+  prompts: {
+    prompt: React.ReactNode
+    answer: React.ReactNode
+    draftKey: string
+  }[]
   index: number
+  /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
+  drafts: Record<string, DraftView>
 }) {
   const player = usePlayer()
   const [index, setIndex] = useState(startIndex)
@@ -91,13 +102,15 @@ export function WarmupUnit({
   const item = prompts[index]
   if (!item) return null
 
-  const next = () => {
+  const next = ({ typed, onSent, onUnsent }: BoxAnswer) => {
+    const event = { kind: "warmup-next", typed } as const
     if (index + 1 < prompts.length) {
-      player.send({ kind: "warmup-next" }, { session, lesson })
+      player.send(event, { session, lesson }, { onSent })
       setIndex(index + 1)
     } else {
       startTransition(async () => {
-        await player.finish({ kind: "warmup-next" }, { session, lesson })
+        if (await player.finish(event, { session, lesson })) onSent()
+        else onUnsent?.()
       })
     }
   }
@@ -113,6 +126,8 @@ export function WarmupUnit({
         answer={item.answer}
         mode="next"
         pending={pending || player.busy}
+        draftKey={item.draftKey}
+        draft={drafts[item.draftKey] ?? null}
         onNext={next}
       />
     </div>

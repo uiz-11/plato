@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, useTransition } from "react"
 
-import type { AnsweredView } from "@/lib/dal/player"
+import type { AnsweredView, DraftView } from "@/lib/dal/player"
 import { reviewItemLabel } from "@/lib/engine/labels"
 import {
+  cleanTyped,
   markExerciseItem,
   nextReviewPosition,
   showsRequeueNote,
@@ -18,7 +19,7 @@ import {
   type ExerciseItem,
   type ExerciseItemAnswer,
 } from "./exercise"
-import { RecallPrompt } from "./recall-prompt"
+import { inAnswerBox, RecallPrompt, type BoxAnswer } from "./recall-prompt"
 import { exerciseAnsweredFrom } from "./logic"
 import { ReviewSegments } from "./review-segments"
 import { newEventId, usePlayer, useReportPosition } from "./runtime"
@@ -28,7 +29,13 @@ export type ReviewItem = {
   courseTitle: string
   conceptId: string
 } & (
-  | { kind: "prompt"; prompt: React.ReactNode; answer: React.ReactNode }
+  | {
+      kind: "prompt"
+      prompt: React.ReactNode
+      answer: React.ReactNode
+      /** The answer box's draft key (v1.3 D59). */
+      draftKey: string
+    }
   | ({ kind: "exercise" } & ExerciseItem)
 )
 
@@ -37,7 +44,13 @@ const keyOf = (item: Pick<ReviewItem, "courseId" | "conceptId">) =>
   `${item.courseId}:${item.conceptId}`
 
 type Answered =
-  | { attemptId: string; grade: Grade; exercise: null }
+  | {
+      attemptId: string
+      grade: Grade
+      exercise: null
+      /** What was typed with the rating, as stored (v1.3 D61). */
+      typed?: string | null
+    }
   | { attemptId: string; grade: Grade; exercise: ExerciseAnswered }
 
 function answeredFrom(
@@ -46,7 +59,13 @@ function answeredFrom(
 ): Answered | null {
   if (!item || !stored) return null
   if (item.kind === "prompt")
-    return { attemptId: stored.attemptId, grade: stored.grade, exercise: null }
+    return {
+      attemptId: stored.attemptId,
+      grade: stored.grade,
+      exercise: null,
+      typed:
+        stored.answer?.kind === "rating" ? (stored.answer.typed ?? null) : null,
+    }
   const exercise = exerciseAnsweredFrom(item.exercise, stored)
   return exercise
     ? { attemptId: stored.attemptId, grade: stored.grade, exercise }
@@ -64,12 +83,15 @@ export function ReviewBlock({
   index: startIndex,
   answered: startAnswered,
   briefs,
+  drafts,
 }: {
   items: ReviewItem[]
   index: number
   answered: AnsweredView | null
   /** Each brief an exercise points to, by its `briefKey`. */
   briefs: Record<string, React.ReactNode>
+  /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
+  drafts: Record<string, DraftView>
 }) {
   const player = usePlayer()
   const [items, setItems] = useState(startItems)
@@ -101,7 +123,8 @@ export function ReviewBlock({
       first.current = false
       return
     }
-    heading.current?.focus()
+    // On desktop a prompt's answer box has just taken focus (v1.3 D63).
+    if (!inAnswerBox()) heading.current?.focus()
     player.announce(label)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index])
@@ -127,14 +150,19 @@ export function ReviewBlock({
     }
   }
 
-  const rate = (grade: Grade) => {
+  const rate = (grade: Grade, box: BoxAnswer) => {
     const id = newEventId()
     player.send(
-      { kind: "answer", answer: { kind: "rating", grade } },
+      { kind: "answer", answer: { kind: "rating", grade, typed: box.typed } },
       { session: position(), lesson: null },
-      { id }
+      { id, onSent: box.onSent }
     )
-    setAnswered({ attemptId: id, grade, exercise: null })
+    setAnswered({
+      attemptId: id,
+      grade,
+      exercise: null,
+      typed: cleanTyped(box.typed) ?? null,
+    })
     next(id)
   }
 
@@ -177,7 +205,10 @@ export function ReviewBlock({
           answer={item.answer}
           mode={answered ? "next" : "rate"}
           rated={answered?.grade ?? null}
+          stored={answered && !answered.exercise ? answered.typed : null}
           pending={pending}
+          draftKey={item.draftKey}
+          draft={drafts[item.draftKey] ?? null}
           onRate={rate}
           onNext={() => answered && next(answered.attemptId)}
         />

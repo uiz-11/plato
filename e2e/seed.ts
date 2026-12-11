@@ -612,6 +612,14 @@ export class Seed {
       .get(key) as string | undefined
   }
 
+  /** The drafts whose keys start with `prefix`, by key. */
+  drafts(prefix: string): Record<string, string> {
+    const rows = this.db
+      .prepare("SELECT key, text FROM draft WHERE key LIKE ? || '%'")
+      .all(prefix) as { key: string; text: string }[]
+    return Object.fromEntries(rows.map((r) => [r.key, r.text]))
+  }
+
   /** One context's attempts, in answer order (§6). */
   attempts(context: "recall" | "review" | "checkpoint"): {
     exercise_id: string | null
@@ -638,6 +646,17 @@ export class Seed {
       .pluck()
       .get(courseId, lessonId) as string | null | undefined
     return raw ? (JSON.parse(raw) as string[]) : null
+  }
+
+  /** The `typed` text of each review or warm-up attempt, in answer order (v1.3 D2, D3). */
+  typed(context: "review" | "warmup"): (string | null)[] {
+    const rows = this.db
+      .prepare(
+        "SELECT response FROM attempt WHERE context = ? ORDER BY answered_at, rowid"
+      )
+      .pluck()
+      .all(context) as string[]
+    return rows.map((r) => (JSON.parse(r) as { typed?: string }).typed ?? null)
   }
 
   /** Review attempts' grades, in answer order. */

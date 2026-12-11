@@ -123,6 +123,7 @@ function Unit({ view }: { view: PlayerView }) {
               conceptId: item.conceptId,
               prompt: renderContent(item.version.prompt, ctx),
               answer: renderContent(item.version.answer, ctx),
+              draftKey: item.version.draftKey,
             }
           : {
               kind: "exercise",
@@ -138,6 +139,7 @@ function Unit({ view }: { view: PlayerView }) {
           index={unit.index}
           answered={unit.answered}
           briefs={briefNodes(unit.briefs)}
+          drafts={unit.drafts}
         />
       )
     }
@@ -151,7 +153,9 @@ function Unit({ view }: { view: PlayerView }) {
           prompts={unit.prompts.map((p) => ({
             prompt: renderContent(p.prompt, ctx),
             answer: renderContent(p.answer, ctx),
+            draftKey: p.draftKey,
           }))}
+          drafts={unit.drafts}
           index={unit.index}
         />
       )

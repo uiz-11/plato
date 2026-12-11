@@ -602,6 +602,35 @@ export function writeLocalDraft(copy: DraftCopy): void {
   }
 }
 
+/** The session a local copy was sent in by `submit()`, or null (v1.3 D60). */
+function localSentIn(key: string): string | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(storageKey(key)) ?? "null") as {
+      sentIn?: unknown
+    } | null
+    return typeof v?.sentIn === "string" ? v.sentIn : null
+  } catch {
+    return null
+  }
+}
+
+function markLocalSent(key: string, sessionId: string): void {
+  const local = readLocal(key)
+  if (!local) return
+  try {
+    localStorage.setItem(
+      storageKey(key),
+      JSON.stringify({
+        text: local.text,
+        updatedAt: local.updatedAt,
+        sentIn: sessionId,
+      })
+    )
+  } catch {
+    // Storage full or disabled: the copy stays unmarked.
+  }
+}
+
 /** Removes a draft's local copy once the server has its submitted text. */
 export function forgetLocalDraft(key: string): void {
   try {
@@ -615,7 +644,11 @@ export function forgetLocalDraft(key: string): void {
  * Typed text (§8.4): every change is mirrored to `localStorage`, and reaches
  * the server on blur, in the event that submits it and in **×**. On load, a
  * local copy newer than the server's wins. `submit()` stops saving it as a
- * draft; `forget()` drops the local copy once the server has the text.
+ * draft; `forget()` drops the local copy once the server has the text. An
+ * empty `key` (the dev preview, v1.3 D59) keeps the text and saves nothing.
+ * `submit()` also marks the local copy with the session that sent it: a
+ * marked copy found in another session is stale, left by an event that was
+ * applied while its reply never came back, and is dropped (v1.3 D60).
  */
 export function useDraft(key: string, server: DraftCopy | null) {
   const player = usePlayer()
@@ -623,7 +656,13 @@ export function useDraft(key: string, server: DraftCopy | null) {
   const latest = useRef<DraftCopy | null>(server)
 
   useEffect(() => {
-    const local = readLocal(key)
+    if (!key) return
+    let local = readLocal(key)
+    const sentIn = localSentIn(key)
+    if (local && sentIn !== null && sentIn !== player.sessionId) {
+      forgetLocalDraft(key)
+      local = null
+    }
     const best = chooseDraft(local, server)
     if (best) {
       latest.current = best
@@ -640,6 +679,7 @@ export function useDraft(key: string, server: DraftCopy | null) {
   const change = useCallback(
     (value: string) => {
       setText(value)
+      if (!key) return
       const copy = { key, text: value, updatedAt: Date.now() }
       latest.current = copy
       player.setDraft(copy)
@@ -664,14 +704,32 @@ export function useDraft(key: string, server: DraftCopy | null) {
    * is kept until `forget()`, once the server has the text, so a reload
    * before then still restores it.
    */
+  // The copy `submit()` took, for `unsubmit()` when storage is unavailable.
+  const submitted = useRef<DraftCopy | null>(null)
+
   const submit = useCallback(() => {
+    submitted.current = latest.current
     latest.current = null
+    if (!key) return
     player.clearDraft(key)
+    markLocalSent(key, player.sessionId)
   }, [key, player])
 
-  const forget = useCallback(() => forgetLocalDraft(key), [key])
+  /** The event was not sent after all: the text is a draft again. */
+  const unsubmit = useCallback(() => {
+    if (!key) return
+    const local = readLocal(key) ?? submitted.current
+    if (!local) return
+    latest.current = local
+    player.setDraft(local)
+    writeLocalDraft(local)
+  }, [key, player])
 
-  return { text, change, blur, submit, forget }
+  const forget = useCallback(() => {
+    if (key) forgetLocalDraft(key)
+  }, [key])
+
+  return { text, change, blur, submit, unsubmit, forget }
 }
 
 /**

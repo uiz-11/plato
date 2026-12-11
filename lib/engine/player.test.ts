@@ -5,6 +5,7 @@ import type { Exercise } from "@/lib/content/schema"
 
 import {
   cleanTyped,
+  cutTyped,
   isRecallRetry,
   madeCourseComplete,
   markExerciseItem,
@@ -308,5 +309,20 @@ describe("typed answers (v1.3 D3)", () => {
     expect(
       withCleanTyped({ kind: "rating", grade: "partly", typed: " x " })
     ).toEqual({ kind: "rating", grade: "partly", typed: "x" })
+  })
+})
+
+describe("the answer box's limits (v1.3 D61)", () => {
+  it("cuts as the server counts, keeping a surrogate pair whole", () => {
+    const emoji = "😀"
+    expect(cutTyped("a".repeat(1999) + emoji)).toBe("a".repeat(1999) + emoji)
+    expect(cutTyped("a".repeat(2000) + emoji)).toBe("a".repeat(2000))
+    expect(cutTyped(emoji.repeat(2001))).toBe(emoji.repeat(2000))
+    expect(cutTyped("short")).toBe("short")
+  })
+
+  it("calls a box of NBSP or full-width spaces blank, and zero-width spaces not", () => {
+    expect(cleanTyped(" 　﻿ \t\n")).toBeUndefined()
+    expect(cleanTyped("​​")).toBe("​​")
   })
 })
