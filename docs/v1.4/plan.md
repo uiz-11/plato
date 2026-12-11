@@ -1,0 +1,142 @@
+# Implementation Plan: Plato v1.4
+
+**Branch** — `docs/v1.4-plan` | **Date** — 2026-12-11 | **Spec** — [Plato v1.4](spec.md)
+
+**Input** — [Feature specification](spec.md) and [wireframes](wireframes/index.html)
+
+**Baseline** — `main` at `69c267d`
+
+## Summary
+
+v1.4 has three independent parts. The lesson loses three steps: Warm up's concepts move into the session's reviews, Add to your answers leaves the lesson, and Recall asks two exercises with a short answer rated once. These are player and engine changes with no migration; lessons saved at a removed step are converted when read. A build can be paused at the next model call or source fetch, and an outline build can be rebuilt from a started step. Pause adds one column and one pause reason; rebuild generalises today's start-over. Deleting a course or request removes every row and file Plato keeps for it, with the built manifest as the commit point.
+
+## Technical Context
+
+As in [v1.3](../v1.3/plan.md#technical-context). Changes:
+
+- **Storage** — Migration `0010`: `build.pause_requested_at`, and the pause reason `learner` added to the `build_pause_reason` CHECK. New keys inside existing JSON: `leadIn` on `session.review_queue` items and on review `attempt.response`, and `rating` on a Recall short answer's `attempt.response`.
+- **Builder** — `StepStore.run` checks for a pause request before new work. Stages and prompts are unchanged, so v1.4 needs no real build.
+
+## Constitution Check
+
+- Learner data stays in the local database; nothing new reaches a model.
+- A pause keeps the result of the call it waits for, and a rebuild runs only the steps the learner chose, after they confirm (SC-002).
+- A deletion leaves no record, file or draft that refers to the course (SC-003); backups are untouched.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+docs/v1.4/
+├── spec.md          # Learner requirements
+├── plan.md          # Design decisions
+├── tasks.md         # Implementation and release checks
+├── decisions.md     # Decisions made during tasks
+├── research/flow/   # The v1.4 learning flow review (R1–R5)
+└── wireframes/      # A shorter lesson, build controls, delete
+```
+
+### Source Code (repository root)
+
+```text
+lib/engine/, lib/content/derive.ts   Lesson steps, lead-in reviews, Recall size, estimates
+lib/dal/                             Player events, upgrade conversions, the daily cap, draft guard
+lib/builder/, lib/builds/, lib/db/   Pause request, learner reason, rebuild, migration 0010
+lib/courses/delete.ts                Deleting a course or request
+components/plato/player/, components/plato/builds/, components/plato/course-header.tsx
+```
+
+**Structure Decision** — Extend the v1 player and the v1.1 builds; no new route or table.
+
+## Implementation Details
+
+### Lesson ends after Recall
+
+Today the only place a lesson becomes _Completed_ is `complete()` in `lib/dal/player.ts`, reached from the last `note-stick` or `answers-skip` (FR-002).
+
+- The last `answer-next` goes to `done` and calls `complete()`, which keeps its schedules (`lessonCompletionSchedules`) and its `note:` draft cleanup. The `answers` step, its events, `boardsOf` and the board views go.
+- The steps row becomes Guess first · Read · Recall (A2, A5). `EST.answersBoard` leaves `lessonEstimateSeconds` and `lessonUnitEstimate`.
+- The look-back keeps showing notes stuck in a lesson before the upgrade; new sessions make none.
+
+### Recall
+
+- **Two exercises** (FR-003) — `RECALL_EXERCISES_MAX` becomes 2, so `selectRecallExercises` and the estimates follow. `requeueWrongSure` adds retries to the same queue as today, and they do not count toward the two.
+- **Rated short answer** (FR-004) — A Recall short answer stores `{ type: "short", text, rating }`, with `rating` right, partly or not. `markExercise` maps it to the self-mark full, partial or none and reuses `gradeFromSelfMark`. The server refuses `rating` in a checkpoint and `ticked` in Recall.
+- **Screen** — After **Submit**, the three ratings sit in the footer, worst to best, and pressing one moves on (A3, A4). They use `RATING_GUARD_MS`, since they appear where **Submit** was. A checkpoint keeps the checklist (`ShortAnswer`), and the look-back shows whichever the answer stored.
+
+### Lead-in reviews
+
+The Warm up step goes. Its concepts join the session's reviews as **lead-in reviews** (FR-001).
+
+- **Which** — `warmupSource` already finds the last _Completed_ lesson, skipping skipped ones. The lead-in is its first three concepts in order.
+- **When** — `assembleSession` adds them only when the session's first target is a lesson at its first step. A later target gets none. **Keep going** calls the same `startSession` action as a normal start, so `StartSession` gains an explicit flag and `startNewSession` adds no lead-in for it.
+- **Queue** — The items go after the regular reviews in `session.review_queue`, marked `leadIn` with whether the concept is due. They are removed from the due list first, so each is asked once. `reviewCount` is unchanged, so they sit outside the cap and the reviews' share, and **Full lesson** gets them too.
+- **Scoring** — A due item is a normal review. For one not due, `applyReviewEvent` writes the attempt but no `concept_schedule` change and no `advanceVersion`, so mastery stays.
+- **Cap** — Lead-in attempts stay context `review`, because the look-back pairs review attempts with the queue by order. `response.leadIn` marks them, and `reviewsAnsweredOn` leaves them out.
+- **Screens** — They look like any review (A1). Lesson estimates replace the warm-up's three prompts with up to three `EST.review`.
+
+The exact rule for "at its first step", the JSON shapes and the flag's name are settled in `decisions.md` before T003's code.
+
+### Pause
+
+A learner pause is recorded, not acted on at once (FR-005).
+
+- **Record** — `pause_requested_at` on `build`. _Pausing_ is a _Building_ build with it set. Any transition out of _Building_ clears it.
+- **Check** — `StepStore.run` is where every new model call and source fetch starts. Before new work, it applies `pause` with reason `learner` and stops the run. The call already awaited commits as today, so its result is kept, and a replayed step passes without the check.
+- **Failures** — `driveBuild` handles a failed call as usual. A retry is new work, so it meets the check and pauses instead of spending.
+- **Restart** — A _Building_ build with a pause request is paused before it runs again.
+- **Reason** — `learner` joins `PAUSE_REASONS` and `CONTINUE_REQUIRED`, so the build keeps its place at the front of the queue and resumes only on **Continue** (`continueBuild`). It raises no shell notice: the trigger `build_notice_on_change` skips it.
+- **Refused** — A _Queued_ build cannot be paused, although the machine allows `pause` from queued.
+
+How migration `0010` widens the CHECK is settled in `decisions.md` after a spike in T004: an in-place change of the stored CHECK, or a hand-written copy of `build` and its four child tables. Never a drizzle-kit rebuild (v1.2 D14).
+
+### Rebuild from a step
+
+A rebuild is today's start-over (`startOver`) with a chosen step (FR-006).
+
+- **Allowed** — An outline build that is _Paused_ or _Not built_, whose request has no published course and is not held by the operator, from a step that has started (`build_stage.attempts > 0`). Steps offered are Key questions, Scope and Research. Publish is not: it cannot fix what it fails on, so a rebuild from Research covers it.
+- **New build** — `carriedStages` keeps every step before the chosen one, with its result and attempts. `carryWorkspace` clears the outputs (`RESUMABLE`) and gate files of the chosen step and every later one. From Key questions, nothing is kept. The new build joins the back of the queue, so it waits behind another request's build.
+- **Paused** — The workspace is copied before the old build is cancelled, since cancelling removes it. Ending the old build and creating the new one happen in one transaction, because a request holds one active outline build. A rebuilt _Paused_ build loses its place at the front of the queue.
+- **Confirm** (FR-007) — The dialog lists started steps with `stageSummary` of each result, what it keeps and replaces, and the plan line (B5, B8). **Try again** on a failed row opens it with that step chosen (B4). The action uses the AI entry point checks of `startOver`.
+
+The cancel copy for a rebuild whose earlier build was cancelled, not _Not built_, is settled in `decisions.md` before T008's code.
+
+### Delete
+
+There is no course table: a course is files plus its entry in the built manifest. `lib/courses/delete.ts` deletes a course or request (FR-009):
+
+1. **Cancel** — Cancel every active build of the request and wait for each run to end. `runner.cancel` aborts but does not wait, so the runner gains `cancelAndSettle`. Cancelled builds stay cancelled if a later step fails.
+2. **Delete rows** — Under `withPublicationLock`, one transaction. It refuses if the operator holds the request. It deletes the course's `lesson_progress`, `guess_answer`, `attempt`, `concept_schedule`, `answer_note` and `draft` rows, the request's builds (their stages, steps, activity and notices cascade), and the `course_request` row. Last, it writes the manifest without the course (`writeBuiltManifest`). If that write fails, the transaction rolls back.
+3. **Remove files** — After the commit, still under the lock, it removes `built/courses/<id>`, `removeSources`, and the request's `builds/<id>` workspaces. A failure here is swept at the next start by `discardUncommitted`, `discardOrphanStores` and the workspace sweep.
+
+- **Sessions** — Ended sessions on the course are deleted. A session that refers to it by `course_id`, `from_course_id` or a `review_queue` item has the course removed. If open, it is also ended, so its next save is `stale` and lands on Today.
+- **Late writes** — `upsertDrafts` drops keys whose course is not in the catalog. `insertNote` already refuses an unknown course. The notes Undo copy (`recentlyDeleted`) is purged.
+- **Counts** — Deleting the course's attempts takes its reviews out of `reviewsAnsweredOn`. `shown_up_day` is kept.
+- **Browser** — The deleting tab clears its own `plato:draft:` and `plato:short-check:` keys for the course.
+- **Offered** — **Delete** shows only for courses with origin `built` and for requests without a course (C1, C8, C9).
+
+If the manifest is renamed and the commit then fails, the course is hidden while its rows stay. This is logged and accepted.
+
+### Upgrade
+
+- **Lessons** — A lesson saved at Warm up opens at Guess first. A lesson saved at Add to your answers, or in Recall past its second exercise, is completed with `complete()` when read, in one transaction, and opens as _Lesson N complete_. A three-exercise queue not yet past its second is trimmed to two.
+- **Short answers** — A short answer whose local copy holds ticks asks for the rating instead.
+- **Old data** — Old `warmup:` drafts are no longer read or accepted. Warm-up attempts and stuck notes stay for look-backs. Review queues stored before the upgrade have no lead-in items.
+- **Builds** — Migration `0010` keeps every build row, and a backup from v1.3 restores through it.
+
+## Complexity Tracking
+
+| Choice | Why | Simpler option rejected |
+| --- | --- | --- |
+| Migration `0010` may copy `build` and its four child tables by hand | The `build_pause_reason` CHECK cannot change with `ALTER TABLE`, and a drizzle-kit rebuild deletes the child rows (v1.2 D14) | Reusing `interrupted` with a flag: Continue would approve a repeat, and every reader would need the flag |
+
+## Release checks
+
+- CI, and an e2e journey through every story: Lesson 2 the day after Lesson 1, pause, continue and a rebuild from Scope with the fixture builder, and a course deleted with a second tab open on it.
+- No real build: stages and prompts are unchanged. `npm run builder:eval` runs for the `lib/builder/` changes.
+- QA's reserved time is in `tasks.md`; it is not cut.
+
+## Open questions
+
+- FR-006 offers "any step that has started"; this plan leaves out Publish. The spec gains an Assumption saying so before this plan merges.
