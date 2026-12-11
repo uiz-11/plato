@@ -27,7 +27,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 **Independent Test** — As in the spec's User Story 2.
 
-- [ ] T004 [US2] Add the answer box to review prompts and warm-ups following wireframes J1–J5. Verify on desktop and phone: a typed answer shows above the prepared answer after **Show answer**, and an empty box shows the v1.2 screen; **Enter** reveals, **Shift+Enter** adds a line, and **Enter** during input-method composition (`isComposing` and `keyCode` 229) does not reveal; unrevealed text survives a reload and **×**; the box has focus on open on desktop and not on a phone; a rating within `RATING_GUARD_MS` of the reveal is still ignored; a look-back at a review and a warm-up answered with typed text shows it as _You wrote_, and one answered with an empty box shows none (FR-005, FR-006).
+- [x] T004 [US2] Add the answer box to review prompts and warm-ups following wireframes J1–J5. Verify on desktop and phone: a typed answer shows above the prepared answer after **Show answer**, and an empty box shows the v1.2 screen; **Enter** reveals, **Shift+Enter** adds a line, and **Enter** during input-method composition (`isComposing` and `keyCode` 229) does not reveal; unrevealed text survives a reload and **×**; the box has focus on open on desktop and not on a phone; a rating within `RATING_GUARD_MS` of the reveal is still ignored; a look-back at a review and a warm-up answered with typed text shows it as _You wrote_, and one answered with an empty box shows none (FR-005, FR-006).
 
 ## Phase 4 — User Story 3 · See what I got wrong in a checkpoint (Priority: P2)
 
