@@ -983,7 +983,7 @@
     <tr><td>Queued</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
     <tr><td>Building (B1)</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
     <tr><td>Pausing (B2)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Paused by you (B3)</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <td>Paused by you (B3)</td><td class="no">—</td><td class="y">✓</td><td class="y">✓ once a step has started</td><td class="y">✓</td><td class="y">✓</td></tr>
     <tr><td>Paused by Plato (usage limit, connection…)</td><td class="no">—</td><td class="y">today's card</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
     <tr><td>Not built (B4)</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
     </table>
@@ -1019,7 +1019,7 @@
       <div class="win fit">
         <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
         <div class="app">
-          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Pausing…</span><span class="ic" style="margin-left:auto; width:20px; height:20px; font-size:9px">ⅱ</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Pausing…</span><span class="ic" style="margin-left:auto; width:20px; height:20px; font-size:9px">▷</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work. I sail a small boat on weekends and want to…</div>
               <div class="s" style="margin-top:4px"><span class="pausing"></span> Pausing after the search now running <i class="n">1</i></div></div><span class="ic">⋯</span></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
@@ -1028,7 +1028,7 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The pause waits for the model call or source fetch now running (FR-005), so what's already paid for is kept. No extra card: the status line and the step say what it's waiting for. No time is promised: a call can take minutes. The amber ring is the pausing state; the sidebar says <i>Pausing…</i>. ⋯ keeps <i>Cancel build</i>. FR-005: “If none is running, such as while waiting to retry, it pauses at once.” Then there is no Pausing state: the page goes straight to B3. If the learner presses ▷ <b>Resume all builds</b> meanwhile (the sidebar shows ▷ once every other build is paused), FR-011: “A build still pausing after its running call drops the pause and keeps running.” The page goes back to B1, with no toast.</span></li>
+        <li><i class="n">1</i><span>The pause waits for the model call or source fetch now running (FR-005), so what's already paid for is kept. No extra card: the status line and the step say what it's waiting for. No time is promised: a call can take minutes. The amber ring is the pausing state; the sidebar says <i>Pausing…</i>. ⋯ keeps <i>Cancel build</i>. FR-005: “If none is running, such as while waiting to retry, it pauses at once.” Then there is no Pausing state: the page goes straight to B3. While this is the only build, the sidebar's button is already ▷ (the table under B9: a <i>Pausing…</i> build counts as the learner's). If the learner presses ▷ <b>Resume all builds</b> meanwhile (the sidebar shows ▷ once every other build is paused), FR-011: “A build still pausing after its running call drops the pause and keeps running.” The page goes back to B1, with no toast.</span></li>
       </ol>
     </figure>
     <figure class="d">
@@ -1126,7 +1126,7 @@
   <table class="statetbl">
     <tr><th>Builds now</th><th>Button</th><th>What it does</th></tr>
     <tr><td>At least one <i>Queued</i>, <i>Building</i> (not pausing) or paused by Plato</td><td>ⅱ Pause all builds</td><td>Pauses each of them as the learner (FR-010)</td></tr>
-    <tr><td>Every active build <i>Paused</i> or <i>Pausing…</i>, at least one by the learner</td><td>▷ Resume all builds</td><td>Continues each paused build; a pausing one keeps running (FR-011)</td></tr>
+    <tr><td>Every active build <i>Paused</i> or <i>Pausing…</i>, at least one of them by the learner (a <i>Pausing…</i> build counts as the learner's)</td><td>▷ Resume all builds</td><td>Continues each paused build; a pausing one keeps running (FR-011)</td></tr>
     <tr><td>No active build</td><td colspan="2">No line, no button, as today</td></tr>
   </table>
   <p class="sub" style="margin-top:4px">Rows are checked top to bottom; the first that matches decides. So with one build paused by Plato and another by the learner, the button is ⅱ; pressing it makes both paused by the learner, and then it is ▷.</p>
