@@ -101,7 +101,7 @@ As a learner, I want to see when a later lesson found an error in an earlier one
 #### Delete a course
 
 - **FR-009** — Each course and each request without a course MUST offer **Delete**. Before deleting, Plato MUST name it and say that its progress, notes, answers, reviews and built content are deleted and cannot be restored, and delete only after the learner confirms.
-- **FR-010** — Deleting MUST remove the course or request and everything Plato keeps for it, and cancel its builds first (v1.1 FR-010). The learner's count of days shown up (v1 FR-020) is kept. After deleting, Plato MUST open Library. A deletion that fails MUST leave the course or request as it was and say so with a way to try again.
+- **FR-010** — Deleting MUST remove the course or request and everything Plato keeps for it, including a course's request, which does not come back as _Not started_, and cancel its builds first (v1.1 FR-010). The learner's count of days shown up (v1 FR-020) is kept. After deleting, Plato MUST open Library. A deletion that fails MUST leave the course or request as it was and say so with a way to try again.
 
 #### Corrections
 
