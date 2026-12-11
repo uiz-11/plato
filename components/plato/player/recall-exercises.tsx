@@ -16,12 +16,12 @@ import { ActionBar } from "./action-bar"
 import { Celebration } from "./celebration"
 import {
   ExerciseCard,
-  exerciseAnsweredFrom,
   type ExerciseAnswered,
   type ExerciseItem,
   type ExerciseItemAnswer,
 } from "./exercise"
 import { PickingUp } from "./recall-unit"
+import { exerciseAnsweredFrom } from "./logic"
 import {
   forgetLocalDraft,
   newEventId,

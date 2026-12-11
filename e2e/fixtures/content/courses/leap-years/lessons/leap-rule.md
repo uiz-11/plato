@@ -6,7 +6,7 @@ Most people learn that a leap year comes every four years. That is almost right,
 
 ::anchor{#a-tropical-year}
 
-The calendar exists to keep the months in step with the seasons. The seasons repeat with the *tropical year*, the time from one March equinox to the next, which lasts about 365.2422 days. :cite[src-wiki-tropical-year]
+The calendar exists to keep the months in step with the seasons. The seasons repeat with the _tropical year_, the time from one March equinox to the next, which lasts about 365.2422 days. :cite[src-wiki-tropical-year]
 
 A calendar of exactly 365 days is therefore about a quarter of a day too short. Each year the equinox arrives roughly six hours later on the calendar, and the error adds up. :cite[src-wiki-tropical-year]
 
@@ -20,7 +20,7 @@ After about 124 years the calendar would be a whole month out of step, since $30
 
 Julius Caesar's calendar reform, which took effect in 45 BC, added one extra day every four years. That makes the average year exactly 365.25 days long. :cite[src-britannica-gregorian]
 
-The Julian year is closer, but now about 11 minutes too *long*. Eleven minutes a year sounds harmless, but it adds up to a full day roughly every 128 years. :cite[src-britannica-gregorian]
+The Julian year is closer, but now about 11 minutes too _long_. Eleven minutes a year sounds harmless, but it adds up to a full day roughly every 128 years. :cite[src-britannica-gregorian]
 
 By the sixteenth century the drift had reached about ten days, and the spring equinox, which the church used to set the date of Easter, was falling around 11 March instead of 21 March. :cite[src-britannica-gregorian]
 

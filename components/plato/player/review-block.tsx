@@ -2,33 +2,40 @@
 
 import { useEffect, useRef, useState, useTransition } from "react"
 
-import type { AnsweredView } from "@/lib/dal/player"
+import type { AnsweredView, DraftView } from "@/lib/dal/player"
 import { reviewItemLabel } from "@/lib/engine/labels"
 import {
+  cleanTyped,
   markExerciseItem,
   nextReviewPosition,
   showsRequeueNote,
 } from "@/lib/engine/player"
 import { isWrongSure, requeueWrongSure } from "@/lib/engine/marking"
 import type { Grade, SessionPosition } from "@/lib/engine/types"
-import { cn } from "@/lib/utils"
 
 import {
   ExerciseCard,
-  exerciseAnsweredFrom,
   type ExerciseAnswered,
   type ExerciseItem,
   type ExerciseItemAnswer,
 } from "./exercise"
-import { RecallPrompt } from "./recall-prompt"
-import { newEventId, usePlayer } from "./runtime"
+import { inAnswerBox, RecallPrompt, type BoxAnswer } from "./recall-prompt"
+import { exerciseAnsweredFrom } from "./logic"
+import { ReviewSegments } from "./review-segments"
+import { newEventId, usePlayer, useReportPosition } from "./runtime"
 
 export type ReviewItem = {
   courseId: string
   courseTitle: string
   conceptId: string
 } & (
-  | { kind: "prompt"; prompt: React.ReactNode; answer: React.ReactNode }
+  | {
+      kind: "prompt"
+      prompt: React.ReactNode
+      answer: React.ReactNode
+      /** The answer box's draft key (v1.3 D59). */
+      draftKey: string
+    }
   | ({ kind: "exercise" } & ExerciseItem)
 )
 
@@ -37,7 +44,13 @@ const keyOf = (item: Pick<ReviewItem, "courseId" | "conceptId">) =>
   `${item.courseId}:${item.conceptId}`
 
 type Answered =
-  | { attemptId: string; grade: Grade; exercise: null }
+  | {
+      attemptId: string
+      grade: Grade
+      exercise: null
+      /** What was typed with the rating, as stored (v1.3 D61). */
+      typed?: string | null
+    }
   | { attemptId: string; grade: Grade; exercise: ExerciseAnswered }
 
 function answeredFrom(
@@ -46,7 +59,13 @@ function answeredFrom(
 ): Answered | null {
   if (!item || !stored) return null
   if (item.kind === "prompt")
-    return { attemptId: stored.attemptId, grade: stored.grade, exercise: null }
+    return {
+      attemptId: stored.attemptId,
+      grade: stored.grade,
+      exercise: null,
+      typed:
+        stored.answer?.kind === "rating" ? (stored.answer.typed ?? null) : null,
+    }
   const exercise = exerciseAnsweredFrom(item.exercise, stored)
   return exercise
     ? { attemptId: stored.attemptId, grade: stored.grade, exercise }
@@ -64,12 +83,15 @@ export function ReviewBlock({
   index: startIndex,
   answered: startAnswered,
   briefs,
+  drafts,
 }: {
   items: ReviewItem[]
   index: number
   answered: AnsweredView | null
   /** Each brief an exercise points to, by its `briefKey`. */
   briefs: Record<string, React.ReactNode>
+  /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
+  drafts: Record<string, DraftView>
 }) {
   const player = usePlayer()
   const [items, setItems] = useState(startItems)
@@ -86,6 +108,14 @@ export function ReviewBlock({
     ? reviewItemLabel(index, items.length, item.courseTitle)
     : ""
 
+  // Where the unit is now, for Back to … and the look-back's cut (D39).
+  useReportPosition({
+    session: answered
+      ? { unit: "reviews", index, answered: answered.attemptId }
+      : { unit: "reviews", index },
+    lesson: null,
+  })
+
   // Each new item focuses its heading and is announced (WF-J). The first
   // one is left alone, so a page load does not jump.
   useEffect(() => {
@@ -93,7 +123,8 @@ export function ReviewBlock({
       first.current = false
       return
     }
-    heading.current?.focus()
+    // On desktop a prompt's answer box has just taken focus (v1.3 D63).
+    if (!inAnswerBox()) heading.current?.focus()
     player.announce(label)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index])
@@ -119,14 +150,19 @@ export function ReviewBlock({
     }
   }
 
-  const rate = (grade: Grade) => {
+  const rate = (grade: Grade, box: BoxAnswer) => {
     const id = newEventId()
     player.send(
-      { kind: "answer", answer: { kind: "rating", grade } },
+      { kind: "answer", answer: { kind: "rating", grade, typed: box.typed } },
       { session: position(), lesson: null },
-      { id }
+      { id, onSent: box.onSent }
     )
-    setAnswered({ attemptId: id, grade, exercise: null })
+    setAnswered({
+      attemptId: id,
+      grade,
+      exercise: null,
+      typed: cleanTyped(box.typed) ?? null,
+    })
     next(id)
   }
 
@@ -153,21 +189,7 @@ export function ReviewBlock({
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <ol aria-hidden className="flex gap-1">
-        {items.map((_, i) => (
-          <li
-            key={i}
-            className={cn(
-              "h-1.5 flex-1 rounded-full",
-              i < index
-                ? "bg-foreground"
-                : i === index
-                  ? "bg-foreground/50"
-                  : "bg-muted"
-            )}
-          />
-        ))}
-      </ol>
+      <ReviewSegments total={items.length} place={index} />
       <h2
         ref={heading}
         tabIndex={-1}
@@ -183,7 +205,10 @@ export function ReviewBlock({
           answer={item.answer}
           mode={answered ? "next" : "rate"}
           rated={answered?.grade ?? null}
+          stored={answered && !answered.exercise ? answered.typed : null}
           pending={pending}
+          draftKey={item.draftKey}
+          draft={drafts[item.draftKey] ?? null}
           onRate={rate}
           onNext={() => answered && next(answered.attemptId)}
         />

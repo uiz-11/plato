@@ -12,7 +12,7 @@ concepts:
     statement: Modular arithmetic keeps only the remainder after dividing by a fixed modulus, like hours wrapping around a clock.
     recallPrompts:
       - prompt: What is $15 \bmod 12$?
-        answer: '3'
+        answer: "3"
   - id: c-diffie-hellman
     statement: In Diffie–Hellman, each side raises the other's public value to its own private number, and both reach the same secret.
     recallPrompts:
@@ -30,8 +30,14 @@ guesses:
       - id: g-public-channel-no
         text: No, anything they say is heard by everyone
         misconception: m-eavesdrop-sees
-      - { id: g-public-channel-yes, text: "Yes, using maths that is easy one way and hard to reverse" }
-      - { id: g-public-channel-codebook, text: Only if they share a codebook beforehand }
+      - {
+          id: g-public-channel-yes,
+          text: "Yes, using maths that is easy one way and hard to reverse",
+        }
+      - {
+          id: g-public-channel-codebook,
+          text: Only if they share a codebook beforehand,
+        }
     correct: g-public-channel-yes
     why: >-
       Diffie–Hellman lets both sides reach the same number while every message
@@ -120,8 +126,14 @@ exercises:
     pool: review
     prompt: Which step of this Diffie–Hellman description is wrong, and how should it read?
     sentences:
-      - { id: e-dh-review-agree, text: 'Alice and Bob agree in public on $p$ and $g$.' }
-      - { id: e-dh-review-send, text: 'Each picks a private number and sends $g$ raised to it, mod $p$.' }
+      - {
+          id: e-dh-review-agree,
+          text: "Alice and Bob agree in public on $p$ and $g$.",
+        }
+      - {
+          id: e-dh-review-send,
+          text: "Each picks a private number and sends $g$ raised to it, mod $p$.",
+        }
       - id: e-dh-review-reveal
         text: They then send each other their private numbers to finish.
     faulty: e-dh-review-reveal
@@ -151,7 +163,10 @@ exercises:
     pool: review
     prompt: For a 2048-bit prime $p$, which task is easy?
     options:
-      - { id: e-dlog-review-forward, text: 'Computing $g^a \bmod p$ from $g$, $a$ and $p$' }
+      - {
+          id: e-dlog-review-forward,
+          text: 'Computing $g^a \bmod p$ from $g$, $a$ and $p$',
+        }
       - { id: e-dlog-review-back, text: 'Finding $a$ from $g^a \bmod p$' }
       - id: e-dlog-review-both
         text: Both are equally easy
@@ -188,11 +203,17 @@ exercises:
       $p$, $g$, $A$ and $B$.
     prompt: What does Eve need to work out the shared secret?
     options:
-      - { id: x-public-eavesdrop-dlog, text: To solve a discrete logarithm and recover $a$ or $b$ }
+      - {
+          id: x-public-eavesdrop-dlog,
+          text: To solve a discrete logarithm and recover $a$ or $b$,
+        }
       - id: x-public-eavesdrop-nothing
         text: Nothing more; multiplying $A$ and $B$ gives the secret
         misconception: m-eavesdrop-sees
-      - { id: x-public-eavesdrop-aes, text: The AES key Alice and Bob used beforehand }
+      - {
+          id: x-public-eavesdrop-aes,
+          text: The AES key Alice and Bob used beforehand,
+        }
     correct: x-public-eavesdrop-dlog
     explanation: The secret is $g^{ab} \bmod p$, which needs a private number, which needs a discrete logarithm.
     anchor: a-hard-problem

@@ -37,7 +37,7 @@ import {
   courseCompleteLine,
   lessonTitle,
   moduleLessonsLabel,
-  moduleMasteryHeading,
+  moduleCheckpointHeading,
   notesLabel,
   reviewBlockTitle,
   scoreLabel,
@@ -46,13 +46,17 @@ import {
   summaryLine,
   nextTargetLabel,
 } from "@/lib/engine/labels"
-import { mastery, type Mastery } from "@/lib/engine/mastery"
+import {
+  groupByLesson,
+  laterLesson,
+  nextLine,
+} from "@/lib/engine/checkpoint-result"
 import {
   advanceLesson,
   celebrationLine,
   completeLesson,
   enterLesson,
-  firstLessonPosition,
+  entryPosition,
   PositionError,
   samePosition,
   selectRecallExercises,
@@ -64,6 +68,7 @@ import {
   type LessonEvent,
   type LessonShape,
   type LessonStep,
+  type WarmupPrompt,
 } from "@/lib/engine/lesson"
 import {
   checkpointQueueAfter,
@@ -189,7 +194,13 @@ export interface ExerciseItemView {
 }
 
 export type ReviewVersionView =
-  | { kind: "prompt"; prompt: HastRoot; answer: HastRoot }
+  | {
+      kind: "prompt"
+      prompt: HastRoot
+      answer: HastRoot
+      /** The answer box's draft key (v1.3 D4, D59). */
+      draftKey: string
+    }
   | ({ kind: "exercise" } & ExerciseItemView)
 
 export interface ReviewItemView {
@@ -224,6 +235,8 @@ export interface ReviewUnitView {
   answered: AnsweredView | null
   /** Each distinct brief the block's exercises point to, by `briefKey`. */
   briefs: Record<string, BriefView>
+  /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
+  drafts: Record<string, DraftView>
 }
 
 export interface DraftView {
@@ -259,8 +272,11 @@ export interface WarmupUnitView {
   pickingUp: boolean
   /** "from Lesson 2". */
   sourceNumber: number
-  prompts: { prompt: HastRoot; answer: HastRoot }[]
+  /** Each prompt with its answer box's draft key (v1.3 D4, D59). */
+  prompts: { prompt: HastRoot; answer: HastRoot; draftKey: string }[]
   index: number
+  /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
+  drafts: Record<string, DraftView>
 }
 
 /** Guess first (WF-E2): each guess with its options, in authored order. */
@@ -347,19 +363,50 @@ export interface SummaryUnitView {
   confetti: boolean
 }
 
-/** The mastery summary after a checkpoint's last exercise (WF-G2). */
-export interface MasterySummaryView {
-  /** "Module 1 mastery". */
+/** What a wrong answer on the result says under its question (K1 note 4). */
+export interface ResultAnswerView {
+  label: "You picked" | "You wrote"
+  /** Typed text, or null when the answer is an option (`hast`). */
+  text: string | null
+  hast: HastRoot | null
+}
+
+export interface ResultRowView {
+  exerciseId: string
+  /** The first (non-retry) attempt: the row opens the look-back at it (D55). */
+  attemptId: string
+  right: boolean
+  prompt: HastRoot
+  /** Set on a wrong row. */
+  answer: ResultAnswerView | null
+}
+
+export interface ResultGroupView {
+  lessonId: string
+  number: number
+  title: string
+  readMinutes: number
+  right: number
+  total: number
+  rows: ResultRowView[]
+}
+
+/** The checkpoint result after the last exercise (WF-K1, v1.3 D53). */
+export interface CheckpointResultView {
+  /** "Module 1 checkpoint". */
   heading: string
-  /** "7 of 10 right". */
+  /** "3 of 6 right". */
   score: string
-  /** One row per concept of the module, in syllabus order. */
-  concepts: { conceptId: string; statement: string; mastery: Mastery }[]
+  groups: ResultGroupView[]
+  /** The line about reviews; null when nothing was wrong (D57). */
+  nextLine: string | null
+  /** The whole-lesson brief of each lesson with a miss, for **Reread** (D56). */
+  briefs: Record<string, BriefView>
 }
 
 /**
- * A checkpoint (WF-G1): each exercise in `checkpoint_queue`, then the
- * mastery summary (WF-G2) once `index` reaches the queue's length (§8.4).
+ * A checkpoint (WF-G1): each exercise in `checkpoint_queue`, then the result
+ * (WF-K1) once `index` reaches the queue's length (§8.4).
  */
 export interface CheckpointUnitView {
   kind: "checkpoint"
@@ -378,7 +425,7 @@ export interface CheckpointUnitView {
   /** Each short answer's draft (§8.4 Typed text), by draft key. */
   drafts: Record<string, DraftView>
   /** Set once the last exercise is answered. */
-  mastery: MasterySummaryView | null
+  result: CheckpointResultView | null
 }
 
 /** Course complete (WF-G3): the course's shape, then its key questions. */
@@ -483,26 +530,40 @@ export function lessonTeaching(cp: CourseState, conceptId: string) {
   return l
 }
 
-/** The estimate of a lesson target's first budget unit (§7.7). */
-function lessonEstimate(cp: CourseState, lessonId: string): number {
+/**
+ * The estimate of a lesson target's first budget unit in a session (§7.7),
+ * counting the warm-up prompts that will show (v1.3 D36).
+ */
+export function lessonEstimate(
+  db: Conn,
+  cp: CourseState,
+  lessonId: string,
+  sessionId: string
+): number {
   const loaded = cp.loaded.lessonsById.get(lessonId)
   if (!loaded) throw new Error(`No lesson ${lessonId}`)
   const row = cp.lessons.get(lessonId)
-  const source = warmupSource(cp, lessonId)
-  const sourceLesson = source ? cp.loaded.lessonsById.get(source) : undefined
-  const position = row?.position ?? firstLessonPosition(source !== null)
-  return lessonUnitEstimate(position, {
-    warmupCount: sourceLesson ? warmupPrompts(sourceLesson.lesson).length : 0,
-    guessCount: loaded.lesson.guesses.length,
-    readMinutes: loaded.readMinutes,
-    recallQueueLength: row?.recallQueue?.length ?? null,
-    keyQuestionCount: loaded.lesson.keyQuestions.length,
-  })
+  const warmup = warmupIn(db, cp, lessonId, sessionId)
+  return lessonUnitEstimate(
+    entryPosition(row, sessionId, warmup.prompts.length),
+    {
+      warmupCount: warmup.prompts.length,
+      guessCount: loaded.lesson.guesses.length,
+      readMinutes: loaded.readMinutes,
+      recallQueueLength: row?.recallQueue?.length ?? null,
+      keyQuestionCount: loaded.lesson.keyQuestions.length,
+    }
+  )
 }
 
-function targetEstimate(cp: CourseState, target: Target): number {
+function targetEstimate(
+  db: Conn,
+  cp: CourseState,
+  target: Target,
+  sessionId: string
+): number {
   return target.kind === "lesson"
-    ? lessonEstimate(cp, target.lessonId)
+    ? lessonEstimate(db, cp, target.lessonId, sessionId)
     : checkpointExerciseEstimate
 }
 
@@ -579,7 +640,8 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     if (!cp) throw new Error(`Session ${row.id} has a lesson but no course`)
     const loaded = cp.loaded.lessonsById.get(pos.lessonId)
     if (!loaded) throw new Error(`No lesson ${pos.lessonId}`)
-    const hasWarmup = warmupSource(cp, pos.lessonId) !== null
+    const warmup = warmupIn(tx, cp, pos.lessonId, row.id)
+    const hasWarmup = warmup.prompts.length > 0
     const before = readLessonRow(tx, {
       courseId: cp.course.id,
       lessonId: pos.lessonId,
@@ -587,7 +649,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     const entered = enterLesson(before, pos.lessonId, {
       now: at,
       sessionId: row.id,
-      hasWarmup,
+      warmupCount: warmup.prompts.length,
     })
     if (entered.row !== before) {
       const values = fromLessonProgress(cp.course.id, entered.row)
@@ -610,6 +672,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
       cp,
       lessonId: pos.lessonId,
       pickingUp: entered.pickingUp,
+      warmup,
     }
     return {
       ...base,
@@ -660,7 +723,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     if (cp) queueFollowUps(tx, cp.loaded, null, at) // v1.2 D44(b)
     if (!cp) throw new Error(`Session ${row.id} has a checkpoint but no course`)
     const status = checkpointStatus(cp, pos.moduleId)
-    const unit = checkpointUnit(tx, row, cp, pos, day)
+    const unit = checkpointUnit(tx, row, cp, pos)
     return {
       ...base,
       expected: { session: pos, lesson: null },
@@ -670,7 +733,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         title: `Checkpoint ${checkpointNumber(cp.course, pos.moduleId)}`,
         subtitle: cp.course.title,
         tag: status === "done" ? "done" : "open",
-        timeUp: unit.mastery ? null : { unit: "checkpoint" },
+        timeUp: unit.result ? null : { unit: "checkpoint" },
       },
       unit,
     }
@@ -733,7 +796,11 @@ export function reviewItemView(
   if (v.kind === "prompt") {
     const prompt = rendered.concepts[item.conceptId]?.[v.index]
     if (!prompt) throw new Error(`No prompt ${v.index} for ${item.conceptId}`)
-    version = { kind: "prompt", ...prompt }
+    version = {
+      kind: "prompt",
+      ...prompt,
+      draftKey: reviewDraftKey(cp.course.id, item.conceptId, v.index),
+    }
   } else {
     const e = loaded.lesson.exercises.find((e) => e.id === v.exerciseId)
     if (!e) throw new Error(`No exercise ${v.exerciseId}`)
@@ -773,7 +840,26 @@ function reviewUnit(
     index: pos.index,
     answered: pos.answered ? readAnswered(tx, pos.answered) : null,
     briefs,
+    drafts: draftsOf(
+      tx,
+      items.map((i) =>
+        i.version.kind === "prompt" ? i.version.draftKey : null
+      )
+    ),
   }
+}
+
+/** The saved drafts of `keys`, by key; a key with none is left out. */
+function draftsOf(
+  tx: Tx,
+  keys: readonly (string | null)[]
+): Record<string, DraftView> {
+  const drafts: Record<string, DraftView> = {}
+  for (const key of keys) {
+    const d = key ? readDraft(tx, key) : null
+    if (key && d) drafts[key] = d
+  }
+  return drafts
 }
 
 /** The key of a lesson's brief in a unit's `briefs`. */
@@ -887,6 +973,7 @@ interface LessonCtx {
   cp: CourseState
   lessonId: string
   pickingUp: boolean
+  warmup: SessionWarmup
 }
 
 export function lessonOf(cp: CourseState, lessonId: string) {
@@ -919,35 +1006,84 @@ function lessonBrief(db: Conn, courseId: string, lessonId: string): BriefView {
   }
 }
 
-/** The warm-up's prompts from its source lesson (§7.3). */
-function warmupOf(cp: CourseState, lessonId: string) {
-  const source = warmupSource(cp, lessonId)
-  if (source === null) return null
+/**
+ * The concepts session `sessionId` has reviewed in the course: the distinct
+ * concept ids of its `review` attempts there, retries included (v1.3 D35).
+ */
+export function reviewedInSession(
+  db: Conn,
+  sessionId: string,
+  courseId: string
+): Set<string> {
+  const rows = db
+    .selectDistinct({ conceptId: attempt.conceptId })
+    .from(attempt)
+    .where(
+      and(
+        eq(attempt.sessionId, sessionId),
+        eq(attempt.courseId, courseId),
+        eq(attempt.context, "review")
+      )
+    )
+    .all()
+  return new Set(rows.flatMap((r) => (r.conceptId ? [r.conceptId] : [])))
+}
+
+/** A lesson's warm-up in a session; no prompts means no warm-up. */
+export interface SessionWarmup {
+  sourceId: string | null
+  prompts: WarmupPrompt[]
+}
+
+/**
+ * A lesson's warm-up in a session: its source lesson (§7.3) and the prompts
+ * left after the session's reviews. Everything that asks whether a lesson
+ * has a warm-up, or how long it is, reads it here (v1.3 D36).
+ */
+export function warmupIn(
+  db: Conn,
+  cp: CourseState,
+  lessonId: string,
+  sessionId: string
+): SessionWarmup {
+  const sourceId = warmupSource(cp, lessonId)
+  if (sourceId === null) return { sourceId, prompts: [] }
   return {
-    sourceId: source,
-    prompts: warmupPrompts(lessonOf(cp, source).lesson),
+    sourceId,
+    prompts: warmupPrompts(
+      lessonOf(cp, sourceId).lesson,
+      reviewedInSession(db, sessionId, cp.course.id)
+    ),
   }
 }
 
 function warmupUnit(
-  { cp, lessonId, pickingUp }: LessonCtx,
+  { tx, cp, lessonId, pickingUp, warmup: w }: LessonCtx,
   index: number
 ): WarmupUnitView {
-  const w = warmupOf(cp, lessonId)
-  if (!w) throw new Error(`Lesson ${lessonId} has no warm-up`)
+  if (w.sourceId === null || w.prompts.length === 0)
+    throw new Error(`Lesson ${lessonId} has no warm-up`)
   const rendered = renderedLesson(cp.course.id, w.sourceId)
+  const prompts = w.prompts.map((p) => {
+    const r = rendered.concepts[p.conceptId]?.[p.promptIndex]
+    if (!r) throw new Error(`No prompt for ${p.conceptId}`)
+    return {
+      ...r,
+      draftKey: warmupDraftKey(cp.course.id, lessonId, p.conceptId),
+    }
+  })
   return {
     kind: "warmup",
     courseId: cp.course.id,
     lessonId,
     pickingUp,
     sourceNumber: lessonNumber(cp.course, w.sourceId),
-    prompts: w.prompts.map((p) => {
-      const r = rendered.concepts[p.conceptId]?.[p.promptIndex]
-      if (!r) throw new Error(`No prompt for ${p.conceptId}`)
-      return r
-    }),
+    prompts,
     index,
+    drafts: draftsOf(
+      tx,
+      prompts.map((p) => p.draftKey)
+    ),
   }
 }
 
@@ -1136,8 +1272,7 @@ function checkpointUnit(
   tx: Tx,
   row: SessionRow,
   cp: CourseState,
-  pos: Extract<SessionPosition, { unit: "checkpoint" }>,
-  day: Day
+  pos: Extract<SessionPosition, { unit: "checkpoint" }>
 ): CheckpointUnitView {
   const courseId = cp.course.id
   const mod = moduleById(cp.course, pos.moduleId)
@@ -1175,63 +1310,135 @@ function checkpointUnit(
     answered: !over && pos.answered ? readAnswered(tx, pos.answered) : null,
     briefs,
     drafts,
-    mastery: over ? masterySummary(tx, cp, mod.id, day) : null,
+    result: over ? checkpointResult(tx, cp, mod.id) : null,
   }
 }
 
-/** WF-G2: the score from every session's answers, then each concept. */
-function masterySummary(
+/**
+ * WF-K1: the module's exercises from every session's attempts, grouped by
+ * lesson (v1.3 D53, D54). Right and wrong come from the first non-retry
+ * attempt by the rule `checkpointScore` uses, and the score is its result.
+ */
+function checkpointResult(
   tx: Tx,
   cp: CourseState,
-  moduleId: string,
-  day: Day
-): MasterySummaryView {
+  moduleId: string
+): CheckpointResultView {
   const courseId = cp.course.id
   const mod = moduleById(cp.course, moduleId)
   const attempts = tx
-    .select({
-      exerciseId: attempt.exerciseId,
-      correct: attempt.correct,
-      selfMark: attempt.selfMark,
-      isRetry: attempt.isRetry,
-      answeredAt: attempt.answeredAt,
-    })
+    .select()
     .from(attempt)
     .where(
       and(eq(attempt.courseId, courseId), eq(attempt.context, "checkpoint"))
     )
+    .orderBy(attempt.answeredAt, sql`rowid`)
     .all()
     .flatMap((a) => (a.exerciseId ? [{ ...a, exerciseId: a.exerciseId }] : []))
-  const { right, total } = checkpointScore(
-    mod,
-    attempts,
-    new Set(
-      mod.checkpoint.filter(
-        (id) => lessonWithExercise(cp, id).exercise.unresolved
+  const unresolved = new Set(
+    mod.checkpoint.filter(
+      (id) => lessonWithExercise(cp, id).exercise.unresolved
+    )
+  )
+  const { right, total } = checkpointScore(mod, attempts, unresolved)
+  const own = cp.course.lessonOutlines
+    ? getRenderedCheckpoint(courseId, mod.id)
+    : null
+  const lessonOfConcept = new Map(
+    mod.lessons.flatMap((lessonId) =>
+      lessonOf(cp, lessonId).lesson.concepts.map(
+        (c) => [c.id, lessonId] as const
       )
     )
   )
-  const schedules = new Map(
-    tx
-      .select()
-      .from(conceptSchedule)
-      .where(eq(conceptSchedule.courseId, courseId))
-      .all()
-      .map((r) => [r.conceptId, r])
-  )
+  // Asked order: the module's exercises as first answered.
+  const first = new Map<string, (typeof attempts)[number]>()
+  for (const a of attempts) {
+    // Another module's answers fall out in `groupByLesson`, which lists
+    // only this module's lessons.
+    if (a.isRetry) continue
+    if (!first.has(a.exerciseId)) first.set(a.exerciseId, a)
+  }
+  const rows = [...first.values()].flatMap((a) => {
+    if (unresolved.has(a.exerciseId)) return []
+    const { loaded, exercise } = lessonWithExercise(cp, a.exerciseId)
+    const rendered = renderedLesson(courseId, loaded.lesson.id)
+    const view = exerciseItem(rendered, exercise, own)
+    const ok = a.correct === true || a.selfMark === "full"
+    return [
+      {
+        lessonId: laterLesson(
+          mod.lessons,
+          lessonOfConcept,
+          exercise.concepts,
+          loaded.lesson.id
+        ),
+        exerciseId: a.exerciseId,
+        attemptId: a.id,
+        right: ok,
+        prompt: view.rendered.prompt,
+        answer: ok ? null : resultAnswer(view, a.response as ItemAnswer | null),
+      },
+    ]
+  })
+  const groups = groupByLesson(mod.lessons, rows).map((g) => ({
+    lessonId: g.lessonId,
+    number: lessonNumber(cp.course, g.lessonId),
+    title: lessonOf(cp, g.lessonId).lesson.title,
+    readMinutes: lessonOf(cp, g.lessonId).readMinutes,
+    right: g.right,
+    total: g.rows.length,
+    rows: g.rows.map((r) => ({
+      exerciseId: r.exerciseId,
+      attemptId: r.attemptId,
+      right: r.right,
+      prompt: r.prompt,
+      answer: r.answer,
+    })),
+  }))
+  const briefs: Record<string, BriefView> = {}
+  for (const g of groups)
+    if (g.right < g.total)
+      briefs[g.lessonId] = {
+        courseId,
+        lesson: renderedLesson(courseId, g.lessonId),
+        guessPicks: {},
+      }
   return {
-    heading: moduleMasteryHeading(checkpointNumber(cp.course, moduleId)),
+    heading: moduleCheckpointHeading(checkpointNumber(cp.course, moduleId)),
     score: scoreLabel(right, total),
-    concepts: mod.lessons.flatMap((lessonId) =>
-      lessonOf(cp, lessonId).lesson.concepts.map((c) => {
-        const s = schedules.get(c.id)
-        return {
-          conceptId: c.id,
-          statement: c.statement,
-          mastery: s ? mastery(s, day) : ("not_yet_reviewed" as const),
-        }
-      })
-    ),
+    groups,
+    nextLine: nextLine(total - right),
+    briefs,
+  }
+}
+
+/** What the learner gave, in the words under a wrong row (D55). */
+function resultAnswer(
+  view: ExerciseItemView,
+  given: ItemAnswer | null
+): ResultAnswerView | null {
+  if (given?.kind !== "exercise") return null
+  const r = given.response
+  const options = (o: Record<string, HastRoot> | undefined, id: string) =>
+    o?.[id] ?? null
+  switch (r.type) {
+    case "mc":
+    case "scenario":
+      return {
+        label: "You picked",
+        text: null,
+        hast: options(view.rendered.options, r.optionId),
+      }
+    case "spot":
+      return {
+        label: "You picked",
+        text: null,
+        hast: options(view.rendered.sentences, r.sentenceId),
+      }
+    case "fill":
+    case "short":
+      return { label: "You wrote", text: r.text, hast: null }
   }
 }
 
@@ -1705,9 +1912,9 @@ function applyLessonEvent(
     }
   }
 
-  const warmup = warmupOf(cp, pos.lessonId)
+  const warmup = warmupIn(tx, cp, pos.lessonId, row.id)
   const shape: LessonShape = {
-    warmupCount: warmup?.prompts.length ?? 0,
+    warmupCount: warmup.prompts.length,
     guessCount: lesson.guesses.length,
     recallQueueLength: current.recallQueue?.length ?? 0,
     keyQuestionCount: lesson.keyQuestions.length,
@@ -1819,7 +2026,7 @@ function applyLessonEvent(
       // A saved index past the warm-up's prompts (its content changed) still
       // moves on; there is no prompt to record.
       const index = from.step === "warmup" ? from.index : -1
-      const prompt = warmup?.prompts[index]
+      const prompt = warmup.prompts[index]
       if (prompt) {
         const typed = cleanTyped(event.typed)
         tx.insert(attempt)
@@ -2032,7 +2239,7 @@ function afterTarget(
     finished,
     next:
       cp && target
-        ? { target, estimateSeconds: targetEstimate(cp, target) }
+        ? { target, estimateSeconds: targetEstimate(tx, cp, target, row.id) }
         : null,
   })
   if (position.unit === "checkpoint" && cp) {
@@ -2235,9 +2442,10 @@ function restoreSkippedTo(tx: Tx, row: SessionRow, skipEventId: string) {
     now.lastSessionId !== row.id
   )
     return
+  const warmupCount = warmupIn(tx, cp, lessonId, row.id).prompts.length
   const untouched = samePosition(
     now.position,
-    before?.position ?? firstLessonPosition(warmupSource(cp, lessonId) !== null)
+    entryPosition(before ?? undefined, row.id, warmupCount)
   )
   if (!untouched) return
   const where = and(

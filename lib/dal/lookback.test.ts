@@ -273,6 +273,7 @@ describe("readLookBack (T002)", () => {
     expect(a).toMatchObject({
       kind: "review",
       attemptId: r1,
+      index: 0,
       typed: "one key",
       grade: "partly",
       confidence: null,
@@ -281,6 +282,7 @@ describe("readLookBack (T002)", () => {
     expect(b).toMatchObject({
       kind: "review",
       attemptId: r2,
+      index: 1,
       grade: "forgot",
       confidence: "sure",
       correct: false,
@@ -327,6 +329,7 @@ describe("readLookBack (T002)", () => {
     expect(cx).toMatchObject({
       kind: "checkpoint-exercise",
       moduleId: "shared-secrets",
+      label: "1 of 6 · Lessons 1–2",
       confidence: "not_sure",
       item: { exercise: { id: "x-secrets-key" } },
     })
@@ -515,6 +518,23 @@ describe("readLookBack (T002)", () => {
     expect(
       view.items.map((i) => (i.kind === "review" ? i.attemptId : i.kind))
     ).toEqual([ok, "guess"])
+  })
+
+  it("lists only the last session's warm-up when a later one started it again (v1.3 D37)", async () => {
+    const earlier = await startSession()
+    db.update(session).set({ endedAt: at }).where(eq(session.id, earlier)).run()
+    warmup(earlier, L2, 0)
+    warmup(earlier, L2, 1)
+    const id = await startNewSession({ kind: "standard", courseId: ENC }).then(
+      (s) => s.id
+    )
+    setLesson(L2, { session: id, position: { step: "guess", index: 0 } })
+    const w0 = warmup(id, L2, 0)
+    const w1 = warmup(id, L2, 1)
+    const view = await readLookBack(id)
+    expect(
+      view.items.flatMap((i) => (i.kind === "warmup" ? [i.attemptId] : []))
+    ).toEqual([w0, w1])
   })
 
   it("lists warm-ups by their prompt, not by when they were stored", async () => {

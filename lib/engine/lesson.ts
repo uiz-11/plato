@@ -212,9 +212,34 @@ export interface EnteredLesson {
 }
 
 /**
+ * Where a lesson is entered in session `sessionId`: its saved position, the
+ * first position when it has none, and also the first position when it is at
+ * its warm-up from an earlier session, whose prompts may differ from this
+ * session's (v1.3 D37).
+ */
+export function entryPosition(
+  row: Pick<LessonProgress, "position" | "lastSessionId"> | undefined,
+  sessionId: string,
+  warmupCount: number
+): LessonPosition {
+  const position = row?.position ?? null
+  if (
+    position === null ||
+    (position.step === "warmup" && row?.lastSessionId !== sessionId)
+  )
+    return firstLessonPosition(warmupCount > 0)
+  // Past the prompts in the same session (its source changed meanwhile):
+  // the warm-up is over.
+  if (position.step === "warmup" && position.index >= warmupCount)
+    return { step: "guess", index: 0 }
+  return position
+}
+
+/**
  * A lesson unit loads in a session: the row is created at the first position
  * if needed, a *Skipped* lesson resumes from its position (`skipped` cleared),
- * and `last_session_id` is set. "Picking up where you stopped" shows when the
+ * and `last_session_id` is set. A warm-up from an earlier session starts
+ * again (`entryPosition`). "Picking up where you stopped" shows when the
  * lesson has a position from an earlier session.
  *
  * A *Completed* lesson only loads for its closing screen (position `done`,
@@ -223,7 +248,7 @@ export interface EnteredLesson {
 export function enterLesson(
   row: LessonProgress | undefined,
   lessonId: string,
-  opts: { now: number; sessionId: string; hasWarmup: boolean }
+  opts: { now: number; sessionId: string; warmupCount: number }
 ): EnteredLesson {
   if (row && lessonStatus(row) === "completed") {
     return { row, pickingUp: false }
@@ -231,17 +256,19 @@ export function enterLesson(
   const base = row ?? emptyRow(lessonId, opts.now)
   const pickingUp =
     base.position !== null && base.lastSessionId !== opts.sessionId
+  const position = entryPosition(base, opts.sessionId, opts.warmupCount)
   const unchanged =
     row !== undefined &&
     !row.skipped &&
     row.position !== null &&
-    row.lastSessionId === opts.sessionId
+    row.lastSessionId === opts.sessionId &&
+    samePosition(row.position, position)
   if (unchanged) return { row, pickingUp: false }
   return {
     row: {
       ...base,
       skipped: false,
-      position: base.position ?? firstLessonPosition(opts.hasWarmup),
+      position,
       lastSessionId: opts.sessionId,
       updatedAt: opts.now,
     },
@@ -293,13 +320,18 @@ export interface WarmupPrompt {
 }
 
 /**
- * The source lesson's first three concepts in authored order, each with its
- * first recall prompt. Warm-ups change nothing in the schedule.
+ * The source lesson's concepts in authored order, less those `reviewed` in
+ * the session, kept to the first three, each with its first recall prompt:
+ * a reviewed concept gives way to the next one left, and with none left the
+ * warm-up is shorter or empty (v1.3 D35, FR-013). Warm-ups change nothing in
+ * the schedule.
  */
 export function warmupPrompts(
-  source: Pick<Lesson, "concepts">
+  source: Pick<Lesson, "concepts">,
+  reviewed: ReadonlySet<string>
 ): WarmupPrompt[] {
   return source.concepts
+    .filter((c) => !reviewed.has(c.id))
     .slice(0, WARMUP_PROMPTS)
     .map((c) => ({ conceptId: c.id, promptIndex: 0 }))
 }

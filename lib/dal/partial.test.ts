@@ -490,8 +490,8 @@ describe("a built checkpoint of a partial course", () => {
     }
     const done = await getPlayerUnit(id)
     if (done.unit.kind !== "checkpoint") throw new Error(done.unit.kind)
-    expect(done.unit.mastery).toMatchObject({
-      heading: "Module 1 mastery",
+    expect(done.unit.result).toMatchObject({
+      heading: "Module 1 checkpoint",
       score: "5 of 6 right",
     })
   })

@@ -6,7 +6,7 @@ Diffie–Hellman lets two parties agree on a key, but not know who they agreed i
 
 ::anchor{#a-key-pairs}
 
-In public-key cryptography each person generates a *key pair*. The *public key* can be published anywhere, on a website or in a directory. The *private key* never leaves its owner. What one key does, only the other can check or undo. :cite[src-rsa]
+In public-key cryptography each person generates a _key pair_. The _public key_ can be published anywhere, on a website or in a directory. The _private key_ never leaves its owner. What one key does, only the other can check or undo. :cite[src-rsa]
 
 In RSA the public key includes a large number $n = p \times q$, the product of two secret primes. Multiplying two primes hundreds of digits long is quick; factoring their product back into $p$ and $q$ is, as far as anyone knows, infeasible on ordinary computers. Anyone who could factor $n$ could rebuild the private key. :cite[src-rsa]
 
@@ -31,7 +31,7 @@ This is why hash collisions matter. If an attacker can make two documents with t
 
 ## How a website proves who it is
 
-When you visit your bank, its server sends your browser a *certificate*: the bank's public key and domain name, signed by a certificate authority. Your browser ships with a built-in list of authorities it trusts, so it can check that signature itself. :cite[src-rfc-8446]
+When you visit your bank, its server sends your browser a _certificate_: the bank's public key and domain name, signed by a certificate authority. Your browser ships with a built-in list of authorities it trusts, so it can check that signature itself. :cite[src-rfc-8446]
 
 In TLS 1.3 the server then signs the handshake, including its Diffie–Hellman value, with the private key that matches the certificate. Now the gap from the last lesson is closed: an attacker in the middle cannot forge that signature, so your browser knows the key exchange really was with the bank. :cite[src-rfc-8446]
 

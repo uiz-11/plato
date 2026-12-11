@@ -149,21 +149,31 @@ test("journey 4: finish a module, then its checkpoint the next day @phone", asyn
     await page.getByRole("checkbox", { name: point }).click()
   await next(page)
 
-  // The mastery summary (WF-G2): the retry does not count.
+  // The result (WF-K1): the retry does not count; the meters are gone.
   await expect(
-    page.getByRole("heading", { name: "Module 1 mastery" })
+    page.getByRole("heading", { name: "Module 1 checkpoint" })
   ).toBeVisible()
   await expect(page.getByText("5 of 6 right")).toBeVisible()
   await expect(page.locator("header")).toContainText("done")
-  const meters = page.locator("[data-slot=mastery-meter]")
-  await expect(meters).toHaveCount(6)
-  // Lesson 1 was never reviewed; Lesson 2 was, this morning.
-  await expect(meters.filter({ hasText: "Not yet reviewed" })).toHaveCount(3)
-  await expect(meters.filter({ hasText: "Good" })).toHaveCount(3)
+  await expect(page.locator("[data-slot=mastery-meter]")).toHaveCount(0)
+  // Six questions, one wrong, with what was picked under it; one lesson has
+  // a miss, so one Reread; the line about reviews shows.
+  const rows = page.locator("button[data-right]")
+  await expect(rows).toHaveCount(6)
+  await expect(page.locator('button[data-right="false"]')).toHaveCount(1)
+  await expect(page.locator('button[data-right="false"]')).toContainText(
+    "You picked: The AES source code"
+  )
+  await expect(
+    page.getByRole("button", { name: /^Reread Lesson/ })
+  ).toHaveCount(1)
+  await expect(
+    page.getByText("The idea behind the one you missed comes back")
+  ).toBeVisible()
   expect(await axe(page)).toEqual([])
   await page.reload()
   await expect(
-    page.getByRole("heading", { name: "Module 1 mastery" })
+    page.getByRole("heading", { name: "Module 1 checkpoint" })
   ).toBeVisible()
 
   expect(

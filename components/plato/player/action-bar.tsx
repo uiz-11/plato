@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useRef } from "react"
 
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+
 import { TimeUpRow } from "./time-up"
+
+import { usePlayer } from "./runtime"
 
 const BARS = '[data-slot="action-bar"]'
 
@@ -24,6 +29,50 @@ function syncBarHeight(main: HTMLElement) {
 }
 
 /**
+ * **Previous** (v1.3 D41, D43, D44): opens the look-back at the last finished
+ * item. Disabled with `aria-disabled`, kept in place, on the session's first
+ * screen so the footer does not shift. An icon on a phone.
+ */
+export function PreviousButton({
+  small = false,
+  className,
+}: {
+  /** A small text button, under a review's grades on a phone (D64, J5). */
+  small?: boolean
+  className?: string
+}) {
+  const player = usePlayer()
+  const enabled = player.canGoBack
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      data-slot="previous"
+      aria-disabled={enabled && !player.openingLookBack ? undefined : true}
+      aria-busy={player.openingLookBack || undefined}
+      // Nothing to open: Tab goes past it rather than stopping on it.
+      tabIndex={enabled ? undefined : -1}
+      className={cn(
+        small
+          ? "min-h-11 self-start px-2 text-xs"
+          : "min-h-11 min-w-11 shrink-0 px-2 md:min-h-8 md:px-3",
+        (!enabled || player.openingLookBack) &&
+          "text-muted-foreground opacity-50",
+        className
+      )}
+      onClick={() => {
+        if (enabled) player.openLookBack()
+      }}
+    >
+      <span aria-hidden>‹</span>
+      <span className={small ? undefined : "sr-only md:not-sr-only"}>
+        Previous
+      </span>
+    </Button>
+  )
+}
+
+/**
  * A player screen's actions (§9.1, WF-I): the submit, confidence and Next
  * buttons sit at the bottom of the screen. On a phone they are pinned there
  * while the item scrolls under them, so they stay within thumb reach; on
@@ -36,8 +85,12 @@ export function ActionBar({
   className,
   ref,
   children,
+  previousBelow = false,
   ...props
-}: React.ComponentProps<"div">) {
+}: React.ComponentProps<"div"> & {
+  /** On a phone, **Previous** goes under the buttons as small text (D64, J5). */
+  previousBelow?: boolean
+}) {
   const own = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -70,7 +123,17 @@ export function ActionBar({
       className="sticky bottom-0 z-10 mt-auto bg-background py-2 md:static md:py-0"
       {...props}
     >
-      <TimeUpRow className={className}>{children}</TimeUpRow>
+      <div className="flex items-end gap-3">
+        <PreviousButton
+          className={previousBelow ? "max-md:hidden" : undefined}
+        />
+        <TimeUpRow className={className}>
+          {children}
+          {previousBelow ? (
+            <PreviousButton small className="md:hidden" />
+          ) : null}
+        </TimeUpRow>
+      </div>
     </div>
   )
 }
