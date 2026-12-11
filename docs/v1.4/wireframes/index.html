@@ -991,7 +991,7 @@
   <ul class="a11y" style="margin-top:8px; max-width:900px">
     <li>Lesson and checkpoint builds: <i>Pause build</i> and <i>Continue build</i> are added, by the same rows; everything else stays as today (no Rebuild from a step; they keep <b>Try again</b>, v1.2 FR-006).</li>
     <li>Order in ⋯, top to bottom: Pause build or Continue build, Rebuild from a step…, Cancel build, a divider, Delete request… (red). Items not offered are left out, not greyed. At most four items.</li>
-    <li>A pause Plato makes keeps today's card with its own recovery (v1.1 FR-011); its <b>Continue</b> resumes it in place. Only a build the learner paused moves to the end of the queue.</li>
+    <li>A pause Plato makes keeps today's card with its own recovery (v1.1 FR-011); its <b>Continue</b> resumes it in place. Only a build the learner paused moves to the end of the queue. <b>Resume all builds</b> continues every paused build, each by its own rule (FR-010).</li>
     <li><b>When an action fails</b> (Pause, Continue, Rebuild, Cancel): the button stays, a toast says “Couldn't reach Plato. Try again.” as today's request menu does, and nothing changes.</li>
     <li><b>When the state changed under an open dialog or menu</b> (the build published, failed or was cancelled meanwhile): confirming does nothing, the dialog closes, a toast says “This build changed. Check it and try again.”, and the page shows the new state.</li>
   </ul>
@@ -1147,7 +1147,7 @@
       <ol class="notes">
         <li><i class="n">1</i><span>FR-010: “It becomes <i>Paused</i> with the reason that all builds are paused and keeps the front of the queue.” Its reason is the status line; no card, as B3. The sidebar line says <i>All builds paused</i> on every page, with ▷ to resume.</span></li>
         <li><i class="n">2</i><span>FR-011: “The learner can still pause, cancel or rebuild the build it stopped (FR-005).” FR-005: “That one takes the learner's reason at once and leaves the queue.” So <b>Pause build</b> turns this page into B3 at once, with no Pausing state.</span></li>
-        <li><i class="n">3</i><span>▷ on the sidebar line resumes all builds (B1 note 3). FR-010: “On resume, the build at the front continues without <b>Continue</b> (v1.1 FR-011), then the queue runs in order.” After it the page is B1 again. FR-011: “A resume does not continue a build the learner paused, and does not clear a pause Plato made.”</span></li>
+        <li><i class="n">3</i><span>▷ on the sidebar line resumes all builds (B1 note 3). FR-010: “Resuming all builds continues every paused build, as <b>Continue</b> does for each (FR-005, v1.1 FR-011). The build it stopped continues first, then the queue runs in order.” After it this page is B1 again. Builds the learner paused (B3) are continued too and join the end of the queue; a build Plato paused resumes in place, and FR-011: “If its cause remains at a resume, it pauses again with the same reason.”</span></li>
       </ol>
     </figure>
     <figure class="d">
