@@ -850,7 +850,9 @@
     <div>FR-007</div><div>Before a rebuild: where it starts, usage; confirm</div><div>B5, B8</div>
     <div>FR-008</div><div>Delete on app-built courses and requests without a course; confirm names it and what goes</div><div><a href="#delete">C1</a>, C2, C6–C9</div>
     <div>FR-009</div><div>Deleting, back in Library, failure with Try again</div><div>C3–C5, C8</div>
-    <div>FR-010</div><div>Pause all builds and resume them; the sidebar line and build pages say so</div><div>B1, B9–B11</div>
+    <div>FR-010</div><div>Pause all builds and resume them; the stopped build keeps the front of the queue</div><div>B1, B9</div>
+    <div>FR-011</div><div>The learner's and Plato's own pauses keep their rules</div><div>B9, actions table</div>
+    <div>FR-012</div><div>The sidebar line and build pages say all builds are paused; other places show their own status</div><div>B9–B11</div>
   </div>
 </header>
 
@@ -973,7 +975,7 @@
 </section>
 
 <section class="flow" id="build">
-  <h2>B. Build controls (#63 · FR-005 to FR-007, FR-010)</h2>
+  <h2>B. Build controls (#63 · FR-005 to FR-007, FR-010 to FR-012)</h2>
   <p class="sub">Drawn on the outline build (Key questions, Scope, Research), the case in the issue, on the build page as built: the request text is the title, <i>Your request</i> is a disclosure under the steps. Additions in ⋯ (today ⋯ shows only while queued or building, with <i>Cancel build</i>; now it shows in every state): <b>Pause build</b> and, once paused, <b>Continue build</b>; and <b>Rebuild from a step…</b> with a dialog to pick the step. <b>Pause all builds</b> isn't in ⋯: it acts on every build, so it's a small button on the sidebar's build line (FR-010, B1, B9–B11). Every rebuild confirms first and names its usage. The page adds no card and no button: the status line and the steps say the state. ⋯ also holds <b>Delete request…</b> (FR-008, drawn in <a href="#delete">C8</a>).</p>
   <p class="sub" style="margin-top:4px"><b>Actions by state</b> (outline build; this table is the definition). ✓ = offered, — = not offered. ⋯ shows in every state.</p>
   <table class="statetbl">
@@ -1119,8 +1121,8 @@
     </figure>
   </div>
 
-  <h3 id="pauseall" style="margin-top:28px">Pausing all builds (FR-010)</h3>
-  <p class="sub"><b>What each place says while all builds are paused</b> (this table is the definition). FR-010: “Plato says that all builds are paused in the app's navigation and on the page of each queued or running build. Other places show the build's own status.” A build the learner paused, and a build Plato paused, keep their own words.</p>
+  <h3 id="pauseall" style="margin-top:28px">Pausing all builds (FR-010 to FR-012)</h3>
+  <p class="sub"><b>What each place says while all builds are paused</b> (this table is the definition). FR-012: “While all builds are paused, the app's navigation and the page of each queued or running build MUST say so. Other places show the build's own status.” A build the learner paused, and a build Plato paused, keep their own words.</p>
   <table class="statetbl">
     <tr><th>Place</th><th>Build stopped by pausing all</th><th>Queued build</th><th>Running, finishing its call</th></tr>
     <tr><td>Build page status line</td><td><span class="sd pause">All builds paused</span> · 9 of 14 claims checked</td><td><span class="sd wait">Queued</span> · All builds paused</td><td>B2's line: Pausing after the search now running</td></tr>
@@ -1130,7 +1132,7 @@
   </table>
   <div class="row">
     <figure class="d">
-      <figcaption>B9 · All builds paused: the build that was running, ⋯ open <span>FR-010, FR-005</span></figcaption>
+      <figcaption>B9 · All builds paused: the build that was running, ⋯ open <span>FR-010 to FR-012, FR-005</span></figcaption>
       <div class="win fit">
         <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
         <div class="app">
@@ -1143,13 +1145,13 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>FR-010: “That build becomes <i>Paused</i> with the reason that all builds are paused.” and “It keeps its place at the front of the queue.” Its reason is the status line; no card, as B3. The sidebar line says <i>All builds paused</i> on every page, with ▷ to resume.</span></li>
-        <li><i class="n">2</i><span>FR-005: “That one takes the learner's reason at once and leaves the queue.” So <b>Pause build</b> turns this page into B3 at once, with no Pausing state.</span></li>
-        <li><i class="n">3</i><span>▷ on the sidebar line resumes all builds (B1 note 3). FR-010: “On resume, the build at the front continues where it paused, without <b>Continue</b>. Then the queue runs in order.” After it the page is B1 again. A build the learner paused stays <i>Paused by you</i>.</span></li>
+        <li><i class="n">1</i><span>FR-010: “It becomes <i>Paused</i> with the reason that all builds are paused and keeps the front of the queue.” Its reason is the status line; no card, as B3. The sidebar line says <i>All builds paused</i> on every page, with ▷ to resume.</span></li>
+        <li><i class="n">2</i><span>FR-011: “The learner can still pause, cancel or rebuild the build it stopped (FR-005).” FR-005: “That one takes the learner's reason at once and leaves the queue.” So <b>Pause build</b> turns this page into B3 at once, with no Pausing state.</span></li>
+        <li><i class="n">3</i><span>▷ on the sidebar line resumes all builds (B1 note 3). FR-010: “On resume, the build at the front continues without <b>Continue</b> (v1.1 FR-011), then the queue runs in order.” After it the page is B1 again. FR-011: “A resume does not continue a build the learner paused, and does not clear a pause Plato made.”</span></li>
       </ol>
     </figure>
     <figure class="d">
-      <figcaption>B10 · All builds paused: Library <span>FR-010 · WF-B</span></figcaption>
+      <figcaption>B10 · All builds paused: Library <span>FR-012 · WF-B</span></figcaption>
       <div class="win">
         <div class="chrome"><i></i><i></i><i></i><div class="url">plato / library</div></div>
         <div class="app">
@@ -1172,7 +1174,7 @@
   </div>
   <div class="row" style="flex-direction:row; flex-wrap:wrap; margin-top:24px">
     <figure class="m">
-      <figcaption>B11 · Phone, a queued build, ⋯ open <span>FR-010</span></figcaption>
+      <figcaption>B11 · Phone, a queued build, ⋯ open <span>FR-012</span></figcaption>
       <div class="phone">
         <div class="sb"><span>9:41</span><span>●●●</span></div>
         <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
