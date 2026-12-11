@@ -1312,7 +1312,9 @@ function checkpointResult(
   // Asked order: the module's exercises as first answered.
   const first = new Map<string, (typeof attempts)[number]>()
   for (const a of attempts) {
-    if (a.isRetry || !mod.checkpoint.includes(a.exerciseId)) continue
+    // Another module's answers fall out in `groupByLesson`, which lists
+    // only this module's lessons.
+    if (a.isRetry) continue
     if (!first.has(a.exerciseId)) first.set(a.exerciseId, a)
   }
   const rows = [...first.values()].flatMap((a) => {
