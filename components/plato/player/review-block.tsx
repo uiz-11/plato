@@ -5,12 +5,12 @@ import { useEffect, useRef, useState, useTransition } from "react"
 import type { AnsweredView, DraftView } from "@/lib/dal/player"
 import { reviewItemLabel } from "@/lib/engine/labels"
 import {
+  cleanTyped,
   markExerciseItem,
   nextReviewPosition,
   showsRequeueNote,
 } from "@/lib/engine/player"
 import { isWrongSure, requeueWrongSure } from "@/lib/engine/marking"
-import { cleanTyped } from "@/lib/engine/player"
 import type { Grade, SessionPosition } from "@/lib/engine/types"
 
 import {

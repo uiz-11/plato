@@ -687,7 +687,11 @@ export function useDraft(key: string, server: DraftCopy | null) {
    * is kept until `forget()`, once the server has the text, so a reload
    * before then still restores it.
    */
+  // The copy `submit()` took, for `unsubmit()` when storage is unavailable.
+  const submitted = useRef<DraftCopy | null>(null)
+
   const submit = useCallback(() => {
+    submitted.current = latest.current
     latest.current = null
     if (!key) return
     player.clearDraft(key)
@@ -697,7 +701,7 @@ export function useDraft(key: string, server: DraftCopy | null) {
   /** The event was not sent after all: the text is a draft again. */
   const unsubmit = useCallback(() => {
     if (!key) return
-    const local = readLocal(key)
+    const local = readLocal(key) ?? submitted.current
     if (!local) return
     latest.current = local
     player.setDraft(local)
