@@ -826,6 +826,10 @@
   /* ---- v1.4 additions ---- */
   .lsteps.s3 { grid-template-columns: repeat(3, 1fr); }
   #delete .bs b { width: 110px; }   /* C8 draws the build page */
+  table.statetbl { border-collapse: collapse; background: var(--paper); font-size: 12px; max-width: 900px; border-radius: var(--r-m); }
+  table.statetbl th, table.statetbl td { border-bottom: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  table.statetbl th { color: var(--mid); font-weight: 600; }
+  table.statetbl td.y { font-weight: 600; } table.statetbl td.no { color: var(--faint); }
 </style>
 </head>
 <body>
@@ -840,14 +844,14 @@
     <div>FR-003</div><div>At most two Recall exercises</div><div>A3</div>
     <div>FR-004</div><div>Short answer in Recall: sample answer, one rating, no checklist or confidence</div><div>A3, A4</div>
     <div>FR-005</div><div>Pause a building build; pausing after the running call; Paused by you with Continue; the queue waits</div><div><a href="#build">B1</a>–B3</div>
-    <div>FR-006</div><div>Rebuild an outline build from any started step</div><div>B4, B5</div>
-    <div>FR-007</div><div>Edit the request and rebuild, as one confirmed action</div><div>B6, B7</div>
+    <div>FR-006</div><div>Rebuild an outline build from any started step</div><div>B4, B5, B8</div>
+    <div>FR-007</div><div>Edit the request and rebuild, as one confirmed action</div><div>B6, B7, C9</div>
     <div>FR-008</div><div>Before a rebuild: where it starts, what it replaces, usage; confirm</div><div>B5, B7</div>
     <div>FR-009</div><div>Delete on app-built courses and requests without a course; confirm names it and what goes</div><div><a href="#delete">C1</a>, C2, C6–C9</div>
     <div>FR-010</div><div>Deleting, back in Library, failure with Try again</div><div>C3–C5, C8</div>
     <div>FR-011, FR-012</div><div>Corrections are made and checked inside lesson and checkpoint builds</div><div>Behaviour only (D intro)</div>
     <div>FR-013</div><div>Correction next to its passage in the brief; Syllabus marks the lesson</div><div><a href="#corrections">D1</a>, D2</div>
-    <div>FR-014</div><div>An affected exercise shows the correction and isn't scored</div><div>D3</div>
+    <div>FR-014</div><div>An affected exercise shows the correction and isn't scored; in reviews it's skipped</div><div>D3</div>
   </div>
 </header>
 
@@ -971,6 +975,21 @@
 <section class="flow" id="build">
   <h2>B. Build controls (#63 · FR-005 to FR-008)</h2>
   <p class="sub">Drawn on the outline build (Key questions, Scope, Research), the case in the issue, on the build page as built: the request text is the title, <i>Your request</i> is a disclosure under the steps. Three additions: <b>Pause build</b> in ⋯ (today ⋯ shows only while queued or building, with <i>Cancel build</i>; now it shows in every state), <b>Rebuild from a step…</b> with a dialog that shows what's kept and what's replaced, and <b>Edit</b> in <i>Your request</i>. Every rebuild confirms first and names its usage. ⋯ also holds <b>Delete request…</b> (FR-009, drawn in <a href="#delete">C8</a>).</p>
+  <p class="sub" style="margin-top:4px"><b>Actions by state</b> (outline build; this table is the definition). ✓ = offered, — = not offered. ⋯ shows in every state.</p>
+  <table class="statetbl">
+    <tr><th>State</th><th>Pause build</th><th>Continue build</th><th>Try again</th><th>Rebuild from a step…</th><th>Edit (request)</th><th>Cancel build</th><th>Delete request…</th></tr>
+    <tr><td>Queued</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Building (B1)</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Pausing (B2)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Paused, by the learner or a limit (B3)</td><td class="no">—</td><td class="y">✓ card</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Not built (B4)</td><td class="no">—</td><td class="no">—</td><td class="y">✓ failed row</td><td class="y">✓</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
+  </table>
+  <ul class="a11y" style="margin-top:8px; max-width:900px">
+    <li>Lesson and checkpoint builds: <i>Pause build</i> while building and <i>Continue build</i> when paused are added; everything else stays as today (no Rebuild from a step, no Edit).</li>
+    <li>Edit in a queued, building or pausing state: the text box opens as B6; the build keeps running until B7 is confirmed, which then cancels it (B7 adds “The build in progress is cancelled; usage already spent still counts.”).</li>
+    <li><b>When an action fails</b> (Pause, Continue, Rebuild, Save and rebuild, Cancel): the button stays, a toast says “Couldn't reach Plato. Try again.” as today's request menu does, and nothing changes; an edit keeps its text.</li>
+    <li><b>When the state changed under an open dialog or menu</b> (the build published, failed or was cancelled meanwhile): confirming does nothing, the dialog closes, a toast says “This build changed. Check it and try again.”, and the page shows the new state.</li>
+  </ul>
   <div class="row">
     <figure class="d">
       <figcaption>B1 · Building, ⋯ open <span>FR-005, FR-009</span></figcaption>
@@ -982,12 +1001,12 @@
               <div class="s" style="margin-top:4px"><span class="sd run">Searching sources</span> · started 6 min ago</div></div><span class="ic on">⋯</span></div><div class="menu" style="top:86px; right:20px; width:190px"><div class="hov">Pause build <i class="n">1</i></div><div>Cancel build</div><hr><div class="del">Delete request… <i class="n">2</i></div></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
               <div class="bs now"><span class="mk"><span class="sd run"></span></span><b>Research</b><span class="ex">Searching sources · 9 of 14 claims checked</span></div>
-            </div><div class="req"><div class="spread"><span class="k">▾ Your request</span></div><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
+            </div><div class="req"><div class="spread"><span class="k">▾ Your request</span><span class="link2">Edit</span></div><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
         </div>
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span><b>Pause build</b> sits with <i>Cancel build</i>; pausing is occasional, so it doesn't need a button on the page. Lesson and checkpoint builds get the same item. A queued build has no <i>Pause build</i>, only <i>Cancel build</i>.</span></li>
-        <li><i class="n">2</i><span>Destructive, so last, after a divider, in red (C8). <i>Rebuild from a step…</i> and <i>Edit</i> aren't offered while the build runs: pause first (FR-006 needs <i>Paused</i> or <i>Not built</i>).</span></li>
+        <li><i class="n">2</i><span>Destructive, so last, after a divider, in red (C8). <i>Rebuild from a step…</i> isn't offered while the build runs (FR-006 needs <i>Paused</i> or <i>Not built</i>); <i>Edit</i> is, in <i>Your request</i> (see the table).</span></li>
       </ol>
     </figure>
     <figure class="d">
@@ -1000,7 +1019,7 @@
               <div class="s" style="margin-top:4px"><span class="pausing"></span> Pausing after the search now running <i class="n">1</i></div></div><span class="ic">⋯</span></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
               <div class="bs now"><span class="mk"><span class="pausing"></span></span><b>Research</b><span class="ex">Finishing this search, then pausing</span></div>
-            </div><div class="req"><div class="spread"><span class="k">▾ Your request</span></div><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
+            </div><div class="req"><div class="spread"><span class="k">▾ Your request</span><span class="link2">Edit</span></div><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
         </div>
       </div>
       <ol class="notes">
@@ -1038,7 +1057,7 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>No error card: the status line and the failed step already say what happened, so the one action sits on the failed step's row. <b>Try again</b> retries that step with the passed steps kept; its accessible name is “Try Research again”. <i>Rebuild from a step…</i> is in ⋯, as in B3. <i>Start over</i> goes away: rebuilding from Key questions is one choice in that dialog. The old hint “Try rephrasing it as a new request” is replaced by <b>Edit</b> on the request.</span></li>
+        <li><i class="n">1</i><span>No error card: the status line and the failed step already say what happened, so the one action sits on the failed step's row. <b>Try again</b> opens the B5 dialog with the failed step chosen, so it confirms what it replaces and the usage first (FR-008), as today's <i>Try Research again?</i> confirm does; its accessible name is “Try Research again”. <i>Rebuild from a step…</i> is in ⋯, as in B3. <i>Start over</i> goes away: rebuilding from Key questions is one choice in that dialog. The old hint “Try rephrasing it as a new request” is replaced by <b>Edit</b> on the request.</span></li>
       </ol>
     </figure>
     <figure class="d">
@@ -1063,8 +1082,8 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>One radio per step that has started (passed, failed or paused); steps that never started aren't listed. The button names the step. Each chosen step gets its three tries again.</span></li>
-        <li><i class="n">2</i><span><i>Keeps</i> and <i>Replaces</i> update with the choice, with each step's own result in brackets.</span></li>
+        <li><i class="n">1</i><span>From <i>Rebuild from a step…</i> in ⋯ (Scope chosen here) or from <b>Try again</b> on a failed step (B4, that step chosen). One radio per step that has started (passed, failed or paused); steps that never started aren't listed. The button names the step. Each chosen step gets its three tries again.</span></li>
+        <li><i class="n">2</i><span><i>Keeps</i> and <i>Replaces</i> update with the choice, with each step's own result in brackets. Focus starts on the chosen radio; arrow keys move the choice; Esc and <i>Not now</i> close with nothing changed. On a phone see B8.</span></li>
       </ol>
     </figure>
     <figure class="d">
@@ -1106,7 +1125,32 @@
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>The last look at the old text before it's gone: added words are highlighted, removed words struck through. Only the changed sentences show, with a few words before them (…), so a long request doesn't fill the dialog.</span></li>
-        <li><i class="n">2</i><span>Same <i>Keeps / Replaces</i> block as B5, so both rebuilds read the same way. <i>Not now</i> goes back to the text box with the edit kept; the request and its build stay as they were. If the build is paused or queued, one more line: “The paused build is cancelled.” (v1.1 FR-010).</span></li>
+        <li><i class="n">2</i><span>Same <i>Keeps / Replaces</i> block as B5, so both rebuilds read the same way. <i>Not now</i> goes back to the text box with the edit kept; the request and its build stay as they were. If the build is queued, running, pausing or paused, one more line: “The build in progress is cancelled; usage already spent still counts.” (v1.1 FR-010). Focus and Esc as B5.</span></li>
+      </ol>
+    </figure>
+  </div>
+  <div class="row" style="flex-direction:row; flex-wrap:wrap; margin-top:24px">
+    <figure class="m">
+      <figcaption>B8 · Phone, rebuild from a step <span>FR-006, FR-008</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
+        <div class="pbody"><div class="t" style="font-size:16px">How tides work. I sail a small boat on weekends…</div></div>
+        <div class="scrim"></div>
+        <div class="dlg">
+          <div class="t" style="font-size:15px">Rebuild from which step?</div>
+          <div class="stack" style="gap:6px">
+            <div class="radio" style="min-height:44px">Key questions<span class="ex">passed</span></div>
+            <div class="radio on" style="min-height:44px">Scope<span class="ex">passed</span></div>
+            <div class="radio" style="min-height:44px">Research<span class="ex">failed</span></div>
+          </div>
+          <div class="kr"><b>Keeps</b><span>Key questions (5 questions)</span><b>Replaces</b><span>Scope, then Research runs again</span></div>
+          <div class="s">This uses your ChatGPT plan again.</div>
+          <div class="stack"><span class="btn">Rebuild from Scope <i class="n">1</i></span><span class="btn ghost">Not now</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Same content as B5; radios are 44 px rows; buttons stack full width, the action on top (as C7). B7 on a phone follows the same pattern, with the change block scrolling inside the dialog if it is long.</span></li>
       </ol>
     </figure>
   </div>
@@ -1170,6 +1214,7 @@
           <div class="t" style="font-size:15px">Delete “How tides work”? <i class="n">1</i></div>
           <div class="s">The course and everything you've done in it will be deleted: <i class="n">2</i></div>
           <ul>
+            <li>Its 4 lessons and sources</li>
             <li>Your progress: 2 of 4 lessons completed</li>
             <li>Your answers and 6 notes</li>
             <li>Reviews for its 9 concepts</li>
@@ -1180,7 +1225,7 @@
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>The title is the course's full title, in quotes, so it can't be mixed up with a similar one.</span></li>
-        <li><i class="n">2</i><span>What's lost is listed with the learner's own numbers. A line is left out when it's zero (a <i>Ready</i> course with nothing started shows only “The course”).</span></li>
+        <li><i class="n">2</i><span>What's lost is listed: the built content first (FR-009), then the learner's own, with their numbers. A line is left out when it's zero (a course with nothing started lists only its lessons and sources).</span></li>
         <li><i class="n">3</i><span>If a lesson or checkpoint of the course is building, queued or paused, one more line before this: “The build in progress is cancelled; usage already spent still counts.” Focus starts on <b>Cancel</b>; Esc closes. The same shadcn AlertDialog as Plato's other confirms (Disconnect ChatGPT): no icon, one destructive button.</span></li>
       </ol>
     </figure>
@@ -1207,6 +1252,7 @@
           <div class="t" style="font-size:15px">Delete “How tides work”?</div>
           <div class="s">The course and everything you've done in it will be deleted:</div>
           <ul>
+            <li>Its 4 lessons and sources</li>
             <li>Your progress: 2 of 4 lessons completed</li>
             <li>Your answers and 6 notes</li>
             <li>Reviews for its 9 concepts</li>
@@ -1242,6 +1288,7 @@
           <div class="t" style="font-size:15px">Delete “How tides work”?</div>
           <div class="s">The course and everything you've done in it will be deleted:</div>
           <ul>
+            <li>Its 4 lessons and sources</li>
             <li>Your progress: 2 of 4 lessons completed</li>
             <li>Your answers and 6 notes</li>
             <li>Reviews for its 9 concepts</li>
@@ -1282,52 +1329,7 @@
     </figure>
 
 
-    <figure class="d">
-      <figcaption>C8 · Delete a request without a course <span>FR-009, FR-010</span></figcaption>
-      <div class="win">
-        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
-        <div class="app">
-          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd bad">Not built</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
-          <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work. I sail a small boat on weekends and want to…</div>
-              <div class="s" style="margin-top:4px"><span class="sd bad">Not built</span> · stopped at Research after 3 tries</div></div><span class="ic">⋯</span></div><div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div><div class="bs fail"><span class="mk">✕</span><b>Research</b><span class="ex">Failed</span></div></div></div>
-        </div><div class="scrim"></div>
-        <div class="dlg" style="width:420px">
-          <div class="t" style="font-size:15px">Delete this request? <i class="n">1</i></div>
-          <div class="s" style="color:var(--ink); font-style:italic">“How tides work. I sail a small boat on weekends and want to read tide tables with confidence.”</div>
-          <div class="s">The request and its build will be deleted. This can't be undone. <i class="n">2</i></div>
-          <div class="acts"><span class="btn ghost sm">Cancel</span><span class="btn sm destr">Delete request</span></div>
-        </div>
-      </div>
-      <ol class="notes">
-        <li><i class="n">1</i><span>From <b>Delete request…</b> in the build page's ⋯ (B1), in any state: queued, building, paused or not built. A request has no short title, so the dialog quotes its full text under the title.</span></li>
-        <li><i class="n">2</i><span>Nothing of the learner's to list, so one line. If the build is queued, running or paused, it adds “The build is cancelled; usage already spent still counts.” Deleting, failure and the Library toast (“Deleted the request.”) work as C3–C5; the phone stacks the buttons as C7.</span></li>
-      </ol>
-    </figure>
 
-    <figure class="d">
-      <figcaption>C9 · Library, a request not started yet <span>FR-009 · WF-B</span></figcaption>
-      <div class="win">
-        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / library</div></div>
-        <div class="app">
-          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
-          <div class="main">
-            <div class="h">Library</div>
-            <div class="k">In progress</div>
-            <div class="libg">
-              <div class="card"><div class="cover">Tides</div><div class="in"><div class="t">How tides work</div><div class="s">2 of 4 completed</div><div class="bar"><i style="width:50%"></i></div></div></div>
-            </div>
-            <div class="k">Requests</div>
-            <div class="libg">
-              <div style="position:relative"><div class="card req"><div class="in" style="padding-right:36px"><div class="s" style="color:var(--ink)">Why volcanoes erupt, for a trip to Iceland.</div><div class="s">Not started</div></div></div><span class="ic on" style="position:absolute; top:8px; right:8px">⋯</span>
-                <div class="menu" style="top:40px; right:8px; width:170px"><div>Build course</div><hr><div class="del">Delete request… <i class="n">1</i></div></div></div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <ol class="notes">
-        <li><i class="n">1</i><span>A request that never started has no build page, so <b>Delete request…</b> joins <i>Build course</i> in the tile's ⋯, after a divider, in red. Same dialog as C8, without the build line. Tiles that open a build page (queued, building, paused, not built) keep no ⋯: delete from the build page (B1).</span></li>
-      </ol>
-    </figure>
   </div>
   <div class="row" style="margin-top:24px; flex-direction:row; flex-wrap:wrap">
     <figure class="m">
@@ -1359,13 +1361,61 @@
         <div class="dlg">
           <div class="t" style="font-size:15px">Delete “How tides work”?</div>
           <div class="s">The course and everything you've done in it will be deleted:</div>
-          <ul><li>Your progress: 2 of 4 lessons completed</li><li>Your answers and 6 notes</li><li>Reviews for its 9 concepts</li></ul>
+          <ul><li>Its 4 lessons and sources</li><li>Your progress: 2 of 4 lessons completed</li><li>Your answers and 6 notes</li><li>Reviews for its 9 concepts</li></ul>
           <div class="s">This can't be undone. Building it again would use your ChatGPT plan.</div>
           <div class="stack"><span class="btn destr">Delete course <i class="n">1</i></span><span class="btn ghost">Cancel</span></div>
         </div>
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>Buttons stack full width, the action on top, as shadcn's AlertDialog does on small screens.</span></li>
+      </ol>
+    </figure>
+  </div>
+  <div class="row" style="margin-top:24px">
+    <figure class="d">
+      <figcaption>C8 · Delete a request without a course <span>FR-009, FR-010</span></figcaption>
+      <div class="win">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd bad">Not built</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work. I sail a small boat on weekends and want to…</div>
+              <div class="s" style="margin-top:4px"><span class="sd bad">Not built</span> · stopped at Research after 3 tries</div></div><span class="ic">⋯</span></div><div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div><div class="bs fail"><span class="mk">✕</span><b>Research</b><span class="ex">Failed</span></div></div></div>
+        </div><div class="scrim"></div>
+        <div class="dlg" style="width:420px">
+          <div class="t" style="font-size:15px">Delete this request? <i class="n">1</i></div>
+          <div class="s" style="color:var(--ink); font-style:italic">“How tides work. I sail a small boat on weekends and want to read tide tables with confidence.”</div>
+          <div class="s">The request and its build will be deleted. This can't be undone. <i class="n">2</i></div>
+          <div class="acts"><span class="btn ghost sm">Cancel</span><span class="btn sm destr">Delete request</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>From <b>Delete request…</b> in the build page's ⋯ (B1), in any state: queued, building, paused or not built. A request has no short title, so the dialog quotes its full text under the title.</span></li>
+        <li><i class="n">2</i><span>Nothing of the learner's to list, so one line. If the build is queued, running or paused, it adds “The build is cancelled; usage already spent still counts.” Deleting, failure and the Library toast (“Deleted the request.”) work as C3–C5; the phone stacks the buttons as C7.</span></li>
+      </ol>
+    </figure>
+    <figure class="d">
+      <figcaption>C9 · Library, a request not started yet <span>FR-009 · WF-B</span></figcaption>
+      <div class="win">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / library</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
+          <div class="main">
+            <div class="h">Library</div>
+            <div class="k">In progress</div>
+            <div class="libg">
+              <div class="card"><div class="cover">Tides</div><div class="in"><div class="t">How tides work</div><div class="s">2 of 4 completed</div><div class="bar"><i style="width:50%"></i></div></div></div>
+            </div>
+            <div class="k">Requests</div>
+            <div class="libg">
+              <div style="position:relative"><div class="card req"><div class="in" style="padding-right:36px"><div class="s" style="color:var(--ink)">Why volcanoes erupt, for a trip to Iceland.</div><div class="s">Not started</div></div></div><span class="ic on" style="position:absolute; top:8px; right:8px">⋯</span>
+                <div class="menu" style="top:40px; right:8px; width:170px"><div>Build course</div><div>Edit request… <i class="n">2</i></div><hr><div class="del">Delete request… <i class="n">1</i></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>A request that never started has no build page, so <b>Delete request…</b> joins <i>Build course</i> in the tile's ⋯, after a divider, in red. Same dialog as C8, without the build line. Tiles that open a build page (queued, building, paused, not built) keep no ⋯: delete from the build page (B1).</span></li>
+        <li><i class="n">2</i><span>FR-007 for a request that never started: opens <i>New request</i> prefilled with its text and a <b>Save</b> button instead of <i>Build course</i>. Nothing was built, so there is no rebuild confirm and no usage; the tile keeps its place.</span></li>
       </ol>
     </figure>
   </div>
@@ -1380,7 +1430,7 @@
 <!-- ============================================================ -->
 <section class="flow" id="corrections">
   <h2>D. Corrections to published lessons (#92 · FR-011 to FR-014)</h2>
-  <p class="sub">A later lesson build finds a factual error in an earlier lesson. The original text stays; a correction sits right after the passage it corrects. Syllabus marks the lesson <i>Updated</i> and shows the correction, and exercises it affects show it and stop counting. Only a correction that passed the source check shows (FR-011), and a passage has at most one (FR-012). Term clashes and repeats are fixed in the new lesson and show nothing here.</p>
+  <p class="sub">A later lesson build finds a factual error in an earlier lesson. The original text stays; a correction sits right after the passage it corrects. Syllabus marks the lesson <i>Updated</i> and shows the correction, and exercises it affects show it and stop counting in checkpoints; reviews ask those concepts with another version. Only a correction that passed the source check shows (FR-011), and a passage has at most one (FR-012). Term clashes and repeats are fixed in the new lesson and show nothing here.</p>
   <div class="row">
     <figure class="d">
       <figcaption>D1 · A correction in the brief, at Read <span>FR-013</span></figcaption>
@@ -1428,23 +1478,24 @@
       </ol>
     </figure>
     <figure class="d">
-      <figcaption>D3 · An affected exercise in reviews <span>FR-014</span></figcaption>
-      <div class="win">
-        <div class="ptop"><span class="ic">×</span><span class="ttl">Reviews then Lesson 3</span><span class="time">14 min left</span><span class="ic">⋯</span></div>
+      <figcaption>D3 · An affected exercise in a checkpoint <span>FR-014 · WF-F1</span></figcaption>
+      <div class="win fit">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Checkpoint 1</span><span class="time">4 min left</span><span class="ic">⋯</span></div>
         <div class="main player" style="padding-top:20px; gap:12px">
-          <div class="rsegs"><i class="done"></i><i class="now"></i><i></i><i></i><i></i></div>
-          <div class="s">Review 2 of 5 · How tides work</div>
+          <div class="lb">5 of 6 · Lesson 2</div>
           <div class="s">This exercise was written before a correction to Lesson 2, so it doesn't count. <i class="n">1</i></div>
           <div class="corr"><div class="k">Correction to Lesson 2</div><div>The Moon's pull is about the same all month. The biggest tides come at both new and full Moon, when the Sun's pull lines up with the Moon's.</div></div>
           <div class="t" style="font-size:16px">When are tides biggest?</div>
-          <div class="ans mine"><span class="k2">You wrote</span>at full moon</div>
-          <div class="ans"><span class="k2">Answer</span>At new and full Moon, when the Sun and Moon line up.</div>
+          <div class="opt mx">Only at full Moon</div>
+          <div class="opt ok2">At new and full Moon</div>
+          <div class="opt dis">When the Moon is overhead</div>
+          <div class="fbk"><b>Not counted</b><span>Spring tides come at both new and full Moon, when the Sun and Moon line up.</span><span class="u">In the brief</span></div>
         </div>
         <div class="pfoot"><div class="acts"><span class="btn ghost sm">‹ Previous</span><span class="grow"></span><span class="btn">Next <i class="n">2</i></span></div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>A muted line with the reason, then the correction, above the question, so it's read before answering. Before <b>Show answer</b> the screen is J1 of v1.3 with these two added.</span></li>
-        <li><i class="n">2</i><span>Not scored, so no grades: <b>Next</b> takes their place. Nothing is recorded for it from the time the correction is published. In a checkpoint the same two lines sit above the exercise; it's answered as usual and left out of the score, and the result marks it “Not counted”.</span></li>
+        <li><i class="n">1</i><span>A muted line with the reason, then the correction, above the question, so it's read before answering. Answered as usual: options, then <i>Sure / Not sure / Guess</i> submit, then feedback and <b>Next</b>, as any checkpoint exercise. It counts in “5 of 6”. A look-back of it shows the same two lines and the answer given.</span></li>
+        <li><i class="n">2</i><span>The feedback says <b>Not counted</b> instead of right or wrong; it's left out of the checkpoint score (“4 of 5 right”), and the result lists it under Lesson 2 marked “Not counted”. The answer is saved, so the look-back can show it, but marked not counted: no score, no schedule or mastery change, no first review interval (from the time the correction is published). <b>In reviews an affected exercise never shows</b>: the concept is asked with another of its versions, as for an exercise that fails the blind solve. If every version were affected, the concept would get no review until a later build gives it one.</span></li>
       </ol>
     </figure>
   </div>
