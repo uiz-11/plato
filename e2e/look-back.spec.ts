@@ -408,3 +408,75 @@ test("From a checkpoint exercise Previous walks every earlier item to the first 
     await request.post("/api/test/clock", { data: { days: 0 } })
   }
 })
+
+const RECALL_QUEUE = [
+  "e-tropical-recall",
+  "e-julian-recall",
+  "e-gregorian-recall",
+]
+
+function recallExercise(index: number) {
+  seed.startLesson(
+    LEAP.id,
+    LEAP.lessons[0],
+    { step: "recall", phase: "exercises", index },
+    RECALL_QUEUE
+  )
+  return seed.session(LEAP.id, { unit: "lesson", lessonId: LEAP.lessons[0] })
+}
+
+test("Back to Recall returns to the same exercise with its unsent pick @phone", async ({
+  page,
+}) => {
+  const id = recallExercise(0)
+  await page.goto(`/session/${id}`)
+  await expect(
+    page.getByRole("heading", { name: "Exercise 1 of 3 · multiple choice" })
+  ).toBeVisible()
+  const pick = page.getByRole("radio", {
+    name: "The months have different lengths",
+  })
+  await pick.click()
+  await expect(pick).toBeChecked()
+  const before = seed.learnerRows()
+
+  await page.getByRole("button", { name: "Previous" }).click()
+  await expect(page.locator('[data-slot="look-back"]')).toBeVisible()
+  await page.getByRole("button", { name: "Back to exercise 1" }).click()
+
+  await expect(
+    page.getByRole("heading", { name: "Exercise 1 of 3 · multiple choice" })
+  ).toBeVisible()
+  await expect(pick).toBeChecked()
+  expect(seed.learnerRows()).toEqual(before)
+})
+
+test("Back to Recall returns to the same exercise with its unsent text @phone", async ({
+  page,
+}) => {
+  const id = recallExercise(2)
+  await page.goto(`/session/${id}`)
+  const box = page.getByRole("textbox", {
+    name: /./,
+  })
+  await expect(
+    page.getByRole("heading", { name: /^Exercise 3 of 3/ })
+  ).toBeVisible()
+  await box.fill("every four years, except centuries not divisible by 400")
+  const before = seed.learnerRows()
+
+  await box.focus()
+  await page
+    .locator('[data-slot="previous"]')
+    .evaluate((b) => (b as HTMLElement).click())
+  await expect(page.locator('[data-slot="look-back"]')).toBeVisible()
+  await page.getByRole("button", { name: "Back to exercise 3" }).click()
+
+  await expect(
+    page.getByRole("heading", { name: /^Exercise 3 of 3/ })
+  ).toBeVisible()
+  await expect(box).toHaveValue(
+    "every four years, except centuries not divisible by 400"
+  )
+  expect(seed.learnerRows()).toEqual(before)
+})
