@@ -5,7 +5,7 @@ import type { LookBackItem, LookBackView } from "@/lib/dal/lookback"
 import type { ExerciseItemView } from "@/lib/dal/player"
 import type { LessonStep } from "@/lib/engine/lesson"
 
-import { exerciseAnsweredFrom } from "./exercise"
+import { exerciseAnsweredFrom } from "./logic"
 import {
   AnswersNoteLook,
   ExerciseLook,
@@ -194,7 +194,7 @@ export function lookBackScreens(list: LookBackView): LookBackScreen[] {
           label:
             item.kind === "recall-exercise"
               ? `Exercise ${n} of ${total}`
-              : `Checkpoint exercise ${n} of ${total}`,
+              : item.label,
           node: (
             <ExerciseLook
               item={shown}

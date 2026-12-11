@@ -12,6 +12,7 @@ import { getRenderedCheckpoint } from "@/lib/content/render"
 import { getDb } from "@/lib/db/client"
 import { answerNote, attempt, guessAnswer } from "@/lib/db/schema"
 import type { ItemAnswer } from "@/lib/engine/player"
+import { checkpointItemLabel, moduleLessonsLabel } from "@/lib/engine/labels"
 import { syllabusLessons } from "@/lib/engine/status"
 import type {
   Confidence,
@@ -121,6 +122,8 @@ export type LookBackItem =
       kind: "checkpoint-exercise"
       courseId: string
       moduleId: string
+      /** The live heading's words: "4 of 10 · Lessons 1–3", a retry "Retry · …". */
+      label: string
       item: ExerciseItemView
     } & LookBackAnswer)
 
@@ -430,9 +433,19 @@ function checkpointItems(
     const own = cp.course.lessonOutlines
       ? getRenderedCheckpoint(courseId, mod.id)
       : null
+    const lessons = moduleLessonsLabel(cp.course, mod.id)
+    // Distinct exercises answered so far, from every session, as the live count.
+    const answered = new Set<string>()
     for (const a of all) {
       if (!a.exerciseId || !mod.checkpoint.includes(a.exerciseId)) continue
       const exerciseId = a.exerciseId
+      const label = checkpointItemLabel({
+        answeredBefore: answered.size,
+        total: mod.checkpoint.length,
+        isRetry: a.isRetry,
+        lessons,
+      })
+      if (!a.isRetry) answered.add(exerciseId)
       const found = ifContentKnown(() => {
         const { loaded, exercise } = lessonWithExercise(cp, exerciseId)
         const rendered = renderedLesson(courseId, loaded.lesson.id)
@@ -445,6 +458,7 @@ function checkpointItems(
         kind: "checkpoint-exercise",
         courseId,
         moduleId: mod.id,
+        label,
         item,
         ...answerOf(a),
       })

@@ -61,36 +61,6 @@ export interface ExerciseAnswered {
 }
 
 /**
- * Rebuilds an answered exercise from what the server stored (§8.4), so a
- * reload shows its feedback. Null only when nothing was stored.
- */
-export function exerciseAnsweredFrom(
-  exercise: Pick<Exercise, "type">,
-  stored: {
-    answer: ItemAnswer | null
-    correct: boolean | null
-    confidence: Confidence | null
-    selfMark: MarkedAnswer["selfMark"]
-    grade: MarkedAnswer["grade"]
-  } | null
-): ExerciseAnswered | null {
-  if (!stored) return null
-  const answer = stored.answer
-  return {
-    answer:
-      answer?.kind === "exercise" && answer.response.type === exercise.type
-        ? answer
-        : null,
-    marked: {
-      correct: stored.correct,
-      confidence: stored.confidence,
-      selfMark: stored.selfMark,
-      grade: stored.grade,
-    },
-  }
-}
-
-/**
  * The local copy of a short answer's check (§9.3): it was submitted, and
  * which checklist points are ticked, so a reload returns to the checklist as
  * it was. The text itself is the draft.

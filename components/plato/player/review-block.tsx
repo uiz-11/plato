@@ -15,12 +15,12 @@ import { cn } from "@/lib/utils"
 
 import {
   ExerciseCard,
-  exerciseAnsweredFrom,
   type ExerciseAnswered,
   type ExerciseItem,
   type ExerciseItemAnswer,
 } from "./exercise"
 import { RecallPrompt } from "./recall-prompt"
+import { exerciseAnsweredFrom } from "./logic"
 import { newEventId, usePlayer, useReportPosition } from "./runtime"
 
 export type ReviewItem = {

@@ -329,3 +329,82 @@ test("A reload while looking back reopens the real place and writes nothing @pho
   await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0)
   expect(seed.learnerRows()).toEqual(before)
 })
+
+const confidenceOf = (page: Page, name: "Sure" | "Not sure" | "Guess") =>
+  page
+    .getByRole("group", { name: "How sure are you?" })
+    .getByRole("button", { name, exact: true })
+
+test("From a checkpoint exercise Previous walks every earlier item to the first @phone", async ({
+  page,
+  request,
+}) => {
+  await request.post("/api/test/clock", { data: { days: 0 } })
+  try {
+    // As journey 4: Lesson 2 finished, the next day its reviews, then Checkpoint 1.
+    seed.completeLesson(ENC.id, ENC.lessons[0], -1).shownUp(-1)
+    seed.startLesson(ENC.id, ENC.lessons[1], { step: "answers", index: 0 }, [])
+    await page.goto("/")
+    await page.getByRole("button", { name: "Start session" }).click()
+    await page.getByRole("button", { name: "Skip this step" }).click()
+    await expect(
+      page.getByRole("heading", { name: "Lesson 2 complete" })
+    ).toBeVisible()
+    await page
+      .getByRole("button", { name: "Exit session, progress saved" })
+      .click()
+    await request.post("/api/test/clock", { data: { days: 1 } })
+    await page.goto("/")
+    await page.getByRole("button", { name: "Start session" }).click()
+    for (let n = 1; n <= 3; n++) {
+      await expect(
+        page.getByRole("heading", {
+          name: `Review ${n} of 3 · ${ENC.title}`,
+        })
+      ).toBeVisible()
+      await page.getByRole("button", { name: "Show answer" }).click()
+      await ratingsReady(page)
+      await page.getByRole("button", { name: "Remembered" }).click()
+    }
+
+    // Exercise 1: a wrong Sure shows the re-ask note when answered live.
+    const feedback = page.getByRole("region", { name: "Feedback" })
+    await page.getByText("The AES source code").click()
+    await confidenceOf(page, "Sure").click()
+    await expect(feedback).toContainText("Not quite · you said Sure")
+    await expect(feedback).toContainText(
+      "You'll see this again later this session"
+    )
+    await page.getByRole("button", { name: "Next" }).click()
+    await expect(
+      page.getByRole("heading", { name: "2 of 6 · Lessons 1–2", exact: true })
+    ).toBeVisible()
+    const before = seed.learnerRows()
+
+    // Every earlier item, last first: exercise 1, then the three reviews.
+    const label = page.locator('[data-slot="look-back"] h2')
+    const previous = page.getByRole("button", { name: "Previous" })
+    await previous.click()
+    await expect(label).toHaveText("1 of 6 · Lessons 1–2")
+    // Looked back at, the same answer does not promise a re-ask.
+    await expect(page.getByText("Not quite · you said Sure")).toBeVisible()
+    await expect(page.getByText("You'll see this again")).toHaveCount(0)
+    for (const n of [3, 2, 1]) {
+      await previous.click()
+      await expect(label).toHaveText(`Review ${n} of 3 · ${ENC.title}`)
+    }
+    await expect(previous).toHaveAttribute("aria-disabled", "true")
+    expect(seed.learnerRows()).toEqual(before)
+
+    // And forward again to the live exercise.
+    await page.getByRole("button", { name: "Next" }).click()
+    await expect(label).toHaveText(`Review 2 of 3 · ${ENC.title}`)
+    await page.getByRole("button", { name: /^Back to/ }).click()
+    await expect(
+      page.getByRole("heading", { name: "2 of 6 · Lessons 1–2", exact: true })
+    ).toBeVisible()
+    expect(seed.learnerRows()).toEqual(before)
+  } finally {
+    await request.post("/api/test/clock", { data: { days: 0 } })
+  }
+})

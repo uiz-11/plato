@@ -1,6 +1,13 @@
 // The player runtime's decisions, as plain functions so they are tested
 // without a browser (§8.4).
 
+import type { Exercise } from "@/lib/content/schema"
+import type { MarkedAnswer } from "@/lib/engine/marking"
+import type { ItemAnswer } from "@/lib/engine/player"
+import type { Confidence } from "@/lib/engine/types"
+
+import type { ExerciseAnswered } from "./exercise"
+
 /**
  * The id prefix of the brief inside a `BriefSheet` (`ContentContext.idPrefix`),
  * here so the server page and the sheet share it.
@@ -147,4 +154,34 @@ export function readSectionReached(
     if (top <= line) reached = i
   })
   return reached
+}
+
+/**
+ * Rebuilds an answered exercise from what the server stored (§8.4), so a
+ * reload shows its feedback. Null only when nothing was stored.
+ */
+export function exerciseAnsweredFrom(
+  exercise: Pick<Exercise, "type">,
+  stored: {
+    answer: ItemAnswer | null
+    correct: boolean | null
+    confidence: Confidence | null
+    selfMark: MarkedAnswer["selfMark"]
+    grade: MarkedAnswer["grade"]
+  } | null
+): ExerciseAnswered | null {
+  if (!stored) return null
+  const answer = stored.answer
+  return {
+    answer:
+      answer?.kind === "exercise" && answer.response.type === exercise.type
+        ? answer
+        : null,
+    marked: {
+      correct: stored.correct,
+      confidence: stored.confidence,
+      selfMark: stored.selfMark,
+      grade: stored.grade,
+    },
+  }
 }

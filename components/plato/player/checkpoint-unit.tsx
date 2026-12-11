@@ -23,11 +23,11 @@ import { MasteryMeter } from "../mastery-meter"
 import { ActionBar } from "./action-bar"
 import {
   ExerciseCard,
-  exerciseAnsweredFrom,
   type ExerciseAnswered,
   type ExerciseItem,
   type ExerciseItemAnswer,
 } from "./exercise"
+import { exerciseAnsweredFrom } from "./logic"
 import { newEventId, usePlayer, useReportPosition } from "./runtime"
 
 /** The retry key in `checkpoint_queue`: the exercise id. */

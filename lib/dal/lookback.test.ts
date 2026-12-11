@@ -329,6 +329,7 @@ describe("readLookBack (T002)", () => {
     expect(cx).toMatchObject({
       kind: "checkpoint-exercise",
       moduleId: "shared-secrets",
+      label: "1 of 6 · Lessons 1–2",
       confidence: "not_sure",
       item: { exercise: { id: "x-secrets-key" } },
     })
