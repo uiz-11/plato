@@ -548,6 +548,10 @@ test("A look-back at a review keeps the progress segments, ringed on the one loo
   await expect(segments).toHaveCount(3)
   const ring = (i: number) =>
     segments.nth(i).evaluate((el) => getComputedStyle(el).boxShadow)
+  // Above the label, as live (A7).
+  const top = await segments.first().boundingBox()
+  const label = await page.locator('[data-slot="look-back"] h2').boundingBox()
+  expect(top!.y).toBeLessThan(label!.y)
   expect(await ring(0)).not.toBe("none")
   expect(await ring(1)).toBe("none")
   expect(await ring(2)).toBe("none")

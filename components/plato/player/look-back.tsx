@@ -62,13 +62,6 @@ export function LookBackLayer() {
 
   return (
     <div data-slot="look-back" className="flex flex-1 flex-col gap-6">
-      <h2
-        ref={heading}
-        tabIndex={-1}
-        className="text-xs font-medium text-muted-foreground outline-none"
-      >
-        {screen.label}
-      </h2>
       {screen.review ? (
         <ReviewSegments
           total={screen.review.total}
@@ -76,6 +69,13 @@ export function LookBackLayer() {
           looking={screen.review.index}
         />
       ) : null}
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="text-xs font-medium text-muted-foreground outline-none"
+      >
+        {screen.label}
+      </h2>
       <div className="flex flex-1 flex-col gap-6">{screen.node}</div>
       <div className="sticky bottom-0 z-10 mt-auto flex flex-col gap-2 bg-background py-2 md:static md:flex-row md:items-end md:justify-between md:py-0">
         <div className="flex gap-2">
