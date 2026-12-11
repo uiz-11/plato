@@ -96,7 +96,7 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
   - **Continue** puts the build back at the end of the queue, in the order the learner continues builds. If no other build is running or can run first, it starts at once. It resumes where it paused, without repeating finished work.
   - A pause requested before a restart is kept.
   - A _Queued_ build cannot be paused; it can be cancelled.
-- **FR-006** — Before an outline build publishes, the learner MUST be able to rebuild a _Paused_ or _Not built_ build from any step that has started. The steps before it are kept. That step and every later step run again, each gate with its three attempts (v1.1 FR-018). Publish is not offered: running it again alone cannot change its result, so a rebuild from Research covers it. This extends the start-over of v1.1 FR-010 to any started step.
+- **FR-006** — Before an outline build publishes, the learner MUST be able to rebuild a _Paused_ or _Not built_ build from Key questions, Scope or Research, whichever has started. The steps before it are kept. That step and every later step run again, each gate with its three attempts (v1.1 FR-018). This extends the start-over of v1.1 FR-010 to any started step.
 - **FR-007** — Before a rebuild, Plato MUST say where it starts, which step results it replaces, and that it uses the learner's plan again. It starts only after the learner confirms. A rebuild is an AI entry point (v1.1 FR-006).
 - **FR-010** — The learner MUST be able to pause all builds and resume them.
   - While all builds are paused, no build starts.
