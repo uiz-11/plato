@@ -106,7 +106,7 @@ As a learner, I want to see when a later lesson found an error in an earlier one
 #### Corrections
 
 - **FR-011** — When a lesson or checkpoint build finds a factual error in another built lesson (v1.2 FR-008), it MUST ask the model for a correction of that passage and check the correction against the course's sources as it checks lesson claims (v1.1 Check). A correction that passes MUST be published with the build; one that does not stays in the course audit only. A correction MUST NOT use a model call of its own outside a lesson or checkpoint build.
-- **FR-012** — A build MUST also correct errors already in the course audit, under FR-011, when they name a passage Plato can find in the lesson.
+- **FR-012** — A lesson or checkpoint build MUST also correct errors already in the course audit, under FR-011, when they name a passage Plato can find in the lesson.
 - **FR-013** — A lesson's brief MUST show each correction next to the passage it corrects and keep the original text. _Syllabus_ MUST mark a corrected lesson, with a way to its corrections. Later lesson and checkpoint builds MUST receive the corrections with the lessons they correct (v1.2 FR-005).
 - **FR-014** — An exercise that a correction names as affected MUST show the correction and MUST NOT be scored, as an exercise that fails the blind solve (v1.1 Check): not in the checkpoint score, the first review interval or reviews.
 
