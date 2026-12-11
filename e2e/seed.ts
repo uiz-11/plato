@@ -428,13 +428,16 @@ export class Seed {
   lessonRow(
     courseId: string,
     lessonId: string
-  ): { skipped: number; position: string | null } | undefined {
+  ):
+    | { skipped: number; position: string | null; completed_at: number | null }
+    | undefined {
     return this.db
       .prepare(
-        "SELECT skipped, position FROM lesson_progress WHERE course_id = ? AND lesson_id = ?"
+        "SELECT skipped, position, completed_at FROM lesson_progress WHERE course_id = ? AND lesson_id = ?"
       )
       .get(courseId, lessonId) as
-      { skipped: number; position: string | null } | undefined
+      | { skipped: number; position: string | null; completed_at: number | null }
+      | undefined
   }
 
   /** An answer note, stuck after `lessonId` or added on the Answers tab. */

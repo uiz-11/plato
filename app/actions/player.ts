@@ -12,7 +12,6 @@ import {
 } from "@/components/plato/player/look-back-screens"
 import { isTransientDbError } from "@/lib/dal/errors"
 import { readExpected, readLookBack } from "@/lib/dal/lookback"
-import { NOTE_MAX_CHARS } from "@/lib/dal/notes"
 import {
   applyPlayerEvent,
   exitPlayerSession,
@@ -63,7 +62,6 @@ const LessonPosition = z.union([
     index: Index,
     answered: z.uuid().optional(),
   }),
-  z.strictObject({ step: z.literal("answers"), index: Index }),
   z.strictObject({ step: z.literal("done") }),
 ])
 
@@ -107,11 +105,6 @@ const PlayerEvent = z.discriminatedUnion("kind", [
     kind: z.literal("read-done"),
     recall: z.enum(["now", "stop"]).optional(),
   }),
-  z.strictObject({
-    kind: z.literal("note-stick"),
-    text: z.string().trim().min(1).max(NOTE_MAX_CHARS),
-  }),
-  z.strictObject({ kind: z.literal("answers-skip") }),
   z.strictObject({ kind: z.literal("skip-lesson") }),
   z.strictObject({ kind: z.literal("answer"), answer: ItemAnswer }),
   z.strictObject({ kind: z.literal("answer-next") }),

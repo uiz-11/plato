@@ -17,30 +17,23 @@ import { cn } from "@/lib/utils"
 
 import { usePlayer } from "./runtime"
 
-const STEPS: readonly LessonStep[] = [
-  "warmup",
-  "guess",
-  "read",
-  "recall",
-  "answers",
-]
+const STEPS: readonly LessonStep[] = ["warmup", "guess", "read", "recall"]
 
-/** Short names for the five segments (WF-E). */
+/** Short names for the four segments (WF-E, v1.4 A5). */
 const SHORT: Record<LessonStep, string> = {
   warmup: "Warm up",
   guess: "Guess first",
   read: "Read",
   recall: "Recall",
-  answers: "Answers",
 }
 
 /**
- * The lesson steps row (§9.1, WF-E): five segments, step 5 dashed because it
- * is optional, and done and current steps marked with a symbol as well as
- * shade. Without a warm-up the first reads "Warm up · none". On a phone it is
- * the text "Step 3 of 5 · Read" (WF-I2.1). `current` is null once the lesson
- * is done. The unit's own report wins, since Recall exercises move on to
- * step 5 locally.
+ * The lesson steps row (§9.1, WF-E): four segments, the lesson ending after
+ * Recall (v1.4 FR-002), with done and current steps marked with a symbol as
+ * well as shade. Without a warm-up the first reads "Warm up · none". On a
+ * phone it is the text "Step 3 of 4 · Read" (WF-I2.1). `current` is null once
+ * the lesson is done. The unit's own report wins, since it moves on locally
+ * before the server answers.
  */
 export function StepsRow({
   lessonId,
@@ -62,7 +55,7 @@ export function StepsRow({
   const label =
     current === null
       ? "All steps done"
-      : `Step ${at + 1} of 5 · ${STEP_LABEL[current]}`
+      : `Step ${at + 1} of ${STEPS.length} · ${STEP_LABEL[current]}`
 
   // Step changes are announced (WF-J): moving on inside the lesson, or
   // arriving at it from the unit before, but not a page load. The lesson
@@ -141,7 +134,6 @@ export function StepsRow({
               aria-current={state === "current" ? "step" : undefined}
               className={cn(
                 "flex flex-1 items-center gap-1 border-t-4 pt-1 text-xs",
-                step === "answers" && "border-dashed",
                 state === "done" && "border-foreground",
                 state === "current" && "border-foreground/50 font-medium",
                 (state === "todo" || state === "none") &&

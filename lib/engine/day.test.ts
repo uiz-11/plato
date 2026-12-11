@@ -97,8 +97,6 @@ describe("showing up", () => {
     ["recall-tick", true],
     ["answer", true],
     ["answer-next", true],
-    ["note-stick", true],
-    ["answers-skip", true],
     ["skip-lesson", true],
     ["syllabus-skip", true],
     ["budget-end", false],

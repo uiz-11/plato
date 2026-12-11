@@ -327,19 +327,6 @@ const playerScreens: Array<{
     },
   },
   {
-    name: "add to your answers",
-    open: async (page, seed) => {
-      seed.startLesson(
-        ENC.id,
-        ENC.lessons[0],
-        { step: "answers", index: 0 },
-        []
-      )
-      await startFromToday(page)
-      await expect(page.getByRole("button", { name: "Stick it" })).toBeVisible()
-    },
-  },
-  {
     name: "lesson complete",
     open: async (page, seed) => {
       seed.startLesson(
@@ -348,8 +335,8 @@ const playerScreens: Array<{
         { step: "answers", index: 0 },
         []
       )
+      // Saved at Add to your answers before v1.4: it opens complete (D7).
       await startFromToday(page)
-      await page.getByRole("button", { name: "Skip this step" }).click()
       await expect(
         page.getByRole("heading", { name: "Lesson 1 complete" })
       ).toBeVisible()

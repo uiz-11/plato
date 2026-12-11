@@ -123,6 +123,7 @@ import {
   skippedInSession,
   syllabusLessons,
   targetStatus,
+  type LessonProgress,
   type Target,
 } from "@/lib/engine/status"
 import type {
@@ -137,8 +138,10 @@ import type {
 
 import { queueFollowUps } from "./build-follow"
 import { DalError } from "./errors"
+import { cutNoteText } from "./notes"
 import {
   fromLessonProgress,
+  toLessonProgress,
   loadAssemblyState,
   loadCourseState,
   readLessonRow,
@@ -314,19 +317,9 @@ export interface ReadUnitView {
   place: DraftView | null
 }
 
-/** One board of step 5 (WF-E6): a key question the lesson advances. */
-export interface BoardView {
-  keyQuestionId: string
-  text: string
-  /** The question's earlier answer notes, oldest first. */
-  notes: { id: string; text: string; lessonLabel: string | null }[]
-  draftKey: string
-  draft: DraftView | null
-}
-
 /**
- * Recall exercises (WF-F1 to WF-F3), then step 5 (WF-E6), then the
- * lesson-complete screen (WF-E7): one unit (§8.4).
+ * Recall exercises (WF-F1 to WF-F3), then the lesson-complete screen (WF-E7):
+ * one unit (§8.4). The lesson ends after Recall (v1.4 FR-002).
  */
 export interface RecallExercisesUnitView {
   kind: "recall-exercises"
@@ -335,7 +328,7 @@ export interface RecallExercisesUnitView {
   /** "Picking up where you stopped" (WF-E4.1). */
   pickingUp: boolean
   /** Where in the unit the lesson is. */
-  stage: "exercises" | "answers" | "done"
+  stage: "exercises" | "done"
   /** The exercises in `recall_queue`, a retry repeated where it was queued. */
   items: ExerciseItemView[]
   /** The current exercise; past the last one after the exercises. */
@@ -345,11 +338,6 @@ export interface RecallExercisesUnitView {
   briefs: Record<string, BriefView>
   /** Each short answer's draft (§8.4 Typed text), by draft key. */
   drafts: Record<string, DraftView>
-  /** "Lesson 4", the label of the note being written. */
-  lessonLabel: string
-  /** One per key question the lesson advances. */
-  boards: BoardView[]
-  boardIndex: number
   /** The celebration (WF-E7), once the lesson is done. */
   complete: { heading: string; line: string | null } | null
 }
@@ -551,7 +539,6 @@ export function lessonEstimate(
       guessCount: loaded.lesson.guesses.length,
       readMinutes: loaded.readMinutes,
       recallQueueLength: row?.recallQueue?.length ?? null,
-      keyQuestionCount: loaded.lesson.keyQuestions.length,
     }
   )
 }
@@ -664,6 +651,20 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     // Starting Lesson N queues Lesson N+1; any entry checks the checkpoints
     // (v1.2 D44). Only the first entry starts the lesson.
     queueFollowUps(tx, cp.loaded, { id: pos.lessonId, first: !before }, at)
+    // Saved at Add to your answers before v1.4 (it reads as `done`): it is
+    // completed now, in this transaction, and the view is built again from
+    // the course as it is after it (v1.4 D7, D8).
+    if (
+      entered.row.position?.step === "done" &&
+      entered.row.completedAt === null
+    ) {
+      completeLessonRow(tx, cp.course.id, loaded.lesson, entered.row, {
+        at,
+        day,
+        notesFromDrafts: true,
+      })
+      return buildView(tx, row, at, day)
+    }
     const lessonPos = entered.row.position!
     const kind = playerUnitKind(pos, lessonPos)
     const number = lessonNumber(cp.course, pos.lessonId)
@@ -689,11 +690,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         },
         skip:
           lessonPos.step === "done" ? null : { lessonId: pos.lessonId, number },
-        timeUp: {
-          unit: "lesson",
-          step: stepOf(lessonPos),
-          hasAnswers: loaded.lesson.keyQuestions.length > 0,
-        },
+        timeUp: { unit: "lesson", step: stepOf(lessonPos) },
       },
       unit:
         lessonPos.step === "warmup"
@@ -1144,44 +1141,6 @@ function readUnit({ tx, cp, lessonId, pickingUp }: LessonCtx): ReadUnitView {
   }
 }
 
-/** The draft key of a step 5 sticky note (§6). */
-export const noteDraftKey = (
-  courseId: string,
-  lessonId: string,
-  keyQuestionId: string
-) => `note:${courseId}:${lessonId}:${keyQuestionId}`
-
-function boardsOf(tx: Tx, cp: CourseState, lesson: Lesson): BoardView[] {
-  const courseId = cp.course.id
-  const notes = tx
-    .select()
-    .from(answerNote)
-    .where(eq(answerNote.courseId, courseId))
-    .orderBy(asc(answerNote.createdAt), asc(answerNote.id))
-    .all()
-  return lesson.keyQuestions.map((qid) => {
-    const q = cp.course.keyQuestions.find((k) => k.id === qid)
-    if (!q) throw new Error(`No key question ${qid}`)
-    const draftKey = noteDraftKey(courseId, lesson.id, qid)
-    return {
-      keyQuestionId: qid,
-      text: q.text,
-      notes: notes
-        .filter((n) => n.keyQuestionId === qid)
-        .map((n) => ({
-          id: n.id,
-          text: n.text,
-          lessonLabel:
-            n.lessonId && cp.loaded.lessonsById.has(n.lessonId)
-              ? `Lesson ${lessonNumber(cp.course, n.lessonId)}`
-              : null,
-        })),
-      draftKey,
-      draft: readDraft(tx, draftKey),
-    }
-  })
-}
-
 function recallExercisesUnit(
   { tx, cp, lessonId, pickingUp }: LessonCtx,
   queue: readonly string[],
@@ -1198,12 +1157,7 @@ function recallExercisesUnit(
       ? { ...view, draftKey: shortDraftKey(courseId, e.id) }
       : view
   })
-  const stage =
-    position.step === "recall"
-      ? "exercises"
-      : position.step === "answers"
-        ? "answers"
-        : "done"
+  const stage = position.step === "recall" ? "exercises" : "done"
   const drafts: Record<string, DraftView> = {}
   if (stage === "exercises")
     for (const { draftKey } of items) {
@@ -1236,9 +1190,6 @@ function recallExercisesUnit(
       },
     },
     drafts,
-    lessonLabel: `Lesson ${number}`,
-    boards: stage === "done" ? [] : boardsOf(tx, cp, lesson),
-    boardIndex: position.step === "answers" ? position.index : 0,
     complete:
       stage === "done"
         ? {
@@ -1843,6 +1794,95 @@ function applyCheckpointEvent(
   }
 }
 
+/**
+ * Completes `current` (§7.3): `completedAt` and `completedDay`, the first
+ * schedules of its concepts, and its `note:` drafts deleted (v1.4 D5). With
+ * `notesFromDrafts`, for a row saved at Add to your answers before v1.4, each
+ * unsent board draft first becomes a note on its key question (D8).
+ */
+function completeLessonRow(
+  tx: Tx,
+  courseId: string,
+  lesson: Lesson,
+  current: LessonProgress,
+  opts: { at: number; day: Day; notesFromDrafts: boolean }
+): void {
+  const { at, day } = opts
+  const lessonId = current.lessonId
+  const where = and(
+    eq(lessonProgress.courseId, courseId),
+    eq(lessonProgress.lessonId, lessonId)
+  )
+  const done = completeLesson(current, { now: at, day })
+  tx.update(lessonProgress)
+    .set({
+      skipped: done.skipped,
+      position: done.position,
+      completedAt: done.completedAt,
+      completedDay: done.completedDay,
+      updatedAt: done.updatedAt,
+    })
+    .where(where)
+    .run()
+  // An unresolved exercise does not count toward the first interval (FR-017).
+  const conceptsOf = new Map(
+    lesson.exercises.filter((e) => !e.unresolved).map((e) => [e.id, e.concepts])
+  )
+  const results = tx
+    .select({
+      exerciseId: attempt.exerciseId,
+      grade: attempt.grade,
+      isRetry: attempt.isRetry,
+    })
+    .from(attempt)
+    .where(and(eq(attempt.courseId, courseId), eq(attempt.context, "recall")))
+    .all()
+    .flatMap((a) => {
+      const concepts = a.exerciseId ? conceptsOf.get(a.exerciseId) : undefined
+      return concepts && a.grade
+        ? [{ concepts, grade: a.grade, isRetry: a.isRetry }]
+        : []
+    })
+  for (const s of lessonCompletionSchedules(
+    lesson,
+    current.recallTicked ?? [],
+    results,
+    day
+  ))
+    tx.insert(conceptSchedule)
+      .values({ courseId, ...s })
+      .onConflictDoNothing()
+      .run()
+  const prefix = `note:${courseId}:${lessonId}:`
+  const drafts = tx
+    .select()
+    .from(draft)
+    .where(sql`${draft.key} LIKE ${prefix + "%"}`)
+    .orderBy(asc(draft.updatedAt), asc(draft.key))
+    .all()
+  if (opts.notesFromDrafts)
+    for (const d of drafts) {
+      const keyQuestionId = lesson.keyQuestions.find(
+        (q) => q === d.key.slice(prefix.length)
+      )
+      const text = cutNoteText(d.text.trim()).trim()
+      // A key question the lesson no longer has: the draft is dropped.
+      if (!text || !keyQuestionId) continue
+      tx.insert(answerNote)
+        .values({
+          id: randomUUID(),
+          courseId,
+          keyQuestionId,
+          lessonId,
+          text,
+          createdAt: d.updatedAt,
+          updatedAt: d.updatedAt,
+        })
+        .run()
+    }
+  for (const d of drafts) tx.delete(draft).where(eq(draft.key, d.key)).run()
+}
+
 function applyLessonEvent(
   tx: Tx,
   row: SessionRow,
@@ -1917,7 +1957,6 @@ function applyLessonEvent(
     warmupCount: warmup.prompts.length,
     guessCount: lesson.guesses.length,
     recallQueueLength: current.recallQueue?.length ?? 0,
-    keyQuestionCount: lesson.keyQuestions.length,
   }
   const advance = (e: LessonEvent) => {
     try {
@@ -1965,55 +2004,13 @@ function applyLessonEvent(
   const moved = (to: LessonPosition): Applied =>
     fitsAt(to).fits ? { position: pos } : ended()
 
-  /** Step 5 finished or skipped: the lesson is *Completed* (§7.3, R1). */
+  /** Recall's last exercise done: the lesson is *Completed* (v1.4 D5). */
   const complete = (): Applied => {
-    const done = completeLesson(current, { now: at, day })
-    tx.update(lessonProgress)
-      .set({
-        skipped: done.skipped,
-        position: done.position,
-        completedAt: done.completedAt,
-        completedDay: done.completedDay,
-        updatedAt: done.updatedAt,
-      })
-      .where(where)
-      .run()
-    // An unresolved exercise does not count toward the first interval (FR-017).
-    const conceptsOf = new Map(
-      lesson.exercises
-        .filter((e) => !e.unresolved)
-        .map((e) => [e.id, e.concepts])
-    )
-    const results = tx
-      .select({
-        exerciseId: attempt.exerciseId,
-        grade: attempt.grade,
-        isRetry: attempt.isRetry,
-      })
-      .from(attempt)
-      .where(and(eq(attempt.courseId, courseId), eq(attempt.context, "recall")))
-      .all()
-      .flatMap((a) => {
-        const concepts = a.exerciseId ? conceptsOf.get(a.exerciseId) : undefined
-        return concepts && a.grade
-          ? [{ concepts, grade: a.grade, isRetry: a.isRetry }]
-          : []
-      })
-    for (const s of lessonCompletionSchedules(
-      lesson,
-      current.recallTicked ?? [],
-      results,
-      day
-    ))
-      tx.insert(conceptSchedule)
-        .values({ courseId, ...s })
-        .onConflictDoNothing()
-        .run()
-    // Boards skipped with text on them: the notes were never stuck.
-    for (const qid of lesson.keyQuestions)
-      tx.delete(draft)
-        .where(eq(draft.key, noteDraftKey(courseId, pos.lessonId, qid)))
-        .run()
+    completeLessonRow(tx, courseId, lesson, current, {
+      at,
+      day,
+      notesFromDrafts: false,
+    })
     // The unit stays open on the lesson-complete screen (§8.4).
     return { position: pos }
   }
@@ -2182,35 +2179,10 @@ function applyLessonEvent(
       return { position: pos }
     }
     case "answer-next": {
-      save(advance({ kind: "answer-next" }))
-      return { position: pos }
-    }
-    case "note-stick": {
-      const position = advance({ kind: "note-stick" })
-      if (from.step !== "answers") throw bad("Not at a board")
-      const qid = lesson.keyQuestions[from.index]
-      if (!qid) throw new Error(`No board at ${from.index}`)
-      tx.insert(answerNote)
-        .values({
-          id: randomUUID(),
-          courseId,
-          keyQuestionId: qid,
-          lessonId: pos.lessonId,
-          text: event.text,
-          createdAt: at,
-          updatedAt: at,
-        })
-        .run()
-      tx.delete(draft)
-        .where(eq(draft.key, noteDraftKey(courseId, pos.lessonId, qid)))
-        .run()
+      const position = advance({ kind: "answer-next" })
       if (position.step === "done") return complete()
       save(position)
       return { position: pos }
-    }
-    case "answers-skip": {
-      advance({ kind: "answers-skip" })
-      return complete()
     }
     default:
       throw bad(
@@ -2257,7 +2229,7 @@ function afterTarget(
 // --- Exit and drafts --------------------------------------------------------
 
 const DRAFT_KEY =
-  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5]|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+|read:[a-z0-9-]+:[a-z0-9-]+)$/
+  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+|read:[a-z0-9-]+:[a-z0-9-]+)$/
 
 /**
  * A Read place is kept only while its lesson has not got past Read (D22),
@@ -2445,7 +2417,11 @@ function restoreSkippedTo(tx: Tx, row: SessionRow, skipEventId: string) {
   const warmupCount = warmupIn(tx, cp, lessonId, row.id).prompts.length
   const untouched = samePosition(
     now.position,
-    entryPosition(before ?? undefined, row.id, warmupCount)
+    entryPosition(
+      before ? toLessonProgress(before) : undefined,
+      row.id,
+      warmupCount
+    )
   )
   if (!untouched) return
   const where = and(

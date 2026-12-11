@@ -161,7 +161,7 @@ test("Recall exercises: multiple choice, scenario, short answer and a retry @pho
 
   await expect
     .poll(() => JSON.parse(seed.lessonRow(LEAP.id, LESSON)!.position!))
-    .toEqual({ step: "answers", index: 0 })
+    .toEqual({ step: "done" })
   expect(seed.attempts("recall")).toEqual([
     {
       exercise_id: "e-tropical-recall",

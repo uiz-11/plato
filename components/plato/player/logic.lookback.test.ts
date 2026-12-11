@@ -69,8 +69,7 @@ describe("look-back walking (v1.3 D41, D42, D45)", () => {
     expect(
       backLabel(lesson({ step: "recall", phase: "exercises", index: 2 }))
     ).toBe("Back to exercise 3")
-    expect(backLabel(lesson({ step: "answers", index: 0 }))).toBe(
-      "Back to Answers"
-    )
+    // The lesson-complete screen names itself instead (v1.4 D10).
+    expect(backLabel(lesson({ step: "done" }))).toBe("Back")
   })
 })

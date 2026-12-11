@@ -197,7 +197,7 @@ test.describe("the time-up notice", () => {
         openLesson(page, { step: "recall", phase: "write" }, FULL).then(
           () => undefined
         ),
-      line: "Finish Recall and Answers; you can stop after them.",
+      line: "Finish Recall; you can stop after it.",
       button: "Check",
     },
     {
@@ -209,17 +209,8 @@ test.describe("the time-up notice", () => {
           FULL,
           { queue: RECALL_EXERCISES }
         ).then(() => undefined),
-      line: "Finish Recall and Answers; you can stop after them.",
+      line: "Finish Recall; you can stop after it.",
       button: "Submit",
-    },
-    {
-      name: "Answers",
-      open: (page) =>
-        openLesson(page, { step: "answers", index: 0 }, FULL, {
-          queue: RECALL_EXERCISES,
-        }).then(() => undefined),
-      line: "Finish this step; you can stop after it.",
-      button: "Stick it",
     },
     {
       name: "checkpoint exercise",
@@ -381,7 +372,7 @@ test.describe("the Recall question", () => {
     await expect(page.getByRole("heading", { name: QUESTION })).toHaveCount(0)
   })
 
-  test("Recall now runs Recall and Answers, then the session ends with confetti @phone", async ({
+  test("Recall now runs Recall, then the session ends with confetti @phone", async ({
     page,
   }) => {
     const id = await openLesson(page, { step: "read" }, FULL)
@@ -394,7 +385,7 @@ test.describe("the Recall question", () => {
     await expect(timer(page)).toHaveText("Time's up")
     await expect(
       main(page).getByText(
-        "Finish Recall and Answers; you can stop after them."
+        "Finish Recall; you can stop after it."
       )
     ).toBeVisible()
     expect(seed.sessionRow(id).ended_at).toBeNull()
@@ -427,16 +418,9 @@ test.describe("the Recall question", () => {
       .getByRole("group", { name: "How sure are you?" })
       .getByRole("button", { name: "Sure", exact: true })
       .click()
+    // Still past the budget: no second question, and the last Next ends the
+    // lesson (v1.4 FR-002).
     await page.getByRole("button", { name: "Next" }).click()
-
-    // Answers: still past the budget, no second question.
-    await expect(
-      page.getByRole("heading", { name: "Add to your answers" })
-    ).toBeVisible()
-    await expect(
-      main(page).getByText("Finish this step; you can stop after it.")
-    ).toBeVisible()
-    await page.getByRole("button", { name: "Skip this step" }).click()
 
     await expect(
       page.getByRole("heading", { name: "Lesson 1 complete" })
