@@ -24,7 +24,8 @@ const mc = (optionId: string) => ({
 
 /**
  * Checkpoint 1 answered over two sessions: the first three in an earlier one,
- * the rest in the live one, which stands on the result. Wrong: key, bits.
+ * the rest in the live one, which stands on the result. Wrong: bits, vendor,
+ * asked after the right key.
  * Lesson 1 owns key, bits, vendor; Lesson 2 owns download, short and spot, a
  * question of both lessons (K-a).
  */
@@ -40,8 +41,7 @@ function answered() {
       offset: -1,
       sessionId: earlier,
       exerciseId: "x-secrets-key",
-      correct: false,
-      response: mc("x-secrets-key-source"),
+      response: mc("x-secrets-key-copy"),
     })
     .attempt("checkpoint", ENC.id, {
       offset: -1,
@@ -58,7 +58,8 @@ function answered() {
       offset: -1,
       sessionId: earlier,
       exerciseId: "x-secrets-vendor",
-      response: mc("x-secrets-vendor-aes"),
+      correct: false,
+      response: mc("x-secrets-vendor-secret"),
     })
   for (const [exerciseId, response] of [
     ["x-secrets-download", mc("x-secrets-download-hash")],
@@ -121,10 +122,10 @@ test("The result lists the exercises of both sessions under their lessons, wrong
     "false"
   )
   await expect(one.locator("button[data-right]").nth(0)).toContainText(
-    "You picked: The AES source code"
+    "You wrote: 24"
   )
   await expect(one.locator("button[data-right]").nth(1)).toContainText(
-    "You wrote: 24"
+    "You picked: The in-house product"
   )
   await expect(one.locator("button[data-right]").nth(2)).toHaveAttribute(
     "data-right",
@@ -165,7 +166,10 @@ test("A row opens its look-back; Next walks the checkpoint in the order asked an
   await open(page)
   const before = seed.learnerRows()
   const back = page.locator('[data-slot="look-back"]')
-  await rows(page).first().click()
+  await section(page, /^Lesson 1 ·/)
+    .locator("button[data-right]")
+    .last()
+    .click()
   // The first question of the earlier session: nothing before it.
   await expect(back.locator("h2")).toContainText("1 of 6 · Lessons 1–2")
   await expect(page.getByRole("button", { name: "Previous" })).toHaveAttribute(
