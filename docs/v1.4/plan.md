@@ -95,7 +95,7 @@ How migration `0010` widens the CHECK is settled in `decisions.md` after a spike
 
 A rebuild is today's start-over (`startOver`) with a chosen step (FR-006).
 
-- **Allowed** — An outline build that is _Paused_ or _Not built_, whose request has no published course and is not held by the operator, from a step that has started (`build_stage.attempts > 0`). Steps offered are Key questions, Scope and Research. Publish is not: it cannot fix what it fails on, so a rebuild from Research covers it.
+- **Allowed** — An outline build that is _Paused_ or _Not built_, whose request has no published course and is not held by the operator, from a step that has started (`build_stage.attempts > 0`). Steps offered are Key questions, Scope and Research. Publish is not (FR-006): a rebuild from Research covers it.
 - **New build** — `carriedStages` keeps every step before the chosen one, with its result and attempts. `carryWorkspace` clears the outputs (`RESUMABLE`) and gate files of the chosen step and every later one. From Key questions, nothing is kept. The new build joins the back of the queue, so it waits behind another request's build.
 - **Paused** — The workspace is copied before the old build is cancelled, since cancelling removes it. Ending the old build and creating the new one happen in one transaction, because a request holds one active outline build. A rebuilt _Paused_ build loses its place at the front of the queue.
 - **Confirm** (FR-007) — The dialog lists started steps with `stageSummary` of each result, what it keeps and replaces, and the plan line (B5, B8). **Try again** on a failed row opens it with that step chosen, or Research when Publish failed (B4, B5). The action uses the AI entry point checks of `startOver`.
@@ -139,4 +139,4 @@ If the manifest is renamed and the commit then fails, the course is hidden while
 
 ## Open questions
 
-- FR-006 offers "any step that has started"; this plan leaves out Publish. The spec gains an Assumption saying so before this plan merges.
+None.
