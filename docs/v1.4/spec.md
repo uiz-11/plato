@@ -112,7 +112,7 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
 #### Pause all builds
 
 - **FR-010** — The learner MUST be able to pause all builds at once. Every build that is _Queued_, _Building_ or paused by Plato is then paused by the learner, as FR-005 does for one. A build started afterwards runs as usual.
-- **FR-011** — The learner MUST be able to resume all builds at once. This continues every _Paused_ build, as **Continue** does for each (FR-005, v1.1 FR-011), including pauses whose **Continue** repeats an interrupted call or uses another account's usage (v1.1 FR-013). They rejoin the end of the queue in their earlier queue order.
+- **FR-011** — The learner MUST be able to resume all builds at once. This continues every _Paused_ build, as **Continue** does for each (FR-005, v1.1 FR-011), including pauses whose **Continue** repeats an interrupted call or uses another account's usage (v1.1 FR-013). They rejoin the end of the queue in their earlier queue order. A build still pausing after its running call drops the pause and keeps running.
 
 ### Changes to the Baseline
 
