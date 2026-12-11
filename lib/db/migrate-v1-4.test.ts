@@ -137,12 +137,15 @@ it("accepts the learner reason, refuses an unknown one, and raises a notice only
   ).toThrow(/build_pause_reason/)
 })
 
-it("is seen by a connection opened before the migration, and by a new one", () => {
+it("is seen by a connection that already read the table, and by a new one", () => {
+  // The migrator's own SQL first, so the other connection caches the table as
+  // it is just before the in-place edit; only the new schema version makes it
+  // read the edited definition.
+  applyMigrations(db, { migrationsFolder })
   const early = new Database(path)
   early.pragma("foreign_keys = ON")
-  // Reading once makes it cache the old table definition.
   early.prepare("SELECT count(*) FROM build").get()
-  migrate(db)
+  expect(widenPauseReasonCheck(db)).toBe(true)
   early
     .prepare("UPDATE build SET pause_reason = 'learner' WHERE id = 'b1'")
     .run()
