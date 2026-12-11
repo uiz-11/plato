@@ -85,7 +85,7 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
   - Time: they are asked even when the daily review cap is reached. They do not count toward the cap or the reviews' share of the session (v1 FR-020, FR-022). The lesson's time estimate includes them, as it included Warm up.
 - **FR-002** — A lesson MUST end after Recall. Add to your answers is no longer a lesson step. The learner adds notes on the _Answers_ tab (v1 FR-017).
 - **FR-003** — Recall MUST ask at most two exercises. It chooses them as today: missed points first, then other points. A retry after a wrong **Sure** (v1 FR-012) does not count toward the two.
-- **FR-004** — For a short answer in Recall, Plato MUST show the sample answer after the learner submits. The learner then rates their answer once: right, partly right or not right. This records full, partial or no recall. There is no checklist and no confidence question. Short answers in checkpoints keep the checklist (v1 FR-013).
+- **FR-004** — For a short answer in Recall, Plato MUST show, after the learner submits, what they wrote, the sample answer and where it is in the brief. It shows no explanation (v1 FR-014). The learner then rates their answer once: right, partly right or not right. This records full, partial or no recall. There is no checklist and no confidence question. Short answers in checkpoints keep the checklist (v1 FR-013).
 
 #### Build control
 
@@ -125,6 +125,7 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
 
 - v1 FR-006: no Warm up step; its concepts join the reviews (FR-001). Add to your answers is no longer a lesson step (FR-002). Recall asks at most two exercises (FR-003).
 - v1 FR-011, FR-013: a short answer in Recall is rated once after the sample answer, without a checklist (FR-004).
+- v1 FR-014: a short answer in Recall opens no explanation (FR-004).
 - v1 FR-023: Recall alone is the last block of a lesson (FR-002).
 - v1 FR-024, FR-027: courses and requests can be deleted (FR-008, FR-009).
 - v1.1 FR-010, FR-011: the learner can pause a build (FR-005) and rebuild an outline build from Key questions, Scope or Research (FR-006).
