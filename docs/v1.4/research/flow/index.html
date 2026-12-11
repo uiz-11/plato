@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning flow review</title>
+<style>
+  :root { --ink:#1a1a1a; --muted:#6b6b6b; --line:#e4e4e4; --soft:#f6f6f4; --cut:#b3261e; --opt:#b26a00; --light:#2f6f3e; --keep:#5b6b7b; --bg:#fff;
+    --cut-bg:#fbe9e7; --opt-bg:#fdf1dc; --light-bg:#e6f2e8; --keep-bg:#eef1f4; --rv:#7d93a8; --wu:#d9a441; --pick:#2f6f3e; color-scheme:light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ink:#ececea; --muted:#a3a3a0; --line:#34363a; --soft:#232527; --cut:#f08a80; --opt:#e9b25c; --light:#8fcf9d; --keep:#a9b8c7; --bg:#17181a;
+    --cut-bg:#3a2220; --opt-bg:#3a2e1a; --light-bg:#1f3324; --keep-bg:#262b31; --rv:#6f86a0; --wu:#b98a30; --pick:#8fcf9d; color-scheme:dark; } }
+  :root[data-theme="dark"] { --ink:#ececea; --muted:#a3a3a0; --line:#34363a; --soft:#232527; --cut:#f08a80; --opt:#e9b25c; --light:#8fcf9d; --keep:#a9b8c7; --bg:#17181a;
+    --cut-bg:#3a2220; --opt-bg:#3a2e1a; --light-bg:#1f3324; --keep-bg:#262b31; --rv:#6f86a0; --wu:#b98a30; --pick:#8fcf9d; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 -apple-system, "Inter", "Segoe UI", sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:32px 16px 80px; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  h2 { font-size:19px; margin:44px 0 10px; padding-top:16px; border-top:1px solid var(--line); }
+  h3 { font-size:16px; margin:0 0 6px; }
+  p.sub, .meta { color:var(--muted); }
+  table.sum { border-collapse:collapse; width:100%; font-size:14px; margin-top:8px; }
+  table.sum th, table.sum td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  table.sum th { font-weight:600; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  table.sum td.n { text-align:right; white-space:nowrap; }
+  .sev { display:inline-block; font-size:12px; font-weight:600; padding:1px 8px; border-radius:99px; white-space:nowrap; }
+  .sev.cut { background:var(--cut-bg); color:var(--cut); }
+  .sev.opt { background:var(--opt-bg); color:var(--opt); }
+  .sev.light { background:var(--light-bg); color:var(--light); }
+  .sev.keep { background:var(--keep-bg); color:var(--keep); }
+  article { margin:22px 0 0; padding:18px; border:1px solid var(--line); border-radius:12px; }
+  article .head { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; margin-bottom:6px; }
+  article .head h3 { margin:0; flex:1 1 320px; }
+  dl { display:grid; grid-template-columns:120px 1fr; gap:4px 12px; margin:8px 0 12px; font-size:14px; }
+  dt { color:var(--muted); }
+  dd { margin:0; }
+  .shots { display:flex; gap:12px; flex-wrap:wrap; }
+  .shots figure { margin:0; flex:1 1 260px; max-width:100%; }
+  .shots img { width:100%; border:1px solid var(--line); border-radius:8px; display:block; }
+  .shots figcaption { font-size:12px; color:var(--muted); margin-top:4px; }
+  .lead { background:var(--soft); border-radius:12px; padding:14px 18px; }
+  .tw { overflow-x:auto; }
+  table.sum { min-width:560px; }
+  code { font-size:13px; background:var(--soft); padding:0 4px; border-radius:4px; }
+  @media (max-width:600px) { dl { grid-template-columns:1fr; } dt { margin-top:6px; } table.sum { font-size:13px; } }
+
+  main { padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  .lead p { margin:6px 0; }
+  .rec { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.03em; padding:0 7px; border-radius:99px; background:var(--light-bg); color:var(--light); vertical-align:1px; }
+  .sug { display:inline-block; font-size:11px; font-weight:500; letter-spacing:.03em; padding:0 6px; border-radius:99px; border:1px solid var(--line); color:var(--muted); vertical-align:1px; }
+  figure.cmp { margin:16px 0; padding:16px; border:1px solid var(--line); border-radius:12px; }
+  figure.cmp figcaption { font-size:13px; color:var(--muted); margin-bottom:10px; }
+  .bars { display:grid; gap:6px; }
+  .bar { display:grid; grid-template-columns:120px 1fr 52px; gap:10px; align-items:center; }
+  .bar .bl { font-weight:600; font-size:14px; line-height:1.2; }
+  .bar .bl small { display:block; font-weight:400; color:var(--muted); font-size:12px; }
+  .bar .bs { font-size:13px; color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; }
+  .bar .tr { display:flex; gap:2px; height:28px; min-width:0; }
+  .bar.pick .bl { color:var(--pick); }
+  .tr i, .key i { font-style:normal; font-size:12px; color:#fff; display:flex; align-items:center; padding:0 6px; border-radius:4px; white-space:nowrap; overflow:hidden; }
+  .tr i.rv, .key i.rv { background:var(--rv); }
+  .tr i.wu, .key i.wu { background:var(--wu); color:#1a1a1a; }
+  .tr i.dup, .key i.dup { background:repeating-linear-gradient(45deg, var(--cut) 0 6px, var(--wu) 6px 12px); color:#fff; font-weight:600; }
+  .key { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:var(--muted); margin:12px 0 0; }
+  .key span { display:flex; gap:6px; align-items:center; }
+  .key i { width:14px; height:14px; padding:0; }
+  table.mx td.pk { color:var(--pick); font-weight:600; }
+  form.pick { display:grid; gap:18px; margin-top:20px; }
+  form.pick fieldset { border:1px solid var(--line); border-radius:12px; padding:12px 14px 14px; margin:0; min-width:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; }
+  form.pick legend { font-weight:600; padding:0 6px; }
+  form.pick legend .meta { font-weight:400; font-size:13px; }
+  label.opt { position:relative; display:flex; flex-direction:column; gap:6px; padding:10px 12px 10px 36px; border:1px solid var(--line); border-radius:10px; cursor:pointer; font-size:14px; line-height:1.45; }
+  label.opt input { position:absolute; left:12px; top:13px; margin:0; accent-color:var(--pick); }
+  label.opt:has(input:checked) { border-color:var(--pick); box-shadow:inset 0 0 0 1px var(--pick); }
+  label.opt:has(input:focus-visible) { outline:2px solid var(--pick); outline-offset:2px; }
+  .pc { display:grid; gap:4px; }
+  .pc .p::before { content:"+ "; color:var(--light); font-weight:700; }
+  .pc .c::before { content:"− "; color:var(--cut); font-weight:700; }
+  .ef { font-size:12px; color:var(--muted); }
+  section.total { margin-top:18px; padding:12px 16px; background:var(--soft); border:1px solid var(--line); border-radius:12px; }
+  .tot-n { display:flex; flex-wrap:wrap; gap:8px 32px; }
+  .tot-n > div { display:grid; }
+  .tot-n .k { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+  .tot-n b { font-size:22px; font-variant-numeric:tabular-nums; }
+  .tot-n .meta { font-size:12px; }
+  .picks-line { margin:8px 0 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-weight:600; }
+  .picks-line button { font:inherit; font-size:13px; font-weight:500; padding:3px 10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; }
+  @media (max-width:600px) { .bar { grid-template-columns:72px 1fr 44px; } .tot-n b { font-size:18px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Learning flow review</h1>
+<p class="sub">Input for v1.4 scope (theme: a shorter, lighter session). Walked as a first-time learner on the fixture course <i>How encryption keeps secrets</i> (4 lessons, 2 checkpoints), desktop 1280×800 and phone 390×844, on <code>main</code> 16b1d32 with v1.3 not yet built. No real builds. Times are the app's own estimates (<code>EST</code> in <code>lib/engine/constants.ts</code>, reading at 220 words a minute); clicks and typing were counted on screen.</p>
+
+<div class="lead">
+<p><b>Decided.</b> The maintainer picked <b>R1 B · R2 C · R3 B · R4 A · R5 A</b>: Warm up folds into the reviews; <i>Add to your answers</i> moves to the Answers tab only; at most 2 Recall exercises, with no second tick list; Guess first keeps 2 guesses; no first-time lines. Each pick is marked <span class="rec">Decided</span>; my earlier suggestions stay marked <span class="sug">Suggested</span>. v1.3 stays as planned, T008 included; all of this comes in v1.4.</p>
+<p><b>Why.</b> A lesson takes about <b>13 min</b> after v1.3 (from Lesson 2 on). With a few reviews first, the default <b>15 min</b> session holds one lesson with almost nothing to spare. Reading is 5.5 min of it; the rest is five practice steps with four places to type. The picks bring a lesson to about <b>11.3 min</b> and keep every step that does the retrieval.</p>
+<p class="meta">Times below are the app's own estimates (<code>EST</code>), not measured on people, all for one case: <b>Lesson 2, the day after Lesson 1, with 1 of Lesson 1's 3 points missed.</b></p>
+</div>
+
+<h2 id="r1">R1 · Warm up and reviews</h2>
+<p>Before a lesson, the session asks <b>reviews</b> (points due today, rated <i>Forgot / Partly / Remembered</i>), then <b>Warm up</b> (three points of the last lesson, same screen, not rated). To a learner they are the same thing twice. v1.3 already plans T008: Warm up skips points the reviews just asked.</p>
+
+<figure class="cmp">
+  <figcaption>What the learner answers before Lesson 2 starts, to scale (seconds, app estimates)</figcaption>
+  <div class="bars">
+    <div class="bar"><span class="bl">Now <small>v1.2</small></span><div class="tr"><i class="rv" style="width:18.75%">1</i><i class="wu dup" style="width:25%">same point</i><i class="wu" style="width:50%">2 more</i></div><span class="bs">150 s</span></div>
+    <div class="bar"><span class="bl">A <small>Keep, v1.3</small></span><div class="tr"><i class="rv" style="width:18.75%">1</i><i class="wu" style="width:50%">2</i></div><span class="bs">110 s</span></div>
+    <div class="bar pick"><span class="bl">B <small>Fold in</small></span><div class="tr"><i class="rv" style="width:56.25%">3 reviews</i></div><span class="bs">90 s</span></div>
+    <div class="bar"><span class="bl">C <small>1 prompt</small></span><div class="tr"><i class="rv" style="width:18.75%">1</i><i class="wu" style="width:25%">1</i></div><span class="bs">70 s</span></div>
+    <div class="bar"><span class="bl">D <small>Drop</small></span><div class="tr"><i class="rv" style="width:18.75%">1</i></div><span class="bs">30 s</span></div>
+  </div>
+  <p class="key"><span><i class="rv"></i>Review, rated</span><span><i class="wu"></i>Warm up, not rated</span><span><i class="wu dup"></i>Asks a point the reviews just asked</span></p>
+</figure>
+
+<div class="tw"><table class="sum mx">
+  <thead><tr><th>Before Lesson 2, the learner is asked about Lesson 1…</th><th>Now</th><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead>
+  <tbody>
+    <tr><td>The next day, 1 of 3 points missed <span class="meta">(the usual case)</span></td><td>4, one twice</td><td>3</td><td class="pk">3, in one step</td><td>2</td><td>1, the missed one</td></tr>
+    <tr><td>In the same 30 min session, right after Lesson 1</td><td>3</td><td>3, learned ~10 min ago</td><td class="pk">none</td><td>1</td><td>none</td></tr>
+    <tr><td>After a week away</td><td>6, each twice</td><td>3</td><td class="pk">3</td><td>3</td><td>3</td></tr>
+  </tbody>
+</table></div>
+<p class="meta">Why the usual case differs: a point the learner got right is first due 2 days later, a missed one 1 day later (<code>initialSchedule</code>). So the next day only the missed point is due; Warm up is what brings back the other two.</p>
+
+<form class="pick" id="picks" onsubmit="return false">
+<fieldset data-r="R1">
+  <legend>R1 · Decided: B, fold into the reviews in v1.4 (v1.3 keeps T008)</legend>
+  <label class="opt"><input type="radio" name="R1" value="A" data-s="0" data-t="0"><span class="on"><b>A · Keep Warm up</b> as v1.3 builds it</span>
+    <span class="pc"><span class="p">Nothing new to build; the lesson still opens on what it builds on.</span><span class="c">Two steps that look the same, one rated and one not. T008 still to build. A second lesson in a long session warms up one finished minutes ago.</span></span><span class="ef">Effort: none in v1.4</span></label>
+  <label class="opt"><input type="radio" name="R1" value="B" data-s="-20" data-t="0" checked><span class="on"><b>B · Fold into the reviews</b> <span class="rec">Decided</span> <span class="sug">Suggested</span></span>
+    <span class="pc"><span class="p">One step, one way of answering. Still opens on the last lesson's points, now rated, so they count as practice. In v1.4 it replaces the warm-up skip that v1.3 T008 adds.</span><span class="c">Points the learner got right are asked a day before they're due; rating them a day early gives a slightly shorter gap next time.</span></span><span class="ef">Effort: medium (session building, step row)</span></label>
+  <label class="opt"><input type="radio" name="R1" value="C" data-s="-40" data-t="0"><span class="on"><b>C · One warm-up prompt</b>, the last lesson's main point</span>
+    <span class="pc"><span class="p">Small change; keeps a visible “this builds on Lesson 1” moment.</span><span class="c">Still two look-alike steps; T008 still needed.</span></span><span class="ef">Effort: small</span></label>
+  <label class="opt"><input type="radio" name="R1" value="D" data-s="-80" data-t="0"><span class="on"><b>D · Drop Warm up</b>; reviews by due date only</span>
+    <span class="pc"><span class="p">The least work and the most time saved.</span><span class="c">The points the learner got right aren't asked before the new lesson that builds on them.</span></span><span class="ef">Effort: small</span></label>
+</fieldset>
+
+<fieldset data-r="R2">
+  <legend>R2 · Add to your answers · Decided: C <span class="meta">(last step of each lesson, 2 typing boxes)</span></legend>
+  <label class="opt"><input type="radio" name="R2" value="A" data-s="0" data-t="0"><span class="on"><b>A · Keep</b> as an optional step in the lesson</span>
+    <span class="pc"><span class="p">Everyone is offered the elaboration every lesson.</span><span class="c">It opens on “Q2”, which a new learner has never seen; it comes after two rounds of typing, so most skip it or type a word.</span></span><span class="ef">Effort: none</span></label>
+  <label class="opt"><input type="radio" name="R2" value="B" data-s="-90" data-t="-2"><span class="on"><b>B · Out of the lesson</b>; on the Answers tab and once at the end of each module <span class="sug">Suggested</span></span>
+    <span class="pc"><span class="p">Asked where the key questions make sense, once per module instead of every lesson.</span><span class="c">Less elaboration for learners who would have done it each lesson. The end-of-module prompt is a new screen.</span></span><span class="ef">Effort: small to medium</span></label>
+  <label class="opt"><input type="radio" name="R2" value="C" data-s="-90" data-t="-2" checked><span class="on"><b>C · Answers tab only</b> <span class="rec">Decided</span></span>
+    <span class="pc"><span class="p">The least work.</span><span class="c">Only learners who go looking for it will ever write an answer.</span></span><span class="ef">Effort: small</span></label>
+  <label class="opt"><input type="radio" name="R2" value="D" data-s="-45" data-t="-1"><span class="on"><b>D · Keep it in the lesson, one question</b>, written out instead of “Q2”</span>
+    <span class="pc"><span class="p">Keeps elaboration every lesson at half the cost.</span><span class="c">Still a typing step at the end of a long lesson.</span></span><span class="ef">Effort: small</span></label>
+</fieldset>
+
+<fieldset data-r="R3">
+  <legend>R3 · Recall exercises · Decided: B <span class="meta">(after ticking what you recalled; 2–3 now)</span></legend>
+  <label class="opt"><input type="radio" name="R3" value="A" data-s="0" data-t="0"><span class="on"><b>A · Keep</b> 2–3, short answers ticked again</span>
+    <span class="pc"><span class="p">The most practice on the day.</span><span class="c">A short answer asks the learner to tick a second time, with four things on one screen (crowded on a phone).</span></span><span class="ef">Effort: none</span></label>
+  <label class="opt"><input type="radio" name="R3" value="B" data-s="-15" data-t="0" checked><span class="on"><b>B · At most 2</b> <span class="rec">Decided</span>, and a short answer shows the sample answer and the confidence buttons, no second tick list <span class="sug">Suggested</span></span>
+    <span class="pc"><span class="p">One check instead of two. Saves 45 s more on a day with 3 or more points missed.</span><span class="c">One fewer exercise on a weak lesson; missed points still come back in the next days' reviews.</span></span><span class="ef">Effort: small to medium (scoring of short answers)</span></label>
+  <label class="opt"><input type="radio" name="R3" value="C" data-s="-60" data-t="0"><span class="on"><b>C · Only for missed points</b> (0–2), no second tick list</span>
+    <span class="pc"><span class="p">A learner who recalled everything goes straight on.</span><span class="c">Ticks are self-rated and tend to be generous, so the learner who rates themselves too high gets no practice.</span></span><span class="ef">Effort: small to medium</span></label>
+</fieldset>
+
+<fieldset data-r="R4">
+  <legend>R4 · Guess first · Decided: A <span class="meta">(2 guesses before reading)</span></legend>
+  <label class="opt"><input type="radio" name="R4" value="A" data-s="0" data-t="0" checked><span class="on"><b>A · Keep 2</b> <span class="rec">Decided</span></span>
+    <span class="pc"><span class="p">Both guesses' answers stick a little better.</span><span class="c">30 s more before the reading starts.</span></span><span class="ef">Effort: none</span></label>
+  <label class="opt"><input type="radio" name="R4" value="B" data-s="-30" data-t="0"><span class="on"><b>B · 1 guess</b>, on the lesson's main idea <span class="sug">Suggested</span></span>
+    <span class="pc"><span class="p">Keeps most of the effect of guessing first.</span><span class="c">Little.</span></span><span class="ef">Effort: small</span></label>
+  <label class="opt"><input type="radio" name="R4" value="C" data-s="-60" data-t="0"><span class="on"><b>C · No guess</b></span>
+    <span class="pc"><span class="p">Reading starts at once.</span><span class="c">Loses a cheap step with good evidence behind it.</span></span><span class="ef">Effort: small</span></label>
+</fieldset>
+
+<fieldset data-r="R5">
+  <legend>R5 · Saying why · Decided: A <span class="meta">(no time saved; fewer people give up)</span></legend>
+  <label class="opt"><input type="radio" name="R5" value="A" data-s="0" data-t="0" checked><span class="on"><b>A · Nothing</b> <span class="rec">Decided</span>, as now</span>
+    <span class="pc"><span class="p">No work.</span><span class="c">Nothing says why to guess before reading or write before checking; the blank Recall box after reading is where people stop.</span></span><span class="ef">Effort: none</span></label>
+  <label class="opt"><input type="radio" name="R5" value="B" data-s="0" data-t="0"><span class="on"><b>B · One line under each step</b>, the first time only</span>
+    <span class="pc"><span class="p">E.g. “Writing it down before checking is what makes it last.” Gone after the first lesson.</span><span class="c">Recall still opens on a blank box.</span></span><span class="ef">Effort: small</span></label>
+  <label class="opt"><input type="radio" name="R5" value="C" data-s="0" data-t="0"><span class="on"><b>C · B, plus a way into Recall</b>: “This lesson made 3 points. What were they?” and a <i>Show a hint</i> link <span class="sug">Suggested</span></span>
+    <span class="pc"><span class="p">The count costs nothing; the hint (section headings) is there only for those who need it.</span><span class="c">The hint makes recall a little easier, so a little less effective, for those who open it.</span></span><span class="ef">Effort: small</span></label>
+  <label class="opt"><input type="radio" name="R5" value="D" data-s="0" data-t="0"><span class="on"><b>D · The line every time</b></span>
+    <span class="pc"><span class="p">Always there for someone coming back after a break.</span><span class="c">Read once, then it's noise on every lesson.</span></span><span class="ef">Effort: small</span></label>
+</fieldset>
+</form>
+
+<section class="total" aria-live="polite">
+  <div class="tot-n"><div><span class="k">Lesson</span><b id="t-min">11.3 min</b><span class="meta">v1.3: 13.3 min</span></div>
+  <div><span class="k">Places to type</span><b id="t-type">2</b><span class="meta">v1.3: 4</span></div>
+  <div><span class="k">Left in a 15 min session</span><b id="t-room">4.3 min</b><span class="meta">room for <span id="t-rev">8</span> reviews · v1.3: 1.7 min, 3</span></div></div>
+  <p class="picks-line"><span id="t-line">R1 B · R2 B · R3 B · R4 B · R5 C</span> <button type="button" id="copy">Copy picks</button></p>
+</section>
+
+<script>
+(function () {
+  var f = document.getElementById("picks"), BASE = 800, TYPE = 4
+  function upd() {
+    var s = BASE, t = TYPE, line = []
+    f.querySelectorAll("fieldset").forEach(function (fs) {
+      var c = fs.querySelector("input:checked")
+      if (!c) return
+      s += +c.dataset.s; t += +c.dataset.t; line.push(fs.dataset.r + " " + c.value)
+    })
+    var room = 900 - s
+    document.getElementById("t-min").textContent = (s / 60).toFixed(1) + " min"
+    document.getElementById("t-type").textContent = t
+    document.getElementById("t-room").textContent = (room / 60).toFixed(1) + " min"
+    document.getElementById("t-rev").textContent = Math.max(0, Math.floor(room / 30))
+    document.getElementById("t-line").textContent = line.join(" · ")
+  }
+  f.addEventListener("change", upd); upd()
+  document.getElementById("copy").addEventListener("click", function () {
+    var el = document.getElementById("t-line"), b = this
+    function sel() { var r = document.createRange(); r.selectNodeContents(el); var w = getSelection(); w.removeAllRanges(); w.addRange(r) }
+    try { navigator.clipboard.writeText(el.textContent).then(function () { b.textContent = "Copied" }, sel) } catch (e) { sel() }
+  })
+})()
+</script>
+<p class="meta">Lesson time counts what this case asks from the first review of Lesson 1's points to the end of the lesson: 1 review and 2 warm-ups 110 s, 2 guesses 60 s, Read 330 s, Recall write and tick 120 s, 2 exercises 90 s, Answers 90 s = 800 s. Left in the session is 15 min minus the lesson; each other review is 30 s.</p>
+
+
+<h2>One lesson today</h2>
+<p class="sub">As walked, before v1.3: Lesson 2 in a session that starts with reviews. Lesson 1 has no warm-up.</p>
+<div class="tw"><table class="sum">
+  <thead><tr><th>Step</th><th>Screens</th><th>What the learner does</th><th>For learning</th><th>Time</th></tr></thead>
+  <tbody>
+    <tr><td>Reviews</td><td>3</td><td>Recall an answer, Show answer, rate Forgot / Partly / Remembered</td><td>Spaced retrieval: the main way facts last</td><td class="n">1.5 min</td></tr>
+    <tr><td>Warm up</td><td>3</td><td>The same as a review, on the previous lesson, without rating</td><td>Retrieval of what the new lesson builds on</td><td class="n">2 min</td></tr>
+    <tr><td>Guess first</td><td>2</td><td>Pick an answer before reading; “It's fine to be wrong”</td><td>Pretesting: a wrong guess makes the answer stick when read</td><td class="n">1 min</td></tr>
+    <tr><td>Read</td><td>1</td><td>Read the brief (1,000–1,300 words here)</td><td>The content</td><td class="n">~5.5 min</td></tr>
+    <tr><td>Recall · write</td><td>1</td><td>Type what you remember</td><td>Free recall, the strongest retrieval</td><td class="n">1.5 min</td></tr>
+    <tr><td>Recall · tick</td><td>1</td><td>Compare with the key points, tick what you got</td><td>Feedback on the recall</td><td class="n">0.5 min</td></tr>
+    <tr><td>Recall · exercises</td><td>2–3</td><td>One per missed point: pick or type, rate confidence; short answers are ticked again</td><td>Retrieval on the gaps, with feedback</td><td class="n">1.5–2.25 min</td></tr>
+    <tr><td>Add to your answers</td><td>2</td><td>Type what the lesson added to each key question</td><td>Elaboration: linking the lesson to the course's questions</td><td class="n">1.5 min</td></tr>
+    <tr><td>Lesson complete</td><td>1</td><td>Continue</td><td>Marks progress</td><td class="n">—</td></tr>
+    <tr><td><b>Lesson</b></td><td><b>~15</b></td><td><b>~23 clicks, 4 places to type</b></td><td></td><td class="n"><b>~14 min</b></td></tr>
+    <tr><td>Checkpoint</td><td>6–7</td><td>Six mixed exercises after a module, then the result</td><td>Mixed retrieval across lessons</td><td class="n">4.5 min</td></tr>
+  </tbody>
+</table></div>
+
+<h2>What I saw, step by step</h2>
+<p class="sub">The walk behind the options: where each step feels off and what it does for learning. Each card describes the suggested option.</p>
+
+<article>
+  <div class="head"><h3>R1 · Fold Warm up into the reviews</h3><span class="sev cut">Merge</span></div>
+  <dl>
+    <dt>Where</dt><dd>Start of every lesson after the first.</dd>
+    <dt>What feels off</dt><dd>Three reviews, then three warm-ups that look and work the same (prompt, Show answer), on the same earlier lessons. A first-time learner can't tell the two apart; the only difference is that warm-ups aren't rated. Lesson 1's step row starts with <i>Warm up · none</i>, a step that isn't there.</dd>
+    <dt>For learning</dt><dd>Warm up activates prior knowledge: recalling the previous lesson just before a new one that builds on it. Reviews are spaced retrieval, picked by due date. Merged, the reviews keep both jobs only if they always include the previous lesson's ideas; picking by due date alone would lose the activation.</dd>
+    <dt>Proposal</dt><dd>When a session starts a lesson, its reviews always include the previous lesson's concepts (due or not, rated as usual), and the Warm up step goes.</dd>
+    <dt>Overlap with v1.3</dt><dd>v1.3 plans two warm-up changes: T008 (FR-013, a warm-up skips points already reviewed; not built yet) and the answer box in warm-ups (FR-005, T004). v1.3 keeps both. R1 B in v1.4 removes Warm up, and with it T008's skip; the answer box stays, in reviews.</dd>
+    <dt>Saves · effort</dt><dd>Against v1.2, ~2 min and 3 screens per lesson; against v1.3 with T008, ~20 s in the usual case and 2 min for a second lesson in one session (see the comparison above). The main gain is one step instead of two look-alikes. Medium: session building and the step row change; warm-up attempts from v1.3 become review attempts.</dd>
+  </dl>
+  <div class="shots">
+    <figure><img src="shots/review.png" alt=""><figcaption>A review</figcaption></figure>
+    <figure><img src="shots/warmup.png" alt=""><figcaption>A warm-up, two screens later</figcaption></figure>
+  </div>
+</article>
+
+<article>
+  <div class="head"><h3>R2 · Add to your answers: opt-in</h3><span class="sev opt">Optional</span></div>
+  <dl>
+    <dt>Where</dt><dd>Last step of every lesson.</dd>
+    <dt>What feels off</dt><dd>It is labelled <i>Optional</i>, but it sits in the flow with a step of its own, after Recall has already asked for typing twice. It opens on “Q2 What makes a cipher hard to break?”: a first-time learner has never seen the course's key questions, so Q2 means nothing. <i>Stick it</i> doesn't say what it does.</dd>
+    <dt>For learning</dt><dd>Elaboration helps, but less than retrieval, and only when the learner writes something real. Typed at the end of a 14-minute lesson, it is the most likely to be skipped or filled with a word.</dd>
+    <dt>Proposal</dt><dd>Leave it out of the lesson. Offer it on the course's Answers tab, and once at the end of a module, where the key questions make sense.</dd>
+    <dt>Saves · effort</dt><dd>~1.5 min and two typing boxes per lesson. Small: the step is already skippable.</dd>
+  </dl>
+  <div class="shots"><figure><img src="shots/answers.png" alt=""><figcaption>Add to your answers, opening on Q2</figcaption></figure></div>
+</article>
+
+<article>
+  <div class="head"><h3>R3 · Recall exercises: at most two, one check</h3><span class="sev light">Lighter</span></div>
+  <dl>
+    <dt>Where</dt><dd>Recall, after the tick screen.</dd>
+    <dt>What feels off</dt><dd>A short-answer exercise asks for typing, then shows the sample answer, then asks again to <i>Tick what you covered</i>, then shows an explanation: four things on one screen, after the learner has already ticked their recall. Ticking nothing on the recall screen leads to “Practice what you missed (3)”.</dd>
+    <dt>For learning</dt><dd>Practising the missed points is valuable, and it doesn't stop at the lesson: every missed point comes back in the spaced reviews of the following days, so one fewer exercise today costs little. The second self-check adds little over the confidence rating.</dd>
+    <dt>Proposal</dt><dd>At most two exercises per lesson (today 2–3). A short answer shows the sample answer and the confidence buttons, without its own tick list.</dd>
+    <dt>Saves · effort</dt><dd>0.5–1 min. Small to medium: the exercise count is a constant; the short-answer check changes how it is scored.</dd>
+  </dl>
+  <div class="shots">
+    <figure><img src="shots/recall-tick.png" alt=""><figcaption>Tick what you recalled</figcaption></figure>
+    <figure><img src="shots/exercise-feedback.png" alt=""><figcaption>A short answer, ticked again</figcaption></figure>
+  </div>
+</article>
+
+<article>
+  <div class="head"><h3>R4 · Guess first: one guess</h3><span class="sev light">Lighter</span></div>
+  <dl>
+    <dt>For learning</dt><dd>Pretesting has good evidence and costs little, so the step stays. One guess on the lesson's main idea gets most of the effect.</dd>
+    <dt>Saves · effort</dt><dd>~0.5 min. Small: lessons already have two; the player shows the first.</dd>
+  </dl>
+</article>
+
+<article>
+  <div class="head"><h3>R5 · Say why, the first time</h3><span class="sev light">Lighter</span></div>
+  <dl>
+    <dt>What feels off</dt><dd>Nothing tells a new learner why they guess before reading or write before checking. The step names (<i>Guess first</i>, <i>Recall</i>, <i>Answers</i>) are the only explanation, and the blank “What do you remember?” box after six minutes of reading is the most likely place to give up.</dd>
+    <dt>Proposal</dt><dd>The first time each step appears, one muted line under its title: “Guessing first makes the answer stick when you read it.” “Writing it down before checking is what makes it last.” Gone after the first lesson.</dd>
+    <dt>A way in</dt><dd>Recall also gets a starting point instead of a blank box: “This lesson made 3 points. What were they?” (the count is the lesson's key points), and a <i>Show a hint</i> link that lists the brief's section headings. The count costs nothing in learning; the headings make it cued recall, a little easier and a little less effective, so they stay behind the link.</dd>
+    <dt>Saves · effort</dt><dd>No time; fewer people stop. Small.</dd>
+  </dl>
+  <div class="shots">
+    <figure><img src="shots/guess.png" alt=""><figcaption>Guess first</figcaption></figure>
+    <figure><img src="shots/recall-write.png" alt=""><figcaption>Recall: a blank box after reading</figcaption></figure>
+  </div>
+</article>
+
+<article>
+  <div class="head"><h3>R6, R7 · Keep</h3><span class="sev keep">Keep</span></div>
+  <dl>
+    <dt>Reviews</dt><dd>Spaced retrieval is what makes the course last; ~30 s each.</dd>
+    <dt>Read</dt><dd>The content. Brief length (5–6 min here) is the builder's call, not the player's.</dd>
+    <dt>Recall write + tick</dt><dd>The core retrieval of the lesson; R3 lightens what follows it.</dd>
+    <dt>Checkpoint</dt><dd>Mixed practice across lessons, once per module; v1.3 already fixes its result page.</dd>
+    <dt>Lesson complete</dt><dd>One click, and the only sense of progress inside a session.</dd>
+  </dl>
+  <div class="shots">
+    <figure><img src="shots/today.png" alt=""><figcaption>Today: “3 reviews, then Lesson 2”, 15 min</figcaption></figure>
+    <figure><img src="shots/lesson-complete.png" alt=""><figcaption>Lesson complete</figcaption></figure>
+  </div>
+</article>
+
+<h2>On a phone</h2>
+<p class="sub">Reviews, then Lesson 2 and a checkpoint, at 390×844. The steps and counts are the same as on desktop; two costs grow.</p>
+<div class="tw"><table class="sum">
+  <thead><tr><th>Where</th><th>On a phone</th><th>Bears on</th></tr></thead>
+  <tbody>
+    <tr><td>Read</td><td>5.6 screens of scrolling for a ~4 min brief</td><td>Keep (R6); brief length is the builder's</td></tr>
+    <tr><td>Typing</td><td>Four boxes per lesson with the on-screen keyboard: Recall, one short answer, two in Add to your answers</td><td>R2, R3</td></tr>
+    <tr><td>Short-answer feedback</td><td>You wrote, Sample answer, three ticks and the explanation fill the screen; the explanation ends up just above <b>Next</b></td><td>R3</td></tr>
+    <tr><td>Recall</td><td>A blank box to fill with the on-screen keyboard, right after 5–6 screens of reading</td><td>R5</td></tr>
+  </tbody>
+</table></div>
+<div class="shots" style="margin-top:14px">
+  <figure style="flex:0 1 220px"><img src="shots/phone-recall-write.png" alt=""><figcaption>Recall on a phone</figcaption></figure>
+  <figure style="flex:0 1 220px"><img src="shots/phone-short-answer.png" alt=""><figcaption>Short-answer feedback on a phone</figcaption></figure>
+</div>
+
+<h2>Method and limits</h2>
+<p class="sub">Walked with a script that answers every screen like a learner (first option, short typed text, <i>Not sure</i>, <i>Partly</i>) and logs each screen; the walk was fast, so the 15 min budget never cut it and the whole course ran in one session. Times are the app's estimates, not measured on people. The fixture course's briefs may be longer or shorter than real ones.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,134 @@
+# Feature Specification: Plato v1.4
+
+**Feature Branch:** Unassigned
+
+**Created:** 2026-12-11
+
+**Status:** Draft
+
+**Baseline:** [Plato v1.3 specification](../v1.3/spec.md)
+
+**Input** — v1.4 makes a lesson shorter and gives the learner more control over their courses. A lesson drops from about 13 to about 11 minutes: the warm-up becomes part of the reviews, notes move to the _Answers_ tab, and Recall asks fewer, simpler follow-ups. The learner can also pause a course build, rebuild it from an earlier step, and delete a course. Resolves [#63](https://github.com/uiz-11/plato/issues/63), [#65](https://github.com/uiz-11/plato/issues/65), and items R1–R3 of the [v1.4 learning flow review](research/flow/index.html) as the maintainer decided them (R1 B, R2 C, R3 B; R4 and R5 keep v1.3).
+
+## User Scenarios & Testing
+
+### User Story 1 - A shorter lesson (Priority: P1)
+
+As a learner, I want each lesson to ask me only what helps me remember, so that a 15-minute session holds a lesson with room to spare.
+
+**Why this priority** — After v1.3 a lesson takes about 13 minutes, so a default session holds one lesson and almost nothing else. Warm-ups look the same as reviews, and the lesson asks for typing four times.
+
+**Independent test** — Start Lesson 2 the day after Lesson 1 with one of its concepts due, and go through the lesson with a short answer among the Recall exercises.
+
+**Acceptance Scenarios**
+
+1. **Given** a session is about to start Lesson 2, **when** its reviews run, **then** they ask the first three concepts of Lesson 1 once each, whether due for review or not, and the lesson has no Warm up step. Only the due concept's rating changes when it comes back.
+2. **Given** the learner finishes Recall, **when** the lesson goes on, **then** it shows **Lesson N complete** with no Add to your answers step. Notes can still be added on the _Answers_ tab.
+3. **Given** the learner ticked what they recalled, **when** the Recall exercises start, **then** there are at most two.
+4. **Given** a Recall exercise asks for a short answer, **when** the learner submits it, **then** Plato shows the sample answer and the learner rates their own answer once. There is no checklist of points to tick.
+
+### User Story 2 - Control a course build (Priority: P1)
+
+As a learner, I want to pause a build or rebuild it from an earlier step, so that one failed step doesn't mean starting over.
+
+**Why this priority** — Today a failed outline build offers only a start-over at the failed step.
+
+**Independent test** — With a fake builder, pause a running outline build, continue it, then rebuild it from Scope.
+
+**Acceptance Scenarios**
+
+1. **Given** a build is running, **when** the learner pauses it, **then** the build page says it pauses after the model call or source fetch now running, and it pauses once that finishes.
+2. **Given** an outline build is _Paused_ or _Not built_ after Key questions and Scope passed, **when** the learner chooses to rebuild from Scope, **then** Plato says that Scope and Research will be replaced and that the rebuild uses their plan again. After they confirm, Key questions is kept and Scope runs again.
+
+### User Story 3 - Delete a course (Priority: P2)
+
+As a learner, I want to delete a course I no longer want, so that my lists show only what I'm learning.
+
+**Why this priority** — Courses and failed requests pile up in Today and Library with no way to remove them.
+
+**Independent test** — Delete a course with progress, notes and due reviews, and a _Not built_ request, then check Today, Library and the next session.
+
+**Acceptance Scenarios**
+
+1. **Given** a course has progress, **when** the learner chooses to delete it, **then** Plato names the course and says its progress, notes, answers and reviews are deleted too and cannot be restored. Nothing is deleted until they confirm.
+2. **Given** the learner confirms, **when** deletion finishes, **then** the course is gone from Today, Library and future sessions, and Library opens.
+3. **Given** deletion fails, **when** the learner looks at the course, **then** it is still there with an error and a way to try again.
+
+### Edge Cases
+
+- A lesson saved at Warm up before the upgrade resumes at Guess first. A warm-up answered before the upgrade still shows in a look-back (v1.3 FR-001) as it was.
+- A lesson saved in Recall past its second exercise before the upgrade ends Recall there. A short answer saved at its checklist asks for the rating of FR-004 instead.
+- A lesson saved at Add to your answers before the upgrade shows **Lesson N complete** when it is next opened. Its notes stay on _Answers_.
+- Unsent warm-up text from before the upgrade is discarded with the Warm up step.
+- A pause requested while a model call runs costs nothing extra: the call finishes and its result is kept (FR-005). Cancelling a pausing build works as cancelling a running one (v1.1 FR-010).
+- A rebuild requested while a build of another request runs waits behind it in the queue (v1.1 FR-008).
+- Deleting a course whose build is queued, running or paused cancels that build first, with the v1.1 FR-010 warning that usage already spent still counts.
+- A backup taken before a deletion still holds the course. Restoring it brings the course back (`npm run db:restore`).
+- A request the operator holds (v1.1 FR-022) cannot be rebuilt or deleted until the operator releases it.
+
+## Requirements
+
+### Functional Requirements
+
+#### A shorter lesson
+
+- **FR-001** — The Warm up step MUST be removed. Instead, the session's reviews ask concepts from the previous lesson:
+  - Which lesson gets them: a lesson the session starts at its first step, when only the session's reviews came before it. A lesson after a checkpoint or another lesson in the same session gets none. A lesson in a session started with **Keep going** (v1 FR-023) gets none.
+  - Which concepts: the first three concepts (all, if fewer) of the course's last _Completed_ lesson. Skipped lessons do not count. Each is asked once in the session, also in **Full lesson** (v1 FR-023).
+  - Scoring: a concept due for review is reviewed as usual (v1 FR-019). A concept not yet due is asked and rated the same way, but its rating MUST NOT change its review schedule or mastery, as Warm up did.
+  - Time: they are asked even when the daily review cap is reached. They do not count toward the cap or the reviews' share of the session (v1 FR-020, FR-022). The lesson's time estimate includes them, as it included Warm up.
+- **FR-002** — A lesson MUST end after Recall. Add to your answers is no longer a lesson step. The learner adds notes on the _Answers_ tab (v1 FR-017).
+- **FR-003** — Recall MUST ask at most two exercises. It chooses them as today: missed points first, then other points. A retry after a wrong **Sure** (v1 FR-012) does not count toward the two.
+- **FR-004** — For a short answer in Recall, Plato MUST show the sample answer after the learner submits. The learner then rates their answer once: right, partly right or not right. This records full, partial or no recall. There is no checklist and no confidence question. Short answers in checkpoints keep the checklist (v1 FR-013).
+
+#### Build control
+
+- **FR-005** — The learner MUST be able to pause a _Building_ build.
+  - If a model call or source fetch is running, the build page says the build pauses after it. The build pauses once it finishes, and its result is kept.
+  - If that call fails, the build handles the failure as usual (v1.1 FR-013, FR-018), then pauses if it is still running.
+  - The paused build is _Paused_ with its own reason and **Continue** (v1.1 FR-011). It keeps its place in the queue, and later builds wait (v1.1 FR-008). The learner can cancel it instead.
+  - **Continue** resumes where the build paused, without repeating finished work.
+  - A pause requested before a restart is kept.
+  - A _Queued_ build cannot be paused; it can be cancelled.
+- **FR-006** — Before an outline build publishes, the learner MUST be able to rebuild a _Paused_ or _Not built_ build from any step that has started. The steps before it are kept. That step and every later step run again, each gate with its three attempts (v1.1 FR-018). Publish is not offered: running it again alone cannot change its result, so a rebuild from Research covers it. This extends the start-over of v1.1 FR-010 to any started step.
+- **FR-007** — Before a rebuild, Plato MUST say where it starts, which step results it replaces, and that it uses the learner's plan again. It starts only after the learner confirms. A rebuild is an AI entry point (v1.1 FR-006).
+
+#### Delete a course
+
+- **FR-008** — Every course built in the app and every request without a course MUST offer **Delete**. Courses published by the operator do not. Before deleting, Plato MUST name the course or request and say that its progress, notes, answers, reviews and built content are deleted and cannot be restored. It deletes only after the learner confirms.
+- **FR-009** — Deleting MUST:
+  - cancel the course's builds first (v1.1 FR-010);
+  - remove the course or request and everything Plato keeps for it: progress, answers, drafts, notes, review schedules, builds and their logs, the course's stored content, and the course's request, which does not come back as _Not started_;
+  - keep the learner's count of days shown up (v1 FR-020), and stop counting the course's reviews done today toward the daily review cap;
+  - open Library afterwards.
+
+  A session open on the deleted course, such as in another tab, ends at its next save without saving anything and returns to Today. Answers or drafts that arrive later for the deleted course are dropped. If deletion fails, the course or request stays, builds cancelled before the failure stay cancelled, and Plato says so with a way to try again.
+
+### Changes to the Baseline
+
+- v1 FR-006: no Warm up step; its concepts join the reviews (FR-001). Add to your answers is no longer a lesson step (FR-002). Recall asks at most two exercises (FR-003).
+- v1 FR-011, FR-013: a short answer in Recall is rated once after the sample answer, without a checklist (FR-004).
+- v1 FR-023: Recall alone is the last block of a lesson (FR-002).
+- v1 FR-024, FR-027: courses and requests can be deleted (FR-008, FR-009).
+- v1.1 FR-010, FR-011: the learner can pause a build (FR-005) and rebuild an outline build from any started step (FR-006).
+- v1.1 FR-006: a rebuild is an AI entry point (FR-007).
+- v1.3 FR-005: the answer box stays in reviews only. v1.3 FR-010: **Recall now** continues into Recall only. v1.3 FR-013 is replaced by FR-001.
+
+### Key Entities
+
+None new: v1.4 adds no term or status. A learner's pause is a _Paused_ build with its own reason (FR-005).
+
+## Success Criteria
+
+### Measurable Outcomes
+
+- **SC-001** — In the flow review's case (Lesson 2 the day after Lesson 1, one of its three concepts missed, one short answer among the Recall exercises), the lesson's estimate is at most 11.5 minutes (13.3 in v1.3). The lesson asks for typing twice (Recall's write box and the short answer) instead of four times (plus the two Add to your answers notes). The optional review answer box is not counted.
+- **SC-002** — Pausing, continuing and rebuilding never repeat a finished model call except in the steps the learner chose to rebuild, and every rebuild is confirmed first.
+- **SC-003** — After a course is deleted, no record, file or draft Plato keeps refers to it, and every other course's data is unchanged.
+
+## Assumptions
+
+- Guess first keeps two guesses, and no step explains why it is there (R4 A, R5 A).
+- The outline cannot change after it publishes (v1.2 FR-002), so rebuilding from a step applies only before then. A lesson build keeps **Try again** (v1.2 FR-006) and gains only pause.
+- Deleting courses published by the operator (`content/`) is out of scope: none is published today.
+- Planned for v1.5: corrections to earlier lessons found by later lesson builds ([#92](https://github.com/uiz-11/plato/issues/92) and v1.2 FR-008); editing a request's text and rebuilding it; retiring the operator build (v1.1 User Story 4); a lesson summary (O2) and "Last time" on resume (O3).
