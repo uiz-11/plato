@@ -436,7 +436,11 @@ export class Seed {
         "SELECT skipped, position, completed_at FROM lesson_progress WHERE course_id = ? AND lesson_id = ?"
       )
       .get(courseId, lessonId) as
-      | { skipped: number; position: string | null; completed_at: number | null }
+      | {
+          skipped: number
+          position: string | null
+          completed_at: number | null
+        }
       | undefined
   }
 

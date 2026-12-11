@@ -33,9 +33,10 @@ const ANY_LINE = /you can stop after/
 const QUESTION = "Recall while it's fresh?"
 const TAIL =
   "It's what makes the reading stick, and it works best right after reading."
-// Lesson 1's Recall: write 90 s, tick 30 s, 3 exercises and 2 boards at 45 s
-// each, 345 s, about 6 min (lessonUnitEstimate).
-const TIME_UP_TEXT = `Your time is up, and Recall takes about 6 min. ${TAIL}`
+// Lesson 1's Recall: write 90 s, tick 30 s, 3 exercises at 45 s each, 255 s,
+// about 5 min (lessonUnitEstimate). Its 2 key questions no longer add 45 s
+// each for Add to your answers (v1.4 FR-002): 345 s, 6 min, before.
+const TIME_UP_TEXT = `Your time is up, and Recall takes about 5 min. ${TAIL}`
 const RECALL_EXERCISES = ["e-kerckhoffs-recall", "e-key-length-recall"]
 
 /** The page's main area, not the live region that announces. */
@@ -356,7 +357,7 @@ test.describe("the Recall question", () => {
     await page.getByRole("button", { name: "Done reading" }).click()
     await expect(
       main(page).getByText(
-        `Recall takes about 6 min, more than the 2 min left. ${TAIL}`
+        `Recall takes about 5 min, more than the 2 min left. ${TAIL}`
       )
     ).toBeVisible()
     await expect(timer(page)).toHaveText("2 min left")
@@ -384,9 +385,7 @@ test.describe("the Recall question", () => {
     ).toBeVisible()
     await expect(timer(page)).toHaveText("Time's up")
     await expect(
-      main(page).getByText(
-        "Finish Recall; you can stop after it."
-      )
+      main(page).getByText("Finish Recall; you can stop after it.")
     ).toBeVisible()
     expect(seed.sessionRow(id).ended_at).toBeNull()
     await page

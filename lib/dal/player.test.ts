@@ -45,7 +45,9 @@ import {
   type PlayerView,
 } from "./player"
 import { NOTE_MAX_CHARS } from "./notes"
+import { getSyllabusView } from "./course"
 import { startNewSession } from "./sessions"
+import { getTodayView } from "./today"
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
@@ -1057,6 +1059,41 @@ describe("lesson steps", () => {
     await Promise.all([getPlayerUnit(id), getPlayerUnit(id)])
     expect(lessonRow()!.completedAt).toBe(at)
     expect(db.select().from(conceptSchedule).all()).toHaveLength(3)
+  })
+
+  it("Today and Syllabus read such a lesson without completing it", async () => {
+    await atAnswers(0)
+    const rows = learnerRows()
+    const today = JSON.stringify(await getTodayView())
+    const syllabus = await getSyllabusView(ENC)
+    expect(learnerRows()).toEqual(rows)
+    // Named with no step, and still In progress until it opens (D7).
+    expect(today).not.toContain("Add to your answers")
+    expect(JSON.stringify(syllabus)).toContain("In progress")
+    expect(JSON.stringify(syllabus)).not.toContain("In progress · at")
+  })
+
+  it("a session saved in its reviews goes on to such a lesson after them", async () => {
+    putLesson(db, ENC, L1, {
+      at: at - 864e5,
+      position: { step: "answers", index: 0 },
+    })
+    putSchedule(db, ENC, "c-shared-key", {
+      dueDay: DAY,
+      lastEventDay: "2026-11-21",
+    })
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    expect(sessionRow(id).position).toMatchObject({ unit: "reviews" })
+    const reviews = await getPlayerUnit(id)
+    await send(id, reviews, rate())
+    await send(id, await getPlayerUnit(id), { kind: "answer-next" })
+    expect(sessionRow(id).position).toEqual({ unit: "lesson", lessonId: L1 })
+    const done = await getPlayerUnit(id)
+    expect(done.unit).toMatchObject({
+      kind: "recall-exercises",
+      complete: { heading: "Lesson 1 complete" },
+    })
+    expect(lessonRow()!.completedAt).toBe(at)
   })
 
   it("turns the lesson's unsent board drafts into notes (v1.4 D8)", async () => {
