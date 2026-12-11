@@ -114,6 +114,10 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
 - v1.1 FR-006: a rebuild is an AI entry point (FR-007).
 - v1.3 FR-005: the answer box stays in reviews only. v1.3 FR-010: **Recall now** continues into Recall only. v1.3 FR-013 is replaced by FR-001.
 
+### Key Entities
+
+None new: v1.4 adds no term or status. A learner's pause is a _Paused_ build with its own reason (FR-005).
+
 ## Success Criteria
 
 ### Measurable Outcomes
