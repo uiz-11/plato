@@ -74,7 +74,7 @@ The Warm up step goes. Its concepts join the session's reviews as **lead-in revi
 - **Queue** — The items go after the regular reviews in `session.review_queue`, marked `leadIn` with whether the concept is due. They are removed from the due list first, so each is asked once. `reviewCount` is unchanged, so they sit outside the cap and the reviews' share, and **Full lesson** gets them too.
 - **Scoring** — A due item is a normal review. For one not due, `applyReviewEvent` writes the attempt but no `concept_schedule` change and no `advanceVersion`, so mastery stays.
 - **Cap** — Lead-in attempts stay context `review`, because the look-back pairs review attempts with the queue by order. `response.leadIn` marks them, and `reviewsAnsweredOn` leaves them out.
-- **Screens** — They look like any review (A1). Lesson estimates replace the warm-up's three prompts with up to three `EST.review`.
+- **Screens** — They look like any review (A1). Lesson estimates replace the warm-up's three prompts with up to three `EST.review`, under the same rule: a lesson that gets no lead-in, such as one in a **Keep going** session, counts none.
 
 The exact rule for "at its first step", the JSON shapes and the flag's name are settled in `decisions.md` before T003's code.
 
