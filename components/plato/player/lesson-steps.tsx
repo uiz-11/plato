@@ -15,7 +15,7 @@ import type {
   SessionPosition,
 } from "@/lib/engine/types"
 
-import { ActionBar } from "./action-bar"
+import { ActionBar, PreviousButton } from "./action-bar"
 import { Options } from "./exercise"
 import type { DraftCopy } from "./logic"
 import { ReadPlaceProvider, useReadPlace } from "./read-place"
@@ -280,7 +280,8 @@ export function ReadUnit({
       {/* Not pinned: §9 Phone pins the submit, confidence and Next buttons,
           and a pinned Done reading would cover the brief and end Read on a
           stray tap. */}
-      <div className="mt-2">
+      <div className="mt-2 flex items-center gap-2">
+        <PreviousButton />
         <TimeUpRow>
           <Button
             size="lg"

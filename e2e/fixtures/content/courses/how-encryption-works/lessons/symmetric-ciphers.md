@@ -1,12 +1,12 @@
 # Locks with one key
 
-Encryption turns a readable message, the *plaintext*, into scrambled *ciphertext* that only someone holding the right key can turn back. For most of history every cipher worked the same basic way: the sender and the receiver shared one secret, and that secret both locked and unlocked the message. :cite[src-shannon]
+Encryption turns a readable message, the _plaintext_, into scrambled _ciphertext_ that only someone holding the right key can turn back. For most of history every cipher worked the same basic way: the sender and the receiver shared one secret, and that secret both locked and unlocked the message. :cite[src-shannon]
 
 ## One key for both directions
 
 ::anchor{#a-one-key}
 
-A cipher that uses the same key to encrypt and to decrypt is called *symmetric*. Today's workhorse is AES, the Advanced Encryption Standard, which NIST published in 2001 and which protects everything from Wi-Fi traffic to the files on your phone. :cite[src-fips-197]
+A cipher that uses the same key to encrypt and to decrypt is called _symmetric_. Today's workhorse is AES, the Advanced Encryption Standard, which NIST published in 2001 and which protects everything from Wi-Fi traffic to the files on your phone. :cite[src-fips-197]
 
 The oldest symmetric ciphers were simple. A Caesar cipher shifts every letter of the alphabet by the same number of places, so with a shift of three, A becomes D and B becomes E. The shift is the key. Because there are only 26 letters, there are only 25 useful shifts, and anyone can try them all in a minute with pencil and paper. :general[Caesar ciphers are trivially breakable by trying every shift.]
 
@@ -58,15 +58,15 @@ That is why AES was chosen through an open public competition, with every candid
 
 ::anchor{#a-key-length}
 
-If the algorithm is public, an attacker can always try every possible key until one produces sensible plaintext. This *brute-force* attack is the yardstick for every cipher. :cite[src-shannon]
+If the algorithm is public, an attacker can always try every possible key until one produces sensible plaintext. This _brute-force_ attack is the yardstick for every cipher. :cite[src-shannon]
 
 A key of $n$ bits has $2^n$ possible values, so each extra bit doubles the attacker's work. A 10-bit key has $2^{10} = 1024$ values, which a computer tries in an instant. AES keys are 128, 192 or 256 bits long. :cite[src-fips-197]
 
-| Key length | Possible keys |
-|---|---|
-| 10 bits | about a thousand |
-| 56 bits | about 72 quadrillion |
-| 128 bits | about $3.4 \times 10^{38}$ |
+| Key length | Possible keys              |
+| ---------- | -------------------------- |
+| 10 bits    | about a thousand           |
+| 56 bits    | about 72 quadrillion       |
+| 128 bits   | about $3.4 \times 10^{38}$ |
 
 The 56-bit row is the old Data Encryption Standard, which special-purpose hardware broke by brute force in the late 1990s. A 128-bit key is only a little over twice as long as a 56-bit one, yet it has $2^{72}$ times as many keys, far more than any realistic amount of computing could ever search. :general[These figures follow from the arithmetic of powers of two.]
 
@@ -76,6 +76,6 @@ Key length is only a floor. A cipher with a long key can still be broken by a cl
 
 ## The catch
 
-Symmetric ciphers are fast and, with a good algorithm and a long random key, extremely strong. But both sides need the same key before they can talk. If you have never met the person you want to write to, how do you get them the key without someone copying it along the way? This is the *key distribution problem*, and for centuries the only answers were couriers and codebooks. :cite[src-diffie-hellman]
+Symmetric ciphers are fast and, with a good algorithm and a long random key, extremely strong. But both sides need the same key before they can talk. If you have never met the person you want to write to, how do you get them the key without someone copying it along the way? This is the _key distribution problem_, and for centuries the only answers were couriers and codebooks. :cite[src-diffie-hellman]
 
 Even with a shared key, encryption hides a message but does not prove it arrived unchanged. For that, cryptographers use a different tool: a fingerprint for data, which the next lesson covers. :general[Encryption and integrity checking are separate goals.]

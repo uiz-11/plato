@@ -273,6 +273,7 @@ describe("readLookBack (T002)", () => {
     expect(a).toMatchObject({
       kind: "review",
       attemptId: r1,
+      index: 0,
       typed: "one key",
       grade: "partly",
       confidence: null,
@@ -281,6 +282,7 @@ describe("readLookBack (T002)", () => {
     expect(b).toMatchObject({
       kind: "review",
       attemptId: r2,
+      index: 1,
       grade: "forgot",
       confidence: "sure",
       correct: false,
@@ -327,6 +329,7 @@ describe("readLookBack (T002)", () => {
     expect(cx).toMatchObject({
       kind: "checkpoint-exercise",
       moduleId: "shared-secrets",
+      label: "1 of 6 · Lessons 1–2",
       confidence: "not_sure",
       item: { exercise: { id: "x-secrets-key" } },
     })

@@ -90,10 +90,10 @@ async function expectLineLayout(page: Page, line: string, button: string) {
     expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(buttonBox.y)
     await expect(text).toHaveCSS("text-align", "center")
   } else {
-    // On the same row, to the right of the button.
+    // On the same row, just left of the button, as L1 draws it.
     expect(lineBox.y).toBeLessThan(buttonBox.y + buttonBox.height)
     expect(lineBox.y + lineBox.height).toBeGreaterThan(buttonBox.y)
-    expect(lineBox.x).toBeGreaterThanOrEqual(buttonBox.x + buttonBox.width)
+    expect(lineBox.x + lineBox.width).toBeLessThanOrEqual(buttonBox.x)
   }
 }
 

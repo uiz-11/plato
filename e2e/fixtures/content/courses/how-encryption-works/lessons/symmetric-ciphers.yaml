@@ -15,7 +15,7 @@ concepts:
       - prompt: In a symmetric cipher, what decrypts the ciphertext?
         answer: The same key that encrypted it.
       - prompt: 'What does $(m \oplus k) \oplus k$ equal?'
-        answer: '$m$, the original message.'
+        answer: "$m$, the original message."
   - id: c-kerckhoffs
     statement: A cipher's security should rest on the key alone, never on keeping the method secret.
     recallPrompts:
@@ -25,7 +25,7 @@ concepts:
     statement: Each extra key bit doubles the number of keys a brute-force attacker must try.
     recallPrompts:
       - prompt: How many possible values does an $n$-bit key have?
-        answer: '$2^n$'
+        answer: "$2^n$"
 guesses:
   - id: g-caesar
     prompt: A Caesar cipher shifts every letter by the same number of places. How many useful keys does it have?
@@ -108,7 +108,10 @@ exercises:
     options:
       - { id: e-shared-key-recall-same, text: The same key Alice used }
       - { id: e-shared-key-recall-public, text: Alice's public key }
-      - { id: e-shared-key-recall-none, text: No key; he reverses the algorithm }
+      - {
+          id: e-shared-key-recall-none,
+          text: No key; he reverses the algorithm,
+        }
     correct: e-shared-key-recall-same
     explanation: Symmetric means one key works in both directions, so Bob needs a copy of Alice's key.
     anchor: a-one-key
@@ -188,7 +191,7 @@ exercises:
     pool: checkpoint
     prompt: A 10-bit key has ___ possible values.
     accepted: ["1024"]
-    explanation: '$2^{10} = 1024$, few enough for a computer to try instantly.'
+    explanation: "$2^{10} = 1024$, few enough for a computer to try instantly."
     anchor: a-key-length
   - id: x-secrets-vendor
     type: scenario
@@ -203,7 +206,10 @@ exercises:
       - id: x-secrets-vendor-secret
         text: The in-house product
         misconception: m-secret-algorithm
-      - { id: x-secrets-vendor-equal, text: They are equal; key length is all that counts }
+      - {
+          id: x-secrets-vendor-equal,
+          text: They are equal; key length is all that counts,
+        }
     correct: x-secrets-vendor-aes
     explanation: Key length sets a floor, but only years of public study rule out shortcuts around it.
     anchor: a-kerckhoffs

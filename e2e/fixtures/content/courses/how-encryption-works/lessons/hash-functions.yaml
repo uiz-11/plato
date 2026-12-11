@@ -43,7 +43,10 @@ guesses:
         text: Encrypted, so it can decrypt it when you log in
         misconception: m-hash-reversible
       - { id: g-password-storage-hash, text: "As a slow, salted hash" }
-      - { id: g-password-storage-plain, text: As plain text in a well-guarded database }
+      - {
+          id: g-password-storage-plain,
+          text: As plain text in a well-guarded database,
+        }
     correct: g-password-storage-hash
     why: >-
       The site never needs your password back, only to check a guess. An
@@ -105,8 +108,14 @@ exercises:
     pool: review
     prompt: Which sentence about hash functions is wrong, and how should it read?
     sentences:
-      - { id: e-fingerprint-review-any, text: A hash function accepts input of any length. }
-      - { id: e-fingerprint-review-fixed, text: Its output always has the same length. }
+      - {
+          id: e-fingerprint-review-any,
+          text: A hash function accepts input of any length.,
+        }
+      - {
+          id: e-fingerprint-review-fixed,
+          text: Its output always has the same length.,
+        }
       - id: e-fingerprint-review-one
         text: Changing one letter of the input changes one character of the hash.
     faulty: e-fingerprint-review-one
@@ -132,7 +141,10 @@ exercises:
       - id: e-one-way-recall-all
         text: Every password, by reversing the hashes
         misconception: m-hash-reversible
-      - { id: e-one-way-recall-short, text: Only passwords shorter than the salt }
+      - {
+          id: e-one-way-recall-short,
+          text: Only passwords shorter than the salt,
+        }
     correct: e-one-way-recall-none
     explanation: Hashes are one-way, and salting and slowness make each guess expensive.
     anchor: a-one-way
@@ -164,7 +176,10 @@ exercises:
     options:
       - id: e-collision-review-pdfs
         text: Researchers produced two different files with the same SHA-1 hash
-      - { id: e-collision-review-long, text: Its hashes became too long to store }
+      - {
+          id: e-collision-review-long,
+          text: Its hashes became too long to store,
+        }
       - id: e-collision-review-reverse
         text: Its hashes could be decrypted back into the input
         misconception: m-hash-reversible
@@ -177,8 +192,14 @@ exercises:
     pool: checkpoint
     prompt: Which check shows that a downloaded installer is byte-for-byte the one its publisher released?
     options:
-      - { id: x-secrets-download-hash, text: Comparing its SHA-256 hash with the published one }
-      - { id: x-secrets-download-size, text: Comparing its file size with the published one }
+      - {
+          id: x-secrets-download-hash,
+          text: Comparing its SHA-256 hash with the published one,
+        }
+      - {
+          id: x-secrets-download-size,
+          text: Comparing its file size with the published one,
+        }
       - { id: x-secrets-download-aes, text: Encrypting it with AES }
     correct: x-secrets-download-hash
     explanation: Any change to the file changes its hash; many changes keep the size the same.
@@ -189,8 +210,14 @@ exercises:
     pool: checkpoint
     prompt: Which sentence is wrong, and how should it read?
     sentences:
-      - { id: x-secrets-spot-aes, text: AES decrypts with the same key it encrypts with. }
-      - { id: x-secrets-spot-salt, text: A salt makes two equal passwords hash differently. }
+      - {
+          id: x-secrets-spot-aes,
+          text: AES decrypts with the same key it encrypts with.,
+        }
+      - {
+          id: x-secrets-spot-salt,
+          text: A salt makes two equal passwords hash differently.,
+        }
       - id: x-secrets-spot-key
         text: A password hash can be reversed by anyone who holds the site's key.
     faulty: x-secrets-spot-key

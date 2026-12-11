@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useRef } from "react"
 
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+
 import { TimeUpRow } from "./time-up"
+
+import { usePlayer } from "./runtime"
 
 const BARS = '[data-slot="action-bar"]'
 
@@ -21,6 +26,38 @@ function syncBarHeight(main: HTMLElement) {
   }
   const height = Math.max(...pinned.map((bar) => bar.offsetHeight))
   main.style.setProperty("--player-bar-h", `${height}px`)
+}
+
+/**
+ * **Previous** (v1.3 D41, D43, D44): opens the look-back at the last finished
+ * item. Disabled with `aria-disabled`, kept in place, on the session's first
+ * screen so the footer does not shift. An icon on a phone.
+ */
+export function PreviousButton() {
+  const player = usePlayer()
+  const enabled = player.canGoBack
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      data-slot="previous"
+      aria-disabled={enabled && !player.openingLookBack ? undefined : true}
+      aria-busy={player.openingLookBack || undefined}
+      // Nothing to open: Tab goes past it rather than stopping on it.
+      tabIndex={enabled ? undefined : -1}
+      className={cn(
+        "min-h-11 min-w-11 shrink-0 px-2 md:min-h-8 md:px-3",
+        (!enabled || player.openingLookBack) &&
+          "text-muted-foreground opacity-50"
+      )}
+      onClick={() => {
+        if (enabled) player.openLookBack()
+      }}
+    >
+      <span aria-hidden>‹</span>
+      <span className="sr-only md:not-sr-only">Previous</span>
+    </Button>
+  )
 }
 
 /**
@@ -70,7 +107,10 @@ export function ActionBar({
       className="sticky bottom-0 z-10 mt-auto bg-background py-2 md:static md:py-0"
       {...props}
     >
-      <TimeUpRow className={className}>{children}</TimeUpRow>
+      <div className="flex items-end gap-3">
+        <PreviousButton />
+        <TimeUpRow className={className}>{children}</TimeUpRow>
+      </div>
     </div>
   )
 }
