@@ -266,9 +266,14 @@ test("journey 8: the v1.3 stories in one session @phone", async ({ page }) => {
     await expect(sheet).toHaveCount(0)
     expect(seed.learnerRows()).toEqual(before)
     // A row opens its look-back; Next walks to the end and lands on the result.
-    await rows.last().click()
+    const question = (await rows.first().innerText())
+      .split("\n")
+      .find((l) => l.length > 10)!
+    await rows.first().click()
     const back = page.locator('[data-slot="look-back"]')
     await expect(back.locator("h2")).toContainText(/^[1-6] of 6/)
+    // It is the clicked row's own question, not just any screen.
+    await expect(back).toContainText(question.slice(0, 40))
     for (let i = 0; i < 6; i++) {
       const next = page.getByRole("button", { name: "Next" })
       if (!(await next.isVisible())) break
