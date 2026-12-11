@@ -319,7 +319,7 @@ test("a lesson, its reviews and the checkpoint use none of the plan (SC-006)", a
     .click()
   await next()
   await expect(
-    page.getByRole("heading", { name: "Module 1 mastery" })
+    page.getByRole("heading", { name: "Module 1 checkpoint" })
   ).toBeVisible()
 
   expect((await modelRequests()) - before).toBe(0)

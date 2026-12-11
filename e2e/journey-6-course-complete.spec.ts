@@ -72,7 +72,7 @@ test("journey 6: finish the course, then course complete and the summary", async
   await page.reload()
   await expect(result).toBeVisible()
   await expect(result).not.toBeFocused()
-  await expect(page.getByText("3 of 4 right")).toBeVisible()
+  await expect(page.getByText("3 of 4 right").first()).toBeVisible()
   await page.getByRole("button", { name: "Continue" }).click()
 
   // Course complete (WF-G3): ends on the key questions, not a score.

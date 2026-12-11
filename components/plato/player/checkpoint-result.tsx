@@ -137,7 +137,7 @@ function Group({
           </>
         ) : null}
       </div>
-      <ul className="flex flex-col divide-y rounded-lg border">
+      <ul className="flex flex-col gap-2">
         {g.rows.map((r) => (
           <li key={r.exerciseId}>
             <button
