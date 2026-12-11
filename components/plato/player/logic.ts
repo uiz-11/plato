@@ -47,7 +47,7 @@ export function exclusiveRunner(onBusy: (busy: boolean) => void) {
   }
 }
 
-// --- Look-back (v1.3 D35–D42) -----------------------------------------------
+// --- Look-back (v1.3 D39–D46) -----------------------------------------------
 
 import type { LessonStep } from "@/lib/engine/lesson"
 
@@ -63,7 +63,7 @@ export interface LookBackScreenMeta {
   step: LessonStep | null
 }
 
-/** The screens a look-back from here walks: the live screen's own answered item is not one (D37). */
+/** The screens a look-back from here walks: the live screen's own answered item is not one (D41). */
 export function screensBefore<T extends LookBackScreenMeta>(
   screens: readonly T[],
   answered: string | undefined
@@ -82,7 +82,7 @@ export function answeredAt(
   return undefined
 }
 
-/** The index of the first screen of `step` in `lessonId`, or null when it has none (D41). */
+/** The index of the first screen of `step` in `lessonId`, or null when it has none (D45). */
 export function firstScreenOf(
   screens: readonly LookBackScreenMeta[],
   lessonId: string,
@@ -92,7 +92,7 @@ export function firstScreenOf(
   return i < 0 ? null : i
 }
 
-/** **Back to …**: the live place in the words of its own heading (D38). */
+/** **Back to …**: the live place in the words of its own heading (D42). */
 export function backLabel(expected: ExpectedPosition | null): string {
   const s = expected?.session
   if (!s) return "Back"

@@ -15,7 +15,7 @@ const s = (
   step: LookBackScreenMeta["step"] = null
 ): LookBackScreenMeta => ({ key, attemptId, lessonId, step })
 
-describe("look-back walking (v1.3 D37, D38, D41)", () => {
+describe("look-back walking (v1.3 D41, D42, D45)", () => {
   it("leaves out the live screen's own answered item", () => {
     const screens = [s("a", "1"), s("b", "2"), s("c", null)]
     expect(screensBefore(screens, "2").map((x) => x.key)).toEqual(["a", "c"])

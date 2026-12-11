@@ -498,21 +498,30 @@ export class Seed {
     return this
   }
 
-  /** One answered attempt (a review or a first checkpoint answer). */
+  /**
+   * One answered attempt (a review or a first checkpoint answer), in session
+   * `sessionId` when given.
+   */
   attempt(
     context: "review" | "checkpoint",
     courseId: string,
-    opts: { offset: number; conceptId?: string; exerciseId?: string }
+    opts: {
+      offset: number
+      conceptId?: string
+      exerciseId?: string
+      sessionId?: string
+    }
   ): this {
     this.db
       .prepare(
         `INSERT INTO attempt
            (id, session_id, context, course_id, concept_id, exercise_id,
             correct, is_retry, day, answered_at)
-         VALUES (?, 'seed', ?, ?, ?, ?, 1, 0, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`
       )
       .run(
         randomUUID(),
+        opts.sessionId ?? "seed",
         context,
         courseId,
         opts.conceptId ?? null,

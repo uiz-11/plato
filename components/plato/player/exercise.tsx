@@ -799,7 +799,7 @@ export function Feedback({
   /** Beside Next, e.g. a short answer's tick line. */
   footer?: React.ReactNode
   pending: boolean
-  /** Null in a look-back (v1.3 D37): the footer there has no Next of its own. */
+  /** Null in a look-back (v1.3 D41): the footer there has no Next of its own. */
   onNext: (() => void) | null
 }) {
   const player = usePlayer()

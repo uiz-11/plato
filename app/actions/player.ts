@@ -253,7 +253,7 @@ export async function saveDraft(input: unknown): Promise<void> {
 }
 
 /**
- * The look-back (v1.3 D12, D35): what the session has finished, as screens
+ * The look-back (v1.3 D12, D39): what the session has finished, as screens
  * with their content rendered here. Read-only; `ok: false` when it cannot be
  * read, and the client then does not open it.
  */
@@ -271,7 +271,7 @@ export async function lookBack(
   }
 }
 
-/** The position the session is at, for **Back to …** to compare (D35). */
+/** The position the session is at, for **Back to …** to compare (D39). */
 export async function currentPlace(
   sessionId: unknown
 ): Promise<{ ok: true; expected: ExpectedPosition } | { ok: false }> {

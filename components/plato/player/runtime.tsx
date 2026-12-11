@@ -119,19 +119,19 @@ interface PlayerRuntime {
   arrived: () => boolean
   saving: boolean
   /**
-   * The look-back (v1.3 D35): the screens it walks and the one it shows, or
+   * The look-back (v1.3 D39): the screens it walks and the one it shows, or
    * null. Client state, not a position: it sends nothing and a reload lands
    * on the real place.
    */
   lookBack: { screens: LookBackScreen[]; index: number } | null
   /** Whether the live screen can open a look-back at all (Previous enabled). */
   canGoBack: boolean
-  /** A look-back is waiting to open (v1.3 D35): **Previous** is busy. */
+  /** A look-back is waiting to open (v1.3 D39): **Previous** is busy. */
   openingLookBack: boolean
   /** Opens the look-back at the last screen, or at the first of a step. */
   openLookBack: (target?: { lessonId: string; step: LessonStep }) => void
   lookBackTo: (index: number) => void
-  /** Closes it; **Back to …** compares the place with the server's (D35). */
+  /** Closes it; **Back to …** compares the place with the server's (D39). */
   closeLookBack: () => void
   /** Whether a look-back is open, readable at once from an event handler. */
   isLookingBack: () => boolean
@@ -151,13 +151,13 @@ export const newEventId = () => crypto.randomUUID()
 export const REFUSED_TOAST = "Couldn't save that. Showing where you are."
 
 /**
- * How long opening a look-back waits for the outbox to empty (v1.3 D35): about
+ * How long opening a look-back waits for the outbox to empty (v1.3 D39): about
  * the time the header takes to show "Saving…". Past it the opening is given up
  * once; the outbox keeps retrying, and nothing opens later by itself.
  */
 export const LOOKBACK_WAIT_MS = 3000
 
-/** Shown when a look-back cannot open (v1.3 D35); toasts are announced. */
+/** Shown when a look-back cannot open (v1.3 D39); toasts are announced. */
 export const LOOKBACK_TOAST =
   "Couldn't open that. Try again once you're back online."
 
@@ -239,7 +239,7 @@ export function PlayerRuntimeProvider({
 }: {
   sessionId: string
   activeMs: number
-  /** Finished items a look-back could open from the loaded screen (D37). */
+  /** Finished items a look-back could open from the loaded screen (D41). */
   lookBackCount?: number
   children: React.ReactNode
 }) {
@@ -631,7 +631,7 @@ export function useDraft(key: string, server: DraftCopy | null) {
   const blur = useCallback(() => {
     const copy = latest.current
     if (!copy || copy === server) return
-    // A look-back hides the unit and its field loses focus: no write (D44).
+    // A look-back hides the unit and its field loses focus: no write (D48).
     if (player.isLookingBack()) return
     saveDraft(copy).catch(() => {
       // Kept locally and sent again with × or the submitting event.

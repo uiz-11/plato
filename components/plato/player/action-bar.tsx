@@ -29,7 +29,7 @@ function syncBarHeight(main: HTMLElement) {
 }
 
 /**
- * **Previous** (v1.3 D37, D39, D40): opens the look-back at the last finished
+ * **Previous** (v1.3 D41, D43, D44): opens the look-back at the last finished
  * item. Disabled with `aria-disabled`, kept in place, on the session's first
  * screen so the footer does not shift. An icon on a phone.
  */

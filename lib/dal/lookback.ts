@@ -294,8 +294,17 @@ function lessonItems(
     }
 
     // D8: warm-up, guesses, Read, Recall notes, Recall exercises, Answers.
-    for (const a of warmups
-      .filter((w) => (w.response as { lesson?: string })?.lesson === lessonId)
+    // A warm-up starts again in each session that enters the lesson at it
+    // (v1.3 D37): only the last session that answered one is its warm-up.
+    const lessonWarmups = warmups.filter(
+      (w) => (w.response as { lesson?: string })?.lesson === lessonId
+    )
+    const lastRun = lessonWarmups.reduce<(typeof lessonWarmups)[number] | null>(
+      (last, w) => (!last || w.answeredAt >= last.answeredAt ? w : last),
+      null
+    )?.sessionId
+    for (const a of lessonWarmups
+      .filter((w) => w.sessionId === lastRun)
       .sort(
         (x, y) =>
           ((x.response as { prompt: number }).prompt ?? 0) -
@@ -446,8 +455,8 @@ function checkpointItems(
 /**
  * What the loaded screen offers a look-back: how many items **Previous**
  * could reach, the list without the item the live screen itself shows
- * answered (`answered` is the position's attempt id; v1.3 D37), and the
- * lesson steps that have an item, as `lessonId|step`, for the steps row (D41).
+ * answered (`answered` is the position's attempt id; v1.3 D41), and the
+ * lesson steps that have an item, as `lessonId|step`, for the steps row (D45).
  */
 export async function summarizeLookBack(
   sessionId: string,
@@ -479,7 +488,7 @@ export async function summarizeLookBack(
 
 /**
  * The position a client's next event is checked against, for **Back to …**
- * to compare with its own (v1.3 D35).
+ * to compare with its own (v1.3 D39).
  */
 export async function readExpected(sessionId: string) {
   await requireLearner()
