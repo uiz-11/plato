@@ -84,9 +84,9 @@ A learner pause is recorded, not acted on at once (FR-005).
 
 - **Record** — `pause_requested_at` on `build`. _Pausing_ is a _Building_ build with it set. Any transition out of _Building_ clears it.
 - **Check** — `StepStore.run` is where every new model call and source fetch starts. Before new work, it applies `pause` with reason `learner` and stops the run. The call already awaited commits as today, so its result is kept, and a replayed step passes without the check.
-- **Failures** — `driveBuild` handles a failed call as usual. A retry is new work, so it meets the check and pauses instead of spending.
+- **Failures** — `driveBuild` handles a failed call as usual. A retry is new work, so it meets the check and pauses instead of spending. While `driveBuild` waits before a retry (up to 30 s), no call runs: a pause request wakes the wait, without aborting a call, and the build pauses at once.
 - **Restart** — A _Building_ build with a pause request is paused before it runs again.
-- **Reason** — `learner` joins `PAUSE_REASONS` and `CONTINUE_REQUIRED`, so the build keeps its place at the front of the queue and resumes only on **Continue** (`continueBuild`). It raises no shell notice: the trigger `build_notice_on_change` skips it.
+- **Reason** — `learner` joins `PAUSE_REASONS` and `CONTINUE_REQUIRED`, so the build keeps its place at the front of the queue and resumes only on **Continue** (`continueBuild`). It raises no shell notice: `0010` recreates the trigger `build_notice_on_change` so that it skips `learner`.
 - **Refused** — A _Queued_ build cannot be paused, although the machine allows `pause` from queued.
 
 How migration `0010` widens the CHECK is settled in `decisions.md` after a spike in T004: an in-place change of the stored CHECK, or a hand-written copy of `build` and its four child tables. Never a drizzle-kit rebuild (v1.2 D14).
@@ -95,7 +95,7 @@ How migration `0010` widens the CHECK is settled in `decisions.md` after a spike
 
 A rebuild is today's start-over (`startOver`) with a chosen step (FR-006).
 
-- **Allowed** — An outline build that is _Paused_ or _Not built_, whose request has no published course and is not held by the operator, from a step that has started (`build_stage.attempts > 0`). Steps offered are Key questions, Scope and Research. Publish is not (FR-006): a rebuild from Research covers it.
+- **Allowed** — An outline build that is _Paused_ or _Not built_, whose request has no published course and is not held by the operator, from a step that has started (`build_stage.attempts > 0`). The refusals of today's `canStartOver` stay: a request Key questions declined, a request whose later `not-built.json` decision is its outcome, and a build a later build replaced. Steps offered are Key questions, Scope and Research. Publish is not (FR-006): a rebuild from Research covers it.
 - **New build** — `carriedStages` keeps every step before the chosen one, with its result and attempts. `carryWorkspace` clears the outputs (`RESUMABLE`) and gate files of the chosen step and every later one. From Key questions, nothing is kept. The new build joins the back of the queue, so it waits behind another request's build.
 - **Paused** — The workspace is copied before the old build is cancelled, since cancelling removes it. Ending the old build and creating the new one happen in one transaction, because a request holds one active outline build. A rebuilt _Paused_ build loses its place at the front of the queue.
 - **Confirm** (FR-007) — The dialog lists started steps with `stageSummary` of each result, what it keeps and replaces, and the plan line (B5, B8). **Try again** on a failed row opens it with that step chosen, or Research when Publish failed (B4, B5). The action uses the AI entry point checks of `startOver`.
@@ -106,8 +106,8 @@ The cancel copy for a rebuild whose earlier build was cancelled, not _Not built_
 
 There is no course table: a course is files plus its entry in the built manifest. `lib/courses/delete.ts` deletes a course or request (FR-009):
 
-1. **Cancel** — Cancel every active build of the request and wait for each run to end. `runner.cancel` aborts but does not wait, so the runner gains `cancelAndSettle`. Cancelled builds stay cancelled if a later step fails.
-2. **Delete rows** — Under `withPublicationLock`, one transaction. It refuses if the operator holds the request. It deletes the course's `lesson_progress`, `guess_answer`, `attempt`, `concept_schedule`, `answer_note` and `draft` rows, the request's builds (their stages, steps, activity and notices cascade), and the `course_request` row. Last, it writes the manifest without the course (`writeBuiltManifest`). If that write fails, the transaction rolls back.
+1. **Cancel** — Cancel every active build of the request and wait for each run to end. `runner.cancel` aborts but does not wait, so the runner gains `cancelAndSettle`. Cancelled builds stay cancelled if a later step fails. If a cancel finds the outline's publication already committed, the request now has a course and is deleted as one.
+2. **Delete rows** — Under `withPublicationLock`, one transaction. It refuses if the operator holds the request. The lock is not held during step 1, so the transaction checks again that the request has no active build; if one started meanwhile (a rebuild, a queued lesson), it goes back to step 1, a bounded number of times, then fails as any failed delete. It deletes the course's `lesson_progress`, `guess_answer`, `attempt`, `concept_schedule`, `answer_note` and `draft` rows, the request's builds (their stages, steps, activity and notices cascade), and the `course_request` row. Last, it writes the manifest without the course (`writeBuiltManifest`). If that write fails, the transaction rolls back.
 3. **Remove files** — After the commit, still under the lock, it removes `built/courses/<id>`, `removeSources`, and the request's `builds/<id>` workspaces. A failure here is swept at the next start by `discardUncommitted`, `discardOrphanStores` and the workspace sweep.
 
 - **Sessions** — Ended sessions on the course are deleted. A session that refers to it by `course_id`, `from_course_id` or a `review_queue` item has the course removed. If open, it is also ended, so its next save is `stale` and lands on Today.
