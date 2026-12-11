@@ -533,6 +533,8 @@ test("The main button sits at the right of the footer on desktop", async ({
     .boundingBox()
   // Its right edge is the column's (A1 note 3), not next to Previous.
   expect(button!.x + button!.width).toBeGreaterThan(main!.x + main!.width - 40)
+  // At its own width, not stretched across the column.
+  expect(button!.width).toBeLessThan(main!.width / 2)
 })
 
 test("A look-back at a review keeps the progress segments, ringed on the one looked at @phone", async ({
