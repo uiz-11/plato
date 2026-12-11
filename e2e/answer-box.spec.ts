@@ -237,11 +237,28 @@ test("unrevealed text survives a reload, a reveal and × @phone", async ({
   expect(Object.values(seed.drafts(`review:${LEAP.id}:`))).toEqual([
     "by four, not by 100",
   ])
+  // Another device has no local copy: the next session's same review gets
+  // the server's draft (D4 keys have no session).
+  await page.evaluate(() => localStorage.clear())
+  await page.getByRole("button", { name: "Reviews only" }).click()
+  await expect(
+    page.getByRole("heading", { name: reviewLabel(1) })
+  ).toBeVisible()
+  await expect(box(page)).toHaveValue("by four, not by 100")
 })
 
 test("a warm-up's unrevealed text survives a reload", async ({ page }) => {
   await warmup(page)
   await box(page).fill("one shared key")
+  await page.reload()
+  await expect(box(page)).toHaveValue("one shared key")
+  // Saved on blur, so a device without the local copy gets it too.
+  await box(page).focus()
+  await box(page).blur()
+  await expect
+    .poll(() => Object.values(seed.drafts(`warmup:${ENC.id}:`)))
+    .toEqual(["one shared key"])
+  await page.evaluate(() => localStorage.clear())
   await page.reload()
   await expect(box(page)).toHaveValue("one shared key")
 })
@@ -341,8 +358,16 @@ for (const [width, focused] of [
     else await expect(box(page)).not.toBeFocused()
   })
 
-test("a warm-up's box takes focus on desktop", async ({ page }) => {
+test("a warm-up's box takes focus on desktop, on every prompt", async ({
+  page,
+}) => {
   await warmup(page)
+  await expect(box(page)).toBeFocused()
+  await page.getByRole("button", { name: "Show answer" }).click()
+  await page.getByRole("button", { name: "Next" }).click()
+  await expect(
+    page.getByRole("heading", { name: /^Warm up 2 of/ })
+  ).toBeVisible()
   await expect(box(page)).toBeFocused()
 })
 
