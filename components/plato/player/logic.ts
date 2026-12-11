@@ -185,3 +185,28 @@ export function exerciseAnsweredFrom(
     },
   }
 }
+
+/**
+ * Whether a key press in the answer box reveals the answer (v1.3 D62):
+ * **Enter** with no modifier, and not one that confirms an input method's
+ * candidate (`isComposing`, or `keyCode` 229 in Safari).
+ */
+export function revealsOnEnter(e: {
+  key: string
+  shiftKey: boolean
+  altKey: boolean
+  ctrlKey: boolean
+  metaKey: boolean
+  isComposing: boolean
+  keyCode: number
+}): boolean {
+  return (
+    e.key === "Enter" &&
+    !e.shiftKey &&
+    !e.altKey &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.isComposing &&
+    e.keyCode !== 229
+  )
+}

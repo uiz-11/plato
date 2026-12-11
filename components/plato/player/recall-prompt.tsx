@@ -10,6 +10,7 @@ import { cleanTyped, cutTyped } from "@/lib/engine/player"
 import type { Grade } from "@/lib/engine/types"
 
 import { ActionBar } from "./action-bar"
+import { revealsOnEnter } from "./logic"
 import { useDraft } from "./runtime"
 
 const GRADES: readonly Grade[] = ["forgot", "partly", "remembered"]
@@ -63,31 +64,6 @@ export function inAnswerBox(): boolean {
 
 /** The phone layout's width rule, as `useIsMobile` and Tailwind's `md:`. */
 const PHONE = "(max-width: 767px)"
-
-/**
- * Whether a key press in the answer box reveals the answer (v1.3 D62):
- * **Enter** with no modifier, and not one that confirms an input method's
- * candidate (`isComposing`, or `keyCode` 229 in Safari).
- */
-export function revealsOnEnter(e: {
-  key: string
-  shiftKey: boolean
-  altKey: boolean
-  ctrlKey: boolean
-  metaKey: boolean
-  isComposing: boolean
-  keyCode: number
-}): boolean {
-  return (
-    e.key === "Enter" &&
-    !e.shiftKey &&
-    !e.altKey &&
-    !e.ctrlKey &&
-    !e.metaKey &&
-    !e.isComposing &&
-    e.keyCode !== 229
-  )
-}
 
 /**
  * A held **Enter** or Space: its repeats would press the button that took

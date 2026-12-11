@@ -16,6 +16,7 @@ import {
   getPlayerUnit,
   lessonEstimate,
   type PlayerView,
+  warmupDraftKey,
 } from "./player"
 
 // v1.3 T008: Warm up skips concepts reviewed earlier in the session
@@ -98,10 +99,16 @@ function answered(
     .run()
 }
 
-/** Each concept's first recall prompt, as the warm-up unit renders it. */
-function rendered(lessonId: string, conceptIds: string[]) {
+/**
+ * Each concept's first recall prompt, as the warm-up unit renders it, with
+ * its answer box's draft key for the lesson being started (v1.3 D59).
+ */
+function rendered(lessonId: string, conceptIds: string[], target = TARGET) {
   const r = getRenderedLesson(ENC, lessonId)!
-  return conceptIds.map((id) => r.concepts[id]![0])
+  return conceptIds.map((id) => ({
+    ...r.concepts[id]![0],
+    draftKey: warmupDraftKey(ENC, target, id),
+  }))
 }
 
 const lessonRow = (lessonId = TARGET) =>
@@ -339,7 +346,9 @@ describe("SC-005: no concept is both reviewed and warmed up in a session", () =>
         const r = getRenderedLesson(ENC, source)!
         const shown = unit.prompts.map((p) => {
           const c = authored.find(
-            (c) => JSON.stringify(r.concepts[c]![0]) === JSON.stringify(p)
+            (c) =>
+              JSON.stringify({ ...r.concepts[c]![0], draftKey: p.draftKey }) ===
+              JSON.stringify(p)
           )
           if (!c) throw new Error("A prompt from outside the source lesson")
           return c
