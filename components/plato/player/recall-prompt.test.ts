@@ -10,6 +10,7 @@ const enter = {
   altKey: false,
   ctrlKey: false,
   metaKey: false,
+  repeat: false,
   isComposing: false,
   keyCode: 13,
 }
@@ -22,6 +23,10 @@ describe("revealsOnEnter", () => {
   it("leaves Shift+Enter, and Enter with Alt, Ctrl or Meta, alone", () => {
     for (const mod of ["shiftKey", "altKey", "ctrlKey", "metaKey"] as const)
       expect(revealsOnEnter({ ...enter, [mod]: true })).toBe(false)
+  })
+
+  it("leaves a held Enter's repeats alone", () => {
+    expect(revealsOnEnter({ ...enter, repeat: true })).toBe(false)
   })
 
   it("leaves an Enter that picks an input method's candidate alone", () => {

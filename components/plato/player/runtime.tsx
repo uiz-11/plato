@@ -600,15 +600,25 @@ export function forgetLocalDraft(key: string): void {
  * local copy newer than the server's wins. `submit()` stops saving it as a
  * draft; `forget()` drops the local copy once the server has the text. An
  * empty `key` (the dev preview, v1.3 D59) keeps the text and saves nothing.
+ * A local copy not newer than `answeredAt`, when its item was last answered,
+ * is stale: an answer's reply never came back to forget it (v1.3 D60).
  */
-export function useDraft(key: string, server: DraftCopy | null) {
+export function useDraft(
+  key: string,
+  server: DraftCopy | null,
+  answeredAt: number | null = null
+) {
   const player = usePlayer()
   const [text, setText] = useState(server?.text ?? "")
   const latest = useRef<DraftCopy | null>(server)
 
   useEffect(() => {
     if (!key) return
-    const local = readLocal(key)
+    let local = readLocal(key)
+    if (local && answeredAt != null && local.updatedAt <= answeredAt) {
+      forgetLocalDraft(key)
+      local = null
+    }
     const best = chooseDraft(local, server)
     if (best) {
       latest.current = best

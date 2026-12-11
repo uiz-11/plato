@@ -233,6 +233,8 @@ export interface ReviewUnitView {
   briefs: Record<string, BriefView>
   /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
   drafts: Record<string, DraftView>
+  /** When each box's item was last answered, by draft key (v1.3 D60). */
+  answeredAt: Record<string, number>
 }
 
 export interface DraftView {
@@ -273,6 +275,8 @@ export interface WarmupUnitView {
   index: number
   /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
   drafts: Record<string, DraftView>
+  /** When each box's item was last answered, by draft key (v1.3 D60). */
+  answeredAt: Record<string, number>
 }
 
 /** Guess first (WF-E2): each guess with its options, in authored order. */
@@ -811,7 +815,57 @@ function reviewUnit(
         i.version.kind === "prompt" ? i.version.draftKey : null
       )
     ),
+    answeredAt: answeredAtOf(
+      items.map((i) =>
+        i.version.kind === "prompt"
+          ? [
+              i.version.draftKey,
+              lastAnswered(tx, "review", i.courseId, i.conceptId),
+            ]
+          : null
+      )
+    ),
   }
+}
+
+/**
+ * When a box's item was last answered: the latest attempt in `context` on
+ * the concept (for a warm-up, in `lessonId`'s warm-up). A local copy older
+ * than that was left by an answer whose reply never came back (v1.3 D60).
+ */
+function lastAnswered(
+  tx: Tx,
+  context: "review" | "warmup",
+  courseId: string,
+  conceptId: string,
+  lessonId?: string
+): number | null {
+  const rows = tx
+    .select({ at: attempt.answeredAt, response: attempt.response })
+    .from(attempt)
+    .where(
+      and(
+        eq(attempt.context, context),
+        eq(attempt.courseId, courseId),
+        eq(attempt.conceptId, conceptId)
+      )
+    )
+    .orderBy(desc(attempt.answeredAt))
+    .all()
+  const row = lessonId
+    ? rows.find(
+        (r) => (r.response as { lesson?: unknown })?.lesson === lessonId
+      )
+    : rows[0]
+  return row?.at ?? null
+}
+
+function answeredAtOf(
+  pairs: readonly ([string, number | null] | null)[]
+): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const pair of pairs) if (pair && pair[1] != null) out[pair[0]] = pair[1]
+  return out
 }
 
 /** The saved drafts of `keys`, by key; a key with none is left out. */
@@ -1048,6 +1102,12 @@ function warmupUnit(
     drafts: draftsOf(
       tx,
       prompts.map((p) => p.draftKey)
+    ),
+    answeredAt: answeredAtOf(
+      w.prompts.map((p, i) => [
+        prompts[i]!.draftKey,
+        lastAnswered(tx, "warmup", cp.course.id, p.conceptId, lessonId),
+      ])
     ),
   }
 }

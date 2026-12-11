@@ -180,6 +180,20 @@ test("a held Enter reveals and rates nothing, nor moves a warm-up on", async ({
   await expect(
     page.getByRole("heading", { name: /^Warm up 1 of/ })
   ).toBeVisible()
+
+  // Enter held from Next: its repeats reach the next prompt's box, which
+  // takes focus on desktop, and must not reveal it.
+  await page.keyboard.down("Enter")
+  await expect(
+    page.getByRole("heading", { name: /^Warm up 2 of/ })
+  ).toBeVisible()
+  await expect(box(page)).toBeFocused()
+  await page.waitForTimeout(500)
+  for (let i = 0; i < 5; i++) await page.keyboard.down("Enter")
+  await page.keyboard.up("Enter")
+  await page.waitForTimeout(300)
+  await expect(box(page)).toBeVisible()
+  await expect(youWrote(page)).toHaveCount(0)
 })
 
 test("Enter's reveal keeps the rating guard (#139), and keys typed in the box are text", async ({
@@ -245,6 +259,44 @@ test("unrevealed text survives a reload, a reveal and × @phone", async ({
     page.getByRole("heading", { name: reviewLabel(1) })
   ).toBeVisible()
   await expect(box(page)).toHaveValue("by four, not by 100")
+})
+
+test("a local copy older than the item's last answer is dropped", async ({
+  page,
+}) => {
+  // A rating applied whose reply never came back leaves its local copy; the
+  // same prompt, due again, must not open with it (D60).
+  await reviews(page)
+  await box(page).fill("x")
+  const key = await page.evaluate(() =>
+    Object.keys(localStorage)
+      .find((k) => k.startsWith("plato:draft:review:"))!
+      .slice("plato:draft:".length)
+  )
+  const concept = key.split(":")[2]!
+  await page.evaluate(
+    ([key, at]) =>
+      localStorage.setItem(
+        `plato:draft:${key}`,
+        JSON.stringify({ key, text: "old answer", updatedAt: at })
+      ),
+    [key, Date.now() - 2 * 24 * 60 * 60 * 1000] as const
+  )
+  seed.attempt("review", LEAP.id, { offset: -1, conceptId: concept })
+  await page.reload()
+  await hydrated(page)
+  await expect(box(page)).toHaveValue("")
+  expect(
+    await page.evaluate(
+      (key) => localStorage.getItem(`plato:draft:${key}`),
+      key
+    )
+  ).toBeNull()
+
+  // A copy newer than the last answer stays.
+  await box(page).fill("new answer")
+  await page.reload()
+  await expect(box(page)).toHaveValue("new answer")
 })
 
 test("a warm-up's unrevealed text survives a reload", async ({ page }) => {

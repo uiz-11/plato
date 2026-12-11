@@ -136,6 +136,7 @@ function Unit({ view }: { view: PlayerView }) {
           answered={unit.answered}
           briefs={briefNodes(unit.briefs)}
           drafts={unit.drafts}
+          answeredAt={unit.answeredAt}
         />
       )
     }
@@ -152,6 +153,7 @@ function Unit({ view }: { view: PlayerView }) {
             draftKey: p.draftKey,
           }))}
           drafts={unit.drafts}
+          answeredAt={unit.answeredAt}
           index={unit.index}
         />
       )

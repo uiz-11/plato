@@ -106,6 +106,7 @@ export function RecallPrompt({
   pending = false,
   draftKey,
   draft = null,
+  answeredAt = null,
   onRate,
   onNext,
 }: {
@@ -121,6 +122,8 @@ export function RecallPrompt({
   /** The box's draft key; without one the box saves nothing (D59). */
   draftKey?: string
   draft?: DraftView | null
+  /** When this box's item was last answered: older local copies drop (D60). */
+  answeredAt?: number | null
   onRate?: (grade: Grade, box: BoxAnswer) => void
   onNext?: (box: BoxAnswer) => void
 }) {
@@ -132,7 +135,7 @@ export function RecallPrompt({
   const after = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const composing = useRef(false)
-  const typed = useDraft(draftKey ?? "", draft)
+  const typed = useDraft(draftKey ?? "", draft, answeredAt)
   const [justRevealed, setJustRevealed] = useState(false)
   // Set from the reveal until the guard has passed: ratings are ignored.
   const [guarded, setGuarded] = useState(false)
@@ -320,7 +323,10 @@ export function RecallPrompt({
               disabled={pending}
               className="min-h-11 w-full md:w-auto"
               onKeyDown={ignoreRepeat}
-              onClick={() => onNext?.(boxAnswer())}
+              // A rated review has no box left: its Next sends no text.
+              onClick={() =>
+                onNext?.(rated != null ? { onSent: () => {} } : boxAnswer())
+              }
             >
               Next
             </Button>
