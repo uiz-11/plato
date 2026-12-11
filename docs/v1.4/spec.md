@@ -96,7 +96,7 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
   - **Continue** puts the build back at the end of the queue, in the order the learner continues builds. If no other build is running or can run first, it starts at once. It resumes where it paused, without repeating finished work.
   - A pause requested before a restart is kept.
   - A _Queued_ build cannot be paused; it can be cancelled.
-- **FR-006** — Before an outline build publishes, the learner MUST be able to rebuild a _Paused_ or _Not built_ build from Key questions, Scope or Research, whichever has started. The steps before it are kept. That step and every later step run again, each gate with its three attempts (v1.1 FR-018). This extends the start-over of v1.1 FR-010 to any started step.
+- **FR-006** — Before an outline build publishes, the learner MUST be able to rebuild a _Paused_ or _Not built_ build from Key questions, Scope or Research, whichever has started. The steps before it are kept. That step and every later step run again, each gate with its three attempts (v1.1 FR-018). This extends the start-over of v1.1 FR-010 to these steps.
 - **FR-007** — Before a rebuild, Plato MUST say where it starts, which step results it replaces, and that it uses the learner's plan again. It starts only after the learner confirms. A rebuild is an AI entry point (v1.1 FR-006).
 - **FR-010** — The learner MUST be able to pause all builds and resume them.
   - While all builds are paused, no build starts.
@@ -127,7 +127,7 @@ As a learner, I want to delete a course I no longer want, so that my lists show 
 - v1 FR-011, FR-013: a short answer in Recall is rated once after the sample answer, without a checklist (FR-004).
 - v1 FR-023: Recall alone is the last block of a lesson (FR-002).
 - v1 FR-024, FR-027: courses and requests can be deleted (FR-008, FR-009).
-- v1.1 FR-010, FR-011: the learner can pause a build (FR-005) and rebuild an outline build from any started step (FR-006).
+- v1.1 FR-010, FR-011: the learner can pause a build (FR-005) and rebuild an outline build from Key questions, Scope or Research (FR-006).
 - v1.1 FR-008: a build the learner paused leaves the queue instead of holding it up (FR-005). The learner can pause all builds (FR-010). A pause Plato makes itself still holds up the queue.
 - v1.1 FR-006: a rebuild is an AI entry point (FR-007).
 - v1.3 FR-005: the answer box stays in reviews only. v1.3 FR-010: **Recall now** continues into Recall only. v1.3 FR-013 is replaced by FR-001.
