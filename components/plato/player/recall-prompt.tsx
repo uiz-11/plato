@@ -28,6 +28,8 @@ export function notAShortcut(e: KeyboardEvent): boolean {
     return true
   if (inTextField(e.target)) return true
   if (document.querySelector('[role="menu"], [role="dialog"]')) return true
+  // The unit under a look-back is hidden, and its keys must not answer it (D47).
+  if (document.querySelector('[data-slot="look-back"]')) return true
   return false
 }
 
@@ -87,7 +89,10 @@ export function RecallPrompt({
 
   // Focus moves to what replaces **Show answer**: the first rating, or Next.
   useEffect(() => {
-    if (justRevealed) after.current?.querySelector("button")?.focus()
+    if (justRevealed)
+      after.current
+        ?.querySelector<HTMLElement>('button:not([data-slot="previous"])')
+        ?.focus()
   }, [justRevealed])
 
   useEffect(() => {
@@ -123,11 +128,11 @@ export function RecallPrompt({
         </section>
       ) : null}
 
-      <ActionBar ref={after} className="flex flex-col gap-3">
+      <ActionBar ref={after} className="flex flex-col gap-3 md:items-end">
         {!revealed ? (
           <Button
             size="lg"
-            className="min-h-11 w-full md:w-auto md:self-start"
+            className="min-h-11 w-full md:w-auto"
             onClick={() => {
               setRevealed(true)
               setJustRevealed(true)
@@ -172,7 +177,7 @@ export function RecallPrompt({
             <Button
               size="lg"
               disabled={pending}
-              className="min-h-11 w-full md:w-auto md:self-start"
+              className="min-h-11 w-full md:w-auto"
               onClick={onNext}
             >
               Next

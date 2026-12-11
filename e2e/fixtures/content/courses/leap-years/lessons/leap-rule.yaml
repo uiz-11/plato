@@ -41,7 +41,10 @@ guesses:
       - id: g-1900-yes
         text: Yes, it is divisible by 4
         misconception: m-every-four
-      - { id: g-1900-julian, text: Only in countries that had switched calendars }
+      - {
+          id: g-1900-julian,
+          text: Only in countries that had switched calendars,
+        }
     correct: g-1900-no
     why: >-
       1900 is divisible by 100 and not by 400, so the Gregorian rule skips it.
@@ -83,9 +86,15 @@ exercises:
     pool: recall
     prompt: Why does a 365-day calendar drift against the seasons?
     options:
-      - { id: e-tropical-recall-quarter, text: The seasons take about a quarter of a day longer than 365 days }
+      - {
+          id: e-tropical-recall-quarter,
+          text: The seasons take about a quarter of a day longer than 365 days,
+        }
       - { id: e-tropical-recall-month, text: The months have different lengths }
-      - { id: e-tropical-recall-slow, text: The Earth's orbit is slowing down quickly }
+      - {
+          id: e-tropical-recall-slow,
+          text: The Earth's orbit is slowing down quickly,
+        }
     correct: e-tropical-recall-quarter
     explanation: The tropical year is about 365.2422 days, so each 365-day year falls short.
     anchor: a-tropical-year
@@ -118,7 +127,10 @@ exercises:
     pool: review
     prompt: Which sentence about the Julian calendar is wrong, and how should it read?
     sentences:
-      - { id: e-julian-review-every, text: It added a leap day every four years. }
+      - {
+          id: e-julian-review-every,
+          text: It added a leap day every four years.,
+        }
       - { id: e-julian-review-avg, text: Its average year was 365.25 days. }
       - id: e-julian-review-short
         text: Its average year was about 11 minutes shorter than the seasons.
@@ -188,8 +200,14 @@ exercises:
     prompt: What did the Gregorian reform do about the days already lost?
     options:
       - { id: x-leap-julian-drop, text: It dropped ten days at once }
-      - { id: x-leap-julian-extra, text: It added a leap day every year for ten years }
-      - { id: x-leap-julian-none, text: Nothing; it only changed the rule for the future }
+      - {
+          id: x-leap-julian-extra,
+          text: It added a leap day every year for ten years,
+        }
+      - {
+          id: x-leap-julian-none,
+          text: Nothing; it only changed the rule for the future,
+        }
     correct: x-leap-julian-drop
     explanation: Thursday 4 October 1582 was followed by Friday 15 October.
     anchor: a-gregorian-rule

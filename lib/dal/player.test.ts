@@ -27,14 +27,21 @@ import {
   setupDal,
 } from "@/test/dal"
 
+import { sessionWork } from "@/lib/engine/labels"
+import { lessonUnitEstimate } from "@/lib/engine/session"
+
+import { loadCourseState, reviewsAnsweredOn } from "./load"
 import {
   applyPlayerEvent,
   exitPlayerSession,
   getPlayerUnit,
   noteDraftKey,
+  readDraftKey,
   recallDraftKey,
+  reviewDraftKey,
   saveDraftText,
   shortDraftKey,
+  warmupDraftKey,
   undoPlayerSkip,
   type PlayerView,
 } from "./player"
@@ -261,6 +268,7 @@ describe("a reviews-only session", () => {
     expect(view.unit).toEqual({
       kind: "summary",
       line: "3 reviews. Next time, Checkpoint 1.",
+      confetti: true,
       // The session continues leap-years; its open checkpoint is a target.
       keepGoing: { courseId: LEAP, fromCourse: false },
     })
@@ -877,15 +885,34 @@ describe("lesson steps", () => {
       step: "guess",
       index: 0,
     })
-    expect(db.select().from(attempt).all()).toEqual([])
+    // Three warm-up rows and nothing else: no review, no schedule (v1.3 D1).
+    expect(
+      db
+        .select()
+        .from(attempt)
+        .all()
+        .map((r) => r.context)
+    ).toEqual(["warmup", "warmup", "warmup"])
     expect(db.select().from(conceptSchedule).all()).toEqual([])
   })
 
-  it("ends the session at a step the budget has no room for", async () => {
+  it("asks before Recall when the budget has no room for it, and ends on Stop for today", async () => {
     putLesson(db, ENC, L1, { at: at - 864e5, position: { step: "read" } })
     const { id } = await startNewSession({ kind: "standard", courseId: ENC })
     const view = await getPlayerUnit(id)
-    await send(id, view, { kind: "read-done" }, randomUUID(), 14 * 60_000)
+    // No answer: the server asks and nothing moves (v1.3 D28).
+    expect(
+      await send(id, view, { kind: "read-done" }, randomUUID(), 14 * 60_000)
+    ).toMatchObject({ ok: false, ask: { activeMs: 14 * 60_000 } })
+    expect(lessonRow()!.position).toEqual({ step: "read" })
+    expect(sessionRow(id).endedAt).toBeNull()
+    await send(
+      id,
+      view,
+      { kind: "read-done", recall: "stop" },
+      randomUUID(),
+      14 * 60_000
+    )
     // The lesson moved on, so the next session resumes at Recall.
     expect(lessonRow()!.position).toEqual({ step: "recall", phase: "write" })
     expect(sessionRow(id)).toMatchObject({
@@ -1400,7 +1427,7 @@ describe("a checkpoint", () => {
       total: 4,
       index: 0,
       answered: null,
-      mastery: null,
+      result: null,
     })
     expect(view.unit.items.map((i) => i.exercise.id)).toEqual([
       "x-leap-2100",
@@ -1478,18 +1505,29 @@ describe("a checkpoint", () => {
     expect(view.frame.tag).toBe("done")
     if (view.unit.kind !== "checkpoint") throw new Error("not a checkpoint")
     expect(view.unit.index).toBe(5)
-    expect(view.unit.mastery).toEqual({
-      heading: "Module 1 mastery",
+    const result = view.unit.result
+    expect(result).toMatchObject({
+      heading: "Module 1 checkpoint",
       score: "3 of 4 right",
-      concepts: [
-        expect.objectContaining({
-          conceptId: "c-tropical-year",
-          mastery: expect.any(String),
-        }),
-        expect.objectContaining({ conceptId: "c-julian", mastery: "good" }),
-        expect.objectContaining({ conceptId: "c-gregorian-rule" }),
-      ],
+      nextLine:
+        "The idea behind the one you missed comes back in your reviews.",
     })
+    // Every exercise listed once, the retry not a row, the miss first in its group.
+    const rows = result!.groups.flatMap((g) => g.rows)
+    expect(rows.map((r) => r.exerciseId).sort()).toEqual([
+      "x-leap-2100",
+      "x-leap-drift",
+      "x-leap-julian",
+      "x-leap-why",
+    ])
+    expect(rows.filter((r) => !r.right)).toHaveLength(1)
+    expect(rows.find((r) => !r.right)!.answer).not.toBeNull()
+    for (const g of result!.groups) {
+      const firstRight = g.rows.findIndex((r) => r.right)
+      expect(g.rows.slice(firstRight < 0 ? g.rows.length : firstRight)).toEqual(
+        g.rows.filter((r) => r.right)
+      )
+    }
 
     // Continue: the course is now Complete, so course complete first.
     expect(await send(id, { expected: cpAt(5) }, { kind: "continue" })).toEqual(
@@ -1594,6 +1632,8 @@ describe("a checkpoint", () => {
     expect(view.unit).toMatchObject({
       kind: "summary",
       line: "1 exercise of Checkpoint 1. Next time, Checkpoint 1.",
+      // A checkpoint left unfinished is not celebrated (v1.3 D34).
+      confetti: false,
     })
   })
 
@@ -1670,5 +1710,631 @@ describe("requireLearner refusals", () => {
   ])("%s redirects to /unlock", async (_, call) => {
     lockGate()
     expect(await digestOf(call())).toMatch(/^NEXT_REDIRECT;[a-z]+;\/unlock;/)
+  })
+})
+
+describe("v1.3 storage: warm-ups and typed answers (T001)", () => {
+  const L1 = "symmetric-ciphers"
+  const L2 = "hash-functions"
+  const L1_CONCEPTS = ["c-shared-key", "c-kerckhoffs", "c-key-length"]
+  const warmupAt = (index: number): ExpectedPosition => ({
+    session: { unit: "lesson", lessonId: L2 },
+    lesson: { step: "warmup", index },
+  })
+  const warmups = () =>
+    db
+      .select()
+      .from(attempt)
+      .all()
+      .filter((a) => a.context === "warmup")
+  const draftRows = () => db.select().from(draft).all()
+  const lessonRowOf = (lessonId: string) =>
+    db
+      .select()
+      .from(lessonProgress)
+      .all()
+      .find((r) => r.lessonId === lessonId)
+  const draftAt = (key: string, text = "typed so far") =>
+    saveDraftText({ key, text, updatedAt: at })
+
+  /** A session on `ENC` that starts at Lesson 2's warm-up. */
+  async function startWarmup() {
+    putLesson(db, ENC, L1, { at: at - 864e5, day: "2026-11-23" })
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    await getPlayerUnit(id) // loading puts the lesson at its first step
+    return id
+  }
+
+  /** The summary's inputs, as the end screen reads them. */
+  const summaryOf = (id: string) => {
+    const cp = loadCourseState(db, ENC)!
+    return sessionWork({
+      session: { id, startedAt: sessionRow(id).startedAt, endedAt: null },
+      cp,
+      attempts: db.select().from(attempt).all(),
+    })
+  }
+
+  it("a three-prompt warm-up writes three warmup attempts and changes nothing else", async () => {
+    const id = await startWarmup()
+    const schedulesBefore = db.select().from(conceptSchedule).all()
+    const workBefore = summaryOf(id)
+    const typed = [undefined, "  a shared key  ", "   "]
+    for (let i = 0; i < 3; i++)
+      await send(
+        id,
+        { expected: warmupAt(i) },
+        { kind: "warmup-next", ...(typed[i] ? { typed: typed[i] } : {}) }
+      )
+
+    const rows = warmups()
+    expect(rows).toHaveLength(3)
+    expect(rows.map((r) => r.response)).toEqual([
+      { lesson: L2, prompt: 0 },
+      { lesson: L2, prompt: 1, typed: "a shared key" },
+      { lesson: L2, prompt: 2 },
+    ])
+    expect(rows.map((r) => r.conceptId)).toEqual(L1_CONCEPTS)
+    for (const r of rows)
+      expect(r).toMatchObject({
+        sessionId: id,
+        courseId: ENC,
+        exerciseId: null,
+        grade: null,
+        correct: null,
+        confidence: null,
+        selfMark: null,
+        isRetry: false,
+        day: DAY,
+      })
+    expect(db.select().from(conceptSchedule).all()).toEqual(schedulesBefore)
+    expect(reviewsAnsweredOn(db, DAY)).toBe(0)
+    expect(summaryOf(id)).toEqual(workBefore)
+  })
+
+  it("moves on from a saved warm-up index past its prompts, recording nothing", async () => {
+    const id = await startWarmup()
+    db.update(lessonProgress)
+      .set({ position: { step: "warmup", index: 5 } })
+      .where(eq(lessonProgress.lessonId, L2))
+      .run()
+    expect(
+      await send(id, { expected: warmupAt(5) }, { kind: "warmup-next" })
+    ).toEqual({ ok: true })
+    expect(lessonRowOf(L2)!.position).toEqual({ step: "guess", index: 0 })
+    expect(warmups()).toEqual([])
+  })
+
+  it("a re-sent warmup-next writes no second row", async () => {
+    const id = await startWarmup()
+    const first = randomUUID()
+    await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" }, first)
+    expect(
+      await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" }, first)
+    ).toEqual({ ok: true })
+    const second = randomUUID()
+    await send(id, { expected: warmupAt(1) }, { kind: "warmup-next" }, second)
+    // The first, re-sent after the session moved on.
+    expect(
+      await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" }, first)
+    ).toEqual({ ok: true })
+    expect(warmups()).toHaveLength(2)
+    expect(lessonRowOf(L2)!.position).toEqual({ step: "warmup", index: 2 })
+  })
+
+  it("keeps a typed answer's first 2,000 characters, counted as characters", async () => {
+    const id = await startWarmup()
+    const long = "答".repeat(2001)
+    const emoji = "😀".repeat(2001)
+    for (const [i, typed] of [long, emoji, "x".repeat(2000)].entries())
+      expect(
+        await send(
+          id,
+          { expected: warmupAt(i) },
+          { kind: "warmup-next", typed }
+        )
+      ).toEqual({ ok: true })
+    const typedOf = warmups().map(
+      (r) => (r.response as { typed: string }).typed
+    )
+    expect(Array.from(typedOf[0])).toHaveLength(2000)
+    expect(typedOf[0]).toBe("答".repeat(2000))
+    expect(Array.from(typedOf[1])).toHaveLength(2000)
+    expect(typedOf[1]).toBe("😀".repeat(2000))
+    expect(typedOf[2]).toBe("x".repeat(2000))
+  })
+
+  it("stores a review's typed text and grades and schedules it like the same rating without it", async () => {
+    leapDue()
+    const { id } = await startNewSession({ kind: "reviews_only" })
+    const queue = sessionRow(id).reviewQueue as ReviewQueueItem[]
+    const first = randomUUID()
+    const typed = "  the moon pulls the water  "
+    await send(
+      id,
+      { expected: reviewsAt(0) },
+      {
+        kind: "answer",
+        answer: { kind: "rating", grade: "partly", typed },
+      },
+      first
+    )
+    await send(id, { expected: reviewsAt(0, first) }, { kind: "answer-next" })
+    const second = randomUUID()
+    await send(
+      id,
+      { expected: reviewsAt(1) },
+      { kind: "answer", answer: { kind: "rating", grade: "partly" } },
+      second
+    )
+
+    const [a, b] = ["a", "b"].map((_, i) =>
+      db
+        .select()
+        .from(attempt)
+        .all()
+        .find((r) => r.id === [first, second][i])!
+    )
+    expect(a.response).toEqual({
+      kind: "rating",
+      grade: "partly",
+      typed: "the moon pulls the water",
+    })
+    expect(b.response).toEqual({ kind: "rating", grade: "partly" })
+    expect({
+      ...a,
+      id: "",
+      conceptId: "",
+      response: null,
+      answeredAt: 0,
+    }).toEqual({ ...b, id: "", conceptId: "", response: null, answeredAt: 0 })
+    const schedule = (conceptId: string) => {
+      const {
+        courseId,
+        conceptId: _c,
+        ...rest
+      } = db
+        .select()
+        .from(conceptSchedule)
+        .all()
+        .find((s) => s.conceptId === conceptId)!
+      void courseId
+      void _c
+      return rest
+    }
+    expect(schedule(queue[0].conceptId)).toEqual(schedule(queue[1].conceptId))
+    expect(reviewsAnsweredOn(db, DAY)).toBe(2)
+  })
+
+  it("stores no typed text for blank input, on a rating or a warm-up", async () => {
+    const id = await startWarmup()
+    await send(
+      id,
+      { expected: warmupAt(0) },
+      { kind: "warmup-next", typed: "\n" }
+    )
+    await send(
+      id,
+      { expected: warmupAt(1) },
+      { kind: "warmup-next", typed: "   " }
+    )
+    expect(warmups().map((r) => r.response)).toEqual([
+      { lesson: L2, prompt: 0 },
+      { lesson: L2, prompt: 1 },
+    ])
+    leapDue()
+    const { id: reviews } = await startNewSession({ kind: "reviews_only" })
+    await send(
+      reviews,
+      { expected: reviewsAt(0) },
+      {
+        kind: "answer",
+        answer: { kind: "rating", grade: "partly", typed: " \n " },
+      }
+    )
+    expect(
+      db
+        .select()
+        .from(attempt)
+        .all()
+        .find((r) => r.context === "review")?.response
+    ).toEqual({ kind: "rating", grade: "partly" })
+  })
+
+  it("accepts a rating with no typed text, as in v1.2", async () => {
+    leapDue()
+    const { id } = await startNewSession({ kind: "reviews_only" })
+    await send(id, { expected: reviewsAt(0) }, rate("forgot"))
+    expect(db.select().from(attempt).all()[0].response).toEqual({
+      kind: "rating",
+      grade: "forgot",
+    })
+  })
+
+  it("saves a review draft and deletes it with the rating, not before", async () => {
+    leapDue()
+    const { id } = await startNewSession({ kind: "reviews_only" })
+    const queue = sessionRow(id).reviewQueue as ReviewQueueItem[]
+    const item = queue[0]
+    if (item.version.kind !== "prompt") throw new Error("expected a prompt")
+    const key = reviewDraftKey(LEAP, item.conceptId, item.version.index)
+    const other = reviewDraftKey(LEAP, item.conceptId, item.version.index + 1)
+    await draftAt(key, "unrevealed")
+    await draftAt(other)
+    // A reload in between keeps it.
+    await getPlayerUnit(id)
+    expect(draftRows().find((d) => d.key === key)?.text).toBe("unrevealed")
+
+    await send(id, { expected: reviewsAt(0) }, rate())
+    expect(draftRows().map((d) => d.key)).toEqual([other])
+  })
+
+  it("saves a warm-up draft by concept and deletes it when that prompt is left", async () => {
+    const id = await startWarmup()
+    const keys = L1_CONCEPTS.map((c) => warmupDraftKey(ENC, L2, c))
+    for (const key of keys) await draftAt(key)
+    await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" })
+    expect(
+      draftRows()
+        .map((d) => d.key)
+        .sort()
+    ).toEqual([keys[1], keys[2]].sort())
+  })
+
+  it("refuses a draft key of the wrong shape", async () => {
+    const bad = [
+      "warmup:x:y:1.5",
+      "warmup:x:y:",
+      "warmup:x:y",
+      "warmup:X:y:c-a",
+      "warmup:x:y:c-a:0",
+      "review:x:y:-1",
+      "review:x:y:1.5",
+      "review:x:y:a",
+      "review:x:y",
+      "review:X:y:1",
+      "review:x:y:1\n",
+    ]
+    for (const key of bad)
+      await expect(draftAt(key), key).rejects.toMatchObject({
+        code: "bad_draft",
+      })
+    await draftAt("warmup:x:y:c-a")
+    await draftAt("review:x:y:10")
+    expect(draftRows()).toHaveLength(2)
+  })
+})
+
+describe("v1.3 time up and the Recall question (T006)", () => {
+  const L1 = "symmetric-ciphers"
+  const FULL = 15 * 60_000
+  const atRead: ExpectedPosition = {
+    session: { unit: "lesson", lessonId: L1 },
+    lesson: { step: "read" },
+  }
+  const lessonRow = (lessonId = L1) =>
+    db
+      .select()
+      .from(lessonProgress)
+      .all()
+      .find((r) => r.lessonId === lessonId)
+  const setActive = (id: string, activeMs: number) =>
+    db.update(session).set({ activeMs }).where(eq(session.id, id)).run()
+
+  /** A standard session on Lesson 1 at Read, with a draft saved. */
+  async function atReadSession(kind: "standard" | "full_lesson" = "standard") {
+    putLesson(db, ENC, L1, { at: at - 864e5, position: { step: "read" } })
+    const { id } = await startNewSession({ kind, courseId: ENC })
+    await getPlayerUnit(id)
+    await saveDraftText({
+      key: recallDraftKey(ENC, L1),
+      text: "two keys",
+      updatedAt: 1,
+    })
+    return id
+  }
+
+  /** Every row the question must leave alone (v1.3 D28). */
+  const rows = () => ({
+    lessonProgress: db.select().from(lessonProgress).all(),
+    session: db.select().from(session).all(),
+    shownUp: db.select().from(shownUpDay).all(),
+    draft: db.select().from(draft).all(),
+    attempt: db.select().from(attempt).all(),
+  })
+
+  /** `lessonUnitEstimate` at Recall for Lesson 1, before the ticks. */
+  function recallSeconds() {
+    const loaded = loadCourseState(db, ENC)!.loaded.lessonsById.get(L1)!
+    return lessonUnitEstimate(
+      { step: "recall", phase: "write" },
+      {
+        warmupCount: 0,
+        guessCount: loaded.lesson.guesses.length,
+        readMinutes: loaded.readMinutes,
+        recallQueueLength: null,
+        keyQuestionCount: loaded.lesson.keyQuestions.length,
+      }
+    )
+  }
+
+  it.each([
+    ["time up", FULL],
+    ["time left", 13 * 60_000],
+  ])(
+    "asks with %s, with Recall's estimate, and writes nothing",
+    async (_, activeMs) => {
+      const id = await atReadSession()
+      const before = rows()
+      expect(
+        await send(
+          id,
+          { expected: atRead },
+          { kind: "read-done" },
+          randomUUID(),
+          activeMs
+        )
+      ).toEqual({
+        ok: false,
+        ask: { recallSeconds: recallSeconds(), activeMs },
+      })
+      expect(rows()).toEqual(before)
+    }
+  )
+
+  it("asks on the server's larger time from a second tab, and the session goes on", async () => {
+    const id = await atReadSession()
+    setActive(id, FULL)
+    const before = rows()
+    expect(
+      await send(
+        id,
+        { expected: atRead },
+        { kind: "read-done" },
+        randomUUID(),
+        60_000
+      )
+    ).toEqual({
+      ok: false,
+      ask: { recallSeconds: recallSeconds(), activeMs: FULL },
+    })
+    expect(rows()).toEqual(before)
+    expect(sessionRow(id).endedAt).toBeNull()
+  })
+
+  it("Recall now moves on to Recall, once even if re-sent; a later stop is stale", async () => {
+    const id = await atReadSession()
+    const now = randomUUID()
+    const event = { kind: "read-done", recall: "now" } as const
+    expect(await send(id, { expected: atRead }, event, now, FULL)).toEqual({
+      ok: true,
+    })
+    expect(lessonRow()!.position).toEqual({ step: "recall", phase: "write" })
+    expect(sessionRow(id)).toMatchObject({
+      position: { unit: "lesson", lessonId: L1 },
+      lastEventId: now,
+      endedAt: null,
+    })
+    const after = rows()
+    expect(await send(id, { expected: atRead }, event, now, FULL)).toEqual({
+      ok: true,
+    })
+    expect(rows()).toEqual(after)
+    expect(
+      await send(
+        id,
+        { expected: atRead },
+        { kind: "read-done", recall: "stop" },
+        randomUUID(),
+        FULL
+      )
+    ).toEqual({ ok: false, stale: true })
+    expect(rows()).toEqual(after)
+  })
+
+  it("Stop for today ends the session at Recall, with no confetti; the next session opens there", async () => {
+    const id = await atReadSession()
+    expect(
+      await send(
+        id,
+        { expected: atRead },
+        { kind: "read-done", recall: "stop" },
+        randomUUID(),
+        FULL
+      )
+    ).toEqual({ ok: true })
+    expect(lessonRow()!.position).toEqual({ step: "recall", phase: "write" })
+    expect(sessionRow(id)).toMatchObject({
+      position: { unit: "end", screen: "summary" },
+      endedAt: at,
+    })
+    expect(db.select().from(attempt).all()).toEqual([])
+    expect((await getPlayerUnit(id)).unit).toMatchObject({
+      kind: "summary",
+      line: "Part of Lesson 1. Next time, Lesson 1 from Recall.",
+      confetti: false,
+    })
+    // × on an ended session leaves for the return path (v1.3 D32).
+    expect(await exitPlayerSession(id, { activeMs: FULL, drafts: [] })).toEqual(
+      { leaveTo: "/" }
+    )
+    const next = await startNewSession({ kind: "standard", courseId: ENC })
+    expect((await getPlayerUnit(next.id)).unit).toMatchObject({
+      kind: "recall-write-tick",
+      phase: "write",
+      pickingUp: true,
+    })
+  })
+
+  it("moves on to Recall when it fits, whatever the answer", async () => {
+    for (const recall of [undefined, "stop", "now"] as const) {
+      db.delete(session).run()
+      db.delete(lessonProgress).run()
+      db.delete(draft).run()
+      const id = await atReadSession()
+      expect(
+        await send(
+          id,
+          { expected: atRead },
+          recall ? { kind: "read-done", recall } : { kind: "read-done" },
+          randomUUID(),
+          60_000
+        )
+      ).toEqual({ ok: true })
+      expect(lessonRow()!.position).toEqual({ step: "recall", phase: "write" })
+      expect(sessionRow(id).endedAt).toBeNull()
+    }
+  })
+
+  it("ends at the other boundaries as today, with no question", async () => {
+    // Guess first → Read.
+    putLesson(db, ENC, L1, {
+      at: at - 864e5,
+      position: { step: "guess", index: 1 },
+    })
+    const guess = await startNewSession({ kind: "standard", courseId: ENC })
+    await getPlayerUnit(guess.id)
+    expect(
+      await send(
+        guess.id,
+        {
+          expected: {
+            session: { unit: "lesson", lessonId: L1 },
+            lesson: { step: "guess", index: 1 },
+          },
+        },
+        { kind: "guess-lock", optionId: "g-open-design-public" },
+        randomUUID(),
+        FULL
+      )
+    ).toEqual({ ok: true })
+    expect(sessionRow(guess.id)).toMatchObject({
+      position: { unit: "end", screen: "summary" },
+    })
+    expect(lessonRow()!.position).toEqual({ step: "read" })
+
+    // Warm up → Guess first, in Lesson 2.
+    db.delete(lessonProgress).run()
+    putLesson(db, ENC, L1, { at: at - 864e5, day: "2026-11-23" })
+    const L2 = "hash-functions"
+    putLesson(db, ENC, L2, {
+      at: at - 864e5,
+      position: { step: "warmup", index: 2 },
+    })
+    const warm = await startNewSession({ kind: "standard", courseId: ENC })
+    await getPlayerUnit(warm.id)
+    // Entering in a new session starts the warm-up again (v1.3 D37): put
+    // this session at its last prompt, so the next step is Guess first.
+    db.update(lessonProgress)
+      .set({ position: { step: "warmup", index: 2 } })
+      .where(eq(lessonProgress.lessonId, L2))
+      .run()
+    expect(
+      await send(
+        warm.id,
+        {
+          expected: {
+            session: { unit: "lesson", lessonId: L2 },
+            lesson: { step: "warmup", index: 2 },
+          },
+        },
+        { kind: "warmup-next" },
+        randomUUID(),
+        FULL
+      )
+    ).toEqual({ ok: true })
+    expect(sessionRow(warm.id)).toMatchObject({
+      position: { unit: "end", screen: "summary" },
+    })
+  })
+
+  it("never asks in a full lesson", async () => {
+    const id = await atReadSession("full_lesson")
+    expect(
+      await send(
+        id,
+        { expected: atRead },
+        { kind: "read-done" },
+        randomUUID(),
+        4 * FULL
+      )
+    ).toEqual({ ok: true })
+    expect(lessonRow()!.position).toEqual({ step: "recall", phase: "write" })
+  })
+
+  it("× on a session at the course-complete screen still shows it", async () => {
+    const id = await atReadSession()
+    db.update(session)
+      .set({
+        position: { unit: "end", screen: "course-complete" },
+        endedAt: at,
+      })
+      .where(eq(session.id, id))
+      .run()
+    expect(await exitPlayerSession(id, { activeMs: 0, drafts: [] })).toEqual({
+      leaveTo: null,
+    })
+  })
+})
+
+describe("Resume Read (T007)", () => {
+  const L1 = "symmetric-ciphers"
+  const key = readDraftKey(ENC, L1)
+  const rows = () => db.select().from(draft).all()
+  const atRead = async () => {
+    putLesson(db, ENC, L1, { at: at - 864e5, position: { step: "read" } })
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    return id
+  }
+
+  it("keeps the section reached while at Read and shows it with the unit (D22)", async () => {
+    const id = await atRead()
+    await saveDraftText({ key, text: "2", updatedAt: 5 })
+    const view = await getPlayerUnit(id)
+    if (view.unit.kind !== "read") throw new Error(view.unit.kind)
+    expect(view.unit.placeKey).toBe(key)
+    expect(view.unit.place).toMatchObject({ key, text: "2", updatedAt: 5 })
+    // Nothing reached is a row with the empty text, not a deleted row.
+    await saveDraftText({ key, text: "", updatedAt: 6 })
+    expect(rows()).toMatchObject([{ key, text: "" }])
+  })
+
+  it("deletes it with read-done, and drops a later save without an error (D22, D23)", async () => {
+    const id = await atRead()
+    await saveDraftText({ key, text: "2", updatedAt: 5 })
+    const other = recallDraftKey(ENC, L1)
+    await saveDraftText({ key: other, text: "keys", updatedAt: 5 })
+    await send(id, await getPlayerUnit(id), { kind: "read-done" })
+    expect(rows().map((d) => d.key)).toEqual([other])
+
+    // A debounce or another tab, after the reading is done.
+    await saveDraftText({ key, text: "3", updatedAt: 7 })
+    await exitPlayerSession(id, {
+      activeMs: 0,
+      drafts: [{ key, text: "4", updatedAt: 8 }],
+    })
+    expect(rows().map((d) => d.key)).toEqual([other])
+  })
+
+  it("keeps a save that lands just after leaving Read for Guess first (D22)", async () => {
+    putLesson(db, ENC, L1, {
+      at: at - 864e5,
+      position: { step: "guess", index: 1 },
+    })
+    await saveDraftText({ key, text: "2", updatedAt: 5 })
+    expect(rows()).toMatchObject([{ key, text: "2" }])
+  })
+
+  it("drops a save for a lesson with no progress (D22)", async () => {
+    await saveDraftText({ key, text: "1", updatedAt: 5 })
+    expect(rows()).toEqual([])
+  })
+
+  it("refuses a read key of the wrong shape", async () => {
+    for (const bad of ["read:x", "read:x:y:0", "read:X:y", "read:x:"])
+      await expect(
+        saveDraftText({ key: bad, text: "1", updatedAt: 1 }),
+        bad
+      ).rejects.toMatchObject({ code: "bad_draft" })
   })
 })

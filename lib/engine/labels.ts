@@ -21,7 +21,7 @@ import {
   type Target,
 } from "./status"
 import type { LessonStep } from "./lesson"
-import type { Confidence, Grade, LessonPosition } from "./types"
+import type { AttemptContext, Confidence, Grade, LessonPosition } from "./types"
 
 export { MASTERY_LABEL }
 
@@ -348,8 +348,8 @@ export const lessonSkippedToast = (n: number) => `Lesson ${n} skipped`
 /** "Lesson N complete" (WF-E7). */
 export const lessonCompleteHeading = (n: number) => `Lesson ${n} complete`
 
-/** "Module N mastery" and "7 of 10 right" (WF-G2). */
-export const moduleMasteryHeading = (n: number) => `Module ${n} mastery`
+/** "Module N checkpoint" and "7 of 10 right" (WF-K1). */
+export const moduleCheckpointHeading = (n: number) => `Module ${n} checkpoint`
 export const scoreLabel = (right: number, total: number) =>
   `${right} of ${total} right`
 
@@ -389,7 +389,7 @@ export interface SummaryInput {
   cp: CourseProgress | null
   /** The session's attempts. */
   attempts: ReadonlyArray<{
-    context: "recall" | "review" | "checkpoint"
+    context: AttemptContext
     exerciseId: string | null
     isRetry: boolean
   }>
@@ -448,6 +448,20 @@ export function sessionWork({
       madeDone: checkpointStatus(cp, c.moduleId) === "done",
     }))
   return { reviews, lessonsCompleted, lessonsPartial, checkpoints }
+}
+
+/**
+ * Whether the session-complete screen fires confetti (v1.3 D34): not when
+ * the session left a lesson partial or answered in a checkpoint it did not
+ * finish, even if it also finished one.
+ */
+export function celebratesSession(
+  work: Pick<SessionWork, "lessonsPartial" | "checkpoints">
+): boolean {
+  return (
+    work.lessonsPartial.length === 0 &&
+    work.checkpoints.every((c) => c.madeDone)
+  )
 }
 
 /**

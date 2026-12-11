@@ -37,21 +37,26 @@ import {
   courseCompleteLine,
   lessonTitle,
   moduleLessonsLabel,
-  moduleMasteryHeading,
+  moduleCheckpointHeading,
   notesLabel,
   reviewBlockTitle,
   scoreLabel,
+  celebratesSession,
   sessionWork,
   summaryLine,
   nextTargetLabel,
 } from "@/lib/engine/labels"
-import { mastery, type Mastery } from "@/lib/engine/mastery"
+import {
+  groupByLesson,
+  laterLesson,
+  nextLine,
+} from "@/lib/engine/checkpoint-result"
 import {
   advanceLesson,
   celebrationLine,
   completeLesson,
   enterLesson,
-  firstLessonPosition,
+  entryPosition,
   PositionError,
   samePosition,
   selectRecallExercises,
@@ -63,20 +68,25 @@ import {
   type LessonEvent,
   type LessonShape,
   type LessonStep,
+  type WarmupPrompt,
 } from "@/lib/engine/lesson"
 import {
   checkpointQueueAfter,
   isCheckpointRetry,
   isRecallRetry,
   isReviewRetry,
+  cleanTyped,
   madeCourseComplete,
   markExerciseItem,
   markReviewItem,
   nextReviewPosition,
   recallQueueAfter,
   reviewQueueAfter,
+  withCleanTyped,
   type EventResult,
   type ItemAnswer,
+  type RecallAsk,
+  type TimeUpPlace,
   type PlayerEnvelope,
 } from "@/lib/engine/player"
 import {
@@ -163,6 +173,11 @@ export interface PlayerFrameView {
    * current unit (§9.2); `number` names it in the toast.
    */
   skip: { lessonId: string; number: number } | null
+  /**
+   * Where the learner is, for the footer line once time is up (v1.3 D33);
+   * null where it never shows (results, end screens).
+   */
+  timeUp: TimeUpPlace | null
 }
 
 /**
@@ -283,6 +298,9 @@ export interface ReadUnitView {
   readMinutes: number
   brief: BriefView
   beyond: BeyondView
+  /** The section reached, saved as a draft (D22). */
+  placeKey: string
+  place: DraftView | null
 }
 
 /** One board of step 5 (WF-E6): a key question the lesson advances. */
@@ -330,21 +348,54 @@ export interface SummaryUnitView {
   line: string
   /** **Keep going** starts a `standard` session on this course, when it holds work. */
   keepGoing: { courseId: string | null; fromCourse: boolean } | null
+  /** No confetti for a session cut short inside a lesson or checkpoint (v1.3 D34). */
+  confetti: boolean
 }
 
-/** The mastery summary after a checkpoint's last exercise (WF-G2). */
-export interface MasterySummaryView {
-  /** "Module 1 mastery". */
+/** What a wrong answer on the result says under its question (K1 note 4). */
+export interface ResultAnswerView {
+  label: "You picked" | "You wrote"
+  /** Typed text, or null when the answer is an option (`hast`). */
+  text: string | null
+  hast: HastRoot | null
+}
+
+export interface ResultRowView {
+  exerciseId: string
+  /** The first (non-retry) attempt: the row opens the look-back at it (D55). */
+  attemptId: string
+  right: boolean
+  prompt: HastRoot
+  /** Set on a wrong row. */
+  answer: ResultAnswerView | null
+}
+
+export interface ResultGroupView {
+  lessonId: string
+  number: number
+  title: string
+  readMinutes: number
+  right: number
+  total: number
+  rows: ResultRowView[]
+}
+
+/** The checkpoint result after the last exercise (WF-K1, v1.3 D53). */
+export interface CheckpointResultView {
+  /** "Module 1 checkpoint". */
   heading: string
-  /** "7 of 10 right". */
+  /** "3 of 6 right". */
   score: string
-  /** One row per concept of the module, in syllabus order. */
-  concepts: { conceptId: string; statement: string; mastery: Mastery }[]
+  groups: ResultGroupView[]
+  /** The line about reviews; null when nothing was wrong (D57). */
+  nextLine: string | null
+  /** The whole-lesson brief of each lesson with a miss, for **Reread** (D56). */
+  briefs: Record<string, BriefView>
 }
 
 /**
- * A checkpoint (WF-G1): each exercise in `checkpoint_queue`, then the
- * mastery summary (WF-G2) once `index` reaches the queue's length (§8.4).
+ * A checkpoint (WF-G1): each exercise in `checkpoint_queue`, then the result
+ * (WF-K1) once `index` reaches the queue's length (§8.4).
  */
 export interface CheckpointUnitView {
   kind: "checkpoint"
@@ -363,7 +414,7 @@ export interface CheckpointUnitView {
   /** Each short answer's draft (§8.4 Typed text), by draft key. */
   drafts: Record<string, DraftView>
   /** Set once the last exercise is answered. */
-  mastery: MasterySummaryView | null
+  result: CheckpointResultView | null
 }
 
 /** Course complete (WF-G3): the course's shape, then its key questions. */
@@ -406,11 +457,12 @@ export interface PlayerView {
 
 // --- Loading ----------------------------------------------------------------
 
-function readSession(db: Conn, id: string): SessionRow | undefined {
+export function readSession(db: Conn, id: string): SessionRow | undefined {
   return db.select().from(session).where(eq(session.id, id)).get()
 }
 
-const reviewQueueOf = (row: SessionRow) => row.reviewQueue as ReviewQueueItem[]
+export const reviewQueueOf = (row: SessionRow) =>
+  row.reviewQueue as ReviewQueueItem[]
 
 function courseOf(db: Conn, row: SessionRow): CourseState | null {
   return row.courseId === null ? null : loadCourseState(db, row.courseId)
@@ -459,7 +511,7 @@ function sessionMadeComplete(
 }
 
 /** The lesson of `cp` that teaches `conceptId`. */
-function lessonTeaching(cp: CourseState, conceptId: string) {
+export function lessonTeaching(cp: CourseState, conceptId: string) {
   const l = cp.loaded.lessons.find((l) =>
     l.lesson.concepts.some((c) => c.id === conceptId)
   )
@@ -467,26 +519,40 @@ function lessonTeaching(cp: CourseState, conceptId: string) {
   return l
 }
 
-/** The estimate of a lesson target's first budget unit (§7.7). */
-function lessonEstimate(cp: CourseState, lessonId: string): number {
+/**
+ * The estimate of a lesson target's first budget unit in a session (§7.7),
+ * counting the warm-up prompts that will show (v1.3 D36).
+ */
+export function lessonEstimate(
+  db: Conn,
+  cp: CourseState,
+  lessonId: string,
+  sessionId: string
+): number {
   const loaded = cp.loaded.lessonsById.get(lessonId)
   if (!loaded) throw new Error(`No lesson ${lessonId}`)
   const row = cp.lessons.get(lessonId)
-  const source = warmupSource(cp, lessonId)
-  const sourceLesson = source ? cp.loaded.lessonsById.get(source) : undefined
-  const position = row?.position ?? firstLessonPosition(source !== null)
-  return lessonUnitEstimate(position, {
-    warmupCount: sourceLesson ? warmupPrompts(sourceLesson.lesson).length : 0,
-    guessCount: loaded.lesson.guesses.length,
-    readMinutes: loaded.readMinutes,
-    recallQueueLength: row?.recallQueue?.length ?? null,
-    keyQuestionCount: loaded.lesson.keyQuestions.length,
-  })
+  const warmup = warmupIn(db, cp, lessonId, sessionId)
+  return lessonUnitEstimate(
+    entryPosition(row, sessionId, warmup.prompts.length),
+    {
+      warmupCount: warmup.prompts.length,
+      guessCount: loaded.lesson.guesses.length,
+      readMinutes: loaded.readMinutes,
+      recallQueueLength: row?.recallQueue?.length ?? null,
+      keyQuestionCount: loaded.lesson.keyQuestions.length,
+    }
+  )
 }
 
-function targetEstimate(cp: CourseState, target: Target): number {
+function targetEstimate(
+  db: Conn,
+  cp: CourseState,
+  target: Target,
+  sessionId: string
+): number {
   return target.kind === "lesson"
-    ? lessonEstimate(cp, target.lessonId)
+    ? lessonEstimate(db, cp, target.lessonId, sessionId)
     : checkpointExerciseEstimate
 }
 
@@ -553,6 +619,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         ...live,
         title: reviewBlockTitle(cp?.course ?? null, target),
         subtitle: null,
+        timeUp: { unit: "reviews" },
       },
       unit: reviewUnit(tx, row, pos),
     }
@@ -562,7 +629,8 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     if (!cp) throw new Error(`Session ${row.id} has a lesson but no course`)
     const loaded = cp.loaded.lessonsById.get(pos.lessonId)
     if (!loaded) throw new Error(`No lesson ${pos.lessonId}`)
-    const hasWarmup = warmupSource(cp, pos.lessonId) !== null
+    const warmup = warmupIn(tx, cp, pos.lessonId, row.id)
+    const hasWarmup = warmup.prompts.length > 0
     const before = readLessonRow(tx, {
       courseId: cp.course.id,
       lessonId: pos.lessonId,
@@ -570,7 +638,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     const entered = enterLesson(before, pos.lessonId, {
       now: at,
       sessionId: row.id,
-      hasWarmup,
+      warmupCount: warmup.prompts.length,
     })
     if (entered.row !== before) {
       const values = fromLessonProgress(cp.course.id, entered.row)
@@ -593,6 +661,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
       cp,
       lessonId: pos.lessonId,
       pickingUp: entered.pickingUp,
+      warmup,
     }
     return {
       ...base,
@@ -609,6 +678,11 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         },
         skip:
           lessonPos.step === "done" ? null : { lessonId: pos.lessonId, number },
+        timeUp: {
+          unit: "lesson",
+          step: stepOf(lessonPos),
+          hasAnswers: loaded.lesson.keyQuestions.length > 0,
+        },
       },
       unit:
         lessonPos.step === "warmup"
@@ -638,6 +712,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     if (cp) queueFollowUps(tx, cp.loaded, null, at) // v1.2 D44(b)
     if (!cp) throw new Error(`Session ${row.id} has a checkpoint but no course`)
     const status = checkpointStatus(cp, pos.moduleId)
+    const unit = checkpointUnit(tx, row, cp, pos)
     return {
       ...base,
       expected: { session: pos, lesson: null },
@@ -647,8 +722,9 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         title: `Checkpoint ${checkpointNumber(cp.course, pos.moduleId)}`,
         subtitle: cp.course.title,
         tag: status === "done" ? "done" : "open",
+        timeUp: unit.result ? null : { unit: "checkpoint" },
       },
-      unit: checkpointUnit(tx, row, cp, pos, day),
+      unit,
     }
   }
 
@@ -668,6 +744,7 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         timer: "none",
         steps: null,
         skip: null,
+        timeUp: null,
       },
       // No event brought it here: × did.
       unit: courseCompleteUnit(tx, cp, row.lastEventId === null),
@@ -684,8 +761,47 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
       timer: "used",
       steps: null,
       skip: null,
+      timeUp: null,
     },
     unit: summaryUnit(tx, row, cp, settings.sessionMinutes, day),
+  }
+}
+
+/**
+ * One review of the queue as the player shows it. An exercise's brief goes
+ * into `briefs`, without the learner's guesses: they belong to the lesson,
+ * not to this review.
+ */
+export function reviewItemView(
+  cp: CourseState | null,
+  item: ReviewQueueItem,
+  briefs: Record<string, BriefView>
+): ReviewItemView {
+  if (!cp) throw new Error(`Review of an unknown course ${item.courseId}`)
+  const loaded = lessonTeaching(cp, item.conceptId)
+  const rendered = renderedLesson(cp.course.id, loaded.lesson.id)
+  const v = item.version
+  let version: ReviewVersionView
+  if (v.kind === "prompt") {
+    const prompt = rendered.concepts[item.conceptId]?.[v.index]
+    if (!prompt) throw new Error(`No prompt ${v.index} for ${item.conceptId}`)
+    version = { kind: "prompt", ...prompt }
+  } else {
+    const e = loaded.lesson.exercises.find((e) => e.id === v.exerciseId)
+    if (!e) throw new Error(`No exercise ${v.exerciseId}`)
+    const view = exerciseItem(rendered, e)
+    briefs[view.briefKey] ??= {
+      courseId: cp.course.id,
+      lesson: rendered,
+      guessPicks: {},
+    }
+    version = { kind: "exercise", ...view }
+  }
+  return {
+    courseId: cp.course.id,
+    courseTitle: cp.course.title,
+    conceptId: item.conceptId,
+    version,
   }
 }
 
@@ -700,37 +816,9 @@ function reviewUnit(
     return courses.get(id) ?? null
   }
   const briefs: Record<string, BriefView> = {}
-  const items = reviewQueueOf(row).map((item): ReviewItemView => {
-    const cp = course(item.courseId)
-    if (!cp) throw new Error(`Review of an unknown course ${item.courseId}`)
-    const loaded = lessonTeaching(cp, item.conceptId)
-    const rendered = renderedLesson(cp.course.id, loaded.lesson.id)
-    const v = item.version
-    let version: ReviewVersionView
-    if (v.kind === "prompt") {
-      const prompt = rendered.concepts[item.conceptId]?.[v.index]
-      if (!prompt) throw new Error(`No prompt ${v.index} for ${item.conceptId}`)
-      version = { kind: "prompt", ...prompt }
-    } else {
-      const e = loaded.lesson.exercises.find((e) => e.id === v.exerciseId)
-      if (!e) throw new Error(`No exercise ${v.exerciseId}`)
-      const view = exerciseItem(rendered, e)
-      // Reviews show the brief without the learner's guesses: they belong
-      // to the lesson, not to this review.
-      briefs[view.briefKey] ??= {
-        courseId: cp.course.id,
-        lesson: rendered,
-        guessPicks: {},
-      }
-      version = { kind: "exercise", ...view }
-    }
-    return {
-      courseId: cp.course.id,
-      courseTitle: cp.course.title,
-      conceptId: item.conceptId,
-      version,
-    }
-  })
+  const items = reviewQueueOf(row).map((item) =>
+    reviewItemView(course(item.courseId), item, briefs)
+  )
   return {
     kind: "reviews",
     items,
@@ -744,13 +832,16 @@ function reviewUnit(
 export const briefKey = (courseId: string, lessonId: string) =>
   `${courseId}/${lessonId}`
 
-function renderedLesson(courseId: string, lessonId: string): RenderedLesson {
+export function renderedLesson(
+  courseId: string,
+  lessonId: string
+): RenderedLesson {
   const rendered = getRenderedLesson(courseId, lessonId)
   if (!rendered) throw new Error(`No lesson ${courseId}:${lessonId}`)
   return rendered
 }
 
-function exerciseItem(
+export function exerciseItem(
   rendered: RenderedLesson,
   exercise: Exercise,
   /** A checkpoint's own rendered exercises, from its file (v1.2 D4). */
@@ -782,6 +873,10 @@ function readAnswered(tx: Tx, attemptId: string): AnsweredView | null {
 /** The draft key of a lesson's Recall text (§6). */
 export const recallDraftKey = (courseId: string, lessonId: string) =>
   `recall:${courseId}:${lessonId}`
+
+/** The draft key of the Read section reached (D22). */
+export const readDraftKey = (courseId: string, lessonId: string) =>
+  `read:${courseId}:${lessonId}`
 
 function readDraft(db: Conn, key: string): DraftView | null {
   return db.select().from(draft).where(eq(draft.key, key)).get() ?? null
@@ -820,6 +915,20 @@ function recallUnit(
   }
 }
 
+/** The draft key of a review prompt's unrevealed text (v1.3 D4). */
+export const reviewDraftKey = (
+  courseId: string,
+  conceptId: string,
+  promptIndex: number
+) => `review:${courseId}:${conceptId}:${promptIndex}`
+
+/** The draft key of a warm-up prompt's unrevealed text (v1.3 D4). */
+export const warmupDraftKey = (
+  courseId: string,
+  lessonId: string,
+  conceptId: string
+) => `warmup:${courseId}:${lessonId}:${conceptId}`
+
 /** The draft key of a short answer's text (§6). */
 export const shortDraftKey = (courseId: string, exerciseId: string) =>
   `short:${courseId}:${exerciseId}`
@@ -830,9 +939,10 @@ interface LessonCtx {
   cp: CourseState
   lessonId: string
   pickingUp: boolean
+  warmup: SessionWarmup
 }
 
-function lessonOf(cp: CourseState, lessonId: string) {
+export function lessonOf(cp: CourseState, lessonId: string) {
   const loaded = cp.loaded.lessonsById.get(lessonId)
   if (!loaded) throw new Error(`No lesson ${cp.course.id}:${lessonId}`)
   return loaded
@@ -862,22 +972,63 @@ function lessonBrief(db: Conn, courseId: string, lessonId: string): BriefView {
   }
 }
 
-/** The warm-up's prompts from its source lesson (§7.3). */
-function warmupOf(cp: CourseState, lessonId: string) {
-  const source = warmupSource(cp, lessonId)
-  if (source === null) return null
+/**
+ * The concepts session `sessionId` has reviewed in the course: the distinct
+ * concept ids of its `review` attempts there, retries included (v1.3 D35).
+ */
+export function reviewedInSession(
+  db: Conn,
+  sessionId: string,
+  courseId: string
+): Set<string> {
+  const rows = db
+    .selectDistinct({ conceptId: attempt.conceptId })
+    .from(attempt)
+    .where(
+      and(
+        eq(attempt.sessionId, sessionId),
+        eq(attempt.courseId, courseId),
+        eq(attempt.context, "review")
+      )
+    )
+    .all()
+  return new Set(rows.flatMap((r) => (r.conceptId ? [r.conceptId] : [])))
+}
+
+/** A lesson's warm-up in a session; no prompts means no warm-up. */
+export interface SessionWarmup {
+  sourceId: string | null
+  prompts: WarmupPrompt[]
+}
+
+/**
+ * A lesson's warm-up in a session: its source lesson (§7.3) and the prompts
+ * left after the session's reviews. Everything that asks whether a lesson
+ * has a warm-up, or how long it is, reads it here (v1.3 D36).
+ */
+export function warmupIn(
+  db: Conn,
+  cp: CourseState,
+  lessonId: string,
+  sessionId: string
+): SessionWarmup {
+  const sourceId = warmupSource(cp, lessonId)
+  if (sourceId === null) return { sourceId, prompts: [] }
   return {
-    sourceId: source,
-    prompts: warmupPrompts(lessonOf(cp, source).lesson),
+    sourceId,
+    prompts: warmupPrompts(
+      lessonOf(cp, sourceId).lesson,
+      reviewedInSession(db, sessionId, cp.course.id)
+    ),
   }
 }
 
 function warmupUnit(
-  { cp, lessonId, pickingUp }: LessonCtx,
+  { cp, lessonId, pickingUp, warmup: w }: LessonCtx,
   index: number
 ): WarmupUnitView {
-  const w = warmupOf(cp, lessonId)
-  if (!w) throw new Error(`Lesson ${lessonId} has no warm-up`)
+  if (w.sourceId === null || w.prompts.length === 0)
+    throw new Error(`Lesson ${lessonId} has no warm-up`)
   const rendered = renderedLesson(cp.course.id, w.sourceId)
   return {
     kind: "warmup",
@@ -937,6 +1088,7 @@ function beyondOf(lesson: Lesson, rendered: RenderedLesson): BeyondView {
 function readUnit({ tx, cp, lessonId, pickingUp }: LessonCtx): ReadUnitView {
   const loaded = lessonOf(cp, lessonId)
   const brief = lessonBrief(tx, cp.course.id, lessonId)
+  const placeKey = readDraftKey(cp.course.id, lessonId)
   return {
     kind: "read",
     courseId: cp.course.id,
@@ -945,6 +1097,8 @@ function readUnit({ tx, cp, lessonId, pickingUp }: LessonCtx): ReadUnitView {
     readMinutes: loaded.readMinutes,
     brief,
     beyond: beyondOf(loaded.lesson, brief.lesson),
+    placeKey,
+    place: readDraft(tx, placeKey),
   }
 }
 
@@ -1058,7 +1212,7 @@ function recallExercisesUnit(
  * in-app course, in a built checkpoint's file, on the lesson of its module
  * it names (v1.2 D4).
  */
-function lessonWithExercise(cp: CourseState, exerciseId: string) {
+export function lessonWithExercise(cp: CourseState, exerciseId: string) {
   for (const l of cp.loaded.lessons) {
     const exercise = l.lesson.exercises.find((e) => e.id === exerciseId)
     if (exercise) return { loaded: l, exercise }
@@ -1076,8 +1230,7 @@ function checkpointUnit(
   tx: Tx,
   row: SessionRow,
   cp: CourseState,
-  pos: Extract<SessionPosition, { unit: "checkpoint" }>,
-  day: Day
+  pos: Extract<SessionPosition, { unit: "checkpoint" }>
 ): CheckpointUnitView {
   const courseId = cp.course.id
   const mod = moduleById(cp.course, pos.moduleId)
@@ -1115,63 +1268,135 @@ function checkpointUnit(
     answered: !over && pos.answered ? readAnswered(tx, pos.answered) : null,
     briefs,
     drafts,
-    mastery: over ? masterySummary(tx, cp, mod.id, day) : null,
+    result: over ? checkpointResult(tx, cp, mod.id) : null,
   }
 }
 
-/** WF-G2: the score from every session's answers, then each concept. */
-function masterySummary(
+/**
+ * WF-K1: the module's exercises from every session's attempts, grouped by
+ * lesson (v1.3 D53, D54). Right and wrong come from the first non-retry
+ * attempt by the rule `checkpointScore` uses, and the score is its result.
+ */
+function checkpointResult(
   tx: Tx,
   cp: CourseState,
-  moduleId: string,
-  day: Day
-): MasterySummaryView {
+  moduleId: string
+): CheckpointResultView {
   const courseId = cp.course.id
   const mod = moduleById(cp.course, moduleId)
   const attempts = tx
-    .select({
-      exerciseId: attempt.exerciseId,
-      correct: attempt.correct,
-      selfMark: attempt.selfMark,
-      isRetry: attempt.isRetry,
-      answeredAt: attempt.answeredAt,
-    })
+    .select()
     .from(attempt)
     .where(
       and(eq(attempt.courseId, courseId), eq(attempt.context, "checkpoint"))
     )
+    .orderBy(attempt.answeredAt, sql`rowid`)
     .all()
     .flatMap((a) => (a.exerciseId ? [{ ...a, exerciseId: a.exerciseId }] : []))
-  const { right, total } = checkpointScore(
-    mod,
-    attempts,
-    new Set(
-      mod.checkpoint.filter(
-        (id) => lessonWithExercise(cp, id).exercise.unresolved
+  const unresolved = new Set(
+    mod.checkpoint.filter(
+      (id) => lessonWithExercise(cp, id).exercise.unresolved
+    )
+  )
+  const { right, total } = checkpointScore(mod, attempts, unresolved)
+  const own = cp.course.lessonOutlines
+    ? getRenderedCheckpoint(courseId, mod.id)
+    : null
+  const lessonOfConcept = new Map(
+    mod.lessons.flatMap((lessonId) =>
+      lessonOf(cp, lessonId).lesson.concepts.map(
+        (c) => [c.id, lessonId] as const
       )
     )
   )
-  const schedules = new Map(
-    tx
-      .select()
-      .from(conceptSchedule)
-      .where(eq(conceptSchedule.courseId, courseId))
-      .all()
-      .map((r) => [r.conceptId, r])
-  )
+  // Asked order: the module's exercises as first answered.
+  const first = new Map<string, (typeof attempts)[number]>()
+  for (const a of attempts) {
+    // Another module's answers fall out in `groupByLesson`, which lists
+    // only this module's lessons.
+    if (a.isRetry) continue
+    if (!first.has(a.exerciseId)) first.set(a.exerciseId, a)
+  }
+  const rows = [...first.values()].flatMap((a) => {
+    if (unresolved.has(a.exerciseId)) return []
+    const { loaded, exercise } = lessonWithExercise(cp, a.exerciseId)
+    const rendered = renderedLesson(courseId, loaded.lesson.id)
+    const view = exerciseItem(rendered, exercise, own)
+    const ok = a.correct === true || a.selfMark === "full"
+    return [
+      {
+        lessonId: laterLesson(
+          mod.lessons,
+          lessonOfConcept,
+          exercise.concepts,
+          loaded.lesson.id
+        ),
+        exerciseId: a.exerciseId,
+        attemptId: a.id,
+        right: ok,
+        prompt: view.rendered.prompt,
+        answer: ok ? null : resultAnswer(view, a.response as ItemAnswer | null),
+      },
+    ]
+  })
+  const groups = groupByLesson(mod.lessons, rows).map((g) => ({
+    lessonId: g.lessonId,
+    number: lessonNumber(cp.course, g.lessonId),
+    title: lessonOf(cp, g.lessonId).lesson.title,
+    readMinutes: lessonOf(cp, g.lessonId).readMinutes,
+    right: g.right,
+    total: g.rows.length,
+    rows: g.rows.map((r) => ({
+      exerciseId: r.exerciseId,
+      attemptId: r.attemptId,
+      right: r.right,
+      prompt: r.prompt,
+      answer: r.answer,
+    })),
+  }))
+  const briefs: Record<string, BriefView> = {}
+  for (const g of groups)
+    if (g.right < g.total)
+      briefs[g.lessonId] = {
+        courseId,
+        lesson: renderedLesson(courseId, g.lessonId),
+        guessPicks: {},
+      }
   return {
-    heading: moduleMasteryHeading(checkpointNumber(cp.course, moduleId)),
+    heading: moduleCheckpointHeading(checkpointNumber(cp.course, moduleId)),
     score: scoreLabel(right, total),
-    concepts: mod.lessons.flatMap((lessonId) =>
-      lessonOf(cp, lessonId).lesson.concepts.map((c) => {
-        const s = schedules.get(c.id)
-        return {
-          conceptId: c.id,
-          statement: c.statement,
-          mastery: s ? mastery(s, day) : ("not_yet_reviewed" as const),
-        }
-      })
-    ),
+    groups,
+    nextLine: nextLine(total - right),
+    briefs,
+  }
+}
+
+/** What the learner gave, in the words under a wrong row (D55). */
+function resultAnswer(
+  view: ExerciseItemView,
+  given: ItemAnswer | null
+): ResultAnswerView | null {
+  if (given?.kind !== "exercise") return null
+  const r = given.response
+  const options = (o: Record<string, HastRoot> | undefined, id: string) =>
+    o?.[id] ?? null
+  switch (r.type) {
+    case "mc":
+    case "scenario":
+      return {
+        label: "You picked",
+        text: null,
+        hast: options(view.rendered.options, r.optionId),
+      }
+    case "spot":
+      return {
+        label: "You picked",
+        text: null,
+        hast: options(view.rendered.sentences, r.sentenceId),
+      }
+    case "fill":
+    case "short":
+      return { label: "You wrote", text: r.text, hast: null }
   }
 }
 
@@ -1253,6 +1478,7 @@ function summaryUnit(
   return {
     kind: "summary",
     line,
+    confetti: celebratesSession(work),
     keepGoing: holds
       ? { courseId: row.courseId, fromCourse: row.fromCourseId !== null }
       : null,
@@ -1263,6 +1489,8 @@ function summaryUnit(
 
 interface Applied {
   position: SessionPosition
+  /** Recall does not fit and `read-done` has no answer: nothing was written (v1.3 D28). */
+  ask?: RecallAsk
   reviewQueue?: ReviewQueueItem[]
   checkpointQueue?: string[] | null
   skipUndo?: SkipUndo
@@ -1290,7 +1518,7 @@ export async function applyPlayerEvent(
     if (!row) throw new DalError("unknown_session", `No session ${sessionId}`)
     if (row.lastEventId === env.id) return { ok: true }
     if (
-      env.event.kind === "answer" &&
+      (env.event.kind === "answer" || env.event.kind === "warmup-next") &&
       tx
         .select({ id: attempt.id })
         .from(attempt)
@@ -1322,6 +1550,9 @@ export async function applyPlayerEvent(
     const activeMs = Math.max(row.activeMs, Math.round(env.activeMs))
     const current = { ...row, activeMs }
     const applied = apply(tx, current, env, { at, day })
+    // The Recall question writes nothing: no position, event id, active
+    // time or shown-up day (v1.3 D28).
+    if (applied.ask) return { ok: false, ask: applied.ask }
     const ending = applied.position.unit === "end" && row.endedAt === null
     tx.update(session)
       .set({
@@ -1403,13 +1634,22 @@ function applyReviewEvent(
       conceptId: item.conceptId,
       exerciseId:
         item.version.kind === "exercise" ? item.version.exerciseId : null,
-      response: event.answer,
+      response: withCleanTyped(event.answer),
       ...marked,
       isRetry,
       day,
       answeredAt: at,
     })
     .run()
+  if (item.version.kind === "prompt")
+    tx.delete(draft)
+      .where(
+        eq(
+          draft.key,
+          reviewDraftKey(item.courseId, item.conceptId, item.version.index)
+        )
+      )
+      .run()
 
   // The schedule and the version cursor move on a first answer only (§7.4).
   const where = and(
@@ -1630,9 +1870,9 @@ function applyLessonEvent(
     }
   }
 
-  const warmup = warmupOf(cp, pos.lessonId)
+  const warmup = warmupIn(tx, cp, pos.lessonId, row.id)
   const shape: LessonShape = {
-    warmupCount: warmup?.prompts.length ?? 0,
+    warmupCount: warmup.prompts.length,
     guessCount: lesson.guesses.length,
     recallQueueLength: current.recallQueue?.length ?? 0,
     keyQuestionCount: lesson.keyQuestions.length,
@@ -1653,26 +1893,35 @@ function applyLessonEvent(
       .run()
 
   /**
-   * After a move to `to`: a step that starts a new budget unit starts only
-   * if the budget allows it (§7.7), otherwise the session ends there, and
-   * the lesson resumes at `to` next time.
+   * Whether the step at `to` may start: a step that starts a new budget
+   * unit starts only if the budget allows it (§7.7). Returns the estimate
+   * it was checked against, or null when there was no check.
    */
-  const moved = (to: LessonPosition): Applied => {
-    if (!startsBudgetUnit(from, to)) return { position: pos }
+  const fitsAt = (to: LessonPosition) => {
+    if (!startsBudgetUnit(from, to)) return { fits: true, estimate: null }
+    const estimate = lessonUnitEstimate(to, {
+      ...shape,
+      readMinutes: loaded.readMinutes,
+      recallQueueLength: current.recallQueue?.length ?? null,
+    })
     const fits = budgetAllows({
       kind: row.kind,
       minutes: row.minutes,
       activeMs: row.activeMs,
-      estimateSeconds: lessonUnitEstimate(to, {
-        ...shape,
-        readMinutes: loaded.readMinutes,
-        recallQueueLength: current.recallQueue?.length ?? null,
-      }),
+      estimateSeconds: estimate,
     })
-    return fits
-      ? { position: pos }
-      : { position: endPosition(sessionMadeComplete(tx, row, cp)) }
+    return { fits, estimate }
   }
+  const ended = (): Applied => ({
+    position: endPosition(sessionMadeComplete(tx, row, cp)),
+  })
+
+  /**
+   * After a move to `to`: when the step does not fit, the session ends
+   * there, and the lesson resumes at `to` next time.
+   */
+  const moved = (to: LessonPosition): Applied =>
+    fitsAt(to).fits ? { position: pos } : ended()
 
   /** Step 5 finished or skipped: the lesson is *Completed* (§7.3, R1). */
   const complete = (): Applied => {
@@ -1730,6 +1979,40 @@ function applyLessonEvent(
   switch (event.kind) {
     case "warmup-next": {
       const position = advance({ kind: "warmup-next" })
+      // The prompt just left is one attempt row, never an answer to grade or
+      // schedule (v1.3 D1, D2).
+      // A saved index past the warm-up's prompts (its content changed) still
+      // moves on; there is no prompt to record.
+      const index = from.step === "warmup" ? from.index : -1
+      const prompt = warmup.prompts[index]
+      if (prompt) {
+        const typed = cleanTyped(event.typed)
+        tx.insert(attempt)
+          .values({
+            id: env.id,
+            sessionId: row.id,
+            context: "warmup",
+            courseId,
+            conceptId: prompt.conceptId,
+            response: {
+              lesson: pos.lessonId,
+              prompt: index,
+              ...(typed ? { typed } : {}),
+            },
+            isRetry: false,
+            day,
+            answeredAt: at,
+          })
+          .run()
+        tx.delete(draft)
+          .where(
+            eq(
+              draft.key,
+              warmupDraftKey(courseId, pos.lessonId, prompt.conceptId)
+            )
+          )
+          .run()
+      }
       save(position)
       return moved(position)
     }
@@ -1762,8 +2045,22 @@ function applyLessonEvent(
     }
     case "read-done": {
       const position = advance({ kind: "read-done" })
+      // Decided before anything is saved: the question writes nothing
+      // (v1.3 D27, D28).
+      const { fits, estimate } = fitsAt(position)
+      if (!fits && event.recall === undefined && estimate !== null)
+        return {
+          position: pos,
+          ask: { recallSeconds: estimate, activeMs: row.activeMs },
+        }
       save(position)
-      return moved(position)
+      // Nothing is kept once the reading is done (D23).
+      tx.delete(draft)
+        .where(eq(draft.key, readDraftKey(courseId, pos.lessonId)))
+        .run()
+      // **Recall now** skips this one check; **Stop for today** ends here
+      // with the lesson at Recall, as today.
+      return fits || event.recall === "now" ? { position: pos } : ended()
     }
     case "recall-write": {
       const position = advance({ kind: "recall-write" })
@@ -1900,7 +2197,7 @@ function afterTarget(
     finished,
     next:
       cp && target
-        ? { target, estimateSeconds: targetEstimate(cp, target) }
+        ? { target, estimateSeconds: targetEstimate(tx, cp, target, row.id) }
         : null,
   })
   if (position.unit === "checkpoint" && cp) {
@@ -1918,12 +2215,34 @@ function afterTarget(
 // --- Exit and drafts --------------------------------------------------------
 
 const DRAFT_KEY =
-  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5])$/
+  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|note:[a-z0-9-]+:[a-z0-9-]+:q[1-5]|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+|read:[a-z0-9-]+:[a-z0-9-]+)$/
+
+/**
+ * A Read place is kept only while its lesson has not got past Read (D22),
+ * so a save that arrives after `read-done`, late or from another tab, leaves
+ * no row; one from Read just left the other way (Previous, a skip) is kept.
+ */
+function beforeRecall(tx: Tx, key: string): boolean {
+  const [, courseId, lessonId] = key.split(":")
+  const row = tx
+    .select({ position: lessonProgress.position })
+    .from(lessonProgress)
+    .where(
+      and(
+        eq(lessonProgress.courseId, courseId),
+        eq(lessonProgress.lessonId, lessonId)
+      )
+    )
+    .get()
+  const step = row?.position?.step
+  return step === "warmup" || step === "guess" || step === "read"
+}
 
 function upsertDrafts(tx: Tx, drafts: readonly DraftView[]): void {
   for (const d of drafts) {
     if (!DRAFT_KEY.test(d.key))
       throw new DalError("bad_draft", `Not a draft key: ${d.key}`)
+    if (d.key.startsWith("read:") && !beforeRecall(tx, d.key)) continue
     tx.insert(draft)
       .values(d)
       .onConflictDoUpdate({
@@ -1947,7 +2266,9 @@ export async function saveDraftText(d: DraftView): Promise<void> {
  * **×** (§7.7, #28): saves the drafts and the active time and ends the session.
  * The position stays, so there is no end screen, and `leaveTo` says where to
  * go. A session that made its course *Complete* moves to that screen first
- * (`leaveTo` null). Exiting an ended session only saves.
+ * (`leaveTo` null). Exiting an ended session only saves, and leaves unless
+ * it is on the course-complete screen: × on the Recall question has just
+ * ended it, or another tab did (v1.3 D32).
  */
 export async function exitPlayerSession(
   sessionId: string,
@@ -1961,7 +2282,11 @@ export async function exitPlayerSession(
     upsertDrafts(tx, input.drafts)
     if (row.endedAt !== null)
       return {
-        leaveTo: row.position.unit === "end" ? null : returnPath(tx, row),
+        leaveTo:
+          row.position.unit === "end" &&
+          row.position.screen === "course-complete"
+            ? null
+            : returnPath(tx, row),
       }
     const activeMs = Math.max(row.activeMs, Math.round(input.activeMs))
     const complete = sessionMadeComplete(tx, row, courseOf(tx, row))
@@ -2075,9 +2400,10 @@ function restoreSkippedTo(tx: Tx, row: SessionRow, skipEventId: string) {
     now.lastSessionId !== row.id
   )
     return
+  const warmupCount = warmupIn(tx, cp, lessonId, row.id).prompts.length
   const untouched = samePosition(
     now.position,
-    before?.position ?? firstLessonPosition(warmupSource(cp, lessonId) !== null)
+    entryPosition(before ?? undefined, row.id, warmupCount)
   )
   if (!untouched) return
   const where = and(

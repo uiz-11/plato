@@ -6,7 +6,12 @@ import { z } from "zod"
 
 import { requireLearner } from "@/lib/auth/learner"
 import { Id } from "@/lib/content/schema"
+import {
+  lookBackScreens,
+  type LookBackScreen,
+} from "@/components/plato/player/look-back-screens"
 import { isTransientDbError } from "@/lib/dal/errors"
+import { readExpected, readLookBack } from "@/lib/dal/lookback"
 import { NOTE_MAX_CHARS } from "@/lib/dal/notes"
 import {
   applyPlayerEvent,
@@ -14,7 +19,11 @@ import {
   saveDraftText,
   undoPlayerSkip,
 } from "@/lib/dal/player"
-import type { EventResult, PlayerEnvelope } from "@/lib/engine/player"
+import type {
+  EventResult,
+  ExpectedPosition,
+  PlayerEnvelope,
+} from "@/lib/engine/player"
 
 // The player's actions (§8.3, §8.4). Every input is parsed here: actions are
 // reachable by direct POST.
@@ -74,7 +83,11 @@ const ExerciseResponse = z.discriminatedUnion("type", [
 ])
 
 const ItemAnswer = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("rating"), grade: Grade }),
+  z.strictObject({
+    kind: z.literal("rating"),
+    grade: Grade,
+    typed: z.string().optional(),
+  }),
   z.strictObject({
     kind: z.literal("exercise"),
     response: ExerciseResponse,
@@ -84,9 +97,16 @@ const ItemAnswer = z.discriminatedUnion("kind", [
 
 // Each task adds the events of the screens it builds (§15).
 const PlayerEvent = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("warmup-next") }),
+  z.strictObject({
+    kind: z.literal("warmup-next"),
+    typed: z.string().optional(),
+  }),
   z.strictObject({ kind: z.literal("guess-lock"), optionId: Id }),
-  z.strictObject({ kind: z.literal("read-done") }),
+  // The answer to the Recall question (v1.3 D27).
+  z.strictObject({
+    kind: z.literal("read-done"),
+    recall: z.enum(["now", "stop"]).optional(),
+  }),
   z.strictObject({
     kind: z.literal("note-stick"),
     text: z.string().trim().min(1).max(NOTE_MAX_CHARS),
@@ -230,4 +250,40 @@ export async function undoSkip(
 export async function saveDraft(input: unknown): Promise<void> {
   await requireLearner()
   await saveDraftText(Draft.parse(input))
+}
+
+/**
+ * The look-back (v1.3 D12, D39): what the session has finished, as screens
+ * with their content rendered here. Read-only; `ok: false` when it cannot be
+ * read, and the client then does not open it.
+ */
+export async function lookBack(
+  sessionId: unknown
+): Promise<{ ok: true; screens: LookBackScreen[] } | { ok: false }> {
+  await requireLearner()
+  try {
+    const list = await readLookBack(SessionId.parse(sessionId))
+    return { ok: true, screens: lookBackScreens(list) }
+  } catch (error) {
+    unstable_rethrow(error)
+    console.error(error)
+    return { ok: false }
+  }
+}
+
+/** The position the session is at, for **Back to …** to compare (D39). */
+export async function currentPlace(
+  sessionId: unknown
+): Promise<{ ok: true; expected: ExpectedPosition } | { ok: false }> {
+  await requireLearner()
+  try {
+    return {
+      ok: true,
+      expected: await readExpected(SessionId.parse(sessionId)),
+    }
+  } catch (error) {
+    unstable_rethrow(error)
+    console.error(error)
+    return { ok: false }
+  }
 }

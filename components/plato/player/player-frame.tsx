@@ -15,12 +15,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { lessonSkippedToast } from "@/lib/engine/labels"
-import { minutesUsedLabel, timerLabel } from "@/lib/engine/player"
+import { cn } from "@/lib/utils"
+import {
+  minutesUsedLabel,
+  timeLeft,
+  timeUpLine,
+  type ExpectedPosition,
+  type TimeUpPlace,
+} from "@/lib/engine/player"
 import type { SessionKind } from "@/lib/engine/types"
 
-import type { ExpectedPosition } from "@/lib/engine/player"
-
 import { newEventId, usePlayer } from "./runtime"
+import { TimeUpProvider } from "./time-up"
 
 /** The lesson ⋯ *Mark as skipped* skips, and where the server has it. */
 export interface SkipTarget {
@@ -46,10 +52,15 @@ export interface FrameProps {
   progress?: React.ReactNode
   /** *Mark as skipped* in ⋯, while a lesson is the current unit (§9.2). */
   skip?: SkipTarget | null
+  /** Where the learner is, for the time-up line (v1.3 D33). */
+  timeUp?: TimeUpPlace | null
   children: React.ReactNode
 }
 
-/** Re-renders every second while the tab is visible, for the timer. */
+/**
+ * Re-renders every second while the tab is visible, for the timer and the
+ * time-up line, which shows with the timer hidden too (v1.3 D33).
+ */
 function useTick(on: boolean) {
   const [, setTick] = useState(0)
   useEffect(() => {
@@ -79,6 +90,7 @@ export function PlayerFrame({
   timer,
   progress,
   skip = null,
+  timeUp = null,
   children,
 }: FrameProps) {
   const player = usePlayer()
@@ -100,7 +112,7 @@ export function PlayerFrame({
   )
   const router = useRouter()
   const ended = timer !== "live"
-  useTick(timer === "live" && !hidden)
+  useTick(timer === "live")
 
   const toggleTimer = () => {
     const next = !hidden
@@ -148,12 +160,28 @@ export function PlayerFrame({
     })
   }
 
-  const time =
-    timer === "live"
-      ? timerLabel(kind, minutes, player.activeMs())
-      : timer === "used"
-        ? minutesUsedLabel(activeMs)
-        : null
+  const left =
+    timer === "live" ? timeLeft(kind, minutes, player.activeMs()) : null
+  const time = left
+    ? left.label
+    : timer === "used"
+      ? minutesUsedLabel(activeMs)
+      : null
+
+  // The unit's own report wins: Recall exercises move on to step 5 locally.
+  const place: TimeUpPlace | null =
+    timeUp?.unit === "lesson" && player.lessonStep
+      ? { ...timeUp, step: player.lessonStep.step }
+      : timeUp
+  const line = left?.up && place && !player.asking ? timeUpLine(place) : null
+
+  // Announced once when it appears or changes, politely (L1 note 2).
+  const said = useRef<string | null>(null)
+  useEffect(() => {
+    if (line && line !== said.current) player.announce(line)
+    said.current = line
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line])
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -189,7 +217,11 @@ export function PlayerFrame({
         {time !== null && !hidden ? (
           <span
             data-slot="player-timer"
-            className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+            // Time's up in the foreground colour (L1 note 1, v1.3 D33).
+            className={cn(
+              "text-xs whitespace-nowrap tabular-nums",
+              left?.up ? "text-foreground" : "text-muted-foreground"
+            )}
           >
             {time}
           </span>
@@ -243,7 +275,7 @@ export function PlayerFrame({
         className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-6"
       >
         {progress}
-        {children}
+        <TimeUpProvider value={line}>{children}</TimeUpProvider>
       </main>
     </div>
   )

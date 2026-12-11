@@ -15,21 +15,33 @@ import { unstable_rethrow, useRouter } from "next/navigation"
 import { toast } from "sonner"
 
 import {
+  currentPlace,
   exitSession,
   finishUnit,
+  lookBack as readLookBack,
   recordEvent,
   saveDraft,
   undoSkip,
 } from "@/app/actions/player"
-import { stepOf, type LessonStep } from "@/lib/engine/lesson"
+import { samePosition, stepOf, type LessonStep } from "@/lib/engine/lesson"
 import type {
   EventResult,
   ExpectedPosition,
   PlayerEnvelope,
   PlayerEvent,
+  RecallAsk,
 } from "@/lib/engine/player"
 
-import { chooseDraft, exclusiveRunner, type DraftCopy } from "./logic"
+import type { LookBackScreen } from "./look-back-screens"
+import {
+  answeredAt,
+  backLabel,
+  chooseDraft,
+  exclusiveRunner,
+  firstScreenOf,
+  screensBefore,
+  type DraftCopy,
+} from "./logic"
 import { Outbox } from "./outbox"
 
 // What every player screen shares (§8.4): the outbox, the active time, the
@@ -54,12 +66,14 @@ interface PlayerRuntime {
    * Sends a unit's last event once the outbox is empty; the next unit
    * arrives with the answer. Call inside a transition for a pending state.
    * Ignored while another finish or **×** is under way. Resolves true when
-   * the server applied it.
+   * the server applied it. When the server asks the Recall question
+   * instead, the tab takes its active time if larger and `onAsk` runs; that
+   * is not a rejection (v1.3 D28, D31).
    */
   finish: (
     event: PlayerEvent,
     expected: ExpectedPosition,
-    opts?: { id?: string }
+    opts?: { id?: string; onAsk?: (ask: RecallAsk) => void }
   ) => Promise<boolean>
   /**
    * The position the unit is at now, as it moves locally: a unit reports it
@@ -76,8 +90,17 @@ interface PlayerRuntime {
   lessonStep: { lessonId: string; step: LessonStep | null } | undefined
   /** Undo on the "Lesson N skipped" toast (§8.3), naming the skip's event. */
   undoSkip: (lessonId: string, skipEventId: string) => Promise<void>
-  /** **×**: saves drafts and the active time, then leaves or ends (§7.7). */
+  /**
+   * **×**: saves drafts and the active time, then leaves or ends (§7.7).
+   * An event set with `setExitEvent` is sent first, directly (v1.3 D32).
+   */
   exit: () => Promise<void>
+  /** What **×** sends before it exits, while the Recall question shows. */
+  setExitEvent: (
+    e: { event: PlayerEvent; expected: ExpectedPosition } | null
+  ) => void
+  /** The Recall question shows: no time-up line (v1.3 D33). */
+  asking: boolean
   /** A finish or **×** is under way: the other waits (× is disabled). */
   busy: boolean
   /**
@@ -96,6 +119,32 @@ interface PlayerRuntime {
    */
   arrived: () => boolean
   saving: boolean
+  /**
+   * The look-back (v1.3 D39): the screens it walks and the one it shows, or
+   * null. Client state, not a position: it sends nothing and a reload lands
+   * on the real place.
+   */
+  lookBack: { screens: LookBackScreen[]; index: number } | null
+  /** Whether the live screen can open a look-back at all (Previous enabled). */
+  canGoBack: boolean
+  /** A look-back is waiting to open (v1.3 D39): **Previous** is busy. */
+  openingLookBack: boolean
+  /**
+   * Opens the look-back at the last screen, at the first of a step, or at
+   * the screen of an attempt (a row of the checkpoint result, v1.3 D55).
+   */
+  openLookBack: (
+    target?: { lessonId: string; step: LessonStep } | { attemptId: string }
+  ) => void
+  /** The **Back to …** button's name: the unit's own words (D42). */
+  backLabel: () => string
+  /** A unit whose place is not in the position (the result) names it here. */
+  setBackLabel: (label: string | null) => void
+  lookBackTo: (index: number) => void
+  /** Closes it; **Back to …** compares the place with the server's (D39). */
+  closeLookBack: () => void
+  /** Whether a look-back is open, readable at once from an event handler. */
+  isLookingBack: () => boolean
 }
 
 const Ctx = createContext<PlayerRuntime | null>(null)
@@ -110,6 +159,20 @@ export const newEventId = () => crypto.randomUUID()
 
 /** Shown when the server refuses an event (§8.3); toasts are announced. */
 export const REFUSED_TOAST = "Couldn't save that. Showing where you are."
+
+/**
+ * How long opening a look-back waits for the outbox to empty (v1.3 D39): about
+ * the time the header takes to show "Saving…". Past it the opening is given up
+ * once; the outbox keeps retrying, and nothing opens later by itself.
+ */
+export const LOOKBACK_WAIT_MS = 3000
+
+/** Shown when a look-back cannot open (v1.3 D39); toasts are announced. */
+export const LOOKBACK_TOAST =
+  "Couldn't open that. Try again once you're back online."
+
+/** Shown when the server could not read the list, with the network fine. */
+export const LOOKBACK_ERROR_TOAST = "Couldn't open that. Try again."
 
 /**
  * Shown when Undo on a skip no longer applies: the session moved on, or the
@@ -142,12 +205,18 @@ function useActiveTime(serverMs: number) {
     []
   )
 
-  useEffect(() => {
-    if (serverMs > read()) {
-      base.current = serverMs
-      if (since.current !== null) since.current = performance.now()
-    }
-  }, [serverMs, read])
+  /** Takes `ms` when it is ahead of the tab's own count. */
+  const adopt = useCallback(
+    (ms: number) => {
+      if (ms > read()) {
+        base.current = ms
+        if (since.current !== null) since.current = performance.now()
+      }
+    },
+    [read]
+  )
+
+  useEffect(() => adopt(serverMs), [serverMs, adopt])
 
   useEffect(() => {
     const sync = () => {
@@ -169,28 +238,43 @@ function useActiveTime(serverMs: number) {
     }
   }, [])
 
-  return read
+  return { read, adopt }
 }
 
 export function PlayerRuntimeProvider({
   sessionId,
   activeMs: serverActiveMs,
+  lookBackCount = 0,
   children,
 }: {
   sessionId: string
   activeMs: number
+  /** Finished items a look-back could open from the loaded screen (D41). */
+  lookBackCount?: number
   children: React.ReactNode
 }) {
   const router = useRouter()
-  const activeMs = useActiveTime(serverActiveMs)
+  const { read: activeMs, adopt: adoptActiveMs } = useActiveTime(serverActiveMs)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState("")
   const drafts = useRef(new Map<string, DraftCopy>())
   const position = useRef<ExpectedPosition | null>(null)
+  const backOverride = useRef<string | null>(null)
+  const [asking, setAsking] = useState(false)
+  const exitEvent = useRef<{
+    event: PlayerEvent
+    expected: ExpectedPosition
+  } | null>(null)
   const arrived = useRef(false)
   const [lessonStep, setLessonStep] =
     useState<PlayerRuntime["lessonStep"]>(undefined)
   const [busy, setBusy] = useState(false)
+  const [lookBack, setLookBack] = useState<PlayerRuntime["lookBack"]>(null)
+  const [sent, setSent] = useState(false)
+  const looking = useRef(false)
+  const opening = useRef(false)
+  const [openingLookBack, setOpeningLookBack] = useState(false)
+  const returnFocus = useRef<HTMLElement | null>(null)
   const [exclusive] = useState(() => exclusiveRunner(setBusy))
   const [resync, setResync] = useState(0)
   // The client's idea of the position was wrong: drop the unit's local
@@ -234,6 +318,9 @@ export function PlayerRuntimeProvider({
       send(event, expected, opts) {
         const env = envelope(event, expected, opts?.id)
         outbox.push(env, opts?.onSent)
+        // An answer alone leaves the item on screen, answered: it is not
+        // earlier than the screen, so it opens nothing for Previous.
+        if (event.kind !== "answer") setSent(true)
         return env.id
       },
       finish: async (event, expected, opts) => {
@@ -245,8 +332,11 @@ export function PlayerRuntimeProvider({
           arrived.current = true
           const env = envelope(event, expected, opts?.id)
           const result = await outbox.sendNow(() => finishUnit(sessionId, env))
-          if (!result.ok) rejected(result)
-          else applied = true
+          if (result.ok) applied = true
+          else if ("ask" in result && opts?.onAsk) {
+            adoptActiveMs(result.ask.activeMs)
+            opts.onAsk(result.ask)
+          } else rejected(result)
         })
         return applied
       },
@@ -279,12 +369,24 @@ export function PlayerRuntimeProvider({
         }).then(() => undefined),
       exit: () =>
         exclusive(async () => {
+          const before = exitEvent.current
+          if (before) {
+            // Never queued, so a stop that cannot be sent leaves nothing to
+            // re-send; whatever the answer, × still leaves (v1.3 D32).
+            const env = envelope(before.event, before.expected)
+            await outbox.sendNow(() => recordEvent(sessionId, env))
+          }
           const copies = [...drafts.current.values()]
           const result = await outbox.sendNow(() =>
             exitSession(sessionId, Math.round(activeMs()), copies)
           )
           if (!result.ok) rejected(result)
         }).then(() => undefined),
+      setExitEvent(e) {
+        exitEvent.current = e
+        setAsking(e !== null)
+      },
+      asking,
       setDraft(d) {
         drafts.current.set(d.key, d)
       },
@@ -296,8 +398,92 @@ export function PlayerRuntimeProvider({
         // The same text twice in a row would not be announced again.
         setMessage((m) => (m === text ? `${text}\u00a0` : text))
       },
+      lookBack,
+      canGoBack: lookBackCount > 0 || sent,
+      openingLookBack,
+      isLookingBack: () => looking.current,
+      backLabel: () => backOverride.current ?? backLabel(position.current),
+      setBackLabel(label) {
+        backOverride.current = label
+      },
+      openLookBack: async (target) => {
+        // A second press while it opens, or while it is open, does nothing.
+        if (opening.current || looking.current) return
+        opening.current = true
+        setOpeningLookBack(true)
+        try {
+          returnFocus.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null
+          let giveUp: ReturnType<typeof setTimeout> | undefined
+          const drained = await Promise.race([
+            outbox.drainClean(),
+            new Promise<false>((resolve) => {
+              giveUp = setTimeout(() => resolve(false), LOOKBACK_WAIT_MS)
+            }),
+          ]).finally(() => clearTimeout(giveUp))
+          if (!drained) {
+            toast(LOOKBACK_TOAST)
+            return
+          }
+          const result = await readLookBack(sessionId).catch(() => null)
+          if (!result) {
+            // The request itself failed: the connection.
+            toast(LOOKBACK_TOAST)
+            return
+          }
+          if (!result.ok) {
+            toast(LOOKBACK_ERROR_TOAST)
+            return
+          }
+          const screens = screensBefore(
+            result.screens,
+            answeredAt(position.current)
+          )
+          const at = !target
+            ? null
+            : "attemptId" in target
+              ? screens.findIndex((s) => s.attemptId === target.attemptId)
+              : firstScreenOf(screens, target.lessonId, target.step)
+          const index = at === null || at < 0 ? screens.length - 1 : at
+          if (index < 0) return
+          // Before the unit is hidden, so the blur that follows saves nothing.
+          looking.current = true
+          setLookBack({ screens, index })
+        } finally {
+          opening.current = false
+          setOpeningLookBack(false)
+        }
+      },
+      lookBackTo: (index) =>
+        setLookBack((lb) =>
+          lb
+            ? {
+                ...lb,
+                index: Math.max(0, Math.min(index, lb.screens.length - 1)),
+              }
+            : lb
+        ),
+      closeLookBack: async () => {
+        // At once: the learner is not kept waiting on the network.
+        const mine = position.current
+        looking.current = false
+        setLookBack(null)
+        requestAnimationFrame(() => returnFocus.current?.focus())
+        // Another tab may have moved on: take the server's place if it differs.
+        const place = await currentPlace(sessionId).catch(() => null)
+        if (place?.ok && mine && !samePosition(place.expected, mine)) {
+          setResync((n) => n + 1)
+          router.refresh()
+        }
+      },
     }
   }, [
+    lookBack,
+    lookBackCount,
+    openingLookBack,
+    sent,
     sessionId,
     activeMs,
     saving,
@@ -308,6 +494,9 @@ export function PlayerRuntimeProvider({
     outbox,
     exclusive,
     rejected,
+    router,
+    adoptActiveMs,
+    asking,
   ])
 
   return (
@@ -398,6 +587,21 @@ function readLocal(key: string): DraftCopy | null {
   }
 }
 
+/** A draft's local copy, if it has one (§8.4). */
+export const readLocalDraft = readLocal
+
+/** Mirrors a draft to `localStorage`; the server copy still saves without it. */
+export function writeLocalDraft(copy: DraftCopy): void {
+  try {
+    localStorage.setItem(
+      storageKey(copy.key),
+      JSON.stringify({ text: copy.text, updatedAt: copy.updatedAt })
+    )
+  } catch {
+    // Storage full or disabled.
+  }
+}
+
 /** Removes a draft's local copy once the server has its submitted text. */
 export function forgetLocalDraft(key: string): void {
   try {
@@ -439,14 +643,8 @@ export function useDraft(key: string, server: DraftCopy | null) {
       const copy = { key, text: value, updatedAt: Date.now() }
       latest.current = copy
       player.setDraft(copy)
-      try {
-        localStorage.setItem(
-          storageKey(key),
-          JSON.stringify({ text: copy.text, updatedAt: copy.updatedAt })
-        )
-      } catch {
-        // Storage full or disabled: the server copy still saves on blur.
-      }
+      // If storage is full or disabled, the server copy still saves on blur.
+      writeLocalDraft(copy)
     },
     [key, player]
   )
@@ -454,10 +652,12 @@ export function useDraft(key: string, server: DraftCopy | null) {
   const blur = useCallback(() => {
     const copy = latest.current
     if (!copy || copy === server) return
+    // A look-back hides the unit and its field loses focus: no write (D48).
+    if (player.isLookingBack()) return
     saveDraft(copy).catch(() => {
       // Kept locally and sent again with × or the submitting event.
     })
-  }, [server])
+  }, [server, player])
 
   /**
    * The text was submitted: × no longer saves it as a draft. The local copy
@@ -478,6 +678,15 @@ export function useDraft(key: string, server: DraftCopy | null) {
  * Reports the unit's current position to the runtime as it moves locally,
  * so ⋯ *Mark as skipped* can send it as its expected position (§8.4).
  */
+/** Names **Back to …** while this unit is on screen (v1.3 D42, D55). */
+export function useBackLabel(label: string): void {
+  const { setBackLabel } = usePlayer()
+  useLayoutEffect(() => {
+    setBackLabel(label)
+    return () => setBackLabel(null)
+  }, [label, setBackLabel])
+}
+
 export function useReportPosition(expected: ExpectedPosition): void {
   const { report } = usePlayer()
   const key = JSON.stringify(expected)

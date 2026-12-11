@@ -87,7 +87,10 @@ exercises:
     options:
       - { id: e-key-pair-recall-public, text: Your public key }
       - { id: e-key-pair-recall-private, text: Your private key }
-      - { id: e-key-pair-recall-both, text: "Both, as long as the site uses HTTPS" }
+      - {
+          id: e-key-pair-recall-both,
+          text: "Both, as long as the site uses HTTPS",
+        }
     correct: e-key-pair-recall-public
     explanation: The public key is meant to be shared; the private key must never leave you.
     anchor: a-key-pairs
@@ -106,7 +109,10 @@ exercises:
     prompt: Which sentence about signatures is wrong, and how should it read?
     sentences:
       - { id: e-signature-recall-sign, text: Alice signs with her private key. }
-      - { id: e-signature-recall-check, text: "Bob checks the signature with Alice's public key." }
+      - {
+          id: e-signature-recall-check,
+          text: "Bob checks the signature with Alice's public key.",
+        }
       - id: e-signature-recall-change
         text: If the document changes, the signature still verifies.
     faulty: e-signature-recall-change
@@ -130,7 +136,10 @@ exercises:
     options:
       - id: e-signature-review-vouch
         text: "The authority vouches that this public key belongs to the bank's domain"
-      - { id: e-signature-review-bugs, text: The bank's website has no security bugs }
+      - {
+          id: e-signature-review-bugs,
+          text: The bank's website has no security bugs,
+        }
       - id: e-signature-review-hidden
         text: Nobody can see the certificate's contents
         misconception: m-sign-secret
@@ -144,7 +153,10 @@ exercises:
     prompt: Which would a large quantum computer running Shor's algorithm break?
     options:
       - { id: e-quantum-recall-rsa, text: RSA and Diffie–Hellman }
-      - { id: e-quantum-recall-all, text: "Every cipher, including AES with 256-bit keys" }
+      - {
+          id: e-quantum-recall-all,
+          text: "Every cipher, including AES with 256-bit keys",
+        }
       - { id: e-quantum-recall-hash, text: Only hash functions }
     correct: e-quantum-recall-rsa
     explanation: Shor's algorithm factors and solves discrete logarithms; symmetric ciphers only lose about half their effective key length.
@@ -155,8 +167,14 @@ exercises:
     pool: review
     prompt: What did NIST publish in August 2024?
     options:
-      - { id: e-quantum-review-pqc, text: Its first finalized post-quantum encryption standards }
-      - { id: e-quantum-review-proof, text: A proof that large quantum computers cannot be built }
+      - {
+          id: e-quantum-review-pqc,
+          text: Its first finalized post-quantum encryption standards,
+        }
+      - {
+          id: e-quantum-review-proof,
+          text: A proof that large quantum computers cannot be built,
+        }
       - { id: e-quantum-review-sha, text: A replacement for SHA-256 }
     correct: e-quantum-review-pqc
     explanation: The three standards rest on problems no known quantum algorithm solves efficiently.
@@ -167,8 +185,14 @@ exercises:
     pool: checkpoint
     prompt: Which sentence is wrong, and how should it read?
     sentences:
-      - { id: x-public-spot-publish, text: You can publish your public key anywhere. }
-      - { id: x-public-spot-factor, text: 'Factoring an RSA modulus $n$ would reveal the private key.' }
+      - {
+          id: x-public-spot-publish,
+          text: You can publish your public key anywhere.,
+        }
+      - {
+          id: x-public-spot-factor,
+          text: "Factoring an RSA modulus $n$ would reveal the private key.",
+        }
       - id: x-public-spot-secret
         text: A signed email cannot be read by anyone but the recipient.
     faulty: x-public-spot-secret
@@ -197,9 +221,15 @@ exercises:
     pool: checkpoint
     prompt: In TLS 1.3, what stops an attacker in the middle from running their own key exchange with your browser?
     options:
-      - { id: x-public-padlock-sign, text: The server signs the handshake with its certificate's private key }
+      - {
+          id: x-public-padlock-sign,
+          text: The server signs the handshake with its certificate's private key,
+        }
       - { id: x-public-padlock-prime, text: The prime $p$ is kept secret }
-      - { id: x-public-padlock-aes, text: The handshake is sent with AES before any key exists }
+      - {
+          id: x-public-padlock-aes,
+          text: The handshake is sent with AES before any key exists,
+        }
     correct: x-public-padlock-sign
     explanation: The attacker cannot produce the server's signature, so a swapped Diffie–Hellman value is detected.
     anchor: a-signing

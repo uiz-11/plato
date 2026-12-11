@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { exerciseAnsweredFrom } from "./exercise"
+import { exerciseAnsweredFrom } from "./logic"
 
 // Reading an answered exercise back from the server (§8.4).
 

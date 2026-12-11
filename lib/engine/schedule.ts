@@ -149,6 +149,8 @@ export type AnswerEvent =
   /** A checkpoint answer touches every concept its exercise tags. */
   | { context: "checkpoint"; isRetry: boolean; concepts: readonly string[] }
   | { context: "recall"; isRetry: boolean }
+  /** A warm-up prompt is never an answer to schedule (v1.3 D1). */
+  | { context: "warmup"; isRetry: boolean }
 
 /**
  * The concepts whose schedule an answer updates (§7.4, R5):
@@ -170,6 +172,7 @@ export function reviewEventConcepts(
   if (event.isRetry) return []
   switch (event.context) {
     case "recall":
+    case "warmup":
       return []
     case "review":
       return courseSchedules.has(event.conceptId) ? [event.conceptId] : []

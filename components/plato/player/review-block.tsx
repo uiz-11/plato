@@ -11,17 +11,17 @@ import {
 } from "@/lib/engine/player"
 import { isWrongSure, requeueWrongSure } from "@/lib/engine/marking"
 import type { Grade, SessionPosition } from "@/lib/engine/types"
-import { cn } from "@/lib/utils"
 
 import {
   ExerciseCard,
-  exerciseAnsweredFrom,
   type ExerciseAnswered,
   type ExerciseItem,
   type ExerciseItemAnswer,
 } from "./exercise"
 import { RecallPrompt } from "./recall-prompt"
-import { newEventId, usePlayer } from "./runtime"
+import { exerciseAnsweredFrom } from "./logic"
+import { ReviewSegments } from "./review-segments"
+import { newEventId, usePlayer, useReportPosition } from "./runtime"
 
 export type ReviewItem = {
   courseId: string
@@ -85,6 +85,14 @@ export function ReviewBlock({
   const label = item
     ? reviewItemLabel(index, items.length, item.courseTitle)
     : ""
+
+  // Where the unit is now, for Back to … and the look-back's cut (D39).
+  useReportPosition({
+    session: answered
+      ? { unit: "reviews", index, answered: answered.attemptId }
+      : { unit: "reviews", index },
+    lesson: null,
+  })
 
   // Each new item focuses its heading and is announced (WF-J). The first
   // one is left alone, so a page load does not jump.
@@ -153,21 +161,7 @@ export function ReviewBlock({
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <ol aria-hidden className="flex gap-1">
-        {items.map((_, i) => (
-          <li
-            key={i}
-            className={cn(
-              "h-1.5 flex-1 rounded-full",
-              i < index
-                ? "bg-foreground"
-                : i === index
-                  ? "bg-foreground/50"
-                  : "bg-muted"
-            )}
-          />
-        ))}
-      </ol>
+      <ReviewSegments total={items.length} place={index} />
       <h2
         ref={heading}
         tabIndex={-1}

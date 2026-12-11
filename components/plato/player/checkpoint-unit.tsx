@@ -2,12 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react"
 
-import { Button } from "@/components/ui/button"
-import type {
-  AnsweredView,
-  DraftView,
-  MasterySummaryView,
-} from "@/lib/dal/player"
+import type { AnsweredView, DraftView } from "@/lib/dal/player"
 import { checkpointItemLabel } from "@/lib/engine/labels"
 import { isWrongSure, requeueWrongSure } from "@/lib/engine/marking"
 import {
@@ -19,15 +14,17 @@ import {
 import { budgetAllows, checkpointExerciseEstimate } from "@/lib/engine/session"
 import type { SessionKind, SessionPosition } from "@/lib/engine/types"
 
-import { MasteryMeter } from "../mastery-meter"
-import { ActionBar } from "./action-bar"
+import {
+  CheckpointResult,
+  type CheckpointResultNodes,
+} from "./checkpoint-result"
 import {
   ExerciseCard,
-  exerciseAnsweredFrom,
   type ExerciseAnswered,
   type ExerciseItem,
   type ExerciseItemAnswer,
 } from "./exercise"
+import { exerciseAnsweredFrom } from "./logic"
 import { newEventId, usePlayer, useReportPosition } from "./runtime"
 
 /** The retry key in `checkpoint_queue`: the exercise id. */
@@ -39,7 +36,7 @@ const keyOf = (item: ExerciseItem) => item.exercise.id
  * (§7.2), while the label's total stays the number of exercises. Before
  * each next exercise the client applies the budget rule, and sends
  * `budget-end` when it fails (§7.7). Next on the last exercise ends the
- * unit's exercises; the mastery summary (WF-G2) arrives with the answer.
+ * unit's exercises; the result (WF-K1) arrives with the answer.
  */
 export function CheckpointUnit({
   moduleId,
@@ -50,7 +47,7 @@ export function CheckpointUnit({
   answered: startAnswered,
   briefs,
   drafts,
-  mastery,
+  result,
   kind,
   minutes,
 }: {
@@ -62,7 +59,7 @@ export function CheckpointUnit({
   answered: AnsweredView | null
   briefs: Record<string, React.ReactNode>
   drafts: Record<string, DraftView>
-  mastery: MasterySummaryView | null
+  result: CheckpointResultNodes | null
   kind: SessionKind
   minutes: number
 }) {
@@ -113,12 +110,12 @@ export function CheckpointUnit({
       ? { unit: "checkpoint", moduleId, index, answered: answeredId }
       : { unit: "checkpoint", moduleId, index }
 
-  if (mastery)
+  if (result)
     return (
-      <MasterySummary
+      <CheckpointResult
         moduleId={moduleId}
         index={startIndex}
-        summary={mastery}
+        result={result}
       />
     )
   if (!item) return null
@@ -127,7 +124,7 @@ export function CheckpointUnit({
     const expected = { session: position(attemptId), lesson: null }
     const to = index + 1
     if (to >= items.length) {
-      // The mastery summary follows the last exercise with no budget check.
+      // The result follows the last exercise with no budget check.
       startTransition(async () => {
         await player.finish({ kind: "answer-next" }, expected)
       })
@@ -220,62 +217,4 @@ function ReportPosition({
 }) {
   useReportPosition(position)
   return null
-}
-
-/**
- * The mastery summary (WF-G2): "Module N mastery", the score, then each
- * concept of the module with its meter and word, then **Continue**.
- */
-function MasterySummary({
-  moduleId,
-  index,
-  summary,
-}: {
-  moduleId: string
-  index: number
-  summary: MasterySummaryView
-}) {
-  const player = usePlayer()
-  const [pending, startTransition] = useTransition()
-  const session: SessionPosition = { unit: "checkpoint", moduleId, index }
-  useReportPosition({ session, lesson: null })
-
-  return (
-    <div className="flex flex-1 flex-col gap-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 tabIndex={-1} className="text-2xl font-semibold outline-none">
-          {summary.heading}
-        </h2>
-        <p className="text-sm text-muted-foreground">{summary.score}</p>
-      </div>
-      <ul className="flex flex-col divide-y rounded-lg border">
-        {summary.concepts.map((c) => (
-          <li
-            key={c.conceptId}
-            className="flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-          >
-            <span className="text-sm">{c.statement}</span>
-            <MasteryMeter mastery={c.mastery} className="shrink-0" />
-          </li>
-        ))}
-      </ul>
-      <ActionBar>
-        <Button
-          size="lg"
-          className="min-h-11 w-full md:w-auto"
-          disabled={pending || player.busy}
-          onClick={() =>
-            startTransition(async () => {
-              await player.finish(
-                { kind: "continue" },
-                { session, lesson: null }
-              )
-            })
-          }
-        >
-          Continue
-        </Button>
-      </ActionBar>
-    </div>
-  )
 }
