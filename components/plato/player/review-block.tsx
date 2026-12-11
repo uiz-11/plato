@@ -11,7 +11,6 @@ import {
 } from "@/lib/engine/player"
 import { isWrongSure, requeueWrongSure } from "@/lib/engine/marking"
 import type { Grade, SessionPosition } from "@/lib/engine/types"
-import { cn } from "@/lib/utils"
 
 import {
   ExerciseCard,
@@ -21,6 +20,7 @@ import {
 } from "./exercise"
 import { RecallPrompt } from "./recall-prompt"
 import { exerciseAnsweredFrom } from "./logic"
+import { ReviewSegments } from "./review-segments"
 import { newEventId, usePlayer, useReportPosition } from "./runtime"
 
 export type ReviewItem = {
@@ -161,21 +161,7 @@ export function ReviewBlock({
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <ol aria-hidden className="flex gap-1">
-        {items.map((_, i) => (
-          <li
-            key={i}
-            className={cn(
-              "h-1.5 flex-1 rounded-full",
-              i < index
-                ? "bg-foreground"
-                : i === index
-                  ? "bg-foreground/50"
-                  : "bg-muted"
-            )}
-          />
-        ))}
-      </ol>
+      <ReviewSegments total={items.length} place={index} />
       <h2
         ref={heading}
         tabIndex={-1}

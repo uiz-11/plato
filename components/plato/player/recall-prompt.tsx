@@ -128,11 +128,11 @@ export function RecallPrompt({
         </section>
       ) : null}
 
-      <ActionBar ref={after} className="flex flex-col gap-3">
+      <ActionBar ref={after} className="flex flex-col gap-3 md:items-end">
         {!revealed ? (
           <Button
             size="lg"
-            className="min-h-11 w-full md:w-auto md:self-start"
+            className="min-h-11 w-full md:w-auto"
             onClick={() => {
               setRevealed(true)
               setJustRevealed(true)
@@ -177,7 +177,7 @@ export function RecallPrompt({
             <Button
               size="lg"
               disabled={pending}
-              className="min-h-11 w-full md:w-auto md:self-start"
+              className="min-h-11 w-full md:w-auto"
               onClick={onNext}
             >
               Next

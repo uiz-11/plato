@@ -29,6 +29,8 @@ export interface LookBackScreen {
   step: LessonStep | null
   /** The screen's own heading, also announced to screen readers. */
   label: string
+  /** A review's place in the queue, for the progress segments (A7); null for other screens. */
+  review: { index: number; total: number } | null
   node: React.ReactNode
 }
 
@@ -82,16 +84,19 @@ export function lookBackScreens(list: LookBackView): LookBackScreen[] {
       attemptId: "attemptId" in item ? item.attemptId : null,
       lessonId: "lessonId" in item ? item.lessonId : null,
       step: STEP[item.kind],
+      review: null,
     }
     switch (item.kind) {
       case "review": {
         const r = item.review
         const ctx = { courseId: r.courseId, surface: "player" as const }
         const label = reviewItemLabel(item.index, item.total, r.courseTitle)
+        const review = { index: item.index, total: item.total }
         if (r.version.kind === "prompt")
           return {
             ...base,
             label,
+            review,
             node: (
               <PromptLook
                 prompt={renderContent(r.version.prompt, ctx)}
@@ -106,6 +111,7 @@ export function lookBackScreens(list: LookBackView): LookBackScreen[] {
         return {
           ...base,
           label,
+          review,
           node: (
             <ExerciseLook
               item={shown}

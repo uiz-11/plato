@@ -379,6 +379,12 @@ test("From a checkpoint exercise Previous walks every earlier item to the first 
     await expect(
       page.getByRole("heading", { name: "2 of 6 · Lessons 1–2", exact: true })
     ).toBeVisible()
+    // Its move to the next exercise is a separate event: wait for the server
+    // to have it before the snapshot.
+    const sessionId = page.url().split("/").pop()!
+    await expect
+      .poll(() => JSON.parse(seed.sessionRow(sessionId).position))
+      .toMatchObject({ unit: "checkpoint", index: 1 })
     const before = seed.learnerRows()
 
     // Every earlier item, last first: exercise 1, then the three reviews.
@@ -479,4 +485,81 @@ test("Back to Recall returns to the same exercise with its unsent text @phone", 
     "every four years, except centuries not divisible by 400"
   )
   expect(seed.learnerRows()).toEqual(before)
+})
+
+test("Previous stays disabled while the only finished item is the answered one on screen @phone", async ({
+  page,
+  request,
+}) => {
+  await request.post("/api/test/clock", { data: { days: 0 } })
+  try {
+    // Lessons 1–2 done and nothing due: Today opens Checkpoint 1.
+    seed.completeLesson(ENC.id, ENC.lessons[0], -1)
+    seed.completeLesson(ENC.id, ENC.lessons[1], -1).shownUp(-1)
+    await page.goto("/")
+    await page.getByRole("button", { name: "Start session" }).click()
+    await expect(page).toHaveURL(/\/session\//)
+    await page.getByText("The AES source code").click()
+    await confidenceOf(page, "Sure").click()
+    await expect(page.getByRole("region", { name: "Feedback" })).toBeVisible()
+    // Its own answer is on screen: nothing is earlier, so nothing to open.
+    const previous = page.getByRole("button", { name: "Previous" })
+    await expect(previous).toHaveAttribute("aria-disabled", "true")
+    await previous.click({ force: true })
+    await expect(page.locator('[data-slot="look-back"]')).toHaveCount(0)
+
+    // Next, and the answered exercise is earlier: Previous opens it.
+    await page.getByRole("button", { name: "Next" }).click()
+    await expect(previous).not.toHaveAttribute("aria-disabled", "true")
+    await previous.click()
+    await expect(page.locator('[data-slot="look-back"] h2')).toContainText(
+      "1 of 6"
+    )
+  } finally {
+    await request.post("/api/test/clock", { data: { days: 0 } })
+  }
+})
+
+test("The main button sits at the right of the footer on desktop", async ({
+  page,
+}) => {
+  test.skip(test.info().project.name === "phone", "desktop footer")
+  leapDue()
+  await page.goto("/")
+  await page.getByRole("button", { name: "Reviews only" }).click()
+  const main = await page.locator('[data-slot="player-main"]').boundingBox()
+  const button = await page
+    .getByRole("button", { name: "Show answer" })
+    .boundingBox()
+  // Its right edge is the column's (A1 note 3), not next to Previous.
+  expect(button!.x + button!.width).toBeGreaterThan(main!.x + main!.width - 40)
+})
+
+test("A look-back at a review keeps the progress segments, ringed on the one looked at @phone", async ({
+  page,
+}) => {
+  leapDue()
+  await rateFirstReview(page)
+  await page.getByRole("button", { name: "Previous" }).click()
+  await expect(page.getByRole("heading", { name: review(1) })).toBeVisible()
+  const segments = page.locator('[data-slot="look-back"] ol[aria-hidden] li')
+  await expect(segments).toHaveCount(3)
+  const ring = (i: number) =>
+    segments.nth(i).evaluate((el) => getComputedStyle(el).boxShadow)
+  expect(await ring(0)).not.toBe("none")
+  expect(await ring(1)).toBe("none")
+  expect(await ring(2)).toBe("none")
+})
+
+test("Warm up · none in the phone menu is not labelled Later @phone", async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== "phone", "the menu is a phone's")
+  seed.startLesson(ENC.id, ENC.lessons[0], { step: "read" })
+  const id = seed.session(ENC.id, { unit: "lesson", lessonId: ENC.lessons[0] })
+  await page.goto(`/session/${id}`)
+  await page.getByRole("button", { name: /Step 3 of 5/ }).click()
+  const none = page.getByRole("menuitem", { name: /Warm up · none/ })
+  await expect(none).toBeVisible()
+  await expect(none).not.toContainText("Later")
 })

@@ -161,8 +161,8 @@ export const LOOKBACK_WAIT_MS = 3000
 export const LOOKBACK_TOAST =
   "Couldn't open that. Try again once you're back online."
 
-/** Shown when **Previous** has nothing finished to open yet. */
-export const LOOKBACK_EMPTY_TOAST = "Nothing earlier to look at yet."
+/** Shown when the server could not read the list, with the network fine. */
+export const LOOKBACK_ERROR_TOAST = "Couldn't open that. Try again."
 
 /**
  * Shown when Undo on a skip no longer applies: the session moved on, or the
@@ -307,7 +307,9 @@ export function PlayerRuntimeProvider({
       send(event, expected, opts) {
         const env = envelope(event, expected, opts?.id)
         outbox.push(env, opts?.onSent)
-        setSent(true)
+        // An answer alone leaves the item on screen, answered: it is not
+        // earlier than the screen, so it opens nothing for Previous.
+        if (event.kind !== "answer") setSent(true)
         return env.id
       },
       finish: async (event, expected, opts) => {
@@ -406,13 +408,18 @@ export function PlayerRuntimeProvider({
               giveUp = setTimeout(() => resolve(false), LOOKBACK_WAIT_MS)
             }),
           ]).finally(() => clearTimeout(giveUp))
-          const result = drained
-            ? await readLookBack(sessionId).catch(() => ({
-                ok: false as const,
-              }))
-            : { ok: false as const }
-          if (!result.ok) {
+          if (!drained) {
             toast(LOOKBACK_TOAST)
+            return
+          }
+          const result = await readLookBack(sessionId).catch(() => null)
+          if (!result) {
+            // The request itself failed: the connection.
+            toast(LOOKBACK_TOAST)
+            return
+          }
+          if (!result.ok) {
+            toast(LOOKBACK_ERROR_TOAST)
             return
           }
           const screens = screensBefore(
@@ -423,10 +430,7 @@ export function PlayerRuntimeProvider({
             ? firstScreenOf(screens, target.lessonId, target.step)
             : null
           const index = at ?? screens.length - 1
-          if (index < 0) {
-            toast(LOOKBACK_EMPTY_TOAST)
-            return
-          }
+          if (index < 0) return
           // Before the unit is hidden, so the blur that follows saves nothing.
           looking.current = true
           setLookBack({ screens, index })

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import { backLabel } from "./logic"
+import { ReviewSegments } from "./review-segments"
 import { usePlayer } from "./runtime"
 
 /**
@@ -54,6 +55,10 @@ export function LookBackLayer() {
   const first = lookBack.index === 0
   const last = lookBack.index === screens.length - 1
   const back = backLabel(player.current())
+  const place = player.current()?.session
+  // Past the reviews (the live unit is a lesson): every segment is behind them.
+  const liveIndex =
+    place?.unit === "reviews" ? place.index : (screen.review?.total ?? 0)
 
   return (
     <div data-slot="look-back" className="flex flex-1 flex-col gap-6">
@@ -64,6 +69,13 @@ export function LookBackLayer() {
       >
         {screen.label}
       </h2>
+      {screen.review ? (
+        <ReviewSegments
+          total={screen.review.total}
+          place={liveIndex}
+          looking={screen.review.index}
+        />
+      ) : null}
       <div className="flex flex-1 flex-col gap-6">{screen.node}</div>
       <div className="sticky bottom-0 z-10 mt-auto flex flex-col gap-2 bg-background py-2 md:static md:flex-row md:items-end md:justify-between md:py-0">
         <div className="flex gap-2">

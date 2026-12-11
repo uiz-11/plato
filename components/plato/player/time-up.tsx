@@ -16,8 +16,9 @@ export const useTimeUpLine = () => use(TimeUpContext)
 
 /**
  * A footer row with the time-up line: above the buttons, centred, on a
- * phone, and beside the main button on desktop (L1, L5). Without the line
- * it is the buttons alone, laid out by `className`.
+ * phone, and on desktop right-aligned in the space between **Previous** and
+ * the main button, next to it (L1, L5). Without the line it is the buttons
+ * alone, laid out by `className`.
  */
 export function TimeUpRow({
   className,
@@ -37,13 +38,18 @@ export function TimeUpRow({
       )}
     >
       {line ? (
-        <p className="text-center text-sm text-muted-foreground md:order-last md:text-left">
+        <p className="text-center text-sm text-muted-foreground md:order-first md:flex-1 md:text-right">
           {line}
         </p>
       ) : null}
-      {/* A footer that lays its buttons out across the bar (note left, Next
-          right) keeps the row's width beside the line on desktop. */}
-      <div className={cn(className, line && className && "md:flex-1")}>
+      {/* The line takes the slack and the buttons their own width, so the line
+          ends right where they begin (L1). */}
+      <div
+        className={cn(
+          // A lone main button sits at the right of the footer (A1 note 3).
+          className ?? "md:flex md:justify-end"
+        )}
+      >
         {children}
       </div>
     </div>

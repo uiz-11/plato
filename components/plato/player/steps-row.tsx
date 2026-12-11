@@ -118,7 +118,7 @@ export function StepsRow({
                 </span>
                 {none ? "Warm up · none" : SHORT[step]}
                 <span className="ml-auto text-xs text-muted-foreground">
-                  {i === at ? "You're here" : done ? "" : "Later"}
+                  {i === at ? "You're here" : done || none ? "" : "Later"}
                 </span>
               </DropdownMenuItem>
             )
