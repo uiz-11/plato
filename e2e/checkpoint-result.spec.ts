@@ -16,10 +16,10 @@ test.afterAll(() => {
 
 const MODULE = "shared-secrets"
 const QUEUE = ENC.checkpoints.slice(0, 6)
-const mc = (optionId: string) => ({
+const mc = (optionId: string, type: "mc" | "scenario" = "mc") => ({
   kind: "exercise",
   confidence: "sure",
-  response: { type: "mc", optionId },
+  response: { type, optionId },
 })
 
 /**
@@ -59,7 +59,7 @@ function answered() {
       sessionId: earlier,
       exerciseId: "x-secrets-vendor",
       correct: false,
-      response: mc("x-secrets-vendor-secret"),
+      response: mc("x-secrets-vendor-secret", "scenario"),
     })
   for (const [exerciseId, response] of [
     ["x-secrets-download", mc("x-secrets-download-hash")],
@@ -262,4 +262,17 @@ test("Module 2's result lists only Module 2's questions, with Module 1's answere
   await expect(
     page.getByRole("region", { name: /^Lesson [12] ·/ })
   ).toHaveCount(0)
+})
+
+test("A late tap on Continue, where Next was, does not skip the result @phone", async ({
+  page,
+}) => {
+  await open(page)
+  // Straight after the result is on screen, as a tap that arrives late would.
+  await page.getByRole("button", { name: "Continue" }).click({ force: true })
+  await page.waitForTimeout(800)
+  await expect(
+    page.getByRole("heading", { name: "Module 1 checkpoint" })
+  ).toBeVisible()
+  await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled()
 })

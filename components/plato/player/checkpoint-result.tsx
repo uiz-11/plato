@@ -1,12 +1,13 @@
 "use client"
 
-import { useRef, useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 
 import { Button } from "@/components/ui/button"
 import type { SessionPosition } from "@/lib/engine/types"
 
 import { ActionBar } from "./action-bar"
 import { BriefSheet } from "./brief-sheet"
+import { RATING_GUARD_MS } from "./recall-prompt"
 import { usePlayer, useBackLabel, useReportPosition } from "./runtime"
 
 /** The checkpoint result as nodes: the server renders each question and answer (D53). */
@@ -52,6 +53,13 @@ export function CheckpointResult({
   const session: SessionPosition = { unit: "checkpoint", moduleId, index }
   useReportPosition({ session, lesson: null })
   useBackLabel("Back to results")
+  // **Continue** appears where **Next** was on the last exercise: a tap that
+  // landed late, or a second one, must not skip the result before it is seen.
+  const [guarded, setGuarded] = useState(true)
+  useEffect(() => {
+    const id = setTimeout(() => setGuarded(false), RATING_GUARD_MS)
+    return () => clearTimeout(id)
+  }, [])
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -73,7 +81,7 @@ export function CheckpointResult({
         <Button
           size="lg"
           className="min-h-11 w-full md:w-auto"
-          disabled={pending || player.busy}
+          disabled={pending || player.busy || guarded}
           onClick={() =>
             startTransition(async () => {
               await player.finish(
