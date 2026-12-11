@@ -827,6 +827,8 @@
   /* ---- v1.4 follow-up additions ---- */
   .ic.bare { border-color: transparent; background: none; }
   .chd .ic.bare.on { background: var(--fill); border-color: var(--edge); }
+  .chd .menu, .chd .menu div { font-weight: 400 !important; font-size: 12px; }
+  .side .bldnav .ic { flex: none; } .side .bldnav .sd { overflow: visible; }
   .mwrap.l > .menu { left: 0; right: auto; }
   .tline { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   .allp { font-size: 12px; color: var(--mid); }
@@ -972,21 +974,21 @@
 
 <section class="flow" id="build">
   <h2>B. Build controls (#63 · FR-005 to FR-007, FR-010)</h2>
-  <p class="sub">Drawn on the outline build (Key questions, Scope, Research), the case in the issue, on the build page as built: the request text is the title, <i>Your request</i> is a disclosure under the steps. Three additions, all in ⋯ (today ⋯ shows only while queued or building, with <i>Cancel build</i>; now it shows in every state): <b>Pause build</b> and, once paused, <b>Continue build</b>; <b>Pause all builds</b>, which reads <b>Resume all builds</b> while all are paused (FR-010, B9–B11); and <b>Rebuild from a step…</b> with a dialog that says what runs again. Every rebuild confirms first and names its usage. The page adds no card and no button: the status line and the steps say the state. ⋯ also holds <b>Delete request…</b> (FR-008, drawn in <a href="#delete">C8</a>).</p>
+  <p class="sub">Drawn on the outline build (Key questions, Scope, Research), the case in the issue, on the build page as built: the request text is the title, <i>Your request</i> is a disclosure under the steps. Additions in ⋯ (today ⋯ shows only while queued or building, with <i>Cancel build</i>; now it shows in every state): <b>Pause build</b> and, once paused, <b>Continue build</b>; and <b>Rebuild from a step…</b> with a dialog to pick the step. <b>Pause all builds</b> isn't in ⋯: it acts on every build, so it's a small button on the sidebar's build line (FR-010, B1, B9–B11). Every rebuild confirms first and names its usage. The page adds no card and no button: the status line and the steps say the state. ⋯ also holds <b>Delete request…</b> (FR-008, drawn in <a href="#delete">C8</a>).</p>
   <p class="sub" style="margin-top:4px"><b>Actions by state</b> (outline build; this table is the definition). ✓ = offered, — = not offered. ⋯ shows in every state.</p>
   <table class="statetbl">
-    <tr><th>State</th><th>Pause build</th><th>Continue build</th><th>Pause all builds / Resume all builds</th><th>Rebuild from a step…</th><th>Cancel build</th><th>Delete request…</th></tr>
-    <tr><td>Queued</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Building (B1)</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Pausing (B2)</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Paused by you (B3)</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Paused because all builds are paused (B9)</td><td class="y">✓</td><td class="no">—</td><td class="y">✓ Resume</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Paused by Plato (usage limit, connection…)</td><td class="no">—</td><td class="y">today's card</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-    <tr><td>Not built (B4)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
-  </table>
+    <tr><th>State</th><th>Pause build</th><th>Continue build</th><th>Rebuild from a step…</th><th>Cancel build</th><th>Delete request…</th></tr>
+    <tr><td>Queued</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Building (B1)</td><td class="y">✓</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Pausing (B2)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Paused by you (B3)</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Paused because all builds are paused (B9)</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Paused by Plato (usage limit, connection…)</td><td class="no">—</td><td class="y">today's card</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Not built (B4)</td><td class="no">—</td><td class="no">—</td><td class="y">✓</td><td class="no">—</td><td class="y">✓</td></tr>
+    </table>
   <ul class="a11y" style="margin-top:8px; max-width:900px">
-    <li>Lesson and checkpoint builds: <i>Pause build</i>, <i>Continue build</i> and <i>Pause all builds</i> are added, by the same rows; everything else stays as today (no Rebuild from a step; they keep <b>Try again</b>, v1.2 FR-006).</li>
-    <li>Order in ⋯, top to bottom: Pause build or Continue build, Pause all builds or Resume all builds, Rebuild from a step…, Cancel build, a divider, Delete request… (red). Items not offered are left out, not greyed.</li>
+    <li>Lesson and checkpoint builds: <i>Pause build</i> and <i>Continue build</i> are added, by the same rows; everything else stays as today (no Rebuild from a step; they keep <b>Try again</b>, v1.2 FR-006).</li>
+    <li>Order in ⋯, top to bottom: Pause build or Continue build, Rebuild from a step…, Cancel build, a divider, Delete request… (red). Items not offered are left out, not greyed. At most four items.</li>
     <li>A pause Plato makes keeps today's card with its own recovery (v1.1 FR-011); its <b>Continue</b> resumes it in place. Only a build the learner paused moves to the end of the queue.</li>
     <li><b>When an action fails</b> (Pause, Continue, Rebuild, Cancel): the button stays, a toast says “Couldn't reach Plato. Try again.” as today's request menu does, and nothing changes.</li>
     <li><b>When the state changed under an open dialog or menu</b> (the build published, failed or was cancelled meanwhile): confirming does nothing, the dialog closes, a toast says “This build changed. Check it and try again.”, and the page shows the new state.</li>
@@ -997,9 +999,9 @@
       <div class="win fit">
         <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
         <div class="app">
-          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Building</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Building</span><span class="ic" style="margin-left:auto; width:20px; height:20px; font-size:9px">ⅱ</span> <i class="n">3</i></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work. I sail a small boat on weekends and want to…</div>
-              <div class="s" style="margin-top:4px"><span class="sd run">Searching sources</span> · started 6 min ago</div></div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:190px"><div class="hov">Pause build <i class="n">1</i></div><div>Pause all builds <i class="n">3</i></div><div>Cancel build</div><hr><div class="del">Delete request… <i class="n">2</i></div></div></span></div>
+              <div class="s" style="margin-top:4px"><span class="sd run">Searching sources</span> · started 6 min ago</div></div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:190px"><div class="hov">Pause build <i class="n">1</i></div><div>Cancel build</div><hr><div class="del">Delete request… <i class="n">2</i></div></div></span></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
               <div class="bs now"><span class="mk"><span class="sd run"></span></span><b>Research</b><span class="ex">Searching sources · 9 of 14 claims checked</span></div>
             </div><div class="req"><span class="k">▾ Your request</span><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
@@ -1008,7 +1010,7 @@
       <ol class="notes">
         <li><i class="n">1</i><span><b>Pause build</b> sits with <i>Cancel build</i>; pausing is occasional, so it doesn't need a button on the page. Lesson and checkpoint builds get the same item. A queued build has no <i>Pause build</i>, only <i>Cancel build</i>.</span></li>
         <li><i class="n">2</i><span>Destructive, so last, after a divider, in red (C8). <i>Rebuild from a step…</i> isn't offered while the build runs (FR-006 needs <i>Paused</i> or <i>Not built</i>; see the table).</span></li>
-        <li><i class="n">3</i><span>In every active build's ⋯, outline, lesson or checkpoint (see the table). It acts on all builds at once, with no confirm: nothing is lost and <b>Resume all builds</b> undoes it. The running build pauses as in B2; FR-010: “Queued builds stay <i>Queued</i>, in order.” What every page says then: B9–B11.</span></li>
+        <li><i class="n">3</i><span><b>Pause all builds</b>: a small icon button (ⅱ) at the end of the sidebar's build line, on every page while any build is active; on a phone, at the end of the line under the header, 44 px (B11). Tooltip and accessible name “Pause all builds”; while all are paused it is ▷, “Resume all builds”. No confirm: nothing is lost and the other one undoes it. The running build pauses as in B2; FR-010: “Queued builds stay <i>Queued</i>, in order.” What every page says then: B9–B11. The line, with its button, shows while any build is active, so the learner can always resume.</span></li>
       </ol>
     </figure>
     <figure class="d">
@@ -1016,7 +1018,7 @@
       <div class="win fit">
         <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
         <div class="app">
-          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Pausing…</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on"><span class="sd run">Pausing…</span><span class="ic" style="margin-left:auto; width:20px; height:20px; font-size:9px">ⅱ</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work. I sail a small boat on weekends and want to…</div>
               <div class="s" style="margin-top:4px"><span class="pausing"></span> Pausing after the search now running <i class="n">1</i></div></div><span class="ic">⋯</span></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
@@ -1033,9 +1035,9 @@
       <div class="win fit">
         <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
         <div class="app">
-          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav"><span class="sd run">Building</span> <i class="n">3</i></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav"><span class="sd run">Building</span><span class="ic" style="margin-left:auto; width:20px; height:20px; font-size:9px">ⅱ</span> <i class="n">3</i></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work. I sail a small boat on weekends and want to…</div>
-              <div class="s" style="margin-top:4px"><span class="sd pause">Paused by you</span> · 9 of 14 claims checked <i class="n">1</i></div></div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:190px"><div class="hov">Continue build <i class="n">2</i></div><div>Pause all builds</div><div>Rebuild from a step…</div><div>Cancel build</div><hr><div class="del">Delete request…</div></div></span></div>
+              <div class="s" style="margin-top:4px"><span class="sd pause">Paused by you</span> · 9 of 14 claims checked <i class="n">1</i></div></div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:190px"><div class="hov">Continue build <i class="n">2</i></div><div>Rebuild from a step…</div><div>Cancel build</div><hr><div class="del">Delete request…</div></div></span></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
               <div class="bs paus"><span class="mk">ⅱ</span><b>Research</b><span class="ex">Paused · 9 of 14 claims checked</span></div>
             </div><div class="req"><span class="k">▾ Your request</span><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
@@ -1080,14 +1082,14 @@
             <div class="radio on">Scope<span class="ex">passed · 2 modules</span></div>
             <div class="radio">Research<span class="ex">failed</span></div>
           </div>
-          <div class="s" style="color:var(--ink)">Scope and Research run again. <i class="n">2</i></div>
+          
           <div class="s">This uses your ChatGPT plan again.</div>
-          <div class="acts"><span class="btn ghost sm">Not now</span><span class="btn sm">Rebuild from Scope</span></div>
+          <div class="acts"><span class="btn ghost sm">Not now</span><span class="btn sm">Rebuild from Scope <i class="n">2</i></span></div>
         </div>
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>Only from <i>Rebuild from a step…</i> in ⋯ (B3, B4, B9). On a failed build the failed step is chosen when it opens, Research when Publish failed; on a paused build, the step it paused in. Scope is chosen here to show the change. One radio per step that has started; FR-006: “from Key questions, Scope or Research, whichever has started.” Publish is never listed. The button names the step. Each chosen step gets its three tries again.</span></li>
-        <li><i class="n">2</i><span>One line instead of the Keeps / Replaces box, decided by the maintainer. It names the chosen step and every step after it: “Key questions, Scope and Research run again.”, “Scope and Research run again.”, “Research runs again.” The steps above the choice are kept; the radios already show them. With the button and the plan line it covers FR-007: “say where it starts, which step results it replaces, and that it uses the learner's plan again.” Focus starts on the chosen radio; arrow keys move the choice; Esc and <i>Not now</i> close with nothing changed. On a phone see B8.</span></li>
+        <li><i class="n">2</i><span>Decided by the maintainer: no Keeps / Replaces box and no line about it. The radios list the steps in order, so the chosen one and those below it run again; the button names where it starts, and the plan line says it uses the plan again. Focus starts on the chosen radio; arrow keys move the choice; Esc and <i>Not now</i> close with nothing changed. On a phone see B8.</span></li>
       </ol>
     </figure>
   </div>
@@ -1106,7 +1108,7 @@
             <div class="radio on" style="min-height:44px">Scope<span class="ex">passed</span></div>
             <div class="radio" style="min-height:44px">Research<span class="ex">failed</span></div>
           </div>
-          <div class="s" style="color:var(--ink)">Scope and Research run again.</div>
+          
           <div class="s">This uses your ChatGPT plan again.</div>
           <div class="stack"><span class="btn">Rebuild from Scope <i class="n">1</i></span><span class="btn ghost">Not now</span></div>
         </div>
@@ -1122,8 +1124,8 @@
   <table class="statetbl">
     <tr><th>Place</th><th>Build stopped by pausing all</th><th>Queued build</th><th>Running, finishing its call</th></tr>
     <tr><td>Build page status line</td><td><span class="sd pause">All builds paused</span> · 9 of 14 claims checked</td><td><span class="sd wait">Queued</span> · All builds paused</td><td>B2's line: Pausing after the search now running</td></tr>
-    <tr><td>Sidebar line (phone: the line under the header)</td><td colspan="3"><span class="sd pause">All builds paused</span> +N queued: one line for all, while all builds are paused and a build is queued, building, pausing or stopped by the pause; it opens the front build's page. If only builds the learner or Plato paused are left, the line is today's for them (FR-010 names queued and running builds only). In the app's 256 px sidebar it fits on one line (about 190 px at 12 px); the wireframe's narrow sidebar wraps it.</td></tr>
-    <tr><td>Library request tile</td><td>badge <i>Paused</i> + “All builds paused”</td><td>badge <i>Queued</i> + “All builds paused”</td><td>badge <i>Building</i> + “All builds paused”</td></tr>
+    <tr><td>Sidebar line (phone: the line under the header)</td><td colspan="3"><span class="sd pause">All builds paused</span> +N queued and ▷: one line for all, while all builds are paused and any build is active, even one the learner paused, since ▷ there is the way to resume; it opens the front build's page. In the app's 256 px sidebar it fits on one line with the 20 px button (about 215 of 224 px at 12 px); the wireframe's narrow sidebar wraps it.</td></tr>
+    <tr><td>Library request tile</td><td colspan="3">Unchanged: its build status only (<i>Paused</i>, <i>Queued</i>, <i>Building</i>). Decided by the maintainer: the sidebar line already says it.</td></tr>
     <tr><td>Today card, course header (a lesson or checkpoint not built yet)</td><td>Paused · All builds paused</td><td>Queued · All builds paused</td><td>Building · All builds paused</td></tr>
   </table>
   <div class="row">
@@ -1132,18 +1134,18 @@
       <div class="win fit">
         <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
         <div class="app">
-          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on" style="flex-wrap:wrap; row-gap:2px; overflow:visible"><span class="sd pause" style="white-space:normal">All builds paused</span><span style="flex-basis:100%; padding-left:14px; font-size:11px">+1 queued</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav on" style="flex-wrap:wrap; row-gap:2px; overflow:visible"><span class="sd pause" style="white-space:normal">All builds paused</span><span style="flex-basis:100%; padding-left:14px; font-size:11px; display:flex; align-items:center">+1 queued<span class="ic" style="margin-left:auto; width:20px; height:20px; font-size:9px">▷</span></span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work. I sail a small boat on weekends and want to…</div>
-              <div class="s" style="margin-top:4px"><span class="sd pause">All builds paused</span> · 9 of 14 claims checked <i class="n">1</i></div></div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:190px"><div>Pause build <i class="n">2</i></div><div class="hov">Resume all builds <i class="n">3</i></div><div>Rebuild from a step…</div><div>Cancel build</div><hr><div class="del">Delete request…</div></div></span></div>
+              <div class="s" style="margin-top:4px"><span class="sd pause">All builds paused</span> · 9 of 14 claims checked <i class="n">1</i></div></div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:190px"><div class="hov">Pause build <i class="n">2</i></div><div>Rebuild from a step…</div><div>Cancel build</div><hr><div class="del">Delete request…</div></div></span></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
               <div class="bs paus"><span class="mk">ⅱ</span><b>Research</b><span class="ex">Paused · 9 of 14 claims checked</span></div>
             </div><div class="req"><span class="k">▾ Your request</span><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>FR-010: “That build becomes <i>Paused</i> with the reason that all builds are paused.” and “It keeps its place at the front of the queue.” Its reason is the status line; no card, as B3. The sidebar says <i>All builds paused</i> on every page.</span></li>
+        <li><i class="n">1</i><span>FR-010: “That build becomes <i>Paused</i> with the reason that all builds are paused.” and “It keeps its place at the front of the queue.” Its reason is the status line; no card, as B3. The sidebar line says <i>All builds paused</i> on every page, with ▷ to resume.</span></li>
         <li><i class="n">2</i><span>FR-005: “That one takes the learner's reason at once and leaves the queue.” So <b>Pause build</b> turns this page into B3 at once, with no Pausing state.</span></li>
-        <li><i class="n">3</i><span>Same place as <i>Pause all builds</i> (B1). FR-010: “On resume, the build at the front continues where it paused, without <b>Continue</b>. Then the queue runs in order.” After it the page is B1 again. A build the learner paused stays <i>Paused by you</i>.</span></li>
+        <li><i class="n">3</i><span>▷ on the sidebar line resumes all builds (B1 note 3). FR-010: “On resume, the build at the front continues where it paused, without <b>Continue</b>. Then the queue runs in order.” After it the page is B1 again. A build the learner paused stays <i>Paused by you</i>.</span></li>
       </ol>
     </figure>
     <figure class="d">
@@ -1151,20 +1153,20 @@
       <div class="win">
         <div class="chrome"><i></i><i></i><i></i><div class="url">plato / library</div></div>
         <div class="app">
-          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav" style="flex-wrap:wrap; row-gap:2px; overflow:visible"><span class="sd pause" style="white-space:normal">All builds paused</span><span style="flex-basis:100%; padding-left:14px; font-size:11px">+1 queued</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav" style="flex-wrap:wrap; row-gap:2px; overflow:visible"><span class="sd pause" style="white-space:normal">All builds paused</span><span style="flex-basis:100%; padding-left:14px; font-size:11px; display:flex; align-items:center">+1 queued<span class="ic" style="margin-left:auto; width:20px; height:20px; font-size:9px">▷</span></span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main">
             <div class="h">Library</div>
             <div class="k">Requests</div>
             <div class="libg">
-              <div class="card req"><div class="in"><div class="s" style="color:var(--ink)">How tides work. I sail a small boat on weekends and want to…</div><div class="tline"><span class="btn ghost sm" style="pointer-events:none">Paused</span><span class="allp">All builds paused <i class="n">1</i></span></div></div></div>
-              <div class="card req"><div class="in"><div class="s" style="color:var(--ink)">Why volcanoes erupt, for a trip to Iceland.</div><div class="tline"><span class="btn ghost sm" style="pointer-events:none">Queued</span><span class="allp">All builds paused</span></div></div></div>
-              <div class="card req"><div class="in"><div class="s" style="color:var(--ink)">How bread rises, so my loaves stop coming out flat.</div><div class="tline"><span class="btn ghost sm" style="pointer-events:none">Paused</span></div></div></div>
+              <div class="card req"><div class="in"><div class="s" style="color:var(--ink)">How tides work. I sail a small boat on weekends and want to…</div><span class="sd pause">Paused</span> <i class="n">1</i></div></div>
+              <div class="card req"><div class="in"><div class="s" style="color:var(--ink)">Why volcanoes erupt, for a trip to Iceland.</div><span class="sd wait">Queued</span></div></div>
+              <div class="card req"><div class="in"><div class="s" style="color:var(--ink)">How bread rises, so my loaves stop coming out flat.</div><span class="sd pause">Paused</span></div></div>
             </div>
           </div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The badge stays the build's status (v1.1 FR-009); “All builds paused” sits after it, like today's “With the operator”. The third request was paused by the learner, so it has no such line. Today's card and the course header add “ · All builds paused” after the build word, as the table says.</span></li>
+        <li><i class="n">1</i><span>Tiles are unchanged, decided by the maintainer: each shows only its build's status (v1.1 FR-009), drawn here as in the v1.1 wireframes; the app's own badge is unchanged too. The sidebar line, with ▷, says all builds are paused. Today's card and the course header add “ · All builds paused” after the build word, as the table says.</span></li>
       </ol>
     </figure>
   </div>
@@ -1174,16 +1176,16 @@
       <div class="phone">
         <div class="sb"><span>9:41</span><span>●●●</span></div>
         <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
-        <div class="s" style="display:flex; align-items:center; gap:6px; min-height:44px; padding:0 14px; border-bottom:1px solid var(--line)"><span class="sd pause">All builds paused</span><span style="margin-left:auto">+1 queued</span> <i class="n">1</i></div>
+        <div class="s" style="display:flex; align-items:center; gap:6px; min-height:44px; padding:0 14px; border-bottom:1px solid var(--line)"><span class="sd pause">All builds paused</span><span style="margin-left:auto">+1 queued</span><span class="ic" style="width:44px; height:44px">▷</span> <i class="n">1</i></div>
         <div class="pbody">
-          <div class="spread" style="align-items:flex-start"><div class="t" style="font-size:16px">Why volcanoes erupt, for a trip to Iceland.</div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:200px"><div class="hov" style="min-height:44px">Resume all builds</div><div style="min-height:44px">Cancel build</div><hr><div class="del" style="min-height:44px">Delete request…</div></div></span></div>
+          <div class="spread" style="align-items:flex-start"><div class="t" style="font-size:16px">Why volcanoes erupt, for a trip to Iceland.</div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:200px"><div class="hov" style="min-height:44px">Cancel build</div><hr><div class="del" style="min-height:44px">Delete request…</div></div></span></div>
           <div class="s"><span class="sd wait">Queued</span> · All builds paused <i class="n">2</i></div>
         </div>
         <div class="tabbar"><div>Today</div><div class="on">Library</div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Today's line under the header, with the words from the table. It opens the build at the front of the queue (B9).</span></li>
-        <li><i class="n">2</i><span>A queued build can't be paused (FR-005), so its ⋯ has <b>Resume all builds</b>, <i>Cancel build</i> and <i>Delete request…</i>. Menu rows are 44 px.</span></li>
+        <li><i class="n">1</i><span>Today's line under the header, with the words from the table and ▷ at its end (44 px) to resume all builds. The line opens the build at the front of the queue (B9).</span></li>
+        <li><i class="n">2</i><span>A queued build can't be paused (FR-005), so its ⋯ has <i>Cancel build</i> and <i>Delete request…</i>. Menu rows are 44 px.</span></li>
       </ol>
     </figure>
   </div>
@@ -1192,7 +1194,7 @@
     <li><b>B-Q2</b> Decided: lesson and checkpoint builds get <i>Pause build</i> only; they keep <b>Try again</b> (v1.2 FR-006). <i>Rebuild from a step…</i> is for the outline build, before the course is published.</li>
     <li><b>B-Q3</b> Decided by the maintainer (replaces the earlier “a learner's pause holds the queue”): a build the learner pauses leaves the queue (FR-005); a pause Plato makes still holds it (FR-010).</li>
     <li><b>B-Q4</b> #62 tracks why Research fails. These controls help recover; they don't fix that.</li>
-    <li><b>B-Q5</b> Decided by the maintainer: no paused card for the learner's pause (B3), no <b>Try again</b> on a failed outline step (B4), one line instead of Keeps / Replaces (B5), and <b>Pause all builds</b> in the build page's ⋯ rather than the sidebar or Settings.</li>
+    <li><b>B-Q5</b> Decided by the maintainer: no paused card for the learner's pause (B3), no <b>Try again</b> on a failed outline step (B4), no Keeps / Replaces in the rebuild dialog (B5), and <b>Pause all builds</b> as a button on the sidebar's build line, keeping ⋯ to four items at most.</li>
   </ul>
 </section>
 
