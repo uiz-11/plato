@@ -885,10 +885,10 @@
   <table class="statetbl">
     <tr><th>Part</th><th>What shows</th></tr>
     <tr><td>The passage</td><td>Its words unchanged, with a dotted underline in the muted text colour, 1.5 px, 4 px under the text. Only the passage, not the whole paragraph.</td></tr>
-    <tr><td>Where the box goes</td><td>Right after the block that holds the passage (a paragraph, a list item, a table, a figure's caption), before the next block. Never inside a sentence.</td></tr>
+    <tr><td>Where the box goes</td><td>Right after the block that holds the passage, before the next block; never inside a sentence. By block: a paragraph or a list item, after it (inside the list); a heading, after the heading; a code block, a display-math block or a figure caption, after that block or figure; a passage inside a blockquote, after the blockquote; a passage in a table cell, after the table.</td></tr>
     <tr><td>The box</td><td>Full text width, 1 px border and the muted fill of an answer note, 8 px radius, 12 px padding. First line <b>Correction</b> (small, muted, semibold), then what is right, then its citation chip, numbered as on the Sources tab and linking there, as the lesson's chips do.</td></tr>
     <tr><td>One per passage</td><td>A passage has at most one box. FR-001: “A passage gets at most one correction, ever. A later report on a passage that already has one goes to the course audit.”</td></tr>
-    <tr><td>Two passages in one block</td><td>Both underlined; their boxes follow the block in the order the passages appear.</td></tr>
+    <tr><td>Two passages in one block</td><td>Both underlined; their boxes follow the block in the order the passages start. If two passages overlap, the underline covers both, without a gap, and the boxes follow in the order the passages start.</td></tr>
     <tr><td>Screen readers</td><td>The box is an <code>aside</code> named “Correction”; the underlined passage is described by its box.</td></tr>
   </table>
 
@@ -985,7 +985,7 @@
         <div class="tabbar"><div>Today</div><div class="on">Library</div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Same slot as on the computer, a 44 px target. The mark never wraps; on a narrow screen the title wraps instead, as long titles do today; checked with “2 corrections”, the longest. It opens the brief full screen (v1.3 M4) at the first correction, 48 px below the header.</span></li>
+        <li><i class="n">1</i><span>Same slot as on the computer, a 44 px target. The mark never wraps; on a narrow screen the title wraps instead, as long titles do today; the count is a plain number with no limit (each build adds at most 3, so a lesson can gather more); checked with “99 corrections” on a 320 px screen. It opens the brief full screen (v1.3 M4) at the first correction, 48 px below the header.</span></li>
       </ol>
     </figure>
 
@@ -1024,7 +1024,7 @@
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>Where an ambiguous exercise has its line today (“This question's answer may be ambiguous, so it doesn't count toward your progress.”), an affected one has this line, then the same <b>Correction</b> box as the lesson. FR-003: “treated as one that failed the blind solve (v1.1 FR-017): shown with the correction where it is shown, never scored, and no longer used as a review version.” If corrections to different passages affect one exercise, each box shows, in the lesson's order.</span></li>
-        <li><i class="n">2</i><span>Answered as today's ambiguous exercise is: the learner picks and presses a confidence button, sees the explanation, and nothing is scored. Only the corrected lesson's own exercises can be affected, so this shows in that lesson's Recall and in a look-back at it; review blocks no longer ask them. Checkpoint exercises are never affected: FR-003: “Checkpoints already built are not corrected; later ones are built with the corrections (FR-004).” Answers given before the correction keep their results.</span></li>
+        <li><i class="n">2</i><span>Answered as today's ambiguous exercise is: the learner picks and presses a confidence button, sees the explanation, and nothing is scored. Only the corrected lesson's own exercises can be affected, so this shows in that lesson's Recall and in a look-back at it; review blocks no longer ask them. Checkpoint exercises are never affected: FR-003: “Checkpoints already built are not corrected; later ones are built with the corrections (FR-004).” Answers given before the correction keep their results. Once the correction exists, the exercise shows the line and the box wherever it is shown, answered or not: a look-back at an exercise answered before the correction shows the learner's answer and its result as recorded, with the line and the box above the prompt.</span></li>
       </ol>
     </figure>
   </div>
@@ -1041,7 +1041,7 @@
     <tr><td><i>Not started</i> (no build, or its build was cancelled; also a request the operator held, FR-008)</td><td>the Library tile's ⋯ (B4)</td><td><b>Save</b></td><td>The tile and Today show the new text.</td></tr>
     <tr><td>Starts from Key questions and has started no step yet: <i>Queued</i>, or <i>Paused by you</i> / <i>Paused by Plato</i> while queued; also one queued again by <i>Continue build</i> or by <i>Rebuild from a step…</i> with Key questions chosen, before a step starts</td><td>the build page's ⋯</td><td><b>Save</b></td><td>The build keeps its place and its status, and uses the new text when it runs. The page's title shows the new text.</td></tr>
     <tr><td>A step has started, and the build is <i>Queued</i>: by <i>Rebuild from a step…</i> from Scope or Research (v1.4 FR-006), or by <i>Continue build</i>, resuming where it stopped (v1.4 FR-005)</td><td>the build page's ⋯</td><td><b>Save and rebuild</b></td><td>As the row below.</td></tr>
-    <tr><td>A step has started, and the build is <i>Paused by you</i>, <i>Paused by Plato</i> (usage limit, connection…) or <i>Not built</i></td><td>the build page's ⋯ (B1)</td><td><b>Save and rebuild</b></td><td>The build starts again from Key questions with the new text, as <i>Rebuild from a step…</i> with Key questions chosen does (v1.4 B5): it goes back in the queue, or runs at once. Every step runs again.</td></tr>
+    <tr><td>A step has started, and the build is <i>Paused by you</i> or <i>Paused by Plato</i> (usage limit, connection…); or the build is <i>Not built</i>, whether or not a step started</td><td>the build page's ⋯ (B1)</td><td><b>Save and rebuild</b></td><td>The build starts again from Key questions with the new text, as <i>Rebuild from a step…</i> with Key questions chosen does (v1.4 B5): it goes back in the queue, or runs at once. Every step runs again.</td></tr>
     <tr><td><i>Building</i>, <i>Pausing</i></td><td>— (not offered: pause first, v1.4 FR-005)</td><td>—</td><td>—</td></tr>
     <tr><td>Outline published (the course exists), or a lesson or checkpoint build</td><td>— (not offered)</td><td>—</td><td>—</td></tr>
   </table>
@@ -1172,7 +1172,7 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>FR-006: “If the build changed between opening the edit and saving or confirming, nothing is saved and Plato says why.” The page behind shows the new state. The text stays so it can be copied. The button becomes what the new state offers by the table: here the build is <i>Building</i>, so it's gone and <b>Not now</b> reads <b>Close</b>; if the new state still offers editing (say a <i>Queued</i> build started in another tab and Plato then paused it at Key questions), the button changes to that state's (<b>Save</b> becomes <b>Save and rebuild</b>) and the learner can press it.</span></li>
+        <li><i class="n">1</i><span>FR-006: “If the build changed between opening the edit and saving or confirming, nothing is saved and Plato says why.” The page behind shows the new state. The text stays so it can be copied. The button becomes what the new state offers by the table: here the build is <i>Building</i>, so it's gone and <b>Not now</b> reads <b>Close</b>; if the new state still offers editing (say a <i>Queued</i> build started in another tab and Plato then paused it at Key questions), the button changes to that state's (<b>Save</b> becomes <b>Save and rebuild</b>) and the learner can press it. Pressing <b>Save</b> never starts a build or a model call: if the new state needs a rebuild, nothing is saved, the two lines (restart, plan) appear and the button becomes <b>Save and rebuild</b>, which the learner has to press.</span></li>
       </ol>
     </figure>
   </div>
