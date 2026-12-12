@@ -840,13 +840,18 @@
           display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.6; color: var(--ink); }
   .corr .k { font-size: 11px; font-weight: 600; color: var(--mid); display: flex; gap: 8px; align-items: center; }
   .phone .corr { font-size: 13px; }
-  .rrow { grid-template-columns: 1fr 190px 40px 110px; }
-  .rrow .ms .cl { text-decoration: none; white-space: nowrap; }
-  .rrow .ms .cl.hov { text-decoration: underline; text-underline-offset: 3px; }
+  .rrow { grid-template-columns: 1fr 200px 0 112px; }   /* v1.5: fixed status and action columns (Syllabus rows table) */
+  .rrow.m2 { grid-template-columns: 1fr 44px; gap: 0 12px; padding: 6px 0; }
+  .rrow.m2 .ti2 { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rrow.m2 .l2 { display: flex; gap: 12px; align-items: center; min-height: 22px; }
+  .rrow.m2 .s44 { display: flex; justify-content: flex-end; width: 44px; }
+  .rrow .cl { text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
   .bsheet .bb .s.top { margin: 0 0 6px; }
   /* FR-005, FR-006: edit a request */
   .dlg .input.area.edit { min-height: 120px; color: var(--ink); font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
-  .dlg .input.area.edit.focus { border: var(--bw-strong) solid var(--ink); }
+  .dlg .input.area.edit { border: 1px solid #e5e5e5; border-radius: var(--r-m); }
+  .dlg .input.area.edit.focus { outline: none; border: 1px solid #737373; box-shadow: 0 0 0 3px rgba(115,115,115,.5); }   /* textarea.tsx: border-ring, ring-3 ring-ring/50 */
+  .dlg .input.area.edit.inv { outline: none; border: 1px solid #e7000b; box-shadow: 0 0 0 3px rgba(231,0,11,.2); }       /* aria-invalid: border-destructive, ring-destructive/20 */
   .errl { font-size: 12px; color: #d0453a; }
   .btn.dis { opacity: .45; }
 </style>
@@ -892,6 +897,14 @@
     <tr><td>Screen readers</td><td>The box is an <code>aside</code> named “Correction”; the underlined passage is described by its box.</td></tr>
   </table>
 
+  <p class="sub" style="margin-top:12px"><b>Syllabus rows</b> (lesson and checkpoint rows; this table is the definition). Today each status is right-aligned against a column whose width changes with what's in it (<i>Mastery ›</i>, ⋯ or nothing), so no two kinds of row line up; with <i>Mastery</i> gone and the mark added, the columns get fixed widths.</p>
+  <table class="statetbl">
+    <tr><th>Screen</th><th>Layout</th></tr>
+    <tr><td>Computer (md and up)</td><td>One line: the title fills the row; the status in a 200 px column, left-aligned; then a 112 px action column, right-aligned, holding the mark (“1 correction”), ⋯, or nothing. Every row keeps both columns, so statuses start at the same x and marks and ⋯ end at the same x. 200 px fits “Locked · complete Lesson 12”.</td></tr>
+    <tr><td>Phone (below md)</td><td>Two lines: the title, then the status left-aligned under it, and 12 px after the status the mark. On the right a 44 px column holds ⋯ or nothing, on every row. So statuses start under the titles, at the same x. This is how a row with a build under way already lays out on a phone (v1.2 WF-I2).</td></tr>
+    <tr><td>Rows with a build under way</td><td>As today (v1.2 WF-I2).</td></tr>
+  </table>
+
   <div class="row">
     <figure class="d">
       <figcaption>A1 · Lesson 3, Read <span>FR-002 · in the lesson</span></figcaption>
@@ -933,7 +946,7 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The mark is a text button in the slot where <i>Mastery ›</i> was (C1): “1 correction”, “2 corrections”. No arrow, underline on hover, like the lesson titles that open the brief. It opens the brief at the first correction (A3). The title still opens the brief at the top. It stays as long as the lesson has corrections; it doesn't go away once seen (the spec asks for no “seen” state).</span></li>
+        <li><i class="n">1</i><span>The mark is a text button in the slot where <i>Mastery ›</i> was (C1): “1 correction”, “2 corrections”. Always underlined, no arrow, decided by the maintainer. It opens the brief at the first correction (A3). The title still opens the brief at the top. It stays as long as the lesson has corrections; it doesn't go away once seen (the spec asks for no “seen” state).</span></li>
         <li><i class="n">2</i><span>Lesson 3 also has a correction (A1) but isn't <i>Completed</i>, so no mark: it has no brief to open from here. FR-002: “Syllabus MUST mark a <i>Completed</i> lesson that has corrections.” A <i>Skipped</i> or <i>Not started</i> lesson gets no mark either. Its ⋯ stays as today.</span></li>
       </ol>
     </figure>
@@ -978,14 +991,16 @@
           <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
           <div class="t">2 of 4 completed</div>
           <div class="mod" style="margin-top:0">Module 1 · Why the sea moves</div>
-          <div class="rrow m one"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="ms"></span></div>
-          <div class="rrow m one"><span>2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span class="ms"><span class="cl" style="min-height:44px; display:inline-flex; align-items:center">1 correction</span></span></div>
-          <div class="rrow m one"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress</span><span class="ms"><span class="ic">⋯</span></span></div>
+          <div class="rrow m2"><div class="ti2"><span>1. Two tides a day</span><span class="l2"><span class="lstat"><span class="dot full"></span>Completed</span></span></div><span class="s44"></span></div>
+          <div class="rrow m2"><div class="ti2"><span>2. The Moon's pull</span><span class="l2"><span class="lstat"><span class="dot full"></span>Completed</span><span class="cl" style="font-size:12px">1 correction</span></span></div><span class="s44"></span></div>
+          <div class="rrow m2"><div class="ti2"><span>3. Spring and neap tides</span><span class="l2"><span class="lstat"><span class="dot half"></span>In progress · at Read</span></span></div><span class="s44"><span class="ic">⋯</span></span></div>
+          <div class="rrow m2 ck"><div class="ti2"><span>Checkpoint 1</span><span class="l2"><span class="lstat"><span class="dot lock"></span>Locked · complete Lesson 3</span></span></div><span class="s44"></span></div>
+        </div>
         </div>
         <div class="tabbar"><div>Today</div><div class="on">Library</div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Same slot as on the computer, a 44 px target. The mark never wraps; on a narrow screen the title wraps instead, as long titles do today; the count is a plain number with no limit (each build adds at most 3, so a lesson can gather more); checked with “99 corrections” on a 320 px screen. It opens the brief full screen (v1.3 M4) at the first correction, 48 px below the header.</span></li>
+        <li><i class="n">1</i><span>On a phone each row is two lines: the title, then the status and, 12 px after it, the mark (a 44 px tall target). Only ⋯ sits on the right, in a 44 px column every row keeps, so all statuses start at the same x (Syllabus rows table). The count is a plain number with no limit (each build adds at most 3, so a lesson can gather more); the mark only follows <i>Completed</i>, and “Completed  99 corrections” fits a 320 px screen. It opens the brief full screen (v1.3 M4) at the first correction, 48 px below the header.</span></li>
       </ol>
     </figure>
 
@@ -1091,7 +1106,7 @@
     <tr><td><i>Building</i>, <i>Pausing</i></td><td>— (not offered: pause first, v1.4 FR-005)</td><td>—</td><td>—</td></tr>
     <tr><td>Outline published (the course exists), or a lesson or checkpoint build</td><td>— (not offered)</td><td>—</td><td>—</td></tr>
   </table>
-  <p class="sub">Order in the build page's ⋯, top to bottom: Pause build or Continue build, <b>Edit request…</b>, Rebuild from a step…, Cancel build, a divider, Delete request… (red). Items not offered are left out, not greyed. In the Library tile's ⋯: Build course, Edit request…, a divider, Delete request…. v1.4's “at most four items” becomes five.</p>
+  <p class="sub">The build page's ⋯ has three groups, divided by lines, decided by the maintainer: Pause build or Continue build; <b>Edit request…</b>, Rebuild from a step…; Cancel build, Delete request… (red). Items not offered are left out, not greyed; a group left empty takes its divider with it. The Library tile's ⋯ the same way: Build course; Edit request…; Delete request…. v1.4's “at most four items” becomes five.</p>
   <p class="sub" style="margin-top:4px"><b>The dialog</b>: focus starts in the text box, at the end of the text. The button is disabled until the text differs from the saved text after trimming (FR-006: “Unchanged text saves nothing and rebuilds nothing.”). Esc and <b>Not now</b> close it and keep nothing typed. On <b>Save</b>, text under 10 or over 2,000 characters after trimming keeps the dialog open with New request's own message under the box (B5); nothing is saved.</p>
   <p class="sub" style="margin-top:4px"><b>When it fails or the state changed</b>: if Plato can't be reached, the dialog stays open with the text and a toast says “Couldn't reach Plato. Try again.”, as v1.4 does. If the build changed while the dialog was open (it started, was paused by Plato, published, was cancelled or deleted), nothing is saved and the dialog stays open with the text, so the learner can copy it (B6); unlike v1.4's dialogs, it doesn't close, because it holds typing.</p>
 
@@ -1103,14 +1118,14 @@
         <div class="app">
           <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav"><span class="sd pause">Paused</span><span class="ic" style="margin-left:auto; width:20px; height:20px; font-size:9px">▷</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work. I sail a small boat on weekends and want to…</div>
-              <div class="s" style="margin-top:4px"><span class="sd pause">Paused by you</span> · 9 of 14 claims checked</div></div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:190px"><div>Continue build</div><div class="hov">Edit request… <i class="n">1</i></div><div>Rebuild from a step…</div><div>Cancel build</div><hr><div class="del">Delete request…</div></div></span></div>
+              <div class="s" style="margin-top:4px"><span class="sd pause">Paused by you</span> · 9 of 14 claims checked</div></div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:190px"><div>Continue build</div><hr><div class="hov">Edit request… <i class="n">1</i></div><div>Rebuild from a step…</div><hr><div>Cancel build</div><div class="del">Delete request…</div></div></span></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
               <div class="bs paus"><span class="mk">ⅱ</span><b>Research</b><span class="ex">Paused · 9 of 14 claims checked</span></div>
             </div><div class="req"><span class="k">▾ Your request</span><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Second, after the item that moves the build on, before the two that redo or end it. The same item on <i>Paused by Plato</i>, <i>Not built</i> (v1.4 B4) and <i>Queued</i>; not while <i>Building</i> or <i>Pausing</i> (table). <i>Your request</i> stays a disclosure for reading; editing isn't done in place.</span></li>
+        <li><i class="n">1</i><span>In the middle group, with the other item that redoes the build; the first group moves the build on, the last ends it. The same item on <i>Paused by Plato</i>, <i>Not built</i> (v1.4 B4) and <i>Queued</i>; not while <i>Building</i> or <i>Pausing</i> (table). <i>Your request</i> stays a disclosure for reading; editing isn't done in place.</span></li>
       </ol>
     </figure>
 
@@ -1126,13 +1141,12 @@
         <div class="dlg" style="width:460px">
           <div class="t" style="font-size:15px">Edit request</div>
           <div class="input area edit focus">How tides work. I sail a small boat on weekends and want to read tide tables with confidence. Skip the astronomy maths; focus on UK coastal tides.|</div>
-          <div class="s">Saving rebuilds from Key questions: every step runs again with the new text. <i class="n">1</i></div>
-          <div class="s">This uses your ChatGPT plan again.</div>
+          <div class="s">This uses your ChatGPT plan again. <i class="n">1</i></div>
           <div class="acts"><span class="btn ghost sm">Not now</span><span class="btn sm">Save and rebuild <i class="n">2</i></span></div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>FR-006: “Saving and rebuilding are one step: Plato says the build starts from Key questions, every step runs again and it uses the learner's plan again, and does both only after the learner confirms (v1.4 FR-007).” So the two lines sit in the edit dialog itself: no second dialog. The plan line is v1.4 B5's, word for word. No Keeps / Replaces box, as the maintainer decided for v1.4.</span></li>
+        <li><i class="n">1</i><span>FR-006: “Saving and rebuilding are one step: Plato says saving rebuilds the build and uses the learner's plan again, and does both only after the learner confirms. Unlike v1.4 FR-007, it does not name the step the rebuild starts from.” So the button says it rebuilds and the plan line, v1.4 B5's word for word, says it uses the plan: no line naming Key questions, decided by the maintainer, and no second dialog.</span></li>
         <li><i class="n">2</i><span>Confirming is this button. “Declining leaves the text and the build as they were”: <b>Not now</b> and Esc. After it the page reads as a build queued or building from Key questions (v1.4 B1), with the new text as its title and in <i>Your request</i>. Disabled until the text changes.</span></li>
       </ol>
     </figure>
@@ -1149,7 +1163,6 @@
         <div class="dlg">
           <div class="t" style="font-size:15px">Edit request</div>
           <div class="input area edit focus" style="min-height:150px">How tides work. I sail a small boat on weekends and want to read tide tables with confidence. Skip the astronomy maths; focus on UK coastal tides.|</div>
-          <div class="s">Saving rebuilds from Key questions: every step runs again with the new text.</div>
           <div class="s">This uses your ChatGPT plan again.</div>
           <div class="stack"><span class="btn">Save and rebuild <i class="n">1</i></span><span class="btn ghost">Not now</span></div>
         </div>
@@ -1173,14 +1186,14 @@
             </div>
             <div class="k">Requests</div>
             <div class="libg">
-              <div style="position:relative"><div class="card req"><div class="in" style="padding-right:36px"><div class="s" style="color:var(--ink)">Why volcanoes erupt, for a trip to Iceland.</div><div class="s">Not started</div></div></div><span class="mwrap" style="position:absolute; top:8px; right:8px"><span class="ic on">⋯</span><div class="menu" style="width:170px"><div>Build course</div><div class="hov">Edit request… <i class="n">1</i></div><hr><div class="del">Delete request…</div></div></span>
+              <div style="position:relative"><div class="card req"><div class="in" style="padding-right:36px"><div class="s" style="color:var(--ink)">Why volcanoes erupt, for a trip to Iceland.</div><div class="s">Not started</div></div></div><span class="mwrap" style="position:absolute; top:8px; right:8px"><span class="ic on">⋯</span><div class="menu" style="width:170px"><div>Build course</div><hr><div class="hov">Edit request… <i class="n">1</i></div><hr><div class="del">Delete request…</div></div></span>
                 </div>
             </div>
           </div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>A request that never started has no build page, so <b>Edit request…</b> joins the tile's ⋯, after <i>Build course</i>. Its dialog is B2's with <b>Save</b> and without the two lines: nothing is rebuilt and no plan is used. A request the operator held before the upgrade is now <i>Not started</i> like this one, and <i>Build course</i> is no longer disabled for it (FR-008).</span></li>
+        <li><i class="n">1</i><span>A request that never started has no build page, so <b>Edit request…</b> joins the tile's ⋯, after <i>Build course</i>. Its dialog is B2's with <b>Save</b> and without the plan line: nothing is rebuilt and no plan is used. A request the operator held before the upgrade is now <i>Not started</i> like this one, and <i>Build course</i> is no longer disabled for it (FR-008).</span></li>
       </ol>
     </figure>
   </div>
@@ -1194,7 +1207,7 @@
         <div class="scrim"></div>
         <div class="dlg" style="width:460px">
           <div class="t" style="font-size:15px">Edit request</div>
-          <div class="input area edit focus" style="min-height:90px; border-color:#d0453a">Volcanoes|</div>
+          <div class="input area edit inv" style="min-height:90px">Volcanoes|</div>
           <div class="errl">Describe what you want to learn in at least 10 characters. <i class="n">1</i></div>
           <div class="acts"><span class="btn ghost sm">Not now</span><span class="btn sm">Save</span></div>
         </div>
@@ -1218,7 +1231,7 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>FR-006: “If the build changed between opening the edit and saving or confirming, nothing is saved and Plato says why.” The page behind shows the new state. The text stays so it can be copied. The button becomes what the new state offers by the table: here the build is <i>Building</i>, so it's gone and <b>Not now</b> reads <b>Close</b>; if the new state still offers editing (say a <i>Queued</i> build started in another tab and Plato then paused it at Key questions), the button changes to that state's (<b>Save</b> becomes <b>Save and rebuild</b>) and the learner can press it. Pressing <b>Save</b> never starts a build or a model call: if the new state needs a rebuild, nothing is saved, the two lines (restart, plan) appear and the button becomes <b>Save and rebuild</b>, which the learner has to press.</span></li>
+        <li><i class="n">1</i><span>FR-006: “If the build changed between opening the edit and saving or confirming, nothing is saved and Plato says why.” The page behind shows the new state. The text stays so it can be copied. The button becomes what the new state offers by the table: here the build is <i>Building</i>, so it's gone and <b>Not now</b> reads <b>Close</b>; if the new state still offers editing (say a <i>Queued</i> build started in another tab and Plato then paused it at Key questions), the button changes to that state's (<b>Save</b> becomes <b>Save and rebuild</b>) and the learner can press it. Pressing <b>Save</b> never starts a build or a model call: if the new state needs a rebuild, nothing is saved, the plan line appears and the button becomes <b>Save and rebuild</b>, which the learner has to press.</span></li>
       </ol>
     </figure>
   </div>
@@ -1265,7 +1278,7 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The slot stays empty, so statuses still line up with the ⋯ of other rows, as rows with no menu do today. A completed lesson's title still opens its brief. Lesson 2's mark is A2's; without corrections the row is like Lesson 1's. On a phone the same (A4).</span></li>
+        <li><i class="n">1</i><span>The action column stays, empty, so statuses line up on every row (Syllabus rows table, section A). A completed lesson's title still opens its brief. Lesson 2's mark is A2's; without corrections the row is like Lesson 1's. On a phone the same (A4).</span></li>
       </ol>
     </figure>
   </div>
