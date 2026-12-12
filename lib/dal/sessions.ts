@@ -33,6 +33,8 @@ export interface StartSessionInput {
   courseId?: string
   /** Started on `courseId`'s page, so leaving returns there (#28). */
   fromCourse?: boolean
+  /** **Keep going** from the end screens: no lead-in (v1.4 D22). */
+  keepGoing?: boolean
 }
 
 function reviewItem(
@@ -88,8 +90,21 @@ export async function startNewSession(
       // An unbuilt next target still being built keeps time for itself
       // (v1.2 D30).
       builds: readRequestBuilds(tx),
+      keepGoing: input.keepGoing === true,
+      lessonConcepts: (courseId, lessonId) =>
+        state.courses
+          .find((c) => c.course.id === courseId)
+          ?.loaded.lessonsById.get(lessonId)
+          ?.lesson.concepts.map((c) => c.id) ?? [],
     })
-    const reviewQueue = a.reviews.map((r) => reviewItem(state.courses, r))
+    // The lead-in follows the regular reviews (v1.4 D21, D23).
+    const reviewQueue = [
+      ...a.reviews.map((r) => reviewItem(state.courses, r)),
+      ...a.leadIn.map(({ row, due }) => ({
+        ...reviewItem(state.courses, row),
+        leadIn: { due },
+      })),
+    ]
     const course = state.courses.find((c) => c.course.id === a.courseId)
     const cpQueue =
       a.target?.kind === "checkpoint" && course

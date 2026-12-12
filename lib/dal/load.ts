@@ -5,7 +5,7 @@ import "server-only"
 // `Db` (or a transaction) and do not call `requireLearner()`; the exported
 // DAL functions that use them do.
 
-import { and, count, eq, isNotNull, max, type Column } from "drizzle-orm"
+import { and, count, eq, isNotNull, max, sql, type Column } from "drizzle-orm"
 
 import { listCourses, type LoadedCourse } from "@/lib/content/load"
 import type { Db } from "@/lib/db/client"
@@ -210,7 +210,9 @@ export function reviewsAnsweredOn(db: Conn, day: Day): number {
       and(
         eq(attempt.context, "review"),
         eq(attempt.day, day),
-        eq(attempt.isRetry, false)
+        eq(attempt.isRetry, false),
+        // Lead-in answers are outside the cap (v1.4 D24).
+        sql`json_extract(${attempt.response}, '$.leadIn') IS NULL`
       )
     )
     .all()

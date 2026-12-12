@@ -465,6 +465,8 @@ describe("startSession", () => {
 
   it("queues due reviews with their versions, most overdue first", async () => {
     putLesson(db, ENC, "symmetric-ciphers", { at: at - 1e8, day: "2026-11-20" })
+    // Lesson 2 past its first step: no lead-in (v1.4 D20), regular reviews only.
+    putLesson(db, ENC, "hash-functions", { at, position: { step: "read" } })
     putSchedule(db, ENC, "c-shared-key", {
       dueDay: "2026-11-23",
       lastEventDay: "2026-11-21",

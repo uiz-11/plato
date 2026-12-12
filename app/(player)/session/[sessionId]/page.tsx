@@ -10,11 +10,7 @@ import {
   CourseComplete,
   SessionComplete,
 } from "@/components/plato/player/end-screens"
-import {
-  GuessUnit,
-  ReadUnit,
-  WarmupUnit,
-} from "@/components/plato/player/lesson-steps"
+import { GuessUnit, ReadUnit } from "@/components/plato/player/lesson-steps"
 import {
   briefNodes,
   exerciseItem,
@@ -140,23 +136,6 @@ function Unit({ view }: { view: PlayerView }) {
           answered={unit.answered}
           briefs={briefNodes(unit.briefs)}
           drafts={unit.drafts}
-        />
-      )
-    }
-    case "warmup": {
-      const ctx = { courseId: unit.courseId, surface: "player" as const }
-      return (
-        <WarmupUnit
-          lessonId={unit.lessonId}
-          pickingUp={unit.pickingUp}
-          sourceNumber={unit.sourceNumber}
-          prompts={unit.prompts.map((p) => ({
-            prompt: renderContent(p.prompt, ctx),
-            answer: renderContent(p.answer, ctx),
-            draftKey: p.draftKey,
-          }))}
-          drafts={unit.drafts}
-          index={unit.index}
         />
       )
     }

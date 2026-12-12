@@ -50,6 +50,126 @@ const dueRows = (n: number, courseId = "c"): ScheduleRow[] =>
     ...initialSchedule(true, "2026-06-01"),
   }))
 
+describe("lead-in (v1.4 D20–D22)", () => {
+  // l1 Completed; its concepts l1-k1… are scheduled, due or not.
+  const lessonRow = (conceptId: string, due: boolean): ScheduleRow => ({
+    courseId: "c",
+    conceptId,
+    ...initialSchedule(true, "2026-06-01"),
+    ...(due ? {} : { dueDay: "2026-06-20" }),
+  })
+  const concepts = (n: number) =>
+    Array.from({ length: n }, (_, i) => `l1-k${i + 1}`)
+  const input = (
+    over: Partial<Parameters<typeof assembleSession>[0]> = {},
+    n = 3,
+    due: string[] = []
+  ) => ({
+    kind: "standard" as SessionKind,
+    minutes: 15 as SessionMinutes,
+    today: TODAY,
+    schedules: [
+      ...dueRows(4),
+      ...concepts(n).map((c) => lessonRow(c, due.includes(c))),
+    ],
+    reviewsAnsweredToday: 0,
+    courses: [candidate("c", progress([done("l1")]), 5)],
+    lessonConcepts: (_: string, lessonId: string) =>
+      lessonId === "l1" ? [...concepts(n), "l1-k9"] : [],
+    ...over,
+  })
+  const ids = (a: ReturnType<typeof assembleSession>) =>
+    a.leadIn.map((l) => [l.row.conceptId, l.due])
+
+  it("gives Lesson 2 Lesson 1's first three concepts after the regular reviews", () => {
+    const a = assembleSession(input())
+    expect(a.target).toEqual({ kind: "lesson", lessonId: "l2" })
+    expect(a.reviews.map((r) => r.conceptId)).toEqual([
+      "k000",
+      "k001",
+      "k002",
+      "k003",
+    ])
+    expect(ids(a)).toEqual([
+      ["l1-k1", false],
+      ["l1-k2", false],
+      ["l1-k3", false],
+    ])
+  })
+
+  it("gives two from a source with two concepts", () => {
+    expect(ids(assembleSession(input({}, 2)))).toEqual([
+      ["l1-k1", false],
+      ["l1-k2", false],
+    ])
+  })
+
+  it("asks a lead-in concept that is due once, as a due lead-in", () => {
+    const a = assembleSession(input({}, 3, ["l1-k2"]))
+    expect(a.reviews.map((r) => r.conceptId)).not.toContain("l1-k2")
+    expect(ids(a)).toContainEqual(["l1-k2", true])
+  })
+
+  it("still asks the three with the daily cap reached", () => {
+    const a = assembleSession(input({ reviewsAnsweredToday: DAILY_CAP }))
+    expect(a.reviews).toEqual([])
+    expect(ids(a)).toHaveLength(3)
+  })
+
+  it("asks them in Full lesson", () => {
+    const a = assembleSession(input({ kind: "full_lesson" }))
+    expect(a.reviews).toEqual([])
+    expect(ids(a)).toHaveLength(3)
+  })
+
+  it("asks exactly the three when no regular review is due", () => {
+    const a = assembleSession({
+      ...input(),
+      schedules: concepts(3).map((c) => lessonRow(c, false)),
+    })
+    expect(a.reviews).toEqual([])
+    expect(ids(a)).toHaveLength(3)
+  })
+
+  it.each<[string, Partial<Parameters<typeof assembleSession>[0]>]>([
+    ["Reviews only", { kind: "reviews_only" }],
+    ["Keep going", { keepGoing: true }],
+    [
+      "a session opening with a checkpoint",
+      { courses: [candidate("c", progress([done("l1"), done("l2")]), 5)] },
+    ],
+    [
+      "a lesson resumed past its first step",
+      {
+        courses: [
+          candidate(
+            "c",
+            progress([done("l1"), row("l2", { position: { step: "read" } })]),
+            5
+          ),
+        ],
+      },
+    ],
+    [
+      "a lesson with no Completed lesson before it (a skipped one is no source)",
+      {
+        courses: [
+          candidate(
+            "c",
+            progress([
+              row("l1", { skipped: true, position: { step: "read" } }),
+            ]),
+            5
+          ),
+        ],
+      },
+    ],
+    ["no concept lookup (Today)", { lessonConcepts: undefined }],
+  ])("gives none for %s", (_, over) => {
+    expect(assembleSession(input(over)).leadIn).toEqual([])
+  })
+})
+
 describe("session sizing", () => {
   it.each<[SessionKind, SessionMinutes, boolean, number]>([
     ["standard", 10, true, 10],
@@ -274,14 +394,11 @@ describe("the budget rule", () => {
 
 describe("budget unit estimates", () => {
   const s: LessonEstimateShape = {
-    warmupCount: 3,
     guessCount: 2,
     readMinutes: 7,
     recallQueueLength: null,
   }
   it.each<[LessonPosition, number]>([
-    [{ step: "warmup", index: 0 }, 120],
-    [{ step: "warmup", index: 2 }, 40],
     [{ step: "guess", index: 0 }, 60],
     [{ step: "read" }, 420],
     // No boards after Recall (v1.4 FR-002); two exercises (FR-003).
@@ -302,7 +419,6 @@ describe("budget unit estimates", () => {
   })
 
   it.each<[LessonPosition, LessonPosition, boolean]>([
-    [{ step: "warmup", index: 2 }, { step: "guess", index: 0 }, true],
     [{ step: "guess", index: 0 }, { step: "guess", index: 1 }, false],
     [{ step: "read" }, { step: "recall", phase: "write" }, true],
     [
@@ -416,7 +532,6 @@ describe("player units", () => {
   const lesson: SessionPosition = { unit: "lesson", lessonId: "l1" }
   it.each<[SessionPosition, LessonPosition | null, string]>([
     [{ unit: "reviews", index: 2 }, null, "reviews"],
-    [lesson, { step: "warmup", index: 1 }, "warmup"],
     [lesson, { step: "guess", index: 0 }, "guess"],
     [lesson, { step: "read" }, "read"],
     [lesson, { step: "recall", phase: "write" }, "recall-write-tick"],

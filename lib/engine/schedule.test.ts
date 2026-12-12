@@ -334,7 +334,21 @@ describe("reviewEventConcepts", () => {
       [],
     ],
     ["a Recall exercise", { context: "recall", isRetry: false }, []],
-    ["a warm-up prompt", { context: "warmup", isRetry: false }, []],
+    [
+      "a due lead-in review (v1.4 D24)",
+      { context: "lead-in", isRetry: false, conceptId: "old", due: true },
+      ["old"],
+    ],
+    [
+      "a lead-in review not due",
+      { context: "lead-in", isRetry: false, conceptId: "old", due: false },
+      [],
+    ],
+    [
+      "a due lead-in review's retry",
+      { context: "lead-in", isRetry: true, conceptId: "old", due: true },
+      [],
+    ],
   ] as const)("%s", (_, event, expected) => {
     expect(reviewEventConcepts(event, schedules, D)).toEqual(expected)
   })

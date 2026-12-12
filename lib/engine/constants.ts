@@ -6,7 +6,6 @@
  */
 export const EST = {
   review: 30,
-  warmupPrompt: 40,
   guess: 30,
   recallWrite: 90,
   recallTick: 30,
@@ -17,8 +16,8 @@ export const EST = {
 /** Brief reading speed: words per minute, rounded up (§5.2). */
 export const READ_WORDS_PER_MINUTE = 220
 
-/** Warm-up prompts: the source lesson's first three concepts (§7.3). */
-export const WARMUP_PROMPTS = 3
+/** Lead-in reviews: the source lesson's first three concepts (v1.4 D21). */
+export const LEAD_IN_CONCEPTS = 3
 
 /** Recall exercises per lesson: `clamp(missed, 2, 3)` (§7.3). */
 export const RECALL_EXERCISES_MIN = 2

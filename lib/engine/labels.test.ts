@@ -23,7 +23,6 @@ import {
   summaryLine,
   syllabusLessonLabel,
   targetLabel,
-  warmupItemLabel,
   type SessionWork,
 } from "./labels"
 import { courseStatus, nextTarget, type CourseProgress } from "./status"
@@ -53,7 +52,6 @@ describe("helpers", () => {
 describe("targets in Today's format", () => {
   it.each<[string, LessonPosition | null, string]>([
     ["no position", null, "Lesson 2"],
-    ["warm up", { step: "warmup", index: 1 }, "Lesson 2 from Warm up"],
     ["guess", { step: "guess", index: 0 }, "Lesson 2 from Guess first"],
     ["read", { step: "read" }, "Lesson 2 from Read"],
     [
@@ -162,7 +160,6 @@ describe("player labels", () => {
     expect(reviewItemLabel(3, 9, "Encryption")).toBe(
       "Review 4 of 9 · Encryption"
     )
-    expect(warmupItemLabel(0, 3, 2)).toBe("Warm up 1 of 3 · from Lesson 2")
     expect(guessItemLabel(0, 2)).toBe("Guess 1 of 2 · It's fine to be wrong")
     expect(exerciseItemLabel(0, 3, "fill")).toBe(
       "Exercise 1 of 3 · fill in the blank"

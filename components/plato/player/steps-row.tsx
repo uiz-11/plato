@@ -17,33 +17,30 @@ import { cn } from "@/lib/utils"
 
 import { usePlayer } from "./runtime"
 
-const STEPS: readonly LessonStep[] = ["warmup", "guess", "read", "recall"]
+const STEPS: readonly LessonStep[] = ["guess", "read", "recall"]
 
-/** Short names for the four segments (WF-E, v1.4 A5). */
+/** Short names for the three segments (WF-E, v1.4 A2, A5). */
 const SHORT: Record<LessonStep, string> = {
-  warmup: "Warm up",
   guess: "Guess first",
   read: "Read",
   recall: "Recall",
 }
 
 /**
- * The lesson steps row (§9.1, WF-E): four segments, the lesson ending after
- * Recall (v1.4 FR-002), with done and current steps marked with a symbol as
- * well as shade. Without a warm-up the first reads "Warm up · none". On a
- * phone it is the text "Step 3 of 4 · Read" (WF-I2.1). `current` is null once
+ * The lesson steps row (§9.1, WF-E): three segments, Guess first · Read ·
+ * Recall (v1.4 FR-001, FR-002, A2), with done and current steps marked with a
+ * symbol as well as shade. On a phone it is the text "Step 2 of 3 · Read"
+ * (WF-I2.1). `current` is null once
  * the lesson is done. The unit's own report wins, since it moves on locally
  * before the server answers.
  */
 export function StepsRow({
   lessonId,
   current: loaded,
-  hasWarmup,
   lookable = [],
 }: {
   lessonId: string
   current: LessonStep | null
-  hasWarmup: boolean
   /** The steps that have something to look back at, as `lessonId|step` (D45, D50). */
   lookable?: string[]
 }) {
@@ -94,8 +91,7 @@ export function StepsRow({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-56">
           {STEPS.map((step, i) => {
-            const none = step === "warmup" && !hasWarmup
-            const done = i < at && !none
+            const done = i < at
             const open = canOpen(step, i)
             return (
               <DropdownMenuItem
@@ -109,9 +105,9 @@ export function StepsRow({
                 <span aria-hidden className="w-4">
                   {done ? "✓" : i === at ? "●" : ""}
                 </span>
-                {none ? "Warm up · none" : SHORT[step]}
+                {SHORT[step]}
                 <span className="ml-auto text-xs text-muted-foreground">
-                  {i === at ? "You're here" : done || none ? "" : "Later"}
+                  {i === at ? "You're here" : done ? "" : "Later"}
                 </span>
               </DropdownMenuItem>
             )
@@ -120,14 +116,7 @@ export function StepsRow({
       </DropdownMenu>
       <ol aria-label="Lesson steps" className="hidden gap-1 md:flex">
         {STEPS.map((step, i) => {
-          const none = step === "warmup" && !hasWarmup
-          const state = none
-            ? "none"
-            : i < at
-              ? "done"
-              : i === at
-                ? "current"
-                : "todo"
+          const state = i < at ? "done" : i === at ? "current" : "todo"
           return (
             <li
               key={step}
@@ -136,8 +125,7 @@ export function StepsRow({
                 "flex flex-1 items-center gap-1 border-t-4 pt-1 text-xs",
                 state === "done" && "border-foreground",
                 state === "current" && "border-foreground/50 font-medium",
-                (state === "todo" || state === "none") &&
-                  "border-muted text-muted-foreground"
+                state === "todo" && "border-muted text-muted-foreground"
               )}
             >
               <span aria-hidden>
@@ -157,7 +145,7 @@ export function StepsRow({
                 </button>
               ) : (
                 <>
-                  {none ? "Warm up · none" : SHORT[step]}
+                  {SHORT[step]}
                   {state === "done" ? (
                     <span className="sr-only">, done</span>
                   ) : null}

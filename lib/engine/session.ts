@@ -2,6 +2,7 @@
 // choosing what comes next.
 
 import { EST, RECALL_EXERCISES_MAX } from "./constants"
+import { atFirstStep, leadInConcepts, leadInSource } from "./lesson"
 import {
   courseStatus,
   nextTarget,
@@ -36,6 +37,12 @@ export interface ReviewQueueItem {
   courseId: string
   conceptId: string
   version: ReviewVersion
+  /**
+   * A lead-in review (v1.4 D23): one of the last _Completed_ lesson's first
+   * concepts, asked before the session's lesson. `due` is fixed at assembly.
+   * Absent on a regular review, and on every item stored before v1.4.
+   */
+  leadIn?: { due: boolean }
 }
 
 /** The key that identifies a review's retry in its queue. */
@@ -149,6 +156,13 @@ export interface AssemblyInput {
   courses: readonly CourseCandidate[]
   /** Builds, for the status of an unbuilt next target (v1.2 D30). */
   builds?: readonly PartBuild[]
+  /** Started by **Keep going**: no lead-in (v1.4 D22). */
+  keepGoing?: boolean
+  /**
+   * A lesson's concept ids in authored order, for the lead-in (v1.4 D21).
+   * Without it there is no lead-in (Today's line).
+   */
+  lessonConcepts?: (courseId: string, lessonId: string) => readonly string[]
 }
 
 export interface Assembly {
@@ -159,6 +173,8 @@ export interface Assembly {
   unbuilt: { target: Target; status: PartStatus } | null
   /** The chosen due rows, most overdue first. */
   reviews: ScheduleRow[]
+  /** The lead-in, asked after `reviews` (v1.4 D21), with whether each is due. */
+  leadIn: { row: ScheduleRow; due: boolean }[]
   /** Due concepts before the cap and sizing. */
   due: number
   capLeft: number
@@ -181,7 +197,12 @@ export function assembleSession(input: AssemblyInput): Assembly {
         }
       : null
   const target = unbuilt ? null : next
-  const due = dueConcepts(input.schedules, input.today)
+  const dueAll = dueConcepts(input.schedules, input.today)
+  const leadIn = leadInRows(input, course, target, dueAll)
+  // Each lead-in concept is asked once, outside the cap and the reviews'
+  // share (D21).
+  const inLeadIn = new Set(leadIn.map((l) => rowKey(l.row)))
+  const due = dueAll.filter((r) => !inLeadIn.has(rowKey(r)))
   const capLeft = reviewCapLeft(input.reviewsAnsweredToday)
   const n = reviewCount({
     kind: input.kind,
@@ -204,9 +225,49 @@ export function assembleSession(input: AssemblyInput): Assembly {
       status: unbuilt.status,
     },
     reviews: due.slice(0, n),
+    leadIn,
     due: due.length,
     capLeft,
   }
+}
+
+const rowKey = (r: Pick<ScheduleRow, "courseId" | "conceptId">) =>
+  `${r.courseId}\u0000${r.conceptId}`
+
+/**
+ * The lead-in (v1.4 D20, D21): only when the session's first target is a
+ * lesson at its first step, in a _standard_ or **Full lesson** session not
+ * started by **Keep going**; of the source lesson's first three concepts, in
+ * authored order, those with a schedule row (a completed lesson writes one
+ * for each).
+ */
+function leadInRows(
+  input: AssemblyInput,
+  course: CourseProgress | null,
+  target: Target | null,
+  dueAll: readonly ScheduleRow[]
+): { row: ScheduleRow; due: boolean }[] {
+  if (
+    !course ||
+    // Reviews only has no target, so it gets none here too.
+    target?.kind !== "lesson" ||
+    input.keepGoing ||
+    !input.lessonConcepts ||
+    !atFirstStep(course.lessons.get(target.lessonId))
+  )
+    return []
+  const source = leadInSource(course, target.lessonId)
+  if (!source) return []
+  const courseId = course.course.id
+  const due = new Set(dueAll.map(rowKey))
+  return leadInConcepts(input.lessonConcepts(courseId, source)).flatMap(
+    (conceptId) => {
+      const row = input.schedules.find(
+        (r) => r.courseId === courseId && r.conceptId === conceptId
+      )
+      return row ? [{ row, due: due.has(rowKey(row)) }] : []
+    }
+  )
 }
 
 /** A review-queue entry: the version at the row's cursor (§7.4). */
@@ -246,7 +307,6 @@ export function budgetAllows(input: {
 
 /** What the lesson step estimates need. */
 export interface LessonEstimateShape {
-  warmupCount: number
   guessCount: number
   readMinutes: number
   /** `recall_queue`'s length; before the ticks, the most it can be. */
@@ -255,7 +315,7 @@ export interface LessonEstimateShape {
 
 /**
  * The estimate of the rest of the budget unit that contains `position`. Budget
- * units are Warm up, Guess first, Read and Recall (§7.7), so a resumed step
+ * units are Guess first, Read and Recall (§7.7), so a resumed step
  * is sized by what is left of it.
  */
 export function lessonUnitEstimate(
@@ -264,8 +324,6 @@ export function lessonUnitEstimate(
 ): number {
   const exercises = s.recallQueueLength ?? RECALL_EXERCISES_MAX
   switch (position.step) {
-    case "warmup":
-      return (s.warmupCount - position.index) * EST.warmupPrompt
     case "guess":
       return (s.guessCount - position.index) * EST.guess
     case "read":
@@ -391,7 +449,6 @@ export function nextSessionPosition(input: NextUnitInput): SessionPosition {
 /** The unit the player loads at once (§8.4). */
 export type PlayerUnitKind =
   | "reviews"
-  | "warmup"
   | "guess"
   | "read"
   | "recall-write-tick"
@@ -413,8 +470,6 @@ export function playerUnitKind(
     case "lesson":
       if (!lesson) throw new Error("A lesson unit needs its lesson position")
       switch (lesson.step) {
-        case "warmup":
-          return "warmup"
         case "guess":
           return "guess"
         case "read":

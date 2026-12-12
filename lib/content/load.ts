@@ -593,7 +593,9 @@ export function loadCourseDir(
         id: lesson.id,
         title: lesson.title,
         minutes: Math.ceil(
-          lessonEstimateSeconds(lesson, readMinutes, { warmup: i > 0 }) / 60
+          lessonEstimateSeconds(lesson, readMinutes, {
+            previous: lessons[i - 1]?.lesson ?? null,
+          }) / 60
         ),
         keyQuestions: lesson.keyQuestions,
         concepts: lesson.concepts.map(({ id, statement }) => ({

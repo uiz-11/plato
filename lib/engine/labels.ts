@@ -40,7 +40,6 @@ export function joinAnd(parts: readonly string[]): string {
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export const STEP_LABEL: Record<LessonStep, string> = {
-  warmup: "Warm up",
   guess: "Guess first",
   read: "Read",
   recall: "Recall",
@@ -279,13 +278,6 @@ export const reviewItemLabel = (index: number, total: number, title: string) =>
 /** "Lesson N · {lesson title}". */
 export const lessonTitle = (course: Course, lessonId: string, title: string) =>
   `Lesson ${lessonNumber(course, lessonId)} · ${title}`
-
-/** "Warm up 1 of 3 · from Lesson 2". */
-export const warmupItemLabel = (
-  index: number,
-  total: number,
-  sourceNumber: number
-) => `Warm up ${index + 1} of ${total} · from Lesson ${sourceNumber}`
 
 /** "Guess 1 of 2 · It's fine to be wrong". */
 export const guessItemLabel = (index: number, total: number) =>

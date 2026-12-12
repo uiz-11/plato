@@ -50,7 +50,7 @@ const SessionPosition = z.discriminatedUnion("unit", [
 ])
 
 const LessonPosition = z.union([
-  z.strictObject({ step: z.enum(["warmup", "guess"]), index: Index }),
+  z.strictObject({ step: z.literal("guess"), index: Index }),
   z.strictObject({ step: z.literal("read") }),
   z.strictObject({
     step: z.literal("recall"),
@@ -103,10 +103,6 @@ const ItemAnswer = z.discriminatedUnion("kind", [
 
 // Each task adds the events of the screens it builds (§15).
 const PlayerEvent = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("warmup-next"),
-    typed: z.string().optional(),
-  }),
   z.strictObject({ kind: z.literal("guess-lock"), optionId: Id }),
   // The answer to the Recall question (v1.3 D27).
   z.strictObject({
