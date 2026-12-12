@@ -996,6 +996,57 @@ describe("Recall exercises", () => {
       completed(await getPlayerUnit(id))
     })
 
+    it("in a session open across the upgrade, stores the trimmed queue with each position", async () => {
+      // The lesson was entered in this session before the upgrade, so
+      // entering it again writes nothing; the events must store the queue.
+      const id = await atExercises(1, [S, K, L, S])
+      const answered = randomUUID()
+      db.update(lessonProgress)
+        .set({
+          lastSessionId: id,
+          position: { step: "recall", phase: "exercises", index: 1, answered },
+        })
+        .run()
+      db.insert(attempt)
+        .values({
+          id: answered,
+          sessionId: id,
+          context: "recall",
+          courseId: ENC,
+          conceptId: "c-kerckhoffs",
+          exerciseId: K,
+          response: {
+            kind: "exercise",
+            response: { type: "short", text: "x", ticked: [0] },
+            confidence: null,
+          },
+          correct: null,
+          confidence: null,
+          selfMark: "partial",
+          grade: "partly",
+          isRetry: false,
+          day: DAY,
+          answeredAt: at,
+        })
+        .run()
+      const view = await getPlayerUnit(id)
+      expect(lessonRow().recallQueue).toEqual([S, K, L, S])
+      await send(id, view, { kind: "answer-next" })
+      expect(lessonRow()).toMatchObject({
+        recallQueue: [S, K, S],
+        position: { step: "recall", phase: "exercises", index: 2 },
+      })
+      const retry = await getPlayerUnit(id)
+      expect(retry.expected.lesson).toEqual({
+        step: "recall",
+        phase: "exercises",
+        index: 2,
+      })
+      await send(id, retry, mc("e-shared-key-recall-public", "not_sure"))
+      expect(lessonRow().recallQueue).toEqual([S, K, S])
+      expect(lessonRow().position).toMatchObject({ index: 2 })
+    })
+
     it.each([
       ["the first", [S, K, S]],
       ["the second", [S, K, K]],
