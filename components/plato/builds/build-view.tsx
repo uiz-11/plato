@@ -20,6 +20,7 @@ import { toast } from "sonner"
 import {
   cancelBuild,
   continueBuild,
+  pauseBuild,
   startOverBuild,
 } from "@/app/actions/requests"
 import { PlanUsage } from "@/components/plato/chatgpt/brand"
@@ -42,15 +43,21 @@ import {
 import {
   activityByStage,
   announcement,
+  BUILD_ACTION_LABEL,
+  buildActions,
   currentActivity,
   formatAgo,
   formatDuration,
   isLongRequest,
+  pageStatusLine,
+  pausingStageText,
+  shownStageStatus,
   STAGE_LABELS,
   stageStatusText,
   stageSummary,
-  statusLine,
+  type BuildAction,
 } from "@/lib/builds/present"
+import type { ContinueResult } from "@/lib/builds/requests"
 import type { ActivityView, BuildDetail, StageView } from "@/lib/builds/view"
 import type { BuildPageView } from "@/lib/dal/builds"
 import { COURSE_MISSING } from "@/lib/engine/status"
@@ -75,6 +82,25 @@ function useNow(): number {
 
 const ACTIVE = new Set(["queued", "building", "paused"])
 
+/** The state changed under an open menu or dialog (v1.4 B, "When the state changed"). */
+const STALE = "This build changed. Check it and try again."
+
+/**
+ * The actions ⋯ shows on the build page. **Rebuild from a step…** (T008) and
+ * **Delete request…** (T012) join once they have their dialogs (D41).
+ */
+const SHOWN = new Set<BuildAction>(["pause", "continue", "cancel"])
+
+/** A refused **Continue build**, said as a toast. */
+function continueRefused(r: ContinueResult) {
+  if (r.ok) return
+  if (r.reason === "connection")
+    toast.error("Connect ChatGPT in Settings to continue.")
+  else if (r.reason === "automatic")
+    toast("This build resumes by itself once ChatGPT is fixed.")
+  else toast(STALE)
+}
+
 /** 44px tall on phone (WF-I); the standard button size from md up (#64). */
 const TAP = "min-h-11 md:min-h-0"
 
@@ -85,6 +111,7 @@ export function BuildView({ view }: { view: BuildPageView }) {
   const now = useNow()
   const active = ACTIVE.has(d.state)
   const logs = activityByStage(d.activity)
+  const actions = buildActions(d).filter((a) => SHOWN.has(a))
 
   return (
     <>
@@ -98,12 +125,22 @@ export function BuildView({ view }: { view: BuildPageView }) {
             data-slot="build-status"
             className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
           >
-            <span suppressHydrationWarning>{statusLine(d, now)}</span>
+            <span
+              suppressHydrationWarning
+              className="inline-flex items-center gap-1.5"
+            >
+              {d.pausing && <PausingRing />}
+              {pageStatusLine(d, now)}
+            </span>
             {active && view.connection === "connected" && <PlanUsage />}
           </p>
         </div>
-        {active && (
-          <BuildMenu buildId={d.id} startOver={view.startOverOf !== null} />
+        {actions.length > 0 && (
+          <BuildMenu
+            buildId={d.id}
+            startOver={view.startOverOf !== null}
+            actions={actions}
+          />
         )}
       </header>
 
@@ -124,6 +161,9 @@ export function BuildView({ view }: { view: BuildPageView }) {
               key={s.stage}
               stage={s}
               current={s.stage === d.stage}
+              shown={shownStageStatus(s, d.state)}
+              pausing={d.pausing && s.stage === d.stage}
+              pausingText={pausingStageText(d)}
               log={logs.get(s.stage) ?? []}
             />
           ))}
@@ -244,31 +284,59 @@ const STAGE_ICON = {
   failed: XIcon,
 } as const
 
+/** The amber ring of a build that is pausing (v1.4 B2). */
+function PausingRing({ className }: { className?: string }) {
+  return (
+    <LoaderCircleIcon
+      aria-hidden
+      data-slot="pausing-ring"
+      className={cn(
+        "size-4 shrink-0 animate-spin text-amber-600 motion-reduce:animate-none dark:text-amber-500",
+        className
+      )}
+    />
+  )
+}
+
 function Stage({
   stage,
   current,
+  shown,
+  pausing,
+  pausingText,
   log,
 }: {
   stage: StageView
   current: boolean
+  /** The status it shows, which a *Queued* build changes (D40). */
+  shown: StageView["status"]
+  /** The current stage of a build that is pausing (v1.4 B2). */
+  pausing: boolean
+  pausingText: string
   log: ActivityView[]
 }) {
-  const Icon = STAGE_ICON[stage.status]
+  const Icon = STAGE_ICON[shown]
   const label = STAGE_LABELS[stage.stage]
   const summary =
     stage.status === "passed" ? stageSummary(stage.stage, stage.result) : null
-  const status = stageStatusText(stage)
+  const status = pausing
+    ? pausingText
+    : stageStatusText({ ...stage, status: shown })
   const head = (
     <>
-      <Icon
-        aria-hidden
-        className={cn(
-          "size-4 shrink-0",
-          (stage.status === "running" || stage.status === "fixing") &&
-            "animate-spin motion-reduce:animate-none",
-          stage.status === "waiting" && "text-muted-foreground"
-        )}
-      />
+      {pausing ? (
+        <PausingRing />
+      ) : (
+        <Icon
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0",
+            (shown === "running" || shown === "fixing") &&
+              "animate-spin motion-reduce:animate-none",
+            shown === "waiting" && "text-muted-foreground"
+          )}
+        />
+      )}
       <span className="font-medium">{label}</span>
       <span className="sr-only">, </span>
       <span className="text-muted-foreground">
@@ -306,7 +374,7 @@ function Stage({
   return (
     <li
       data-stage={stage.stage}
-      data-status={stage.status}
+      data-status={pausing ? "pausing" : shown}
       aria-current={current ? "step" : undefined}
     >
       <div className="flex min-h-8 items-center gap-2">{head}</div>
@@ -391,18 +459,7 @@ function BuildAlert({
   )
   const router = useRouter()
 
-  const proceed = () =>
-    run(
-      () => continueBuild(d.id),
-      (r) => {
-        if (!r.ok && r.reason === "connection")
-          toast.error("Connect ChatGPT in Settings to continue.")
-        else if (!r.ok && r.reason === "automatic")
-          toast("This build resumes by itself once ChatGPT is fixed.")
-        else if (!r.ok && r.reason === "not_paused")
-          toast("This build is no longer paused.")
-      }
-    )
+  const proceed = () => run(() => continueBuild(d.id), continueRefused)
   const continueButton = (
     <Button onClick={proceed} disabled={pending} className={TAP}>
       Continue build
@@ -425,6 +482,8 @@ function BuildAlert({
     case "building":
       return null
     case "paused":
+      // The learner's own pause has no card: the status line says it (B3).
+      if (d.pauseReason === "learner") return null
       tone = "warn"
       switch (d.pauseReason) {
         case "usage_limit":
@@ -685,18 +744,22 @@ function BuildAlert({
 }
 
 /**
- * ⋯ with **Cancel build**, which confirms first (WF-D4). A *Syllabus* row
- * names its `part` and also offers **View build** (v1.2 WF-C1).
+ * ⋯ with the build's actions in the order of the v1.4 actions table;
+ * **Cancel build** confirms first (WF-D4). A *Syllabus* row names its `part`,
+ * offers **View build** and keeps only **Cancel build** (v1.2 WF-C1; D41).
  */
 export function BuildMenu({
   buildId,
   startOver,
   part,
+  actions = ["cancel"],
 }: {
   part?: string
   buildId: string
   /** A start-over: cancelling restores the earlier *Not built* (FR-010). */
   startOver: boolean
+  /** What ⋯ offers, top to bottom (`buildActions`). */
+  actions?: BuildAction[]
 }) {
   const [confirm, setConfirm] = useState(false)
   const { pending, run } = useAction()
@@ -712,11 +775,21 @@ export function BuildMenu({
               ? `${part} build cancelled.`
               : "Build cancelled. Your request is saved."
           )
-        else if (r.reason === "published")
-          toast("The course was already published.")
-        else if (r.reason === "ended") toast("This build has already ended.")
+        else toast(STALE)
       }
     )
+  }
+
+  const onSelect: Partial<Record<BuildAction, () => void>> = {
+    pause: () =>
+      run(
+        () => pauseBuild(buildId),
+        (r) => {
+          if (!r.ok) toast(STALE)
+        }
+      ),
+    continue: () => run(() => continueBuild(buildId), continueRefused),
+    cancel: () => setConfirm(true),
   }
 
   return (
@@ -744,13 +817,16 @@ export function BuildMenu({
               View build
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem
-            className="min-h-11 md:min-h-8"
-            variant="destructive"
-            onClick={() => setConfirm(true)}
-          >
-            Cancel build
-          </DropdownMenuItem>
+          {actions.map((a) => (
+            <DropdownMenuItem
+              key={a}
+              className="min-h-11 md:min-h-8"
+              variant={a === "cancel" ? "destructive" : "default"}
+              onClick={onSelect[a]}
+            >
+              {BUILD_ACTION_LABEL[a]}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>

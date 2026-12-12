@@ -4,6 +4,12 @@ import {
   oneLineReason,
   activityByStage,
   announcement,
+  BUILD_ACTION_LABEL,
+  buildActions,
+  pageStatusLine,
+  pausingStageText,
+  runningCall,
+  shownStageStatus,
   formatAgo,
   formatDuration,
   isLongRequest,
@@ -34,6 +40,7 @@ const summary = (over: Partial<BuildSummary> = {}): BuildSummary => ({
   progressAt: 0,
   finishedAt: null,
   stalled: false,
+  pausing: false,
   ...over,
 })
 
@@ -153,6 +160,7 @@ describe("announcements (WF-G)", () => {
     requestText: "How mRNA vaccines work",
     stages: [{ stage: "write", status: "fixing", attempts: 2, result: null }],
     activity: [],
+    runningStep: null,
     ...over,
   })
 
@@ -202,5 +210,183 @@ describe("oneLineReason (v1.2 D49)", () => {
     const line = `${"a".repeat(119)}🌊🌊`
     expect(oneLineReason(line)).toBe(`${"a".repeat(119)}🌊…`)
     expect(oneLineReason("🌊".repeat(120))).toBe("🌊".repeat(120))
+  })
+})
+
+describe("the learner's pause on the build page (v1.4 T006; B1–B3, B11)", () => {
+  const detail = (over: Partial<BuildDetail> = {}): BuildDetail => ({
+    ...summary(),
+    stage: "research",
+    requestText: "How mRNA vaccines work",
+    stages: [
+      { stage: "key_questions", status: "passed", attempts: 1, result: null },
+      { stage: "scope", status: "passed", attempts: 1, result: null },
+      { stage: "research", status: "running", attempts: 1, result: null },
+    ],
+    activity: [],
+    runningStep: null,
+    ...over,
+  })
+
+  it("names the running call while pausing, on the status line and the step (B2)", () => {
+    const search = { kind: "model" as const, name: "find sources" }
+    const d = detail({ pausing: true, runningStep: search })
+    expect(pageStatusLine(d, 38 * MIN)).toBe(
+      "Pausing after the search now running"
+    )
+    expect(pausingStageText(d)).toBe("Finishing this search, then pausing")
+    expect(runningCall({ kind: "tool", name: "web_fetch" })).toBe(
+      "source fetch"
+    )
+    expect(runningCall({ kind: "model", name: "check claims" })).toBe(
+      "ChatGPT call"
+    )
+    expect(runningCall({ kind: "tool", name: "publish" })).toBe("step")
+    expect(runningCall(null)).toBe("step")
+    // Not pausing: today's line.
+    expect(pageStatusLine(detail({ runningStep: search }), 38 * MIN)).toBe(
+      "Building for 38 min"
+    )
+    expect(announcement(d)).toBe("Build pausing at Research")
+  })
+
+  it("reads Paused by you, and waiting to start for a build that never started (B3, B11)", () => {
+    expect(
+      statusLine(
+        summary({
+          state: "paused",
+          pauseReason: "learner",
+          progressAt: 22 * MIN,
+        }),
+        38 * MIN
+      )
+    ).toBe("Paused by you · after 22 min")
+    expect(
+      statusLine(
+        summary({ state: "paused", pauseReason: "learner", startedAt: null }),
+        38 * MIN
+      )
+    ).toBe("Paused by you · waiting to start")
+    // Plato's pauses read as before.
+    expect(
+      statusLine(
+        summary({
+          state: "paused",
+          pauseReason: "usage_limit",
+          progressAt: 22 * MIN,
+        }),
+        38 * MIN
+      )
+    ).toBe("Paused after 22 min")
+  })
+
+  it("shows a stage left Paused as Waiting while the build is Queued again (D40)", () => {
+    const paused = {
+      stage: "research" as const,
+      status: "paused" as const,
+      attempts: 2,
+      result: null,
+    }
+    expect(shownStageStatus(paused, "queued")).toBe("waiting")
+    expect(shownStageStatus(paused, "paused")).toBe("paused")
+    expect(shownStageStatus({ ...paused, status: "running" }, "building")).toBe(
+      "running"
+    )
+  })
+
+  const labels = (over: Partial<BuildDetail>) =>
+    buildActions(detail(over)).map((a) => BUILD_ACTION_LABEL[a])
+  const waiting = detail().stages.map((s) => ({
+    ...s,
+    status: "waiting" as const,
+  }))
+
+  it.each<[string, Partial<BuildDetail>, string[]]>([
+    [
+      "Queued",
+      { state: "queued", stages: waiting },
+      ["Pause build", "Cancel build", "Delete request…"],
+    ],
+    ["Building (B1)", {}, ["Pause build", "Cancel build", "Delete request…"]],
+    ["Pausing (B2)", { pausing: true }, ["Cancel build", "Delete request…"]],
+    [
+      "Paused by you (B3)",
+      { state: "paused", pauseReason: "learner" },
+      [
+        "Continue build",
+        "Rebuild from a step…",
+        "Cancel build",
+        "Delete request…",
+      ],
+    ],
+    [
+      "Paused by you before a step started (B11)",
+      { state: "paused", pauseReason: "learner", stages: waiting },
+      ["Continue build", "Cancel build", "Delete request…"],
+    ],
+    [
+      "Paused by Plato",
+      { state: "paused", pauseReason: "usage_limit" },
+      ["Rebuild from a step…", "Cancel build", "Delete request…"],
+    ],
+    [
+      "Not built (B4)",
+      { state: "not_built" },
+      ["Rebuild from a step…", "Delete request…"],
+    ],
+    ["Done", { state: "done" }, ["Delete request…"]],
+    ["Cancelled", { state: "cancelled" }, ["Delete request…"]],
+  ])("an outline build %s offers %j", (_, over, expected) =>
+    expect(labels(over)).toEqual(expected)
+  )
+
+  const part = { kind: "lesson" as const, id: "l1" }
+  it.each<[string, Partial<BuildDetail>, string[]]>([
+    [
+      "Queued",
+      { state: "queued", stages: waiting },
+      ["Pause build", "Cancel build"],
+    ],
+    ["Building", {}, ["Pause build", "Cancel build"]],
+    ["Pausing", { pausing: true }, ["Cancel build"]],
+    [
+      "Paused by you",
+      { state: "paused", pauseReason: "learner" },
+      ["Continue build", "Cancel build"],
+    ],
+    [
+      "Paused by Plato",
+      { state: "paused", pauseReason: "interrupted" },
+      ["Cancel build"],
+    ],
+    ["Not built", { state: "not_built" }, []],
+  ])("a lesson or checkpoint build %s offers %j", (_, over, expected) => {
+    expect(labels({ ...over, part })).toEqual(expected)
+    expect(labels({ ...over, part: { kind: "checkpoint", id: "c1" } })).toEqual(
+      expected
+    )
+  })
+
+  it("never offers more than four, in the table's order", () => {
+    const order = Object.keys(BUILD_ACTION_LABEL)
+    for (const state of [
+      "queued",
+      "building",
+      "paused",
+      "done",
+      "not_built",
+      "cancelled",
+    ] as const)
+      for (const pauseReason of [null, "learner", "usage_limit"] as const)
+        for (const pausing of [false, true])
+          for (const p of [null, part]) {
+            const got = buildActions(
+              detail({ state, pauseReason, pausing, part: p })
+            )
+            expect(got.length).toBeLessThanOrEqual(4)
+            expect(
+              [...got].sort((x, y) => order.indexOf(x) - order.indexOf(y))
+            ).toEqual(got)
+          }
   })
 })

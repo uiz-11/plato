@@ -22,7 +22,7 @@ import { BRIEF_OUTAGE_MS, defaultSleep } from "./drive"
 import { appPublisher, readBuiltManifest } from "./publication"
 import { enqueuePartBuild, frontOfQueue } from "./queue"
 import { continueBuild, pauseBuild, type ActionDeps } from "./requests"
-import { activeBuilds } from "./view"
+import { activeBuilds, buildDetail, buildsVersion } from "./view"
 
 let h: Harness
 beforeEach(() => {
@@ -866,4 +866,56 @@ describe("a pause around Publish (D31)", () => {
     expect(pause(a.buildId)).toEqual({ ok: false, reason: "not_pausable" })
     expect(written(a.buildId)).toEqual(before)
   }, 60_000)
+})
+
+describe("what the build page and sidebar read of a pause (v1.4 T006)", () => {
+  it("reads Pausing with the running call while the call runs, then neither once paused", async () => {
+    const a = h.submit("leap-years")
+    const held = await holdCall(a.buildId, 3)
+    const detail = () => buildDetail(h.db, a.buildId, h.clock.t)!
+    expect(detail()).toMatchObject({
+      pausing: false,
+      runningStep: { kind: "model", name: "find sources" },
+    })
+    const version = buildsVersion(h.db, h.clock.t)
+
+    expect(pause(a.buildId)).toEqual({ ok: true })
+    expect(detail()).toMatchObject({
+      state: "building",
+      pausing: true,
+      runningStep: { kind: "model", name: "find sources" },
+    })
+    expect(activeBuilds(h.db, h.clock.t)[0]).toMatchObject({
+      id: a.buildId,
+      pausing: true,
+    })
+    // The stream re-reads, so the sidebar's line follows.
+    expect(buildsVersion(h.db, h.clock.t)).not.toBe(version)
+
+    await held.release()
+    expect(detail()).toMatchObject({
+      state: "paused",
+      pauseReason: "learner",
+      pausing: false,
+      runningStep: null,
+    })
+  })
+
+  it("changes the stream's version when a new step starts, with no activity line", () => {
+    const a = h.submit("leap-years")
+    const before = buildsVersion(h.db, h.clock.t)
+    h.db
+      .insert(buildStep)
+      .values({
+        buildId: a.buildId,
+        seq: 99,
+        stage: "key_questions",
+        attempt: 1,
+        kind: "model",
+        name: "draft key questions",
+        startedAt: h.clock.t,
+      })
+      .run()
+    expect(buildsVersion(h.db, h.clock.t)).not.toBe(before)
+  })
 })

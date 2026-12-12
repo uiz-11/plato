@@ -15,6 +15,7 @@ import {
   type PartKind,
   type PauseReason,
   type StageStatus,
+  type StepKind,
   type TargetKind,
 } from "@/lib/builder/types"
 import type { Db } from "@/lib/db/client"
@@ -22,6 +23,7 @@ import {
   build,
   buildActivity,
   buildStage,
+  buildStep,
   courseRequest,
 } from "@/lib/db/schema"
 
@@ -58,6 +60,8 @@ export interface BuildSummary {
   finishedAt: number | null
   /** *Building* with no progress for 5 minutes (FR-015). */
   stalled: boolean
+  /** *Building* with the learner's pause requested: *Pausing…* (v1.4 D18). */
+  pausing: boolean
 }
 
 export interface StageView {
@@ -82,6 +86,11 @@ export interface BuildDetail extends BuildSummary {
   stages: StageView[]
   /** Activity after the cursor the caller passed, oldest first. */
   activity: ActivityView[]
+  /**
+   * The step a *Building* build is running now, the one a pause waits for
+   * (v1.4 FR-005); null otherwise.
+   */
+  runningStep: { kind: StepKind; name: string } | null
 }
 
 const summaryColumns = {
@@ -96,6 +105,7 @@ const summaryColumns = {
   targetKind: build.targetKind,
   targetId: build.targetId,
   progress: build.progress,
+  pauseRequestedAt: build.pauseRequestedAt,
   seq: build.seq,
   createdAt: build.createdAt,
   startedAt: build.startedAt,
@@ -115,6 +125,7 @@ interface SummaryRow {
   targetKind: TargetKind
   targetId: string | null
   progress: number
+  pauseRequestedAt: number | null
   createdAt: number
   startedAt: number | null
   progressAt: number | null
@@ -157,6 +168,7 @@ function toSummary(
     stalled:
       r.state === "building" &&
       at - (r.progressAt ?? r.startedAt ?? r.createdAt) >= STALL_MS,
+    pausing: r.state === "building" && r.pauseRequestedAt !== null,
   }
 }
 
@@ -260,6 +272,19 @@ export function buildDetail(
     )
     .orderBy(asc(buildActivity.id))
     .all()
+  // The latest step not yet committed. A step that failed stays uncommitted
+  // while the build waits to retry, but the pause then lands at once (D31).
+  const running =
+    row.state === "building"
+      ? (db
+          .select({ kind: buildStep.kind, name: buildStep.name })
+          .from(buildStep)
+          .where(
+            and(eq(buildStep.buildId, buildId), eq(buildStep.status, "running"))
+          )
+          .orderBy(desc(buildStep.seq))
+          .get() ?? null)
+      : null
   return {
     ...toSummary(row, queuePositions(db).get(buildId) ?? null, at, name),
     requestText: row.text,
@@ -276,6 +301,7 @@ export function buildDetail(
       }
     }),
     activity,
+    runningStep: running,
   }
 }
 
@@ -298,7 +324,14 @@ export function buildsVersion(db: Db, at: number): string {
     .select({ id: max(buildActivity.id) })
     .from(buildActivity)
     .get()
-  return [b?.n, b?.u, s?.u, a?.id, Math.floor(at / 60_000)].join("|")
+  // A new step starts with no activity line; a pause names it (v1.4 FR-005).
+  const st = db
+    .select({ u: max(buildStep.startedAt), n: sql<number>`count(*)` })
+    .from(buildStep)
+    .get()
+  return [b?.n, b?.u, s?.u, a?.id, st?.u, st?.n, Math.floor(at / 60_000)].join(
+    "|"
+  )
 }
 
 /** The most recent in-app builds that ended, newest first. */

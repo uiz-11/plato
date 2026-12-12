@@ -328,6 +328,38 @@ export class Seed {
     return this
   }
 
+  /** In-app builds in the order they were created, with their request. */
+  builds(): {
+    id: string
+    text: string
+    state: string
+    pause_reason: string | null
+  }[] {
+    return this.db
+      .prepare(
+        `SELECT b.id, r.text, b.state, b.pause_reason FROM build b
+           JOIN course_request r ON r.id = b.request_id
+         WHERE b.origin = 'app' ORDER BY b.seq`
+      )
+      .all() as {
+      id: string
+      text: string
+      state: string
+      pause_reason: string | null
+    }[]
+  }
+
+  /** Ends a seeded build as cancelled, as another tab's Cancel would. */
+  cancelBuild(id: string): this {
+    this.db
+      .prepare(
+        `UPDATE build SET state = 'cancelled', pause_reason = NULL,
+           finished_at = ?, updated_at = ? WHERE id = ?`
+      )
+      .run(Date.now(), Date.now(), id)
+    return this
+  }
+
   /** Marks every pending shell notice shown. */
   noticesShown(): this {
     this.db.exec("UPDATE build_notice SET shown_at = 1 WHERE shown_at IS NULL")

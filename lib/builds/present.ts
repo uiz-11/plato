@@ -49,6 +49,11 @@ export function statusLine(b: BuildSummary, at: number): string {
     case "building":
       return `Building for ${formatDuration(at - since)}`
     case "paused":
+      // The learner's pause says so, with no card (v1.4 B3, B11; D38).
+      if (b.pauseReason === "learner")
+        return b.startedAt === null
+          ? "Paused by you · waiting to start"
+          : `Paused by you · after ${formatDuration((b.progressAt ?? at) - since)}`
       return b.startedAt === null
         ? "Paused before it started"
         : `Paused after ${formatDuration((b.progressAt ?? at) - since)}`
@@ -59,6 +64,90 @@ export function statusLine(b: BuildSummary, at: number): string {
     case "cancelled":
       return "Cancelled"
   }
+}
+
+/**
+ * What a pause waits for, by the step now running (v1.4 B2; D39): the
+ * search for sources, a source fetch, any other ChatGPT call, or a step of
+ * Plato's own.
+ */
+export function runningCall(
+  step: { kind: "model" | "tool"; name: string } | null
+): string {
+  if (!step) return "step"
+  if (step.kind === "model")
+    return step.name === "find sources" ? "search" : "ChatGPT call"
+  return step.name === "web_fetch" ? "source fetch" : "step"
+}
+
+/**
+ * The status line of a build page: a *Pausing…* build names the call it
+ * waits for (v1.4 B2); otherwise `statusLine`.
+ */
+export function pageStatusLine(d: BuildDetail, at: number): string {
+  if (d.pausing)
+    return `Pausing after the ${runningCall(d.runningStep)} now running`
+  return statusLine(d, at)
+}
+
+/** The current stage's line while it pauses (v1.4 B2). */
+export function pausingStageText(d: BuildDetail): string {
+  return `Finishing this ${runningCall(d.runningStep)}, then pausing`
+}
+
+/**
+ * The status a stage shows. A *Queued* build has no stage running or
+ * paused, so a stage left *Paused* by the learner's pause reads *Waiting*
+ * until the build starts again (v1.4 D40).
+ */
+export function shownStageStatus(
+  s: StageView,
+  state: BuildSummary["state"]
+): StageStatus {
+  return state === "queued" && s.status === "paused" ? "waiting" : s.status
+}
+
+/** The build page's actions, in ⋯'s order (v1.4 actions table; D41). */
+export const BUILD_ACTIONS = [
+  "pause",
+  "continue",
+  "rebuild",
+  "cancel",
+  "delete",
+] as const
+export type BuildAction = (typeof BUILD_ACTIONS)[number]
+
+export const BUILD_ACTION_LABEL: Record<BuildAction, string> = {
+  pause: "Pause build",
+  continue: "Continue build",
+  rebuild: "Rebuild from a step…",
+  cancel: "Cancel build",
+  delete: "Delete request…",
+}
+
+/**
+ * Which actions ⋯ offers for a build, top to bottom (v1.4 actions table).
+ * **Pause build** while *Queued* or *Building* and not pausing; **Continue
+ * build** once the learner paused it (Plato's pauses keep their card);
+ * **Rebuild from a step…** for an outline build that is paused or *Not
+ * built*, once a step has started; **Cancel build** while active;
+ * **Delete request…** for an outline build in every state.
+ */
+export function buildActions(
+  d: Pick<BuildDetail, "state" | "pauseReason" | "pausing" | "part" | "stages">
+): BuildAction[] {
+  const outline = !d.part
+  const started = d.stages.some((s) => s.status !== "waiting")
+  const offered: Record<BuildAction, boolean> = {
+    pause: d.state === "queued" || (d.state === "building" && !d.pausing),
+    continue: d.state === "paused" && d.pauseReason === "learner",
+    rebuild:
+      outline && (d.state === "paused" || d.state === "not_built") && started,
+    cancel:
+      d.state === "queued" || d.state === "building" || d.state === "paused",
+    delete: outline,
+  }
+  return BUILD_ACTIONS.filter((a) => offered[a])
 }
 
 export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {
@@ -164,9 +253,12 @@ export function announcement(d: BuildDetail): string {
     case "queued":
       return "Build queued"
     case "building":
+      if (d.pausing) return `Build pausing at ${label}`
       return stage ? `${label}, ${stageStatusText(stage)}` : `Building ${label}`
     case "paused":
-      return `Build paused at ${label}`
+      return d.pauseReason === "learner"
+        ? `Paused by you at ${label}`
+        : `Build paused at ${label}`
     case "done":
       // A part build names what it added (v1.2 D45).
       return d.part
