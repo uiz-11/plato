@@ -32,7 +32,7 @@ import type { ConnectionState } from "@/lib/chatgpt/state"
 import type { LoadedCourse } from "@/lib/content/load"
 import type { NotBuiltEntry, PublishedEntry } from "@/lib/content/schema"
 import type { Db } from "@/lib/db/client"
-import { build, buildStage, buildStep, courseRequest } from "@/lib/db/schema"
+import { build, buildStage, courseRequest } from "@/lib/db/schema"
 import { requestStatus } from "@/lib/engine/status"
 
 import { queuePartByHand, queueRetry } from "./follow"
@@ -471,8 +471,6 @@ export function pauseAll(deps: ActionDeps): AllResult {
  * learner's pauses rejoin the end in the order they had before (D36). A
  * build that changed meanwhile, or whose pause resumes by itself, is
  * skipped; one whose cause remains pauses again when it reaches the front.
- * A learner's pause is also continued for the cause it may have replaced
- * (D38).
  * A *Pausing* build drops its request and keeps running, in its place (D37).
  */
 export function resumeAll(deps: ActionDeps): AllResult {
@@ -480,65 +478,13 @@ export function resumeAll(deps: ActionDeps): AllResult {
   for (const b of inQueueOrder(deps.db, ["paused", "building"])) {
     if (b.state === "building" && b.pauseRequestedAt === null) continue
     const ok =
-      b.state === "building"
-        ? keepRunning(deps, b.id)
-        : b.pauseReason === "learner"
-          ? continueLearner(deps, b.id)
-          : continueBuild(deps, b.id).ok
+      b.state === "paused"
+        ? continueBuild(deps, b.id).ok
+        : keepRunning(deps, b.id)
     result[ok ? "changed" : "skipped"].push(b.id)
   }
   // Each `continueBuild` pokes the runner; a Pausing build is running.
   return result
-}
-
-/**
- * *Continue* on a learner's pause within *Resume all* (v1.4 D38): as
- * `continueBuild`, and also what **Continue** does for the cause a Plato
- * pause that *Pause all* replaced would have had, in the same transaction:
- * the build moves to the active account, its account's observed usage limit
- * is cleared, and a step still `running` (interrupted) is approved to repeat.
- * False, writing nothing, if it is no longer paused by the learner.
- */
-function continueLearner(deps: ActionDeps, buildId: string): boolean {
-  const { state, active } = deps.connection.status()
-  let repeat: boolean
-  try {
-    repeat = deps.db.transaction(() => {
-      const b = loadBuild(deps.db, buildId)
-      if (b.state !== "paused" || b.pauseReason !== "learner")
-        throw new TransitionError("continue", b.state)
-      const own = appBuild(deps.db, buildId)!.registrationId
-      // Another account's usage, as Continue on `different_account` agrees.
-      const moved = state === "connected" && active && own !== active.id
-      applyEvent(deps.db, buildId, { type: "continue" }, deps.now())
-      deps.db
-        .update(build)
-        .set({
-          queueOrder: nextQueueOrder(deps.db),
-          ...(moved ? { registrationId: active.id } : {}),
-        })
-        .where(eq(build.id, buildId))
-        .run()
-      const registrationId = moved ? active.id : own
-      // The usage limit, as Continue on `usage_limit` clears it.
-      if (active?.usageLimited && active.id === registrationId)
-        deps.connection.clearUsageLimit(registrationId)
-      // An interrupted step, as Continue on `interrupted` approves it.
-      return !!deps.db
-        .select({ seq: buildStep.seq })
-        .from(buildStep)
-        .where(
-          and(eq(buildStep.buildId, buildId), eq(buildStep.status, "running"))
-        )
-        .get()
-    })
-  } catch (error) {
-    if (error instanceof TransitionError) return false
-    throw error
-  }
-  if (repeat) deps.runner.approveRepeat(buildId)
-  deps.runner.poke()
-  return true
 }
 
 /** Drops a *Pausing* build's request; false if it is not *Pausing* now. */

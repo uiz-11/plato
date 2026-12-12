@@ -339,12 +339,13 @@ describe("Pause all and Resume all (T009)", () => {
     const b = h.submit("how-encryption-works").buildId
     const c = h.submit("leap-years").buildId
     expect(pauseAll(actions()).changed).toEqual([a, b, c])
+    // C's account was removed while it was paused.
+    h.db
+      .update(build)
+      .set({ registrationId: null })
+      .where(eq(build.id, c))
+      .run()
     expect(resumeAll(actions()).changed).toEqual([a, b, c])
-    // A and B run; ChatGPT access is lost by the time C reaches the front.
-    for (let i = 0; i < 100 && state(b).state !== "done"; i++)
-      await h.runner.tick()
-    expect(state(b).state).toBe("done")
-    h.conn.blocked.set("r1", "needs_reconnecting")
     await h.drain()
     for (const id of [a, b]) expect(state(id).state).toBe("done")
     expect(state(c)).toMatchObject({
@@ -434,81 +435,6 @@ describe("Pause all and Resume all (T009)", () => {
     expect(state(a).state).toBe("done")
     expectEachCallOnce(a)
   }, 60_000)
-
-  describe("a Plato pause that Pause all made the learner's (D38)", () => {
-    it("clears a usage limit still in place, so the build runs without a second Continue", async () => {
-      h.conn.blocked.set("r1", "usage_limit")
-      const a = h.submit("leap-years").buildId
-      await h.drain()
-      expect(state(a)).toMatchObject({
-        state: "paused",
-        pauseReason: "usage_limit",
-      })
-      expect(pauseAll(actions()).changed).toEqual([a])
-      expect(state(a).pauseReason).toBe("learner")
-      // The limit is not lifted: Resume all clears it, as Continue would.
-      expect(h.conn.blocked.get("r1")).toBe("usage_limit")
-      expect(resumeAll(actions())).toEqual({ changed: [a], skipped: [] })
-      expect(h.conn.blocked.has("r1")).toBe(false)
-      await h.drain()
-      expect(state(a).state).toBe("done")
-      expectEachCallOnce(a)
-    }, 60_000)
-
-    it("approves repeating an interrupted step, so the build runs without a second Continue", async () => {
-      const a = h.submit("leap-years").buildId
-      let outlines = 0
-      h.hook.fn = (_n, task) => {
-        if (task === "outline the course" && ++outlines <= 2) {
-          void h.runner.stop()
-          throw providerError("aborted")
-        }
-      }
-      await h.drain()
-      h.restart()
-      await h.drain()
-      h.restart()
-      await h.drain()
-      expect(state(a)).toMatchObject({
-        state: "paused",
-        pauseReason: "interrupted",
-      })
-      expect(pauseAll(actions()).changed).toEqual([a])
-      const approved = vi.spyOn(h.runner, "approveRepeat")
-      expect(resumeAll(actions())).toEqual({ changed: [a], skipped: [] })
-      expect(approved).toHaveBeenCalledWith(a)
-      expect(state(a).state).toBe("queued")
-      await h.drain()
-      expect(state(a).state).toBe("done")
-      expect(outlines).toBe(3)
-    }, 60_000)
-
-    it("approves no repeat for a build with no interrupted step", async () => {
-      const a = h.submit("leap-years").buildId
-      const held = await holdCall(a, 3)
-      expect(pauseAll(actions()).changed).toEqual([a])
-      await held.release()
-      expect(state(a).pauseReason).toBe("learner")
-      const approved = vi.spyOn(h.runner, "approveRepeat")
-      expect(resumeAll(actions()).changed).toEqual([a])
-      expect(approved).not.toHaveBeenCalled()
-    }, 60_000)
-
-    it("moves a build on another account to the active one, so it runs without a second Continue", async () => {
-      const a = h.submit("leap-years", {}, "r2").buildId
-      await h.drain()
-      expect(state(a)).toMatchObject({
-        state: "paused",
-        pauseReason: "different_account",
-      })
-      expect(pauseAll(actions()).changed).toEqual([a])
-      expect(resumeAll(actions())).toEqual({ changed: [a], skipped: [] })
-      expect(row(a)).toMatchObject({ state: "queued", registrationId: "r1" })
-      await h.drain()
-      expect(state(a).state).toBe("done")
-      expectEachCallOnce(a)
-    }, 60_000)
-  })
 
   it("stores nothing for all: after a restart each build has the state the actions left it in", async () => {
     const x = h.submit("leap-years").buildId
