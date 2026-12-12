@@ -120,15 +120,18 @@ describe("markExercise", () => {
     }
   )
 
-  it("rejects a rating that is not one", () => {
-    expect(() =>
-      markExercise(short, {
-        type: "short",
-        text: "x",
-        rating: "fine",
-      } as unknown as ExerciseResponse)
-    ).toThrow(/rating/)
-  })
+  it.each(["fine", "constructor", "toString"])(
+    "rejects a rating that is not one: %s",
+    (rating) => {
+      expect(() =>
+        markExercise(short, {
+          type: "short",
+          text: "x",
+          rating,
+        } as unknown as ExerciseResponse)
+      ).toThrow(/rating/)
+    }
+  )
 
   it("rejects a response for another type", () => {
     expect(() => markExercise(mc, { type: "fill", text: "x" })).toThrow()

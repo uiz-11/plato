@@ -102,9 +102,9 @@ export function markExercise(
     }
     case "short": {
       if ("rating" in response) {
-        const mark = RATING_SELF_MARK[response.rating]
-        if (!mark) throw new Error(`Not a rating: ${String(response.rating)}`)
-        return { kind: "self", selfMark: mark }
+        if (!Object.hasOwn(RATING_SELF_MARK, response.rating))
+          throw new Error(`Not a rating: ${String(response.rating)}`)
+        return { kind: "self", selfMark: RATING_SELF_MARK[response.rating] }
       }
       const ticked = new Set(
         (response as { ticked: number[] }).ticked.filter(
