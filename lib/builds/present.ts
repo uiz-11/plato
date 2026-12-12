@@ -77,7 +77,8 @@ export function runningCall(
   if (!step) return "step"
   if (step.kind === "model")
     return step.name === "find sources" ? "search" : "ChatGPT call"
-  return step.name === "web_fetch" ? "source fetch" : "step"
+  // The tool loop names a tool step `tool <name>` (lib/builder/model.ts).
+  return step.name === "tool web_fetch" ? "source fetch" : "step"
 }
 
 /**

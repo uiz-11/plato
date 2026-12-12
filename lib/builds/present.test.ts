@@ -235,13 +235,14 @@ describe("the learner's pause on the build page (v1.4 T006; B1–B3, B11)", () =
       "Pausing after the search now running"
     )
     expect(pausingStageText(d)).toBe("Finishing this search, then pausing")
-    expect(runningCall({ kind: "tool", name: "web_fetch" })).toBe(
+    // As the tool loop names it (lib/builder/model.ts).
+    expect(runningCall({ kind: "tool", name: "tool web_fetch" })).toBe(
       "source fetch"
     )
     expect(runningCall({ kind: "model", name: "check claims" })).toBe(
       "ChatGPT call"
     )
-    expect(runningCall({ kind: "tool", name: "publish" })).toBe("step")
+    expect(runningCall({ kind: "tool", name: "tool publish" })).toBe("step")
     expect(runningCall(null)).toBe("step")
     // Not pausing: today's line.
     expect(pageStatusLine(detail({ runningStep: search }), 38 * MIN)).toBe(
