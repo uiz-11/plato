@@ -50,6 +50,11 @@ export type BuildEvent =
    * *Building* build takes it; the runner pauses it before its next new work.
    */
   | { type: "request_pause"; at: number }
+  /**
+   * *Resume all* on a *Pausing* build (v1.4 FR-011, D37): the request is
+   * dropped and the build keeps running.
+   */
+  | { type: "withdraw_pause" }
   /** The learner chose Continue (FR-011). */
   | { type: "continue" }
   /** The current stage's gate passed. Publish also names the course. */
@@ -208,6 +213,11 @@ function apply(b: BuildSnapshot, e: BuildEvent): Transition {
       if (b.pauseRequestedAt !== null) return { next: b, activity: null }
       next.pauseRequestedAt = e.at
       return { next, activity: "Pause requested" }
+    }
+    case "withdraw_pause": {
+      if (b.state !== "building" || b.pauseRequestedAt === null) refuse()
+      next.pauseRequestedAt = null
+      return { next, activity: "Continued by the learner" }
     }
     case "resume":
     case "continue": {

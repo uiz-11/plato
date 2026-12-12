@@ -27,7 +27,12 @@ import {
 } from "@/test/dal"
 
 import { addNote, deleteNote, editNote, restoreNote } from "./notes"
-import { createRequest, pauseBuild } from "./requests"
+import {
+  createRequest,
+  pauseAllBuilds,
+  pauseBuild,
+  resumeAllBuilds,
+} from "./requests"
 import { setHideTimer, setSessionMinutes } from "./settings"
 import { skipLesson, unskipLesson } from "./lessons"
 import { startSession } from "./sessions"
@@ -162,6 +167,32 @@ describe("pauseBuild (v1.4 D34)", () => {
 
   it("refuses bad input", async () => {
     await expect(pauseBuild(42)).rejects.toThrow()
+  })
+})
+
+describe("pauseAllBuilds and resumeAllBuilds (v1.4 D35)", () => {
+  function queued(): string {
+    const requestId = randomUUID()
+    db.insert(courseRequest)
+      .values({ id: requestId, text: "How do tides work?", createdAt: at })
+      .run()
+    const id = randomUUID()
+    createBuild(db, { id, requestId, origin: "app" }, at)
+    return id
+  }
+
+  it("pauses every queued build as the learner's, then continues them in order, refreshing each time", async () => {
+    const [a, b] = [queued(), queued()]
+    expect(await pauseAllBuilds()).toEqual({ changed: [a, b], skipped: [] })
+    for (const id of [a, b])
+      expect(loadBuild(db, id)).toMatchObject({
+        state: "paused",
+        pauseReason: "learner",
+      })
+    expect(refresh).toHaveBeenCalledOnce()
+    expect(await resumeAllBuilds()).toEqual({ changed: [a, b], skipped: [] })
+    for (const id of [a, b]) expect(loadBuild(db, id).state).toBe("queued")
+    expect(refresh).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -597,6 +628,8 @@ describe("requireLearner refusals", () => {
   it.each<[string, () => Promise<unknown>]>([
     ["createRequest", () => createRequest("How do vaccines work?")],
     ["pauseBuild", () => pauseBuild("00000000-0000-4000-8000-000000000000")],
+    ["pauseAllBuilds", () => pauseAllBuilds()],
+    ["resumeAllBuilds", () => resumeAllBuilds()],
     ["setSessionMinutes", () => setSessionMinutes(20)],
     ["setHideTimer", () => setHideTimer(true)],
     ["skipLesson", () => skipLesson(ref)],

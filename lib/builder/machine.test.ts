@@ -161,6 +161,20 @@ describe("build machine", () => {
         ).toThrow(TransitionError)
     })
 
+    it("is withdrawn only from a Pausing build, which keeps running (v1.4 D37)", () => {
+      const t = transition(asked(), { type: "withdraw_pause" })
+      expect(t.next).toEqual({ ...asked(), pauseRequestedAt: null })
+      expect(t.activity).toBe("Continued by the learner")
+      for (const from of [
+        initialSnapshot(),
+        building(),
+        run([{ type: "pause", reason: "learner" }], asked()),
+      ])
+        expect(() => transition(from, { type: "withdraw_pause" })).toThrow(
+          TransitionError
+        )
+    })
+
     it("keeps the first time when asked twice, with no second activity line", () => {
       const again = transition(asked(), { type: "request_pause", at: 9 })
       expect(again.next.pauseRequestedAt).toBe(5)
