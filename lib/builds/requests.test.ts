@@ -21,6 +21,7 @@ import {
   canStartOver,
   rebuildFromStep,
   continueBuild,
+  pauseBuild,
   startOver,
   submitRequest,
   type ActionDeps,
@@ -779,6 +780,39 @@ describe("rebuilding from a step (v1.4 FR-006, T007)", () => {
     const tasks = h.calls.slice(calls).map((c) => c.task)
     expect(tasks).not.toContain("draft key questions")
     expect(tasks[0]).toBe("outline the course")
+    expect(state(again.buildId).state).toBe("done")
+    expect(statusOf(r.requestId).status).toBe("published")
+  }, 60_000)
+
+  it("rebuilds a build the learner paused at Research: it ends cancelled and the new one runs from Research", async () => {
+    const r = submit("leap-years")
+    let id = ""
+    h.hook.fn = (n) => {
+      // Asked while Research's first call runs (v1.4 D31): it pauses after.
+      if (n === 5) expect(pauseBuild(deps, id)).toEqual({ ok: true })
+    }
+    await h.runner.tick() // start
+    id = built(r)
+    await h.drain()
+    h.hook.fn = null
+    expect(state(id)).toMatchObject({
+      state: "paused",
+      stage: "research",
+      pauseReason: "learner",
+    })
+    const calls = h.calls.length
+    const again = await rebuildFromStep(deps, id, "research")
+    if (!again.ok) throw new Error(again.reason)
+    expect(state(id).state).toBe("cancelled")
+    expect(state(again.buildId)).toMatchObject({
+      state: "queued",
+      stage: "research",
+    })
+    expect(state(again.buildId).stages.scope.status).toBe("passed")
+    await h.drain()
+    const tasks = h.calls.slice(calls).map((c) => c.task)
+    expect(tasks).not.toContain("draft key questions")
+    expect(tasks).not.toContain("outline the course")
     expect(state(again.buildId).state).toBe("done")
     expect(statusOf(r.requestId).status).toBe("published")
   }, 60_000)
