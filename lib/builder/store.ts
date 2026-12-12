@@ -78,7 +78,7 @@ export function createBuild(
 ): void {
   db.transaction((tx) => {
     const last = tx
-      .select({ seq: max(build.seq), order: max(build.queueOrder) })
+      .select({ seq: max(build.seq) })
       .from(build)
       .get()
     const first =
@@ -88,8 +88,7 @@ export function createBuild(
       .values({
         ...b,
         seq: (last?.seq ?? 0) + 1,
-        // After every other build, whatever **Continue** has moved (v1.4 D19).
-        queueOrder: Math.max(last?.seq ?? 0, last?.order ?? 0) + 1,
+        queueOrder: nextQueueOrder(tx),
         ...(first ? { stage: first, progress: progressAt(0, first) } : {}),
         createdAt: at,
         updatedAt: at,
@@ -128,6 +127,18 @@ export function createBuild(
       )
     }
   })
+}
+
+/**
+ * The back of the queue: after every other build, whatever **Continue** has
+ * moved (v1.4 D19, D21). Read in the transaction that writes it.
+ */
+export function nextQueueOrder(db: Conn): number {
+  const last = db
+    .select({ seq: max(build.seq), order: max(build.queueOrder) })
+    .from(build)
+    .get()
+  return Math.max(last?.seq ?? 0, last?.order ?? 0) + 1
 }
 
 export function loadBuild(db: Conn, id: string): BuildSnapshot {
@@ -411,8 +422,21 @@ export class StepStore {
 
     // New work from here on: only a *Building* build may spend usage, so a
     // paused or cancelled build starts no model request (SC-003).
-    const { state: buildState } = loadBuild(this.db, this.buildId)
+    const { state: buildState, pauseRequestedAt } = loadBuild(
+      this.db,
+      this.buildId
+    )
     if (buildState !== "building") throw new BuildNotRunning(buildState)
+    // A learner's pause lands before new work, never inside a call (v1.4 D20).
+    if (pauseRequestedAt !== null) {
+      applyEvent(
+        this.db,
+        this.buildId,
+        { type: "pause", reason: "learner" },
+        at()
+      )
+      throw new BuildNotRunning("paused")
+    }
 
     if (saved && same) {
       if (!this.live.has(seq)) {

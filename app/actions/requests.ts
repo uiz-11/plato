@@ -11,11 +11,13 @@ import {
   buildSavedRequest,
   cancelAppBuild,
   continueBuild as continuePaused,
+  pauseBuild as pauseRunning,
   startOver,
   submitRequest,
   tryAgain as queueAgain,
   type BuildPartResult,
   type ContinueResult,
+  type PauseResult,
   type StartResult,
   type TryAgainResult,
 } from "@/lib/builds/requests"
@@ -69,6 +71,14 @@ export async function buildRequest(requestId: unknown): Promise<StartResult> {
 export async function continueBuild(buildId: unknown): Promise<ContinueResult> {
   await requireLearner()
   const result = continuePaused(actionDeps(), Id.parse(buildId))
+  refresh()
+  return result
+}
+
+/** *Pause build* on a queued or running build (v1.4 FR-005, D23). */
+export async function pauseBuild(buildId: unknown): Promise<PauseResult> {
+  await requireLearner()
+  const result = pauseRunning(actionDeps(), Id.parse(buildId))
   refresh()
   return result
 }

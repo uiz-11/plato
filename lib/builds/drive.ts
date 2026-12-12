@@ -61,6 +61,11 @@ export interface DriveDeps {
   halted: () => boolean
   /** Gets each abort controller in turn, so the caller can stop the request. */
   onController?: (controller: AbortController) => void
+  /**
+   * Gets the controller of each wait before a retry, so a pause can wake it
+   * without aborting the call's (v1.4 D20).
+   */
+  onRetryWait?: (controller: AbortController) => void
   /** Whether the account refused hosted web search, kept across builds. */
   noSearch?: { has(): boolean; add(): void }
   sleep: (ms: number, signal: AbortSignal) => Promise<void>
@@ -141,6 +146,9 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
   }
   const pause = (reason: PauseReason) =>
     applyIfAllowed(db, buildId, { type: "pause", reason }, now())
+  /** A retry is new work: a learner's pause lands first (v1.4 D20). */
+  const pausedOnRequest = () =>
+    loadBuild(db, buildId).pauseRequestedAt !== null && pause("learner")
 
   let controller = new AbortController()
   deps.onController?.(controller)
@@ -197,6 +205,7 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
       }
       if (refusedSearch(error) && !noSearch.has()) {
         noSearch.add()
+        if (pausedOnRequest()) return
         store.noteRetry(
           "Retrying without web search, which this account does not offer"
         )
@@ -222,8 +231,15 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
           pause("interrupted")
           return
         }
+        if (pausedOnRequest()) return
         store.noteRetry("Retrying after a temporary problem reaching ChatGPT")
-        await deps.sleep(delay, controller.signal)
+        // Its own signal, so a pause wakes the wait and aborts no call (D20).
+        const wait = new AbortController()
+        deps.onRetryWait?.(wait)
+        await deps.sleep(
+          delay,
+          AbortSignal.any([controller.signal, wait.signal])
+        )
         delay = Math.min(delay * 2, MAX_RETRY_MS)
         continue
       }

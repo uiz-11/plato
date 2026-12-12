@@ -185,6 +185,7 @@ function actions(): ActionDeps {
     runner: {
       poke: () => {},
       approveRepeat: () => {},
+      wakeRetry: () => {},
       cancel: (id) => h.runner.cancel(id),
       carryWorkspace: () => false,
       dropWorkspace: () => {},
@@ -668,7 +669,8 @@ describe("Try again (FR-006, SC-003, D47)", () => {
       .insert(conceptSchedule)
       .values({
         courseId,
-        conceptId: course(courseId).lessonsById.get(first)!.lesson.concepts[0].id,
+        conceptId:
+          course(courseId).lessonsById.get(first)!.lesson.concepts[0].id,
         lessonDay: "2026-12-01",
         dueDay: "2026-12-02",
         lastEventDay: "2026-12-01",

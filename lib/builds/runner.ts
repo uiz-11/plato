@@ -5,9 +5,10 @@
 // restart it recovers from the step store: committed steps replay and at
 // most the interrupted step repeats.
 //
-// A paused build keeps its place and blocks the builds behind it. A build
-// paused for lost access or ineligibility resumes by itself once its
-// registration is usable again; every other pause waits for the learner.
+// A build Plato paused keeps its place and blocks the builds behind it; one
+// the learner paused leaves the queue (v1.4 D22). A build paused for lost
+// access or ineligibility resumes by itself once its registration is usable
+// again; every other pause waits for the learner.
 // Temporary failures are retried with bounded backoff; one that lasts past
 // the brief-outage window pauses the build (FR-013).
 
@@ -116,6 +117,9 @@ export class BuildRunner {
   private poked = false
   private current: { buildId: string; controller: AbortController } | null =
     null
+  /** The wait before a retry of the running build, if it is waiting (D20). */
+  private retryWait: { buildId: string; controller: AbortController } | null =
+    null
   /** Builds whose interrupted step the learner approved repeating (FR-013). */
   private readonly approvals = new Set<string>()
   /** Registrations whose account refused hosted web search. */
@@ -174,6 +178,14 @@ export class BuildRunner {
   approveRepeat(buildId: string): void {
     this.approvals.add(buildId)
     this.poke()
+  }
+
+  /**
+   * Ends the wait before a retry of `buildId`, if it is waiting, without
+   * aborting any call: the retry then meets the pause check (v1.4 D20).
+   */
+  wakeRetry(buildId: string): void {
+    if (this.retryWait?.buildId === buildId) this.retryWait.controller.abort()
   }
 
   /**
@@ -492,6 +504,9 @@ export class BuildRunner {
         if (why) return this.apply(front.id, { type: "pause", reason: why })
         return this.apply(front.id, { type: "start" })
       case "building":
+        // A pause requested before a restart lands before the build runs (D20).
+        if (front.pauseRequestedAt !== null)
+          return this.apply(front.id, { type: "pause", reason: "learner" })
         if (why) return this.apply(front.id, { type: "pause", reason: why })
         await this.runBuild(front.id)
         return true
@@ -576,6 +591,9 @@ export class BuildRunner {
         onController: (controller) => {
           this.current = { buildId, controller }
         },
+        onRetryWait: (controller) => {
+          this.retryWait = { buildId, controller }
+        },
         noSearch: {
           has: () => this.noSearch.has(registrationId),
           add: () => void this.noSearch.add(registrationId),
@@ -586,6 +604,7 @@ export class BuildRunner {
       })
     } finally {
       this.current = null
+      this.retryWait = null
       await this.cleanUp(buildId)
     }
   }

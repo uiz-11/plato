@@ -208,10 +208,37 @@ describe("build machine", () => {
       expect(
         transition(paused, { type: "pause", reason: "access_lost" }).next
       ).toBe(paused)
-      expect(run([{ type: "continue" }], paused)).toMatchObject({
-        state: "building",
-        pauseReason: null,
+      // Continue rejoins the queue (D21); `start` resumes the stage.
+      expect(transition(paused, { type: "continue" })).toMatchObject({
+        next: { state: "queued", pauseReason: null },
+        activity: "Continued by the learner",
       })
+    })
+
+    it("continues a learner's pause to Queued, then resumes its stage with its attempts (D21)", () => {
+      const fixing = run(
+        [pass, fail, { type: "request_pause", at: 5 }],
+        building()
+      )
+      const paused = run([{ type: "pause", reason: "learner" }], fixing)
+      const queued = run([{ type: "continue" }], paused)
+      expect(queued).toMatchObject({ state: "queued", stage: "scope" })
+      expect(queued.stages.scope.attempts).toBe(2)
+      const started = run([{ type: "start" }], queued)
+      expect(started.state).toBe("building")
+      expect(started.stages.scope).toMatchObject({
+        status: "fixing",
+        attempts: 2,
+      })
+      // Plato's reasons still continue in place, *Building* at once.
+      for (const reason of [
+        "usage_limit",
+        "interrupted",
+        "different_account",
+      ] as const)
+        expect(
+          run([{ type: "pause", reason }, { type: "continue" }], fixing)
+        ).toMatchObject({ state: "building", pauseReason: null })
     })
 
     it("pauses as `learner` when a cause that clears by itself ends the requested call", () => {
