@@ -26,7 +26,7 @@ export function migrate(
 }
 
 /**
- * Migration 0010 adds the `learner` and `all` pause reasons, which only widen the
+ * Migration 0010 adds the `learner` pause reason, which only widens the
  * `build_pause_reason` CHECK. drizzle-kit would rebuild `build` for that, and
  * inside the migrator's transaction a rebuild deletes every build's stages,
  * steps, activity and notices (v1.2 D14). So the stored table definition is
