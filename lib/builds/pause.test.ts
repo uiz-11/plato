@@ -18,7 +18,7 @@ import { requestStatus } from "@/lib/engine/status"
 import { fixturePage } from "@/scripts/lib/builder-eval"
 import { createHarness, type Harness } from "@/test/runner"
 
-import { defaultSleep } from "./drive"
+import { BRIEF_OUTAGE_MS, defaultSleep } from "./drive"
 import { appPublisher, readBuiltManifest } from "./publication"
 import { enqueuePartBuild } from "./queue"
 import { continueBuild, pauseBuild, type ActionDeps } from "./requests"
@@ -395,6 +395,32 @@ describe("the wait before a retry (D20)", () => {
   })
 })
 
+describe("a pause requested during an outage (D20)", () => {
+  it("pauses as learner, not interrupted, when the outage window has run out meanwhile", async () => {
+    h.close()
+    h = createHarness({ sleep: async () => {} })
+    const a = h.submit("leap-years")
+    h.hook.fn = (n) => {
+      if (n === 3) throw providerError("temporary")
+      if (n === 4) {
+        expect(pause(a.buildId)).toEqual({ ok: true })
+        h.clock.t += BRIEF_OUTAGE_MS + 1
+        throw providerError("temporary")
+      }
+    }
+    expect(await h.runner.tick()).toBe(true)
+    await within(h.runner.tick(), 5000, "the build to stop")
+    expect(state(a.buildId)).toMatchObject({
+      state: "paused",
+      pauseReason: "learner",
+    })
+    expect(activity(a.buildId).map((x) => x.message)).not.toContain(
+      "ChatGPT has been unavailable for more than 2 minutes"
+    )
+    expect(h.calls).toHaveLength(4)
+  })
+})
+
 describe("the queue around a learner's pause (D21, D22)", () => {
   it("starts another request's build within 5 s of the pause, which then makes its next call", async () => {
     const a = h.submit("leap-years")
@@ -550,6 +576,20 @@ describe("the queue around a learner's pause (D21, D22)", () => {
       await h.drain()
       expect(runOrder([a, a2, b])).toEqual([b, a, a2])
       for (const id of [a, a2, b]) expect(state(id).state).toBe("done")
+    }, 120_000)
+
+    it("keeps a build Plato paused at the front when an earlier part ahead of it ends", async () => {
+      const { a, a2, b } = await partsQueued()
+      expect(pause(a)).toEqual({ ok: true })
+      applyEvent(h.db, b, { type: "pause", reason: "interrupted" }, ++h.clock.t)
+      expect(await h.runner.cancel(a)).toEqual({ cancelled: true })
+      // A2 is no longer held back by A, but B still holds the queue.
+      expect(await h.runner.tick()).toBe(false)
+      expect(state(a2).state).toBe("queued")
+      expect(resume(b)).toEqual({ ok: true })
+      await h.drain()
+      expect(runOrder([a2, b])).toEqual([b, a2])
+      for (const id of [a2, b]) expect(state(id).state).toBe("done")
     }, 120_000)
   })
 })

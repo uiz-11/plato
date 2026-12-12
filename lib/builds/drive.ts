@@ -212,6 +212,8 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
         continue
       }
       if (isTemporary(error)) {
+        // A pause the learner asked for wins over the outage window (D20).
+        if (pausedOnRequest()) return
         // A committed step since the last failure ends that outage.
         const nowCommitted = committedSteps(db, buildId)
         if (nowCommitted !== committed) {
@@ -231,7 +233,6 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
           pause("interrupted")
           return
         }
-        if (pausedOnRequest()) return
         store.noteRetry("Retrying after a temporary problem reaching ChatGPT")
         // Its own signal, so a pause wakes the wait and aborts no call (D20).
         const wait = new AbortController()

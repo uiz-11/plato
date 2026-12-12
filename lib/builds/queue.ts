@@ -14,6 +14,7 @@ import {
   ne,
   notExists,
   or,
+  sql,
 } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 
@@ -173,10 +174,27 @@ function insert(
 }
 
 /**
+ * Queue order (v1.4 D22): the running build, then one Plato paused, which
+ * keeps the front however `queue_order` changes behind it, then the rest by
+ * `queue_order`.
+ */
+export const queueRank = [
+  sql`CASE ${build.state} WHEN 'building' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END`,
+  asc(build.queueOrder),
+]
+
+/** Not paused by the learner, who took it out of the queue (v1.4 D22). */
+export const inQueue = or(
+  ne(build.state, "paused"),
+  isNull(build.pauseReason),
+  ne(build.pauseReason, "learner")
+)
+
+/**
  * The in-app build at the front of the queue the runner can take, if any
- * (v1.4 D22): the first in `queue_order` that the learner has not paused and
- * that no earlier active build of its own request holds back. A build Plato
- * paused stays the front and holds every build behind it.
+ * (v1.4 D22): the first by `queueRank` that the learner has not paused and
+ * that no earlier active app build of its own request holds back. A build
+ * Plato paused stays the front and holds every build behind it.
  */
 export function frontOfQueue(db: Db) {
   const earlier = alias(build, "earlier")
@@ -189,11 +207,7 @@ export function frontOfQueue(db: Db) {
           eq(build.origin, "app"),
           inArray(build.state, [...ACTIVE_BUILD_STATES]),
           inArray(build.targetKind, [...RUNNABLE_KINDS]),
-          or(
-            ne(build.state, "paused"),
-            isNull(build.pauseReason),
-            ne(build.pauseReason, "learner")
-          ),
+          inQueue,
           notExists(
             db
               .select({ id: earlier.id })
@@ -201,6 +215,7 @@ export function frontOfQueue(db: Db) {
               .where(
                 and(
                   eq(earlier.requestId, build.requestId),
+                  eq(earlier.origin, "app"),
                   inArray(earlier.state, [...ACTIVE_BUILD_STATES]),
                   lt(earlier.seq, build.seq)
                 )
@@ -208,7 +223,7 @@ export function frontOfQueue(db: Db) {
           )
         )
       )
-      .orderBy(asc(build.queueOrder))
+      .orderBy(...queueRank)
       .get() ?? null
   )
 }

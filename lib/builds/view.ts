@@ -26,6 +26,7 @@ import {
 } from "@/lib/db/schema"
 
 import { shortRequest } from "./notices"
+import { inQueue, queueRank } from "./queue"
 import { catalogPartName, partProgress, type PartNamer } from "./part-label"
 
 /** The stages a lesson or checkpoint build runs (v1.2 D16, D45). */
@@ -159,7 +160,10 @@ function toSummary(
   }
 }
 
-/** Positions in the in-app queue, by build id (FR-008). */
+/**
+ * Positions in the in-app queue, by build id (FR-008), in the runner's order;
+ * a build the learner paused is out of the queue and has none (v1.4 D22).
+ */
 function queuePositions(db: Db): Map<string, number> {
   const ids = db
     .select({ id: build.id })
@@ -167,10 +171,11 @@ function queuePositions(db: Db): Map<string, number> {
     .where(
       and(
         eq(build.origin, "app"),
-        inArray(build.state, [...ACTIVE_BUILD_STATES])
+        inArray(build.state, [...ACTIVE_BUILD_STATES]),
+        inQueue
       )
     )
-    .orderBy(asc(build.seq))
+    .orderBy(...queueRank)
     .all()
   return new Map(ids.map((r, i) => [r.id, i + 1]))
 }
@@ -192,7 +197,7 @@ export function activeBuilds(
         inArray(build.state, [...ACTIVE_BUILD_STATES])
       )
     )
-    .orderBy(asc(build.seq))
+    .orderBy(...queueRank)
     .all()
     .map((r) => toSummary(r, positions.get(r.id) ?? null, at, name))
 }
