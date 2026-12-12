@@ -46,6 +46,8 @@ const PAUSED: Record<PauseReason, string> = {
   not_eligible: "paused: ChatGPT refused usage for this account",
   different_account: "paused: a different ChatGPT account is active",
   interrupted: "paused and needs you to continue",
+  // The learner asked for it, so no notice is raised (v1.4 FR-005); kept for the type.
+  learner: "paused by you",
 }
 
 /** The request text, cut to one short line. */

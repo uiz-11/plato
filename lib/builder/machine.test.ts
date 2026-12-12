@@ -142,4 +142,94 @@ describe("build machine", () => {
       expect(() => transition(done, e)).toThrow(TransitionError)
     expect(() => transition(initialSnapshot(), pass)).toThrow(TransitionError)
   })
+
+  describe("a learner's pause (v1.4 FR-005)", () => {
+    const building = () => run([{ type: "start" }])
+    const asked = () => run([{ type: "request_pause", at: 5 }], building())
+
+    it("is a request on a Building build and nothing on any other", () => {
+      expect(asked().pauseRequestedAt).toBe(5)
+      expect(asked().state).toBe("building")
+      for (const from of [
+        initialSnapshot(), // queued
+        run([{ type: "pause", reason: "usage_limit" }], building()),
+        run([{ type: "cancel" }], building()),
+        run([{ type: "gate_failed", reason: "x", final: true }], building()),
+      ])
+        expect(() =>
+          transition(from, { type: "request_pause", at: 6 })
+        ).toThrow(TransitionError)
+    })
+
+    it("keeps the first time when asked twice, with no second activity line", () => {
+      const again = transition(asked(), { type: "request_pause", at: 9 })
+      expect(again.next.pauseRequestedAt).toBe(5)
+      expect(again.activity).toBeNull()
+    })
+
+    it("is cleared by every way out of Building, and by none within it", () => {
+      expect(run([{ type: "step", stepsInAttempt: 1 }], asked())).toMatchObject(
+        {
+          pauseRequestedAt: 5,
+        }
+      )
+      const out: BuildEvent[] = [
+        { type: "pause", reason: "learner" },
+        { type: "pause", reason: "interrupted" },
+        { type: "cancel" },
+        { type: "gate_failed", reason: "x", final: true },
+        { type: "decline", reason: "x" },
+      ]
+      for (const e of out) {
+        const after = run([e], asked())
+        expect(after.state).not.toBe("building")
+        expect(after.pauseRequestedAt).toBeNull()
+      }
+      const atPublish = run(
+        [pass, pass, pass, pass, pass, { type: "request_pause", at: 5 }],
+        building()
+      )
+      expect(
+        run([{ type: "gate_passed", courseId: "c-1" }], atPublish)
+      ).toMatchObject({ state: "done", pauseRequestedAt: null })
+    })
+
+    it("pauses as `learner`, which waits for Continue", () => {
+      const paused = run([{ type: "pause", reason: "learner" }], asked())
+      expect(paused).toMatchObject({
+        state: "paused",
+        pauseReason: "learner",
+        pauseRequestedAt: null,
+      })
+      expect(() => transition(paused, { type: "resume" })).toThrow(
+        TransitionError
+      )
+      // A cause that clears by itself does not mask it (FR-013).
+      expect(
+        transition(paused, { type: "pause", reason: "access_lost" }).next
+      ).toBe(paused)
+      expect(run([{ type: "continue" }], paused)).toMatchObject({
+        state: "building",
+        pauseReason: null,
+      })
+    })
+
+    it("pauses as `learner` when a cause that clears by itself ends the requested call", () => {
+      for (const reason of ["access_lost", "not_eligible"] as const) {
+        const paused = run([{ type: "pause", reason }], asked())
+        expect(paused).toMatchObject({
+          state: "paused",
+          pauseReason: "learner",
+          pauseRequestedAt: null,
+        })
+        expect(() => transition(paused, { type: "resume" })).toThrow(
+          TransitionError
+        )
+      }
+      // A cause that needs Continue anyway keeps its own reason.
+      expect(
+        run([{ type: "pause", reason: "usage_limit" }], asked())
+      ).toMatchObject({ state: "paused", pauseReason: "usage_limit" })
+    })
+  })
 })

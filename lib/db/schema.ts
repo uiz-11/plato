@@ -328,6 +328,13 @@ export const build = sqliteTable(
     state: text("state").$type<BuildState>().notNull().default("queued"),
     stage: text("stage").$type<BuildStage>().notNull().default("key_questions"),
     pauseReason: text("pause_reason").$type<PauseReason>(),
+    // When the learner asked to pause a *Building* build (v1.4 FR-005); the
+    // build pauses before its next model call or source fetch.
+    pauseRequestedAt: ms("pause_requested_at"),
+    // The order the queue runs in (v1.4 FR-005): `seq` stays the order builds
+    // were created in, **Continue** gives a build a new `queue_order` after
+    // every other. Null for a build that ended before v1.4.
+    queueOrder: integer("queue_order"),
     // The one-line *Not built* reason (FR-018).
     notBuiltReason: text("not_built_reason"),
     // The failed build this one starts over (FR-010). Cancelling it restores
@@ -353,6 +360,9 @@ export const build = sqliteTable(
   },
   (t) => [
     uniqueIndex("build_seq").on(t.seq),
+    uniqueIndex("build_queue_order")
+      .on(t.queueOrder)
+      .where(sql`${t.queueOrder} IS NOT NULL`),
     // At most one active build makes a request's course, and at most one
     // adds each lesson or checkpoint (v1.2 FR-004, D15).
     uniqueIndex("build_one_active_per_request")

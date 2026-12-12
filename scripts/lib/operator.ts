@@ -499,6 +499,8 @@ export const PAUSED: Record<PauseReason, string> = {
     "Paused: the build began on another account. Run the command again to continue on the active one.",
   interrupted:
     "Paused: a step was interrupted. Run the command again to repeat it.",
+  // Only the app's learner pauses a build this way (v1.4); an operator build never does.
+  learner: "Paused: the build was paused. Run the command again to continue.",
 }
 
 /** Prints a build's activity as it is appended (FR-019). */
