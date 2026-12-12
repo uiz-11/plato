@@ -11,7 +11,6 @@ export const EST = {
   recallWrite: 90,
   recallTick: 30,
   recallExercise: 45,
-  answersBoard: 45,
   checkpointExercise: 45,
 } as const
 

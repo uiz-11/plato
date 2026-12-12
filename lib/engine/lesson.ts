@@ -24,7 +24,7 @@ import type { Day, LessonPosition } from "./types"
 
 // --- Positions --------------------------------------------------------------
 
-export type LessonStep = "warmup" | "guess" | "read" | "recall" | "answers"
+export type LessonStep = "warmup" | "guess" | "read" | "recall"
 
 /** Where a lesson starts: Warm up, or Guess first when it has no warm-up. */
 export function firstLessonPosition(hasWarmup: boolean): LessonPosition {
@@ -37,18 +37,16 @@ export interface LessonShape {
   guessCount: number
   /** `recall_queue`'s length, once the ticks are submitted. */
   recallQueueLength: number
-  keyQuestionCount: number
 }
 
 export function lessonShape(
-  lesson: Pick<Lesson, "guesses" | "keyQuestions">,
+  lesson: Pick<Lesson, "guesses">,
   opts: { warmupCount: number; recallQueue: readonly string[] | null }
 ): LessonShape {
   return {
     warmupCount: opts.warmupCount,
     guessCount: lesson.guesses.length,
     recallQueueLength: opts.recallQueue?.length ?? 0,
-    keyQuestionCount: lesson.keyQuestions.length,
   }
 }
 
@@ -61,8 +59,6 @@ export type LessonEvent =
   | { kind: "recall-tick" }
   | { kind: "answer"; attemptId: string }
   | { kind: "answer-next" }
-  | { kind: "note-stick" }
-  | { kind: "answers-skip" }
 
 export class PositionError extends Error {}
 
@@ -124,15 +120,7 @@ export function advanceLesson(
       }
       return position.index + 1 < shape.recallQueueLength
         ? { step: "recall", phase: "exercises", index: position.index + 1 }
-        : { step: "answers", index: 0 }
-    case "note-stick":
-      if (position.step !== "answers") throw wrong()
-      return position.index + 1 < shape.keyQuestionCount
-        ? { step: "answers", index: position.index + 1 }
         : { step: "done" }
-    case "answers-skip":
-      if (position.step !== "answers") throw wrong()
-      return { step: "done" }
   }
 }
 

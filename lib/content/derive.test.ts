@@ -70,8 +70,9 @@ describe("readMinutes", () => {
 describe("lessonEstimateSeconds", () => {
   it("sums the steps", () => {
     const lesson = makeLesson("one", { keyQuestions: ["q1", "q2"] })
-    // guesses 2×30 + read 5×60 + write 90 + tick 30 + 3×45 + boards 2×45
-    const noWarmup = 60 + 300 + 90 + 30 + 135 + 90
+    // guesses 2×30 + read 5×60 + write 90 + tick 30 + 3×45; no boards for
+    // the two key questions (v1.4 FR-002)
+    const noWarmup = 60 + 300 + 90 + 30 + 135
     expect(lessonEstimateSeconds(lesson, 5, { warmup: false })).toBe(noWarmup)
     expect(lessonEstimateSeconds(lesson, 5, { warmup: true })).toBe(
       noWarmup + 120
@@ -86,7 +87,7 @@ describe("course length", () => {
       lesson: makeLesson(id),
       readMinutes: 7,
     }))
-    const lesson = 60 + 420 + 90 + 30 + 135 + 45
+    const lesson = 60 + 420 + 90 + 30 + 135
     expect(courseLengthSeconds(course, lessons)).toBe(
       3 * lesson + 2 * 120 + 12 * 45
     )

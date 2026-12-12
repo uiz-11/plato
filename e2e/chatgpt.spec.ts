@@ -271,7 +271,6 @@ test("a lesson, its reviews and the checkpoint use none of the plan (SC-006)", a
     .getByRole("checkbox", { name: "Century years are an exception" })
     .click()
   await next()
-  await page.getByRole("button", { name: "Skip this step" }).click()
   await expect(
     page.getByRole("heading", { name: "Lesson 1 complete" })
   ).toBeVisible()

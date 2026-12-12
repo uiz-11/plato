@@ -15,6 +15,20 @@ import { DalError } from "./errors"
 /** A note's length limit, checked by the actions' schemas. */
 export const NOTE_MAX_CHARS = 2000
 
+/**
+ * `text` cut to fit `NOTE_MAX_CHARS` as the notes' schema counts it (UTF-16
+ * units), never splitting a character (v1.4 D8).
+ */
+export function cutNoteText(text: string): string {
+  if (text.length <= NOTE_MAX_CHARS) return text
+  let out = ""
+  for (const ch of text) {
+    if (out.length + ch.length > NOTE_MAX_CHARS) break
+    out += ch
+  }
+  return out
+}
+
 // Notes edited on the Answers tab are not progress events (§7.1), so none of
 // these records showing up.
 

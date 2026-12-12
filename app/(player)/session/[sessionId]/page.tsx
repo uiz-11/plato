@@ -199,9 +199,6 @@ function Unit({ view }: { view: PlayerView }) {
           lessonId={unit.lessonId}
           pickingUp={unit.pickingUp}
           stage={unit.stage}
-          lessonLabel={unit.lessonLabel}
-          boards={unit.boards}
-          boardIndex={unit.boardIndex}
           complete={unit.complete}
           items={unit.items.map((item) => exerciseItem(unit.courseId, item))}
           index={unit.index}

@@ -27,7 +27,7 @@ import {
   type RequestBuild,
 } from "@/lib/engine/status"
 import type { TodayCourse } from "@/lib/engine/today"
-import type { Day, SessionMinutes } from "@/lib/engine/types"
+import { readPosition, type Day, type SessionMinutes } from "@/lib/engine/types"
 
 /** A transaction handle has the same query API as the database. */
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
@@ -40,7 +40,8 @@ export function toLessonProgress(row: LessonRow): LessonProgress {
   return {
     lessonId: row.lessonId,
     skipped: row.skipped,
-    position: row.position ?? null,
+    // A row saved at Add to your answers reads as `done` (v1.4 D7).
+    position: row.position ? readPosition(row.position) : null,
     recallText: row.recallText,
     recallTicked: row.recallTicked ?? null,
     recallQueue: row.recallQueue ?? null,

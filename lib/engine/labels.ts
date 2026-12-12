@@ -43,7 +43,6 @@ export const STEP_LABEL: Record<LessonStep, string> = {
   guess: "Guess first",
   read: "Read",
   recall: "Recall",
-  answers: "Add to your answers",
 }
 
 export const LESSON_STATUS_LABEL: Record<LessonStatus, string> = {

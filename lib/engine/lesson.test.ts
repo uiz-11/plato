@@ -39,7 +39,6 @@ const shape: LessonShape = {
   warmupCount: 3,
   guessCount: 2,
   recallQueueLength: 2,
-  keyQuestionCount: 2,
 }
 
 describe("lesson positions", () => {
@@ -62,8 +61,6 @@ describe("lesson positions", () => {
       { kind: "answer-next" },
       { kind: "answer", attemptId: "a2" },
       { kind: "answer-next" },
-      { kind: "note-stick" },
-      { kind: "note-stick" },
     ]
     const seen: LessonPosition[] = []
     let p = firstLessonPosition(true)
@@ -83,8 +80,7 @@ describe("lesson positions", () => {
       { step: "recall", phase: "exercises", index: 0, answered: "a1" },
       { step: "recall", phase: "exercises", index: 1 },
       { step: "recall", phase: "exercises", index: 1, answered: "a2" },
-      { step: "answers", index: 0 },
-      { step: "answers", index: 1 },
+      // The lesson ends after Recall (v1.4 FR-002).
       { step: "done" },
     ])
   })
@@ -105,12 +101,12 @@ describe("lesson positions", () => {
     ).toEqual({ step: "recall", phase: "exercises", index: 2 })
   })
 
-  it("Skip this step finishes from any board", () => {
+  it("the last exercise's Next ends the lesson, a grown queue's included", () => {
     expect(
       advanceLesson(
-        { step: "answers", index: 0 },
-        { kind: "answers-skip" },
-        shape
+        { step: "recall", phase: "exercises", index: 2, answered: "a" },
+        { kind: "answer-next" },
+        { ...shape, recallQueueLength: 3 }
       )
     ).toEqual({ step: "done" })
   })
@@ -124,7 +120,7 @@ describe("lesson positions", () => {
       { step: "recall", phase: "exercises", index: 0, answered: "a" },
       { kind: "answer", attemptId: "b" },
     ],
-    [{ step: "done" }, { kind: "note-stick" }],
+    [{ step: "done" }, { kind: "answer-next" }],
   ])("rejects %j then %j", (p, e) => {
     expect(() => advanceLesson(p, e, shape)).toThrow(PositionError)
   })
@@ -443,7 +439,14 @@ describe("completion and the celebration line", () => {
 
   it("sets done, completed_at and completed_day", () => {
     const r = completeLesson(
-      row("l1", { position: { step: "answers", index: 1 } }),
+      row("l1", {
+        position: {
+          step: "recall",
+          phase: "exercises",
+          index: 1,
+          answered: "a",
+        },
+      }),
       {
         now: 9,
         day: "2026-05-02",

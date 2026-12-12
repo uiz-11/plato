@@ -41,7 +41,8 @@ const STEP: Record<LookBackItem["kind"], LessonStep | null> = {
   read: "read",
   "recall-notes": "recall",
   "recall-exercise": "recall",
-  "answers-note": "answers",
+  // Notes stuck at Add to your answers before v1.4 (D9): the end of Recall.
+  "answers-note": "recall",
   "checkpoint-exercise": null,
 }
 

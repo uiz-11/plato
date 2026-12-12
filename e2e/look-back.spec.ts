@@ -219,7 +219,7 @@ test("A finished step opens its first item from the steps row @phone", async ({
   )
   const before = seed.learnerRows()
   const phone = test.info().project.name === "phone"
-  if (phone) await page.getByRole("button", { name: /Step 3 of 5/ }).click()
+  if (phone) await page.getByRole("button", { name: /Step 3 of 4/ }).click()
   const guess = phone
     ? page.getByRole("menuitem", { name: /Guess first/ })
     : page
@@ -313,7 +313,7 @@ test("A finished step with nothing to open is not a choice in the phone menu @ph
   seed.startLesson(ENC.id, ENC.lessons[0], { step: "read" })
   const id = seed.session(ENC.id, { unit: "lesson", lessonId: ENC.lessons[0] })
   await page.goto(`/session/${id}`)
-  await page.getByRole("button", { name: /Step 3 of 5/ }).click()
+  await page.getByRole("button", { name: /Step 3 of 4/ }).click()
   await expect(
     page.getByRole("menuitem", { name: /Guess first/ })
   ).toHaveAttribute("aria-disabled", "true")
@@ -350,7 +350,7 @@ test("From a checkpoint exercise Previous walks every earlier item to the first 
     seed.startLesson(ENC.id, ENC.lessons[1], { step: "answers", index: 0 }, [])
     await page.goto("/")
     await page.getByRole("button", { name: "Start session" }).click()
-    await page.getByRole("button", { name: "Skip this step" }).click()
+    // Saved at Add to your answers before v1.4: it opens complete (D7).
     await expect(
       page.getByRole("heading", { name: "Lesson 2 complete" })
     ).toBeVisible()
@@ -568,7 +568,7 @@ test("Warm up · none in the phone menu is not labelled Later @phone", async ({
   seed.startLesson(ENC.id, ENC.lessons[0], { step: "read" })
   const id = seed.session(ENC.id, { unit: "lesson", lessonId: ENC.lessons[0] })
   await page.goto(`/session/${id}`)
-  await page.getByRole("button", { name: /Step 3 of 5/ }).click()
+  await page.getByRole("button", { name: /Step 3 of 4/ }).click()
   const none = page.getByRole("menuitem", { name: /Warm up · none/ })
   await expect(none).toBeVisible()
   await expect(none).not.toContainText("Later")

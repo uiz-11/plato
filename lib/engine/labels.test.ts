@@ -61,11 +61,9 @@ describe("targets in Today's format", () => {
       { step: "recall", phase: "exercises", index: 1 },
       "Lesson 2 from Recall",
     ],
-    [
-      "answers",
-      { step: "answers", index: 0 },
-      "Lesson 2 from Add to your answers",
-    ],
+    // Saved at Add to your answers before v1.4, read as `done` until it is
+    // opened (v1.4 D7).
+    ["done, not completed", { step: "done" }, "Lesson 2"],
   ])("%s", (_, position, label) => {
     const p = progress(position ? [row("l2", { position })] : [])
     expect(targetLabel(p, { kind: "lesson", lessonId: "l2" })).toBe(label)

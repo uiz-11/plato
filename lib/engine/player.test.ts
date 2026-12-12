@@ -246,18 +246,13 @@ describe("timer", () => {
     [{ unit: "checkpoint" }, "Finish this exercise; you can stop after it."],
     ...(
       [
-        ["warmup", true, "Finish this step; you can stop after it."],
-        ["guess", true, "Finish this step; you can stop after it."],
-        ["read", true, "Finish reading; you can stop after this step."],
-        ["recall", true, "Finish Recall and Answers; you can stop after them."],
-        ["recall", false, "Finish Recall; you can stop after it."],
-        ["answers", true, "Finish this step; you can stop after it."],
-        [null, true, null],
+        ["warmup", "Finish this step; you can stop after it."],
+        ["guess", "Finish this step; you can stop after it."],
+        ["read", "Finish reading; you can stop after this step."],
+        ["recall", "Finish Recall; you can stop after it."],
+        [null, null],
       ] as const
-    ).map(
-      ([step, hasAnswers, line]) =>
-        [{ unit: "lesson", step, hasAnswers }, line] as const
-    ),
+    ).map(([step, line]) => [{ unit: "lesson", step }, line] as const),
   ] as const)("time-up line at %j", (place, line) => {
     expect(timeUpLine(place)).toBe(line)
   })
