@@ -27,7 +27,6 @@ import {
   setupDal,
 } from "@/test/dal"
 
-import { sessionWork } from "@/lib/engine/labels"
 import { lessonUnitEstimate } from "@/lib/engine/session"
 
 import { loadCourseState, reviewsAnsweredOn } from "./load"
@@ -40,7 +39,6 @@ import {
   reviewDraftKey,
   saveDraftText,
   shortDraftKey,
-  warmupDraftKey,
   undoPlayerSkip,
   type PlayerView,
 } from "./player"
@@ -514,7 +512,7 @@ describe("Recall, write then tick", () => {
     expect(view.frame).toMatchObject({
       title: "Lesson 1 · Locks with one key",
       subtitle: "How encryption keeps secrets",
-      steps: { current: "recall", hasWarmup: false },
+      steps: { current: "recall" },
     })
     expect(view.expected).toEqual({
       session: { unit: "lesson", lessonId: "symmetric-ciphers" },
@@ -634,7 +632,6 @@ describe("Recall exercises", () => {
     expect(view.frame.steps).toEqual({
       lessonId: LESSON,
       current: "recall",
-      hasWarmup: false,
     })
     if (view.unit.kind !== "recall-exercises") throw new Error(view.unit.kind)
     expect(view.unit.items.map((i) => i.exercise.id)).toEqual(QUEUE)
@@ -1104,7 +1101,7 @@ describe("lesson steps", () => {
     const view = await getPlayerUnit(id)
     expect(view.frame).toMatchObject({
       title: "Lesson 1 · Locks with one key",
-      steps: { current: "guess", hasWarmup: false },
+      steps: { current: "guess" },
       skip: { lessonId: L1, number: 1 },
     })
     expect(view.unit).toMatchObject({
@@ -1142,7 +1139,6 @@ describe("lesson steps", () => {
     expect(read.frame.steps).toEqual({
       lessonId: L1,
       current: "read",
-      hasWarmup: false,
     })
     if (read.unit.kind !== "read") throw new Error(read.unit.kind)
     expect(read.unit.readMinutes).toBeGreaterThan(0)
@@ -1154,48 +1150,6 @@ describe("lesson steps", () => {
     await send(id, read, { kind: "read-done" })
     expect(lessonRow()!.position).toEqual({ step: "recall", phase: "write" })
     expect(sessionRow(id).position).toEqual({ unit: "lesson", lessonId: L1 })
-  })
-
-  it("warms up from the lesson last completed, without touching reviews", async () => {
-    putLesson(db, ENC, L1, { at: at - 864e5, day: "2026-11-23" })
-    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
-    const view = await getPlayerUnit(id)
-    expect(view.frame).toMatchObject({
-      title: "Lesson 2 · Fingerprints for data",
-      steps: { current: "warmup", hasWarmup: true },
-    })
-    expect(view.unit).toMatchObject({
-      kind: "warmup",
-      sourceNumber: 1,
-      index: 0,
-    })
-    if (view.unit.kind !== "warmup") throw new Error()
-    expect(view.unit.prompts).toHaveLength(3)
-    for (let i = 0; i < 3; i++) {
-      await send(
-        id,
-        {
-          expected: {
-            session: { unit: "lesson", lessonId: "hash-functions" },
-            lesson: { step: "warmup", index: i },
-          },
-        },
-        { kind: "warmup-next" }
-      )
-    }
-    expect(lessonRow("hash-functions")!.position).toEqual({
-      step: "guess",
-      index: 0,
-    })
-    // Three warm-up rows and nothing else: no review, no schedule (v1.3 D1).
-    expect(
-      db
-        .select()
-        .from(attempt)
-        .all()
-        .map((r) => r.context)
-    ).toEqual(["warmup", "warmup", "warmup"])
-    expect(db.select().from(conceptSchedule).all()).toEqual([])
   })
 
   it("asks before Recall when the budget has no room for it, and ends on Stop for today", async () => {
@@ -2192,130 +2146,41 @@ describe("requireLearner refusals", () => {
   })
 })
 
-describe("v1.3 storage: warm-ups and typed answers (T001)", () => {
-  const L1 = "symmetric-ciphers"
-  const L2 = "hash-functions"
-  const L1_CONCEPTS = ["c-shared-key", "c-kerckhoffs", "c-key-length"]
-  const warmupAt = (index: number): ExpectedPosition => ({
-    session: { unit: "lesson", lessonId: L2 },
-    lesson: { step: "warmup", index },
-  })
-  const warmups = () =>
-    db
-      .select()
-      .from(attempt)
-      .all()
-      .filter((a) => a.context === "warmup")
+describe("v1.3 storage: typed answers (T001)", () => {
   const draftRows = () => db.select().from(draft).all()
-  const lessonRowOf = (lessonId: string) =>
-    db
-      .select()
-      .from(lessonProgress)
-      .all()
-      .find((r) => r.lessonId === lessonId)
   const draftAt = (key: string, text = "typed so far") =>
     saveDraftText({ key, text, updatedAt: at })
 
-  /** A session on `ENC` that starts at Lesson 2's warm-up. */
-  async function startWarmup() {
-    putLesson(db, ENC, L1, { at: at - 864e5, day: "2026-11-23" })
-    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
-    await getPlayerUnit(id) // loading puts the lesson at its first step
-    return id
-  }
-
-  /** The summary's inputs, as the end screen reads them. */
-  const summaryOf = (id: string) => {
-    const cp = loadCourseState(db, ENC)!
-    return sessionWork({
-      session: { id, startedAt: sessionRow(id).startedAt, endedAt: null },
-      cp,
-      attempts: db.select().from(attempt).all(),
-    })
-  }
-
-  it("a three-prompt warm-up writes three warmup attempts and changes nothing else", async () => {
-    const id = await startWarmup()
-    const schedulesBefore = db.select().from(conceptSchedule).all()
-    const workBefore = summaryOf(id)
-    const typed = [undefined, "  a shared key  ", "   "]
-    for (let i = 0; i < 3; i++)
-      await send(
-        id,
-        { expected: warmupAt(i) },
-        { kind: "warmup-next", ...(typed[i] ? { typed: typed[i] } : {}) }
-      )
-
-    const rows = warmups()
-    expect(rows).toHaveLength(3)
-    expect(rows.map((r) => r.response)).toEqual([
-      { lesson: L2, prompt: 0 },
-      { lesson: L2, prompt: 1, typed: "a shared key" },
-      { lesson: L2, prompt: 2 },
-    ])
-    expect(rows.map((r) => r.conceptId)).toEqual(L1_CONCEPTS)
-    for (const r of rows)
-      expect(r).toMatchObject({
-        sessionId: id,
-        courseId: ENC,
-        exerciseId: null,
-        grade: null,
-        correct: null,
-        confidence: null,
-        selfMark: null,
-        isRetry: false,
-        day: DAY,
-      })
-    expect(db.select().from(conceptSchedule).all()).toEqual(schedulesBefore)
-    expect(reviewsAnsweredOn(db, DAY)).toBe(0)
-    expect(summaryOf(id)).toEqual(workBefore)
-  })
-
-  it("moves on from a saved warm-up index past its prompts, recording nothing", async () => {
-    const id = await startWarmup()
-    db.update(lessonProgress)
-      .set({ position: { step: "warmup", index: 5 } })
-      .where(eq(lessonProgress.lessonId, L2))
-      .run()
-    expect(
-      await send(id, { expected: warmupAt(5) }, { kind: "warmup-next" })
-    ).toEqual({ ok: true })
-    expect(lessonRowOf(L2)!.position).toEqual({ step: "guess", index: 0 })
-    expect(warmups()).toEqual([])
-  })
-
-  it("a re-sent warmup-next writes no second row", async () => {
-    const id = await startWarmup()
-    const first = randomUUID()
-    await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" }, first)
-    expect(
-      await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" }, first)
-    ).toEqual({ ok: true })
-    const second = randomUUID()
-    await send(id, { expected: warmupAt(1) }, { kind: "warmup-next" }, second)
-    // The first, re-sent after the session moved on.
-    expect(
-      await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" }, first)
-    ).toEqual({ ok: true })
-    expect(warmups()).toHaveLength(2)
-    expect(lessonRowOf(L2)!.position).toEqual({ step: "warmup", index: 2 })
-  })
-
   it("keeps a typed answer's first 2,000 characters, counted as characters", async () => {
-    const id = await startWarmup()
+    leapDue()
+    const { id } = await startNewSession({ kind: "reviews_only" })
     const long = "答".repeat(2001)
     const emoji = "😀".repeat(2001)
-    for (const [i, typed] of [long, emoji, "x".repeat(2000)].entries())
+    for (const [i, typed] of [long, emoji, "x".repeat(2000)].entries()) {
+      const answer = randomUUID()
       expect(
         await send(
           id,
-          { expected: warmupAt(i) },
-          { kind: "warmup-next", typed }
+          { expected: reviewsAt(i) },
+          {
+            kind: "answer",
+            answer: { kind: "rating", grade: "partly", typed },
+          },
+          answer
         )
       ).toEqual({ ok: true })
-    const typedOf = warmups().map(
-      (r) => (r.response as { typed: string }).typed
-    )
+      await send(
+        id,
+        { expected: reviewsAt(i, answer) },
+        { kind: "answer-next" }
+      )
+    }
+    const typedOf = db
+      .select()
+      .from(attempt)
+      .all()
+      .sort((a, b) => a.answeredAt - b.answeredAt)
+      .map((r) => (r.response as { typed: string }).typed)
     expect(Array.from(typedOf[0])).toHaveLength(2000)
     expect(typedOf[0]).toBe("答".repeat(2000))
     expect(Array.from(typedOf[1])).toHaveLength(2000)
@@ -2385,22 +2250,7 @@ describe("v1.3 storage: warm-ups and typed answers (T001)", () => {
     expect(reviewsAnsweredOn(db, DAY)).toBe(2)
   })
 
-  it("stores no typed text for blank input, on a rating or a warm-up", async () => {
-    const id = await startWarmup()
-    await send(
-      id,
-      { expected: warmupAt(0) },
-      { kind: "warmup-next", typed: "\n" }
-    )
-    await send(
-      id,
-      { expected: warmupAt(1) },
-      { kind: "warmup-next", typed: "   " }
-    )
-    expect(warmups().map((r) => r.response)).toEqual([
-      { lesson: L2, prompt: 0 },
-      { lesson: L2, prompt: 1 },
-    ])
+  it("stores no typed text for blank input on a rating", async () => {
     leapDue()
     const { id: reviews } = await startNewSession({ kind: "reviews_only" })
     await send(
@@ -2448,18 +2298,6 @@ describe("v1.3 storage: warm-ups and typed answers (T001)", () => {
     expect(draftRows().map((d) => d.key)).toEqual([other])
   })
 
-  it("saves a warm-up draft by concept and deletes it when that prompt is left", async () => {
-    const id = await startWarmup()
-    const keys = L1_CONCEPTS.map((c) => warmupDraftKey(ENC, L2, c))
-    for (const key of keys) await draftAt(key)
-    await send(id, { expected: warmupAt(0) }, { kind: "warmup-next" })
-    expect(
-      draftRows()
-        .map((d) => d.key)
-        .sort()
-    ).toEqual([keys[1], keys[2]].sort())
-  })
-
   it("refuses a draft key of the wrong shape", async () => {
     const bad = [
       "warmup:x:y:1.5",
@@ -2473,14 +2311,15 @@ describe("v1.3 storage: warm-ups and typed answers (T001)", () => {
       "review:x:y",
       "review:X:y:1",
       "review:x:y:1\n",
+      // Warm up is gone (v1.4 D26): any warm-up key is refused.
+      "warmup:x:y:c-a",
     ]
     for (const key of bad)
       await expect(draftAt(key), key).rejects.toMatchObject({
         code: "bad_draft",
       })
-    await draftAt("warmup:x:y:c-a")
     await draftAt("review:x:y:10")
-    expect(draftRows()).toHaveLength(2)
+    expect(draftRows()).toHaveLength(1)
   })
 })
 
@@ -2528,7 +2367,6 @@ describe("v1.3 time up and the Recall question (T006)", () => {
     return lessonUnitEstimate(
       { step: "recall", phase: "write" },
       {
-        warmupCount: 0,
         guessCount: loaded.lesson.guesses.length,
         readMinutes: loaded.readMinutes,
         recallQueueLength: null,
@@ -2691,40 +2529,6 @@ describe("v1.3 time up and the Recall question (T006)", () => {
       position: { unit: "end", screen: "summary" },
     })
     expect(lessonRow()!.position).toEqual({ step: "read" })
-
-    // Warm up → Guess first, in Lesson 2.
-    db.delete(lessonProgress).run()
-    putLesson(db, ENC, L1, { at: at - 864e5, day: "2026-11-23" })
-    const L2 = "hash-functions"
-    putLesson(db, ENC, L2, {
-      at: at - 864e5,
-      position: { step: "warmup", index: 2 },
-    })
-    const warm = await startNewSession({ kind: "standard", courseId: ENC })
-    await getPlayerUnit(warm.id)
-    // Entering in a new session starts the warm-up again (v1.3 D37): put
-    // this session at its last prompt, so the next step is Guess first.
-    db.update(lessonProgress)
-      .set({ position: { step: "warmup", index: 2 } })
-      .where(eq(lessonProgress.lessonId, L2))
-      .run()
-    expect(
-      await send(
-        warm.id,
-        {
-          expected: {
-            session: { unit: "lesson", lessonId: L2 },
-            lesson: { step: "warmup", index: 2 },
-          },
-        },
-        { kind: "warmup-next" },
-        randomUUID(),
-        FULL
-      )
-    ).toEqual({ ok: true })
-    expect(sessionRow(warm.id)).toMatchObject({
-      position: { unit: "end", screen: "summary" },
-    })
   })
 
   it("never asks in a full lesson", async () => {

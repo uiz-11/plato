@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { axe } from "./audit"
-import { ENC, LEAP, Seed } from "./seed"
+import { LEAP, Seed } from "./seed"
 import { ratingsReady } from "./rating"
 
-// The answer box in reviews and warm-ups (v1.3 T004, FR-005, FR-006,
+// The answer box in reviews (v1.3 T004, FR-005, FR-006,
 // wireframes J1–J5, D59–D64).
 
 let seed: Seed
@@ -40,17 +40,6 @@ async function reviews(page: Page) {
   await page.getByRole("button", { name: "Reviews only" }).click()
   await expect(
     page.getByRole("heading", { name: reviewLabel(1) })
-  ).toBeVisible()
-  await hydrated(page)
-}
-
-/** A session at Lesson 2 of the ciphers course, on its warm-up. */
-async function warmup(page: Page) {
-  seed.completeLesson(ENC.id, ENC.lessons[0], -1)
-  const id = seed.session(ENC.id, { unit: "lesson", lessonId: ENC.lessons[1] })
-  await page.goto(`/session/${id}`)
-  await expect(
-    page.getByRole("heading", { name: /^Warm up 1 of \d · from Lesson 1$/ })
   ).toBeVisible()
   await hydrated(page)
 }
@@ -93,21 +82,6 @@ test("a typed answer shows above the answer, an empty box shows v1.2's screen @p
   expect(seed.typed("review")).toEqual(["every fourth year", null])
 })
 
-test("a warm-up keeps what was typed beside the answer @phone", async ({
-  page,
-}) => {
-  await warmup(page)
-  await box(page).fill("the key")
-  await page.getByRole("button", { name: "Show answer" }).click()
-  await expect(youWrote(page)).toHaveText(/the key$/)
-  await page.getByRole("button", { name: "Next" }).click()
-  await expect(
-    page.getByRole("heading", { name: /^Warm up 2 of/ })
-  ).toBeVisible()
-  await expect.poll(() => seed.typed("warmup")).toEqual(["the key"])
-  expect(seed.drafts(`warmup:${ENC.id}:`)).toEqual({})
-})
-
 test("Enter reveals once, Shift+Enter adds a line, an input method's Enter does neither", async ({
   page,
 }) => {
@@ -148,9 +122,7 @@ test("Enter reveals once, Shift+Enter adds a line, an input method's Enter does 
   ).toBeVisible()
 })
 
-test("a held Enter reveals and rates nothing, nor moves a warm-up on", async ({
-  page,
-}) => {
+test("a held Enter reveals and rates nothing", async ({ page }) => {
   await reviews(page)
   // The key's repeats land on the first grade, past RATING_GUARD_MS (D62).
   await box(page).focus()
@@ -167,34 +139,6 @@ test("a held Enter reveals and rates nothing, nor moves a warm-up on", async ({
   // A fresh press still rates, as before.
   await page.keyboard.press("Enter")
   await expect.poll(() => seed.reviewGrades()).toEqual(["forgot"])
-
-  seed.reset()
-  await warmup(page)
-  await box(page).focus()
-  await page.keyboard.down("Enter")
-  await expect(page.getByRole("button", { name: "Next" })).toBeFocused()
-  await page.waitForTimeout(500)
-  for (let i = 0; i < 5; i++) await page.keyboard.down("Enter")
-  await page.keyboard.up("Enter")
-  await page.waitForTimeout(300)
-  await expect(
-    page.getByRole("heading", { name: /^Warm up 1 of/ })
-  ).toBeVisible()
-
-  // Enter held from Next: its repeats reach the next prompt's box, which
-  // takes focus on desktop, and must not reveal it.
-  await page.keyboard.down("Enter")
-  await expect(
-    page.getByRole("heading", { name: /^Warm up 2 of/ })
-  ).toBeVisible()
-  await expect(box(page)).toBeFocused()
-  await page.waitForTimeout(500)
-  for (let i = 0; i < 5; i++) await page.keyboard.down("Enter")
-  await page.keyboard.up("Enter")
-  await page.waitForTimeout(300)
-  await expect(box(page)).toBeVisible()
-  await expect(box(page)).toHaveValue("")
-  await expect(youWrote(page)).toHaveCount(0)
 })
 
 test("Enter's reveal keeps the rating guard (#139), and keys typed in the box are text", async ({
@@ -311,22 +255,6 @@ test("a local copy sent in another session is dropped, one sent in this one kept
   await expect(box(page)).toHaveValue("old answer")
 })
 
-test("a warm-up's unrevealed text survives a reload", async ({ page }) => {
-  await warmup(page)
-  await box(page).fill("one shared key")
-  await page.reload()
-  await expect(box(page)).toHaveValue("one shared key")
-  // Saved on blur, so a device without the local copy gets it too.
-  await box(page).focus()
-  await box(page).blur()
-  await expect
-    .poll(() => Object.values(seed.drafts(`warmup:${ENC.id}:`)))
-    .toEqual(["one shared key"])
-  await page.evaluate(() => localStorage.clear())
-  await page.reload()
-  await expect(box(page)).toHaveValue("one shared key")
-})
-
 test("a rating that cannot be sent keeps the text for a reload", async ({
   page,
 }) => {
@@ -432,19 +360,6 @@ for (const [width, focused] of [
     else await expect(box(page)).not.toBeFocused()
   })
 
-test("a warm-up's box takes focus on desktop, on every prompt", async ({
-  page,
-}) => {
-  await warmup(page)
-  await expect(box(page)).toBeFocused()
-  await page.getByRole("button", { name: "Show answer" }).click()
-  await page.getByRole("button", { name: "Next" }).click()
-  await expect(
-    page.getByRole("heading", { name: /^Warm up 2 of/ })
-  ).toBeVisible()
-  await expect(box(page)).toBeFocused()
-})
-
 test("on a phone, Previous sits under the grades (J5) @phone", async ({
   page,
 }) => {
@@ -518,19 +433,4 @@ test("a look-back shows what was written, and nothing for an empty box", async (
     page.getByRole("heading", { name: reviewLabel(1) })
   ).toBeVisible()
   await expect(youWrote(page)).toHaveText(/every fourth year$/)
-})
-
-test("a warm-up's look-back shows what was written", async ({ page }) => {
-  await warmup(page)
-  await box(page).fill("the key")
-  await page.getByRole("button", { name: "Show answer" }).click()
-  await page.getByRole("button", { name: "Next" }).click()
-  await expect(
-    page.getByRole("heading", { name: /^Warm up 2 of/ })
-  ).toBeVisible()
-  await page.getByRole("button", { name: "Previous" }).click()
-  await expect(
-    page.getByRole("heading", { name: /^Warm up 1 of/ })
-  ).toBeVisible()
-  await expect(youWrote(page)).toHaveText(/the key$/)
 })

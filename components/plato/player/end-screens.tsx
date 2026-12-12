@@ -42,13 +42,15 @@ export function SessionComplete({
           <form
             action={startSession.bind(
               null,
+              // No lead-in after Keep going (v1.4 D22).
               keepGoing.courseId
                 ? {
                     kind: "standard",
                     courseId: keepGoing.courseId,
                     fromCourse: keepGoing.fromCourse,
+                    keepGoing: true,
                   }
-                : { kind: "standard" }
+                : { kind: "standard", keepGoing: true }
             )}
           >
             <PendingSubmit size="lg" className="min-h-11 w-full md:w-auto">

@@ -108,8 +108,6 @@ export function backLabel(expected: ExpectedPosition | null): string {
   if (s.unit !== "lesson" || !expected?.lesson) return "Back"
   const l = expected.lesson
   switch (l.step) {
-    case "warmup":
-      return `Back to warm up ${l.index + 1}`
     case "guess":
       return `Back to guess ${l.index + 1}`
     case "read":

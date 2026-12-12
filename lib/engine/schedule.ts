@@ -149,17 +149,21 @@ export type AnswerEvent =
   /** A checkpoint answer touches every concept its exercise tags. */
   | { context: "checkpoint"; isRetry: boolean; concepts: readonly string[] }
   | { context: "recall"; isRetry: boolean }
-  /** A warm-up prompt is never an answer to schedule (v1.3 D1). */
-  | { context: "warmup"; isRetry: boolean }
+  /**
+   * A lead-in review (v1.4 D24): its concept when it was due at assembly,
+   * none when it was not.
+   */
+  | { context: "lead-in"; isRetry: boolean; conceptId: string; due: boolean }
 
 /**
  * The concepts whose schedule an answer updates (§7.4, R5):
  * - a review item: its concept;
  * - a checkpoint answer: each tagged concept whose lesson was completed
  *   before today, so a real later-day retrieval;
+ * - a lead-in review: its concept only when it was due (v1.4 D24);
  * - Recall exercises and retries: none (Recall sets only the first interval).
  *
- * Warm-ups and Guess first are not answers and never reach this.
+ * Guess first is not an answer and never reaches this.
  *
  * `courseSchedules` holds the answer's own course's rows, keyed by concept
  * id: concept ids are unique only within a course.
@@ -172,10 +176,13 @@ export function reviewEventConcepts(
   if (event.isRetry) return []
   switch (event.context) {
     case "recall":
-    case "warmup":
       return []
     case "review":
       return courseSchedules.has(event.conceptId) ? [event.conceptId] : []
+    case "lead-in":
+      return event.due && courseSchedules.has(event.conceptId)
+        ? [event.conceptId]
+        : []
     case "checkpoint":
       return event.concepts.filter((id) => {
         const row = courseSchedules.get(id)

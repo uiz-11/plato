@@ -74,8 +74,6 @@ export function withCleanTyped(answer: ItemAnswer): ItemAnswer {
 
 /** The events the player sends (§8.4), with what each carries. */
 export type PlayerEvent =
-  /** `typed` is what the learner wrote before the answer (v1.3 D3). */
-  | { kind: "warmup-next"; typed?: string }
   | { kind: "guess-lock"; optionId: string }
   /**
    * `recall` answers the Recall question; without it the server asks when
@@ -356,7 +354,6 @@ export function timeUpLine(place: TimeUpPlace): string | null {
       switch (place.step) {
         case "read":
           return "Finish reading; you can stop after this step."
-        case "warmup":
         case "guess":
           return "Finish this step; you can stop after it."
         case "recall":

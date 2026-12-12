@@ -36,7 +36,8 @@ export interface LookBackScreen {
 
 const STEP: Record<LookBackItem["kind"], LessonStep | null> = {
   review: null,
-  warmup: "warmup",
+  // A warm-up answered before v1.4 (D26): no step segment to mark.
+  warmup: null,
   guess: "guess",
   read: "read",
   "recall-notes": "recall",

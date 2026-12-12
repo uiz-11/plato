@@ -9,7 +9,7 @@ import { ENC, LEAP, Seed } from "./seed"
 // stories work together on one course and in one session.
 //
 // Steps: Resume Read (T007), time up at Read with Recall now (T006), typed
-// reviews with a look-back (T004, T003), a typed warm-up (T008), a checkpoint
+// reviews with a look-back (T004, T003), the v1.4 lead-in reviews, a checkpoint
 // answered over two sessions with its result (T005), and Reread (T009). Each
 // step seeds its own session on the same database, so a step reads only what
 // its own story wrote.
@@ -144,29 +144,26 @@ test("journey 8: the v1.3 stories in one session @phone", async ({ page }) => {
     expect(seed.learnerRows()).toEqual(before)
   })
 
-  await test.step("US5 · a warm-up keeps what was typed and changes no schedule (SC-005)", async () => {
+  await test.step("v1.4 FR-001 · Lesson 2 opens with Lesson 1's concepts as reviews; a not-due one keeps its text and changes no schedule", async () => {
     seed.reset().completeLesson(ENC.id, ENC.lessons[0], -1)
-    const id = seed.session(ENC.id, {
-      unit: "lesson",
-      lessonId: ENC.lessons[1],
-    })
+    for (const c of ENC.firstLessonConcepts)
+      seed.schedule(ENC.id, c, { due: 2, last: -1 })
     const schedules = seed.schedules(ENC.id)
-    await page.goto(`/session/${id}`)
+    await page.goto("/")
+    await page.getByRole("button", { name: "Start session" }).click()
+    await expect(page.locator("header h1")).toHaveText("Reviews then Lesson 2")
     await expect(
-      page.getByRole("heading", { name: /^Warm up 1 of \d · from Lesson 1$/ })
+      page.getByRole("heading", { name: `Review 1 of 3 · ${ENC.title}` })
     ).toBeVisible()
     await page
       .getByRole("textbox", { name: "Your answer · optional" })
       .fill("the key")
     await page.getByRole("button", { name: "Show answer" }).click()
-    await page.getByRole("button", { name: "Next" }).click()
-    await expect(
-      page.getByRole("heading", { name: /^Warm up 2 of/ })
-    ).toBeVisible()
-    // One warm-up attempt with the text; no rating, schedule or review row.
-    await expect.poll(() => seed.typed("warmup")).toEqual(["the key"])
+    await ratingsReady(page)
+    await page.getByRole("button", { name: "Forgot" }).click()
+    // The answer and its text are kept; no schedule moves (v1.4 D24).
+    await expect.poll(() => seed.typed("review")).toEqual(["the key"])
     expect(seed.schedules(ENC.id)).toEqual(schedules)
-    expect(seed.reviewGrades()).toEqual([])
   })
 
   await test.step("US3 · a checkpoint over two sessions lists all six, Reread writes nothing, a row looks back (SC-003)", async () => {

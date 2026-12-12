@@ -320,7 +320,7 @@ export function RecallPrompt({
           <div className="flex flex-col gap-2">
             {rated != null ? (
               <p className="text-sm text-muted-foreground">
-                You said: {GRADE_LABEL[rated]}
+                You said: <b>{GRADE_LABEL[rated]}</b>
               </p>
             ) : null}
             <Button

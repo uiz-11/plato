@@ -72,16 +72,36 @@ describe("lessonEstimateSeconds", () => {
     const lesson = makeLesson("one", { keyQuestions: ["q1", "q2"] })
     // guesses 2×30 + read 5×60 + write 90 + tick 30 + 2×45; no boards for
     // the two key questions (v1.4 FR-002), two Recall exercises (FR-003)
-    const noWarmup = 60 + 300 + 90 + 30 + 90
-    expect(lessonEstimateSeconds(lesson, 5, { warmup: false })).toBe(noWarmup)
-    expect(lessonEstimateSeconds(lesson, 5, { warmup: true })).toBe(
-      noWarmup + 120
-    )
+    const first = 60 + 300 + 90 + 30 + 90
+    expect(lessonEstimateSeconds(lesson, 5, { previous: null })).toBe(first)
+    // After a lesson: its first three concepts as lead-in reviews (v1.4 D25).
+    expect(
+      lessonEstimateSeconds(lesson, 5, { previous: makeLesson("zero") })
+    ).toBe(first + 3 * 30)
+  })
+
+  it("counts fewer lead-in reviews when the lesson before has fewer concepts", () => {
+    const before = makeLesson("zero")
+    const two = { ...before, concepts: before.concepts.slice(0, 2) }
+    expect(
+      lessonEstimateSeconds(makeLesson("one"), 5, { previous: two }) -
+        lessonEstimateSeconds(makeLesson("one"), 5, { previous: null })
+    ).toBe(2 * 30)
+  })
+
+  it("is exactly 690 s in the flow review's case (SC-001, D25)", () => {
+    // Lesson 2: 2 guesses, Read at 5.5 min, after a lesson of 3 concepts:
+    // 3 × 30 lead-in + 2 × 30 + 330 + 90 + 30 + 2 × 45.
+    expect(
+      lessonEstimateSeconds(makeLesson("two"), 5.5, {
+        previous: makeLesson("one"),
+      })
+    ).toBe(690)
   })
 })
 
 describe("course length", () => {
-  it("sums lessons (warm-up after the first) and checkpoints", () => {
+  it("sums lessons (lead-in after the first) and checkpoints", () => {
     const course = makeCourse("c")
     const lessons = ["one", "two", "three"].map((id) => ({
       lesson: makeLesson(id),
@@ -89,7 +109,7 @@ describe("course length", () => {
     }))
     const lesson = 60 + 420 + 90 + 30 + 90
     expect(courseLengthSeconds(course, lessons)).toBe(
-      3 * lesson + 2 * 120 + 12 * 45
+      3 * lesson + 2 * 3 * 30 + 12 * 45
     )
   })
 

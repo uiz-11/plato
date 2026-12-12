@@ -31,7 +31,7 @@ async function expectStep(page: Page, n: number, step: string) {
   if (test.info().project.name === "phone") {
     // In the page, not the live region that announces it (WF-J).
     await expect(
-      page.getByRole("main").getByText(`Step ${n} of 4 · ${step}`)
+      page.getByRole("main").getByText(`Step ${n} of 3 · ${step}`)
     ).toBeVisible()
   } else {
     await expect(
@@ -39,10 +39,11 @@ async function expectStep(page: Page, n: number, step: string) {
         .getByRole("list", { name: "Lesson steps" })
         .locator("[aria-current=step]")
     ).toContainText(step)
-    // Four steps: the lesson ends after Recall (v1.4 FR-002).
+    // Three steps: no Warm up (v1.4 FR-001, A2), the lesson ends after
+    // Recall (FR-002).
     await expect(
       page.getByRole("list", { name: "Lesson steps" }).getByRole("listitem")
-    ).toHaveText([/Warm up/, /Guess first/, /Read/, /Recall/])
+    ).toHaveText([/Guess first/, /Read/, /Recall/])
   }
 }
 
@@ -66,11 +67,11 @@ test("journey 2: a lesson from Today, through Recall, resumed the next day @phon
   await page.getByRole("button", { name: "Start Lesson 1" }).click()
   await expect(page).toHaveURL(/\/session\/[0-9a-f-]{36}$/)
 
-  // Guess first (WF-E2): no warm-up before a first lesson.
+  // Guess first (WF-E2): the lesson's first step (v1.4 FR-001).
   await expect(page.locator("header h1")).toHaveText(
     "Lesson 1 · Locks with one key"
   )
-  await expectStep(page, 2, "Guess first")
+  await expectStep(page, 1, "Guess first")
   await expect(
     page.getByRole("heading", { name: "Guess 1 of 2 · It's fine to be wrong" })
   ).toBeVisible()
@@ -89,7 +90,7 @@ test("journey 2: a lesson from Today, through Recall, resumed the next day @phon
   await lock.click()
 
   // Read (WF-E3, WF-I2): the brief reveals each guess, then Beyond.
-  await expectStep(page, 3, "Read")
+  await expectStep(page, 2, "Read")
   await expect(
     page.getByRole("heading", { name: "Locks with one key", exact: true })
   ).toBeVisible()
@@ -106,7 +107,7 @@ test("journey 2: a lesson from Today, through Recall, resumed the next day @phon
   await page.getByRole("button", { name: "Done reading" }).click()
 
   // Recall, write (WF-E4): a reload mid-typing restores the text.
-  await expectStep(page, 4, "Recall")
+  await expectStep(page, 3, "Recall")
   const box = page.getByRole("textbox", { name: "What do you remember?" })
   await box.fill("one key locks and unlocks")
   await page.reload()
@@ -164,7 +165,7 @@ test("journey 2: a lesson from Today, through Recall, resumed the next day @phon
     .getByRole("textbox", { name: "Type the missing word" })
     .fill("doubles")
   await confidence(page, "Sure").click()
-  await expectStep(page, 4, "Recall")
+  await expectStep(page, 3, "Recall")
   await page.getByRole("button", { name: "Next" }).click()
 
   // The last exercise's Next completes the lesson (v1.4 FR-002, A5): Lesson
@@ -192,22 +193,13 @@ test("journey 2: a lesson from Today, through Recall, resumed the next day @phon
     [...ENC.firstLessonConcepts].sort()
   )
 
-  // Continue: Lesson 2 warms up on Lesson 1 (WF-E1).
+  // Continue: Lesson 2 is the session's second target, so it gets no
+  // lead-in (v1.4 D21) and opens at Guess first.
   await page.getByRole("button", { name: "Continue" }).click()
   await expect(page.locator("header h1")).toHaveText(
     "Lesson 2 · Fingerprints for data"
   )
-  await expectStep(page, 1, "Warm up")
-  await expect(
-    page.getByRole("heading", { name: "Warm up 1 of 3 · from Lesson 1" })
-  ).toBeVisible()
+  await expectStep(page, 1, "Guess first")
   expect(await axe(page)).toEqual([])
-  await page.getByRole("button", { name: "Show answer" }).click()
-  await expect(page.getByText("The same key that encrypted it.")).toBeVisible()
-  await page.getByRole("button", { name: "Next" }).click()
-  await expect(
-    page.getByRole("heading", { name: "Warm up 2 of 3 · from Lesson 1" })
-  ).toBeVisible()
-  // Warm-ups change nothing in the schedule.
   expect(seed.attempts("review")).toEqual([])
 })

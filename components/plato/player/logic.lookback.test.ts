@@ -51,7 +51,7 @@ describe("look-back walking (v1.3 D41, D42, D45)", () => {
       s("e2", "2", "l", "recall"),
     ]
     expect(firstScreenOf(screens, "l", "recall")).toBe(2)
-    expect(firstScreenOf(screens, "l", "warmup")).toBeNull()
+    expect(firstScreenOf(screens.slice(1), "l", "guess")).toBeNull()
     expect(firstScreenOf(screens, "other", "read")).toBeNull()
   })
 

@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest"
 
 import {
   advanceLesson,
+  atFirstStep,
   celebrationLine,
   completeLesson,
   enterLesson,
   entryPosition,
   firstLessonPosition,
+  leadInConcepts,
+  leadInSource,
   LessonStateError,
   PositionError,
   readRecallQueue,
@@ -14,8 +17,6 @@ import {
   selectRecallExercises,
   skipLesson,
   unskipLesson,
-  warmupPrompts,
-  warmupSource,
   type LessonEvent,
   type LessonShape,
 } from "./lesson"
@@ -37,22 +38,17 @@ import {
 import type { LessonPosition } from "./types"
 
 const shape: LessonShape = {
-  warmupCount: 3,
   guessCount: 2,
   recallQueueLength: 2,
 }
 
 describe("lesson positions", () => {
-  it("starts at Warm up, or Guess first without one", () => {
-    expect(firstLessonPosition(true)).toEqual({ step: "warmup", index: 0 })
-    expect(firstLessonPosition(false)).toEqual({ step: "guess", index: 0 })
+  it("starts at Guess first (v1.4 FR-001)", () => {
+    expect(firstLessonPosition()).toEqual({ step: "guess", index: 0 })
   })
 
   it("walks every step in order", () => {
     const events: LessonEvent[] = [
-      { kind: "warmup-next" },
-      { kind: "warmup-next" },
-      { kind: "warmup-next" },
       { kind: "guess-lock" },
       { kind: "guess-lock" },
       { kind: "read-done" },
@@ -64,15 +60,12 @@ describe("lesson positions", () => {
       { kind: "answer-next" },
     ]
     const seen: LessonPosition[] = []
-    let p = firstLessonPosition(true)
+    let p = firstLessonPosition()
     for (const e of events) {
       p = advanceLesson(p, e, shape)
       seen.push(p)
     }
     expect(seen).toEqual([
-      { step: "warmup", index: 1 },
-      { step: "warmup", index: 2 },
-      { step: "guess", index: 0 },
       { step: "guess", index: 1 },
       { step: "read" },
       { step: "recall", phase: "write" },
@@ -113,7 +106,7 @@ describe("lesson positions", () => {
   })
 
   it.each<[LessonPosition, LessonEvent]>([
-    [{ step: "read" }, { kind: "warmup-next" }],
+    [{ step: "read" }, { kind: "guess-lock" }],
     [{ step: "guess", index: 0 }, { kind: "read-done" }],
     [{ step: "recall", phase: "write" }, { kind: "recall-tick" }],
     [{ step: "recall", phase: "exercises", index: 0 }, { kind: "answer-next" }],
@@ -208,11 +201,11 @@ describe("skip, undo and unskip", () => {
 })
 
 describe("entering a lesson", () => {
-  const opts = { now: 50, sessionId: "s2", warmupCount: 3 }
+  const opts = { now: 50, sessionId: "s2" }
 
   it("creates the row at the first position", () => {
     const { row: r, pickingUp } = enterLesson(undefined, "l1", opts)
-    expect(r.position).toEqual({ step: "warmup", index: 0 })
+    expect(r.position).toEqual({ step: "guess", index: 0 })
     expect(r.lastSessionId).toBe("s2")
     expect(pickingUp).toBe(false)
   })
@@ -232,7 +225,7 @@ describe("entering a lesson", () => {
     const { row: r, pickingUp } = enterLesson(
       skipped("l1", { position: null }),
       "l1",
-      { ...opts, warmupCount: 0 }
+      opts
     )
     expect(r.position).toEqual({ step: "guess", index: 0 })
     expect(pickingUp).toBe(false)
@@ -259,120 +252,73 @@ describe("entering a lesson", () => {
   })
 })
 
-describe("warm-up source", () => {
+describe("lead-in source (v1.4 D21)", () => {
   it("is none when no other lesson is Completed", () => {
-    expect(warmupSource(progress(), "l1")).toBeNull()
-    expect(warmupSource(progress([row("l1")]), "l2")).toBeNull()
+    expect(leadInSource(progress(), "l1")).toBeNull()
+    expect(leadInSource(progress([row("l1")]), "l2")).toBeNull()
   })
 
   it("is the lesson with the latest completed_at, after out-of-order completion", () => {
     // l3 was completed after l1, though it comes later in the syllabus.
     const p = progress([done("l3", 10), done("l1", 20)])
-    expect(warmupSource(p, "l2")).toBe("l1")
-    expect(warmupSource(progress([done("l1", 20), done("l3", 30)]), "l2")).toBe(
+    expect(leadInSource(p, "l2")).toBe("l1")
+    expect(leadInSource(progress([done("l1", 20), done("l3", 30)]), "l2")).toBe(
       "l3"
     )
   })
 
   it("breaks ties with the later lesson in syllabus order", () => {
-    expect(warmupSource(progress([done("l3", 10), done("l1", 10)]), "l2")).toBe(
+    expect(leadInSource(progress([done("l3", 10), done("l1", 10)]), "l2")).toBe(
       "l3"
     )
   })
 
-  it("never uses the lesson itself", () => {
-    expect(warmupSource(progress([done("l2", 10)]), "l2")).toBeNull()
+  it("never uses the lesson itself, or a skipped lesson", () => {
+    expect(leadInSource(progress([done("l2", 10)]), "l2")).toBeNull()
+    expect(
+      leadInSource(progress([skipped("l1", { position: null })]), "l2")
+    ).toBeNull()
   })
 
-  it("shows the source's first three concepts, first prompt each", () => {
-    expect(warmupPrompts(testLesson("l1", { concepts: 5 }), new Set())).toEqual(
-      [
-        { conceptId: "l1-k1", promptIndex: 0 },
-        { conceptId: "l1-k2", promptIndex: 0 },
-        { conceptId: "l1-k3", promptIndex: 0 },
-      ]
-    )
+  it("takes the source's first three concepts, fewer when it has fewer", () => {
+    expect(leadInConcepts(["a", "b", "c", "d"])).toEqual(["a", "b", "c"])
+    expect(leadInConcepts(["a", "b"])).toEqual(["a", "b"])
   })
 })
 
-describe("warm-up prompts after the session's reviews (v1.3 D35, FR-013)", () => {
-  const ids = (lesson: number, reviewed: string[]) =>
-    warmupPrompts(
-      testLesson("l1", { concepts: lesson }),
-      new Set(reviewed)
-    ).map((p) => p.conceptId)
-
-  it("skips a reviewed concept and takes the source's next one", () => {
-    expect(ids(5, ["l1-k2"])).toEqual(["l1-k1", "l1-k3", "l1-k4"])
-    expect(ids(5, ["l1-k1", "l1-k3"])).toEqual(["l1-k2", "l1-k4", "l1-k5"])
+describe("at its first step (v1.4 D20)", () => {
+  it.each<[string, Parameters<typeof atFirstStep>[0], boolean]>([
+    ["no row", undefined, true],
+    ["a row with no position", { position: null, completedAt: null }, true],
+    [
+      "Guess first's first question",
+      { position: { step: "guess", index: 0 }, completedAt: null },
+      true,
+    ],
+    [
+      "a later guess",
+      { position: { step: "guess", index: 1 }, completedAt: null },
+      false,
+    ],
+    ["Read", { position: { step: "read" }, completedAt: null }, false],
+    [
+      "Recall",
+      { position: { step: "recall", phase: "write" }, completedAt: null },
+      false,
+    ],
+    ["Completed", { position: { step: "done" }, completedAt: 5 }, false],
+  ])("%s → %s", (_, r, first) => {
+    expect(atFirstStep(r)).toBe(first)
   })
 
-  it("is shorter when no concept is left to take a reviewed one's place", () => {
-    expect(ids(4, ["l1-k1", "l1-k2"])).toEqual(["l1-k3", "l1-k4"])
-    expect(ids(3, ["l1-k3"])).toEqual(["l1-k1", "l1-k2"])
-  })
-
-  it("is empty when every concept was reviewed", () => {
-    expect(ids(3, ["l1-k1", "l1-k2", "l1-k3"])).toEqual([])
-  })
-
-  it("matches reviewed concepts by id only", () => {
-    // Another lesson's id, or a concept's statement, skips nothing.
-    expect(ids(3, ["l2-k1", "Point 1"])).toEqual(["l1-k1", "l1-k2", "l1-k3"])
-  })
-})
-
-describe("entering a warm-up in a later session (v1.3 D37)", () => {
-  const at = (index: number): LessonPosition => ({ step: "warmup", index })
-
-  it("starts the warm-up again from its first prompt", () => {
-    const r = row("l1", { position: at(2), lastSessionId: "s1" })
-    expect(entryPosition(r, "s2", 3)).toEqual(at(0))
-    const { row: entered } = enterLesson(r, "l1", {
-      now: 50,
-      sessionId: "s2",
-      warmupCount: 3,
+  it("enters a row stored at Warm up at Guess first (D26)", () => {
+    // `toLessonProgress` reads the stored position; this is what it gives.
+    const r = row("l1", {
+      position: { step: "guess", index: 0 },
+      lastSessionId: "s1",
     })
-    expect(entered.position).toEqual(at(0))
-    expect(entered.lastSessionId).toBe("s2")
-  })
-
-  it("starts at Guess first when no prompts are left", () => {
-    const r = row("l1", { position: at(1), lastSessionId: "s1" })
-    expect(
-      enterLesson(r, "l1", { now: 50, sessionId: "s2", warmupCount: 0 }).row
-        .position
-    ).toEqual({ step: "guess", index: 0 })
-  })
-
-  it("keeps a warm-up position from the same session, and any later step", () => {
-    expect(
-      entryPosition(
-        skipped("l1", { position: at(2), lastSessionId: "s2" }),
-        "s2",
-        3
-      )
-    ).toEqual(at(2))
-    expect(
-      entryPosition(
-        row("l1", { position: { step: "read" }, lastSessionId: "s1" }),
-        "s2",
-        3
-      )
-    ).toEqual({ step: "read" })
-  })
-
-  it("ends a same-session warm-up whose index is past the prompts", () => {
-    // Its source changed during the session: no prompt to show at index 2.
-    const r = row("l1", { position: at(2), lastSessionId: "s2" })
-    expect(entryPosition(r, "s2", 2)).toEqual({ step: "guess", index: 0 })
-    expect(entryPosition(r, "s2", 0)).toEqual({ step: "guess", index: 0 })
-    const { row: entered } = enterLesson(r, "l1", {
-      now: 50,
-      sessionId: "s2",
-      warmupCount: 1,
-    })
-    expect(entered.position).toEqual({ step: "guess", index: 0 })
+    expect(entryPosition(r)).toEqual({ step: "guess", index: 0 })
+    expect(atFirstStep(r)).toBe(true)
   })
 })
 

@@ -168,20 +168,6 @@ test.describe("the time-up notice", () => {
       button: "Show answer",
     },
     {
-      name: "warm-up",
-      open: async (page) => {
-        seed.completeLesson(ENC.id, L1, -1)
-        const id = seed.session(
-          ENC.id,
-          { unit: "lesson", lessonId: ENC.lessons[1] },
-          { activeMs: FULL }
-        )
-        await page.goto(`/session/${id}`)
-      },
-      line: "Finish this step; you can stop after it.",
-      button: "Show answer",
-    },
-    {
       name: "guess",
       open: (page) => openLesson(page, null, FULL).then(() => undefined),
       line: "Finish this step; you can stop after it.",
