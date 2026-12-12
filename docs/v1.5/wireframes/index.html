@@ -855,7 +855,7 @@
 <header class="page">
   <h1>Plato v1.5 wireframes</h1>
   <p>Spec <code>docs/v1.5/spec.md</code>. Drawn on the screens as they're built today and as the <a href="../../v1.4/wireframes/index.html">v1.4 wireframes</a> set them (the build page, ⋯ and the rebuild dialog), checked against main; only what changes is drawn. The v1.3 explorations H (corrections) and G6–G7 (editing a request) are replaced by the spec's rules.</p>
-  <p>Example course: <i>How tides work</i>, Lessons 1–2 completed, Lesson 3 in progress. The Lesson 4 build found two factual errors: one in Lesson 2 and one in Lesson 3. Yellow notes are for the team, not the app.</p>
+  <p>Example course: <i>How tides work</i>, Lessons 1–2 completed, Lesson 3 in progress. The Lesson 4 build found two factual errors (a checkpoint build can find them too, FR-001): one in Lesson 2 and one in Lesson 3. Yellow notes are for the team, not the app.</p>
   <div class="scope">
     <div class="hdr2">Spec</div><div class="hdr2">What the frames show</div><div class="hdr2">Frames</div>
     <div>FR-001</div><div>The build finds and checks corrections; nothing on screen beyond FR-002</div><div>—</div>
@@ -887,7 +887,7 @@
     <tr><td>The passage</td><td>Its words unchanged, with a dotted underline in the muted text colour, 1.5 px, 4 px under the text. Only the passage, not the whole paragraph.</td></tr>
     <tr><td>Where the box goes</td><td>Right after the block that holds the passage (a paragraph, a list item, a table, a figure's caption), before the next block. Never inside a sentence.</td></tr>
     <tr><td>The box</td><td>Full text width, 1 px border and the muted fill of an answer note, 8 px radius, 12 px padding. First line <b>Correction</b> (small, muted, semibold), then what is right, then its citation chip, numbered as on the Sources tab and linking there, as the lesson's chips do.</td></tr>
-    <tr><td>Two or more on one passage</td><td>One underline; the boxes stack in the order they were found, 8 px apart, each with its own label and chip.</td></tr>
+    <tr><td>Two or more on one passage</td><td>From different builds only (spec: “One build gives a passage at most one correction, even if its Check reports the error more than once.”). One underline; the boxes stack in the order they were found, 8 px apart, each with its own label and chip.</td></tr>
     <tr><td>Two passages in one block</td><td>Both underlined; their boxes follow the block in the order the passages appear.</td></tr>
     <tr><td>Screen readers</td><td>The box is an <code>aside</code> named “Correction”; the underlined passage is described by its box.</td></tr>
   </table>
@@ -1024,7 +1024,7 @@
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>Where an ambiguous exercise has its line today (“This question's answer may be ambiguous, so it doesn't count toward your progress.”), an affected one has this line, then the same <b>Correction</b> box as the lesson. FR-003: “treated as one that failed the blind solve (v1.1 FR-017): shown with the correction where it is shown, never scored, and no longer used as a review version.” If an exercise has several corrections, each box shows, in the order found.</span></li>
-        <li><i class="n">2</i><span>Answered as today's ambiguous exercise is: the learner picks and presses a confidence button, sees the explanation, and nothing is scored. Only the corrected lesson's own exercises can be affected, so this shows in that lesson's Recall and in a look-back at it; review blocks no longer ask them, and checkpoints are never affected (FR-003). Answers given before the correction keep their results.</span></li>
+        <li><i class="n">2</i><span>Answered as today's ambiguous exercise is: the learner picks and presses a confidence button, sees the explanation, and nothing is scored. Only the corrected lesson's own exercises can be affected, so this shows in that lesson's Recall and in a look-back at it; review blocks no longer ask them. Checkpoint exercises are never affected: FR-003: “Checkpoints already built are not corrected; later ones are built with the corrections (FR-004).” Answers given before the correction keep their results.</span></li>
       </ol>
     </figure>
   </div>
