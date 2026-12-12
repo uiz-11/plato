@@ -13,7 +13,7 @@ import {
 } from "@/lib/db/schema"
 import type { PlayerEvent } from "@/lib/engine/player"
 import type { ReviewQueueItem } from "@/lib/engine/session"
-import { ENC, putLesson, putSchedule, setNow, setupDal } from "@/test/dal"
+import { ENC, LEAP, putLesson, putSchedule, setNow, setupDal } from "@/test/dal"
 
 import { reviewsAnsweredOn } from "./load"
 import {
@@ -124,6 +124,36 @@ describe("Lesson 2 the day after Lesson 1 (FR-001)", () => {
     const lesson = await finishReviews(id)
     expect(lesson.expected.lesson).toEqual({ step: "guess", index: 0 })
     expect(lesson.frame.steps).toMatchObject({ lessonId: L2, current: "guess" })
+  })
+
+  it("asks the regular reviews first, then the lead-in (D21)", async () => {
+    lesson1Done()
+    // Three regular reviews due, in another course.
+    putLesson(db, LEAP, "leap-rule", { at: at - 3 * 864e5, day: "2026-11-21" })
+    const leap = ["c-tropical-year", "c-julian", "c-gregorian-rule"]
+    for (const c of leap)
+      putSchedule(db, LEAP, c, { dueDay: DAY, lastEventDay: "2026-11-21" })
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    const stored = queue(id)
+    expect(stored.map((q) => [q.courseId, q.leadIn !== undefined])).toEqual([
+      [LEAP, false],
+      [LEAP, false],
+      [LEAP, false],
+      [ENC, true],
+      [ENC, true],
+      [ENC, true],
+    ])
+    expect(stored.slice(3).map((q) => q.conceptId)).toEqual(L1_CONCEPTS)
+    // The session page asks them in that order.
+    const asked: string[] = []
+    for (;;) {
+      const view = await getPlayerUnit(id)
+      if (view.unit.kind !== "reviews") break
+      asked.push(view.unit.items[view.unit.index].courseId)
+      await send(id, view, rate("remembered"))
+      await send(id, await getPlayerUnit(id), { kind: "answer-next" })
+    }
+    expect(asked).toEqual([LEAP, LEAP, LEAP, ENC, ENC, ENC])
   })
 
   it("scores a due one as a review and leaves a not-due one's schedule as it was", async () => {
