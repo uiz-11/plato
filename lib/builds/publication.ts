@@ -642,6 +642,51 @@ export function cancelBuild(
   })
 }
 
+/**
+ * Ends a paused build as cancelled and runs `create` in the same transaction,
+ * for a rebuild from a step (v1.4 FR-006): the request holds one active
+ * outline build, so the new one cannot exist beside it. Serialized with
+ * publication as `cancelBuild` is. Nothing is written if `create` throws.
+ */
+export function replaceBuild(
+  db: Db,
+  buildId: string,
+  roots: CatalogRoots,
+  at: number,
+  planned: PlannedCourse,
+  create: () => void
+): Promise<CancelResult> {
+  return withPublicationLock(roots.built, (): CancelResult => {
+    const row = db
+      .select({
+        id: build.id,
+        requestId: build.requestId,
+        origin: build.origin,
+        state: build.state,
+        stage: build.stage,
+        targetKind: build.targetKind,
+        targetId: build.targetId,
+        courseId: build.courseId,
+      })
+      .from(build)
+      .where(eq(build.id, buildId))
+      .get()
+    if (!row || row.state !== "paused")
+      return { cancelled: false, reason: "ended" }
+    if (
+      row.origin === "app" &&
+      row.stage === "publish" &&
+      committedCourse(roots.built, row, planned)
+    )
+      return { cancelled: false, reason: "published" }
+    db.transaction(() => {
+      applyEvent(db, buildId, { type: "cancel" }, at)
+      create()
+    })
+    return { cancelled: true }
+  })
+}
+
 // ---------------------------------------------------------------------------
 // Recovery
 
