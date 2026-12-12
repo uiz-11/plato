@@ -26,6 +26,7 @@ import {
 } from "@/lib/db/schema"
 
 import { shortRequest } from "./notices"
+import { inQueue, notHeldBack, queueRank } from "./queue"
 import { catalogPartName, partProgress, type PartNamer } from "./part-label"
 
 /** The stages a lesson or checkpoint build runs (v1.2 D16, D45). */
@@ -159,20 +160,32 @@ function toSummary(
   }
 }
 
-/** Positions in the in-app queue, by build id (FR-008). */
+/**
+ * Positions in the in-app queue, by build id (FR-008), in the order the
+ * runner takes them: the builds it can take now, then the parts an earlier
+ * part of their request holds back. A build the learner paused is out of the
+ * queue and has none (v1.4 D33).
+ */
 function queuePositions(db: Db): Map<string, number> {
-  const ids = db
+  const inApp = and(
+    eq(build.origin, "app"),
+    inArray(build.state, [...ACTIVE_BUILD_STATES]),
+    inQueue
+  )
+  const ready = db
     .select({ id: build.id })
     .from(build)
-    .where(
-      and(
-        eq(build.origin, "app"),
-        inArray(build.state, [...ACTIVE_BUILD_STATES])
-      )
-    )
-    .orderBy(asc(build.seq))
+    .where(and(inApp, notHeldBack(db)))
+    .orderBy(...queueRank)
     .all()
-  return new Map(ids.map((r, i) => [r.id, i + 1]))
+  const all = db
+    .select({ id: build.id })
+    .from(build)
+    .where(inApp)
+    .orderBy(...queueRank)
+    .all()
+  const ids = [...new Set([...ready, ...all].map((r) => r.id))]
+  return new Map(ids.map((id, i) => [id, i + 1]))
 }
 
 /** In-app builds that are *Queued*, *Building* or *Paused*, in queue order. */
@@ -182,19 +195,26 @@ export function activeBuilds(
   name: PartNamer = catalogPartName
 ): BuildSummary[] {
   const positions = queuePositions(db)
-  return db
-    .select(summaryColumns)
-    .from(build)
-    .innerJoin(courseRequest, eq(courseRequest.id, build.requestId))
-    .where(
-      and(
-        eq(build.origin, "app"),
-        inArray(build.state, [...ACTIVE_BUILD_STATES])
+  return (
+    db
+      .select(summaryColumns)
+      .from(build)
+      .innerJoin(courseRequest, eq(courseRequest.id, build.requestId))
+      .where(
+        and(
+          eq(build.origin, "app"),
+          inArray(build.state, [...ACTIVE_BUILD_STATES])
+        )
       )
-    )
-    .orderBy(asc(build.seq))
-    .all()
-    .map((r) => toSummary(r, positions.get(r.id) ?? null, at, name))
+      .orderBy(...queueRank)
+      .all()
+      .map((r) => toSummary(r, positions.get(r.id) ?? null, at, name))
+      // The runner's order first; builds out of the queue or held back after.
+      .sort(
+        (x, y) =>
+          (x.queuePosition ?? Infinity) - (y.queuePosition ?? Infinity) || 0
+      )
+  )
 }
 
 /**

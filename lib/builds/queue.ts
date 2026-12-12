@@ -1,10 +1,22 @@
-// The in-app build queue (spec FR-008): builds run one at a time in the
-// order they were submitted, and a paused build keeps its place and blocks
-// the ones behind it.
+// The in-app build queue (spec FR-008; v1.4 plan "The queue"): builds run one
+// at a time in `queue_order`. A build Plato paused keeps its place and blocks
+// the ones behind it; one the learner paused leaves the queue.
 
 import { randomUUID } from "node:crypto"
 
-import { and, asc, eq, inArray } from "drizzle-orm"
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm"
+import { alias } from "drizzle-orm/sqlite-core"
 
 import {
   createBuild,
@@ -161,7 +173,50 @@ function insert(
   }
 }
 
-/** The in-app build at the front of the queue the runner can take, if any. */
+/**
+ * Queue order (v1.4 D33): the running build, then one Plato paused, which
+ * keeps the front however `queue_order` changes behind it, then the queued
+ * ones, all by `queue_order`; builds the learner paused, out of the queue,
+ * come last.
+ */
+export const queueRank = [
+  sql`CASE WHEN ${build.state} = 'building' THEN 0
+    WHEN ${build.state} = 'paused' AND coalesce(${build.pauseReason}, '') <> 'learner' THEN 1
+    WHEN ${build.state} = 'queued' THEN 2 ELSE 3 END`,
+  asc(build.queueOrder),
+]
+
+/** Not paused by the learner, who took it out of the queue (v1.4 D33). */
+export const inQueue = or(
+  ne(build.state, "paused"),
+  isNull(build.pauseReason),
+  ne(build.pauseReason, "learner")
+)
+
+/** No earlier active app build of its own request holds it back (v1.4 D33). */
+export function notHeldBack(db: Db) {
+  const earlier = alias(build, "earlier")
+  return notExists(
+    db
+      .select({ id: earlier.id })
+      .from(earlier)
+      .where(
+        and(
+          eq(earlier.requestId, build.requestId),
+          eq(earlier.origin, "app"),
+          inArray(earlier.state, [...ACTIVE_BUILD_STATES]),
+          lt(earlier.seq, build.seq)
+        )
+      )
+  )
+}
+
+/**
+ * The in-app build at the front of the queue the runner can take, if any
+ * (v1.4 D33): the first by `queueRank` that the learner has not paused and
+ * that no earlier active app build of its own request holds back. A build
+ * Plato paused stays the front and holds every build behind it.
+ */
 export function frontOfQueue(db: Db) {
   return (
     db
@@ -171,10 +226,12 @@ export function frontOfQueue(db: Db) {
         and(
           eq(build.origin, "app"),
           inArray(build.state, [...ACTIVE_BUILD_STATES]),
-          inArray(build.targetKind, [...RUNNABLE_KINDS])
+          inArray(build.targetKind, [...RUNNABLE_KINDS]),
+          inQueue,
+          notHeldBack(db)
         )
       )
-      .orderBy(asc(build.seq))
+      .orderBy(...queueRank)
       .get() ?? null
   )
 }

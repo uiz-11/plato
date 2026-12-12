@@ -63,6 +63,7 @@ beforeEach(() => {
         pokes++
       },
       approveRepeat: (id) => h.runner.approveRepeat(id),
+      wakeRetry: (id) => h.runner.wakeRetry(id),
       cancel: (id) => h.runner.cancel(id),
       carryWorkspace: (from, to, stage) =>
         h.runner.carryWorkspace(from, to, stage),

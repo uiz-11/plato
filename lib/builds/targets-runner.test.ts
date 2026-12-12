@@ -32,6 +32,7 @@ function actions(): ActionDeps {
     runner: {
       poke: () => {},
       approveRepeat: () => {},
+      wakeRetry: () => {},
       cancel: (id) => h.runner.cancel(id),
       carryWorkspace: () => false,
       dropWorkspace: () => {},

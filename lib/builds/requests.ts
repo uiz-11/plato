@@ -11,7 +11,12 @@ import { randomUUID } from "node:crypto"
 
 import { and, desc, eq, gt, inArray, ne, notInArray } from "drizzle-orm"
 
-import { applyEvent, loadBuild, type CarriedStages } from "@/lib/builder/store"
+import {
+  applyEvent,
+  loadBuild,
+  nextQueueOrder,
+  type CarriedStages,
+} from "@/lib/builder/store"
 import {
   ACTIVE_BUILD_STATES,
   BUILD_STAGES,
@@ -54,6 +59,8 @@ export interface ActionRunner {
   poke(): void
   /** The learner approved repeating an interrupted step (FR-013). */
   approveRepeat(buildId: string): void
+  /** A pause was requested: end the build's wait before a retry (v1.4 D31). */
+  wakeRetry(buildId: string): void
   cancel(buildId: string): Promise<CancelResult>
   /**
    * Ends a paused build and runs `create` with it in one transaction (v1.4
@@ -294,6 +301,8 @@ export type ContinueResult =
  * - **Different account** — the build continues on the active account's
  *   plan, as the learner just agreed.
  * - **Interrupted** — approves repeating the interrupted step.
+ * - **Learner** — moves the build to the back of the queue, *Queued*; the
+ *   runner starts it when it reaches the front (v1.4 D32).
  *
  * Lost access and ineligibility resume by themselves once the original
  * account is usable again, so they offer Settings instead.
@@ -328,6 +337,13 @@ export function continueBuild(
           .set({ registrationId: active!.id, updatedAt: deps.now() })
           .where(eq(build.id, buildId))
           .run()
+      // A learner's pause rejoins the queue at its back (v1.4 D32).
+      if (reason === "learner")
+        deps.db
+          .update(build)
+          .set({ queueOrder: nextQueueOrder(deps.db) })
+          .where(eq(build.id, buildId))
+          .run()
       applyEvent(deps.db, buildId, { type: "continue" }, deps.now())
     })
   } catch (error) {
@@ -338,6 +354,49 @@ export function continueBuild(
   if (reason === "usage_limit" && row.registrationId)
     deps.connection.clearUsageLimit(row.registrationId)
   if (reason === "interrupted") deps.runner.approveRepeat(buildId)
+  deps.runner.poke()
+  return { ok: true }
+}
+
+export type PauseResult = { ok: true } | { ok: false; reason: "not_pausable" }
+
+/**
+ * *Pause build* (v1.4 FR-005, D34). A *Queued* build is paused with `learner`
+ * at once. A *Building* build records the request; the runner pauses it
+ * before its next new work, and a wait before a retry ends now (D31).
+ * Anything else, including a build that published, is refused and writes
+ * nothing.
+ */
+export function pauseBuild(deps: ActionDeps, buildId: string): PauseResult {
+  const refused = { ok: false, reason: "not_pausable" } as const
+  const row = appBuild(deps.db, buildId)
+  if (!row || !RUNNABLE_KINDS.includes(row.targetKind)) return refused
+  let building: boolean
+  try {
+    building = deps.db.transaction(() => {
+      const { state } = loadBuild(deps.db, buildId)
+      if (state === "queued")
+        applyEvent(
+          deps.db,
+          buildId,
+          { type: "pause", reason: "learner" },
+          deps.now()
+        )
+      else if (state === "building")
+        applyEvent(
+          deps.db,
+          buildId,
+          { type: "request_pause", at: deps.now() },
+          deps.now()
+        )
+      else throw new TransitionError("pause", state)
+      return state === "building"
+    })
+  } catch (error) {
+    if (error instanceof TransitionError) return refused
+    throw error
+  }
+  if (building) deps.runner.wakeRetry(buildId)
   deps.runner.poke()
   return { ok: true }
 }

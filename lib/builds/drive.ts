@@ -55,12 +55,22 @@ export interface DriveDeps {
   fetchPage?: (url: string, signal?: AbortSignal) => Promise<FetchedPage>
   /** The learner or operator approved repeating an interrupted step (FR-013). */
   approveRepeat?: boolean
+  /**
+   * Called when the build stops paused with that approval still unused, such
+   * as by a learner's pause before the repeat, so it is not asked again.
+   */
+  keepApproval?: () => void
   /** Why the build's account cannot be used now, or null when it can. */
   unusable: () => PauseReason | null
   /** The caller is stopping: the build stays *Building* and recovers later. */
   halted: () => boolean
   /** Gets each abort controller in turn, so the caller can stop the request. */
   onController?: (controller: AbortController) => void
+  /**
+   * Gets the controller of each wait before a retry, so a pause can wake it
+   * without aborting the call's (v1.4 D31).
+   */
+  onRetryWait?: (controller: AbortController) => void
   /** Whether the account refused hosted web search, kept across builds. */
   noSearch?: { has(): boolean; add(): void }
   sleep: (ms: number, signal: AbortSignal) => Promise<void>
@@ -141,6 +151,9 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
   }
   const pause = (reason: PauseReason) =>
     applyIfAllowed(db, buildId, { type: "pause", reason }, now())
+  /** A retry is new work: a learner's pause lands first (v1.4 D31). */
+  const pausedOnRequest = () =>
+    loadBuild(db, buildId).pauseRequestedAt !== null && pause("learner")
 
   let controller = new AbortController()
   deps.onController?.(controller)
@@ -151,95 +164,109 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
   let outageSince: number | null = null
   let delay = FIRST_RETRY_MS
   let committed = committedSteps(db, buildId)
-  for (;;) {
-    try {
-      await runBuilder({
-        db,
-        buildId,
-        request: deps.request,
-        model: deps.model({ webSearch: !noSearch.has() }),
-        workspace: deps.workspace,
-        now,
-        publish: deps.publish,
-        seed: deps.seed,
-        onDone: deps.onDone,
-        takenIds: deps.takenIds,
-        displayCheck: deps.displayCheck ?? null,
-        fetchPage: deps.fetchPage,
-        signal: controller.signal,
-        store,
-      })
-      return
-    } catch (error) {
-      // Cancelled or paused elsewhere, or the caller is stopping: a stopped
-      // build stays *Building* and recovers on the next run.
-      if (deps.halted()) return
-      if (loadBuild(db, buildId).state !== "building") return
+  try {
+    for (;;) {
+      try {
+        await runBuilder({
+          db,
+          buildId,
+          request: deps.request,
+          model: deps.model({ webSearch: !noSearch.has() }),
+          workspace: deps.workspace,
+          now,
+          publish: deps.publish,
+          seed: deps.seed,
+          onDone: deps.onDone,
+          takenIds: deps.takenIds,
+          displayCheck: deps.displayCheck ?? null,
+          fetchPage: deps.fetchPage,
+          signal: controller.signal,
+          store,
+        })
+        return
+      } catch (error) {
+        // Cancelled or paused elsewhere, or the caller is stopping: a stopped
+        // build stays *Building* and recovers on the next run.
+        if (deps.halted()) return
+        if (loadBuild(db, buildId).state !== "building") return
 
-      if (error instanceof StepNeedsApproval) {
-        pause("interrupted")
-        return
-      }
-      // A switch or disconnect stops the request (FR-004); the connection
-      // then says why the build cannot go on.
-      const reason =
-        pauseReasonOf(error) ??
-        (isAbort(error, controller.signal) ? deps.unusable() : null)
-      if (reason) {
-        pause(reason)
-        return
-      }
-      if (isAbort(error, controller.signal)) {
-        // Stopped for no lasting reason: carry on.
-        controller = new AbortController()
-        deps.onController?.(controller)
-        continue
-      }
-      if (refusedSearch(error) && !noSearch.has()) {
-        noSearch.add()
-        store.noteRetry(
-          "Retrying without web search, which this account does not offer"
-        )
-        continue
-      }
-      if (isTemporary(error)) {
-        // A committed step since the last failure ends that outage.
-        const nowCommitted = committedSteps(db, buildId)
-        if (nowCommitted !== committed) {
-          committed = nowCommitted
-          outageSince = null
-          delay = FIRST_RETRY_MS
-        }
-        outageSince ??= now()
-        if (now() - outageSince >= outageMs) {
-          appendActivity(
-            db,
-            buildId,
-            now(),
-            "problem",
-            "ChatGPT has been unavailable for more than 2 minutes"
-          )
+        if (error instanceof StepNeedsApproval) {
           pause("interrupted")
           return
         }
-        store.noteRetry("Retrying after a temporary problem reaching ChatGPT")
-        await deps.sleep(delay, controller.signal)
-        delay = Math.min(delay * 2, MAX_RETRY_MS)
-        continue
+        // A switch or disconnect stops the request (FR-004); the connection
+        // then says why the build cannot go on.
+        const reason =
+          pauseReasonOf(error) ??
+          (isAbort(error, controller.signal) ? deps.unusable() : null)
+        if (reason) {
+          pause(reason)
+          return
+        }
+        if (isAbort(error, controller.signal)) {
+          // Stopped for no lasting reason: carry on.
+          controller = new AbortController()
+          deps.onController?.(controller)
+          continue
+        }
+        if (refusedSearch(error) && !noSearch.has()) {
+          noSearch.add()
+          if (pausedOnRequest()) return
+          store.noteRetry(
+            "Retrying without web search, which this account does not offer"
+          )
+          continue
+        }
+        if (isTemporary(error)) {
+          // A pause the learner asked for wins over the outage window (D31).
+          if (pausedOnRequest()) return
+          // A committed step since the last failure ends that outage.
+          const nowCommitted = committedSteps(db, buildId)
+          if (nowCommitted !== committed) {
+            committed = nowCommitted
+            outageSince = null
+            delay = FIRST_RETRY_MS
+          }
+          outageSince ??= now()
+          if (now() - outageSince >= outageMs) {
+            appendActivity(
+              db,
+              buildId,
+              now(),
+              "problem",
+              "ChatGPT has been unavailable for more than 2 minutes"
+            )
+            pause("interrupted")
+            return
+          }
+          store.noteRetry("Retrying after a temporary problem reaching ChatGPT")
+          // Its own signal, so a pause wakes the wait and aborts no call (D31).
+          const wait = new AbortController()
+          deps.onRetryWait?.(wait)
+          await deps.sleep(
+            delay,
+            AbortSignal.any([controller.signal, wait.signal])
+          )
+          delay = Math.min(delay * 2, MAX_RETRY_MS)
+          continue
+        }
+        // A defect or a refusal no retry fixes: wait for a person.
+        log.error(`Build ${buildId} stopped:`, error)
+        appendActivity(
+          db,
+          buildId,
+          now(),
+          "problem",
+          error instanceof DisplayCheckUnavailable
+            ? "The display check could not start its browser"
+            : "The build stopped on an unexpected problem"
+        )
+        pause("interrupted")
+        return
       }
-      // A defect or a refusal no retry fixes: wait for a person.
-      log.error(`Build ${buildId} stopped:`, error)
-      appendActivity(
-        db,
-        buildId,
-        now(),
-        "problem",
-        error instanceof DisplayCheckUnavailable
-          ? "The display check could not start its browser"
-          : "The build stopped on an unexpected problem"
-      )
-      pause("interrupted")
-      return
     }
+  } finally {
+    if (store.approvalUnused && loadBuild(db, buildId).state === "paused")
+      deps.keepApproval?.()
   }
 }

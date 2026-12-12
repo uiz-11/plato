@@ -57,7 +57,9 @@ export class FakeConnection {
 export type ModelHook = (
   n: number,
   task: string,
-  buildId: string
+  buildId: string,
+  /** The call's abort signal. */
+  signal?: AbortSignal
 ) => void | Promise<void>
 
 export interface Harness {
@@ -182,7 +184,7 @@ export function createHarness(
         // As the real connection does before every request (FR-006).
         conn.assertUsable(registrationId)
         calls.push({ buildId: row.id, task })
-        await hook.fn?.(calls.length, task, row.id)
+        await hook.fn?.(calls.length, task, row.id, opts?.signal)
         opts?.signal?.throwIfAborted()
         return inner.respond(task, req as { input: Record<string, unknown>[] })
       },
