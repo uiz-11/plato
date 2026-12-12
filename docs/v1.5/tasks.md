@@ -6,7 +6,7 @@
 
 **Tests** — Each story has an independent check. Verify changed screens with keyboard and axe checks on desktop and phone. Each new test fails when the behaviour it covers is removed, including its call site, and each task's Verify goes through the real call path (the session page, the build page, a server action or the fixture builder) at least once. Model calls are counted from the fixture model's own record, never from rows the code writes. Learner and build snapshots are v1.4's; "writes nothing" means the snapshot is equal before and after, with `course_request.text` and `corrections.yaml` added. A Verify that injects a failure uses a fault point named in `decisions.md` before the code.
 
-**Organization** — The operator build goes first, because requests, the queue and publication lose its branches before the other work changes them. Corrections are built in three parts: the builder (T002), the screens (T003) and affected exercises (T004). Editing a request has its action (T005) and its screens (T006). Removing mastery (T007) is independent. Release checks close the work.
+**Organization** — The operator build goes first on its line, because requests and the queue lose its branches before editing a request changes them. Corrections, which touch none of those branches, start beside it. Corrections are built in three parts: the builder (T002), the screens (T003) and affected exercises (T004). Editing a request has its action (T005) and its screens (T006). Removing mastery (T007) is independent. Release checks close the work.
 
 ## Format
 
@@ -25,7 +25,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 **Independent Test** — As in the spec's User Story 1, with the fixture builder.
 
-- [ ] T002 [US1] Write and check corrections in the builder, and publish them (plan: [Corrections in the build](plan.md#corrections-in-the-build)). Settle in `decisions.md` before starting the `corrections.yaml` shape, the replay key of each check, and the order "in the order found" uses across Check attempts. Verify, with the fixture builder, a module of Lessons 1–4 and a checkpoint, and Lesson 1 _Completed_:
+- [ ] T002 [P] [US1] Write and check corrections in the builder, and publish them (plan: [Corrections in the build](plan.md#corrections-in-the-build)). Settle in `decisions.md` before starting the `corrections.yaml` shape, the replay key of each check, and the order "in the order found" uses across Check attempts. Verify, with the fixture builder, a module of Lessons 1–4 and a checkpoint, and Lesson 1 _Completed_:
   - The Lesson 3 build's review reports, about Lesson 1: one backed error twice (in two Check attempts), one whose claim check is unsupported, one citing a source Research did not keep, one whose passage occurs 0 times and one 2 times in `lessons/<id>.md`, and one whose passage occurs only in the lesson's `.yaml`. After publishing: `corrections.yaml` holds exactly one correction, with `by` = `lesson-3`; the other five are in the audit with the reason each failed; the build's Check attempts equal those of the same build with no errors; the fixture model received exactly one claim check per candidate that reached the check (2).
   - Caps: a build reporting 5 backed errors publishes 3 and makes 3 claim checks; one reporting 8 errors that each fail the claim check makes 6 claim checks and publishes none.
   - A later Lesson 4 build reporting Lesson 1's corrected passage publishes nothing new and records it in the audit; a checkpoint build reporting a backed error in Lesson 2 publishes it with `by` = `checkpoint-<id>`.
@@ -70,7 +70,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | Task | Prerequisites |
 | ---- | ------------- |
 | T001 | v1.4 T013 |
-| T002 | T001 |
+| T002 | v1.4 T013 |
 | T003 | T002 |
 | T004 | T003 |
 | T005 | T001 |
@@ -78,11 +78,11 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | T007 | v1.4 T013 |
 | T008 | T001–T007 |
 
-Two engineers: one takes T001 → T002 → T003 → T004, the other T007, then T005 → T006 once T001 merges. The critical path is T001 → T002 → T003 → T004 → T008.
+Two engineers: one takes T002 → T003 → T004, the other T001 → T005 → T006, then T007. The critical path is T002 → T003 → T004 → T008.
 
 ## Notes
 
-- T001 deletes branches in `lib/builds/requests.ts`, `queue.ts` and `publication.ts`; T002 and T005 start after it merges.
-- T002 and T005 both touch `lib/builds/requests.ts` and `publication.ts` only lightly; whichever merges later follows the earlier one and reruns the full suite.
+- T001 deletes branches in `lib/builds/requests.ts` and `queue.ts`; T005 starts after it merges.
+- T001 and T002 both change `lib/content/load.ts` (T001 removes `readNotBuilt`, T002 reads corrections); whichever merges later merges `main`, reruns the full suite and asks for review on the new head.
 - Between T002 and T004, a published correction is not yet shown and its exercises are still scored. Corrections come only from real builds, which run only with the maintainer's approval, so none is published before T008.
 - Test data uses made-up course and source names.
