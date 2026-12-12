@@ -37,10 +37,10 @@ As a learner, I want to change what I asked for after seeing where the build wen
 
 **Acceptance Scenarios**
 
-1. **Given** an outline build is _Not built_, or _Paused_ after one of its steps ran, **when** the learner edits the request's text and saves, **then** Plato says the build starts again from Key questions with the new text and uses their plan again. Nothing changes until they confirm.
+1. **Given** an outline build is _Not built_, or _Paused_ after one of its steps started, **when** the learner edits the request's text and saves, **then** Plato says the build starts again from Key questions with the new text and uses their plan again. Nothing changes until they confirm.
 2. **Given** the learner confirms, **when** the rebuild runs, **then** every step runs again with the new text, and the request shows the new text everywhere.
 3. **Given** the learner declines, **when** they look at the request, **then** its text and its build are as before.
-4. **Given** a request is _Not started_, or its build starts from Key questions and has run no step yet (_Queued_, or paused while queued), **when** the learner edits its text, **then** the new text is saved and the request keeps its place, with nothing rebuilt.
+4. **Given** a request is _Not started_, or its build starts from Key questions and has started no step yet (_Queued_, or paused while queued), **when** the learner edits its text, **then** the new text is saved and the request keeps its place, with nothing rebuilt.
 
 ### User Story 3 - No mastery indicator (Priority: P2)
 
@@ -102,7 +102,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 
 - **FR-005** — The learner MUST be able to edit the text of a request whose outline has not published, while no build of it is running (_Building_ or pausing). The edited text follows the same rules as when the request was first sent (v1 FR-001: 10–2,000 characters after trimming).
 - **FR-006** — Saving changed text MUST:
-  - for a _Not started_ request, or an outline build that starts from Key questions and has run no step yet (_Queued_, or _Paused_ while queued): save it. The build, if any, keeps its place and status, and uses the new text when it runs.
+  - for a _Not started_ request, or an outline build that starts from Key questions and has started no step yet (_Queued_, or _Paused_ while queued): save it. The build, if any, keeps its place and status, and uses the new text when it runs.
   - for every other _Paused_, _Not built_ or _Queued_ outline build, such as one paused by the learner or by Plato after a step started, or one queued by **Continue** or **Rebuild from a step…** (v1.4 FR-005, FR-006): rebuild from Key questions with the new text. Saving and rebuilding are one step: Plato says the build starts from Key questions, every step runs again and it uses the learner's plan again, and does both only after the learner confirms (v1.4 FR-007). Declining leaves the text and the build as they were.
 
   Unchanged text saves nothing and rebuilds nothing. If the build changed between opening the edit and saving or confirming, nothing is saved and Plato says why. The new text shows wherever the request's text shows: the build page, Today and Library.
@@ -142,7 +142,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
   - a later Lesson 4 build reporting the same passage adds no correction, a build reporting 5 backed errors publishes 3, and a checkpoint build reporting a backed error publishes it the same way;
   - the next lesson and checkpoint builds' requests to the model contain the correction.
 - **SC-002** — Counted by the fake builder's model calls, for every state in FR-006:
-  - a _Not started_ request, a _Queued_ build from Key questions and one paused while queued save without a confirmation and make 0 calls; the build's first call after it runs receives the new text;
+  - a _Not started_ request, a _Queued_ build from Key questions and one paused while queued, neither having started a step, save without a confirmation and make 0 calls; the build's first call after it runs receives the new text;
   - a _Paused_ build after a step started, a _Not built_ one, and _Queued_ ones from **Continue** and from **Rebuild from a step…** make no call until confirmed; after confirming, every step's calls receive the new text and none the old one; declining makes 0 calls and leaves the stored text unchanged;
   - unchanged text saves nothing; 9 and 2,001 characters after trimming are refused, 10 and 2,000 saved; a build that starts or is cancelled between opening the edit and confirming saves nothing; a _Building_ or pausing build offers no edit;
   - after saving, the build page, Today and Library show the new text.
