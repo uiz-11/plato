@@ -3,8 +3,8 @@ import { rmSync } from "node:fs"
 import { expect, test, type Page } from "@playwright/test"
 
 import { fakeChatGPTURL } from "./auth"
-import { LEAP, Seed } from "./seed"
 import { ratingsReady } from "./rating"
+import { LEAP, Seed } from "./seed"
 
 // US1 · Connect my ChatGPT plan (tasks T005; spec FR-001–FR-005, SC-001),
 // against the fake provider (e2e/fake-chatgpt.ts): the first-visit offer,
@@ -267,10 +267,9 @@ test("a lesson, its reviews and the checkpoint use none of the plan (SC-006)", a
     })
     .fill("century years need to divide by 400")
   await page.getByRole("button", { name: "Submit" }).click()
-  await page
-    .getByRole("checkbox", { name: "Century years are an exception" })
-    .click()
-  await next()
+  // Rated once (v1.4 FR-004); the rating moves on.
+  await ratingsReady(page, "Your answer was")
+  await page.getByRole("button", { name: "Partly right" }).click()
   await expect(
     page.getByRole("heading", { name: "Lesson 1 complete" })
   ).toBeVisible()

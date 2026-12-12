@@ -327,8 +327,37 @@ export function warmupPrompts(
 // --- Recall exercises -------------------------------------------------------
 
 /**
+ * A Recall queue as read (v1.4 D16). A queue stored before v1.4 can hold a
+ * third exercise: only its first two distinct exercises are kept, with their
+ * retries, and a position at or past the first dropped item reads as `done`
+ * (Recall ends past its second exercise). Earlier positions keep their index.
+ * A queue with at most two distinct exercises is returned as it is.
+ */
+export function readRecallQueue<P extends LessonPosition | null>(
+  queue: readonly string[] | null,
+  position: P
+): { queue: string[] | null; position: P | { step: "done" } } {
+  if (!queue) return { queue, position }
+  const kept: string[] = []
+  for (const id of queue) {
+    if (kept.length === RECALL_EXERCISES_MAX) break
+    if (!kept.includes(id)) kept.push(id)
+  }
+  const firstDropped = queue.findIndex((id) => !kept.includes(id))
+  if (firstDropped === -1) return { queue: [...queue], position }
+  const pastSecond =
+    position?.step === "recall" &&
+    position.phase === "exercises" &&
+    position.index >= firstDropped
+  return {
+    queue: queue.filter((id) => kept.includes(id)),
+    position: pastSecond ? { step: "done" } : position,
+  }
+}
+
+/**
  * The Recall exercise queue, fixed when the ticks are submitted (§7.3, R13).
- * `n = clamp(missed, 2, 3)`. Candidates are the lesson's `recall` exercises
+ * `n = clamp(missed, 2, 2)`: two (v1.4 FR-003). Candidates are the lesson's `recall` exercises
  * in authored order: first one per missed concept in concept order, then
  * unused ones on missed concepts, then unused ones on any concept. With
  * nothing missed, the first two candidates.

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { axe } from "./audit"
 import { ENC, LEAP, Seed } from "./seed"
 import { ratingsReady } from "./rating"
 
@@ -419,11 +420,8 @@ test("From a checkpoint exercise Previous walks every earlier item to the first 
   }
 })
 
-const RECALL_QUEUE = [
-  "e-tropical-recall",
-  "e-julian-recall",
-  "e-gregorian-recall",
-]
+// Two exercises (v1.4 FR-003): multiple choice, then a short answer.
+const RECALL_QUEUE = ["e-tropical-recall", "e-gregorian-recall"]
 
 function recallExercise(index: number) {
   seed.startLesson(
@@ -441,7 +439,7 @@ test("Back to Recall returns to the same exercise with its unsent pick @phone", 
   const id = recallExercise(0)
   await page.goto(`/session/${id}`)
   await expect(
-    page.getByRole("heading", { name: "Exercise 1 of 3 · multiple choice" })
+    page.getByRole("heading", { name: "Exercise 1 of 2 · multiple choice" })
   ).toBeVisible()
   const pick = page.getByRole("radio", {
     name: "The months have different lengths",
@@ -455,7 +453,7 @@ test("Back to Recall returns to the same exercise with its unsent pick @phone", 
   await page.getByRole("button", { name: "Back to exercise 1" }).click()
 
   await expect(
-    page.getByRole("heading", { name: "Exercise 1 of 3 · multiple choice" })
+    page.getByRole("heading", { name: "Exercise 1 of 2 · multiple choice" })
   ).toBeVisible()
   await expect(pick).toBeChecked()
   expect(seed.learnerRows()).toEqual(before)
@@ -464,13 +462,13 @@ test("Back to Recall returns to the same exercise with its unsent pick @phone", 
 test("Back to Recall returns to the same exercise with its unsent text @phone", async ({
   page,
 }) => {
-  const id = recallExercise(2)
+  const id = recallExercise(1)
   await page.goto(`/session/${id}`)
   const box = page.getByRole("textbox", {
     name: /./,
   })
   await expect(
-    page.getByRole("heading", { name: /^Exercise 3 of 3/ })
+    page.getByRole("heading", { name: /^Exercise 2 of 2/ })
   ).toBeVisible()
   await box.fill("every four years, except centuries not divisible by 400")
   const before = seed.learnerRows()
@@ -480,15 +478,95 @@ test("Back to Recall returns to the same exercise with its unsent text @phone", 
     .locator('[data-slot="previous"]')
     .evaluate((b) => (b as HTMLElement).click())
   await expect(page.locator('[data-slot="look-back"]')).toBeVisible()
-  await page.getByRole("button", { name: "Back to exercise 3" }).click()
+  await page.getByRole("button", { name: "Back to exercise 2" }).click()
 
   await expect(
-    page.getByRole("heading", { name: /^Exercise 3 of 3/ })
+    page.getByRole("heading", { name: /^Exercise 2 of 2/ })
   ).toBeVisible()
   await expect(box).toHaveValue(
     "every four years, except centuries not divisible by 400"
   )
   expect(seed.learnerRows()).toEqual(before)
+})
+
+test.describe("a Recall short answer's look-back (v1.4 D15)", () => {
+  const GREGORIAN = "e-gregorian-recall"
+  const EXPLANATION =
+    "The rule is divisible by 4, except by 100, unless by 400."
+
+  /** The short answer answered as `response`, then an mc on screen. */
+  async function lookBack(page: Page, response: unknown) {
+    seed.startLesson(
+      LEAP.id,
+      LEAP.lessons[0],
+      { step: "recall", phase: "exercises", index: 1 },
+      [GREGORIAN, "e-tropical-recall"]
+    )
+    const id = seed.session(LEAP.id, {
+      unit: "lesson",
+      lessonId: LEAP.lessons[0],
+    })
+    seed.attempt("recall", LEAP.id, {
+      offset: 0,
+      sessionId: id,
+      conceptId: "c-gregorian-rule",
+      exerciseId: GREGORIAN,
+      correct: null,
+      selfMark: "partial",
+      response: { kind: "exercise", response, confidence: null },
+    })
+    await page.goto(`/session/${id}`)
+    await expect(
+      page.getByRole("heading", { name: "Exercise 2 of 2 · multiple choice" })
+    ).toBeVisible()
+    const before = seed.learnerRows()
+    await page.getByRole("button", { name: "Previous" }).click()
+    const view = page.locator('[data-slot="look-back"]')
+    await expect(view).toBeVisible()
+    await expect(view.getByText("Sample answer")).toBeVisible()
+    return { view, before }
+  }
+
+  test("a rated one shows the rating, with no checklist and no explanation @phone", async ({
+    page,
+  }) => {
+    const { view, before } = await lookBack(page, {
+      type: "short",
+      text: "centuries skip unless divisible by 400",
+      rating: "partly",
+    })
+    await expect(
+      view.getByText("centuries skip unless divisible by 400")
+    ).toBeVisible()
+    await expect(view.getByText("You said: Partly right")).toBeVisible()
+    await expect(
+      view.getByRole("button", { name: "In the brief" })
+    ).toBeVisible()
+    await expect(view.getByRole("checkbox")).toHaveCount(0)
+    await expect(view.getByText(EXPLANATION)).toHaveCount(0)
+    await expect(view.getByRole("button", { name: "Why?" })).toHaveCount(0)
+    expect(await axe(page)).toEqual([])
+    expect(seed.learnerRows()).toEqual(before)
+  })
+
+  test("one ticked before v1.4 shows its checklist as stored and its explanation @phone", async ({
+    page,
+  }) => {
+    const { view, before } = await lookBack(page, {
+      type: "short",
+      text: "centuries skip unless divisible by 400",
+      ticked: [1],
+    })
+    const point = (text: string) =>
+      view.getByRole("listitem").filter({ hasText: text }).getByRole("checkbox")
+    await expect(point("Century years are an exception")).not.toBeChecked()
+    await expect(
+      point("Divisible by 400 makes them leap years again")
+    ).toBeChecked()
+    await expect(view.getByText(EXPLANATION)).toBeVisible()
+    await expect(view.getByText(/^You said:/)).toHaveCount(0)
+    expect(seed.learnerRows()).toEqual(before)
+  })
 })
 
 test("Previous stays disabled while the only finished item is the answered one on screen @phone", async ({

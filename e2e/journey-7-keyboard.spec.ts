@@ -148,7 +148,7 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
   await page.keyboard.press("Enter")
 
   // A short answer: write, Submit, then focus reads what was written and the
-  // sample before the checklist; the tick line is announced.
+  // sample, then the ratings (v1.4 FR-004, A3); 2 rates it Partly right.
   await expect(
     page.getByRole("heading", { name: "Exercise 2 of 2 · short answer" })
   ).toBeFocused()
@@ -166,13 +166,11 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
   await page.keyboard.press("Enter")
   await expect(page.getByRole("heading", { name: "You wrote" })).toBeFocused()
   await page.keyboard.press("Tab")
-  await expect(
-    page.getByRole("checkbox", { name: "Public study finds weaknesses" })
-  ).toBeFocused()
-  await page.keyboard.press("Space")
-  await expect(announcer(page)).toHaveText("1 of 2 · Partly recalled")
-  await tabTo(page, page.getByRole("button", { name: "Next" }))
-  await page.keyboard.press("Enter")
+  await expect(page.getByRole("button", { name: "In the brief" })).toBeFocused()
+  // Previous sits beside the ratings, or under them on a phone (A4).
+  await tabTo(page, page.getByRole("button", { name: "Not right" }))
+  await ratingsReady(page, "Your answer was")
+  await page.keyboard.press("2")
 
   // The last Next completes the lesson (v1.4 FR-002): its heading has focus.
   await expect(

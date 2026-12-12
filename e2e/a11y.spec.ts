@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { axe, isPhone, tapTargets } from "./audit"
 import { emptyBaseURL, locked } from "./auth"
+import { ratingsReady } from "./rating"
 import { ENC, LEAP, Seed } from "./seed"
 
 // The accessibility and phone audit (§10, T19, WF-I, WF-J): one row per
@@ -150,7 +151,8 @@ test.describe("shell screens", () => {
 // --- Player screens ---------------------------------------------------------
 
 const CHECKPOINT = { unit: "checkpoint", moduleId: "the-rule" }
-const RECALL = ["e-tropical-recall", "e-julian-recall", "e-gregorian-recall"]
+// Two exercises (v1.4 FR-003): multiple choice, then a short answer.
+const RECALL = ["e-tropical-recall", "e-gregorian-recall"]
 const confidence = (page: Page, name: "Sure" | "Not sure" | "Guess") =>
   page
     .getByRole("group", { name: "How sure are you?" })
@@ -308,12 +310,12 @@ const playerScreens: Array<{
     },
   },
   {
-    name: "short answer, checklist",
+    name: "short answer, rated (v1.4 A3)",
     open: async (page, seed) => {
       seed.startLesson(
         LEAP.id,
         LEAP.lessons[0],
-        { step: "recall", phase: "exercises", index: 2 },
+        { step: "recall", phase: "exercises", index: 1 },
         RECALL
       )
       await startFromToday(page)
@@ -323,7 +325,7 @@ const playerScreens: Array<{
         })
         .fill("centuries skip unless divisible by 400")
       await page.getByRole("button", { name: "Submit" }).click()
-      await expect(page.getByText("Tick what you covered")).toBeVisible()
+      await ratingsReady(page, "Your answer was")
     },
   },
   {
