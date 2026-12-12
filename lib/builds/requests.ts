@@ -425,7 +425,7 @@ export interface AllResult {
 }
 
 /** The active app builds the runner takes, in queue order (v1.4 D36). */
-function inQueueOrder(db: Db, states: readonly string[]) {
+function inQueueOrder(db: Db, states: readonly BuildState[]) {
   return db
     .select({
       id: build.id,
@@ -437,7 +437,7 @@ function inQueueOrder(db: Db, states: readonly string[]) {
     .where(
       and(
         eq(build.origin, "app"),
-        inArray(build.state, [...states] as BuildState[]),
+        inArray(build.state, [...states]),
         inArray(build.targetKind, [...RUNNABLE_KINDS])
       )
     )

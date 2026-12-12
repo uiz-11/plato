@@ -300,6 +300,28 @@ describe("Pause all and Resume all (T009)", () => {
     for (const id of [w, x, y, z]) expectEachCallOnce(id)
   }, 120_000)
 
+  it("keeps a usage limit still in place: the build pauses again as usage_limit at the front and holds the builds behind it", async () => {
+    h.conn.blocked.set("r1", "usage_limit")
+    const y = h.submit("leap-years").buildId
+    const b = h.submit("how-encryption-works").buildId
+    await h.drain()
+    expect(state(y)).toMatchObject({
+      state: "paused",
+      pauseReason: "usage_limit",
+    })
+    expect(pauseAll(actions()).changed).toEqual([y, b])
+    // The limit stays: Resume all continues Y as the learner's pause.
+    expect(resumeAll(actions())).toEqual({ changed: [y, b], skipped: [] })
+    expect(h.conn.blocked.get("r1")).toBe("usage_limit")
+    await h.drain()
+    expect(state(y)).toMatchObject({
+      state: "paused",
+      pauseReason: "usage_limit",
+    })
+    expect(state(b).state).toBe("queued")
+    expect(h.calls).toEqual([])
+  })
+
   it("skips a build cancelled in another tab just before, and still pauses the others", async () => {
     const a = h.submit("leap-years").buildId
     const b = h.submit("how-encryption-works").buildId
