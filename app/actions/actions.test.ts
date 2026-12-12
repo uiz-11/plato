@@ -129,7 +129,7 @@ describe("createRequest", () => {
   })
 })
 
-describe("pauseBuild (v1.4 D23)", () => {
+describe("pauseBuild (v1.4 D34)", () => {
   function queued(): string {
     const requestId = randomUUID()
     db.insert(courseRequest)

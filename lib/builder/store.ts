@@ -131,7 +131,7 @@ export function createBuild(
 
 /**
  * The back of the queue: after every other build, whatever **Continue** has
- * moved (v1.4 D19, D21). Read in the transaction that writes it.
+ * moved (v1.4 D19, D32). Read in the transaction that writes it.
  */
 export function nextQueueOrder(db: Conn): number {
   const last = db
@@ -431,7 +431,7 @@ export class StepStore {
       this.buildId
     )
     if (buildState !== "building") throw new BuildNotRunning(buildState)
-    // A learner's pause lands before new work, never inside a call (v1.4 D20).
+    // A learner's pause lands before new work, never inside a call (v1.4 D31).
     if (pauseRequestedAt !== null) {
       applyEvent(
         this.db,

@@ -208,14 +208,14 @@ describe("build machine", () => {
       expect(
         transition(paused, { type: "pause", reason: "access_lost" }).next
       ).toBe(paused)
-      // Continue rejoins the queue (D21); `start` resumes the stage.
+      // Continue rejoins the queue (D32); `start` resumes the stage.
       expect(transition(paused, { type: "continue" })).toMatchObject({
         next: { state: "queued", pauseReason: null },
         activity: "Continued by the learner",
       })
     })
 
-    it("continues a learner's pause to Queued, then resumes its stage with its attempts (D21)", () => {
+    it("continues a learner's pause to Queued, then resumes its stage with its attempts (D32)", () => {
       const fixing = run(
         [pass, fail, { type: "request_pause", at: 5 }],
         building()

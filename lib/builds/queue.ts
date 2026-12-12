@@ -174,7 +174,7 @@ function insert(
 }
 
 /**
- * Queue order (v1.4 D22): the running build, then one Plato paused, which
+ * Queue order (v1.4 D33): the running build, then one Plato paused, which
  * keeps the front however `queue_order` changes behind it, then the queued
  * ones, all by `queue_order`; builds the learner paused, out of the queue,
  * come last.
@@ -186,14 +186,14 @@ export const queueRank = [
   asc(build.queueOrder),
 ]
 
-/** Not paused by the learner, who took it out of the queue (v1.4 D22). */
+/** Not paused by the learner, who took it out of the queue (v1.4 D33). */
 export const inQueue = or(
   ne(build.state, "paused"),
   isNull(build.pauseReason),
   ne(build.pauseReason, "learner")
 )
 
-/** No earlier active app build of its own request holds it back (v1.4 D22). */
+/** No earlier active app build of its own request holds it back (v1.4 D33). */
 export function notHeldBack(db: Db) {
   const earlier = alias(build, "earlier")
   return notExists(
@@ -213,7 +213,7 @@ export function notHeldBack(db: Db) {
 
 /**
  * The in-app build at the front of the queue the runner can take, if any
- * (v1.4 D22): the first by `queueRank` that the learner has not paused and
+ * (v1.4 D33): the first by `queueRank` that the learner has not paused and
  * that no earlier active app build of its own request holds back. A build
  * Plato paused stays the front and holds every build behind it.
  */

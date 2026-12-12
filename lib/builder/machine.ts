@@ -215,7 +215,7 @@ function apply(b: BuildSnapshot, e: BuildEvent): Transition {
       if (e.type === "resume" && CONTINUE_REQUIRED.has(b.pauseReason!)) refuse()
       next.pauseReason = null
       // A learner's pause rejoins the queue; `start` resumes the stage with
-      // its attempts when the build reaches the front (v1.4 D21).
+      // its attempts when the build reaches the front (v1.4 D32).
       if (e.type === "continue" && b.pauseReason === "learner") {
         next.state = "queued"
         return { next, activity: "Continued by the learner" }

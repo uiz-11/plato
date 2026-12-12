@@ -68,7 +68,7 @@ export interface DriveDeps {
   onController?: (controller: AbortController) => void
   /**
    * Gets the controller of each wait before a retry, so a pause can wake it
-   * without aborting the call's (v1.4 D20).
+   * without aborting the call's (v1.4 D31).
    */
   onRetryWait?: (controller: AbortController) => void
   /** Whether the account refused hosted web search, kept across builds. */
@@ -151,7 +151,7 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
   }
   const pause = (reason: PauseReason) =>
     applyIfAllowed(db, buildId, { type: "pause", reason }, now())
-  /** A retry is new work: a learner's pause lands first (v1.4 D20). */
+  /** A retry is new work: a learner's pause lands first (v1.4 D31). */
   const pausedOnRequest = () =>
     loadBuild(db, buildId).pauseRequestedAt !== null && pause("learner")
 
@@ -218,7 +218,7 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
           continue
         }
         if (isTemporary(error)) {
-          // A pause the learner asked for wins over the outage window (D20).
+          // A pause the learner asked for wins over the outage window (D31).
           if (pausedOnRequest()) return
           // A committed step since the last failure ends that outage.
           const nowCommitted = committedSteps(db, buildId)
@@ -240,7 +240,7 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
             return
           }
           store.noteRetry("Retrying after a temporary problem reaching ChatGPT")
-          // Its own signal, so a pause wakes the wait and aborts no call (D20).
+          // Its own signal, so a pause wakes the wait and aborts no call (D31).
           const wait = new AbortController()
           deps.onRetryWait?.(wait)
           await deps.sleep(

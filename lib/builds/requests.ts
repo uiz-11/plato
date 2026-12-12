@@ -59,7 +59,7 @@ export interface ActionRunner {
   poke(): void
   /** The learner approved repeating an interrupted step (FR-013). */
   approveRepeat(buildId: string): void
-  /** A pause was requested: end the build's wait before a retry (v1.4 D20). */
+  /** A pause was requested: end the build's wait before a retry (v1.4 D31). */
   wakeRetry(buildId: string): void
   cancel(buildId: string): Promise<CancelResult>
   /**
@@ -302,7 +302,7 @@ export type ContinueResult =
  *   plan, as the learner just agreed.
  * - **Interrupted** — approves repeating the interrupted step.
  * - **Learner** — moves the build to the back of the queue, *Queued*; the
- *   runner starts it when it reaches the front (v1.4 D21).
+ *   runner starts it when it reaches the front (v1.4 D32).
  *
  * Lost access and ineligibility resume by themselves once the original
  * account is usable again, so they offer Settings instead.
@@ -337,7 +337,7 @@ export function continueBuild(
           .set({ registrationId: active!.id, updatedAt: deps.now() })
           .where(eq(build.id, buildId))
           .run()
-      // A learner's pause rejoins the queue at its back (v1.4 D21).
+      // A learner's pause rejoins the queue at its back (v1.4 D32).
       if (reason === "learner")
         deps.db
           .update(build)
@@ -361,9 +361,9 @@ export function continueBuild(
 export type PauseResult = { ok: true } | { ok: false; reason: "not_pausable" }
 
 /**
- * *Pause build* (v1.4 FR-005, D23). A *Queued* build is paused with `learner`
+ * *Pause build* (v1.4 FR-005, D34). A *Queued* build is paused with `learner`
  * at once. A *Building* build records the request; the runner pauses it
- * before its next new work, and a wait before a retry ends now (D20).
+ * before its next new work, and a wait before a retry ends now (D31).
  * Anything else, including a build that published, is refused and writes
  * nothing.
  */

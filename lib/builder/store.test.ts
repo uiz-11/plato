@@ -460,7 +460,7 @@ describe("a learner's pause request (v1.4 FR-005)", () => {
     ).toHaveLength(1)
   })
 
-  it("pauses before new work as `learner`, while committed steps replay (D20)", async () => {
+  it("pauses before new work as `learner`, while committed steps replay (D31)", async () => {
     await attempt(
       new StepStore(db, "b1", { now }),
       async () => "Q1",

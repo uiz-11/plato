@@ -164,7 +164,7 @@ function toSummary(
  * Positions in the in-app queue, by build id (FR-008), in the order the
  * runner takes them: the builds it can take now, then the parts an earlier
  * part of their request holds back. A build the learner paused is out of the
- * queue and has none (v1.4 D22).
+ * queue and has none (v1.4 D33).
  */
 function queuePositions(db: Db): Map<string, number> {
   const inApp = and(

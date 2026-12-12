@@ -1,5 +1,5 @@
 // A learner's pause and Continue, through the runner with the fixture model
-// (v1.4 T005; plan "Pause", "The queue"; decisions D20–D23).
+// (v1.4 T005; plan "Pause", "The queue"; decisions D31–D34).
 
 import { existsSync } from "node:fs"
 import { join } from "node:path"
@@ -185,7 +185,7 @@ async function holdCall(buildId: string, n: number) {
   }
 }
 
-describe("a pause requested mid-call (D20)", () => {
+describe("a pause requested mid-call (D31)", () => {
   it("leaves the build Building until the call ends, then commits the step, starts no new step and pauses as learner", async () => {
     const a = h.submit("leap-years")
     const held = await holdCall(a.buildId, 3)
@@ -366,7 +366,7 @@ describe("a pause requested mid-call (D20)", () => {
     expect(pause(a.buildId)).toEqual({ ok: true })
     expect(state(a.buildId).state).toBe("building")
     // The account hit a limit meanwhile: the learner's pause lands first,
-    // before the runner looks at the account (D20).
+    // before the runner looks at the account (D31).
     h.conn.blocked.set("r1", "usage_limit")
     const runner = h.restart()
     runner.recover()
@@ -380,7 +380,7 @@ describe("a pause requested mid-call (D20)", () => {
   })
 })
 
-describe("the wait before a retry (D20)", () => {
+describe("the wait before a retry (D31)", () => {
   it("ends within 1 s when a pause is requested, with no call aborted", async () => {
     const waiting = deferred()
     h.close()
@@ -419,7 +419,7 @@ describe("the wait before a retry (D20)", () => {
   })
 })
 
-describe("a pause requested during an outage (D20)", () => {
+describe("a pause requested during an outage (D31)", () => {
   it("pauses as learner, not interrupted, when the outage window has run out meanwhile", async () => {
     h.close()
     h = createHarness({ sleep: async () => {} })
@@ -445,7 +445,7 @@ describe("a pause requested during an outage (D20)", () => {
   })
 })
 
-describe("the queue around a learner's pause (D21, D22)", () => {
+describe("the queue around a learner's pause (D32, D33)", () => {
   it("starts another request's build within 5 s of the pause, which then makes its next call", async () => {
     const a = h.submit("leap-years")
     const b = h.submit("how-encryption-works")
@@ -646,7 +646,7 @@ describe("the queue around a learner's pause (D21, D22)", () => {
   })
 })
 
-describe("a pause before an approved repeat (D20)", () => {
+describe("a pause before an approved repeat (D31)", () => {
   it("keeps the approval to repeat an interrupted step for the next Continue", async () => {
     const a = h.submit("leap-years")
     let outlines = 0
@@ -691,7 +691,7 @@ describe("a pause before an approved repeat (D20)", () => {
   }, 60_000)
 })
 
-describe("the queue as the build views show it (D22)", () => {
+describe("the queue as the build views show it (D33)", () => {
   it("lists the build Plato paused first, then the queued ones, and the learner's last with no position", async () => {
     const a = h.submit("leap-years")
     const x = h.submit("how-encryption-works")
@@ -712,7 +712,7 @@ describe("the queue as the build views show it (D22)", () => {
   })
 })
 
-describe("refused pauses (D23)", () => {
+describe("refused pauses (D34)", () => {
   it("refuses a Paused build, writing nothing", async () => {
     const a = h.submit("leap-years")
     expect(pause(a.buildId)).toEqual({ ok: true })
@@ -746,7 +746,7 @@ describe("refused pauses (D23)", () => {
   }, 60_000)
 })
 
-describe("a pause around Publish (D20)", () => {
+describe("a pause around Publish (D31)", () => {
   /** Calls `fn` once, while the step that writes `path` runs. */
   function during(path: string, fn: () => void) {
     let done = false
