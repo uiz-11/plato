@@ -61,11 +61,11 @@ As the maintainer, I want one way to build a course, so that the product has no 
 
 **Why this priority** — Since v1.1 every course can be built in the app. The command-line operator build and its reservations are kept working but no longer used.
 
-**Independent test** — Upgrade a database with operator-built courses and a request reserved by the operator, then open each course and build the request in the app.
+**Independent test** — Upgrade a database with operator builds and a request reserved by the operator, then open the courses and build the request in the app.
 
 **Acceptance Scenarios**
 
-1. **Given** a course was built by the operator before the upgrade, **when** the learner opens it, **then** it opens with its progress, and it can be deleted like any course.
+1. **Given** the learner has courses before the upgrade, **when** they open them, **then** each opens with its progress, as before.
 2. **Given** a request was reserved by the operator before the upgrade, **when** the learner opens it, **then** it is _Not started_ and can be built in the app.
 
 ### Edge Cases
@@ -75,7 +75,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 - Editing while the build is _Building_ is not offered; the learner pauses it first (v1.4 FR-005).
 - Saving an edit after the build changed in another tab, such as it started or was cancelled, saves nothing and says why.
 - Deleting a course deletes its corrections with the rest of its content (v1.4 FR-009).
-- Upgrade: errors already in a course audit before v1.5 get no correction (see Open questions).
+- Upgrade: errors already in a course audit before v1.5 stay there and get no correction, as the maintainer decided; correcting them would spend plan usage on every course.
 
 ## Requirements
 
@@ -83,16 +83,18 @@ As the maintainer, I want one way to build a course, so that the product has no 
 
 #### Corrections
 
-- **FR-001** — When a lesson build finds a factual error in another built lesson (v1.2 FR-008), it MUST ask the model for a correction: the wrong passage, what is right, its source, and the exercises the error affects.
+- **FR-001** — When a lesson build finds a factual error in another built lesson (v1.2 FR-008), it MUST ask the model for a correction: the wrong passage, what is right, its source, and the exercises of that lesson the error affects. The source is one the course's Research kept, so it can be checked against the stored text.
   - Term inconsistencies and repeated content are still fixed in the new lesson only (v1.2 FR-008).
-  - A correction MUST pass the claims evidence check against its source (v1.1 FR-017), with the build's Check attempts. A correction that fails, or whose passage is not found exactly once in that lesson, is not published and stays in the course audit as today.
+  - A correction MUST pass the claims evidence check against its source (v1.1 FR-017), once, in the Check that found it. A correction that fails, cites no kept source, or whose passage is not found exactly once in that lesson, is not published and stays in the course audit as today. A failed correction never makes Check run again.
   - A correction never stops the new lesson from publishing.
   - Corrections spend no extra build: they are part of the lesson build that finds the error.
 - **FR-002** — A correction MUST publish with the lesson build that found it.
-  - It shows next to the passage it corrects, wherever the lesson's text shows: in the lesson, when rereading (v1.3 FR-014) and in a look-back (v1.3 FR-001). The passage itself is not changed.
-  - Syllabus MUST mark a lesson that has corrections, and opening it from that mark goes to the first correction.
+  - It shows next to the passage it corrects, wherever the lesson's text shows: in the lesson, when rereading (v1.3 FR-014), in a look-back (v1.3 FR-001) and in the lesson text beside an exercise. The passage itself is not changed.
+  - Its source is cited as the lesson's citations are, from the course's Sources.
+  - Syllabus MUST mark a _Completed_ lesson that has corrections, and opening it from that mark goes to the first correction. Other lessons show their corrections when the learner reaches the passage.
 - **FR-003** — Each exercise a correction affects MUST be treated as one that failed the blind solve (v1.1 FR-017): shown with the correction where it is shown, never scored, and no longer used as a review version.
-  - It applies from the correction on. Answers and review dates recorded before stay. A checkpoint score shown after the correction leaves the exercise out.
+  - It applies from the correction on. Answers and review dates recorded before stay.
+  - Only the corrected lesson's own exercises can be affected. Checkpoint exercises are not: a lesson build does not see checkpoints.
   - A concept whose review versions are all affected is reviewed with its recall prompts only.
 - **FR-004** — Later lesson builds MUST be given the corrections of the lessons they are given (v1.2 FR-005), so they do not repeat the error.
 
@@ -100,8 +102,8 @@ As the maintainer, I want one way to build a course, so that the product has no 
 
 - **FR-005** — The learner MUST be able to edit the text of a request whose outline has not published, while no build of it is running. The edited text follows the same rules as when the request was first sent (v1 FR-001: 10–2,000 characters after trimming).
 - **FR-006** — Saving changed text MUST:
-  - for a _Not started_ request or a _Queued_ outline build: save it. The build, if any, keeps its place and uses the new text when it starts.
-  - for a _Paused_ or _Not built_ outline build: rebuild from Key questions with the new text. Saving and rebuilding are one step: Plato says the build starts from Key questions, every step runs again and it uses the learner's plan again, and does both only after the learner confirms (v1.4 FR-007). Declining leaves the text and the build as they were.
+  - for a _Not started_ request, or a _Queued_ outline build that starts from Key questions: save it. The build, if any, keeps its place and uses the new text when it starts.
+  - for a _Paused_ outline build (paused by the learner or by Plato), a _Not built_ one, or a _Queued_ one that starts from a later step (v1.4 FR-006): rebuild from Key questions with the new text. Saving and rebuilding are one step: Plato says the build starts from Key questions, every step runs again and it uses the learner's plan again, and does both only after the learner confirms (v1.4 FR-007). Declining leaves the text and the build as they were.
 
   Unchanged text saves nothing and rebuilds nothing.
 
@@ -112,7 +114,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 #### Retire the operator build
 
 - **FR-008** — Courses MUST be built only in the app. The command-line build, export, publish and not-built commands and the operator's reservations are removed.
-  - Courses the operator built before v1.5 open, keep their progress and offer **Delete** like any course.
+  - No course is published by the operator today (`content/` is empty), so no course changes. Unfinished operator builds are dropped.
   - A request reserved by the operator at the upgrade is released: it shows as _Not started_ and can be built in the app.
 
 ### Changes to the Baseline
@@ -123,7 +125,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 - v1.2 FR-002: a published lesson can gain corrections; its text still does not change (FR-002).
 - v1.2 FR-008: a factual error in another built lesson gets a correction when it can be backed by a source; otherwise it is recorded as before (FR-001).
 - v1.4 FR-006, FR-007: an outline build can also be rebuilt from Key questions with edited text (FR-006).
-- v1.4 FR-008: every course offers **Delete**; the operator exception and the v1.4 edge case on operator holds are removed (FR-008).
+- v1.4: the edge case on requests the operator holds is removed (FR-008).
 
 ### Key Entities
 
@@ -133,17 +135,13 @@ As the maintainer, I want one way to build a course, so that the product has no 
 
 ### Measurable Outcomes
 
-- **SC-001** — With a fake builder whose Lesson 3 build reports one backed and one unbacked error in Lesson 1: after Lesson 3 publishes, Lesson 1 shows exactly one correction next to its passage, Lesson 1's text is byte for byte unchanged, the unbacked error is in the course audit, the affected exercise is in 0 of 20 planned review blocks and in no checkpoint score, and the Lesson 4 build's request to the model contains the correction.
-- **SC-002** — Counted by the fake builder's model calls: an edit saved on a _Paused_ outline build starts no call until confirmed; after confirming, every step's calls receive the new text and none the old one; declining makes 0 calls and leaves the stored text unchanged.
+- **SC-001** — With a fake builder whose Lesson 3 build reports one backed and one unbacked error in Lesson 1: after Lesson 3 publishes, Lesson 1 shows exactly one correction next to its passage, Lesson 1's text is byte for byte unchanged, the unbacked error is in the course audit, the affected exercise is in 0 of 20 planned review blocks, Check ran once, and the Lesson 4 build's request to the model contains the correction.
+- **SC-002** — Counted by the fake builder's model calls: an edit saved on a _Paused_ outline build, or on a _Queued_ one that starts from Research, starts no call until confirmed; after confirming, every step's calls receive the new text and none the old one; declining makes 0 calls and leaves the stored text unchanged.
 - **SC-003** — On a fixture with completed lessons and reviewed concepts, no page shows a mastery level, dot or **Mastery** label, and every concept's next review date equals v1.4's for the same answers.
-- **SC-004** — After upgrading a database with two operator-built courses and one reserved request: both courses open with unchanged progress and can be deleted, the request is built in the app with a fake builder, and no command, page or API to export or publish as the operator remains.
+- **SC-004** — After upgrading a fixture database with two courses, operator builds and one reserved request: both courses open with unchanged progress, the request is _Not started_ and is built in the app with a fake builder, and no command, page or API to export or publish as the operator remains.
 
 ## Assumptions
 
 - A request cannot be edited after its outline publishes: the outline cannot change then (v1.2 FR-002).
 - Checking corrections spends some of the learner's plan usage within the lesson build. The release check runs one real lesson build to see it, with the maintainer's approval.
 - Out of scope: a lesson summary (O2), "Last time" on resume (O3), and failure reasons in plain words.
-
-## Open questions
-
-- Errors recorded in course audits before v1.5: leave them as they are (proposed), or correct them, which needs a model call per course and spends plan usage.
