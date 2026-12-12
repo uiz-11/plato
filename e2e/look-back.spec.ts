@@ -220,7 +220,7 @@ test("A finished step opens its first item from the steps row @phone", async ({
   )
   const before = seed.learnerRows()
   const phone = test.info().project.name === "phone"
-  if (phone) await page.getByRole("button", { name: /Step 3 of 4/ }).click()
+  if (phone) await page.getByRole("button", { name: /Step 2 of 3/ }).click()
   const guess = phone
     ? page.getByRole("menuitem", { name: /Guess first/ })
     : page
@@ -314,7 +314,7 @@ test("A finished step with nothing to open is not a choice in the phone menu @ph
   seed.startLesson(ENC.id, ENC.lessons[0], { step: "read" })
   const id = seed.session(ENC.id, { unit: "lesson", lessonId: ENC.lessons[0] })
   await page.goto(`/session/${id}`)
-  await page.getByRole("button", { name: /Step 3 of 4/ }).click()
+  await page.getByRole("button", { name: /Step 2 of 3/ }).click()
   await expect(
     page.getByRole("menuitem", { name: /Guess first/ })
   ).toHaveAttribute("aria-disabled", "true")
@@ -637,17 +637,4 @@ test("A look-back at a review keeps the progress segments, ringed on the one loo
   expect(await ring(0)).not.toBe("none")
   expect(await ring(1)).toBe("none")
   expect(await ring(2)).toBe("none")
-})
-
-test("Warm up · none in the phone menu is not labelled Later @phone", async ({
-  page,
-}) => {
-  test.skip(test.info().project.name !== "phone", "the menu is a phone's")
-  seed.startLesson(ENC.id, ENC.lessons[0], { step: "read" })
-  const id = seed.session(ENC.id, { unit: "lesson", lessonId: ENC.lessons[0] })
-  await page.goto(`/session/${id}`)
-  await page.getByRole("button", { name: /Step 3 of 4/ }).click()
-  const none = page.getByRole("menuitem", { name: /Warm up · none/ })
-  await expect(none).toBeVisible()
-  await expect(none).not.toContainText("Later")
 })

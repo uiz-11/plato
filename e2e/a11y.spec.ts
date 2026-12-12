@@ -221,18 +221,6 @@ const playerScreens: Array<{
     },
   },
   {
-    name: "warm up",
-    open: async (page, seed) => {
-      seed
-        .completeLesson(ENC.id, ENC.lessons[0], -1)
-        .startLesson(ENC.id, ENC.lessons[1], { step: "warmup", index: 0 })
-      await startFromToday(page)
-      await expect(
-        page.getByRole("button", { name: "Show answer" })
-      ).toBeVisible()
-    },
-  },
-  {
     name: "guess first",
     open: async (page, seed) => {
       seed.startLesson(ENC.id, ENC.lessons[0], { step: "guess", index: 0 })
