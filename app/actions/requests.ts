@@ -11,12 +11,15 @@ import {
   buildSavedRequest,
   cancelAppBuild,
   continueBuild as continuePaused,
+  pauseAll,
   pauseBuild as pauseRunning,
   rebuildFromStep,
   REBUILD_STAGES,
+  resumeAll,
   startOver,
   submitRequest,
   tryAgain as queueAgain,
+  type AllResult,
   type BuildPartResult,
   type ContinueResult,
   type PauseResult,
@@ -81,6 +84,22 @@ export async function continueBuild(buildId: unknown): Promise<ContinueResult> {
 export async function pauseBuild(buildId: unknown): Promise<PauseResult> {
   await requireLearner()
   const result = pauseRunning(actionDeps(), Id.parse(buildId))
+  refresh()
+  return result
+}
+
+/** *Pause all builds* in the sidebar (v1.4 FR-010, D35). */
+export async function pauseAllBuilds(): Promise<AllResult> {
+  await requireLearner()
+  const result = pauseAll(actionDeps())
+  refresh()
+  return result
+}
+
+/** *Resume all builds* in the sidebar (v1.4 FR-011, D35). */
+export async function resumeAllBuilds(): Promise<AllResult> {
+  await requireLearner()
+  const result = resumeAll(actionDeps())
   refresh()
   return result
 }
