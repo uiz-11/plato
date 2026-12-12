@@ -141,6 +141,7 @@ function actions(): ActionDeps {
       approveRepeat: (id) => h.runner.approveRepeat(id),
       wakeRetry: (id) => h.runner.wakeRetry(id),
       cancel: (id) => h.runner.cancel(id),
+      replace: (id, create) => h.runner.replace(id, create),
       carryWorkspace: () => false,
       dropWorkspace: () => {},
     },

@@ -36,6 +36,7 @@ function actions(): ActionDeps {
       cancel: (id) => h.runner.cancel(id),
       carryWorkspace: () => false,
       dropWorkspace: () => {},
+      replace: () => Promise.resolve({ cancelled: false, reason: "ended" }),
     },
     catalog: () => ({ published: [], notBuilt: [] }),
     now: () => h.clock.t,
