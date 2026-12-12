@@ -1035,13 +1035,13 @@
   <h2>B. Edit a request (#63 · FR-005, FR-006)</h2>
   <p class="sub">FR-005: “The learner MUST be able to edit the text of a request whose outline has not published, while no build of it is running. The edited text follows the same rules as when the request was first sent (v1 FR-001: 10–2,000 characters after trimming).” One item, <b>Edit request…</b>, opens one dialog. Whether saving also rebuilds depends on the build's state, so the dialog's button and line change with it; nothing else on the page does.</p>
 
-  <p class="sub" style="margin-top:12px"><b>Edit request… by state</b> (outline build; this table is the definition). Each state matches exactly one row.</p>
+  <p class="sub" style="margin-top:12px"><b>Edit request… by state</b> (outline build; this table is the definition). Each state matches exactly one row. “Started” means a step this build would resume or reuse has begun, finished or not, as in v1.4 FR-006 (“whichever has started”): a build paused partway through Key questions rebuilds; one queued again by <i>Rebuild from a step…</i> with Key questions chosen keeps nothing, so it only saves.</p>
   <table class="statetbl">
     <tr><th>State</th><th>Edit request… is in</th><th>The dialog's button</th><th>After it</th></tr>
     <tr><td><i>Not started</i> (no build, or its build was cancelled; also a request the operator held, FR-008)</td><td>the Library tile's ⋯ (B4)</td><td><b>Save</b></td><td>The tile shows the new text.</td></tr>
-    <tr><td><i>Queued</i>, starting from Key questions</td><td>the build page's ⋯</td><td><b>Save</b></td><td>The build keeps its place in the queue and uses the new text when it starts. The page's title shows the new text.</td></tr>
-    <tr><td><i>Queued</i>, starting from Scope or Research (after <i>Rebuild from a step…</i>, v1.4 FR-006)</td><td>the build page's ⋯</td><td><b>Save and rebuild</b></td><td>As the row below.</td></tr>
-    <tr><td><i>Paused by you</i>, <i>Paused by Plato</i> (usage limit, connection…), <i>Not built</i></td><td>the build page's ⋯ (B1)</td><td><b>Save and rebuild</b></td><td>The build starts again from Key questions with the new text, as <i>Rebuild from a step…</i> with Key questions chosen does (v1.4 B5): it goes back in the queue, or runs at once. Every step runs again.</td></tr>
+    <tr><td>No step has started yet: <i>Queued</i> to start from Key questions, or <i>Paused by you</i> / <i>Paused by Plato</i> while queued there</td><td>the build page's ⋯</td><td><b>Save</b></td><td>The build keeps its place and its status, and uses the new text when it runs. The page's title shows the new text.</td></tr>
+    <tr><td>A step has started, and the build is <i>Queued</i>: after <i>Rebuild from a step…</i> from Scope or Research (v1.4 FR-006), or after <i>Continue build</i>, resuming where it stopped (v1.4 FR-005)</td><td>the build page's ⋯</td><td><b>Save and rebuild</b></td><td>As the row below.</td></tr>
+    <tr><td>A step has started, and the build is <i>Paused by you</i>, <i>Paused by Plato</i> (usage limit, connection…) or <i>Not built</i></td><td>the build page's ⋯ (B1)</td><td><b>Save and rebuild</b></td><td>The build starts again from Key questions with the new text, as <i>Rebuild from a step…</i> with Key questions chosen does (v1.4 B5): it goes back in the queue, or runs at once. Every step runs again.</td></tr>
     <tr><td><i>Building</i>, <i>Pausing</i></td><td>— (not offered: pause first, v1.4 FR-005)</td><td>—</td><td>—</td></tr>
     <tr><td>Outline published (the course exists), or a lesson or checkpoint build</td><td>— (not offered)</td><td>—</td><td>—</td></tr>
   </table>
@@ -1172,7 +1172,7 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Spec: “Saving an edit after the build changed in another tab, such as it started or was cancelled, saves nothing and says why.” The page behind shows the new state. The text stays so it can be copied. The button becomes what the new state offers by the table: here the build is <i>Building</i>, so it's gone and <b>Not now</b> reads <b>Close</b>; if the new state still offers editing (say <i>Queued</i> became <i>Paused by Plato</i>), the button changes to that state's (<b>Save and rebuild</b>) and the learner can press it.</span></li>
+        <li><i class="n">1</i><span>Spec: “Saving an edit after the build changed in another tab, such as it started or was cancelled, saves nothing and says why.” The page behind shows the new state. The text stays so it can be copied. The button becomes what the new state offers by the table: here the build is <i>Building</i>, so it's gone and <b>Not now</b> reads <b>Close</b>; if the new state still offers editing (say a <i>Queued</i> build started in another tab and Plato then paused it at Key questions), the button changes to that state's (<b>Save</b> becomes <b>Save and rebuild</b>) and the learner can press it.</span></li>
       </ol>
     </figure>
   </div>
