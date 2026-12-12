@@ -40,7 +40,7 @@ As a learner, I want to change what I asked for after seeing where the build wen
 1. **Given** an outline build is _Paused_ or _Not built_, **when** the learner edits the request's text and saves, **then** Plato says the build starts again from Key questions with the new text and uses their plan again. Nothing changes until they confirm.
 2. **Given** the learner confirms, **when** the rebuild runs, **then** every step runs again with the new text, and the request shows the new text everywhere.
 3. **Given** the learner declines, **when** they look at the request, **then** its text and its build are as before.
-4. **Given** a request is _Not started_ or its build is _Queued_ to start from Key questions, **when** the learner edits its text, **then** the new text is saved and the request keeps its place, with nothing rebuilt.
+4. **Given** a request is _Not started_, or its build starts from Key questions and has run no step yet (_Queued_, or paused while queued), **when** the learner edits its text, **then** the new text is saved and the request keeps its place, with nothing rebuilt.
 
 ### User Story 3 - No mastery indicator (Priority: P2)
 
@@ -102,8 +102,8 @@ As the maintainer, I want one way to build a course, so that the product has no 
 
 - **FR-005** — The learner MUST be able to edit the text of a request whose outline has not published, while no build of it is running. The edited text follows the same rules as when the request was first sent (v1 FR-001: 10–2,000 characters after trimming).
 - **FR-006** — Saving changed text MUST:
-  - for a _Not started_ request, or a _Queued_ outline build that starts from Key questions: save it. The build, if any, keeps its place and uses the new text when it starts.
-  - for a _Paused_ outline build (paused by the learner or by Plato), a _Not built_ one, or a _Queued_ one that starts from a later step (v1.4 FR-006): rebuild from Key questions with the new text. Saving and rebuilding are one step: Plato says the build starts from Key questions, every step runs again and it uses the learner's plan again, and does both only after the learner confirms (v1.4 FR-007). Declining leaves the text and the build as they were.
+  - for a _Not started_ request, or an outline build that starts from Key questions and has run no step yet (_Queued_, or _Paused_ while queued): save it. The build, if any, keeps its place and status, and uses the new text when it runs.
+  - for any other _Paused_ outline build (paused by the learner or by Plato), a _Not built_ one, or a _Queued_ one that starts from a later step (v1.4 FR-006): rebuild from Key questions with the new text. Saving and rebuilding are one step: Plato says the build starts from Key questions, every step runs again and it uses the learner's plan again, and does both only after the learner confirms (v1.4 FR-007). Declining leaves the text and the build as they were.
 
   Unchanged text saves nothing and rebuilds nothing.
 
@@ -136,7 +136,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 ### Measurable Outcomes
 
 - **SC-001** — With a fake builder whose Lesson 3 build reports one backed and one unbacked error in Lesson 1: after Lesson 3 publishes, Lesson 1 shows exactly one correction next to its passage, Lesson 1's text is byte for byte unchanged, the unbacked error is in the course audit, the affected exercise is in 0 of 20 planned review blocks, the unbacked correction added no Check attempt, and the next lesson build's and checkpoint build's requests to the model contain the correction. A checkpoint build that reports an error in Lesson 1 publishes a correction the same way.
-- **SC-002** — Counted by the fake builder's model calls: an edit saved on a _Paused_ outline build, or on a _Queued_ one that starts from Research, starts no call until confirmed; after confirming, every step's calls receive the new text and none the old one; declining makes 0 calls and leaves the stored text unchanged.
+- **SC-002** — Counted by the fake builder's model calls: an edit saved on a _Paused_ outline build, or on a _Queued_ one that starts from Research, starts no call until confirmed; after confirming, every step's calls receive the new text and none the old one; declining makes 0 calls and leaves the stored text unchanged; an edit saved on a build paused while queued from Key questions asks for no confirmation, makes 0 calls, and its first call after **Continue** receives the new text.
 - **SC-003** — On a fixture with completed lessons and reviewed concepts, no page shows a mastery level, dot or **Mastery** label, and every concept's next review date equals v1.4's for the same answers.
 - **SC-004** — After upgrading a fixture database with two courses, operator builds and one reserved request: both courses open with unchanged progress, the request is _Not started_ and is built in the app with a fake builder, and no command, page or API to export or publish as the operator remains.
 
