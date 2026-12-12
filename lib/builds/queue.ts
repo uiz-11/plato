@@ -181,7 +181,7 @@ function insert(
  */
 export const queueRank = [
   sql`CASE WHEN ${build.state} = 'building' THEN 0
-    WHEN ${build.state} = 'paused' AND ${build.pauseReason} <> 'learner' THEN 1
+    WHEN ${build.state} = 'paused' AND coalesce(${build.pauseReason}, '') <> 'learner' THEN 1
     WHEN ${build.state} = 'queued' THEN 2 ELSE 3 END`,
   asc(build.queueOrder),
 ]

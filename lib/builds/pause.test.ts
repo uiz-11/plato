@@ -579,13 +579,13 @@ describe("the queue around a learner's pause (D21, D22)", () => {
       for (const id of [a, a2, b]) expect(state(id).state).toBe("done")
     }, 120_000)
 
-    it("shows no queue position for a part its paused earlier part holds back", async () => {
+    it("numbers a part its paused earlier part holds back after the builds that can start", async () => {
       const { a, a2, b } = await partsQueued()
       expect(pause(a)).toEqual({ ok: true })
       const shown = activeBuilds(h.db, h.clock.t)
       expect(shown.map((x) => [x.id, x.queuePosition])).toEqual([
         [b, 1],
-        [a2, null],
+        [a2, 2],
         [a, null],
       ])
     }, 120_000)

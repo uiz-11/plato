@@ -161,25 +161,31 @@ function toSummary(
 }
 
 /**
- * Positions in the in-app queue, by build id (FR-008), in the runner's order;
- * a build the learner paused is out of the queue and has none, nor does one
- * an earlier part of its request holds back (v1.4 D22).
+ * Positions in the in-app queue, by build id (FR-008), in the order the
+ * runner takes them: the builds it can take now, then the parts an earlier
+ * part of their request holds back. A build the learner paused is out of the
+ * queue and has none (v1.4 D22).
  */
 function queuePositions(db: Db): Map<string, number> {
-  const ids = db
+  const inApp = and(
+    eq(build.origin, "app"),
+    inArray(build.state, [...ACTIVE_BUILD_STATES]),
+    inQueue
+  )
+  const ready = db
     .select({ id: build.id })
     .from(build)
-    .where(
-      and(
-        eq(build.origin, "app"),
-        inArray(build.state, [...ACTIVE_BUILD_STATES]),
-        inQueue,
-        notHeldBack(db)
-      )
-    )
+    .where(and(inApp, notHeldBack(db)))
     .orderBy(...queueRank)
     .all()
-  return new Map(ids.map((r, i) => [r.id, i + 1]))
+  const all = db
+    .select({ id: build.id })
+    .from(build)
+    .where(inApp)
+    .orderBy(...queueRank)
+    .all()
+  const ids = [...new Set([...ready, ...all].map((r) => r.id))]
+  return new Map(ids.map((id, i) => [id, i + 1]))
 }
 
 /** In-app builds that are *Queued*, *Building* or *Paused*, in queue order. */
