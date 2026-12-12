@@ -295,9 +295,7 @@ export function leadInSource(
 }
 
 /** The lead-in's concepts: the source's first three, in authored order (D21). */
-export function leadInConcepts(
-  concepts: readonly string[]
-): readonly string[] {
+export function leadInConcepts(concepts: readonly string[]): readonly string[] {
   return concepts.slice(0, LEAD_IN_CONCEPTS)
 }
 

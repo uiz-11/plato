@@ -1,11 +1,11 @@
 // Values derived from content alone, never authored (§5.2): reading time,
 // lesson and course length, lesson count and citation numbers.
 
-import { leadInConcepts } from "@/lib/engine/lesson"
 import {
   EST,
   READ_WORDS_PER_MINUTE,
   RECALL_EXERCISES_MAX,
+  LEAD_IN_CONCEPTS,
 } from "@/lib/engine/constants"
 
 import type { Course, Lesson } from "./schema"
@@ -74,7 +74,7 @@ export function lessonEstimateSeconds(
   opts: { previous: Pick<Lesson, "concepts"> | null }
 ): number {
   return (
-    leadInConcepts(opts.previous?.concepts.map((c) => c.id) ?? []).length *
+    Math.min(LEAD_IN_CONCEPTS, opts.previous?.concepts.length ?? 0) *
       EST.review +
     lesson.guesses.length * EST.guess +
     readMin * 60 +

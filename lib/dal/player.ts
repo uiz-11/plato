@@ -63,12 +63,9 @@ import {
   skipLesson,
   stepOf,
   unskipLesson,
-  warmupPrompts,
-  warmupSource,
   type LessonEvent,
   type LessonShape,
   type LessonStep,
-  type WarmupPrompt,
 } from "@/lib/engine/lesson"
 import {
   checkpointQueueAfter,
@@ -169,7 +166,6 @@ export interface PlayerFrameView {
   steps: {
     lessonId: string
     current: LessonStep | null
-    hasWarmup: boolean
   } | null
   /**
    * *Mark as skipped* in ⋯, while a lesson that is not yet done is the
@@ -264,22 +260,6 @@ export interface RecallUnitView {
   concepts: { id: string; statement: string }[]
   /** What the client needs to size the Recall exercise queue. */
   exercises: Pick<Exercise, "id" | "pool" | "concepts">[]
-}
-
-/** Warm up (WF-E1): the source lesson's prompts, each with its answer. */
-export interface WarmupUnitView {
-  kind: "warmup"
-  courseId: string
-  lessonId: string
-  /** "Picking up where you stopped" (WF-E4.1). */
-  pickingUp: boolean
-  /** "from Lesson 2". */
-  sourceNumber: number
-  /** Each prompt with its answer box's draft key (v1.3 D4, D59). */
-  prompts: { prompt: HastRoot; answer: HastRoot; draftKey: string }[]
-  index: number
-  /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
-  drafts: Record<string, DraftView>
 }
 
 /** Guess first (WF-E2): each guess with its options, in authored order. */
@@ -429,7 +409,6 @@ export interface CourseCompleteUnitView {
 
 export type PlayerUnitView =
   | ReviewUnitView
-  | WarmupUnitView
   | GuessUnitView
   | ReadUnitView
   | RecallUnitView
@@ -519,38 +498,23 @@ export function lessonTeaching(cp: CourseState, conceptId: string) {
 }
 
 /**
- * The estimate of a lesson target's first budget unit in a session (§7.7),
- * counting the warm-up prompts that will show (v1.3 D36).
+ * The estimate of a lesson target's first budget unit in a session (§7.7).
+ * The lead-in is review items, never part of it (v1.4 D25).
  */
-export function lessonEstimate(
-  db: Conn,
-  cp: CourseState,
-  lessonId: string,
-  sessionId: string
-): number {
+export function lessonEstimate(cp: CourseState, lessonId: string): number {
   const loaded = cp.loaded.lessonsById.get(lessonId)
   if (!loaded) throw new Error(`No lesson ${lessonId}`)
   const row = cp.lessons.get(lessonId)
-  const warmup = warmupIn(db, cp, lessonId, sessionId)
-  return lessonUnitEstimate(
-    entryPosition(row, sessionId, warmup.prompts.length),
-    {
-      warmupCount: warmup.prompts.length,
-      guessCount: loaded.lesson.guesses.length,
-      readMinutes: loaded.readMinutes,
-      recallQueueLength: row?.recallQueue?.length ?? null,
-    }
-  )
+  return lessonUnitEstimate(entryPosition(row), {
+    guessCount: loaded.lesson.guesses.length,
+    readMinutes: loaded.readMinutes,
+    recallQueueLength: row?.recallQueue?.length ?? null,
+  })
 }
 
-function targetEstimate(
-  db: Conn,
-  cp: CourseState,
-  target: Target,
-  sessionId: string
-): number {
+function targetEstimate(cp: CourseState, target: Target): number {
   return target.kind === "lesson"
-    ? lessonEstimate(db, cp, target.lessonId, sessionId)
+    ? lessonEstimate(cp, target.lessonId)
     : checkpointExerciseEstimate
 }
 
@@ -627,8 +591,6 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     if (!cp) throw new Error(`Session ${row.id} has a lesson but no course`)
     const loaded = cp.loaded.lessonsById.get(pos.lessonId)
     if (!loaded) throw new Error(`No lesson ${pos.lessonId}`)
-    const warmup = warmupIn(tx, cp, pos.lessonId, row.id)
-    const hasWarmup = warmup.prompts.length > 0
     const before = readLessonRow(tx, {
       courseId: cp.course.id,
       lessonId: pos.lessonId,
@@ -636,7 +598,6 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
     const entered = enterLesson(before, pos.lessonId, {
       now: at,
       sessionId: row.id,
-      warmupCount: warmup.prompts.length,
     })
     if (entered.row !== before) {
       const values = fromLessonProgress(cp.course.id, entered.row)
@@ -673,7 +634,6 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
       cp,
       lessonId: pos.lessonId,
       pickingUp: entered.pickingUp,
-      warmup,
     }
     return {
       ...base,
@@ -686,33 +646,30 @@ function buildView(tx: Tx, row: SessionRow, at: number, day: Day): PlayerView {
         steps: {
           lessonId: pos.lessonId,
           current: stepOf(lessonPos),
-          hasWarmup,
         },
         skip:
           lessonPos.step === "done" ? null : { lessonId: pos.lessonId, number },
         timeUp: { unit: "lesson", step: stepOf(lessonPos) },
       },
       unit:
-        lessonPos.step === "warmup"
-          ? warmupUnit(ctx, lessonPos.index)
-          : lessonPos.step === "guess"
-            ? guessUnit(ctx, lessonPos.index)
-            : lessonPos.step === "read"
-              ? readUnit(ctx)
-              : kind === "recall-write-tick"
-                ? recallUnit(
-                    tx,
-                    cp,
-                    pos.lessonId,
-                    entered.row.recallText,
-                    lessonPos,
-                    entered.pickingUp
-                  )
-                : recallExercisesUnit(
-                    ctx,
-                    entered.row.recallQueue ?? [],
-                    lessonPos
-                  ),
+        lessonPos.step === "guess"
+          ? guessUnit(ctx, lessonPos.index)
+          : lessonPos.step === "read"
+            ? readUnit(ctx)
+            : kind === "recall-write-tick"
+              ? recallUnit(
+                  tx,
+                  cp,
+                  pos.lessonId,
+                  entered.row.recallText,
+                  lessonPos,
+                  entered.pickingUp
+                )
+              : recallExercisesUnit(
+                  ctx,
+                  entered.row.recallQueue ?? [],
+                  lessonPos
+                ),
     }
   }
 
@@ -953,13 +910,6 @@ export const reviewDraftKey = (
   promptIndex: number
 ) => `review:${courseId}:${conceptId}:${promptIndex}`
 
-/** The draft key of a warm-up prompt's unrevealed text (v1.3 D4). */
-export const warmupDraftKey = (
-  courseId: string,
-  lessonId: string,
-  conceptId: string
-) => `warmup:${courseId}:${lessonId}:${conceptId}`
-
 /** The draft key of a short answer's text (§6). */
 export const shortDraftKey = (courseId: string, exerciseId: string) =>
   `short:${courseId}:${exerciseId}`
@@ -970,7 +920,6 @@ interface LessonCtx {
   cp: CourseState
   lessonId: string
   pickingUp: boolean
-  warmup: SessionWarmup
 }
 
 export function lessonOf(cp: CourseState, lessonId: string) {
@@ -1024,64 +973,6 @@ export function reviewedInSession(
     )
     .all()
   return new Set(rows.flatMap((r) => (r.conceptId ? [r.conceptId] : [])))
-}
-
-/** A lesson's warm-up in a session; no prompts means no warm-up. */
-export interface SessionWarmup {
-  sourceId: string | null
-  prompts: WarmupPrompt[]
-}
-
-/**
- * A lesson's warm-up in a session: its source lesson (§7.3) and the prompts
- * left after the session's reviews. Everything that asks whether a lesson
- * has a warm-up, or how long it is, reads it here (v1.3 D36).
- */
-export function warmupIn(
-  db: Conn,
-  cp: CourseState,
-  lessonId: string,
-  sessionId: string
-): SessionWarmup {
-  const sourceId = warmupSource(cp, lessonId)
-  if (sourceId === null) return { sourceId, prompts: [] }
-  return {
-    sourceId,
-    prompts: warmupPrompts(
-      lessonOf(cp, sourceId).lesson,
-      reviewedInSession(db, sessionId, cp.course.id)
-    ),
-  }
-}
-
-function warmupUnit(
-  { tx, cp, lessonId, pickingUp, warmup: w }: LessonCtx,
-  index: number
-): WarmupUnitView {
-  if (w.sourceId === null || w.prompts.length === 0)
-    throw new Error(`Lesson ${lessonId} has no warm-up`)
-  const rendered = renderedLesson(cp.course.id, w.sourceId)
-  const prompts = w.prompts.map((p) => {
-    const r = rendered.concepts[p.conceptId]?.[p.promptIndex]
-    if (!r) throw new Error(`No prompt for ${p.conceptId}`)
-    return {
-      ...r,
-      draftKey: warmupDraftKey(cp.course.id, lessonId, p.conceptId),
-    }
-  })
-  return {
-    kind: "warmup",
-    courseId: cp.course.id,
-    lessonId,
-    pickingUp,
-    sourceNumber: lessonNumber(cp.course, w.sourceId),
-    prompts,
-    index,
-    drafts: draftsOf(
-      tx,
-      prompts.map((p) => p.draftKey)
-    ),
-  }
 }
 
 function guessUnit(
@@ -1511,7 +1402,7 @@ export async function applyPlayerEvent(
     if (!row) throw new DalError("unknown_session", `No session ${sessionId}`)
     if (row.lastEventId === env.id) return { ok: true }
     if (
-      (env.event.kind === "answer" || env.event.kind === "warmup-next") &&
+      env.event.kind === "answer" &&
       tx
         .select({ id: attempt.id })
         .from(attempt)
@@ -1627,7 +1518,11 @@ function applyReviewEvent(
       conceptId: item.conceptId,
       exerciseId:
         item.version.kind === "exercise" ? item.version.exerciseId : null,
-      response: withCleanTyped(event.answer),
+      // A lead-in answer is marked so the daily cap leaves it out (v1.4
+      // D24); the client never sends the mark.
+      response: item.leadIn
+        ? { ...withCleanTyped(event.answer), leadIn: true }
+        : withCleanTyped(event.answer),
       ...marked,
       isRetry,
       day,
@@ -1652,7 +1547,14 @@ function applyReviewEvent(
   const sched = tx.select().from(conceptSchedule).where(where).get()
   if (sched) {
     const touched = reviewEventConcepts(
-      { context: "review", isRetry, conceptId: item.conceptId },
+      item.leadIn
+        ? {
+            context: "lead-in",
+            isRetry,
+            conceptId: item.conceptId,
+            due: item.leadIn.due,
+          }
+        : { context: "review", isRetry, conceptId: item.conceptId },
       new Map([[sched.conceptId, sched]]),
       day
     )
@@ -1952,9 +1854,7 @@ function applyLessonEvent(
     }
   }
 
-  const warmup = warmupIn(tx, cp, pos.lessonId, row.id)
   const shape: LessonShape = {
-    warmupCount: warmup.prompts.length,
     guessCount: lesson.guesses.length,
     recallQueueLength: current.recallQueue?.length ?? 0,
   }
@@ -2019,45 +1919,6 @@ function applyLessonEvent(
   }
 
   switch (event.kind) {
-    case "warmup-next": {
-      const position = advance({ kind: "warmup-next" })
-      // The prompt just left is one attempt row, never an answer to grade or
-      // schedule (v1.3 D1, D2).
-      // A saved index past the warm-up's prompts (its content changed) still
-      // moves on; there is no prompt to record.
-      const index = from.step === "warmup" ? from.index : -1
-      const prompt = warmup.prompts[index]
-      if (prompt) {
-        const typed = cleanTyped(event.typed)
-        tx.insert(attempt)
-          .values({
-            id: env.id,
-            sessionId: row.id,
-            context: "warmup",
-            courseId,
-            conceptId: prompt.conceptId,
-            response: {
-              lesson: pos.lessonId,
-              prompt: index,
-              ...(typed ? { typed } : {}),
-            },
-            isRetry: false,
-            day,
-            answeredAt: at,
-          })
-          .run()
-        tx.delete(draft)
-          .where(
-            eq(
-              draft.key,
-              warmupDraftKey(courseId, pos.lessonId, prompt.conceptId)
-            )
-          )
-          .run()
-      }
-      save(position)
-      return moved(position)
-    }
     case "guess-lock": {
       const position = advance({ kind: "guess-lock" })
       if (from.step !== "guess") throw bad("Not at a guess")
@@ -2214,7 +2075,7 @@ function afterTarget(
     finished,
     next:
       cp && target
-        ? { target, estimateSeconds: targetEstimate(tx, cp, target, row.id) }
+        ? { target, estimateSeconds: targetEstimate(cp, target) }
         : null,
   })
   if (position.unit === "checkpoint" && cp) {
@@ -2232,7 +2093,7 @@ function afterTarget(
 // --- Exit and drafts --------------------------------------------------------
 
 const DRAFT_KEY =
-  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|warmup:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+|read:[a-z0-9-]+:[a-z0-9-]+)$/
+  /^(recall:[a-z0-9-]+:[a-z0-9-]+|short:[a-z0-9-]+:[a-z0-9-]+|review:[a-z0-9-]+:[a-z0-9-]+:[0-9]+|read:[a-z0-9-]+:[a-z0-9-]+)$/
 
 /**
  * A Read place is kept only while its lesson has not got past Read (D22),
@@ -2417,17 +2278,12 @@ function restoreSkippedTo(tx: Tx, row: SessionRow, skipEventId: string) {
     now.lastSessionId !== row.id
   )
     return
-  const warmupCount = warmupIn(tx, cp, lessonId, row.id).prompts.length
   // `before` is a stored row, so it is read as the engine reads it. A row
   // saved at Add to your answers never gets here: loading it completes it
   // (v1.4 D7), and a completed lesson returned above.
   const untouched = samePosition(
     now.position,
-    entryPosition(
-      before ? toLessonProgress(before) : undefined,
-      row.id,
-      warmupCount
-    )
+    entryPosition(before ? toLessonProgress(before) : undefined)
   )
   if (!untouched) return
   const where = and(

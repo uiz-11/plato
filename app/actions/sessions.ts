@@ -11,6 +11,8 @@ const StartSession = z.strictObject({
   kind: z.enum(["standard", "reviews_only", "full_lesson"]),
   courseId: Id.optional(),
   fromCourse: z.boolean().optional(),
+  // Only **Keep going** sends it (v1.4 D22).
+  keepGoing: z.literal(true).optional(),
 })
 
 /**
