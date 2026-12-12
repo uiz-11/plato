@@ -246,7 +246,9 @@ describe("Pause all and Resume all (T009)", () => {
     expect(after.at(-1)).toMatchObject({ status: "committed" })
     expect(h.calls).toHaveLength(3)
 
-    // No fixture call starts in 60 s of the runner looking at the queue.
+    // Y's limit is lifted, so nothing but the pauses keeps a build from
+    // running: no fixture call starts in 60 s of the runner looking.
+    h.conn.blocked.delete("r1")
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
     const ticks = vi.spyOn(h.runner, "tick")
     h.runner.start()
@@ -260,8 +262,7 @@ describe("Pause all and Resume all (T009)", () => {
     vi.useRealTimers()
     ticks.mockRestore()
 
-    // Y's limit is lifted; a build created afterwards runs as usual.
-    h.conn.blocked.delete("r1")
+    // A build created afterwards runs as usual.
     const v = h.submit("leap-years").buildId
     h.restart()
     await h.drain()
