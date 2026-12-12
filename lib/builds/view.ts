@@ -272,15 +272,22 @@ export function buildDetail(
     )
     .orderBy(asc(buildActivity.id))
     .all()
-  // The latest step not yet committed. A step that failed stays uncommitted
-  // while the build waits to retry, but the pause then lands at once (D31).
+  // The latest step not yet committed in the current stage attempt. A step
+  // that failed stays uncommitted while the build waits to retry, but the
+  // pause then lands at once (D31); one of an earlier attempt stays so for
+  // good, as the next attempt starts after it, so it is not looked at.
   const running =
     row.state === "building"
       ? (db
           .select({ kind: buildStep.kind, name: buildStep.name })
           .from(buildStep)
           .where(
-            and(eq(buildStep.buildId, buildId), eq(buildStep.status, "running"))
+            and(
+              eq(buildStep.buildId, buildId),
+              eq(buildStep.status, "running"),
+              eq(buildStep.stage, row.stage),
+              eq(buildStep.attempt, stages.get(row.stage)?.attempts ?? 0)
+            )
           )
           .orderBy(desc(buildStep.seq))
           .get() ?? null)
@@ -324,14 +331,26 @@ export function buildsVersion(db: Db, at: number): string {
     .select({ id: max(buildActivity.id) })
     .from(buildActivity)
     .get()
-  // A new step starts with no activity line; a pause names it (v1.4 FR-005).
+  // A step starts, and may commit, with no activity line; a pause names the
+  // one running (v1.4 FR-005).
   const st = db
-    .select({ u: max(buildStep.startedAt), n: sql<number>`count(*)` })
+    .select({
+      u: max(buildStep.startedAt),
+      n: sql<number>`count(*)`,
+      c: sql<number>`count(*) filter (where ${buildStep.status} = 'committed')`,
+    })
     .from(buildStep)
     .get()
-  return [b?.n, b?.u, s?.u, a?.id, st?.u, st?.n, Math.floor(at / 60_000)].join(
-    "|"
-  )
+  return [
+    b?.n,
+    b?.u,
+    s?.u,
+    a?.id,
+    st?.u,
+    st?.n,
+    st?.c,
+    Math.floor(at / 60_000),
+  ].join("|")
 }
 
 /** The most recent in-app builds that ended, newest first. */
