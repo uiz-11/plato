@@ -69,6 +69,30 @@ test("Lesson 2 the day after Lesson 1 asks three reviews, then Guess first with 
     else expect(after[c]).toEqual(before[c])
 })
 
+test("a look-back at a review hides the lesson's steps row, and it comes back on Next (#175) @phone", async ({
+  page,
+}) => {
+  lesson1Done()
+  await page.goto("/")
+  await page.getByRole("button", { name: "Start session" }).click()
+  for (let n = 1; n <= 3; n++) {
+    await page.getByRole("button", { name: "Show answer" }).click()
+    await ratingsReady(page)
+    await page.getByRole("button", { name: "Remembered" }).click()
+  }
+  await expectGuessFirstOfThree(page)
+
+  await page.getByRole("button", { name: /Previous/ }).click()
+  await expect(
+    page.getByRole("heading", { name: `Review 3 of 3 · ${ENC.title}` })
+  ).toBeVisible()
+  await expect(page.getByRole("list", { name: "Lesson steps" })).toHaveCount(0)
+  await expect(page.getByRole("main").getByText(/^Step \d of 3/)).toHaveCount(0)
+
+  await page.getByRole("button", { name: /Next/ }).click()
+  await expectGuessFirstOfThree(page)
+})
+
 test("Keep going opens the next lesson with no lead-in (v1.4 D22) @phone", async ({
   page,
 }) => {
