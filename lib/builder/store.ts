@@ -78,16 +78,18 @@ export function createBuild(
 ): void {
   db.transaction((tx) => {
     const last = tx
-      .select({ seq: max(build.seq) })
+      .select({ seq: max(build.seq), order: max(build.queueOrder) })
       .from(build)
-      .get()?.seq
+      .get()
     const first =
       carry?.stage ??
       (b.targetKind && isPartKind(b.targetKind) ? "write" : null)
     tx.insert(build)
       .values({
         ...b,
-        seq: (last ?? 0) + 1,
+        seq: (last?.seq ?? 0) + 1,
+        // After every other build, whatever **Continue** has moved (v1.4 D19).
+        queueOrder: Math.max(last?.seq ?? 0, last?.order ?? 0) + 1,
         ...(first ? { stage: first, progress: progressAt(0, first) } : {}),
         createdAt: at,
         updatedAt: at,
@@ -149,6 +151,7 @@ export function loadBuild(db: Conn, id: string): BuildSnapshot {
     state: row.state,
     stage: row.stage,
     pauseReason: row.pauseReason,
+    pauseRequestedAt: row.pauseRequestedAt,
     notBuiltReason: row.notBuiltReason,
     courseId: row.courseId,
     progress: row.progress,
@@ -190,6 +193,7 @@ function applyIn(
       state: next.state,
       stage: next.stage,
       pauseReason: next.pauseReason,
+      pauseRequestedAt: next.pauseRequestedAt,
       notBuiltReason: next.notBuiltReason,
       courseId: next.courseId,
       progress: next.progress,

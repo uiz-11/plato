@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { applyEvent, createBuild, loadBuild } from "@/lib/builder/store"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
 import { openDb } from "@/lib/db/client"
+import { migrate } from "@/lib/db/migrate"
 import { build, buildStage, courseRequest } from "@/lib/db/schema"
 import { partStatus } from "@/lib/engine/status"
 import { createTestDb } from "@/test/db"
@@ -172,6 +173,7 @@ describe("the build status of a lesson", () => {
         ...rows()[0],
         id: "done",
         seq: 99,
+        queueOrder: null, // an ended build, as after a restore
         state: "done",
         notBuiltReason: null,
       })
@@ -293,7 +295,7 @@ describe("migration 0009 on a v1.1 database", () => {
       )
     })
 
-    applyMigrations(db, { migrationsFolder: all })
+    migrate(db) // every migration, the way the app applies them
 
     const kinds = Object.fromEntries(
       db
