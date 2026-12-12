@@ -9,7 +9,7 @@
 
 import { randomUUID } from "node:crypto"
 
-import { and, desc, eq, gt, inArray, ne, notInArray } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, ne, notInArray } from "drizzle-orm"
 
 import {
   applyEvent,
@@ -24,6 +24,7 @@ import {
   isPartKind,
   MAX_GATE_ATTEMPTS,
   type BuildStage,
+  type BuildState,
   type PauseReason,
 } from "@/lib/builder/types"
 import { TransitionError } from "@/lib/builder/machine"
@@ -368,14 +369,28 @@ export type PauseResult = { ok: true } | { ok: false; reason: "not_pausable" }
  * nothing.
  */
 export function pauseBuild(deps: ActionDeps, buildId: string): PauseResult {
-  const refused = { ok: false, reason: "not_pausable" } as const
+  if (!pauseOne(deps, buildId, false))
+    return { ok: false, reason: "not_pausable" }
+  deps.runner.poke()
+  return { ok: true }
+}
+
+/**
+ * Pauses one build in its own transaction, as *Pause build* does; with
+ * `platoToo`, a build Plato paused also becomes the learner's (FR-010).
+ * False, writing nothing, when the build cannot be paused now.
+ */
+function pauseOne(deps: ActionDeps, buildId: string, platoToo: boolean) {
   const row = appBuild(deps.db, buildId)
-  if (!row || !RUNNABLE_KINDS.includes(row.targetKind)) return refused
+  if (!row || !RUNNABLE_KINDS.includes(row.targetKind)) return false
   let building: boolean
   try {
     building = deps.db.transaction(() => {
-      const { state } = loadBuild(deps.db, buildId)
-      if (state === "queued")
+      const { state, pauseReason } = loadBuild(deps.db, buildId)
+      if (
+        state === "queued" ||
+        (platoToo && state === "paused" && pauseReason !== "learner")
+      )
         applyEvent(
           deps.db,
           buildId,
@@ -393,12 +408,92 @@ export function pauseBuild(deps: ActionDeps, buildId: string): PauseResult {
       return state === "building"
     })
   } catch (error) {
-    if (error instanceof TransitionError) return refused
+    if (error instanceof TransitionError) return false
     throw error
   }
   if (building) deps.runner.wakeRetry(buildId)
+  return true
+}
+
+/** What *Pause all* or *Resume all* did, build by build (v1.4 D35). */
+export interface AllResult {
+  /** Paused, asked to pause, continued or kept running, in the order taken. */
+  changed: string[]
+  /** Left as they were: changed meanwhile, or nothing to continue. */
+  skipped: string[]
+}
+
+/** The active app builds the runner takes, in queue order (v1.4 D36). */
+function inQueueOrder(db: Db, states: readonly string[]) {
+  return db
+    .select({
+      id: build.id,
+      state: build.state,
+      pauseReason: build.pauseReason,
+      pauseRequestedAt: build.pauseRequestedAt,
+    })
+    .from(build)
+    .where(
+      and(
+        eq(build.origin, "app"),
+        inArray(build.state, [...states] as BuildState[]),
+        inArray(build.targetKind, [...RUNNABLE_KINDS])
+      )
+    )
+    .orderBy(asc(build.queueOrder), asc(build.seq))
+    .all()
+}
+
+/**
+ * *Pause all builds* (v1.4 FR-010): pauses each *Queued*, *Building* or
+ * Plato-paused build in its own transaction, as *Pause build* would, and a
+ * Plato pause becomes the learner's. A build that changed meanwhile, such as
+ * one cancelled in another tab, is skipped. Nothing is stored for "all", so
+ * a build started afterwards runs as usual.
+ */
+export function pauseAll(deps: ActionDeps): AllResult {
+  const result: AllResult = { changed: [], skipped: [] }
+  for (const b of inQueueOrder(deps.db, ACTIVE_BUILD_STATES)) {
+    if (b.state === "paused" && b.pauseReason === "learner") continue
+    if (b.state === "building" && b.pauseRequestedAt !== null) continue
+    const paused = pauseOne(deps, b.id, true)
+    result[paused ? "changed" : "skipped"].push(b.id)
+  }
   deps.runner.poke()
-  return { ok: true }
+  return result
+}
+
+/**
+ * *Resume all builds* (v1.4 FR-011): continues each *Paused* build in
+ * `queue_order`, each in its own transaction, as *Continue* would, so the
+ * learner's pauses rejoin the end in the order they had before (D36). A
+ * build that changed meanwhile, or whose pause resumes by itself, is
+ * skipped; one whose cause remains pauses again when it reaches the front.
+ * A *Pausing* build drops its request and keeps running, in its place (D37).
+ */
+export function resumeAll(deps: ActionDeps): AllResult {
+  const result: AllResult = { changed: [], skipped: [] }
+  for (const b of inQueueOrder(deps.db, ["paused", "building"])) {
+    if (b.state === "building" && b.pauseRequestedAt === null) continue
+    const ok =
+      b.state === "paused"
+        ? continueBuild(deps, b.id).ok
+        : keepRunning(deps, b.id)
+    result[ok ? "changed" : "skipped"].push(b.id)
+  }
+  deps.runner.poke()
+  return result
+}
+
+/** Drops a *Pausing* build's request; false if it is not *Pausing* now. */
+function keepRunning(deps: ActionDeps, buildId: string): boolean {
+  try {
+    applyEvent(deps.db, buildId, { type: "withdraw_pause" }, deps.now())
+    return true
+  } catch (error) {
+    if (error instanceof TransitionError) return false
+    throw error
+  }
 }
 
 /**
