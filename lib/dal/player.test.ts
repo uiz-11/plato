@@ -1037,6 +1037,17 @@ describe("lesson steps", () => {
       heading: "Lesson 1 complete",
       line: "Next, Lesson 2: How can you tell that a file you downloaded is exactly the one its author published?",
     })
+    // The first open's view is built from the course after the completion:
+    // an open right after it shows the same, and Syllabus already counts it.
+    expect(await getPlayerUnit(id)).toEqual(done)
+    const syllabus = await getSyllabusView(ENC)
+    expect(syllabus.completed).toBe("1 of 4 completed")
+    expect(
+      syllabus.modules[0].lessons.map((l) => [l.number, l.statusLabel])
+    ).toEqual([
+      [1, "Completed"],
+      [2, "Not started"],
+    ])
 
     // A second open, later, writes nothing.
     const rows = learnerRows()
@@ -1309,6 +1320,52 @@ describe("lesson steps", () => {
     expect(lessonRow("hash-functions")!.position).toEqual({
       step: "guess",
       index: 1,
+    })
+  })
+
+  it("undo keeps a Skipped lesson saved at Add to your answers completed once the skip loaded it (v1.4 D7)", async () => {
+    putLesson(db, ENC, L1, { at: at - 864e5, position: { step: "read" } })
+    // Lesson 2 was left at Add to your answers before v1.4, then skipped
+    // from the Syllabus; every later lesson is Skipped too, so it is next.
+    putLesson(db, ENC, "hash-functions", {
+      at: at - 2 * 864e5,
+      position: { step: "answers", index: 0 },
+      skipped: true,
+      lastSessionId: "earlier",
+    })
+    for (const l of ["key-exchange", "signatures"])
+      db.insert(lessonProgress)
+        .values({
+          courseId: ENC,
+          lessonId: l,
+          skipped: true,
+          position: null,
+          updatedAt: at - 864e5,
+        })
+        .run()
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    const skipId = randomUUID()
+    await send(id, await getPlayerUnit(id), { kind: "skip-lesson" }, skipId)
+    expect(sessionRow(id).position).toEqual({
+      unit: "lesson",
+      lessonId: "hash-functions",
+    })
+    // Loading it completes it in the same step (D7), so undo has nothing
+    // of it to put back: it stays Completed and is not Skipped again.
+    const done = await getPlayerUnit(id)
+    expect(done.unit).toMatchObject({
+      kind: "recall-exercises",
+      complete: { heading: "Lesson 2 complete" },
+    })
+    expect(await undoPlayerSkip(id, L1, skipId)).toEqual({ ok: true })
+    expect(lessonRow("hash-functions")).toMatchObject({
+      skipped: false,
+      completedAt: at,
+      position: { step: "done" },
+    })
+    expect(lessonRow()).toMatchObject({
+      skipped: false,
+      position: { step: "read" },
     })
   })
 

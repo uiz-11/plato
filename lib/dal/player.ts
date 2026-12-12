@@ -2415,6 +2415,9 @@ function restoreSkippedTo(tx: Tx, row: SessionRow, skipEventId: string) {
   )
     return
   const warmupCount = warmupIn(tx, cp, lessonId, row.id).prompts.length
+  // `before` is a stored row, so it is read as the engine reads it. A row
+  // saved at Add to your answers never gets here: loading it completes it
+  // (v1.4 D7), and a completed lesson returned above.
   const untouched = samePosition(
     now.position,
     entryPosition(
