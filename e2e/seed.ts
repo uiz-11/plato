@@ -510,7 +510,7 @@ export class Seed {
    * `sessionId` when given.
    */
   attempt(
-    context: "review" | "checkpoint",
+    context: "review" | "checkpoint" | "recall",
     courseId: string,
     opts: {
       offset: number
