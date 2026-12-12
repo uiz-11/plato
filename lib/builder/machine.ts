@@ -94,7 +94,6 @@ const PAUSE_MESSAGES: Record<PauseReason, string> = {
   different_account: "Paused: a different ChatGPT account is active",
   interrupted: "Paused: the interrupted work needs approval to repeat",
   learner: "Paused by the learner",
-  all: "Paused: all builds are paused",
 }
 
 /** A new build: every stage waiting, nothing done (FR-017). */

@@ -471,7 +471,7 @@ describe("a learner's pause request (v1.4 FR-005)", () => {
   })
 })
 
-describe("the queue order of a build (v1.4 D3)", () => {
+describe("the queue order of a build (v1.4 D19)", () => {
   const order = (id: string) =>
     db
       .select({ seq: build.seq, queueOrder: build.queueOrder })

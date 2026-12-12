@@ -88,7 +88,7 @@ export function createBuild(
       .values({
         ...b,
         seq: (last?.seq ?? 0) + 1,
-        // After every other build, whatever **Continue** has moved (v1.4 D3).
+        // After every other build, whatever **Continue** has moved (v1.4 D19).
         queueOrder: Math.max(last?.seq ?? 0, last?.order ?? 0) + 1,
         ...(first ? { stage: first, progress: progressAt(0, first) } : {}),
         createdAt: at,

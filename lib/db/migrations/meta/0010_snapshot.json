@@ -456,7 +456,7 @@
         },
         "build_pause_reason": {
           "name": "build_pause_reason",
-          "value": "(\"build\".\"state\" = 'paused') = (\"build\".\"pause_reason\" IS NOT NULL) AND (\"build\".\"pause_reason\" IS NULL OR \"build\".\"pause_reason\" IN ('usage_limit', 'access_lost', 'not_eligible', 'different_account', 'interrupted', 'learner', 'all'))"
+          "value": "(\"build\".\"state\" = 'paused') = (\"build\".\"pause_reason\" IS NOT NULL) AND (\"build\".\"pause_reason\" IS NULL OR \"build\".\"pause_reason\" IN ('usage_limit', 'access_lost', 'not_eligible', 'different_account', 'interrupted', 'learner'))"
         },
         "build_not_built_reason": {
           "name": "build_not_built_reason",
@@ -1548,13 +1548,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
-        },
-        "builds_paused_at": {
-          "name": "builds_paused_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         },
         "updated_at": {
           "name": "updated_at",

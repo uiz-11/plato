@@ -67,8 +67,6 @@ export const settings = sqliteTable(
       .notNull()
       .default(15),
     hideTimer: bool("hide_timer").notNull().default(false),
-    // When the learner paused all builds (v1.4 FR-010); null while they run.
-    buildsPausedAt: ms("builds_paused_at"),
     updatedAt: ms("updated_at").notNull(),
   },
   (t) => [

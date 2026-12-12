@@ -103,8 +103,6 @@ export const PAUSE_REASONS = [
   "interrupted",
   /** The learner paused the build (v1.4 FR-005). Waits for Continue. */
   "learner",
-  /** The learner paused all builds (v1.4 FR-010). Resumes when they resume. */
-  "all",
 ] as const
 export type PauseReason = (typeof PAUSE_REASONS)[number]
 

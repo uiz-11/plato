@@ -127,7 +127,7 @@ it("keeps every build and child row, trigger and index, and passes the integrity
   ).toContainEqual(expect.objectContaining({ name: "pause_requested_at" }))
 })
 
-it("numbers every build that can still run by `seq`, leaves an ended one null, and adds the switch to settings", () => {
+it("numbers every build that can still run by `seq` and leaves an ended one null", () => {
   migrate(db)
   const order = db.$client
     .prepare("SELECT id, seq, queue_order AS qo FROM build ORDER BY seq")
@@ -137,22 +137,17 @@ it("numbers every build that can still run by `seq`, leaves an ended one null, a
     { id: "b2", seq: 2, qo: 2 }, // paused by the seeded interruption
     { id: "b3", seq: 3, qo: null }, // not built: ended before v1.4
   ])
-  expect(
-    db.$client.prepare("SELECT builds_paused_at AS at FROM settings").get()
-  ).toEqual({ at: null })
   expect(() =>
     db.$client.prepare("UPDATE build SET queue_order = 1 WHERE id = 'b2'").run()
   ).toThrow(/UNIQUE/)
 })
 
-it("accepts the learner and all reasons, refuses an unknown one, and raises a notice only for the old reasons", () => {
+it("accepts the learner reason, refuses an unknown one, and raises a notice only for the old reasons", () => {
   migrate(db)
   const d = db.$client
   const n = notices(d)
-  for (const reason of ["learner", "all"]) {
-    d.prepare("UPDATE build SET pause_reason = ? WHERE id = 'b1'").run(reason)
-    expect(notices(d)).toBe(n) // the learner's own pauses leave no notice
-  }
+  d.prepare("UPDATE build SET pause_reason = 'learner' WHERE id = 'b1'").run()
+  expect(notices(d)).toBe(n) // the learner's own pause leaves no notice
   d.prepare(
     "UPDATE build SET pause_reason = 'usage_limit' WHERE id = 'b1'"
   ).run()

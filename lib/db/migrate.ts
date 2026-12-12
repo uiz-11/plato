@@ -15,7 +15,7 @@ export const migrationsFolder = join(process.cwd(), "lib/db/migrations")
 /**
  * Applies pending migrations, then the schema edits SQL cannot make. The one
  * way to migrate: server start (instrumentation.ts), restore, the operator
- * scripts and the tests all come through here (v1.4 D1).
+ * scripts and the tests all come through here (v1.4 D17).
  */
 export function migrate(
   db: Db = getDb(),
@@ -37,7 +37,7 @@ export function migrate(
  * another connection keeps the old definition. better-sqlite3 refuses all
  * of it unless `unsafeMode` is on, so it is on for this call only.
  *
- * Does nothing when the table already allows `learner` and `all`, so it runs after
+ * Does nothing when the table already allows `learner`, so it runs after
  * every migration. Returns whether it changed the table.
  */
 export function widenPauseReasonCheck(db: Db): boolean {
@@ -47,11 +47,11 @@ export function widenPauseReasonCheck(db: Db): boolean {
       "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'build'"
     )
     .get() as { sql: string } | undefined
-  if (!row || row.sql.includes("'learner', 'all'")) return false
+  if (!row || row.sql.includes("'learner'")) return false
   const from = "'different_account', 'interrupted'"
   if (row.sql.split(from).length !== 2)
     throw new Error("The build table's pause reasons are not as 0010 expects")
-  const to = "'different_account', 'interrupted', 'learner', 'all'"
+  const to = "'different_account', 'interrupted', 'learner'"
   sqlite.unsafeMode(true)
   try {
     sqlite
