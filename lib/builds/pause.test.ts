@@ -8,7 +8,7 @@ import { asc, eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { CHECKED_PATH } from "@/lib/builder/evidence"
-import { applyEvent, loadBuild } from "@/lib/builder/store"
+import { applyEvent, loadBuild, StepStore } from "@/lib/builder/store"
 import { Workspace } from "@/lib/builder/workspace"
 import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
@@ -22,6 +22,7 @@ import { BRIEF_OUTAGE_MS, defaultSleep } from "./drive"
 import { appPublisher, readBuiltManifest } from "./publication"
 import { enqueuePartBuild } from "./queue"
 import { continueBuild, pauseBuild, type ActionDeps } from "./requests"
+import { activeBuilds } from "./view"
 
 let h: Harness
 beforeEach(() => {
@@ -578,6 +579,17 @@ describe("the queue around a learner's pause (D21, D22)", () => {
       for (const id of [a, a2, b]) expect(state(id).state).toBe("done")
     }, 120_000)
 
+    it("shows no queue position for a part its paused earlier part holds back", async () => {
+      const { a, a2, b } = await partsQueued()
+      expect(pause(a)).toEqual({ ok: true })
+      const shown = activeBuilds(h.db, h.clock.t)
+      expect(shown.map((x) => [x.id, x.queuePosition])).toEqual([
+        [b, 1],
+        [a2, null],
+        [a, null],
+      ])
+    }, 120_000)
+
     it("keeps a build Plato paused at the front when an earlier part ahead of it ends", async () => {
       const { a, a2, b } = await partsQueued()
       expect(pause(a)).toEqual({ ok: true })
@@ -591,6 +603,72 @@ describe("the queue around a learner's pause (D21, D22)", () => {
       expect(runOrder([a2, b])).toEqual([b, a2])
       for (const id of [a2, b]) expect(state(id).state).toBe("done")
     }, 120_000)
+  })
+})
+
+describe("a pause before an approved repeat (D20)", () => {
+  it("keeps the approval to repeat an interrupted step for the next Continue", async () => {
+    const a = h.submit("leap-years")
+    let outlines = 0
+    h.hook.fn = (_n, task) => {
+      if (task === "outline the course" && ++outlines <= 2) {
+        void h.runner.stop()
+        throw providerError("aborted")
+      }
+    }
+    await h.drain()
+    h.restart()
+    await h.drain()
+    h.restart()
+    await h.drain()
+    expect(state(a.buildId)).toMatchObject({
+      state: "paused",
+      pauseReason: "interrupted",
+    })
+    // Continue approves the repeat; a pause lands before it is used.
+    expect(resume(a.buildId)).toEqual({ ok: true })
+    const run = StepStore.prototype.run
+    const spy = vi
+      .spyOn(StepStore.prototype, "run")
+      .mockImplementationOnce(function (this: StepStore, ...args) {
+        h.db
+          .update(build)
+          .set({ pauseRequestedAt: h.clock.t })
+          .where(eq(build.id, a.buildId))
+          .run()
+        return run.apply(this, args as Parameters<typeof run>)
+      })
+    await h.drain()
+    spy.mockRestore()
+    expect(state(a.buildId)).toMatchObject({
+      state: "paused",
+      pauseReason: "learner",
+    })
+    expect(resume(a.buildId)).toEqual({ ok: true })
+    await h.drain()
+    expect(state(a.buildId).state).toBe("done")
+    expect(outlines).toBe(3)
+  }, 60_000)
+})
+
+describe("the queue as the build views show it (D22)", () => {
+  it("lists the build Plato paused first, then the queued ones, and the learner's last with no position", async () => {
+    const a = h.submit("leap-years")
+    const x = h.submit("how-encryption-works")
+    const q = h.submit("leap-years")
+    expect(pause(a.buildId)).toEqual({ ok: true })
+    applyEvent(
+      h.db,
+      x.buildId,
+      { type: "pause", reason: "usage_limit" },
+      ++h.clock.t
+    )
+    const shown = activeBuilds(h.db, h.clock.t)
+    expect(shown.map((y) => [y.id, y.queuePosition])).toEqual([
+      [x.buildId, 1],
+      [q.buildId, 2],
+      [a.buildId, null],
+    ])
   })
 })
 

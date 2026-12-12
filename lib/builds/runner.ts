@@ -586,6 +586,7 @@ export class BuildRunner {
         displayCheck: this.deps.displayCheck ?? null,
         fetchPage: this.deps.fetchPage,
         approveRepeat: this.approvals.delete(buildId),
+        keepApproval: () => void this.approvals.add(buildId),
         unusable: () => this.unusable(registrationId),
         halted: () => this.halted,
         onController: (controller) => {

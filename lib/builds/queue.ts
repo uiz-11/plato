@@ -175,11 +175,14 @@ function insert(
 
 /**
  * Queue order (v1.4 D22): the running build, then one Plato paused, which
- * keeps the front however `queue_order` changes behind it, then the rest by
- * `queue_order`.
+ * keeps the front however `queue_order` changes behind it, then the queued
+ * ones, all by `queue_order`; builds the learner paused, out of the queue,
+ * come last.
  */
 export const queueRank = [
-  sql`CASE ${build.state} WHEN 'building' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END`,
+  sql`CASE WHEN ${build.state} = 'building' THEN 0
+    WHEN ${build.state} = 'paused' AND ${build.pauseReason} <> 'learner' THEN 1
+    WHEN ${build.state} = 'queued' THEN 2 ELSE 3 END`,
   asc(build.queueOrder),
 ]
 
@@ -190,6 +193,24 @@ export const inQueue = or(
   ne(build.pauseReason, "learner")
 )
 
+/** No earlier active app build of its own request holds it back (v1.4 D22). */
+export function notHeldBack(db: Db) {
+  const earlier = alias(build, "earlier")
+  return notExists(
+    db
+      .select({ id: earlier.id })
+      .from(earlier)
+      .where(
+        and(
+          eq(earlier.requestId, build.requestId),
+          eq(earlier.origin, "app"),
+          inArray(earlier.state, [...ACTIVE_BUILD_STATES]),
+          lt(earlier.seq, build.seq)
+        )
+      )
+  )
+}
+
 /**
  * The in-app build at the front of the queue the runner can take, if any
  * (v1.4 D22): the first by `queueRank` that the learner has not paused and
@@ -197,7 +218,6 @@ export const inQueue = or(
  * Plato paused stays the front and holds every build behind it.
  */
 export function frontOfQueue(db: Db) {
-  const earlier = alias(build, "earlier")
   return (
     db
       .select()
@@ -208,19 +228,7 @@ export function frontOfQueue(db: Db) {
           inArray(build.state, [...ACTIVE_BUILD_STATES]),
           inArray(build.targetKind, [...RUNNABLE_KINDS]),
           inQueue,
-          notExists(
-            db
-              .select({ id: earlier.id })
-              .from(earlier)
-              .where(
-                and(
-                  eq(earlier.requestId, build.requestId),
-                  eq(earlier.origin, "app"),
-                  inArray(earlier.state, [...ACTIVE_BUILD_STATES]),
-                  lt(earlier.seq, build.seq)
-                )
-              )
-          )
+          notHeldBack(db)
         )
       )
       .orderBy(...queueRank)

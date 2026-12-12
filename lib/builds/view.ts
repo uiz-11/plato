@@ -26,7 +26,7 @@ import {
 } from "@/lib/db/schema"
 
 import { shortRequest } from "./notices"
-import { inQueue, queueRank } from "./queue"
+import { inQueue, notHeldBack, queueRank } from "./queue"
 import { catalogPartName, partProgress, type PartNamer } from "./part-label"
 
 /** The stages a lesson or checkpoint build runs (v1.2 D16, D45). */
@@ -162,7 +162,8 @@ function toSummary(
 
 /**
  * Positions in the in-app queue, by build id (FR-008), in the runner's order;
- * a build the learner paused is out of the queue and has none (v1.4 D22).
+ * a build the learner paused is out of the queue and has none, nor does one
+ * an earlier part of its request holds back (v1.4 D22).
  */
 function queuePositions(db: Db): Map<string, number> {
   const ids = db
@@ -172,7 +173,8 @@ function queuePositions(db: Db): Map<string, number> {
       and(
         eq(build.origin, "app"),
         inArray(build.state, [...ACTIVE_BUILD_STATES]),
-        inQueue
+        inQueue,
+        notHeldBack(db)
       )
     )
     .orderBy(...queueRank)
@@ -187,19 +189,26 @@ export function activeBuilds(
   name: PartNamer = catalogPartName
 ): BuildSummary[] {
   const positions = queuePositions(db)
-  return db
-    .select(summaryColumns)
-    .from(build)
-    .innerJoin(courseRequest, eq(courseRequest.id, build.requestId))
-    .where(
-      and(
-        eq(build.origin, "app"),
-        inArray(build.state, [...ACTIVE_BUILD_STATES])
+  return (
+    db
+      .select(summaryColumns)
+      .from(build)
+      .innerJoin(courseRequest, eq(courseRequest.id, build.requestId))
+      .where(
+        and(
+          eq(build.origin, "app"),
+          inArray(build.state, [...ACTIVE_BUILD_STATES])
+        )
       )
-    )
-    .orderBy(...queueRank)
-    .all()
-    .map((r) => toSummary(r, positions.get(r.id) ?? null, at, name))
+      .orderBy(...queueRank)
+      .all()
+      .map((r) => toSummary(r, positions.get(r.id) ?? null, at, name))
+      // The runner's order first; builds out of the queue or held back after.
+      .sort(
+        (x, y) =>
+          (x.queuePosition ?? Infinity) - (y.queuePosition ?? Infinity) || 0
+      )
+  )
 }
 
 /**

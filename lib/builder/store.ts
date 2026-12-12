@@ -334,6 +334,10 @@ export class StepStore {
   private stage: BuildStage = BUILD_STAGES[0]
   private attempt = 0
   private approved: boolean
+  /** The approval to repeat an interrupted step is still unused (FR-013). */
+  get approvalUnused(): boolean {
+    return this.approved
+  }
   /** Steps started in this process; running them again is a retry, not a restart. */
   private readonly live = new Set<number>()
 
