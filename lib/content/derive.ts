@@ -1,11 +1,11 @@
 // Values derived from content alone, never authored (§5.2): reading time,
 // lesson and course length, lesson count and citation numbers.
 
+import { leadInConcepts } from "@/lib/engine/lesson"
 import {
   EST,
   READ_WORDS_PER_MINUTE,
   RECALL_EXERCISES_MAX,
-  WARMUP_PROMPTS,
 } from "@/lib/engine/constants"
 
 import type { Course, Lesson } from "./schema"
@@ -63,16 +63,19 @@ export function readMinutes(markdown: string): number {
 }
 
 /**
- * A lesson's estimate in seconds (§7.7): warm-up (when it has one), Guess
- * first, Read, and Recall with the most Recall exercises.
+ * A lesson's estimate in seconds (§7.7): its lead-in reviews (v1.4 D25: the
+ * first three concepts of the lesson before it in syllabus order, none for a
+ * course's first), Guess first, Read, and Recall with the most Recall
+ * exercises.
  */
 export function lessonEstimateSeconds(
   lesson: Lesson,
   readMin: number,
-  opts: { warmup: boolean }
+  opts: { previous: Pick<Lesson, "concepts"> | null }
 ): number {
   return (
-    (opts.warmup ? WARMUP_PROMPTS * EST.warmupPrompt : 0) +
+    leadInConcepts(opts.previous?.concepts.map((c) => c.id) ?? []).length *
+      EST.review +
     lesson.guesses.length * EST.guess +
     readMin * 60 +
     EST.recallWrite +
@@ -87,7 +90,7 @@ export function checkpointEstimateSeconds(module: Course["modules"][number]) {
 
 /**
  * The course length in seconds: every lesson and checkpoint estimate. The
- * first lesson has no warm-up, since no other lesson is completed yet.
+ * first lesson has no lead-in, since no other lesson is completed yet.
  */
 export function courseLengthSeconds(
   course: Course,
@@ -95,7 +98,10 @@ export function courseLengthSeconds(
 ): number {
   const lessonSeconds = lessons.reduce(
     (sum, l, i) =>
-      sum + lessonEstimateSeconds(l.lesson, l.readMinutes, { warmup: i > 0 }),
+      sum +
+      lessonEstimateSeconds(l.lesson, l.readMinutes, {
+        previous: lessons[i - 1]?.lesson ?? null,
+      }),
     0
   )
   const checkpointSeconds = course.modules.reduce(

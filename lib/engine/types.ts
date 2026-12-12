@@ -3,7 +3,6 @@
 
 /** The finest resumable point inside a lesson (§7.3). */
 export type LessonPosition =
-  | { step: "warmup"; index: number }
   | { step: "guess"; index: number }
   | { step: "read" }
   | { step: "recall"; phase: "write" }
@@ -12,15 +11,20 @@ export type LessonPosition =
   | { step: "done" }
 
 /**
- * A lesson position as stored. Rows saved before v1.4 can be at Add to your
- * answers, which reads as `done` (v1.4 D7, `readPosition`).
+ * A lesson position as stored. Rows saved before v1.4 can be at Warm up,
+ * which reads as Guess first's first question (v1.4 D26), or at Add to your
+ * answers, which reads as `done` (D7).
  */
 export type StoredLessonPosition =
-  LessonPosition | { step: "answers"; index: number }
+  | LessonPosition
+  | { step: "warmup"; index: number }
+  | { step: "answers"; index: number }
 
-/** A stored position as the lesson reads it today (v1.4 D7). */
+/** A stored position as the lesson reads it today (v1.4 D7, D26). */
 export function readPosition(p: StoredLessonPosition): LessonPosition {
-  return p.step === "answers" ? { step: "done" } : p
+  if (p.step === "answers") return { step: "done" }
+  if (p.step === "warmup") return { step: "guess", index: 0 }
+  return p
 }
 
 /** Where a session is (§7.7). Lesson detail lives in `LessonPosition`. */

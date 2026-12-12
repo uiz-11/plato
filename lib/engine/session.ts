@@ -246,7 +246,6 @@ export function budgetAllows(input: {
 
 /** What the lesson step estimates need. */
 export interface LessonEstimateShape {
-  warmupCount: number
   guessCount: number
   readMinutes: number
   /** `recall_queue`'s length; before the ticks, the most it can be. */
@@ -255,7 +254,7 @@ export interface LessonEstimateShape {
 
 /**
  * The estimate of the rest of the budget unit that contains `position`. Budget
- * units are Warm up, Guess first, Read and Recall (§7.7), so a resumed step
+ * units are Guess first, Read and Recall (§7.7), so a resumed step
  * is sized by what is left of it.
  */
 export function lessonUnitEstimate(
@@ -264,8 +263,6 @@ export function lessonUnitEstimate(
 ): number {
   const exercises = s.recallQueueLength ?? RECALL_EXERCISES_MAX
   switch (position.step) {
-    case "warmup":
-      return (s.warmupCount - position.index) * EST.warmupPrompt
     case "guess":
       return (s.guessCount - position.index) * EST.guess
     case "read":
@@ -391,7 +388,6 @@ export function nextSessionPosition(input: NextUnitInput): SessionPosition {
 /** The unit the player loads at once (§8.4). */
 export type PlayerUnitKind =
   | "reviews"
-  | "warmup"
   | "guess"
   | "read"
   | "recall-write-tick"
@@ -413,8 +409,6 @@ export function playerUnitKind(
     case "lesson":
       if (!lesson) throw new Error("A lesson unit needs its lesson position")
       switch (lesson.step) {
-        case "warmup":
-          return "warmup"
         case "guess":
           return "guess"
         case "read":

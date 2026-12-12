@@ -6,7 +6,7 @@ import type { Lesson } from "@/lib/content/schema"
 import {
   RECALL_EXERCISES_MAX,
   RECALL_EXERCISES_MIN,
-  WARMUP_PROMPTS,
+  LEAD_IN_CONCEPTS,
 } from "./constants"
 import { UNBUILT_STATUS_WORD, unbuiltLine } from "./labels"
 import {
@@ -24,16 +24,15 @@ import type { Day, LessonPosition } from "./types"
 
 // --- Positions --------------------------------------------------------------
 
-export type LessonStep = "warmup" | "guess" | "read" | "recall"
+export type LessonStep = "guess" | "read" | "recall"
 
-/** Where a lesson starts: Warm up, or Guess first when it has no warm-up. */
-export function firstLessonPosition(hasWarmup: boolean): LessonPosition {
-  return hasWarmup ? { step: "warmup", index: 0 } : { step: "guess", index: 0 }
+/** Where a lesson starts: Guess first (v1.4 FR-001: Warm up is gone). */
+export function firstLessonPosition(): LessonPosition {
+  return { step: "guess", index: 0 }
 }
 
 /** The counts that decide where each step ends. */
 export interface LessonShape {
-  warmupCount: number
   guessCount: number
   /** `recall_queue`'s length, once the ticks are submitted. */
   recallQueueLength: number
@@ -41,10 +40,9 @@ export interface LessonShape {
 
 export function lessonShape(
   lesson: Pick<Lesson, "guesses">,
-  opts: { warmupCount: number; recallQueue: readonly string[] | null }
+  opts: { recallQueue: readonly string[] | null }
 ): LessonShape {
   return {
-    warmupCount: opts.warmupCount,
     guessCount: lesson.guesses.length,
     recallQueueLength: opts.recallQueue?.length ?? 0,
   }
@@ -52,7 +50,6 @@ export function lessonShape(
 
 /** The lesson events (§8.4) that move a lesson position. */
 export type LessonEvent =
-  | { kind: "warmup-next" }
   | { kind: "guess-lock" }
   | { kind: "read-done" }
   | { kind: "recall-write" }
@@ -65,8 +62,7 @@ export class PositionError extends Error {}
 /**
  * The position after `event`. Throws a `PositionError` when the event does
  * not belong at `position`, so a confused client cannot skip steps.
- * Steps: Warm up → Guess first → Read → Recall (write, tick, exercises) →
- * Add to your answers → done.
+ * Steps: Guess first → Read → Recall (write, tick, exercises) → done.
  */
 export function advanceLesson(
   position: LessonPosition,
@@ -78,11 +74,6 @@ export function advanceLesson(
       `${event.kind} does not apply at ${JSON.stringify(position)}`
     )
   switch (event.kind) {
-    case "warmup-next":
-      if (position.step !== "warmup") throw wrong()
-      return position.index + 1 < shape.warmupCount
-        ? { step: "warmup", index: position.index + 1 }
-        : { step: "guess", index: 0 }
     case "guess-lock":
       if (position.step !== "guess") throw wrong()
       return position.index + 1 < shape.guessCount
@@ -200,34 +191,35 @@ export interface EnteredLesson {
 }
 
 /**
- * Where a lesson is entered in session `sessionId`: its saved position, the
- * first position when it has none, and also the first position when it is at
- * its warm-up from an earlier session, whose prompts may differ from this
- * session's (v1.3 D37).
+ * Where a lesson is entered: its saved position, or the first position when
+ * it has none. A row stored at Warm up already reads as Guess first (v1.4
+ * D26, `readPosition`).
  */
 export function entryPosition(
-  row: Pick<LessonProgress, "position" | "lastSessionId"> | undefined,
-  sessionId: string,
-  warmupCount: number
+  row: Pick<LessonProgress, "position"> | undefined
 ): LessonPosition {
-  const position = row?.position ?? null
-  if (
-    position === null ||
-    (position.step === "warmup" && row?.lastSessionId !== sessionId)
-  )
-    return firstLessonPosition(warmupCount > 0)
-  // Past the prompts in the same session (its source changed meanwhile):
-  // the warm-up is over.
-  if (position.step === "warmup" && position.index >= warmupCount)
-    return { step: "guess", index: 0 }
-  return position
+  return row?.position ?? firstLessonPosition()
+}
+
+/**
+ * Whether a lesson is at its first step, for the lead-in (v1.4 D20): no row,
+ * or a row not _Completed_ at Guess first's first question. A row stored at
+ * Warm up reads as that position, so it counts too. Only the position is
+ * read.
+ */
+export function atFirstStep(
+  row: Pick<LessonProgress, "position" | "completedAt"> | undefined
+): boolean {
+  if (!row) return true
+  if (row.completedAt !== null) return false
+  const p = row.position
+  return p === null || (p.step === "guess" && p.index === 0)
 }
 
 /**
  * A lesson unit loads in a session: the row is created at the first position
  * if needed, a *Skipped* lesson resumes from its position (`skipped` cleared),
- * and `last_session_id` is set. A warm-up from an earlier session starts
- * again (`entryPosition`). "Picking up where you stopped" shows when the
+ * and `last_session_id` is set. "Picking up where you stopped" shows when the
  * lesson has a position from an earlier session.
  *
  * A *Completed* lesson only loads for its closing screen (position `done`,
@@ -236,7 +228,7 @@ export function entryPosition(
 export function enterLesson(
   row: LessonProgress | undefined,
   lessonId: string,
-  opts: { now: number; sessionId: string; warmupCount: number }
+  opts: { now: number; sessionId: string }
 ): EnteredLesson {
   if (row && lessonStatus(row) === "completed") {
     return { row, pickingUp: false }
@@ -244,7 +236,7 @@ export function enterLesson(
   const base = row ?? emptyRow(lessonId, opts.now)
   const pickingUp =
     base.position !== null && base.lastSessionId !== opts.sessionId
-  const position = entryPosition(base, opts.sessionId, opts.warmupCount)
+  const position = entryPosition(base)
   const unchanged =
     row !== undefined &&
     !row.skipped &&
@@ -282,11 +274,12 @@ function emptyRow(lessonId: string, now: number): LessonProgress {
 // --- Warm up ----------------------------------------------------------------
 
 /**
- * The warm-up's source: the other lesson in this course with the latest
- * `completed_at`, ties going to the later lesson in syllabus order. Null when
- * no other lesson is *Completed*, and then the lesson has no warm-up.
+ * The lead-in's source (v1.4 D21): the other lesson in this course with the
+ * latest `completed_at`, ties going to the later lesson in syllabus order. A
+ * skipped lesson has none, so it is never the source. Null when no other
+ * lesson is _Completed_, and then there is no lead-in.
  */
-export function warmupSource(
+export function leadInSource(
   cp: CourseProgress,
   lessonId: string
 ): string | null {
@@ -301,27 +294,11 @@ export function warmupSource(
   return best?.id ?? null
 }
 
-/** A warm-up prompt: a concept's first recall prompt. */
-export interface WarmupPrompt {
-  conceptId: string
-  promptIndex: 0
-}
-
-/**
- * The source lesson's concepts in authored order, less those `reviewed` in
- * the session, kept to the first three, each with its first recall prompt:
- * a reviewed concept gives way to the next one left, and with none left the
- * warm-up is shorter or empty (v1.3 D35, FR-013). Warm-ups change nothing in
- * the schedule.
- */
-export function warmupPrompts(
-  source: Pick<Lesson, "concepts">,
-  reviewed: ReadonlySet<string>
-): WarmupPrompt[] {
-  return source.concepts
-    .filter((c) => !reviewed.has(c.id))
-    .slice(0, WARMUP_PROMPTS)
-    .map((c) => ({ conceptId: c.id, promptIndex: 0 }))
+/** The lead-in's concepts: the source's first three, in authored order (D21). */
+export function leadInConcepts(
+  concepts: readonly string[]
+): readonly string[] {
+  return concepts.slice(0, LEAD_IN_CONCEPTS)
 }
 
 // --- Recall exercises -------------------------------------------------------
