@@ -112,7 +112,10 @@ export function readBuiltManifest(builtRoot: string): PublishedEntry[] {
 }
 
 /** Replaces the manifest atomically: a reader sees the old or the new one. */
-function writeBuiltManifest(builtRoot: string, entries: PublishedEntry[]) {
+export function writeBuiltManifest(
+  builtRoot: string,
+  entries: PublishedEntry[]
+) {
   mkdirSync(builtRoot, { recursive: true })
   const file = join(builtRoot, "published.json")
   const tmp = join(builtRoot, `.published-${randomUUID()}.json`)

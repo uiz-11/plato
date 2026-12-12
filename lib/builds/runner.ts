@@ -118,6 +118,8 @@ export class BuildRunner {
   private poked = false
   private current: { buildId: string; controller: AbortController } | null =
     null
+  /** The run of the build now *Building*, until its clean-up has ended. */
+  private run: { buildId: string; done: Promise<void> } | null = null
   /** The wait before a retry of the running build, if it is waiting (D31). */
   private retryWait: { buildId: string; controller: AbortController } | null =
     null
@@ -240,6 +242,19 @@ export class BuildRunner {
       return false
     }
     return true
+  }
+
+  /**
+   * `cancel`, then waits until the build's run, if it is running, has ended
+   * and cleaned up (v1.4 FR-009): nothing of it writes afterwards. A run
+   * that settles late, say a call that ignores the abort, is waited for. A
+   * build whose publication committed is waited for as it ends *Done*.
+   */
+  async cancelAndSettle(buildId: string): Promise<CancelResult> {
+    const result = await this.cancel(buildId)
+    const run = this.run
+    if (run?.buildId === buildId) await run.done.catch(() => {})
+    return result
   }
 
   /**
@@ -532,7 +547,15 @@ export class BuildRunner {
         if (front.pauseRequestedAt !== null)
           return this.apply(front.id, { type: "pause", reason: "learner" })
         if (why) return this.apply(front.id, { type: "pause", reason: why })
-        await this.runBuild(front.id)
+        {
+          const run = { buildId: front.id, done: this.runBuild(front.id) }
+          this.run = run
+          try {
+            await run.done
+          } finally {
+            if (this.run === run) this.run = null
+          }
+        }
         return true
       default:
         return false
