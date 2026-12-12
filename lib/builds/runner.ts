@@ -47,6 +47,7 @@ import {
 import {
   appPublisher,
   cancelBuild,
+  replaceBuild,
   committedCourse,
   completeCommittedPublications,
   discardOrphanStores,
@@ -197,10 +198,10 @@ export class BuildRunner {
   }
 
   /**
-   * Copies a failed build's workspace for its start-over (FR-010), clearing
-   * the files of `stage` so it starts clean, and its later gates. False if
-   * the stage cannot resume or the failed build's files are gone or could
-   * not be copied.
+   * Copies a failed or paused build's workspace for its start-over or rebuild
+   * (FR-010, v1.4 FR-006), clearing the files of `stage` and every later stage
+   * so it starts clean, and their gates. False if the stage cannot resume or
+   * the failed build's files are gone or could not be copied.
    */
   carryWorkspace(fromId: string, toId: string, stage: BuildStage): boolean {
     const outputs = RESUMABLE[stage]
@@ -210,9 +211,12 @@ export class BuildRunner {
     try {
       cpSync(from, to, { recursive: true, verbatimSymlinks: true })
       chmodSync(to, 0o700)
-      for (const path of outputs)
-        rmSync(join(to, path), { recursive: true, force: true })
       const later = BUILD_STAGES.slice(BUILD_STAGES.indexOf(stage))
+      // The chosen stage's outputs and every later stage's: a rebuild from
+      // Scope also drops what Research left (v1.4 D27).
+      for (const s of later)
+        for (const path of RESUMABLE[s] ?? [])
+          rmSync(join(to, path), { recursive: true, force: true })
       const gates = join(to, "gates")
       for (const name of existsSync(gates) ? readdirSync(gates) : [])
         if (later.some((s) => name.startsWith(`${s}-`)))
@@ -224,6 +228,26 @@ export class BuildRunner {
       return false
     }
     return true
+  }
+
+  /**
+   * Ends a paused build and runs `create` in the same transaction, so the new
+   * build takes its place as the request's one active build (v1.4 FR-006).
+   * Nothing changes if `create` throws; `{ cancelled: false }` if the build is
+   * not paused or its publication has committed.
+   */
+  async replace(buildId: string, create: () => void): Promise<CancelResult> {
+    const result = await replaceBuild(
+      this.deps.db,
+      buildId,
+      this.deps.roots,
+      this.deps.now(),
+      this.planned,
+      create
+    )
+    if (result.cancelled) await this.cleanUp(buildId)
+    this.poke()
+    return result
   }
 
   /** Removes a workspace that `carryWorkspace` made for a build never queued. */

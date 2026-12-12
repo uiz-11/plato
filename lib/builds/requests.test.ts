@@ -1,14 +1,15 @@
-import { existsSync, rmSync } from "node:fs"
+import { existsSync, readdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
 import { and, eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { loadBuild } from "@/lib/builder/store"
+import type { BuildStage } from "@/lib/builder/types"
 import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
 import type { ConnectionState } from "@/lib/chatgpt/state"
 import { readRequestBuilds, readRequests } from "@/lib/dal/load"
-import { build, buildStep, courseRequest } from "@/lib/db/schema"
+import { build, buildStage, buildStep, courseRequest } from "@/lib/db/schema"
 import { requestStatus } from "@/lib/engine/status"
 import { createHarness, type Harness } from "@/test/runner"
 
@@ -16,7 +17,9 @@ import { readBuiltManifest } from "./publication"
 import {
   buildSavedRequest,
   cancelAppBuild,
+  canRebuild,
   canStartOver,
+  rebuildFromStep,
   continueBuild,
   startOver,
   submitRequest,
@@ -64,6 +67,7 @@ beforeEach(() => {
       carryWorkspace: (from, to, stage) =>
         h.runner.carryWorkspace(from, to, stage),
       dropWorkspace: (id) => h.runner.dropWorkspace(id),
+      replace: (id, create) => h.runner.replace(id, create),
     },
     catalog: () => ({
       published: readBuiltManifest(h.roots.built),
@@ -692,5 +696,358 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
       reason: "connection",
       state: "not_connected",
     })
+  }, 60_000)
+})
+
+describe("rebuilding from a step (v1.4 FR-006, T007)", () => {
+  /** An outline build paused at Research by a usage limit, after its first note. */
+  async function pausedAtResearch() {
+    const r = submit("leap-years")
+    h.hook.fn = (n) => {
+      if (n === 5) throw providerError("usage_limit")
+    }
+    await h.drain()
+    h.hook.fn = null
+    const id = built(r)
+    expect(state(id)).toMatchObject({
+      state: "paused",
+      stage: "research",
+      pauseReason: "usage_limit",
+    })
+    return { r, id }
+  }
+  /** The paused build as a failed one: Research failed for good, files kept. */
+  function failAtResearch(id: string) {
+    h.db
+      .update(buildStage)
+      .set({ status: "failed" })
+      .where(and(eq(buildStage.buildId, id), eq(buildStage.stage, "research")))
+      .run()
+    h.db
+      .update(build)
+      .set({
+        state: "not_built",
+        pauseReason: null,
+        notBuiltReason: "Research found no usable sources",
+        finishedAt: h.clock.t,
+      })
+      .where(eq(build.id, id))
+      .run()
+  }
+  const stepsOf = (buildId: string, stage: BuildStage) =>
+    h.db
+      .select()
+      .from(buildStep)
+      .where(and(eq(buildStep.buildId, buildId), eq(buildStep.stage, stage)))
+      .all()
+
+  it("rebuilds a paused build from Scope: Key questions kept, Scope onward again, the old build cancelled", async () => {
+    const { r, id } = await pausedAtResearch()
+    const old = state(id)
+    const calls = h.calls.length
+    const again = await rebuildFromStep(deps, id, "scope")
+    if (!again.ok) throw new Error(again.reason)
+
+    const fresh = state(again.buildId)
+    expect([fresh.state, fresh.stage]).toEqual(["queued", "scope"])
+    expect(fresh.stages.key_questions).toEqual(old.stages.key_questions)
+    expect(fresh.stages.key_questions.status).toBe("passed")
+    expect(fresh.stages.scope).toMatchObject({ status: "waiting", attempts: 0 })
+    expect(stepsOf(again.buildId, "key_questions")).toHaveLength(0)
+    expect(state(id).state).toBe("cancelled")
+    expect(
+      h.db.select().from(build).where(eq(build.id, again.buildId)).get()!
+        .startOverOf
+    ).toBe(id)
+
+    const ws = join(h.workspaces, again.buildId)
+    expect(existsSync(join(ws, "stages/key-questions.json"))).toBe(true)
+    for (const gone of [
+      "stages/scope.json",
+      "stages/course.json",
+      "stages/sources.json",
+      "sources",
+      "gates/scope-1.json",
+      "gates/research-1.json",
+    ])
+      expect(existsSync(join(ws, gone)), gone).toBe(false)
+    // The cancelled build's own files went.
+    expect(existsSync(join(h.workspaces, id))).toBe(false)
+
+    await h.drain()
+    const tasks = h.calls.slice(calls).map((c) => c.task)
+    expect(tasks).not.toContain("draft key questions")
+    expect(tasks[0]).toBe("outline the course")
+    expect(state(again.buildId).state).toBe("done")
+    expect(statusOf(r.requestId).status).toBe("published")
+  }, 60_000)
+
+  it("rebuilds from Key questions with nothing kept, and from Research keeping Scope", async () => {
+    const { id } = await pausedAtResearch()
+    const kq = await rebuildFromStep(deps, id, "key_questions")
+    if (!kq.ok) throw new Error(kq.reason)
+    expect(state(kq.buildId)).toMatchObject({
+      state: "queued",
+      stage: "key_questions",
+    })
+    for (const s of ["key_questions", "scope", "research"] as const)
+      expect(state(kq.buildId).stages[s]).toMatchObject({
+        status: "waiting",
+        attempts: 0,
+      })
+
+    // Cancelling it leaves a request with no build; start again to test Research.
+    await cancelAppBuild(deps, kq.buildId)
+    const { id: id2 } = await pausedAtResearch2()
+    const rs = await rebuildFromStep(deps, id2, "research")
+    if (!rs.ok) throw new Error(rs.reason)
+    const fresh = state(rs.buildId)
+    expect(fresh.stage).toBe("research")
+    expect(fresh.stages.scope.status).toBe("passed")
+    expect(fresh.stages.research.attempts).toBe(0)
+    const ws = join(h.workspaces, rs.buildId)
+    expect(existsSync(join(ws, "stages/scope.json"))).toBe(true)
+    expect(existsSync(join(ws, "stages/sources.json"))).toBe(false)
+  }, 60_000)
+
+  /** A second request paused at Research, for tests that need two. */
+  async function pausedAtResearch2() {
+    const r = submit("leap-years")
+    const base = h.calls.length
+    h.hook.fn = (n) => {
+      if (n === base + 5) throw providerError("usage_limit")
+    }
+    await h.drain()
+    h.hook.fn = null
+    return { r, id: built(r) }
+  }
+
+  it("rebuilds a build that is Not built at Research and keeps it for status until the new one ends", async () => {
+    const { r, id } = await pausedAtResearch()
+    failAtResearch(id)
+    expect(state(id).state).toBe("not_built")
+    const again = await rebuildFromStep(deps, id, "scope")
+    if (!again.ok) throw new Error(again.reason)
+    expect(state(again.buildId).stage).toBe("scope")
+    // The failed build is not cancelled; it is the request's earlier outcome.
+    expect(state(id).state).toBe("not_built")
+    await cancelAppBuild(deps, again.buildId)
+    expect(statusOf(r.requestId).status).toBe("not_built")
+  }, 60_000)
+
+  it("waits behind another request's running build", async () => {
+    const { id } = await pausedAtResearch()
+    const other = submit("how-encryption-works")
+    const again = await rebuildFromStep(deps, id, "scope")
+    if (!again.ok) throw new Error(again.reason)
+    const order = activeBuilds(h.db, h.clock.t).map((b) => b.id)
+    expect(order.indexOf(built(other))).toBeLessThan(
+      order.indexOf(again.buildId)
+    )
+  }, 60_000)
+
+  it("refuses without writing: a step that never started, Publish, a running build, a lesson build, no connection", async () => {
+    const { id } = await pausedAtResearch()
+    const before = h.db.select().from(build).all().length
+    const snap = () => JSON.stringify(state(id))
+    const was = snap()
+    for (const stage of ["publish", "write", "nope"]) {
+      expect(await rebuildFromStep(deps, id, stage)).toEqual({
+        ok: false,
+        reason: "unavailable",
+      })
+    }
+    // Research started, so only a step that never started is refused: none here.
+    h.db
+      .update(buildStage)
+      .set({ attempts: 0 })
+      .where(and(eq(buildStage.buildId, id), eq(buildStage.stage, "scope")))
+      .run()
+    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    })
+    h.db
+      .update(buildStage)
+      .set({ attempts: 1 })
+      .where(and(eq(buildStage.buildId, id), eq(buildStage.stage, "scope")))
+      .run()
+    expect(await rebuildFromStep(deps, "nobody", "scope")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    })
+
+    connState = "not_connected" as ConnectionState
+    expect(await rebuildFromStep(deps, id, "scope")).toMatchObject({
+      ok: false,
+      reason: "connection",
+    })
+    connState = "connected"
+
+    h.db
+      .update(build)
+      .set({ targetKind: "lesson", targetId: "l1", courseId: "c1" })
+      .where(eq(build.id, id))
+      .run()
+    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    })
+    h.db
+      .update(build)
+      .set({ targetKind: "outline", targetId: null, courseId: null })
+      .where(eq(build.id, id))
+      .run()
+
+    h.db
+      .update(build)
+      .set({ state: "building", pauseReason: null })
+      .where(eq(build.id, id))
+      .run()
+    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    })
+    h.db
+      .update(build)
+      .set({ state: "paused", pauseReason: "usage_limit" })
+      .where(eq(build.id, id))
+      .run()
+
+    expect(h.db.select().from(build).all()).toHaveLength(before)
+    expect(snap()).toBe(was)
+  }, 60_000)
+
+  it("refuses a declined request, from any step, and a replaced or published one", async () => {
+    const r = submit("leap-years", { decline: "Not a course" })
+    await h.drain()
+    expect(state(built(r)).state).toBe("not_built")
+    h.adopt(r.requestId, "leap-years")
+    for (const stage of ["key_questions", "scope"])
+      expect(await rebuildFromStep(deps, built(r), stage)).toEqual({
+        ok: false,
+        reason: "unavailable",
+      })
+    expect(h.db.select().from(build).all()).toHaveLength(1)
+
+    // A later build of the request replaces a failed one.
+    const { id } = await pausedAtResearch()
+    failAtResearch(id)
+    const first = await rebuildFromStep(deps, id, "key_questions")
+    if (!first.ok) throw new Error(first.reason)
+    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
+      ok: false,
+      reason: "active",
+      buildId: first.buildId,
+    })
+    await cancelAppBuild(deps, first.buildId)
+    await h.drain()
+    // Cancelled, it no longer replaces the failed build.
+    expect(canRebuild(h.db, id)).toBe(true)
+  }, 60_000)
+
+  it("refuses a request with a later not-built.json decision, writing nothing", async () => {
+    const { r, id } = await pausedAtResearch()
+    failAtResearch(id)
+    const before = JSON.stringify(state(id))
+    const decided = {
+      requestId: r.requestId,
+      reason: "Not a course",
+      decidedAt: new Date(2100, 0, 1).toISOString(),
+    }
+    const real = deps.catalog
+    deps.catalog = () => ({ ...real(), notBuilt: [decided] })
+    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    })
+    expect(h.db.select().from(build).all()).toHaveLength(1)
+    expect(JSON.stringify(state(id))).toBe(before)
+    expect(readdirSync(h.workspaces)).toEqual([id])
+    // Without the decision the same call rebuilds.
+    deps.catalog = real
+    expect((await rebuildFromStep(deps, id, "scope")).ok).toBe(true)
+  }, 60_000)
+
+  it("refuses a request the operator holds, writing nothing", async () => {
+    const { r, id } = await pausedAtResearch()
+    failAtResearch(id)
+    h.db
+      .update(courseRequest)
+      .set({ operatorReservedAt: h.clock.t })
+      .where(eq(courseRequest.id, r.requestId))
+      .run()
+    const before = JSON.stringify(state(id))
+    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
+      ok: false,
+      reason: "reserved",
+    })
+    expect(h.db.select().from(build).all()).toHaveLength(1)
+    expect(JSON.stringify(state(id))).toBe(before)
+    // The copied workspace of the refused rebuild is gone again.
+    expect(readdirSync(h.workspaces)).toEqual([id])
+  }, 60_000)
+
+  it("leaves the old build paused when creating the new one fails", async () => {
+    const { id } = await pausedAtResearch()
+    const was = JSON.stringify(state(id))
+    // Another active build of the request makes the new one violate the unique index.
+    const real = deps.runner.replace
+    deps.runner.replace = (old: string, create: () => void) =>
+      real(old, () => {
+        create()
+        throw new Error("create failed")
+      })
+    await expect(rebuildFromStep(deps, id, "scope")).rejects.toThrow(
+      "create failed"
+    )
+    expect(JSON.stringify(state(id))).toBe(was)
+    expect(h.db.select().from(build).all()).toHaveLength(1)
+  }, 60_000)
+
+  it("points a second click at the rebuild already queued", async () => {
+    const { id } = await pausedAtResearch()
+    const first = await rebuildFromStep(deps, id, "scope")
+    if (!first.ok) throw new Error(first.reason)
+    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
+      ok: false,
+      reason: "active",
+      buildId: first.buildId,
+    })
+    expect(h.db.select().from(build).all()).toHaveLength(2)
+  }, 60_000)
+
+  it("replaces only a build that is still paused", async () => {
+    const r = submit("leap-years")
+    let created = 0
+    // Queued, not paused: nothing is cancelled and nothing is created.
+    expect(await h.runner.replace(built(r), () => created++)).toEqual({
+      cancelled: false,
+      reason: "ended",
+    })
+    expect(created).toBe(0)
+    expect(state(built(r)).state).toBe("queued")
+  })
+
+  it("asks Key questions once over pause, continue and rebuild from Scope", async () => {
+    const r = submit("leap-years")
+    h.hook.fn = (n) => {
+      if (n === 5) throw providerError("usage_limit")
+    }
+    await h.drain()
+    h.hook.fn = null
+    expect(continueBuild(deps, built(r))).toEqual({ ok: true })
+    h.hook.fn = (n) => {
+      if (n === 6) throw providerError("usage_limit")
+    }
+    await h.drain()
+    h.hook.fn = null
+    const again = await rebuildFromStep(deps, built(r), "scope")
+    if (!again.ok) throw new Error(again.reason)
+    await h.drain()
+    expect(state(again.buildId).state).toBe("done")
+    expect(
+      h.calls.filter((c) => c.task === "draft key questions")
+    ).toHaveLength(1)
   }, 60_000)
 })
