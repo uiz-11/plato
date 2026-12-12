@@ -8,7 +8,7 @@
 
 ## Summary
 
-v1.5 has four parts. The operator build goes first: its commands, routes and reservations are deleted, and migration `0011` drops the reservation and its triggers, which removes the operator branches from the code that requests and rebuilds use. Corrections are added to the editorial review that already finds errors in other lessons: the review also writes the correction, a check after the last Check attempt verifies each against its source once, and publishing the part writes the passing ones to a corrections file in the course folder; the player draws them in `Brief`, and a load-time flag reuses today's handling of unresolved exercises. Editing a request is one server action that either updates the text or rebuilds from Key questions with v1.4's rebuild. Mastery is deleted from Syllabus and the engine.
+v1.5 has four parts. The operator build is retired first on its line, beside corrections: its commands, routes and reservations are deleted, and migration `0011` drops the reservation and its triggers, which removes the operator branches from the code that requests and rebuilds use. Corrections are added to the editorial review that already finds errors in other lessons: the review also writes the correction, a check after the last Check attempt verifies each against its source once, and publishing the part writes the passing ones to a corrections file in the course folder; the player draws them in `Brief`, and a load-time flag reuses today's handling of unresolved exercises. Editing a request is one server action that either updates the text or rebuilds from Key questions with v1.4's rebuild. Mastery is deleted from Syllabus and the engine.
 
 ## Technical Context
 
@@ -21,7 +21,7 @@ As in [v1.4](../v1.4/plan.md#technical-context). Changes:
 
 - Learner data stays in the local database; a correction sends the model only the lesson text and kept sources it already sees.
 - A correction adds at most 6 model calls to a build and never a Check attempt or a build (FR-001).
-- A rebuild after an edit runs only after the learner confirms (FR-006, v1.4 FR-007).
+- A rebuild after an edit runs only after the learner confirms (FR-006).
 - Deleting a course removes its corrections with its folder (v1.4 FR-009).
 
 ## Project Structure
