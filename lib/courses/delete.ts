@@ -201,21 +201,26 @@ function deleteLocked(
     return { ok: false, reason: "unavailable" }
   const kept = manifest.filter((e) => !courseIds.has(e.id))
   const ids = [...courseIds]
+  // A deployed course with the same id is the one the catalog shows, so the
+  // learner's rows under that id are its own: they stay.
+  const deployed = new Set(readPublished(roots.deployed).map((e) => e.id))
+  const learnerIds = new Set(ids.filter((id) => !deployed.has(id)))
+  const rowIds = [...learnerIds]
 
   db.transaction((tx) => {
-    dropFromSessions(tx, courseIds, deps.now())
-    if (ids.length > 0) {
+    dropFromSessions(tx, learnerIds, deps.now())
+    if (rowIds.length > 0) {
       tx.delete(lessonProgress)
-        .where(inArray(lessonProgress.courseId, ids))
+        .where(inArray(lessonProgress.courseId, rowIds))
         .run()
-      tx.delete(guessAnswer).where(inArray(guessAnswer.courseId, ids)).run()
-      tx.delete(attempt).where(inArray(attempt.courseId, ids)).run()
+      tx.delete(guessAnswer).where(inArray(guessAnswer.courseId, rowIds)).run()
+      tx.delete(attempt).where(inArray(attempt.courseId, rowIds)).run()
       tx.delete(conceptSchedule)
-        .where(inArray(conceptSchedule.courseId, ids))
+        .where(inArray(conceptSchedule.courseId, rowIds))
         .run()
-      tx.delete(answerNote).where(inArray(answerNote.courseId, ids)).run()
+      tx.delete(answerNote).where(inArray(answerNote.courseId, rowIds)).run()
       // Every draft key names its course second: `<kind>:<course>:…`.
-      for (const id of ids)
+      for (const id of rowIds)
         tx.delete(draft)
           .where(
             sql`substr(${draft.key}, instr(${draft.key}, ':') + 1, ${id.length + 1}) = ${`${id}:`}`
@@ -234,7 +239,7 @@ function deleteLocked(
     // The commit point: a failed write rolls every row back.
     if (kept.length !== manifest.length) writeBuiltManifest(roots.built, kept)
   })
-  forgetDeletedNotes(courseIds)
+  forgetDeletedNotes(learnerIds)
 
   // (3) Files. A failure is swept at the next start (`discardUncommitted`,
   // `discardOrphanStores`, the workspace sweep), so the delete stands.

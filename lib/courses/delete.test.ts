@@ -595,6 +595,52 @@ describe("deleting a course (FR-009, SC-003)", () => {
     expect({ rows: rows(), files: dataFiles() }).toEqual(before)
   }, 60_000)
 
+  it("keeps the rows under its id when a deployed course now has the same id, and deletes the rest", async () => {
+    const x = await outlineCourse()
+    seedLearner(x)
+    // The operator later deployed a course with the same id and no request:
+    // the catalog shows that one, so the rows under the id are its own.
+    const deployed = mkdtempSync(join(tmpdir(), "plato-deployed-"))
+    scratch.push(deployed)
+    cpSync(FIXTURES, deployed, { recursive: true })
+    const manifest = JSON.parse(
+      readFileSync(join(deployed, "published.json"), "utf8")
+    ) as { courses: { id: string; publishedAt: string }[] }
+    manifest.courses.push({
+      id: x.courseId,
+      publishedAt: "2026-12-01T00:00:00Z",
+    })
+    writeFileSync(join(deployed, "published.json"), JSON.stringify(manifest))
+    clearContentCache()
+    const kept = rowsNaming([x.courseId])
+    for (const t of [
+      "lesson_progress",
+      "attempt",
+      "concept_schedule",
+      "session",
+    ])
+      expect(kept[t]?.length ?? 0, t).toBeGreaterThan(0)
+
+    expect(
+      await deleteRequest(
+        { ...deps(), roots: { ...h.roots, deployed } },
+        x.requestId
+      )
+    ).toEqual({ ok: true })
+
+    for (const t of [
+      "lesson_progress",
+      "attempt",
+      "concept_schedule",
+      "session",
+    ])
+      expect(rowsNaming([x.courseId])[t], t).toEqual(kept[t])
+    expect(rowsNaming([x.requestId])).toEqual({})
+    expect(readBuiltManifest(h.roots.built).map((e) => e.id)).not.toContain(
+      x.courseId
+    )
+  }, 60_000)
+
   it("fails, deleting nothing, when the deployed manifest cannot be read", async () => {
     const r = h.submit("leap-years")
     const deployed = mkdtempSync(join(tmpdir(), "plato-deployed-"))
