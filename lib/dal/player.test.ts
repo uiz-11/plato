@@ -591,19 +591,16 @@ describe("Recall, write then tick", () => {
 
 describe("Recall exercises", () => {
   const LESSON = "symmetric-ciphers"
-  const QUEUE = [
-    "e-shared-key-recall",
-    "e-kerckhoffs-recall",
-    "e-key-length-recall",
-  ]
+  // Two exercises, as v1.4 selects (FR-003): an mc, then a short answer.
+  const QUEUE = ["e-shared-key-recall", "e-kerckhoffs-recall"]
 
-  async function atExercises(index = 0) {
+  async function atExercises(index = 0, queue: string[] = QUEUE) {
     putLesson(db, ENC, LESSON, {
       at: at - 864e5,
       position: { step: "recall", phase: "exercises", index },
     })
     db.update(lessonProgress)
-      .set({ recallQueue: QUEUE, recallTicked: [] })
+      .set({ recallQueue: queue, recallTicked: [] })
       .run()
     db.insert(guessAnswer)
       .values({
@@ -641,11 +638,7 @@ describe("Recall exercises", () => {
     })
     if (view.unit.kind !== "recall-exercises") throw new Error(view.unit.kind)
     expect(view.unit.items.map((i) => i.exercise.id)).toEqual(QUEUE)
-    expect(view.unit.items.map((i) => i.draftKey)).toEqual([
-      undefined,
-      key,
-      undefined,
-    ])
+    expect(view.unit.items.map((i) => i.draftKey)).toEqual([undefined, key])
     expect(view.unit.items[0].rendered.options).toBeDefined()
     expect(view.unit.drafts).toEqual({
       [key]: { key, text: "public study", updatedAt: 9 },
@@ -681,10 +674,10 @@ describe("Recall exercises", () => {
       index: 0,
       answered: eventId,
     })
+    // The retry goes at the end and does not count toward the two (FR-003).
     expect(row.recallQueue).toEqual([
       "e-shared-key-recall",
       "e-kerckhoffs-recall",
-      "e-key-length-recall",
       "e-shared-key-recall",
     ])
     // Recall exercises touch no schedule (R5).
@@ -698,7 +691,7 @@ describe("Recall exercises", () => {
     const reloaded = await getPlayerUnit(id)
     expect(reloaded.unitKey).toBe(view.unitKey)
     if (reloaded.unit.kind !== "recall-exercises") throw new Error()
-    expect(reloaded.unit.items).toHaveLength(4)
+    expect(reloaded.unit.items).toHaveLength(3)
     expect(reloaded.unit.answered).toMatchObject({
       attemptId: eventId,
       correct: false,
@@ -717,33 +710,94 @@ describe("Recall exercises", () => {
     })
   })
 
-  it("records a short answer with its self-mark and drops its draft", async () => {
+  const short = (response: Record<string, unknown>) =>
+    ({
+      kind: "answer",
+      answer: { kind: "exercise", response, confidence: null },
+    }) as PlayerEvent
+
+  it.each([
+    ["not", "none", "forgot"],
+    ["partly", "partial", "partly"],
+    ["right", "full", "remembered"],
+  ] as const)(
+    "records a short answer rated %s as %s recall and drops its draft (v1.4 D12)",
+    async (rating, selfMark, grade) => {
+      const id = await atExercises(1)
+      const key = shortDraftKey(ENC, "e-kerckhoffs-recall")
+      await saveDraftText({ key, text: "public study", updatedAt: 9 })
+      const view = await getPlayerUnit(id)
+      await send(
+        id,
+        view,
+        short({ type: "short", text: "public study", rating })
+      )
+      expect(db.select().from(attempt).get()).toMatchObject({
+        context: "recall",
+        exerciseId: "e-kerckhoffs-recall",
+        response: {
+          kind: "exercise",
+          response: { type: "short", text: "public study", rating },
+          confidence: null,
+        },
+        correct: null,
+        confidence: null,
+        selfMark,
+        grade,
+      })
+      expect(db.select().from(draft).all()).toEqual([])
+      expect(lessonRow().recallQueue).toEqual(QUEUE)
+    }
+  )
+
+  it("gives a concept rated Not right a first interval of 1 day (v1.4 D12)", async () => {
+    // c-kerckhoffs is ticked, so only the rating can make it not Recalled.
+    const id = await atExercises(1)
+    db.update(lessonProgress)
+      .set({ recallTicked: ["c-shared-key", "c-kerckhoffs", "c-key-length"] })
+      .run()
+    const view = await getPlayerUnit(id)
+    await send(id, view, short({ type: "short", text: "x", rating: "not" }))
+    await send(id, await getPlayerUnit(id), { kind: "answer-next" })
+    const schedules = new Map(
+      db
+        .select()
+        .from(conceptSchedule)
+        .all()
+        .map((r) => [r.conceptId, r.intervalDays])
+    )
+    expect(schedules.get("c-kerckhoffs")).toBe(1)
+    expect(schedules.get("c-shared-key")).toBe(2)
+  })
+
+  it("refuses a ticked short answer in Recall and writes nothing (v1.4 D12)", async () => {
     const id = await atExercises(1)
     const key = shortDraftKey(ENC, "e-kerckhoffs-recall")
     await saveDraftText({ key, text: "public study", updatedAt: 9 })
     const view = await getPlayerUnit(id)
-    await send(id, view, {
-      kind: "answer",
-      answer: {
-        kind: "exercise",
-        response: { type: "short", text: "public study", ticked: [0] },
-        confidence: null,
-      },
-    })
-    expect(db.select().from(attempt).get()).toMatchObject({
-      context: "recall",
-      exerciseId: "e-kerckhoffs-recall",
-      correct: null,
-      confidence: null,
-      selfMark: "partial",
-      grade: "partly",
-    })
-    expect(db.select().from(draft).all()).toEqual([])
-    expect(lessonRow().recallQueue).toEqual(QUEUE)
+    const before = {
+      lessons: db.select().from(lessonProgress).all(),
+      drafts: db.select().from(draft).all(),
+    }
+    await expect(
+      send(
+        id,
+        view,
+        short({ type: "short", text: "public study", ticked: [0] })
+      )
+    ).rejects.toThrow(/rated, not ticked/)
+    expect(db.select().from(attempt).all()).toEqual([])
+    expect({
+      lessons: db.select().from(lessonProgress).all(),
+      drafts: db.select().from(draft).all(),
+    }).toEqual(before)
   })
 
   it("completes the lesson with the last exercise's Next (v1.4 D5)", async () => {
-    const id = await atExercises(2)
+    const id = await atExercises(1, [
+      "e-shared-key-recall",
+      "e-key-length-recall",
+    ])
     const view = await getPlayerUnit(id)
     await expect(send(id, view, { kind: "answer-next" })).rejects.toThrow()
     await send(id, view, {
@@ -797,7 +851,7 @@ describe("Recall exercises", () => {
   it.each(["note-stick", "answers-skip"])(
     "refuses %s, which v1.4 removed, and writes nothing (D6)",
     async (kind) => {
-      const id = await atExercises(2)
+      const id = await atExercises(1)
       const view = await getPlayerUnit(id)
       const before = db.select().from(lessonProgress).all()
       await expect(
@@ -807,6 +861,216 @@ describe("Recall exercises", () => {
       expect(db.select().from(answerNote).all()).toEqual([])
     }
   )
+
+  describe("a queue stored with three exercises before v1.4 (D16)", () => {
+    const S = "e-shared-key-recall" // mc
+    const K = "e-kerckhoffs-recall" // short
+    const L = "e-key-length-recall" // fill
+    const items = (view: PlayerView) => {
+      if (view.unit.kind !== "recall-exercises") throw new Error(view.unit.kind)
+      return view.unit.items.map((i) => i.exercise.id)
+    }
+    const completed = (view: PlayerView) => {
+      expect(view.unit).toMatchObject({
+        kind: "recall-exercises",
+        stage: "done",
+        complete: { heading: "Lesson 1 complete" },
+      })
+      expect(lessonRow()).toMatchObject({
+        position: { step: "done" },
+        completedAt: at,
+        completedDay: DAY,
+      })
+      expect(db.select().from(conceptSchedule).all()).toHaveLength(3)
+    }
+
+    it("at its first exercise asks two", async () => {
+      const id = await atExercises(0, [S, K, L])
+      const view = await getPlayerUnit(id)
+      expect(items(view)).toEqual([S, K])
+      expect(view.expected.lesson).toEqual({
+        step: "recall",
+        phase: "exercises",
+        index: 0,
+      })
+      // The first write stores the trimmed queue with the position.
+      await send(id, view, mc("e-shared-key-recall-same", "sure"))
+      expect(lessonRow().recallQueue).toEqual([S, K])
+      await send(id, await getPlayerUnit(id), { kind: "answer-next" })
+      expect(lessonRow().position).toEqual({
+        step: "recall",
+        phase: "exercises",
+        index: 1,
+      })
+    })
+
+    it("at its second asks that one and ends", async () => {
+      const id = await atExercises(1, [S, K, L])
+      const view = await getPlayerUnit(id)
+      expect(items(view)).toEqual([S, K])
+      await send(id, view, short({ type: "short", text: "x", rating: "right" }))
+      expect(lessonRow().recallQueue).toEqual([S, K])
+      await send(id, await getPlayerUnit(id), { kind: "answer-next" })
+      completed(await getPlayerUnit(id))
+    })
+
+    it.each([
+      ["its third exercise", [S, K, L], 2],
+      ["a retry of its third", [S, K, L, L], 3],
+      ["the third, with a retry of the first after it", [S, K, L, S], 2],
+      ["a retry of the first, after the third", [S, K, L, S], 3],
+    ])("at %s completes on open", async (_, queue, index) => {
+      const id = await atExercises(index, queue)
+      completed(await getPlayerUnit(id))
+      // A second open writes nothing.
+      const before = db.select().from(lessonProgress).all()
+      await getPlayerUnit(id)
+      expect(db.select().from(lessonProgress).all()).toEqual(before)
+    })
+
+    it("counts an answer already given on the third toward the first intervals", async () => {
+      const id = await atExercises(2, [S, K, L])
+      db.update(lessonProgress)
+        .set({ recallTicked: ["c-shared-key", "c-kerckhoffs", "c-key-length"] })
+        .run()
+      db.insert(attempt)
+        .values({
+          id: randomUUID(),
+          sessionId: id,
+          context: "recall",
+          courseId: ENC,
+          conceptId: "c-key-length",
+          exerciseId: L,
+          response: {
+            kind: "exercise",
+            response: { type: "fill", text: "no" },
+            confidence: "sure",
+          },
+          correct: false,
+          confidence: "sure",
+          selfMark: null,
+          grade: "forgot",
+          isRetry: false,
+          day: DAY,
+          answeredAt: at,
+        })
+        .run()
+      await getPlayerUnit(id)
+      const interval = (c: string) =>
+        db
+          .select()
+          .from(conceptSchedule)
+          .all()
+          .find((r) => r.conceptId === c)?.intervalDays
+      expect(interval("c-key-length")).toBe(1)
+      expect(interval("c-shared-key")).toBe(2)
+    })
+
+    it("with a retry of the first after the third, at the second asks it, then the retry", async () => {
+      const id = await atExercises(1, [S, K, L, S])
+      const view = await getPlayerUnit(id)
+      expect(items(view)).toEqual([S, K, S])
+      await send(
+        id,
+        view,
+        short({ type: "short", text: "x", rating: "partly" })
+      )
+      expect(lessonRow().recallQueue).toEqual([S, K, S])
+      await send(id, await getPlayerUnit(id), { kind: "answer-next" })
+      expect(lessonRow().position).toEqual({
+        step: "recall",
+        phase: "exercises",
+        index: 2,
+      })
+      const retry = await getPlayerUnit(id)
+      expect(items(retry)).toEqual([S, K, S])
+      await send(id, retry, mc("e-shared-key-recall-same", "sure"))
+      expect(
+        db
+          .select()
+          .from(attempt)
+          .all()
+          .find((a) => a.exerciseId === S)
+      ).toMatchObject({ isRetry: true })
+      await send(id, await getPlayerUnit(id), { kind: "answer-next" })
+      completed(await getPlayerUnit(id))
+    })
+
+    it("in a session open across the upgrade, stores the trimmed queue with each position", async () => {
+      // The lesson was entered in this session before the upgrade, so
+      // entering it again writes nothing; the events must store the queue.
+      const id = await atExercises(1, [S, K, L, S])
+      const answered = randomUUID()
+      db.update(lessonProgress)
+        .set({
+          lastSessionId: id,
+          position: { step: "recall", phase: "exercises", index: 1, answered },
+        })
+        .run()
+      db.insert(attempt)
+        .values({
+          id: answered,
+          sessionId: id,
+          context: "recall",
+          courseId: ENC,
+          conceptId: "c-kerckhoffs",
+          exerciseId: K,
+          response: {
+            kind: "exercise",
+            response: { type: "short", text: "x", ticked: [0] },
+            confidence: null,
+          },
+          correct: null,
+          confidence: null,
+          selfMark: "partial",
+          grade: "partly",
+          isRetry: false,
+          day: DAY,
+          answeredAt: at,
+        })
+        .run()
+      const view = await getPlayerUnit(id)
+      expect(lessonRow().recallQueue).toEqual([S, K, L, S])
+      await send(id, view, { kind: "answer-next" })
+      expect(lessonRow()).toMatchObject({
+        recallQueue: [S, K, S],
+        position: { step: "recall", phase: "exercises", index: 2 },
+      })
+      const retry = await getPlayerUnit(id)
+      expect(retry.expected.lesson).toEqual({
+        step: "recall",
+        phase: "exercises",
+        index: 2,
+      })
+      await send(id, retry, mc("e-shared-key-recall-public", "not_sure"))
+      expect(lessonRow().recallQueue).toEqual([S, K, S])
+      expect(lessonRow().position).toMatchObject({ index: 2 })
+    })
+
+    it.each([
+      ["the first", [S, K, S]],
+      ["the second", [S, K, K]],
+    ])(
+      "leaves two exercises with a retry of %s alone, and asks the retry",
+      async (_, queue) => {
+        const id = await atExercises(2, queue)
+        const view = await getPlayerUnit(id)
+        expect(items(view)).toEqual(queue)
+        expect(view.expected.lesson).toEqual({
+          step: "recall",
+          phase: "exercises",
+          index: 2,
+        })
+        expect(lessonRow().completedAt).toBeNull()
+      }
+    )
+
+    it("counts the trimmed queue in the lesson's estimate before it is opened", async () => {
+      await atExercises(1, [S, K, L, S])
+      const lessons = loadCourseState(db, ENC)!.lessons
+      expect(lessons.get(LESSON)?.recallQueue).toEqual([S, K, S])
+    })
+  })
 
   it("refuses a response of the wrong type", async () => {
     const id = await atExercises()
@@ -1683,6 +1947,17 @@ describe("a checkpoint", () => {
       2,
       exercise({ type: "scenario", optionId: "x-leap-julian-drop" })
     )
+    // A rating is only a Recall short answer's: refused here, and nothing
+    // is written (v1.4 D12).
+    const attemptsBefore = db.select().from(attempt).all()
+    await expect(
+      send(
+        id,
+        { expected: cpAt(3) },
+        exercise({ type: "short", text: "drift", rating: "right" }, null)
+      )
+    ).rejects.toThrow(/ticked, not rated/)
+    expect(db.select().from(attempt).all()).toEqual(attemptsBefore)
     await answerAt(
       id,
       3,
@@ -2263,7 +2538,8 @@ describe("v1.3 time up and the Recall question (T006)", () => {
 
   it.each([
     ["time up", FULL],
-    ["time left", 13 * 60_000],
+    // 90 s left, under half of Recall's 210 s (two exercises, v1.4 FR-003).
+    ["time left", 13.5 * 60_000],
   ])(
     "asks with %s, with Recall's estimate, and writes nothing",
     async (_, activeMs) => {

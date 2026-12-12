@@ -155,7 +155,7 @@ export function CheckpointUnit({
     given: ExerciseItemAnswer,
     opts?: { next?: boolean; onSent?: () => void }
   ) => {
-    const marked = markExerciseItem(item.exercise, given)
+    const marked = markExerciseItem(item.exercise, given, "checkpoint")
     const id = newEventId()
     player.send(
       { kind: "answer", answer: given },

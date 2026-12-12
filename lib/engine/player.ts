@@ -7,11 +7,13 @@ import type { Exercise, Lesson } from "@/lib/content/schema"
 
 import { reviewKey, type ReviewQueueItem } from "./session"
 import {
+  checkShortResponse,
   gradeAnswer,
   gradeRecallPrompt,
   isRetryAt,
   isWrongSure,
   requeueWrongSure,
+  type ExerciseContext,
   type ExerciseResponse,
   type MarkedAnswer,
 } from "./marking"
@@ -159,7 +161,7 @@ export function markReviewItem(
   const { exerciseId } = item.version
   const exercise = lesson.exercises.find((e) => e.id === exerciseId)
   if (!exercise) throw new Error(`No exercise ${exerciseId}`)
-  return markExerciseItem(exercise as Exercise, answer)
+  return markExerciseItem(exercise as Exercise, answer, "review")
 }
 
 /**
@@ -168,10 +170,12 @@ export function markReviewItem(
  */
 export function markExerciseItem(
   exercise: Exercise,
-  answer: ItemAnswer
+  answer: ItemAnswer,
+  context: ExerciseContext
 ): MarkedAnswer {
   if (answer.kind !== "exercise")
     throw new Error("An exercise is answered with a response")
+  checkShortResponse(context, answer.response)
   return gradeAnswer(exercise, answer.response, answer.confidence)
 }
 

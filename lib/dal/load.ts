@@ -27,6 +27,7 @@ import {
   type RequestBuild,
 } from "@/lib/engine/status"
 import type { TodayCourse } from "@/lib/engine/today"
+import { readRecallQueue } from "@/lib/engine/lesson"
 import { readPosition, type Day, type SessionMinutes } from "@/lib/engine/types"
 
 /** A transaction handle has the same query API as the database. */
@@ -37,14 +38,19 @@ export type LessonRow = typeof lessonProgress.$inferSelect
 
 /** A DB row as the engine sees it (without `courseId`). */
 export function toLessonProgress(row: LessonRow): LessonProgress {
+  // A row saved at Add to your answers reads as `done` (v1.4 D7), and a
+  // Recall queue saved with three exercises reads as two (D16).
+  const recall = readRecallQueue(
+    row.recallQueue ?? null,
+    row.position ? readPosition(row.position) : null
+  )
   return {
     lessonId: row.lessonId,
     skipped: row.skipped,
-    // A row saved at Add to your answers reads as `done` (v1.4 D7).
-    position: row.position ? readPosition(row.position) : null,
+    position: recall.position,
     recallText: row.recallText,
     recallTicked: row.recallTicked ?? null,
-    recallQueue: row.recallQueue ?? null,
+    recallQueue: recall.queue,
     lastSessionId: row.lastSessionId,
     completedAt: row.completedAt,
     completedDay: row.completedDay,

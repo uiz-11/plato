@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { axe } from "./audit"
+import { ratingsReady } from "./rating"
 import { LEAP, Seed } from "./seed"
 
 // Exercises (T16, §9.3, WF-D2, WF-F1 to WF-F3): each of the five types
@@ -21,14 +22,15 @@ const confidence = (page: Page, name: "Sure" | "Not sure" | "Guess") =>
     .getByRole("button", { name, exact: true })
 const feedback = (page: Page) => page.getByRole("region", { name: "Feedback" })
 
-test("Recall exercises: multiple choice, scenario, short answer and a retry @phone", async ({
+test("Recall exercises: multiple choice, scenario and a retry @phone", async ({
   page,
 }) => {
+  // Two exercises (v1.4 FR-003); the retry does not count toward them.
   seed.startLesson(
     LEAP.id,
     LESSON,
     { step: "recall", phase: "exercises", index: 0 },
-    ["e-tropical-recall", "e-julian-recall", "e-gregorian-recall"]
+    ["e-tropical-recall", "e-julian-recall"]
   )
   await page.goto("/")
   await page.getByRole("button", { name: "Start session" }).click()
@@ -36,7 +38,7 @@ test("Recall exercises: multiple choice, scenario, short answer and a retry @pho
 
   // Multiple choice, wrong and Sure (WF-F1): re-queued.
   await expect(
-    page.getByRole("heading", { name: "Exercise 1 of 3 · multiple choice" })
+    page.getByRole("heading", { name: "Exercise 1 of 2 · multiple choice" })
   ).toBeVisible()
   await expect(confidence(page, "Sure")).toBeDisabled()
   expect(await axe(page)).toEqual([])
@@ -48,17 +50,12 @@ test("Recall exercises: multiple choice, scenario, short answer and a retry @pho
   )
   await expect(feedback(page)).toContainText("so each 365-day year falls short")
   await expect(
-    page.getByRole("heading", { name: "Exercise 1 of 4 · multiple choice" })
+    page.getByRole("heading", { name: "Exercise 1 of 3 · multiple choice" })
   ).toBeVisible()
   expect(await axe(page)).toEqual([])
   await expect
     .poll(() => seed.recallQueue(LEAP.id, LESSON))
-    .toEqual([
-      "e-tropical-recall",
-      "e-julian-recall",
-      "e-gregorian-recall",
-      "e-tropical-recall",
-    ])
+    .toEqual(["e-tropical-recall", "e-julian-recall", "e-tropical-recall"])
 
   // A reload shows the same feedback, picks marked in text.
   await page.reload()
@@ -96,7 +93,7 @@ test("Recall exercises: multiple choice, scenario, short answer and a retry @pho
 
   // Scenario, right with Guess (WF-F3): counts as not learned yet.
   await expect(
-    page.getByRole("heading", { name: "Exercise 2 of 4 · scenario" })
+    page.getByRole("heading", { name: "Exercise 2 of 3 · scenario" })
   ).toBeVisible()
   await expect(page.getByText("for 1,000 years")).toBeVisible()
   await page.getByText("It moves earlier by about 8 days").click()
@@ -111,43 +108,9 @@ test("Recall exercises: multiple choice, scenario, short answer and a retry @pho
   await expect(feedback(page)).toContainText("Right, but you guessed")
   await page.getByRole("button", { name: "Next" }).click()
 
-  // Short answer (WF-F2): typed text survives a reload, then Submit shows
-  // the sample and the checklist, which a reload also keeps.
-  await expect(
-    page.getByRole("heading", { name: "Exercise 3 of 4 · short answer" })
-  ).toBeVisible()
-  const box = page.getByRole("textbox", {
-    name: "Explain why 2000 was a leap year but 1900 was not.",
-  })
-  await expect(page.getByRole("button", { name: "Submit" })).toBeDisabled()
-  await box.fill("centuries skip unless divisible by 400")
-  await page.reload()
-  await expect(box).toHaveValue("centuries skip unless divisible by 400")
-  await page.getByRole("button", { name: "Submit" }).click()
-  await expect(page.getByText("Sample answer")).toBeVisible()
-  await expect(page.getByText("Tick what you covered")).toBeVisible()
-  await expect(feedback(page)).toContainText("divisible by 4, except by 100")
-  const point = page.getByRole("checkbox", {
-    name: "Divisible by 400 makes them leap years again",
-  })
-  await point.click()
-  // Shown beside Next, and announced (WF-J).
-  await expect(page.getByRole("status")).toHaveText("1 of 2 · Partly recalled")
-  await expect(page.getByText("1 of 2 · Partly recalled").first()).toBeVisible()
-  // A reload keeps the checklist as it was, ticks included.
-  await page.reload()
-  await expect(page.getByText("Tick what you covered")).toBeVisible()
-  await expect(
-    page.getByText("centuries skip unless divisible by 400")
-  ).toBeVisible()
-  await expect(point).toBeChecked()
-  await expect(page.getByText("1 of 2 · Partly recalled")).toBeVisible()
-  expect(await axe(page)).toEqual([])
-  await page.getByRole("button", { name: "Next" }).click()
-
   // The retry, right and Sure: just "Right", the explanation behind Why?
   await expect(
-    page.getByRole("heading", { name: "Exercise 4 of 4 · multiple choice" })
+    page.getByRole("heading", { name: "Exercise 3 of 3 · multiple choice" })
   ).toBeVisible()
   await page
     .getByText("The seasons take about a quarter of a day longer than 365 days")
@@ -180,14 +143,6 @@ test("Recall exercises: multiple choice, scenario, short answer and a retry @pho
       is_retry: 0,
     },
     {
-      exercise_id: "e-gregorian-recall",
-      correct: null,
-      confidence: null,
-      self_mark: "partial",
-      grade: "partly",
-      is_retry: 0,
-    },
-    {
       exercise_id: "e-tropical-recall",
       correct: 1,
       confidence: "sure",
@@ -196,7 +151,149 @@ test("Recall exercises: multiple choice, scenario, short answer and a retry @pho
       is_retry: 1,
     },
   ])
-  expect(seed.draft(`short:${LEAP.id}:e-gregorian-recall`)).toBeUndefined()
+})
+
+test("Recall short answer: written, then rated once, with no explanation (v1.4 FR-004) @phone", async ({
+  page,
+}) => {
+  const GREGORIAN = "e-gregorian-recall"
+  const draftKey = `short:${LEAP.id}:${GREGORIAN}`
+  seed.startLesson(
+    LEAP.id,
+    LESSON,
+    { step: "recall", phase: "exercises", index: 1 },
+    ["e-tropical-recall", GREGORIAN]
+  )
+  await page.goto("/")
+  await page.getByRole("button", { name: "Start session" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Exercise 2 of 2 · short answer" })
+  ).toBeVisible()
+
+  // Before Submit the screen is today's (A3 note 1): no confidence.
+  const box = page.getByRole("textbox", {
+    name: "Explain why 2000 was a leap year but 1900 was not.",
+  })
+  await expect(page.getByRole("button", { name: "Submit" })).toBeDisabled()
+  await expect(
+    page.getByRole("group", { name: "How sure are you?" })
+  ).toHaveCount(0)
+  await box.fill("centuries skip unless divisible by 400")
+  await page.reload()
+  await expect(box).toHaveValue("centuries skip unless divisible by 400")
+  await page.getByRole("button", { name: "Submit" }).click()
+
+  // A rating within RATING_GUARD_MS of Submit is ignored, by tap or key.
+  const ratings = page.getByRole("group", { name: "Your answer was" })
+  await ratings.getByRole("button", { name: "Right", exact: true }).click()
+  await page.keyboard.press("3")
+  await page.waitForTimeout(150)
+  expect(seed.attempts("recall")).toEqual([])
+  await expect(page.getByText("Sample answer")).toBeVisible()
+
+  // What was written above the sample, at full width (A3 note 4, A4).
+  const wrote = page.locator("section", { hasText: "You wrote" })
+  const sample = page.locator("section", { hasText: "Sample answer" })
+  const [w, a] = await Promise.all([wrote.boundingBox(), sample.boundingBox()])
+  expect(w!.y + w!.height).toBeLessThanOrEqual(a!.y)
+  expect(Math.round(w!.width)).toBe(Math.round(a!.width))
+  await expect(wrote).toContainText("centuries skip unless divisible by 400")
+
+  // No checklist, no explanation and no Why?; In the brief stays (A3 note 3).
+  await expect(page.getByRole("checkbox")).toHaveCount(0)
+  await expect(page.getByText("Tick what you covered")).toHaveCount(0)
+  await expect(feedback(page)).toHaveCount(0)
+  await expect(page.getByText("divisible by 4, except by 100")).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Why?" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "In the brief" })).toBeVisible()
+
+  // Worst to best, with keys 1 to 3 (D13).
+  await expect(ratings.getByRole("button")).toHaveText([
+    "Not right",
+    "Partly right",
+    "Right",
+  ])
+  for (const [name, key] of [
+    ["Not right", "1"],
+    ["Partly right", "2"],
+    ["Right", "3"],
+  ])
+    await expect(
+      ratings.getByRole("button", { name, exact: true })
+    ).toHaveAttribute("aria-keyshortcuts", key)
+
+  // A reload returns to the rating, not to the write box (D14).
+  await page.reload()
+  await expect(ratings).toBeVisible()
+  await expect(wrote).toContainText("centuries skip unless divisible by 400")
+  await ratingsReady(page, "Your answer was")
+  expect(await axe(page)).toEqual([])
+
+  await page.keyboard.press("2")
+  await expect(
+    page.getByRole("heading", { name: "Lesson 1 complete" })
+  ).toBeVisible()
+  expect(seed.attempts("recall")).toEqual([
+    {
+      exercise_id: GREGORIAN,
+      correct: null,
+      confidence: null,
+      self_mark: "partial",
+      grade: "partly",
+      is_retry: 0,
+    },
+  ])
+  expect(seed.draft(draftKey)).toBeUndefined()
+  expect(
+    await page.evaluate(
+      (k) => localStorage.getItem(`plato:short-check:${k}`),
+      draftKey
+    )
+  ).toBeNull()
+})
+
+test("Recall short answer: a local copy with ticks from before v1.4 opens at the rating (D14) @phone", async ({
+  page,
+}) => {
+  const GREGORIAN = "e-gregorian-recall"
+  const draftKey = `short:${LEAP.id}:${GREGORIAN}`
+  seed.startLesson(
+    LEAP.id,
+    LESSON,
+    { step: "recall", phase: "exercises", index: 1 },
+    ["e-tropical-recall", GREGORIAN]
+  )
+  await page.goto("/")
+  await page.getByRole("button", { name: "Start session" }).click()
+  const box = page.getByRole("textbox", {
+    name: "Explain why 2000 was a leap year but 1900 was not.",
+  })
+  await box.fill("every four years")
+  await box.blur()
+  await expect.poll(() => seed.draft(draftKey)).toBeDefined()
+  // As v1.3 left it: submitted, two points ticked.
+  await page.evaluate(
+    (k) =>
+      localStorage.setItem(
+        `plato:short-check:${k}`,
+        JSON.stringify({ ticked: [0, 1] })
+      ),
+    draftKey
+  )
+  await page.reload()
+  await expect(
+    page.getByRole("group", { name: "Your answer was" })
+  ).toBeVisible()
+  await expect(page.getByText("every four years")).toBeVisible()
+  await expect(page.getByRole("checkbox")).toHaveCount(0)
+  await ratingsReady(page, "Your answer was")
+  await page.getByRole("button", { name: "Not right" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Lesson 1 complete" })
+  ).toBeVisible()
+  expect(seed.attempts("recall")).toMatchObject([
+    { exercise_id: GREGORIAN, self_mark: "none", grade: "forgot" },
+  ])
 })
 
 test("review exercises: multiple choice, spot the error and fill in the blank @phone", async ({

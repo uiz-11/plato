@@ -133,7 +133,8 @@ test("journey 4: finish a module, then its checkpoint the next day @phone", asyn
   await expect(feedback(page)).toContainText("Right")
   await next(page)
 
-  // A short answer, marked by ticking.
+  // A short answer, marked by ticking: a checkpoint keeps the checklist and
+  // its explanation (v1.4 FR-004).
   await expect(item(page, "6 of 6 · Lessons 1–2")).toBeVisible()
   await page
     .getByRole("textbox", {
@@ -141,6 +142,10 @@ test("journey 4: finish a module, then its checkpoint the next day @phone", asyn
     })
     .fill("MD5 has collisions, SHA-256 has none known")
   await page.getByRole("button", { name: "Submit" }).click()
+  await expect(page.getByText("Tick what you covered")).toBeVisible()
+  await expect(feedback(page)).toContainText(
+    "A checksum is only as trustworthy as the difficulty of finding a collision."
+  )
   for (const point of [
     "MD5 is broken by collisions",
     "A tampered file could match the hash",

@@ -71,7 +71,7 @@ const PHONE = "(max-width: 767px)"
  * A held **Enter** or Space: its repeats would press the button that took
  * focus after the reveal, later than `RATING_GUARD_MS` (v1.3 D62).
  */
-function ignoreRepeat(e: React.KeyboardEvent) {
+export function ignoreRepeat(e: React.KeyboardEvent) {
   if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault()
 }
 

@@ -168,7 +168,7 @@ export function ReviewBlock({
 
   const answerExercise = (answer: ExerciseItemAnswer) => {
     if (item.kind !== "exercise") return
-    const marked = markExerciseItem(item.exercise, answer)
+    const marked = markExerciseItem(item.exercise, answer, "review")
     const id = newEventId()
     player.send(
       { kind: "answer", answer },

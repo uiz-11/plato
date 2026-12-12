@@ -116,7 +116,7 @@ export function RecallExercises({
     given: ExerciseItemAnswer,
     opts?: { next?: boolean; onSent?: () => void }
   ) => {
-    const marked = markExerciseItem(item.exercise, given)
+    const marked = markExerciseItem(item.exercise, given, "recall")
     const id = newEventId()
     player.send(
       { kind: "answer", answer: given },
@@ -166,6 +166,7 @@ export function RecallExercises({
         pending={player.busy || finishing}
         onAnswer={answer}
         onNext={() => answered && next(answered.attemptId)}
+        rated
       />
     </div>
   )

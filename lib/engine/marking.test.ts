@@ -4,6 +4,7 @@ import type { Exercise } from "@/lib/content/schema"
 
 import {
   canSubmitFill,
+  checkShortResponse,
   explanationOpens,
   gradeAnswer,
   gradeFromConfidence,
@@ -101,8 +102,68 @@ describe("markExercise", () => {
     ).toEqual({ kind: "self", selfMark })
   })
 
+  it.each([
+    ["not", "none", "forgot"],
+    ["partly", "partial", "partly"],
+    ["right", "full", "remembered"],
+  ] as const)(
+    "short answer rated %s → %s, graded %s (v1.4 D12)",
+    (rating, selfMark, grade) => {
+      const response = { type: "short", text: "x", rating } as const
+      expect(markExercise(short, response)).toEqual({ kind: "self", selfMark })
+      expect(gradeAnswer(short, response, null)).toEqual({
+        correct: null,
+        confidence: null,
+        selfMark,
+        grade,
+      })
+    }
+  )
+
+  it.each(["fine", "constructor", "toString"])(
+    "rejects a rating that is not one: %s",
+    (rating) => {
+      expect(() =>
+        markExercise(short, {
+          type: "short",
+          text: "x",
+          rating,
+        } as unknown as ExerciseResponse)
+      ).toThrow(/rating/)
+    }
+  )
+
   it("rejects a response for another type", () => {
     expect(() => markExercise(mc, { type: "fill", text: "x" })).toThrow()
+  })
+})
+
+describe("checkShortResponse (v1.4 D12)", () => {
+  const ticked: ExerciseResponse = { type: "short", text: "x", ticked: [0] }
+  const rated: ExerciseResponse = { type: "short", text: "x", rating: "right" }
+
+  it("takes a rating in Recall and ticks elsewhere", () => {
+    expect(() => checkShortResponse("recall", rated)).not.toThrow()
+    expect(() => checkShortResponse("checkpoint", ticked)).not.toThrow()
+    expect(() => checkShortResponse("review", ticked)).not.toThrow()
+  })
+
+  it("refuses ticks in Recall and a rating elsewhere", () => {
+    expect(() => checkShortResponse("recall", ticked)).toThrow(
+      /rated, not ticked/
+    )
+    expect(() => checkShortResponse("checkpoint", rated)).toThrow(
+      /ticked, not rated/
+    )
+    expect(() => checkShortResponse("review", rated)).toThrow(
+      /ticked, not rated/
+    )
+  })
+
+  it("leaves other types alone", () => {
+    expect(() =>
+      checkShortResponse("recall", { type: "mc", optionId: "o-a" })
+    ).not.toThrow()
   })
 })
 

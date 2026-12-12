@@ -9,12 +9,21 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Textarea } from "@/components/ui/textarea"
 import type { Exercise } from "@/lib/content/schema"
 import {
+  RECALL_RATING_LABEL,
   REQUEUE_NOTE,
   resultLine,
   shortAnswerTickLine,
 } from "@/lib/engine/labels"
-import { canSubmitFill, explanationOpens } from "@/lib/engine/marking"
-import type { ExerciseResponse, MarkedAnswer } from "@/lib/engine/marking"
+import {
+  canSubmitFill,
+  explanationOpens,
+  RECALL_RATINGS,
+} from "@/lib/engine/marking"
+import type {
+  ExerciseResponse,
+  MarkedAnswer,
+  RecallRating,
+} from "@/lib/engine/marking"
 import type { ItemAnswer } from "@/lib/engine/player"
 import type { Confidence } from "@/lib/engine/types"
 import { cn } from "@/lib/utils"
@@ -22,11 +31,14 @@ import { cn } from "@/lib/utils"
 import { ActionBar } from "./action-bar"
 import { BriefSheet } from "./brief-sheet"
 import { ConfidenceButtons } from "./confidence-buttons"
+import { ignoreRepeat, notAShortcut, RATING_GUARD_MS } from "./recall-prompt"
 import { useDraft, usePlayer, type DraftCopy } from "./runtime"
 
 // One exercise (§9.3, WF-D2, WF-F1 to WF-F3): the four automatically marked
 // types answer and submit with a confidence; a short answer is written, then
-// marked by ticking its checklist. All five end in the same `Feedback`.
+// marked by ticking its checklist, and all five end in the same `Feedback`.
+// In Recall a short answer is rated once instead, with no feedback box
+// (v1.4 D13).
 
 /** An exercise's rendered fields, as React nodes from the server. */
 export interface ExerciseNodes {
@@ -99,6 +111,7 @@ export function ExerciseCard({
   pending,
   onAnswer,
   onNext,
+  rated = false,
 }: {
   item: ExerciseItem
   answered: ExerciseAnswered | null
@@ -119,6 +132,8 @@ export function ExerciseCard({
   ) => void
   /** Null in a look-back: the answered exercise is shown read-only. */
   onNext: (() => void) | null
+  /** Recall's exercises: a short answer is rated once (v1.4 D13). */
+  rated?: boolean
 }) {
   const { exercise } = item
   if (exercise.type === "short" && onNext === null) {
@@ -133,6 +148,20 @@ export function ExerciseCard({
   }
   if (exercise.type === "short") {
     if (!draftKey) throw new Error("A short answer needs a draft key")
+    if (rated)
+      return (
+        <RatedShortAnswer
+          exercise={exercise}
+          nodes={item.nodes}
+          answered={answered}
+          brief={brief}
+          draftKey={draftKey}
+          draft={draft ?? null}
+          pending={pending}
+          onAnswer={onAnswer}
+          onNext={onNext ?? (() => {})}
+        />
+      )
     return (
       <ShortAnswer
         exercise={exercise}
@@ -515,14 +544,12 @@ function ShortAnswer({
 }) {
   const player = usePlayer()
   const { text, change, blur, submit, forget } = useDraft(draftKey, draft)
-  const given = answered?.answer?.response
-  const stored = given?.type === "short" ? given : null
+  const stored = tickedResponse(answered)
   const [submitted, setSubmitted] = useState(answered !== null)
   const [ticked, setTicked] = useState<number[]>(stored?.ticked ?? [])
   const [justSubmitted, setJustSubmitted] = useState(false)
   const id = useId()
   const wrote = useRef<HTMLHeadingElement>(null)
-  const words = wordCount(text)
 
   // A reload after Submit returns to the checklist as it was (§9.3): the
   // text is still a draft, and the local check copy holds the ticks. Once
@@ -555,48 +582,20 @@ function ShortAnswer({
 
   if (!submitted) {
     return (
-      <div className="flex flex-1 flex-col gap-6">
-        <h3 id={id} className="text-lg leading-relaxed font-medium">
-          {nodes.prompt}
-        </h3>
-        <div className="flex flex-col gap-1.5">
-          <Textarea
-            aria-labelledby={id}
-            aria-describedby={`${id}-count`}
-            value={text}
-            onChange={(e) => change(e.target.value)}
-            onBlur={blur}
-            className="min-h-24"
-          />
-          <p
-            id={`${id}-count`}
-            className={cn(
-              "text-xs text-muted-foreground",
-              words > SHORT_ANSWER_WORDS && "text-foreground"
-            )}
-          >
-            {words > SHORT_ANSWER_WORDS
-              ? `${words} words · aim for ${SHORT_ANSWER_WORDS} or fewer`
-              : `${words} of about ${SHORT_ANSWER_WORDS} words`}
-          </p>
-        </div>
-        <ActionBar>
-          <Button
-            size="lg"
-            className="min-h-11 w-full md:w-auto"
-            disabled={text.trim() === "" || pending}
-            onClick={() => {
-              writeCheck(draftKey, [])
-              // The text stays a draft until Next; the server gets it now.
-              blur()
-              setJustSubmitted(true)
-              setSubmitted(true)
-            }}
-          >
-            Submit
-          </Button>
-        </ActionBar>
-      </div>
+      <ShortWrite
+        prompt={nodes.prompt}
+        text={text}
+        change={change}
+        blur={blur}
+        pending={pending}
+        onSubmit={() => {
+          writeCheck(draftKey, [])
+          // The text stays a draft until Next; the server gets it now.
+          blur()
+          setJustSubmitted(true)
+          setSubmitted(true)
+        }}
+      />
     )
   }
 
@@ -682,6 +681,307 @@ function ShortAnswer({
   )
 }
 
+/** A short answer's response with ticks, or null (rated, or unreadable). */
+function tickedResponse(answered: ExerciseAnswered | null) {
+  const given = answered?.answer?.response
+  return given?.type === "short" && "ticked" in given ? given : null
+}
+
+/** A short answer's response with a rating, or null (v1.4 D12). */
+function ratedResponse(answered: ExerciseAnswered | null) {
+  const given = answered?.answer?.response
+  return given?.type === "short" && "rating" in given ? given : null
+}
+
+/** A short answer before **Submit**: the write box and its word count. */
+function ShortWrite({
+  prompt,
+  text,
+  change,
+  blur,
+  pending,
+  onSubmit,
+}: {
+  prompt: React.ReactNode
+  text: string
+  change: (text: string) => void
+  blur: () => void
+  pending: boolean
+  onSubmit: () => void
+}) {
+  const id = useId()
+  const words = wordCount(text)
+  return (
+    <div className="flex flex-1 flex-col gap-6">
+      <h3 id={id} className="text-lg leading-relaxed font-medium">
+        {prompt}
+      </h3>
+      <div className="flex flex-col gap-1.5">
+        <Textarea
+          aria-labelledby={id}
+          aria-describedby={`${id}-count`}
+          value={text}
+          onChange={(e) => change(e.target.value)}
+          onBlur={blur}
+          className="min-h-24"
+        />
+        <p
+          id={`${id}-count`}
+          className={cn(
+            "text-xs text-muted-foreground",
+            words > SHORT_ANSWER_WORDS && "text-foreground"
+          )}
+        >
+          {words > SHORT_ANSWER_WORDS
+            ? `${words} words · aim for ${SHORT_ANSWER_WORDS} or fewer`
+            : `${words} of about ${SHORT_ANSWER_WORDS} words`}
+        </p>
+      </div>
+      <ActionBar>
+        <Button
+          size="lg"
+          className="min-h-11 w-full md:w-auto"
+          disabled={text.trim() === "" || pending}
+          onClick={onSubmit}
+        >
+          Submit
+        </Button>
+      </ActionBar>
+    </div>
+  )
+}
+
+/**
+ * What was written above the sample answer, at full width (A3, A4). `wrote`
+ * takes focus after **Submit**.
+ */
+function StackedAnswers({
+  text,
+  sample,
+  wrote,
+}: {
+  text: string
+  sample: string
+  wrote?: React.Ref<HTMLHeadingElement>
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <section className="rounded-lg border border-dashed p-4 text-sm">
+        <h3
+          ref={wrote}
+          tabIndex={wrote ? -1 : undefined}
+          className="mb-1 text-xs font-medium text-muted-foreground outline-none"
+        >
+          You wrote
+        </h3>
+        <p className="whitespace-pre-wrap">{text}</p>
+      </section>
+      <section className="rounded-lg border bg-muted/40 p-4 text-sm">
+        <h3 className="mb-1 text-xs font-medium text-muted-foreground">
+          Sample answer
+        </h3>
+        <p>{sample}</p>
+      </section>
+    </div>
+  )
+}
+
+/** **In the brief** alone, with no feedback box (A3 note 3). */
+function BriefLink({
+  anchor,
+  brief,
+}: {
+  anchor: string
+  brief: React.ReactNode | null
+}) {
+  const [sheet, setSheet] = useState(false)
+  if (!brief) return null
+  return (
+    <div>
+      <Button
+        variant="link"
+        className="h-auto min-h-11 px-0 md:min-h-0"
+        onClick={() => setSheet(true)}
+      >
+        In the brief
+      </Button>
+      <BriefSheet open={sheet} onOpenChange={setSheet} anchor={anchor}>
+        {brief}
+      </BriefSheet>
+    </div>
+  )
+}
+
+/**
+ * A Recall short answer (FR-004, v1.4 D13, D14): written and submitted as
+ * any short answer, then shown with the sample answer and **In the brief**,
+ * and rated once in the footer. A rating sends the answer and moves on.
+ */
+function RatedShortAnswer({
+  exercise,
+  nodes,
+  answered,
+  brief,
+  draftKey,
+  draft,
+  pending,
+  onAnswer,
+  onNext,
+}: {
+  exercise: Extract<Exercise, { type: "short" }>
+  nodes: ExerciseNodes
+  answered: ExerciseAnswered | null
+  brief: React.ReactNode | null
+  draftKey: string
+  draft: DraftCopy | null
+  pending: boolean
+  onAnswer: (
+    answer: ExerciseItemAnswer,
+    opts?: { next?: boolean; onSent?: () => void }
+  ) => void
+  onNext: () => void
+}) {
+  const { text, change, blur, submit, forget } = useDraft(draftKey, draft)
+  const stored = ratedResponse(answered)
+  const [submitted, setSubmitted] = useState(answered !== null)
+  const [justSubmitted, setJustSubmitted] = useState(false)
+  const [guarded, setGuarded] = useState(false)
+  const ratingId = useId()
+  const wrote = useRef<HTMLHeadingElement>(null)
+
+  // A reload after Submit returns to the rating: any local check copy, with
+  // or without ticks from before v1.4, means it was submitted (D14).
+  useEffect(() => {
+    if (answered) {
+      writeCheck(draftKey, null)
+      forget()
+      return
+    }
+    if (readCheck(draftKey) === null) return
+    // Read after hydration: localStorage is not readable on the server.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSubmitted(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey])
+
+  useEffect(() => {
+    if (!justSubmitted) return
+    wrote.current?.focus()
+    const id = setTimeout(() => setGuarded(false), RATING_GUARD_MS)
+    return () => clearTimeout(id)
+  }, [justSubmitted])
+
+  const written = stored?.text ?? text
+  const rating = submitted && !answered
+  const rate = (r: RecallRating) => {
+    if (guarded || pending) return
+    submit()
+    // Dropped now, not once sent, as Next does for a ticked answer.
+    writeCheck(draftKey, null)
+    onAnswer(
+      {
+        kind: "exercise",
+        response: { type: "short", text: written, rating: r },
+        confidence: null,
+      },
+      { next: true, onSent: forget }
+    )
+  }
+
+  useEffect(() => {
+    if (!rating || pending || guarded) return
+    const onKey = (e: KeyboardEvent) => {
+      if (notAShortcut(e)) return
+      const r = RECALL_RATINGS[Number(e.key) - 1]
+      if (r && ["1", "2", "3"].includes(e.key)) {
+        e.preventDefault()
+        rate(r)
+      }
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rating, pending, guarded, written])
+
+  if (!submitted) {
+    return (
+      <ShortWrite
+        prompt={nodes.prompt}
+        text={text}
+        change={change}
+        blur={blur}
+        pending={pending}
+        onSubmit={() => {
+          writeCheck(draftKey, [])
+          // The text stays a draft until it is rated.
+          blur()
+          setGuarded(true)
+          setJustSubmitted(true)
+          setSubmitted(true)
+        }}
+      />
+    )
+  }
+
+  return (
+    <div className="flex flex-1 flex-col gap-6">
+      <div className="text-lg leading-relaxed font-medium">{nodes.prompt}</div>
+      <StackedAnswers text={written} sample={exercise.sample} wrote={wrote} />
+      <BriefLink anchor={exercise.anchor} brief={brief} />
+      <ActionBar
+        previousBelow={rating}
+        className="flex flex-col gap-3 md:items-end"
+      >
+        {rating ? (
+          <div
+            role="group"
+            aria-labelledby={ratingId}
+            data-ready={!guarded}
+            className="flex flex-col gap-2"
+          >
+            <p id={ratingId} className="text-sm font-medium">
+              Your answer was
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {RECALL_RATINGS.map((r, i) => (
+                <Button
+                  key={r}
+                  variant="outline"
+                  size="lg"
+                  disabled={pending}
+                  className="min-h-11"
+                  onKeyDown={ignoreRepeat}
+                  onClick={() => rate(r)}
+                  aria-keyshortcuts={String(i + 1)}
+                >
+                  {RECALL_RATING_LABEL[r]}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {stored ? (
+              <p className="text-sm text-muted-foreground">
+                You said: {RECALL_RATING_LABEL[stored.rating]}
+              </p>
+            ) : null}
+            <Button
+              size="lg"
+              disabled={pending}
+              className="min-h-11 w-full md:w-auto"
+              onKeyDown={ignoreRepeat}
+              onClick={onNext}
+            >
+              Next
+            </Button>
+          </div>
+        )}
+      </ActionBar>
+    </div>
+  )
+}
+
 /** A short answer as it was finished, read-only (v1.3 look-back, FR-002). */
 function ShortRead({
   exercise,
@@ -694,8 +994,23 @@ function ShortRead({
   answered: ExerciseAnswered | null
   brief: React.ReactNode | null
 }) {
-  const given = answered?.answer?.response
-  const stored = given?.type === "short" ? given : null
+  // A rated Recall answer: no checklist and no explanation (v1.4 D15).
+  const rated = ratedResponse(answered)
+  if (rated) {
+    return (
+      <div className="flex flex-1 flex-col gap-6">
+        <div className="text-lg leading-relaxed font-medium">
+          {nodes.prompt}
+        </div>
+        <StackedAnswers text={rated.text} sample={exercise.sample} />
+        <BriefLink anchor={exercise.anchor} brief={brief} />
+        <p className="text-sm text-muted-foreground">
+          You said: {RECALL_RATING_LABEL[rated.rating]}
+        </p>
+      </div>
+    )
+  }
+  const stored = tickedResponse(answered)
   return (
     <div className="flex flex-1 flex-col gap-6">
       <div className="text-lg leading-relaxed font-medium">{nodes.prompt}</div>

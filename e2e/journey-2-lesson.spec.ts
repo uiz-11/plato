@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { axe } from "./audit"
+import { ratingsReady } from "./rating"
 import { ENC, Seed } from "./seed"
 
 // e2e journey 2 (§10, T17, WF-E1 to WF-E7, WF-I2, WF-I3): start a Ready
@@ -153,10 +154,9 @@ test("journey 2: a lesson from Today, through Recall, resumed the next day @phon
     })
     .fill("experts find the flaws")
   await page.getByRole("button", { name: "Submit" }).click()
-  await page
-    .getByRole("checkbox", { name: "Public study finds weaknesses" })
-    .click()
-  await page.getByRole("button", { name: "Next" }).click()
+  // Rated once, with no checklist (v1.4 FR-004, A3).
+  await ratingsReady(page, "Your answer was")
+  await page.getByRole("button", { name: "Partly right" }).click()
   await expect(
     page.getByRole("heading", { name: "Exercise 2 of 2 · fill in the blank" })
   ).toBeVisible()

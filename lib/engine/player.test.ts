@@ -137,11 +137,15 @@ describe("the review queue", () => {
 
 describe("Recall exercises", () => {
   const exercise = lesson.exercises[0] as Exercise
-  const wrongSure = markExerciseItem(exercise, {
-    kind: "exercise",
-    response: { type: "mc", optionId: "o1" },
-    confidence: "sure",
-  })
+  const wrongSure = markExerciseItem(
+    exercise,
+    {
+      kind: "exercise",
+      response: { type: "mc", optionId: "o1" },
+      confidence: "sure",
+    },
+    "recall"
+  )
 
   it("marks an exercise answer and refuses a rating", () => {
     expect(wrongSure).toEqual({
@@ -151,7 +155,7 @@ describe("Recall exercises", () => {
       grade: "forgot",
     })
     expect(() =>
-      markExerciseItem(exercise, { kind: "rating", grade: "forgot" })
+      markExerciseItem(exercise, { kind: "rating", grade: "forgot" }, "recall")
     ).toThrow(/response/)
   })
 

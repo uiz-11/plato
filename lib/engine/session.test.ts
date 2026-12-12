@@ -284,9 +284,9 @@ describe("budget unit estimates", () => {
     [{ step: "warmup", index: 2 }, 40],
     [{ step: "guess", index: 0 }, 60],
     [{ step: "read" }, 420],
-    // No boards after Recall (v1.4 FR-002).
-    [{ step: "recall", phase: "write" }, 90 + 30 + 3 * 45],
-    [{ step: "recall", phase: "tick" }, 30 + 3 * 45],
+    // No boards after Recall (v1.4 FR-002); two exercises (FR-003).
+    [{ step: "recall", phase: "write" }, 90 + 30 + 2 * 45],
+    [{ step: "recall", phase: "tick" }, 30 + 2 * 45],
     [{ step: "done" }, 0],
   ])("%j → %i s", (p, seconds) => {
     expect(lessonUnitEstimate(p, s)).toBe(seconds)

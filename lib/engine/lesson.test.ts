@@ -9,6 +9,7 @@ import {
   firstLessonPosition,
   LessonStateError,
   PositionError,
+  readRecallQueue,
   samePosition,
   selectRecallExercises,
   skipLesson,
@@ -398,8 +399,9 @@ describe("Recall exercise selection", () => {
       ["r3", "r1"],
     ],
     ["two missed → one each", k(1, 3), ["r2", "r4"]],
-    ["three missed → one each in concept order", k(4), ["r1", "r2", "r3"]],
-    ["four missed → three, in concept order (R13)", [], ["r1", "r2", "r3"]],
+    // At most two (v1.4 FR-003): missed points first, in concept order.
+    ["three missed → the first two in concept order", k(4), ["r1", "r2"]],
+    ["four missed → two, in concept order", [], ["r1", "r2"]],
     [
       "two missed, one with a spare → one each, no spare needed",
       k(2, 4),
@@ -409,8 +411,8 @@ describe("Recall exercise selection", () => {
     expect(selectRecallExercises(lesson, ticked)).toEqual(expected)
   })
 
-  it("fills a third place with a spare on a missed concept", () => {
-    // Missed k2 and k3 → n = 2; missing k1, k2, k3 → n = 3.
+  it("fills the second place with a spare on a missed concept", () => {
+    // Missed k2 and k3 → one each.
     expect(selectRecallExercises(lesson, k(1, 4))).toEqual(["r2", "r3"])
     const twoOnly = testLesson("l", {
       concepts: 3,
@@ -426,6 +428,88 @@ describe("Recall exercise selection", () => {
       "a",
       "a2",
     ])
+  })
+})
+
+describe("readRecallQueue (v1.4 D16)", () => {
+  const at = (index: number): LessonPosition => ({
+    step: "recall",
+    phase: "exercises",
+    index,
+  })
+  const done: LessonPosition = { step: "done" }
+
+  it.each<
+    [
+      string,
+      string[],
+      LessonPosition,
+      string[],
+      LessonPosition | { step: "done" },
+    ]
+  >([
+    ["three at the first", ["a", "b", "c"], at(0), ["a", "b"], at(0)],
+    ["three at the second", ["a", "b", "c"], at(1), ["a", "b"], at(1)],
+    ["three at the third", ["a", "b", "c"], at(2), ["a", "b"], done],
+    ["a retry of the third", ["a", "b", "c", "c"], at(3), ["a", "b"], done],
+    [
+      "a retry after the third, at the second",
+      ["a", "b", "c", "a"],
+      at(1),
+      ["a", "b", "a"],
+      at(1),
+    ],
+    [
+      "a retry after the third, at the third",
+      ["a", "b", "c", "a"],
+      at(2),
+      ["a", "b", "a"],
+      done,
+    ],
+    [
+      "a retry after the third, at it",
+      ["a", "b", "c", "a"],
+      at(3),
+      ["a", "b", "a"],
+      done,
+    ],
+    [
+      "two with a retry of the first",
+      ["a", "b", "a"],
+      at(2),
+      ["a", "b", "a"],
+      at(2),
+    ],
+    [
+      "two with a retry of the second",
+      ["a", "b", "b"],
+      at(2),
+      ["a", "b", "b"],
+      at(2),
+    ],
+    [
+      "an answered second",
+      ["a", "b", "c"],
+      { ...at(1), answered: "x" } as LessonPosition,
+      ["a", "b"],
+      { ...at(1), answered: "x" } as LessonPosition,
+    ],
+  ])("%s", (_, queue, position, keptQueue, readPosition) => {
+    expect(readRecallQueue(queue, position)).toEqual({
+      queue: keptQueue,
+      position: readPosition,
+    })
+  })
+
+  it("trims a queue at another step and keeps the step", () => {
+    expect(readRecallQueue(["a", "b", "c"], { step: "done" })).toEqual({
+      queue: ["a", "b"],
+      position: { step: "done" },
+    })
+    expect(readRecallQueue(null, { step: "read" })).toEqual({
+      queue: null,
+      position: { step: "read" },
+    })
   })
 })
 

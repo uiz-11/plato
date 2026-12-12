@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 
 import { axe } from "./audit"
+import { ratingsReady } from "./rating"
 import { ENC, LEAP, Seed } from "./seed"
 
 // Time up (v1.3 T006, FR-009–FR-011, L1–L3, L5, L6): the header and the
@@ -33,10 +34,11 @@ const ANY_LINE = /you can stop after/
 const QUESTION = "Recall while it's fresh?"
 const TAIL =
   "It's what makes the reading stick, and it works best right after reading."
-// Lesson 1's Recall: write 90 s, tick 30 s, 3 exercises at 45 s each, 255 s,
-// about 5 min (lessonUnitEstimate). Its 2 key questions no longer add 45 s
-// each for Add to your answers (v1.4 FR-002): 345 s, 6 min, before.
-const TIME_UP_TEXT = `Your time is up, and Recall takes about 5 min. ${TAIL}`
+// Lesson 1's Recall: write 90 s, tick 30 s, 2 exercises at 45 s each, 210 s,
+// about 4 min (lessonUnitEstimate). Its 2 key questions no longer add 45 s
+// each for Add to your answers (v1.4 FR-002), and Recall asks two exercises,
+// not three (FR-003).
+const TIME_UP_TEXT = `Your time is up, and Recall takes about 4 min. ${TAIL}`
 const RECALL_EXERCISES = ["e-kerckhoffs-recall", "e-key-length-recall"]
 
 /** The page's main area, not the live region that announces. */
@@ -352,15 +354,16 @@ test.describe("the Recall question", () => {
   test("asks with time left, in the time-left wording, agreeing with the header", async ({
     page,
   }) => {
-    await openLesson(page, { step: "read" }, FULL - 2 * 60_000)
-    await expect(timer(page)).toHaveText("2 min left")
+    // 1 min left is under half of Recall's 210 s; 2 min would not be.
+    await openLesson(page, { step: "read" }, FULL - 60_000)
+    await expect(timer(page)).toHaveText("1 min left")
     await page.getByRole("button", { name: "Done reading" }).click()
     await expect(
       main(page).getByText(
-        `Recall takes about 5 min, more than the 2 min left. ${TAIL}`
+        `Recall takes about 4 min, more than the 1 min left. ${TAIL}`
       )
     ).toBeVisible()
-    await expect(timer(page)).toHaveText("2 min left")
+    await expect(timer(page)).toHaveText("1 min left")
     await expect(main(page).getByText(ANY_LINE)).toHaveCount(0)
   })
 
@@ -406,10 +409,9 @@ test.describe("the Recall question", () => {
       })
       .fill("experts find the flaws")
     await page.getByRole("button", { name: "Submit" }).click()
-    await page
-      .getByRole("checkbox", { name: "Public study finds weaknesses" })
-      .click()
-    await page.getByRole("button", { name: "Next" }).click()
+    // Rated once (v1.4 FR-004).
+    await ratingsReady(page, "Your answer was")
+    await page.getByRole("button", { name: "Partly right" }).click()
     await page
       .getByRole("textbox", { name: "Type the missing word" })
       .fill("doubles")
