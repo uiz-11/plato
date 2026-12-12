@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react"
 
 import { Button } from "@/components/ui/button"
-import { guessItemLabel, warmupItemLabel } from "@/lib/engine/labels"
+import { guessItemLabel } from "@/lib/engine/labels"
 import {
   recallQuestionText,
   timeLeft,
@@ -19,9 +19,8 @@ import { ActionBar, PreviousButton } from "./action-bar"
 import { Options } from "./exercise"
 import type { DraftCopy } from "./logic"
 import { ReadPlaceProvider, useReadPlace } from "./read-place"
-import type { DraftView } from "@/lib/dal/player"
 
-import { inAnswerBox, RecallPrompt, type BoxAnswer } from "./recall-prompt"
+import { inAnswerBox } from "./recall-prompt"
 import { PickingUp } from "./recall-unit"
 import { usePlayer, useReportPosition } from "./runtime"
 import { TimeUpRow } from "./time-up"
@@ -63,74 +62,6 @@ function ItemLabel({
     >
       {children}
     </h2>
-  )
-}
-
-/**
- * Warm up (WF-E1): the source lesson's prompts. Think, **Show answer**, then
- * **Next**. Nothing is rated, so the schedule is left alone (spec F4).
- */
-export function WarmupUnit({
-  lessonId,
-  pickingUp,
-  sourceNumber,
-  prompts,
-  index: startIndex,
-  drafts,
-}: {
-  lessonId: string
-  pickingUp: boolean
-  sourceNumber: number
-  /** Each prompt with its answer box's draft key (v1.3 D59). */
-  prompts: {
-    prompt: React.ReactNode
-    answer: React.ReactNode
-    draftKey: string
-  }[]
-  index: number
-  /** The answer boxes' saved drafts, by draft key (v1.3 D59). */
-  drafts: Record<string, DraftView>
-}) {
-  const player = usePlayer()
-  const [index, setIndex] = useState(startIndex)
-  const [pending, startTransition] = useTransition()
-  const label = warmupItemLabel(index, prompts.length, sourceNumber)
-  const heading = useItemHeading(index, label)
-  const session: SessionPosition = { unit: "lesson", lessonId }
-  const lesson: LessonPosition = { step: "warmup", index }
-  useReportPosition({ session, lesson })
-  const item = prompts[index]
-  if (!item) return null
-
-  const next = ({ typed, onSent, onUnsent }: BoxAnswer) => {
-    const event = { kind: "warmup-next", typed } as const
-    if (index + 1 < prompts.length) {
-      player.send(event, { session, lesson }, { onSent })
-      setIndex(index + 1)
-    } else {
-      startTransition(async () => {
-        if (await player.finish(event, { session, lesson })) onSent()
-        else onUnsent?.()
-      })
-    }
-  }
-
-  return (
-    <div className="flex flex-1 flex-col gap-6">
-      {pickingUp && index === startIndex ? <PickingUp /> : null}
-      <ItemLabel heading={heading}>{label}</ItemLabel>
-      <RecallPrompt
-        // Each prompt starts unrevealed.
-        key={index}
-        prompt={item.prompt}
-        answer={item.answer}
-        mode="next"
-        pending={pending || player.busy}
-        draftKey={item.draftKey}
-        draft={drafts[item.draftKey] ?? null}
-        onNext={next}
-      />
-    </div>
   )
 }
 

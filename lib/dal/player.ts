@@ -72,7 +72,6 @@ import {
   isCheckpointRetry,
   isRecallRetry,
   isReviewRetry,
-  cleanTyped,
   madeCourseComplete,
   markExerciseItem,
   markReviewItem,
