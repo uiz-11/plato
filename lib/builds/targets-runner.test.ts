@@ -5,11 +5,7 @@ import { applyEvent } from "@/lib/builder/store"
 import { build, buildStage } from "@/lib/db/schema"
 import { createHarness, type Harness } from "@/test/runner"
 
-import {
-  canStartOver,
-  startOver,
-  type ActionDeps,
-} from "./requests"
+import { canStartOver, startOver, type ActionDeps } from "./requests"
 
 // What the runner and the learner's actions do with build kinds (v1.2 T002;
 // decisions D18, D19).
@@ -39,6 +35,7 @@ function actions(): ActionDeps {
       cancel: (id) => h.runner.cancel(id),
       carryWorkspace: () => false,
       dropWorkspace: () => {},
+      replace: () => Promise.resolve({ cancelled: false, reason: "ended" }),
     },
     catalog: () => ({ published: [], notBuilt: [] }),
     now: () => h.clock.t,

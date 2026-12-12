@@ -11,6 +11,8 @@ import {
   buildSavedRequest,
   cancelAppBuild,
   continueBuild as continuePaused,
+  rebuildFromStep,
+  REBUILD_STAGES,
   startOver,
   submitRequest,
   tryAgain as queueAgain,
@@ -85,6 +87,24 @@ export async function cancelBuild(buildId: unknown): Promise<CancelResult> {
 export async function startOverBuild(buildId: unknown): Promise<StartResult> {
   await requireLearner()
   const result = startOver(actionDeps(), Id.parse(buildId))
+  refresh()
+  return result
+}
+
+/**
+ * *Rebuild from a step…* on a paused or failed outline build, after the
+ * learner confirmed where it starts (v1.4 FR-006, FR-007): an AI entry point.
+ */
+export async function rebuildBuildFromStep(
+  buildId: unknown,
+  stage: unknown
+): Promise<StartResult> {
+  await requireLearner()
+  const result = await rebuildFromStep(
+    actionDeps(),
+    Id.parse(buildId),
+    z.enum(REBUILD_STAGES).parse(stage)
+  )
   refresh()
   return result
 }

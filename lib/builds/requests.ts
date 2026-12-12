@@ -56,6 +56,11 @@ export interface ActionRunner {
   approveRepeat(buildId: string): void
   cancel(buildId: string): Promise<CancelResult>
   /**
+   * Ends a paused build and runs `create` with it in one transaction (v1.4
+   * FR-006); nothing changes if `create` throws.
+   */
+  replace(buildId: string, create: () => void): Promise<CancelResult>
+  /**
    * Copies a failed build's workspace for a start-over at `stage`; false if
    * it cannot (FR-010). `dropWorkspace` undoes it if the build is not queued.
    */
@@ -369,14 +374,29 @@ export function canStartOver(
  * it is queued, running or paused, since cancelling that one offers it again.
  */
 export function keepsStartOverFiles(db: Db, buildId: string): boolean {
-  return startOverOpen(db, buildId, [], true)
+  return startOverOpen(db, buildId, [], true, true)
+}
+
+/**
+ * Whether a *Not built* outline build offers a rebuild from a step (v1.4
+ * FR-006): as `canStartOver`, but a failure at Scope, Research or Publish
+ * counts after any number of attempts, since a failure no attempt can repair
+ * stops there (v1.2 D36) and is rebuilt from an earlier step (v1.4 D27).
+ */
+export function canRebuild(
+  db: Db,
+  buildId: string,
+  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[] = []
+): boolean {
+  return startOverOpen(db, buildId, notBuilt, false, true)
 }
 
 function startOverOpen(
   db: Db,
   buildId: string,
   notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[],
-  whileActive: boolean
+  whileActive: boolean,
+  rebuild = false
 ): boolean {
   const row = appBuild(db, buildId)
   // A lesson or checkpoint is retried on its own, not started over (D18).
@@ -402,7 +422,14 @@ function startOverOpen(
       )
     )
     .get()
-  if (!failed || failed.attempts < MAX_GATE_ATTEMPTS) return false
+  if (!failed) return false
+  // Key questions that failed short of its attempts declined the request: it
+  // is never built again (FR-010). A later step can fail for good at once.
+  if (
+    failed.attempts < MAX_GATE_ATTEMPTS &&
+    !(rebuild && row.stage !== "key_questions")
+  )
+    return false
   // A later build of the same request (not a cancelled one) supersedes it.
   const later = db
     .select({ id: build.id })
@@ -429,13 +456,18 @@ function startOverOpen(
 function carriedStages(
   deps: ActionDeps,
   fromId: string,
-  toId: string
+  toId: string,
+  chosen?: BuildStage
 ): CarriedStages | null {
   const failed = loadBuild(deps.db, fromId)
-  const stage = failed.stage
+  const stage = chosen ?? failed.stage
+  const before = BUILD_STAGES.slice(0, BUILD_STAGES.indexOf(stage))
+  // A rebuild keeps only steps that passed (v1.4 FR-006).
+  if (chosen && before.some((s) => failed.stages[s].status !== "passed"))
+    return null
   if (!deps.runner.carryWorkspace(fromId, toId, stage)) return null
   const passed: CarriedStages["passed"] = {}
-  for (const s of BUILD_STAGES.slice(0, BUILD_STAGES.indexOf(stage))) {
+  for (const s of before) {
     const { attempts, result } = failed.stages[s]
     passed[s] = { attempts, result }
   }
@@ -466,6 +498,86 @@ export function startOver(deps: ActionDeps, buildId: string): StartResult {
   const reg = usable(deps)
   if (!reg.ok) return { ok: false, reason: "connection", state: reg.state }
   return enqueue(deps, row.requestId, reg, buildId, startOverKind(row))
+}
+
+/** The steps a rebuild can start from (v1.4 FR-006); Publish never. */
+export const REBUILD_STAGES = ["key_questions", "scope", "research"] as const
+export type RebuildStage = (typeof REBUILD_STAGES)[number]
+
+/**
+ * *Rebuild from a step…* (v1.4 FR-006): a new outline build of the same
+ * request on the active account's plan, keeping every step before `stage`
+ * with its result and attempts and running `stage` and the rest again, each
+ * gate with its three attempts. From Key questions nothing is kept. A
+ * _Paused_ build is ended as cancelled in the same transaction that creates
+ * the new one; a _Not built_ build keeps its place, as in `startOver`. The
+ * new build joins the end of the queue. Refusals write nothing.
+ */
+export async function rebuildFromStep(
+  deps: ActionDeps,
+  buildId: unknown,
+  stage: unknown
+): Promise<StartResult> {
+  const refused: StartResult = { ok: false, reason: "unavailable" }
+  const row = typeof buildId === "string" ? appBuild(deps.db, buildId) : null
+  if (!row || !REBUILD_STAGES.includes(stage as RebuildStage)) return refused
+  const chosen = stage as RebuildStage
+  // The learner rebuilds an outline build; a lesson or checkpoint keeps
+  // **Try again** (v1.4 D27).
+  if (row.targetKind !== "outline") return refused
+  if (row.state !== "paused" && row.state !== "not_built") return refused
+  // Only a step that has started can be the start (FR-006).
+  if (loadBuild(deps.db, row.id).stages[chosen].attempts < 1) return refused
+  const { published, notBuilt } = deps.catalog()
+  if (published.some((p) => p.requestId === row.requestId)) return refused
+  if (row.state === "not_built" && !canRebuild(deps.db, row.id, notBuilt)) {
+    const active = activeBuildOf(deps.db, row.requestId)
+    return active ? { ok: false, reason: "active", buildId: active } : refused
+  }
+  const reg = usable(deps)
+  if (!reg.ok) return { ok: false, reason: "connection", state: reg.state }
+
+  const newId = randomUUID()
+  const carry =
+    chosen === "key_questions"
+      ? null
+      : carriedStages(deps, row.id, newId, chosen)
+  if (chosen !== "key_questions" && !carry) return refused
+  const create = () =>
+    enqueueBuild(
+      deps.db,
+      {
+        requestId: row.requestId,
+        registrationId: reg.id,
+        startOverOf: row.id,
+        carry,
+        targetKind: "outline",
+      },
+      deps.now(),
+      newId
+    )
+  try {
+    if (row.state === "paused") {
+      const ended = await deps.runner.replace(row.id, create)
+      if (!ended.cancelled) {
+        if (carry) deps.runner.dropWorkspace(newId)
+        return refused
+      }
+    } else create()
+  } catch (error) {
+    if (carry) deps.runner.dropWorkspace(newId)
+    if (error instanceof RequestReserved)
+      return { ok: false, reason: "reserved" }
+    if (error instanceof BuildAlreadyActive)
+      return {
+        ok: false,
+        reason: "active",
+        buildId: activeBuildOf(deps.db, row.requestId),
+      }
+    throw error
+  }
+  deps.runner.poke()
+  return { ok: true, buildId: newId, usageLimited: reg.usageLimited }
 }
 
 export type BuildPartResult =

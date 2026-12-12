@@ -64,6 +64,7 @@ beforeEach(() => {
       carryWorkspace: (from, to, stage) =>
         h.runner.carryWorkspace(from, to, stage),
       dropWorkspace: (id) => h.runner.dropWorkspace(id),
+      replace: (id, create) => h.runner.replace(id, create),
     },
     catalog: () => ({
       published: readBuiltManifest(h.roots.built),
