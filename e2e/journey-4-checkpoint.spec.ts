@@ -33,14 +33,14 @@ const next = (page: Page) => page.getByRole("button", { name: "Next" }).click()
 test("journey 4: finish a module, then its checkpoint the next day @phone", async ({
   page,
 }) => {
-  // Lesson 1 done before; Lesson 2 waits at its last step.
+  // Lesson 1 done before; Lesson 2 was saved at Add to your answers before
+  // v1.4, so it opens complete and the checkpoint unlocks (v1.4 D7).
   seed.completeLesson(ENC.id, ENC.lessons[0], -1).shownUp(-1)
   seed.startLesson(ENC.id, ENC.lessons[1], { step: "answers", index: 0 }, [])
 
   await page.goto("/")
   await page.getByRole("button", { name: "Start session" }).click()
   await expect(page).toHaveURL(/\/session\//)
-  await page.getByRole("button", { name: "Skip this step" }).click()
   await expect(
     page.getByRole("heading", { name: "Lesson 2 complete" })
   ).toBeVisible()

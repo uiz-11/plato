@@ -58,7 +58,7 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
   // page, and the step change is announced.
   const write = page.getByRole("heading", { name: "What do you remember?" })
   await expect(write).toBeFocused()
-  await expect(announcer(page)).toHaveText("Step 4 of 5 · Recall")
+  await expect(announcer(page)).toHaveText("Step 4 of 4 · Recall")
   await expect.poll(() => seed.reviewGrades()).toEqual(["remembered"])
   await page.keyboard.press("Tab")
   await expect(
@@ -174,41 +174,12 @@ test("journey 7: a review, an exercise, the ticks and a sticky note by keyboard 
   await tabTo(page, page.getByRole("button", { name: "Next" }))
   await page.keyboard.press("Enter")
 
-  // A sticky note (WF-E6): the step change is announced and the board's
-  // heading has focus. Tab order matches the screen: Skip, then Stick it.
-  await expect(
-    page.getByRole("heading", { name: "Add to your answers" })
-  ).toBeFocused()
-  await expect(announcer(page)).toHaveText("Step 5 of 5 · Add to your answers")
-  expect(await axe(page)).toEqual([])
-  await page.keyboard.press("Tab")
-  await expect(
-    page.getByRole("textbox", { name: "Your note for Q2" })
-  ).toBeFocused()
-  await page.keyboard.type("one shared key, so it must stay secret")
-  await page.keyboard.press("Tab")
-  await expect(page.getByRole("button", { name: "Previous" })).toBeFocused()
-  await page.keyboard.press("Tab")
-  await expect(
-    page.getByRole("button", { name: "Skip this step" })
-  ).toBeFocused()
-  await page.keyboard.press("Tab")
-  await expect(page.getByRole("button", { name: "Stick it" })).toBeFocused()
-  await page.keyboard.press("Enter")
-
-  // The next board takes focus; skipping it completes the lesson.
-  await expect(
-    page.getByRole("textbox", { name: "Your note for Q1" })
-  ).toBeVisible()
-  await expect(
-    page.getByRole("heading", { name: "Add to your answers" })
-  ).toBeFocused()
-  await tabTo(page, page.getByRole("button", { name: "Skip this step" }))
-  await page.keyboard.press("Enter")
+  // The last Next completes the lesson (v1.4 FR-002): its heading has focus.
   await expect(
     page.getByRole("heading", { name: "Lesson 1 complete" })
   ).toBeFocused()
-  expect(seed.notes(ENC.id)).toEqual(["one shared key, so it must stay secret"])
+  expect(await axe(page)).toEqual([])
+  expect(seed.notes(ENC.id)).toEqual([])
 })
 
 test("skip and Undo by keyboard leave focus on the lesson @phone", async ({

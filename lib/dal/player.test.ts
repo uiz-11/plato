@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Db } from "@/lib/db/client"
@@ -35,7 +35,6 @@ import {
   applyPlayerEvent,
   exitPlayerSession,
   getPlayerUnit,
-  noteDraftKey,
   readDraftKey,
   recallDraftKey,
   reviewDraftKey,
@@ -45,7 +44,10 @@ import {
   undoPlayerSkip,
   type PlayerView,
 } from "./player"
+import { NOTE_MAX_CHARS } from "./notes"
+import { getSyllabusView } from "./course"
 import { startNewSession } from "./sessions"
+import { getTodayView } from "./today"
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
@@ -56,6 +58,9 @@ let db: Db
 let close: () => void
 let at: number
 const DAY = "2026-11-24"
+/** The key Add to your answers saved a board's draft under before v1.4. */
+const noteDraftKey = (courseId: string, lessonId: string, kq: string) =>
+  `note:${courseId}:${lessonId}:${kq}`
 const LEAP_CONCEPTS = ["c-tropical-year", "c-julian", "c-gregorian-rule"]
 
 beforeEach(() => {
@@ -433,7 +438,7 @@ describe("ending and leaving", () => {
       /^NEXT_REDIRECT;[a-z]+;\/;/
     )
     // A late event from the old page changes nothing, and a repeat × only saves.
-    expect(await send(id, view, { kind: "answers-skip" })).toEqual({
+    expect(await send(id, view, { kind: "read-done" })).toEqual({
       ok: false,
       stale: true,
     })
@@ -737,7 +742,7 @@ describe("Recall exercises", () => {
     expect(lessonRow().recallQueue).toEqual(QUEUE)
   })
 
-  it("goes on to step 5 after the last exercise", async () => {
+  it("completes the lesson with the last exercise's Next (v1.4 D5)", async () => {
     const id = await atExercises(2)
     const view = await getPlayerUnit(id)
     await expect(send(id, view, { kind: "answer-next" })).rejects.toThrow()
@@ -754,21 +759,54 @@ describe("Recall exercises", () => {
       grade: "partly",
     })
     const answered = await getPlayerUnit(id)
-    await send(id, answered, { kind: "answer-next" })
-    expect(lessonRow().position).toEqual({ step: "answers", index: 0 })
+    const nextId = randomUUID()
+    await send(id, answered, { kind: "answer-next" }, nextId)
+    expect(lessonRow()).toMatchObject({
+      position: { step: "done" },
+      completedAt: at,
+      completedDay: DAY,
+    })
+    // Its concepts get their first schedules, and no board's draft is left.
+    expect(db.select().from(conceptSchedule).all()).toHaveLength(3)
     const next = await getPlayerUnit(id)
     expect(next.unitKey).toBe(view.unitKey)
     expect(next.unit).toMatchObject({
       kind: "recall-exercises",
-      stage: "answers",
-      index: QUEUE.length,
-      boardIndex: 0,
-      lessonLabel: "Lesson 1",
-      complete: null,
+      stage: "done",
+      complete: { heading: "Lesson 1 complete" },
     })
-    if (next.unit.kind !== "recall-exercises") throw new Error()
-    expect(next.unit.boards.map((b) => b.keyQuestionId)).toEqual(["q2", "q1"])
+    expect(next.frame).toMatchObject({ steps: { current: null }, skip: null })
+
+    // The same event again writes nothing; a new one at done is refused.
+    const before = {
+      lessons: db.select().from(lessonProgress).all(),
+      schedules: db.select().from(conceptSchedule).all(),
+      sessions: db.select().from(session).all(),
+    }
+    expect(await send(id, answered, { kind: "answer-next" }, nextId)).toEqual({
+      ok: true,
+    })
+    await expect(send(id, next, { kind: "answer-next" })).rejects.toThrow()
+    expect({
+      lessons: db.select().from(lessonProgress).all(),
+      schedules: db.select().from(conceptSchedule).all(),
+      sessions: db.select().from(session).all(),
+    }).toEqual(before)
   })
+
+  it.each(["note-stick", "answers-skip"])(
+    "refuses %s, which v1.4 removed, and writes nothing (D6)",
+    async (kind) => {
+      const id = await atExercises(2)
+      const view = await getPlayerUnit(id)
+      const before = db.select().from(lessonProgress).all()
+      await expect(
+        send(id, view, { kind, text: "x" } as unknown as PlayerEvent)
+      ).rejects.toThrow()
+      expect(db.select().from(lessonProgress).all()).toEqual(before)
+      expect(db.select().from(answerNote).all()).toEqual([])
+    }
+  )
 
   it("refuses a response of the wrong type", async () => {
     const id = await atExercises()
@@ -955,31 +993,29 @@ describe("lesson steps", () => {
     return id
   }
 
-  it("sticks a note per board, then completes the lesson", async () => {
-    const id = await atAnswers()
-    const key = noteDraftKey(ENC, L1, "q2")
-    await saveDraftText({ key, text: "keys", updatedAt: 1 })
-    const view = await getPlayerUnit(id)
-    if (view.unit.kind !== "recall-exercises") throw new Error()
-    expect(view.unit).toMatchObject({ stage: "answers", pickingUp: true })
-    expect(view.unit.boards[0]).toMatchObject({
-      keyQuestionId: "q2",
-      draftKey: key,
-      draft: { text: "keys" },
-    })
+  /** The learner's rows a second open must leave alone. */
+  const learnerRows = () => ({
+    lessons: db.select().from(lessonProgress).all(),
+    schedules: db.select().from(conceptSchedule).all(),
+    notes: db.select().from(answerNote).all(),
+    drafts: db.select().from(draft).all(),
+  })
 
-    await send(id, view, { kind: "note-stick", text: "one shared key" })
-    expect(db.select().from(answerNote).all()).toMatchObject([
-      { keyQuestionId: "q2", lessonId: L1, text: "one shared key" },
-    ])
-    expect(db.select().from(draft).all()).toEqual([])
-    expect(lessonRow()!.position).toEqual({ step: "answers", index: 1 })
-    expect(lessonRow()!.completedAt).toBeNull()
-
-    const second = await getPlayerUnit(id)
-    if (second.unit.kind !== "recall-exercises") throw new Error()
-    expect(second.unit.boardIndex).toBe(1)
-    await send(id, second, { kind: "note-stick", text: "open design" })
+  it("completes a lesson saved at Add to your answers when it opens (v1.4 D7)", async () => {
+    const id = await atAnswers(1)
+    // A note stuck before the upgrade.
+    db.insert(answerNote)
+      .values({
+        id: "n-old",
+        courseId: ENC,
+        keyQuestionId: "q2",
+        lessonId: L1,
+        text: "one shared key",
+        createdAt: at - 864e5,
+        updatedAt: at - 864e5,
+      })
+      .run()
+    const done = await getPlayerUnit(id)
     expect(lessonRow()).toMatchObject({
       position: { step: "done" },
       completedAt: at,
@@ -994,17 +1030,34 @@ describe("lesson steps", () => {
       "c-kerckhoffs": "2026-11-25",
       "c-key-length": "2026-11-25",
     })
-
-    const done = await getPlayerUnit(id)
-    expect(done.frame).toMatchObject({
-      steps: { current: null },
-      skip: null,
-    })
+    expect(done.frame).toMatchObject({ steps: { current: null }, skip: null })
     if (done.unit.kind !== "recall-exercises") throw new Error()
+    // The line is worked out after the completion: Lesson 2 is next.
     expect(done.unit.complete).toEqual({
       heading: "Lesson 1 complete",
       line: "Next, Lesson 2: How can you tell that a file you downloaded is exactly the one its author published?",
     })
+    // The first open's view is built from the course after the completion:
+    // an open right after it shows the same, and Syllabus already counts it.
+    expect(await getPlayerUnit(id)).toEqual(done)
+    const syllabus = await getSyllabusView(ENC)
+    expect(syllabus.completed).toBe("1 of 4 completed")
+    expect(
+      syllabus.modules[0].lessons.map((l) => [l.number, l.statusLabel])
+    ).toEqual([
+      [1, "Completed"],
+      [2, "Not started"],
+    ])
+
+    // A second open, later, writes nothing.
+    const rows = learnerRows()
+    at = setNow(`${DAY}T12:05:00Z`)
+    await getPlayerUnit(id)
+    expect(learnerRows()).toEqual(rows)
+    expect(db.select().from(answerNote).all()).toMatchObject([
+      { id: "n-old", lessonId: L1 },
+    ])
+
     await send(id, done, { kind: "continue" })
     expect(sessionRow(id).position).toEqual({
       unit: "lesson",
@@ -1012,13 +1065,119 @@ describe("lesson steps", () => {
     })
   })
 
-  it("Skip this step completes the lesson too", async () => {
-    const id = await atAnswers(1)
-    const view = await getPlayerUnit(id)
-    await send(id, view, { kind: "answers-skip" })
-    expect(lessonRow()!.position).toEqual({ step: "done" })
+  it("completes it once when two opens run together", async () => {
+    const id = await atAnswers(0)
+    await Promise.all([getPlayerUnit(id), getPlayerUnit(id)])
+    expect(lessonRow()!.completedAt).toBe(at)
     expect(db.select().from(conceptSchedule).all()).toHaveLength(3)
-    expect(db.select().from(answerNote).all()).toEqual([])
+  })
+
+  it("Today and Syllabus read such a lesson without completing it", async () => {
+    await atAnswers(0)
+    const rows = learnerRows()
+    const today = JSON.stringify(await getTodayView())
+    const syllabus = await getSyllabusView(ENC)
+    expect(learnerRows()).toEqual(rows)
+    // Named with no step, and still In progress until it opens (D7).
+    expect(today).not.toContain("Add to your answers")
+    expect(JSON.stringify(syllabus)).toContain("In progress")
+    expect(JSON.stringify(syllabus)).not.toContain("In progress · at")
+  })
+
+  it("a session saved in its reviews goes on to such a lesson after them", async () => {
+    putLesson(db, ENC, L1, {
+      at: at - 864e5,
+      position: { step: "answers", index: 0 },
+    })
+    putSchedule(db, ENC, "c-shared-key", {
+      dueDay: DAY,
+      lastEventDay: "2026-11-21",
+    })
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    expect(sessionRow(id).position).toMatchObject({ unit: "reviews" })
+    const reviews = await getPlayerUnit(id)
+    await send(id, reviews, rate())
+    await send(id, await getPlayerUnit(id), { kind: "answer-next" })
+    expect(sessionRow(id).position).toEqual({ unit: "lesson", lessonId: L1 })
+    const done = await getPlayerUnit(id)
+    expect(done.unit).toMatchObject({
+      kind: "recall-exercises",
+      complete: { heading: "Lesson 1 complete" },
+    })
+    expect(lessonRow()!.completedAt).toBe(at)
+  })
+
+  it("turns the lesson's unsent board drafts into notes (v1.4 D8)", async () => {
+    const id = await atAnswers(0)
+    // One character is two UTF-16 units: at the limit it is left out whole.
+    const long = "a".repeat(NOTE_MAX_CHARS - 1) + "😀"
+    db.insert(draft)
+      .values([
+        { key: noteDraftKey(ENC, L1, "q2"), text: "  keys  ", updatedAt: 5 },
+        { key: noteDraftKey(ENC, L1, "q1"), text: long, updatedAt: 7 },
+        // A key question the lesson does not have: dropped, as a blank one.
+        { key: noteDraftKey(ENC, L1, "q3"), text: "gone", updatedAt: 8 },
+        {
+          key: noteDraftKey(ENC, "hash-functions", "q1"),
+          text: "other lesson",
+          updatedAt: 9,
+        },
+      ])
+      .run()
+    db.insert(draft)
+      .values({ key: noteDraftKey(ENC, L1, "q4"), text: "   ", updatedAt: 6 })
+      .run()
+    await getPlayerUnit(id)
+    const notes = db.select().from(answerNote).all()
+    expect(
+      notes.map(({ keyQuestionId, lessonId, text, createdAt, updatedAt }) => ({
+        keyQuestionId,
+        lessonId,
+        text,
+        createdAt,
+        updatedAt,
+      }))
+    ).toEqual([
+      {
+        keyQuestionId: "q2",
+        lessonId: L1,
+        text: "keys",
+        createdAt: 5,
+        updatedAt: 5,
+      },
+      {
+        keyQuestionId: "q1",
+        lessonId: L1,
+        text: "a".repeat(NOTE_MAX_CHARS - 1),
+        createdAt: 7,
+        updatedAt: 7,
+      },
+    ])
+    // Every board draft of the lesson is gone; another lesson's stays.
+    expect(
+      db
+        .select()
+        .from(draft)
+        .all()
+        .map((d) => d.key)
+    ).toEqual([noteDraftKey(ENC, "hash-functions", "q1")])
+  })
+
+  it("leaves everything as it was when the completion fails", async () => {
+    const id = await atAnswers(0)
+    db.insert(draft)
+      .values({ key: noteDraftKey(ENC, L1, "q2"), text: "keys", updatedAt: 5 })
+      .run()
+    db.run(
+      sql`CREATE TRIGGER t_fail BEFORE INSERT ON answer_note BEGIN SELECT RAISE(ABORT, 'injected'); END`
+    )
+    const rows = learnerRows()
+    await expect(getPlayerUnit(id)).rejects.toThrow(/injected/)
+    expect(learnerRows()).toEqual(rows)
+    expect(lessonRow()).toMatchObject({
+      position: { step: "answers", index: 0 },
+      completedAt: null,
+    })
   })
 
   it("skips from the player and undoes it", async () => {
@@ -1164,6 +1323,52 @@ describe("lesson steps", () => {
     })
   })
 
+  it("undo keeps a Skipped lesson saved at Add to your answers completed once the skip loaded it (v1.4 D7)", async () => {
+    putLesson(db, ENC, L1, { at: at - 864e5, position: { step: "read" } })
+    // Lesson 2 was left at Add to your answers before v1.4, then skipped
+    // from the Syllabus; every later lesson is Skipped too, so it is next.
+    putLesson(db, ENC, "hash-functions", {
+      at: at - 2 * 864e5,
+      position: { step: "answers", index: 0 },
+      skipped: true,
+      lastSessionId: "earlier",
+    })
+    for (const l of ["key-exchange", "signatures"])
+      db.insert(lessonProgress)
+        .values({
+          courseId: ENC,
+          lessonId: l,
+          skipped: true,
+          position: null,
+          updatedAt: at - 864e5,
+        })
+        .run()
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    const skipId = randomUUID()
+    await send(id, await getPlayerUnit(id), { kind: "skip-lesson" }, skipId)
+    expect(sessionRow(id).position).toEqual({
+      unit: "lesson",
+      lessonId: "hash-functions",
+    })
+    // Loading it completes it in the same step (D7), so undo has nothing
+    // of it to put back: it stays Completed and is not Skipped again.
+    const done = await getPlayerUnit(id)
+    expect(done.unit).toMatchObject({
+      kind: "recall-exercises",
+      complete: { heading: "Lesson 2 complete" },
+    })
+    expect(await undoPlayerSkip(id, L1, skipId)).toEqual({ ok: true })
+    expect(lessonRow("hash-functions")).toMatchObject({
+      skipped: false,
+      completedAt: at,
+      position: { step: "done" },
+    })
+    expect(lessonRow()).toMatchObject({
+      skipped: false,
+      position: { step: "read" },
+    })
+  })
+
   it("undo reopens a session the skip ended", async () => {
     // The course's only other lessons are done, so nothing is left.
     for (const l of ["hash-functions", "key-exchange", "signatures"])
@@ -1201,20 +1406,19 @@ describe("lesson steps", () => {
     expect(lessonRow()!.skipped).toBe(true)
   })
 
-  it("drops the drafts of boards skipped with text on them", async () => {
-    const id = await atAnswers()
-    await saveDraftText({
-      key: noteDraftKey(ENC, L1, "q1"),
-      text: "half a thought",
-      updatedAt: 1,
-    })
-    await send(id, await getPlayerUnit(id), { kind: "answers-skip" })
+  it("refuses a new board draft (v1.4 D6)", async () => {
+    await expect(
+      saveDraftText({
+        key: noteDraftKey(ENC, L1, "q1"),
+        text: "x",
+        updatedAt: 1,
+      })
+    ).rejects.toThrow(/draft/)
     expect(db.select().from(draft).all()).toEqual([])
   })
 
   it("refuses to skip a lesson that is done", async () => {
     const id = await atAnswers(1)
-    await send(id, await getPlayerUnit(id), { kind: "answers-skip" })
     const done = await getPlayerUnit(id)
     await expect(send(id, done, { kind: "skip-lesson" })).rejects.toThrow(
       /done/
@@ -2053,7 +2257,6 @@ describe("v1.3 time up and the Recall question (T006)", () => {
         guessCount: loaded.lesson.guesses.length,
         readMinutes: loaded.readMinutes,
         recallQueueLength: null,
-        keyQuestionCount: loaded.lesson.keyQuestions.length,
       }
     )
   }

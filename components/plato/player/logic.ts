@@ -118,9 +118,9 @@ export function backLabel(expected: ExpectedPosition | null): string {
       return l.phase === "exercises"
         ? `Back to exercise ${l.index + 1}`
         : "Back to Recall"
-    case "answers":
     case "done":
-      return "Back to Answers"
+      // The lesson-complete screen names itself (`setBackLabel`, v1.4 D10).
+      return "Back"
   }
 }
 

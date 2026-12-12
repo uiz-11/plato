@@ -1,0 +1,1287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Plato v1.5 Wireframes</title>
+<style>
+  :root {
+    --ink: #222; --mid: #6b6b6b; --faint: #bbb; --line: #ddd; --fill: #ececec;
+    --paper: #fff; --bg: #e9e9e6; --note: #fff6c2; --note-ink: #5a4d00;
+    --bw: 1.5px; --bw-strong: 2.5px;          /* border widths */
+    --r-s: 4px; --r-m: 8px; --r-l: 12px;      /* radii */
+    --hatch: repeating-linear-gradient(45deg, var(--fill) 0 6px, var(--paper) 6px 12px);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  code { font-size: 12px; }
+
+  /* ---------- page ---------- */
+  header.page, nav.toc, section.flow { max-width: 1640px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+  header.page { padding-top: 32px; }
+  header.page h1 { margin: 0 0 4px; font-size: 26px; }
+  header.page p { margin: 4px 0; color: #555; max-width: 760px; }
+  nav.toc { padding-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  nav.toc a { color: var(--ink); text-decoration: none; border: 1px solid #aaa; border-radius: 999px;
+              padding: 3px 10px; font-size: 12px; background: #fafaf7; }
+  section.flow { padding-top: 28px; padding-bottom: 8px; }
+  section.flow:last-of-type { padding-bottom: 48px; }
+  section.flow > h2 { font-size: 18px; margin: 0 0 2px; padding-top: 12px; border-top: 2px solid #999; }
+  section.flow > p.sub { margin: 0 0 16px; color: #555; max-width: 760px; }
+  .row { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  figure { margin: 0; }
+  figure.d { width: 780px; max-width: 100%; }
+  figure.m { width: 300px; max-width: 100%; }
+  figcaption { font-weight: 600; margin: 0 0 6px; font-size: 13px; }
+  figcaption span { color: var(--mid); font-weight: 400; }
+
+  /* ---------- desktop frame ---------- */
+  .win { width: 100%; height: 500px; background: var(--paper); border: 2px solid var(--ink);
+         border-radius: var(--r-l); overflow: hidden; display: flex; flex-direction: column; }
+  .win.fit { height: auto; min-height: 500px; }
+  .chrome { flex: none; height: 26px; border-bottom: var(--bw) solid var(--line); display: flex;
+            align-items: center; gap: 5px; padding: 0 10px; }
+  .chrome i { width: 9px; height: 9px; border-radius: 50%; border: var(--bw) solid var(--faint); }
+  .chrome .url { margin-left: 10px; flex: 1; max-width: 300px; height: 14px; border-radius: 7px; background: var(--fill);
+                 font-size: 9px; color: var(--mid); padding: 0 8px; line-height: 14px; }
+  .app { flex: 1; display: flex; min-height: 0; }
+  .side { width: 150px; flex: none; border-right: var(--bw) solid var(--line); padding: 12px 10px;
+          display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .side .logo { font-weight: 800; font-size: 15px; margin-bottom: 6px; display: flex; gap: 6px; align-items: center; }
+  .side .logo::before { content: ""; width: 16px; height: 16px; border: 2px solid var(--ink); border-radius: 5px; }
+  .side .nav { padding: 6px 8px; border-radius: var(--r-m); color: var(--mid); }
+  .side .nav.on { background: var(--fill); color: var(--ink); font-weight: 700; border: var(--bw) solid var(--ink); }
+  .side .btn { margin-top: 6px; }
+  .side .btn.on { background: var(--fill); }
+  .main { flex: 1; min-width: 0; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  .main.center { align-items: center; justify-content: center; text-align: center; }
+  .main.center > * { width: 100%; max-width: 540px; }
+  .main.player { align-items: center; padding-top: 36px; }   /* question screens: top-aligned column */
+  .main.player > * { width: 100%; max-width: 560px; }
+  .main.read { padding-top: 36px; }
+  .prose p { margin: 0 0 12px; font-size: 14px; line-height: 1.65; color: var(--ink); text-align: left; }
+  .prose p:last-child { margin-bottom: 0; }
+  .main.read > * { width: 100%; max-width: 600px; align-self: center; }
+  .rail { width: 220px; flex: none; border-left: var(--bw) solid var(--line); padding: 14px 12px;
+          display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+  .cols { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; align-items: start; }
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .ctr { text-align: center; }
+  .s b { color: var(--ink); }
+
+  /* ---------- session player: × | title + small | tag? | time | ⋯ ---------- */
+  .ptop { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+          border-bottom: var(--bw) solid var(--line); font-size: 12px; }
+  .ptop .ttl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+  .ptop .ttl small { display: block; font-weight: 400; font-size: 10px; color: var(--mid); }
+  .ptop .time { font-size: 11px; color: var(--mid); white-space: nowrap; }
+  .lsteps, .ticks { flex: none; display: grid; gap: 6px; padding: 10px 14px 9px; border-bottom: var(--bw) solid var(--line); }
+  .lsteps { grid-template-columns: repeat(5, 1fr); }
+  .ticks { grid-auto-flow: column; gap: 3px; }
+  .lsteps div { display: flex; flex-direction: column; gap: 4px; }
+  .lsteps i, .ticks i { height: 4px; border-radius: 2px; background: var(--line); }
+  .lsteps span { font-size: 10px; color: var(--mid); }
+  .lsteps .done i, .ticks i.done { background: var(--mid); }
+  .lsteps .done span::before { content: "✓ "; }
+  .lsteps .now i, .ticks i.now { background: var(--ink); }
+  .lsteps .now span { color: var(--ink); font-weight: 700; }
+  .lsteps .optl i { background: repeating-linear-gradient(90deg, var(--faint) 0 5px, transparent 5px 8px); }
+  .lsteps .optl.now i { background: var(--ink); }
+  .pfoot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-top: var(--bw) solid var(--line); }
+  .acts { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+  .acts .grow { flex: 1; font-size: 11px; color: var(--mid); }
+  .prompt { font-size: 11px; color: var(--mid); text-align: center; }
+  .conf { display: flex; gap: 8px; }
+  .conf > * { flex: 1; }
+
+  /* ---------- phone frame ---------- */
+  .phone { position: relative; width: 100%; height: 600px; overflow: hidden; background: var(--paper);
+           border: 2px solid var(--ink); border-radius: 26px; display: flex; flex-direction: column; }
+  .phone.fit { height: auto; min-height: 600px; }
+  .sb { height: 20px; flex: none; display: flex; justify-content: space-between; padding: 4px 18px 0;
+        font-size: 9px; color: var(--mid); }
+  .hdr { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px 8px;
+         border-bottom: var(--bw) solid var(--line); font-weight: 600; font-size: 13px; }
+  .hdr .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hdr .grow small { display: block; font-weight: 400; font-size: 10px; color: var(--mid); }
+  .phone .ic { width: 32px; height: 32px; }
+  .phone .opt { min-height: 44px; }
+  .phone .btn { min-height: 44px; display: flex; align-items: center; justify-content: center; }
+  .phone .h { font-size: 17px; }
+  .pbody { flex: 1; overflow: hidden; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .foot { flex: none; padding: 10px 12px 14px; border-top: var(--bw) solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .tabbar { flex: none; display: flex; border-top: var(--bw) solid var(--ink); }
+  .tabbar div { flex: 1; text-align: center; padding: 8px 0 12px; font-size: 10px; color: var(--mid); }
+  .tabbar div::before { content: ""; display: block; width: 16px; height: 16px; margin: 0 auto 3px;
+                        border: var(--bw) solid var(--faint); border-radius: var(--r-s); }
+  .tabbar div.on { color: var(--ink); font-weight: 700; }
+  .tabbar div.on::before { border-color: var(--ink); background: var(--fill); }
+  .msteps { flex: none; padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 4px; }
+  .msteps .bars { display: flex; gap: 3px; }
+  .msteps .bars i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+  .msteps .bars i.done { background: var(--mid); }
+  .msteps .bars i.now { background: var(--ink); }
+  .msteps .bars i.optl { background: repeating-linear-gradient(90deg, var(--faint) 0 5px, transparent 5px 8px); }
+  .msteps span { font-size: 10px; color: var(--mid); }
+
+  /* ---------- type ---------- */
+  .xl { font-weight: 800; font-size: 28px; line-height: 1.15; }
+  .h { font-weight: 800; font-size: 22px; line-height: 1.25; }   /* page title / the question */
+  .t { font-weight: 700; font-size: 13px; }                     /* item title */
+  .b { font-size: 13px; color: var(--ink); line-height: 1.5; }  /* content */
+  .s { font-size: 11px; color: var(--mid); }                    /* metadata */
+  .k { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--mid); font-weight: 700; }
+  .eyebrow { font-size: 11px; color: var(--mid); }
+  .num { font-weight: 800; font-size: 26px; line-height: 1; color: var(--mid); }
+
+  /* ---------- primitives ---------- */
+  .ic { width: 22px; height: 22px; border: var(--bw) solid var(--ink); border-radius: 6px; display: grid;
+        place-items: center; font-size: 11px; flex: none; color: var(--ink); }
+  .btn { border: 2px solid var(--ink); border-radius: var(--r-m); padding: 8px 14px; text-align: center;
+         font-weight: 700; font-size: 13px; background: var(--ink); color: #fff; white-space: nowrap; }
+  .btn.ghost { background: var(--paper); color: var(--ink); }
+  .btn.sm { padding: 4px 9px; font-size: 11px; border-width: var(--bw); }
+  .btn.off { opacity: .35; }
+  .btns { display: flex; gap: 8px; justify-content: center; }
+  .btns.fill > * { flex: 1; }
+  .box { border: var(--bw) solid var(--ink); border-radius: var(--r-l); padding: 12px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+  .box.soft { border-color: var(--line); background: var(--fill); }        /* your own text */
+  .box.lead { gap: 10px; padding: 16px; }
+  .box.ok { border-left: 5px solid var(--ink); }                             /* feedback / callout */
+  .input { border: var(--bw) solid var(--mid); border-radius: var(--r-m); padding: 8px 10px; color: var(--mid);
+           font-size: 13px; min-height: 36px; text-align: left; }
+  .input.area { min-height: 90px; }
+  .input.area.lg { min-height: 160px; }
+  .input.filled { color: var(--ink); }
+  .edges { font-size: 12px; color: var(--mid); line-height: 1.5; }
+  /* confetti: the one intentional splash of colour, on completion screens */
+  .celebrate { position: relative; }
+  .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .main.center > .confetti { max-width: none; }
+  .celebrate > :not(.confetti) { position: relative; }
+  .confetti i { position: absolute; width: 7px; height: 12px; border-radius: 2px; }
+  .confetti i:nth-child(3n) { width: 8px; height: 8px; border-radius: 50%; }
+  .confetti i:nth-child(4n) { width: 12px; height: 4px; }
+  /* status tags: spec statuses only */
+  .tag { display: inline-block; border: 1px solid var(--mid); border-radius: var(--r-s); padding: 0 5px;
+         font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: var(--mid);
+         vertical-align: middle; white-space: nowrap; font-weight: 600; }
+  .tag.dark { border-color: var(--ink); color: var(--ink); }                 /* ready, open */
+  .tag.solid { background: var(--ink); color: #fff; border-color: var(--ink); } /* completed, done, complete */
+  /* content labels: uncertain, general knowledge, contested, recommended, policy */
+  .label { font-size: 11px; font-style: italic; color: var(--mid); white-space: nowrap; }
+  .label::before { content: "["; } .label::after { content: "]"; }
+  .label.strong { font-style: normal; font-weight: 700; color: var(--ink); }
+  .link { text-decoration: underline; font-size: 12px; }
+  .link::after { content: " ↗"; }
+  .lk { display: inline-flex; gap: 6px; align-items: center; margin-top: 5px; border: var(--bw) solid var(--line);
+        border-radius: var(--r-m); padding: 3px 8px; font-size: 11px; }
+  .lk::after { content: "↗"; }
+  .spread { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .item { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12px; text-align: left; }
+  .item:last-child { border-bottom: 0; }
+  .item .grow { flex: 1; min-width: 0; }
+  .item .bar { margin-top: 4px; }
+  .item { min-height: 38px; }
+  .item .num { font-size: 16px; width: 20px; }
+  .s.yr { width: 40px; text-align: right; }
+  .list { border-top: 1px solid var(--line); }                               /* borderless group */
+  .dot { width: 13px; height: 13px; border-radius: 50%; border: var(--bw) solid var(--ink); flex: none; }
+  .dot.half { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
+  .dot.full { background: var(--ink); }
+  .dot.skip { border-style: dashed; border-color: var(--mid); }
+  .dot.lock { border-radius: 3px; border-color: var(--faint); }
+  .chev::after { content: "›"; color: var(--mid); font-size: 16px; }
+  .bar { height: 7px; border-radius: var(--r-s); background: var(--line); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--ink); }
+  .ln { height: 7px; border-radius: var(--r-s); background: var(--line); }
+  .w40{width:40%}.w60{width:60%}.w70{width:70%}.w80{width:80%}.w90{width:90%}
+  .lines { display: flex; flex-direction: column; gap: 5px; }
+  .cite { display: inline-block; font-size: 8px; border: 1px solid var(--mid); border-radius: 3px;
+          padding: 0 3px; color: var(--mid); margin-left: 2px; vertical-align: middle; }
+  .tick { display: inline-grid; place-items: center; width: 14px; height: 14px; border: var(--bw) solid var(--ink);
+          border-radius: 3px; font-size: 10px; flex: none; }
+  .tick.on { background: var(--ink); color: #fff; }
+  .tabs { display: flex; gap: 16px; border-bottom: var(--bw) solid var(--line); font-size: 12px; }
+  .tabs span { padding: 4px 0 6px; color: var(--mid); }
+  .tabs span.on { color: var(--ink); font-weight: 700; border-bottom: var(--bw-strong) solid var(--ink); margin-bottom: -1.5px; }
+  .opt { display: flex; gap: 8px; align-items: center; border: var(--bw) solid var(--mid); border-radius: var(--r-m);
+         padding: 8px 10px; font-size: 13px; text-align: left; }
+  .opt.sm { padding: 4px 8px; }
+  .opt::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: var(--bw) solid var(--mid); flex: none; }
+  .opt.sel { border: var(--bw-strong) solid var(--ink); background: var(--fill); }
+  .opt.sel::before { background: var(--ink); border-color: var(--ink); }
+  .opt.right { border: var(--bw-strong) solid var(--ink); }
+  .opt.right::after { content: "✓ correct"; margin-left: auto; font-size: 10px; font-weight: 700; }
+  .opt.wrong::after { content: "✗ your pick"; margin-left: auto; font-size: 10px; color: var(--mid); }
+  .toast { border: var(--bw) solid var(--ink); border-radius: var(--r-m); padding: 6px 6px 6px 12px; background: var(--fill);
+           display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 12px; }
+  .hi { outline: 2px dashed var(--ink); outline-offset: 3px; border-radius: 6px; padding: 0 12px; }
+
+  /* ---------- richer pieces ---------- */
+  .illo { width: 96px; height: 96px; border-radius: 50%; border: 2px dashed var(--faint); background: var(--hatch);
+          display: grid; place-items: center; font-size: 9px; color: var(--mid); margin: 0 auto; }
+  .illo.sm { width: 64px; height: 64px; }
+  .main.center > .illo, .main.player > .illo { width: 96px; flex: none; }
+  .card .tag, .thumb .tag { align-self: flex-start; }
+  .phone .diagram { height: 80px; }
+  .diagram { height: 110px; border: var(--bw) dashed var(--faint); border-radius: var(--r-m); background: var(--hatch);
+             display: grid; place-items: center; font-size: 11px; color: var(--mid); }
+  .cover { border-radius: var(--r-m); background: var(--hatch); border: var(--bw) solid var(--line);
+           display: grid; place-items: center; font-weight: 800; color: var(--mid); flex: none; }
+  /* days shown up: one number, no pattern to read */
+  .showed { display: flex; align-items: center; gap: 8px; }
+  .showed .big { font-size: 26px; font-weight: 800; line-height: 1; }
+  .showed .s { line-height: 1.3; }
+  .split { display: flex; border-radius: var(--r-l); overflow: hidden; background: var(--ink); color: #fff; }
+  .split .go { flex: 1; padding: 14px 16px; font-size: 16px; font-weight: 700; }
+  .split .len { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 14px; font-size: 13px;
+                font-weight: 600; border-left: var(--bw) solid #666; }
+  .phone .split .go, .phone .split .len { min-height: 48px; display: flex; align-items: center; }
+  .hero { display: flex; gap: 16px; align-items: center; }
+  .hero .cover { width: 44px; height: 44px; font-size: 11px; }
+  .hero .grow { flex: 1; min-width: 0; }
+  /* sticky notes: your own words, pinned under each key question */
+  .board { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 2px 6px; }
+  .sticky { position: relative; width: 140px; min-height: 96px; padding: 10px 10px 22px; background: #f3f1e6;
+            border: 1px solid #d8d4bf; border-radius: 2px; box-shadow: 0 2px 0 rgba(0,0,0,.08);
+            font: 15px/1.3 Georgia, "Times New Roman", serif; color: var(--ink); text-align: left; transform: rotate(-1.5deg); }
+  .sticky:nth-child(even) { transform: rotate(1.2deg); }
+  .sticky::after { content: ""; position: absolute; right: -1px; bottom: -1px; border-style: solid; border-width: 12px 12px 0 0;
+                   border-color: transparent var(--paper) transparent transparent; }   /* folded corner */
+  .sticky small { position: absolute; left: 10px; bottom: 6px; font: 10px ui-sans-serif, system-ui, sans-serif; color: var(--mid); }
+  .sticky.add { background: transparent; border: var(--bw) dashed var(--faint); box-shadow: none; transform: none;
+                color: var(--mid); font: 12px ui-sans-serif, system-ui, sans-serif; display: grid; place-items: center; text-align: center; }
+  .sticky.add::after, .sticky.writing::after { display: none; }
+  .sticky.writing { background: var(--paper); border: var(--bw-strong) solid var(--ink); transform: none; color: var(--mid); }
+  .sticky.writing .cur { display: inline-block; width: 1.5px; height: 16px; background: var(--ink); vertical-align: -3px; margin-right: 2px; }
+  .qhead { display: flex; align-items: baseline; gap: 10px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card { border: var(--bw) solid var(--ink); border-radius: var(--r-l); overflow: hidden; display: flex; flex-direction: column; }
+  .card .cover { height: 54px; border: 0; border-radius: 0; border-bottom: var(--bw) solid var(--line); }
+  .card .in { padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .card.req { border-style: dashed; border-color: var(--mid); }
+  /* mastery: concept · four dots · word (no bars, no card) */
+  .mastery { display: grid; grid-template-columns: 1fr 52px 110px; gap: 10px; align-items: center; padding: 7px 0;
+             border-bottom: 1px solid var(--line); font-size: 12px; text-align: left; }
+  .mastery:last-child { border-bottom: 0; }
+  .lvl { display: flex; gap: 3px; }
+  .lvl i { width: 8px; height: 8px; border-radius: 50%; border: var(--bw) solid var(--ink); }
+  .lvl i.on { background: var(--ink); }
+  .lvl.none i { border-color: var(--faint); }
+  .concepts { margin: 0 0 6px 6px; padding: 0 0 0 16px; border-left: 2px solid var(--line); }
+  .concepts .mastery { padding: 5px 0; font-size: 11px; border-bottom: 0; }
+  .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .thumb { background: var(--paper); border: 2px solid var(--ink); border-radius: var(--r-l); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .thumb .when { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--mid); font-weight: 700;
+                 border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .thumb .split .go { padding: 10px 12px; font-size: 13px; }
+  .thumb .split .len { font-size: 11px; padding: 0 10px; }
+  .beyond { border-top: var(--bw) solid var(--line); padding-top: 12px; margin-top: 4px; display: flex; flex-direction: column; gap: 10px; }
+  .gap { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; text-align: left; }
+  .gi { width: 18px; flex: none; text-align: center; color: var(--mid); font-size: 14px; line-height: 18px; }
+
+  /* callouts */
+  .n { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%;
+       background: var(--note-ink); color: var(--note); font-size: 9px; font-weight: 800;
+       vertical-align: middle; flex: none; font-style: normal; text-transform: none; letter-spacing: 0; }
+  ol.notes { list-style: none; margin: 10px 0 0; padding: 10px 12px; background: var(--note); color: var(--note-ink);
+             border-radius: var(--r-s); font-size: 12px; display: flex; flex-direction: column; gap: 5px; }
+  ol.notes li { display: flex; gap: 6px; align-items: flex-start; }
+  ol.notes li .n { margin-top: 1px; }
+  ol.notes .ref { opacity: .7; font-size: 11px; }
+  ul.a11y { background: var(--paper); border: var(--bw) solid var(--line); border-radius: var(--r-m); padding: 12px 12px 12px 30px;
+            margin: 0; max-width: 820px; font-size: 13px; display: flex; flex-direction: column; gap: 5px; }
+
+  .map, .sflow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .map { margin-top: 8px; }
+  .sflow { margin: 0 0 18px; max-width: 900px; }
+  .map .st, .sflow .st { border: 2px solid var(--ink); border-radius: var(--r-m); padding: 6px 10px; background: var(--paper);
+             font-weight: 700; font-size: 12px; }
+  .map .st.off { border-style: dashed; border-color: var(--mid); color: var(--mid); }
+  .map .st small, .sflow .st small { display: block; font-weight: 400; color: var(--mid); font-size: 10px; }
+  .map .ar, .sflow .ar { color: var(--mid); }
+
+  @media (max-width: 700px) {
+    .side, .rail { display: none; }
+    .cols, .cards, .thumbs { grid-template-columns: 1fr; }
+    .lsteps div:not(.now) span { display: none; }   /* keep the current step's label */
+  }
+
+  /* ================= v1.1 additions ================= */
+  .row { flex-direction: column; flex-wrap: nowrap; }      /* one frame per row */
+  figure.d { width: 960px; }
+  .g3, .g2 { display: grid; gap: 12px; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g2 { grid-template-columns: repeat(2, 1fr); }
+  .side .set { margin-top: auto; display: flex; align-items: center; gap: 6px; }
+  .alert { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); margin-left: auto; }
+  /* ChatGPT logo placeholder: OpenAI's approved asset in hi-fi */
+  .gl { width: 14px; height: 14px; border-radius: 50%; border: var(--bw) solid currentColor; flex: none; display: inline-block;
+        background: radial-gradient(circle, currentColor 0 2px, transparent 2.5px); vertical-align: middle; }
+  .btn.gpt { display: inline-flex; gap: 8px; align-items: center; justify-content: center; }
+  .usage { display: inline-flex; gap: 6px; align-items: center; font-size: 11px; color: var(--mid); }
+  .usage .link { font-size: 11px; color: var(--ink); }
+  /* shell build indicator: building or paused, nothing more */
+  .bld { border: var(--bw) solid var(--ink); border-radius: var(--r-m); padding: 6px 8px; display: flex; gap: 7px; align-items: center; margin-top: 10px; font-size: 11px; font-weight: 700; }
+  .bld small { display: block; font-weight: 400; color: var(--mid); font-size: 10px; }
+  .bld.need { border-width: var(--bw-strong); background: var(--fill); }
+  .bld.need small { color: var(--ink); font-weight: 700; }
+  .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--ink); flex: none; }
+  .tag.need { background: var(--fill); border: var(--bw) solid var(--ink); color: var(--ink); font-weight: 800; }
+  /* six stages, build page only */
+  .stg { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .stg div { display: flex; flex-direction: column; gap: 3px; }
+  .stg i { height: 6px; border-radius: 3px; background: var(--line); }
+  .stg span { font-size: 11px; font-weight: 600; color: var(--mid); }
+  .stg small { font-size: 10px; color: var(--mid); }
+  .stg .pass i { background: var(--mid); }
+  .stg .run i { background: var(--ink); }
+  .stg .run span { color: var(--ink); }
+  .stg .run small, .stg .fail small { color: var(--ink); font-weight: 700; }
+  .stg .fail i { background: repeating-linear-gradient(45deg, var(--ink) 0 3px, transparent 3px 6px); }
+  .act { display: flex; gap: 10px; align-items: center; border-left: 5px solid var(--ink); padding: 6px 10px; background: var(--fill); border-radius: var(--r-s); }
+  .act .grow { flex: 1; min-width: 0; }
+  .log { font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; border: var(--bw) solid var(--line); border-radius: var(--r-m); padding: 6px 10px; }
+  .log div { display: flex; gap: 10px; }
+  .log b { font-weight: 400; color: var(--mid); width: 38px; flex: none; }
+  .log .x { font-weight: 700; }
+  details.r { border-bottom: 1px solid var(--line); padding: 6px 0; font-size: 12px; }
+  .r summary { display: flex; gap: 8px; list-style: none; }
+  .r summary::before { content: "▸"; color: var(--mid); }
+  .r[open] summary::before { content: "▾"; }
+  .banner { border: var(--bw-strong) solid var(--ink); border-radius: var(--r-m); padding: 8px 10px; display: flex; gap: 10px; align-items: center; font-size: 12px; }
+  .banner .grow { flex: 1; min-width: 0; }
+  .shares { margin: 0; padding-left: 16px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+  .term { background: var(--ink); color: #e6e6e6; border-radius: var(--r-l); padding: 12px 14px; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .term div { white-space: pre; }
+  .term .d { color: #999; }
+  .term .y { color: #fff; font-weight: 700; }
+  /* settings: status light + every action, unavailable ones greyed */
+  .light { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; border: 1px solid rgba(0,0,0,.25); }
+  .light.ok { background: #2e9e5b; } .light.warn { background: #e0a21b; } .light.bad { background: #d0453a; } .light.none { background: var(--paper); border-color: var(--mid); }
+  .stat { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 400; }
+  .stat *, .sd, .sd * { font-weight: 400 !important; }
+  /* settings: one row per connection: logo, name, status light, ⋯ menu */
+  .main.set { padding: 24px 32px; gap: 14px; }
+  .main.set > * { max-width: 640px; width: 100%; }
+  .crow { position: relative; display: flex; gap: 12px; align-items: center; padding: 14px; border: var(--bw) solid var(--ink); border-radius: var(--r-l); background: var(--paper); }
+  .crow .grow { flex: 1; min-width: 0; }
+  .logo-sq { width: 36px; height: 36px; border-radius: 9px; border: var(--bw) solid var(--ink); display: grid; place-items: center; flex: none; }
+  .menu { position: absolute; right: 14px; top: 46px; width: 260px; background: var(--paper); border: var(--bw) solid var(--ink); border-radius: var(--r-m);
+          box-shadow: 0 6px 18px rgba(0,0,0,.14); padding: 4px; font-size: 12px; z-index: 2; text-align: left; }
+  .menu.static { position: static; width: auto; box-shadow: none; }
+  .menu div { padding: 6px 8px; border-radius: var(--r-s); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .menu div small { flex-basis: 100%; color: var(--mid); font-size: 10px; }
+  .menu .off { color: var(--faint); }
+  .menu .off small { color: var(--faint); }
+  .menu .fix { font-weight: 700; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+  .menu .hov { background: var(--fill); }
+  .set .light-dot { margin-left: auto; }
+  .scrim { position: absolute; inset: 26px 0 0 0; background: rgba(0,0,0,.18); }
+  .dlg { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 400px; background: var(--paper);
+         border: 2px solid var(--ink); border-radius: var(--r-l); padding: 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  .slot { width: 80px; flex: none; display: flex; justify-content: flex-end; }
+  .slot .btn { width: 100%; }
+  .win { position: relative; }
+  .float { position: absolute; right: 16px; bottom: 16px; width: 320px; box-shadow: 0 4px 14px rgba(0,0,0,.15); background: var(--paper); }
+  /* ================= polish pass: quiet chrome, one status language ================= */
+  :root { --edge: #e4e4e0; }
+  .win, .phone { border: 1px solid #c9c9c4; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .thumb { border: 1px solid var(--edge); }
+  .box, .card, .crow, .input, .toast, .banner, .dlg, .log { border: 1px solid var(--edge); }
+  .box.lead { background: #fafaf8; }
+  .card.req { border: 1px dashed #d6d6d2; }
+  .btn.ghost { border: 1px solid var(--edge); }
+  .btn.sm { border-width: 1px; }
+  .ic { border: 1px solid var(--edge); color: var(--mid); }
+  .side .nav.on { border: 0; background: var(--fill); }
+  .side .btn.ghost { border: 1px solid var(--edge); }
+  .toast { background: var(--paper); }
+  .dlg { border: 1px solid #d6d6d2; }
+  /* three sizes: title, body 13px, meta 12px; sentence-case labels */
+  .k { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: var(--mid); }
+  .s { font-size: 12px; }
+  .thumb .when { text-transform: none; letter-spacing: 0; font-size: 11px; font-weight: 600; border-bottom: 0; padding-bottom: 0; }
+  /* status: coloured dot + word, everywhere */
+  .sd { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink); white-space: nowrap; }
+  .sd::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; box-sizing: border-box; }
+  .sd.run::before { width: 10px; height: 10px; background: none; border: 2px solid var(--line); border-top-color: var(--ink); }
+  .sd.wait::before { background: var(--paper); border: 1.5px solid var(--mid); }
+  .sd.pause::before { background: #e0a21b; }
+  .sd.ok::before { background: #2e9e5b; }
+  .sd.bad::before { background: #d0453a; }
+  .sd.idle::before { background: #c4c4c0; }
+  .sd.dim { color: var(--mid); }
+  /* sidebar build line: a quiet nav entry above Settings */
+  .side .bldnav { margin-top: auto; }
+  .side .bldnav + .set { margin-top: 0; }
+  /* status line and Settings share one 16px icon column and the nav text style */
+  .side .bldnav, .side .nav.set { display: flex; align-items: center; gap: 8px; font-size: inherit; color: var(--mid); }
+  .side .bldnav .sd { font-size: inherit; color: var(--mid); gap: 8px; }
+  .side .bldnav .sd::before { margin: 0 4px; }
+  .side .nav.set .gi { width: 16px; text-align: center; font-size: 15px; line-height: 1; color: var(--mid); }
+  .side .nav.set { margin-top: auto; } .side .bldnav + .nav.set { margin-top: 0; }
+  .side .nav.set.on { color: var(--ink); } .side .nav.set.on .gi { color: var(--ink); }
+  /* tinted alerts */
+  .alrt { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-m); border: 1px solid; font-size: 12px; }
+  .alrt .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .alrt .ai { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; flex: none; }
+  .alrt.warn { background: #fdf7e8; border-color: #f0dfb0; } .alrt.warn .ai { background: #e0a21b; }
+  .alrt.bad { background: #fdf1ef; border-color: #f2cdc7; } .alrt.bad .ai { background: #d0453a; }
+  .alrt.ok { background: #eef8f1; border-color: #c9e8d3; } .alrt.ok .ai { background: #2e9e5b; }
+  .alrt.info { background: #f6f6f4; border-color: var(--edge); } .alrt.info .ai { background: var(--mid); }
+  .alrt .acts { justify-content: flex-start; margin-top: 4px; }
+  /* build page: stages down the left, activity on the right */
+  .bp { display: grid; grid-template-columns: 200px 1fr; gap: 28px; align-items: start; }
+  .stp { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .stp li { display: flex; flex-direction: column; gap: 1px; padding: 7px 0 7px 18px; position: relative; font-size: 13px; }
+  .stp li::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 1px; background: #d6d6d2; }
+  .stp li:first-child::before { top: 16px; } .stp li:last-child::before { bottom: calc(100% - 16px); }
+  .stp li .sd { position: absolute; left: 0; top: 12px; font-size: 0; gap: 0; }
+  .stp li small { font-size: 12px; color: var(--mid); }
+  .stp li.on { font-weight: 600; }
+  .stp li.on small { color: var(--ink); font-weight: 400; }
+  .tl { display: flex; flex-direction: column; }
+  .tl div { display: flex; gap: 12px; font-size: 12px; padding: 5px 0; border-bottom: 1px solid #f0f0ee; }
+  .tl b { font-weight: 400; color: var(--mid); width: 38px; flex: none; }
+  .tl .x { font-weight: 600; }
+  .now2 { display: flex; gap: 10px; align-items: center; }
+  .now2 .t { font-size: 14px; }
+  .item { position: relative; }
+  .slog { font: 12px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; background: #fafaf8; border: 1px solid var(--edge); border-radius: var(--r-m); padding: 10px 14px; }
+  .slog.sm { font-size: 11px; padding: 8px 10px; }
+  .slog .sh { display: flex; gap: 10px; }
+  .slog .mk { width: 14px; flex: none; text-align: center; }
+  .slog .nm { width: 130px; flex: none; }
+  .slog.sm .nm { width: 100px; }
+  .slog .ex { color: var(--mid); }
+  .slog .ok { color: #1f7a45; } .slog .ok .ex { color: var(--mid); }
+  .slog .run, .slog .pause { color: #a06d00; font-weight: 700; }
+  .slog .wait { color: var(--mid); }
+  .slog .ln2 { display: flex; gap: 10px; padding-left: 24px; }
+  .slog .ln2 b { font-weight: 400; color: var(--mid); width: 38px; flex: none; }
+  .act2 { display: flex; gap: 10px; align-items: center; }
+  .log { background: #fafaf8; padding: 8px 12px; }
+  .lg.ok { color: #1f7a45; } .lg.bad { color: #b4372d; font-weight: 700; } .lg.warn { color: #a06d00; } .lg.dim { color: var(--mid); }
+
+  /* ================= shadcn neutral theme (app/globals.css) ================= */
+  :root {
+    --ink: #171717;            /* --primary */
+    --mid: #737373;            /* --muted-foreground */
+    --faint: #a3a3a3;
+    --line: #e5e5e5;           /* --border */
+    --edge: #e5e5e5;
+    --fill: #f5f5f5;           /* --muted / --accent */
+    --destructive: #e7000b;    /* --destructive */
+    --ok: #10b981; --warn: #f59e0b;   /* status dots only: Tailwind emerald-500 / amber-500 */
+  }
+  .box.lead, .log, .slog { background: #fafafa; }
+  .menu .hov { background: var(--fill); }
+  /* status dots */
+  .sd.ok::before, .light.ok { background: var(--ok); }
+  .sd.pause::before, .light.warn { background: var(--warn); }
+  .sd.bad::before, .light.bad { background: var(--destructive); }
+  .light { border: 0; } .light.none { border: 1.5px solid var(--mid); background: transparent; }
+  .sd.idle::before { background: #d4d4d4; }
+  /* log text: muted-foreground, foreground, destructive; status tints only for pass/fix */
+  .lg.ok, .slog .ok { color: #047857; }
+  .lg.warn, .slog .run, .slog .pause { color: #b45309; }
+  .lg.bad { color: var(--destructive); }
+  /* build log = E1 terminal: dark, monochrome, current stage bright, errors red */
+  .slog, .box.lead .slog { background: var(--ink); border-color: var(--ink); border-radius: var(--r-l); color: #e6e6e6; }
+  .slog .ok, .slog .sh.ok { color: #e6e6e6; } .slog .ex, .slog .ok .ex, .slog .ln2 b, .slog .wait { color: #999; }
+  .slog .run, .slog .pause { color: #fff; font-weight: 700; }
+  .slog .lg.ok, .slog .lg.warn, .slog .lg.dim { color: #e6e6e6; font-weight: 400; }
+  .slog .lg.bad { color: #f87171; font-weight: 400; }
+  /* shadcn Alert: default (card) and destructive only */
+  .alrt, .alrt.warn, .alrt.ok, .alrt.info { background: #fff; border: 1px solid var(--line); }
+  .alrt .ai { background: transparent !important; color: var(--ink); border: 1.5px solid currentColor; width: 18px; height: 18px; font-size: 10px; }
+  .alrt.bad { background: #fff; border-color: var(--line); }
+  .alrt.bad .ai, .alrt.bad .t { color: var(--destructive); }
+  .alrt.bad .s { color: rgba(231,0,11,.85); }
+  /* destructive = red icon (in a tinted square) + soft red button; text stays neutral (shadcn AlertDialog media + destructive button) */
+  .alrt.bad .t { color: var(--ink); } .alrt.bad .s { color: var(--mid); }
+  .alrt .ai { width: 26px !important; height: 26px !important; border-radius: 6px !important; border: 0 !important; background: var(--fill) !important; color: var(--ink) !important; display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; }
+  .alrt.bad .ai, .dmedia { width: 26px; height: 26px; border-radius: 6px; background: color-mix(in oklab, var(--destructive) 10%, #fff) !important; color: var(--destructive) !important; display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; }
+  .dmedia { width: 34px; height: 34px; border-radius: 8px; margin-bottom: 10px; font-size: 14px; }
+  .btn.destr, .alrt .acts .btn.destr { background: color-mix(in oklab, var(--destructive) 10%, #fff); color: var(--destructive); border-color: transparent; }
+  /* shadcn Alert, custom colours: tinted bg + border, 900 title, 800 description, AlertAction top-right */
+  .alrt { padding: 12px 14px; }
+  .alrt .ai { border: 0; width: 18px; font-size: 13px; }
+  .alrt .acts { margin: 0; display: flex; gap: 6px; flex: none; }
+  .alrt .acts .btn { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .alrt.bad, .alrt.warn, .alrt.ok, .alrt.info, .alrt.plain { background: #fff; border-color: var(--line); }
+  .alrt.warn .ai, .alrt.warn .t, .alrt.ok .ai, .alrt.ok .t, .alrt.info .ai, .alrt.info .t, .alrt.plain .ai, .alrt.plain .t { color: var(--ink); }
+  .alrt.warn .s, .alrt.ok .s, .alrt.info .s, .alrt.plain .s { color: var(--mid); }
+  @media (max-width: 1000px) { .g3 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 700px) { .g3, .g2 { grid-template-columns: 1fr; } .stg small { display: none; } }
+
+  /* ================= v1.2 additions ================= */
+  :root { --build: #2f6fde; }                 /* #69: the one build accent */
+  /* build status, one dot + word; learning statuses keep v1's shapes (.dot) */
+  .sd.run::before { width: 8px; height: 8px; border: 0; background: var(--build); box-shadow: 0 0 0 3px rgba(47,111,222,.22); }
+  .sd.plan::before { background: none; border: 1.5px dashed var(--mid); }
+  .sd.need::before { background: none; border: 2px solid #e0a21b; }
+  .sd.dim { color: var(--mid); }
+  /* #69: sidebar line, a pulsing accent dot instead of the ink spinner */
+  .side .bldnav .sd.run::before, .sw .sd.run::before, .pulse::before { width: 8px; height: 8px; border: 0; background: var(--build);
+       box-shadow: 0 0 0 3px rgba(47,111,222,.22); }
+  .side .bldnav { white-space: nowrap; } .side .bldnav .sd { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .side .bldnav .more { margin-left: auto; font-size: 11px; color: var(--mid); flex: none; }
+  /* syllabus rows: title · status · action slot · ⋯ */
+  .srow { display: grid; grid-template-columns: 1fr 170px 96px 26px; gap: 10px; align-items: center; min-height: 44px; padding: 4px 0; box-sizing: border-box;
+          border-bottom: 1px solid var(--line); font-size: 13px; }
+  .srow .why { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--mid); }
+  .srow.ck { font-weight: 700; }
+  .srow .slotr { display: flex; justify-content: flex-end; }
+  .srow .ic { width: 22px; height: 22px; }
+  .lstat { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--mid); }
+  .lstat .dot { width: 11px; height: 11px; }
+  .mod { font-size: 12px; color: var(--mid); margin-top: 8px; }
+  .hd { display: flex; gap: 14px; align-items: center; }
+  .hd .cover { width: 56px; height: 56px; font-size: 10px; }
+  .hd .grow { flex: 1; min-width: 0; }
+  .pstat { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 170px; }
+  .pbtn { padding: 4px 0; font-size: 13px; font-weight: 600;
+          display: inline-flex; gap: 8px; align-items: center; }
+  .sr { font: 11px/1.4 ui-monospace, Menlo, monospace; color: var(--note-ink); background: var(--note); border-radius: var(--r-s);
+        padding: 2px 6px; display: inline-block; }
+  .menu .fix small { font-weight: 400; }
+  /* #29: mastery as a slim four-segment bar */
+  .seg { display: inline-flex; gap: 2px; }
+  .seg i { width: 9px; height: 4px; border-radius: 2px; background: var(--line); }
+  .seg i.on { background: var(--ink); }
+  .seg.none i { background: none; outline: 1px dashed var(--faint); outline-offset: -1px; }
+  .mastery.v2 { grid-template-columns: 1fr 44px 110px; }
+  .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .vs > div > .k { margin-bottom: 6px; }
+  /* #68: sources list */
+  .srcs .item { min-height: 34px; padding: 6px 0; }
+  .srcs.bad .item { border-radius: 8px; }
+  .srcs .s.n2 { width: 16px; text-align: right; }
+  .sw { display: flex; gap: 12px; flex-wrap: wrap; }
+  .sw > div { border: 1px solid var(--edge); border-radius: var(--r-m); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 200px; }
+  .sw .dark { background: #161616; color: #e8e8e8; border-color: #333; }
+  .sw .dark .sd { color: #e8e8e8; }
+  .sw .dark .sd.run::before { border: 0; background: #6ea0ff; box-shadow: 0 0 0 3px rgba(110,160,255,.25); }
+  .sw .dark .sd.wait::before { background: #161616; border-color: #999; }
+  .legend { display: grid; grid-template-columns: 170px 1fr 1fr; gap: 0 16px; font-size: 12px; max-width: 900px; }
+  .legend > div { padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .legend .hdr2 { font-weight: 600; color: var(--mid); }
+  .stp3 li { padding-bottom: 10px; }
+  .bstages { border: 1px solid var(--edge); border-radius: var(--r-l); background: #fafaf8; padding: 6px 14px; display: flex; flex-direction: column; }
+  .bs { display: flex; gap: 10px; align-items: center; min-height: 34px; font-size: 13px; }
+  .bs + .bs:not(.sub) { border-top: 1px solid #efefec; }
+  .bs .mk { width: 16px; text-align: center; color: var(--mid); flex: none; }
+  .bs .mk .sd { font-size: 0; gap: 0; }
+  .bs b { font-weight: 600; width: 70px; flex: none; }
+  .bs .ex { color: var(--mid); font-size: 12px; }
+  .bs .chev { margin-left: auto; }
+  .bs.wait b { color: var(--mid); font-weight: 400; }
+  .bs.sub { min-height: 22px; padding-left: 106px; }
+  .bs.sub:last-of-type { padding-bottom: 6px; }
+  .mslot { display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 14px; border-radius: var(--r-l); background: var(--fill); }
+  .tip { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--mid);
+         color: var(--mid); font: italic 700 10px/1 Georgia, serif; vertical-align: middle; flex: none; }
+  .tip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .tipw { position: relative; display: inline-flex; gap: 6px; align-items: center; }
+  .tipbox { position: absolute; left: 0; top: 24px; width: 280px; z-index: 2; background: var(--ink); color: #fff; font-size: 12px;
+            line-height: 1.45; border-radius: var(--r-m); padding: 8px 10px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  .tipbox .link { color: #fff; }
+  .tipbox::before { content: ""; position: absolute; left: 40px; top: -5px; width: 10px; height: 10px; background: var(--ink); transform: rotate(45deg); }
+
+  /* ================= v1.3 additions ================= */
+  /* lesson steps row as built (steps-row.tsx): done = foreground + ✓, current = foreground/50 + ●, todo = muted */
+  .lsteps.v3 { padding: 12px 60px 10px; border-bottom: 0; gap: 4px; }
+  .lsteps.v3 div { gap: 5px; }
+  .lsteps.v3 span { font-size: 11px; }
+  .lsteps.v3 .done i { background: var(--ink); }
+  .lsteps.v3 .done span { color: var(--ink); }
+  .lsteps.v3 .now i { background: #8b8b8b; }
+  .lsteps.v3 .now span::before { content: "● "; }
+  .lsteps.v3 .none span { color: var(--mid); }
+  /* #31: a done step is a button; the step being looked at; locked steps stay as they are */
+  .lsteps.v3 .go span { cursor: pointer; }
+  .lsteps.v3 .go.hov span { text-decoration: underline; text-underline-offset: 3px; }
+  .lsteps.v3 .view span { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .lsteps.v3 .view span::before { content: "✓ "; }
+  .lsteps.v3 .now.away span { font-weight: 400; }
+  .lsteps.v3 span .n { width: 15px; height: 15px; border-radius: 50%; background: var(--note-ink); display: inline-grid; vertical-align: middle; margin-left: 2px; }
+  .opt.dis { border-color: var(--line); color: var(--mid); }
+  .opt.dis::before { border-color: var(--line); }
+  .opt.mine { border: var(--bw) solid var(--mid); color: var(--ink); }
+  .opt.mine::before { background: var(--mid); border-color: var(--mid); }
+  .opt.mine::after { content: "your guess"; margin-left: auto; font-size: 10px; color: var(--mid); }
+  .opt.dis.right { border: var(--bw) solid var(--ink); color: var(--ink); }
+  .opt.dis.right::before { border-color: var(--ink); }
+  .opt.dis.right::after { content: "✓ correct"; margin-left: auto; font-size: 10px; font-weight: 700; color: var(--ink); }
+  .opt.dis.mine.right::after { content: "your guess · ✓ correct"; }
+  .lb { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--mid); }
+  .lb b { color: var(--ink); font-weight: 600; }
+  .qa { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .qa:last-child { border-bottom: 0; }
+  .mtrig { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--ink); border-radius: var(--r-s); padding: 4px 6px; margin: -4px -6px; }
+  .mtrig.on { background: var(--fill); }
+  .mtrig::after { content: "⌄"; color: var(--mid); margin-top: -4px; }
+  .phone .menu.steps { left: 12px; right: auto; top: 112px; width: 230px; }
+  .menu.steps div { min-height: 40px; flex-wrap: nowrap; }
+  .menu.steps .mk { width: 14px; text-align: center; flex: none; color: var(--mid); }
+  .menu.steps .here { font-weight: 700; }
+  .menu.steps .off small { flex-basis: auto; margin-left: auto; }
+  .menu.steps div small { flex-basis: auto; margin-left: auto; }
+  .rec { display: flex; gap: 8px; font-size: 13px; align-items: center; }
+  /* #29 options */
+  .bar1 { display: inline-block; width: 40px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; vertical-align: middle; }
+  .bar1 i { display: block; height: 100%; background: var(--ink); border-radius: 2px; }
+  .bar1.none { background: none; outline: 1px dashed var(--faint); outline-offset: -1px; }
+  .wq { font-size: 12px; }
+  .wq.none { color: var(--mid); }
+  .opts { display: grid; grid-template-columns: 1.3fr repeat(4, 1fr); gap: 0 16px; font-size: 12px; max-width: 960px; background: var(--paper);
+          border: 1px solid var(--edge); border-radius: var(--r-m); padding: 6px 14px; }
+  .opts > div { padding: 9px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; min-height: 36px; }
+  .opts > div:nth-last-child(-n+5) { border-bottom: 0; }
+  .opts .hdr2 { font-weight: 600; color: var(--mid); }
+  .opts .rec2 { font-weight: 700; color: var(--ink); }
+  .ms3 { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; padding: 6px 0; font-size: 12px; }
+  .ms3 .mm { display: grid; grid-template-columns: auto 104px; gap: 8px; align-items: center; color: var(--mid); white-space: nowrap; }
+  .ckl { border: 1px solid var(--edge); border-radius: var(--r-l); }
+  .ckl > div { padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .ckl > div:last-child { border-bottom: 0; }
+  .ckl .mm { display: inline-flex; gap: 8px; align-items: center; color: var(--mid); }
+  .pick { display: inline-block; border: 1px solid var(--ink); border-radius: 999px; padding: 0 8px; font-size: 11px; font-weight: 700; margin-left: 6px; }
+  /* #65: course ⋯ and the delete dialog */
+  .chd { display: flex; gap: 14px; align-items: center; }
+  .chd .cover { width: 56px; height: 56px; font-size: 10px; }
+  .chd .grow { flex: 1; min-width: 0; }
+  .chd .ic.on { background: var(--fill); border-color: var(--ink); color: var(--ink); }
+  .anchor { position: relative; }
+  .menu .del { color: var(--destructive); }
+  .dlg ul { margin: 2px 0 4px; padding-left: 18px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
+  .dlg .acts { margin-top: 6px; }
+  .dlg .focus { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .dlg .alrt { padding: 8px 10px; }
+  .phone .dlg { width: calc(100% - 28px); }
+  .phone .scrim { inset: 0; }
+  .btn.destr.busy { opacity: .6; }
+  .toast.float2 { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: 360px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+  .gone { border: 1px dashed var(--faint); border-radius: var(--r-l); display: grid; place-items: center; color: var(--faint); font-size: 11px; min-height: 120px; }
+  .libg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  /* phone body text */
+  .phone .prose p { font-size: 14px; }
+  /* #63: build controls */
+  .chg { border: 1px solid var(--edge); border-radius: var(--r-m); padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+  .chg .k { font-size: 11px; color: var(--mid); }
+  .chg ins { text-decoration: none; background: var(--fill); border-bottom: 1.5px solid var(--ink); }
+  .chg del { color: var(--mid); }
+  #build .bs b { width: 110px; }
+  #build .ic.on { background: var(--fill); border-color: var(--ink); color: var(--ink); }
+  .bs .act3 { margin-left: auto; font-size: 12px; color: var(--mid); }
+  .bs.fail b { color: var(--destructive); }
+  .bs.fail .mk { color: var(--destructive); }
+  .bs.paus .mk { color: #b45309; font-weight: 700; }
+  .bs.keep { color: var(--ink); } .bs.repl b, .bs.repl .ex { color: var(--mid); text-decoration: line-through; text-decoration-color: var(--faint); }
+  .req { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .req .spread .link2 { text-decoration: underline; text-underline-offset: 3px; font-size: 12px; }
+  .radio { display: flex; gap: 10px; align-items: center; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-m); font-size: 12px; }
+  .radio::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--mid); flex: none; }
+  .radio.on { border-color: var(--ink); background: var(--fill); }
+  .radio.on::before { border: 4px solid var(--ink); }
+  .radio.off { color: var(--faint); border-style: dashed; } .radio.off::before { border-color: var(--line); }
+  .radio .ex { margin-left: auto; color: var(--mid); font-size: 11px; }
+  .kr { display: grid; grid-template-columns: 70px 1fr; gap: 4px 10px; font-size: 12px; padding: 8px 10px; background: #fafafa; border-radius: var(--r-m); }
+  .kr b { font-weight: 600; color: var(--mid); }
+  .main .alrt .acts .btn.pri { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .pausing { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line); border-top-color: #b45309; display: inline-block; }
+  /* v1.2 walk-through fixes */
+  .ba > div { display: flex; flex-direction: column; gap: 8px; }
+  .ba .k.bad { color: var(--destructive); } .ba .k.good { color: #047857; }
+  .pane { background: var(--paper); border: 1px solid var(--edge); border-radius: var(--r-l); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .pane.ph { width: 300px; }
+  .prow { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .prow .meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--mid); }
+  .prow.squash { grid-template-columns: 70px auto auto auto; }
+  .prow.stack { grid-template-columns: 1fr auto; }
+  .prow.stack .meta { grid-column: 1; }
+  .prow.stack .btn { grid-column: 2; grid-row: 1 / span 2; }
+  .sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--destructive); flex: none; display: inline-block; }
+  .sdot.wait { background: none; border: 1.5px solid #e0a21b; }
+  .sdot.plan { background: none; border: 1.5px solid var(--faint); }
+  .hstat { display: flex; gap: 10px; align-items: center; font-size: 12px; justify-content: flex-end; }
+  .hstat .link2, .tcard .link2 { text-decoration: underline; text-underline-offset: 3px; }
+  .tcard { border: 1px solid var(--edge); border-radius: var(--r-l); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: var(--paper); }
+  .tcard .st { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--mid); }
+  .x { position: relative; } .x::after { content: ""; position: absolute; inset: -3px; border: 2px solid var(--destructive); border-radius: 8px; }
+  .tipst { display: block; background: var(--ink); color: #fff; font-size: 12px; line-height: 1.5; border-radius: var(--r-m); padding: 8px 10px; max-width: 300px; }
+  .tipst .link { color: #fff; }
+  /* ================= v1.3 additions: the player ================= */
+  nav.toc a.later { color: var(--mid); border-style: dashed; }
+  nav.toc .sep { font-size: 11px; color: var(--mid); align-self: center; margin-left: 6px; }
+  .scope { display: grid; grid-template-columns: 110px 1fr 200px; gap: 0 16px; font-size: 12px; max-width: 900px; background: var(--paper);
+           border: 1px solid var(--edge); border-radius: var(--r-m); padding: 6px 14px; margin-top: 12px; }
+  .scope > div { padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .scope > div:nth-last-child(-n+3) { border-bottom: 0; }
+  .scope .hdr2 { font-weight: 600; color: var(--mid); }
+  .scope a { color: var(--ink); }
+  .u { text-decoration: underline; text-underline-offset: 3px; }
+  /* Previous / Next while looking back, and the main action on the right */
+  .acts .nav2 { display: flex; gap: 6px; }
+  .acts .btn.ghost.sm { font-weight: 600; }
+  .acts .btn.ghost.sm.hide { visibility: hidden; }
+  .acts .lab { font-size: 11px; color: var(--ink); font-weight: 600; }
+  .grades { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: 1; max-width: 420px; }
+  .grades .btn { background: var(--paper); color: var(--ink); border-width: 1px; border-color: var(--edge); font-weight: 600; }
+  .pfoot .q2 { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  /* review progress segments, as built (ReviewBlock) */
+  .rsegs { display: flex; gap: 4px; }
+  .rsegs i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+  .rsegs i.done { background: var(--ink); }
+  .rsegs i.now { background: var(--faint); }
+  .rsegs i.view { background: var(--ink); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
+  /* answers side by side in time: what the learner typed, then the answer */
+  .ans { border: 1px solid var(--edge); background: #fafafa; border-radius: var(--r-m); padding: 10px 12px; font-size: 13px;
+         display: flex; flex-direction: column; gap: 3px; line-height: 1.5; }
+  .ans .k2 { font-size: 11px; color: var(--mid); }
+  .ans.mine { background: var(--paper); border-style: dashed; border-color: var(--faint); }
+  .said { font-size: 12px; color: var(--mid); }
+  .said b { color: var(--ink); font-weight: 600; }
+  .fbk { border: 1px solid var(--edge); border-radius: var(--r-m); padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+  .fbk b { font-weight: 600; }
+  .opt.mx { border-style: dashed; border-color: var(--faint); color: var(--ink); }
+  .opt.mx::after { content: "✗ your answer"; margin-left: auto; font-size: 10px; color: var(--mid); }
+  .opt.mg { border-style: dashed; border-color: var(--faint); color: var(--ink); }
+  .opt.mg::after { content: "✗ your guess"; margin-left: auto; font-size: 10px; color: var(--mid); }
+  .opt.ok2 { border: var(--bw) solid var(--ink); }
+  .opt.ok2::after { content: "✓ correct"; margin-left: auto; font-size: 10px; font-weight: 700; }
+  .blank { display: inline-block; width: 70px; border-bottom: 1.5px solid var(--ink); margin: 0 4px; vertical-align: -2px; }
+  /* O1: the optional answer box */
+  .tryin { display: flex; flex-direction: column; gap: 5px; }
+  .tryin .lbl { font-size: 11px; color: var(--mid); }
+  .tryin .input { color: var(--faint); }
+  .tryin .input.filled { color: var(--ink); }
+  .tryin .input.focus { border: var(--bw-strong) solid var(--ink); }
+  .kbd { display: inline-block; border: 1px solid var(--faint); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; font-size: 10px; color: var(--mid); line-height: 14px; }
+  .keyb { flex: none; height: 170px; background: #d6d6d2; display: grid; place-items: center; font-size: 11px; color: var(--mid); }
+  /* P3: checkpoint result, grouped by lesson */
+  .ckg { border: 1px solid var(--edge); border-radius: var(--r-l); overflow: hidden; background: var(--paper); flex: none; }
+  .ckg .gh { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: #fafafa; border-bottom: 1px solid var(--line); font-size: 12px; flex-wrap: wrap; }
+  .ckg .gh b { font-weight: 700; }
+  .ckg .gh .sc { color: var(--mid); }
+  .ckg .gh .rr { margin-left: auto; font-size: 12px; }
+  .ckrow { display: grid; grid-template-columns: 14px 1fr 12px; gap: 10px; align-items: start; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.45; }
+  .ckrow:last-child { border-bottom: 0; }
+  .ckrow .mk { font-weight: 700; text-align: center; }
+  .ckrow.bad .mk { color: var(--destructive); }
+  .ckrow.hov { background: var(--fill); }
+  .ckrow .cv { color: var(--mid); font-size: 14px; line-height: 16px; }
+  .ckrow .s { display: block; margin-top: 2px; }
+  .nextl { font-size: 12px; color: var(--mid); display: flex; gap: 8px; align-items: flex-start; }
+  .nextl b { color: var(--ink); font-weight: 600; }
+  /* P4: time's up */
+  .ptop .time.up, .hdr .s.up { color: var(--ink); font-weight: 700; }
+  .upl { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink); }
+  .ckmark { width: 44px; height: 44px; border-radius: 50%; background: var(--fill); display: grid; place-items: center; font-size: 18px; color: var(--mid); margin: 0 auto; }
+  .main.center .btns { width: auto; }
+  .main.center > .ckmark { width: 44px; flex: none; }
+  /* FR-014: Reread in Syllabus, the brief sheet */
+  .rrow { display: grid; grid-template-columns: 1fr 190px 76px 74px; gap: 10px; align-items: center; min-height: 44px; padding: 4px 0; box-sizing: border-box;
+          border-bottom: 1px solid var(--line); font-size: 13px; }
+  .rrow.ck { font-weight: 700; }
+  .main > .rrow + .rrow, .main > .srow + .srow, .main > .srow + .disc, .main > .disc + .srow { margin-top: -12px; }   /* rows sit in one list, as built: no gap, only dividers */
+  .pbody > .rrow + .rrow { margin-top: -10px; }
+  .rrow .rr, .rrow .ms { font-size: 12px; color: var(--ink); }
+  .rrow .rr.hov, .rrow .tl.hov { text-decoration: underline; text-underline-offset: 3px; }
+  .rrow .tl { white-space: nowrap; }
+  .rrow .ms { display: flex; justify-content: flex-end; }
+  .rrow.m { grid-template-columns: 1fr auto auto; gap: 4px 12px; font-size: 13px; }
+  .rrow.m .ti { grid-column: 1 / -1; }
+  .rrow.m .lstat { font-size: 11px; }
+  .rrow.m .rr, .rrow.m .ms { min-height: 32px; display: flex; align-items: center; }
+  .bsheet { position: absolute; top: 26px; right: 0; bottom: 0; width: 45%; background: var(--paper); border-left: 1px solid var(--edge);
+            box-shadow: -8px 0 24px rgba(0,0,0,.12); display: flex; flex-direction: column; }
+  .bsheet .bh { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .bsheet .bh .grow { flex: 1; min-width: 0; }
+  .bsheet .bb { flex: 1; overflow: hidden; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  /* phone footers */
+  .foot .prow2 { display: flex; gap: 8px; }
+  .foot .prow2 .btn { flex: 1; }
+  .foot .prow2 .btn.sq { flex: none; width: 44px; padding: 0; }
+  .foot .prow2 .btn.ghost.sm { min-height: 40px; }
+  .foot .grades { max-width: none; }
+  .phone .grades { gap: 6px; }
+  .phone .grades .btn { min-height: 44px; padding: 0 6px; font-size: 12px; }
+  .foot .btn.txt { border: 0; background: none; color: var(--ink); font-weight: 600; font-size: 12px; min-height: 36px; }
+  /* ---- v1.4 additions ---- */
+  .lsteps.s3 { grid-template-columns: repeat(3, 1fr); }
+  #delete .bs b { width: 110px; }   /* C8 draws the build page */
+  .mwrap { position: relative; display: inline-flex; flex: none; }   /* a ⋯ and its menu */
+  .mwrap > .menu { top: calc(100% + 4px); right: 0; z-index: 5; }
+  .radio::before { box-sizing: border-box; }
+  table.statetbl { border-collapse: collapse; background: var(--paper); font-size: 12px; max-width: 900px; border-radius: var(--r-m); }
+  table.statetbl th, table.statetbl td { border-bottom: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  table.statetbl th { color: var(--mid); font-weight: 600; }
+  table.statetbl td.y { font-weight: 600; } table.statetbl td.no { color: var(--faint); }
+  /* ---- v1.4 follow-up additions ---- */
+  .ic.bare { border-color: transparent; background: none; }
+  .chd .ic.bare.on { background: var(--fill); border-color: var(--edge); }
+  .chd .menu, .chd .menu div { font-weight: 400 !important; font-size: 12px; }
+  .side .bldnav .ic { flex: none; } .side .bldnav .sd { overflow: visible; }
+  .mwrap.l > .menu { left: 0; right: auto; }
+  .tline { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .allp { font-size: 12px; color: var(--mid); }
+  .card.req { padding-top: 0; gap: 0; border-top: 1px dashed #d6d6d2; font-size: inherit; }   /* the build page's .req disclosure style leaked onto request tiles */
+
+  /* ---- v1.5 additions ---- */
+  /* FR-002: a correction next to its passage */
+  .cpass { text-decoration: underline dotted var(--mid); text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+  .corr { border: 1px solid var(--edge); background: var(--fill); border-radius: var(--r-m); padding: 10px 12px; margin: 0 0 12px;
+          display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.6; color: var(--ink); }
+  .corr .k { font-size: 11px; font-weight: 600; color: var(--mid); display: flex; gap: 8px; align-items: center; }
+  .phone .corr { font-size: 13px; }
+  .rrow { grid-template-columns: 1fr 200px 0 112px; }   /* v1.5: fixed status and action columns (Syllabus rows table) */
+  .rrow.m2 { grid-template-columns: 1fr 44px; gap: 0 12px; padding: 6px 0; }
+  .rrow.m2 .ti2 { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rrow.m2 .l2 { display: flex; gap: 12px; align-items: center; min-height: 22px; }
+  .rrow.m2 .s44 { display: flex; justify-content: flex-end; width: 44px; }
+  .rrow .cl { text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+  .bsheet .bb .s.top { margin: 0 0 6px; }
+  /* FR-005, FR-006: edit a request */
+  .dlg .input.area.edit { min-height: 120px; color: var(--ink); font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
+  .dlg .input.area.edit { border: 1px solid #e5e5e5; border-radius: var(--r-m); }
+  .dlg .input.area.edit.focus { outline: none; border: 1px solid #737373; box-shadow: 0 0 0 3px rgba(115,115,115,.5); }   /* textarea.tsx: border-ring, ring-3 ring-ring/50 */
+  .dlg .input.area.edit.inv { outline: none; border: 1px solid #e7000b; box-shadow: 0 0 0 3px rgba(231,0,11,.2); }       /* aria-invalid: border-destructive, ring-destructive/20 */
+  .errl { font-size: 12px; color: #d0453a; }
+  .btn.dis { opacity: .45; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Plato v1.5 wireframes</h1>
+  <p>Spec <code>docs/v1.5/spec.md</code>. Drawn on the screens as they're built today and as the <a href="../../v1.4/wireframes/index.html">v1.4 wireframes</a> set them (the build page, ⋯ and the rebuild dialog), checked against main; only what changes is drawn. The v1.3 explorations H (corrections) and G6–G7 (editing a request) are replaced by the spec's rules.</p>
+  <p>Example course: <i>How tides work</i>, Lessons 1–2 completed, Lesson 3 in progress. The Lesson 4 build found two factual errors (a checkpoint build can find them too, FR-001): one in Lesson 2 and one in Lesson 3. Yellow notes are for the team, not the app.</p>
+  <div class="scope">
+    <div class="hdr2">Spec</div><div class="hdr2">What the frames show</div><div class="hdr2">Frames</div>
+    <div>FR-001</div><div>The build finds and checks corrections; nothing on screen beyond FR-002</div><div>—</div>
+    <div>FR-002</div><div>The correction next to its passage, wherever the lesson's text shows (the lesson, rereading, a look-back, the lesson text beside an exercise); its source cited as the lesson's are; Syllabus marks a Completed lesson that has corrections, and the mark opens the first correction</div><div><a href="#corr">A1</a>–A5</div>
+    <div>FR-003</div><div>An affected exercise, of any kind, shows the correction and isn't scored; a short answer isn't rated; no longer a review version</div><div>A6–A8</div>
+    <div>FR-004</div><div>Later builds are given the corrections; nothing on screen</div><div>—</div>
+    <div>FR-005</div><div>Edit request… on a request whose outline hasn't published, while no build of it runs; 10–2,000 characters</div><div><a href="#edit">B1</a>, B2, B4, B5, actions table</div>
+    <div>FR-006</div><div>Save, or Save and rebuild from Key questions after a confirm that names the restart and the usage; unchanged text saves nothing</div><div>B2–B6</div>
+    <div>FR-007</div><div>No mastery in Syllabus or anywhere else</div><div><a href="#mastery">C1</a>, C2, A4</div>
+    <div>FR-008</div><div>Only the app builds; a request the operator held shows <i>Not started</i> (B4); nothing else on screen</div><div>B4</div>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#corr">A · Corrections #92</a>
+  <a href="#edit">B · Edit a request #63</a>
+  <a href="#mastery">C · No mastery #29</a>
+</nav>
+
+<!-- ============================================================ -->
+<section class="flow" id="corr">
+  <h2>A. Corrections to earlier lessons (#92 · FR-002, FR-003)</h2>
+  <p class="sub">FR-002: “It shows next to the passage it corrects, wherever the lesson's text shows: in the lesson, when rereading (v1.3 FR-014), in a look-back (v1.3 FR-001) and in the lesson text beside an exercise. The passage itself is not changed.” “Its source is cited as the lesson's citations are, from the course's Sources.” “Syllabus MUST mark a <i>Completed</i> lesson that has corrections, and opening it from that mark goes to the first correction. Other lessons show their corrections when the learner reaches the passage.”</p>
+  <p class="sub" style="margin-top:4px">All four places render the lesson with the same component (<code>LessonBrief</code>), so the correction looks the same in each: the passage keeps its words and gets a dotted underline; a <b>Correction</b> box follows the block that holds the passage. No new colour, no date, no notice elsewhere.</p>
+
+  <p class="sub" style="margin-top:12px"><b>The correction</b> (this table is the definition).</p>
+  <table class="statetbl">
+    <tr><th>Part</th><th>What shows</th></tr>
+    <tr><td>The passage</td><td>Its words unchanged, with a dotted underline in the muted text colour, 1.5 px, 4 px under the text. Only the passage, not the whole paragraph.</td></tr>
+    <tr><td>Where the box goes</td><td>Right after the block that holds the passage, before the next block; never inside a sentence. By block: a paragraph or a list item, after it (inside the list); a heading, after the heading; a code block, a display-math block or a figure caption, after that block or figure; a passage inside a blockquote, after the blockquote; a passage in a table cell, after the table.</td></tr>
+    <tr><td>The box</td><td>Full text width, 1 px border and the muted fill of an answer note, 8 px radius, 12 px padding. First line <b>Correction</b> (small, muted, semibold), then what is right, then its citation chip, numbered as on the Sources tab and linking there, as the lesson's chips do.</td></tr>
+    <tr><td>One per passage</td><td>A passage has at most one box. FR-001: “A passage gets at most one correction, ever. A later report on a passage that already has one goes to the course audit.”</td></tr>
+    <tr><td>Two passages in one block</td><td>Both underlined; their boxes follow the block in the order the passages start. If two passages overlap, the underline covers both, without a gap, and the boxes follow in the order the passages start.</td></tr>
+    <tr><td>Screen readers</td><td>The box is an <code>aside</code> named “Correction”; the underlined passage is described by its box.</td></tr>
+  </table>
+
+  <p class="sub" style="margin-top:12px"><b>Syllabus rows</b> (lesson and checkpoint rows; this table is the definition). Today each status is right-aligned against a column whose width changes with what's in it (<i>Mastery ›</i>, ⋯ or nothing), so no two kinds of row line up; with <i>Mastery</i> gone and the mark added, the columns get fixed widths.</p>
+  <table class="statetbl">
+    <tr><th>Screen</th><th>Layout</th></tr>
+    <tr><td>Computer (md and up)</td><td>One line: the title fills the row; the status in a 200 px column, left-aligned; then a 112 px action column, right-aligned, holding the mark (“1 correction”), ⋯, or nothing. Every row keeps both columns, so statuses start at the same x and marks and ⋯ end at the same x. 200 px fits “Locked · complete Lesson 12”.</td></tr>
+    <tr><td>Phone (below md)</td><td>Two lines: the title, then the status left-aligned under it, and 12 px after the status the mark. On the right a 44 px column holds ⋯ or nothing, on every row. So statuses start under the titles, at the same x. This is how a row with a build under way already lays out on a phone (v1.2 WF-I2).</td></tr>
+    <tr><td>Rows with a build under way</td><td>As today (v1.2 WF-I2).</td></tr>
+  </table>
+
+  <div class="row">
+    <figure class="d">
+      <figcaption>A1 · Lesson 3, Read <span>FR-002 · in the lesson</span></figcaption>
+      <div class="win fit">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 3 · Spring and neap tides<small>How tides work</small></span><span class="time">9 min left</span><span class="ic">⋯</span></div>
+        <div class="lsteps s3"><div class="done go"><i></i><span>Guess first</span></div><div class="now"><i></i><span>Read</span></div><div><i></i><span>Recall</span></div></div>
+        <div class="main read" style="padding-top:20px">
+          <div class="s">~6 min read</div>
+          <div class="h">Spring and neap tides</div>
+          <div class="prose"><p>Twice a month the Sun and the Moon line up with Earth, and their pulls add together. The tides that follow have the biggest range: the highest highs and the lowest lows. These are <i>spring tides</i>. <span class="cite">2</span></p>
+          <p><span class="cpass">Spring tides are named after the season, because they are highest in spring.</span> <i class="n">1</i> They come at new Moon and at full Moon, about every two weeks.</p></div>
+          <div class="corr"><div class="k">Correction <i class="n">2</i></div><div>Spring tides have nothing to do with the season. The name comes from the water “springing up”, and they happen all year round. <span class="cite">3</span></div></div>
+          <div class="prose"><p>Between them, at half Moon, the Sun pulls at right angles to the Moon. Their pulls partly cancel, and the range is smallest. These are <i>neap tides</i>.</p></div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="btn">Done reading</span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The passage keeps its words (FR-002: “The passage itself is not changed”). The dotted underline only says “see the box below”, so it doesn't read as struck out or as a link. The rest of the sentence is not underlined.</span></li>
+        <li><i class="n">2</i><span>The box comes right after the paragraph: <b>Correction</b>, what's right, the chip. No date and no “found while building Lesson 4”: the learner doesn't need to know which build found it. The chip is the course's source 3 on the Sources tab. Lesson 3 is in progress, so the learner meets the correction here, at the passage (FR-002: “Other lessons show their corrections when the learner reaches the passage”). A correction that arrives while this screen is open shows the next time the passage is shown (spec edge case).</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>A2 · Syllabus, a lesson with a correction <span>FR-002 · FR-007</span></figcaption>
+      <div class="win fit" style="min-height:0">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="padding-bottom:22px">
+            <div class="chd"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="btn">▷ Continue Lesson 3</span><span class="ic">⋯</span></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div class="t">2 of 4 completed</div>
+            <div class="mod">Module 1 · Why the sea moves</div>
+            <div class="rrow"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms"></span></div>
+            <div class="rrow"><span class="tl">2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms"><span class="cl hov">1 correction</span>&nbsp;<i class="n">1</i></span></div>
+            <div class="rrow"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ms"><i class="n">2</i>&nbsp;<span class="ic">⋯</span></span></div>
+            <div class="rrow ck"><span>Checkpoint 1</span><span class="lstat"><span class="dot lock"></span>Locked · complete Lesson 3</span><span></span><span></span></div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The mark is a text button in the slot where <i>Mastery ›</i> was (C1): “1 correction”, “2 corrections”. Always underlined, no arrow, decided by the maintainer. It opens the brief at the first correction (A3). The title still opens the brief at the top. It stays as long as the lesson has corrections; it doesn't go away once seen (the spec asks for no “seen” state).</span></li>
+        <li><i class="n">2</i><span>Lesson 3 also has a correction (A1) but isn't <i>Completed</i>, so no mark: it has no brief to open from here. FR-002: “Syllabus MUST mark a <i>Completed</i> lesson that has corrections.” A <i>Skipped</i> or <i>Not started</i> lesson gets no mark either. Its ⋯ stays as today.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>A3 · The brief, opened from the mark <span>FR-002 · when rereading</span></figcaption>
+      <div class="win" style="height:520px">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
+          <div class="main">
+            <div class="chd"><span class="cover">Tides</span><div class="grow"><div class="h">How tides work</div><div class="s">4 lessons · ~60 min</div></div><span class="btn">▷ Continue Lesson 3</span></div>
+            <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+            <div class="mod">Module 1 · Why the sea moves</div>
+            <div class="rrow"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms"></span></div>
+          </div>
+        </div>
+        <div class="scrim"></div>
+        <div class="bsheet">
+          <div class="bh"><div class="grow"><div class="t">Lesson 2 · The Moon's pull</div><div class="s">~6 min read</div></div><span class="ic">×</span></div>
+          <div class="bb">
+            <div class="prose"><p>…the Earth is pulled away from the water, leaving a second bulge.</p>
+            <p><span class="cpass">The Moon's pull is strongest at full Moon, which is why the biggest tides come then.</span> <i class="n">1</i> A new Moon brings smaller tides.</p></div>
+            <div class="corr"><div class="k">Correction</div><div>The Moon's pull changes little over the month. The biggest tides come at both new and full Moon, when the Sun lines up with the Moon. <span class="cite">4</span></div></div>
+            <div class="lines"><div class="ln w90"></div><div class="ln w80"></div><div class="ln w60"></div></div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The same sheet as the title opens (v1.3 M2), scrolled so the paragraph holding the first passage starts 48 px below the sheet's header, as resuming Read leaves 48 px above the place (v1.3 T007): the end of the paragraph before it shows, so the learner sees where they are. Focus goes to the first <b>Correction</b> box. The rest of the lesson is there to scroll, up and down. The mark always goes to the first correction in the lesson's order, also when there are several.</span></li>
+      </ol>
+    </figure>
+  </div>
+
+  <div class="row" style="flex-direction:row; flex-wrap:wrap; margin-top:24px">
+    <figure class="m">
+      <figcaption>A4 · Phone Syllabus <i class="n">1</i> <span>FR-002 · FR-007</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
+        <div class="pbody">
+          <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
+          <div class="t">2 of 4 completed</div>
+          <div class="mod" style="margin-top:0">Module 1 · Why the sea moves</div>
+          <div class="rrow m2"><div class="ti2"><span>1. Two tides a day</span><span class="l2"><span class="lstat"><span class="dot full"></span>Completed</span></span></div><span class="s44"></span></div>
+          <div class="rrow m2"><div class="ti2"><span>2. The Moon's pull</span><span class="l2"><span class="lstat"><span class="dot full"></span>Completed</span><span class="cl" style="font-size:12px">1 correction</span></span></div><span class="s44"></span></div>
+          <div class="rrow m2"><div class="ti2"><span>3. Spring and neap tides</span><span class="l2"><span class="lstat"><span class="dot half"></span>In progress · at Read</span></span></div><span class="s44"><span class="ic">⋯</span></span></div>
+          <div class="rrow m2 ck"><div class="ti2"><span>Checkpoint 1</span><span class="l2"><span class="lstat"><span class="dot lock"></span>Locked · complete Lesson 3</span></span></div><span class="s44"></span></div>
+        </div>
+        </div>
+        <div class="tabbar"><div>Today</div><div class="on">Library</div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>On a phone each row is two lines: the title, then the status and, 12 px after it, the mark (a 44 px tall target). Only ⋯ sits on the right, in a 44 px column every row keeps, so all statuses start at the same x (Syllabus rows table). The count is a plain number with no limit (each build adds at most 3, so a lesson can gather more); the mark only follows <i>Completed</i>, and “Completed  99 corrections” fits a 320 px screen. It opens the brief full screen (v1.3 M4) at the first correction, 48 px below the header.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="m">
+      <figcaption>A5 · Phone, the brief at the correction <span>FR-002</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="grow">Lesson 2 · The Moon's pull<small>~6 min read</small></span><span class="ic">×</span></div>
+        <div class="pbody">
+          <div class="prose"><p>…leaving a second bulge.</p>
+          <p><span class="cpass">The Moon's pull is strongest at full Moon, which is why the biggest tides come then.</span> A new Moon brings smaller tides.</p></div>
+          <div class="corr"><div class="k">Correction</div><div>The Moon's pull changes little over the month. The biggest tides come at both new and full Moon, when the Sun lines up with the Moon. <span class="cite">4</span></div></div>
+          <div class="lines"><div class="ln w90"></div><div class="ln w80"></div><div class="ln w60"></div></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The box is the text's width, as on the computer. The same in the player's Read step, in a look-back at Read and in the lesson text beside an exercise: nothing else changes on those screens, so they aren't drawn again.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>A6 · An affected exercise in Recall <span>FR-003 · v1.1 FR-017</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 3 · Spring and neap tides<small>How tides work</small></span><span class="time">6 min left</span><span class="ic">⋯</span></div>
+        <div class="lsteps s3"><div class="done go"><i></i><span>Guess first</span></div><div class="done go"><i></i><span>Read</span></div><div class="now"><i></i><span>Recall</span></div></div>
+        <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="s">Exercise 1 of 2 · multiple choice</div>
+          <div class="s">A correction affects this exercise, so it doesn't count toward your progress. <i class="n">1</i></div>
+          <div class="corr" style="margin:0"><div class="k">Correction</div><div>Spring tides have nothing to do with the season. The name comes from the water “springing up”, and they happen all year round. <span class="cite">3</span></div></div>
+          <div class="t" style="font-size:16px">Why are spring tides called that?</div>
+          <div class="opt">They are highest in spring</div>
+          <div class="opt">They come in pairs, two weeks apart</div>
+          <div class="opt">The Moon is closest to Earth then</div>
+        </div>
+        <div class="pfoot"><div class="acts" style="align-items:flex-end"><span class="btn ghost sm">‹ Previous</span><span class="grow"></span><div class="q2"><span class="lab">How sure are you? <i class="n">2</i></span><div class="grades" style="width:380px"><span class="btn">Sure</span><span class="btn">Not sure</span><span class="btn">Guess</span></div></div></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Where an ambiguous exercise has its line today (“This question's answer may be ambiguous, so it doesn't count toward your progress.”), an affected one has this line, then the same <b>Correction</b> box as the lesson. FR-003: “Each exercise a correction affects, of any kind, MUST be shown with the correction where it is shown, never scored, and no longer used as a review version, as an exercise that failed the blind solve is (v1.1 FR-017).” If corrections to different passages affect one exercise, each box shows, in the lesson's order.</span></li>
+        <li><i class="n">2</i><span>A multiple-choice exercise is answered as today's ambiguous exercise is (a short answer: A7): the learner picks and presses a confidence button, sees the explanation, and nothing is scored. Only the corrected lesson's own exercises can be affected, so this shows in that lesson's Recall and in a look-back at it; review blocks no longer ask them. Checkpoint exercises are never affected: FR-003: “Checkpoints already built are not corrected; later ones are built with the corrections (FR-004).” Answers given before the correction keep their results. Once the correction exists, the exercise shows the line and the box wherever it is shown, answered or not: a look-back at an exercise answered before the correction shows the learner's answer and its result as recorded, with the line and the box above the prompt.</span></li>
+      </ol>
+    </figure>
+    <figure class="d">
+      <figcaption>A7 · An affected short answer, submitted <span>FR-003 · v1.4 A3</span></figcaption>
+      <div class="win">
+        <div class="ptop"><span class="ic">×</span><span class="ttl">Lesson 3 · Spring and neap tides<small>How tides work</small></span><span class="time">5 min left</span><span class="ic">⋯</span></div>
+        <div class="lsteps s3"><div class="done go"><i></i><span>Guess first</span></div><div class="done go"><i></i><span>Read</span></div><div class="now"><i></i><span>Recall</span></div></div>
+        <div class="main player" style="padding-top:20px; gap:12px">
+          <div class="s">Exercise 2 of 2 · short answer</div>
+          <div class="s">A correction affects this exercise, so it doesn't count toward your progress. <i class="n">1</i></div>
+          <div class="corr" style="margin:0"><div class="k">Correction</div><div>Spring tides have nothing to do with the season. The name comes from the water “springing up”, and they happen all year round. <span class="cite">3</span></div></div>
+          <div class="t" style="font-size:16px">Where does the name “spring tide” come from?</div>
+          <div class="ans mine"><span class="k2">You wrote</span>they are biggest in spring</div>
+          <div class="ans"><span class="k2">Sample answer</span>From spring, the season when these tides are highest. <i class="n">2</i></div>
+          <div class="s"><span class="u" style="color:var(--ink)">In the brief</span></div>
+        </div>
+        <div class="pfoot"><div class="acts"><span class="btn ghost sm">‹ Previous</span><span class="grow"></span><span class="btn">Next <i class="n">3</i></span></div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The same line and box as A6, above the prompt, so they stay in view next to the sample answer. Before submitting, the screen is today's write box and <b>Submit</b>, with the line and the box above the prompt. FR-003: “A short answer, which has no blind solve, is handled the same way: the learner still writes and submits it and sees the sample answer, but is not asked to rate it.”</span></li>
+        <li><i class="n">2</i><span>The sample answer was written before the correction and can repeat the error, as here; it isn't changed: a correction changes nothing already published (v1.2 FR-002). The box above says what's right.</span></li>
+        <li><i class="n">3</i><span>No <i>Your answer was</i> and no <b>Not right · Partly right · Right</b>: one <b>Next</b> in their place, bottom right, as every main button in the player. Nothing is recorded as recall, and the exercise isn't asked again in reviews. A look-back shows the same screen.</span></li>
+      </ol>
+    </figure>
+  </div>
+
+  <div class="row" style="flex-direction:row; flex-wrap:wrap; margin-top:24px">
+    <figure class="m">
+      <figcaption>A8 · Phone, affected short answer <i class="n">1</i> <span>FR-003 · v1.4 A4</span></figcaption>
+      <div class="phone fit">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="ic">×</span><span class="grow">Lesson 3</span><span class="s">5 min</span><span class="ic">⋯</span></div>
+        <div class="lsteps s3"><div class="done"><i></i><span>Guess first</span></div><div class="done"><i></i><span>Read</span></div><div class="now"><i></i><span>Recall</span></div></div>
+        <div class="pbody">
+          <div class="s">Exercise 2 of 2 · short answer</div>
+          <div class="s">A correction affects this exercise, so it doesn't count toward your progress.</div>
+          <div class="corr" style="margin:0"><div class="k">Correction</div><div>Spring tides have nothing to do with the season. The name comes from the water “springing up”, and they happen all year round. <span class="cite">3</span></div></div>
+          <div class="t" style="font-size:15px">Where does the name “spring tide” come from?</div>
+          <div class="ans mine"><span class="k2">You wrote</span>they are biggest in spring</div>
+          <div class="ans"><span class="k2">Sample answer</span>From spring, the season when these tides are highest.</div>
+          <div class="s" style="min-height:44px; display:flex; align-items:center"><span class="u" style="color:var(--ink)">In the brief</span></div>
+        </div>
+        <div class="foot"><span class="btn">Next</span><span class="btn txt">‹ Previous</span></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>As A4 in v1.4, with the line and the box above the prompt and one full-width <b>Next</b> where the three ratings were, <i>Previous</i> under it. The page scrolls; the footer stays.</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="edit">
+  <h2>B. Edit a request (#63 · FR-005, FR-006)</h2>
+  <p class="sub">FR-005: “The learner MUST be able to edit the text of a request whose outline has not published, while no build of it is running (<i>Building</i> or pausing). The edited text follows the same rules as when the request was first sent (v1 FR-001: 10–2,000 characters after trimming).” One item, <b>Edit request…</b>, opens one dialog. Whether saving also rebuilds depends on the build's state, so the dialog's button and line change with it; nothing else on the page does.</p>
+
+  <p class="sub" style="margin-top:12px"><b>Edit request… by state</b> (outline build; this table is the definition). Each state matches exactly one row. FR-006: “The new text shows wherever the request's text shows: the build page, Today and Library.” “Started” means a step this build would resume or reuse has begun, finished or not, as in v1.4 FR-006 (“whichever has started”): a build paused partway through Key questions rebuilds; one queued again by <i>Rebuild from a step…</i> with Key questions chosen keeps nothing, so it only saves.</p>
+  <table class="statetbl">
+    <tr><th>State</th><th>Edit request… is in</th><th>The dialog's button</th><th>After it</th></tr>
+    <tr><td><i>Not started</i> (no build, or its build was cancelled; also a request the operator held, FR-008)</td><td>the Library tile's ⋯ (B4)</td><td><b>Save</b></td><td>The tile and Today show the new text.</td></tr>
+    <tr><td>Starts from Key questions and has started no step yet: <i>Queued</i>, or <i>Paused by you</i> / <i>Paused by Plato</i> while queued; also one queued again by <i>Continue build</i> or by <i>Rebuild from a step…</i> with Key questions chosen, before a step starts</td><td>the build page's ⋯</td><td><b>Save</b></td><td>The build keeps its place and its status, and uses the new text when it runs. The page's title shows the new text.</td></tr>
+    <tr><td>A step has started, and the build is <i>Queued</i>: by <i>Rebuild from a step…</i> from Scope or Research (v1.4 FR-006), or by <i>Continue build</i>, resuming where it stopped (v1.4 FR-005)</td><td>the build page's ⋯</td><td><b>Save and rebuild</b></td><td>As the row below.</td></tr>
+    <tr><td>A step has started, and the build is <i>Paused by you</i> or <i>Paused by Plato</i> (usage limit, connection…); or the build is <i>Not built</i>, whether or not a step started</td><td>the build page's ⋯ (B1)</td><td><b>Save and rebuild</b></td><td>The build starts again from Key questions with the new text, as <i>Rebuild from a step…</i> with Key questions chosen does (v1.4 B5): it goes back in the queue, or runs at once. Every step runs again.</td></tr>
+    <tr><td><i>Building</i>, <i>Pausing</i></td><td>— (not offered: pause first, v1.4 FR-005)</td><td>—</td><td>—</td></tr>
+    <tr><td>Outline published (the course exists), or a lesson or checkpoint build</td><td>— (not offered)</td><td>—</td><td>—</td></tr>
+  </table>
+  <p class="sub">The build page's ⋯ has three groups, divided by lines, decided by the maintainer: Pause build or Continue build; <b>Edit request…</b>, Rebuild from a step…; Cancel build, Delete request… (red). Items not offered are left out, not greyed; a group left empty takes its divider with it. The Library tile's ⋯ the same way: Build course; Edit request…; Delete request…. v1.4's “at most four items” becomes five.</p>
+  <p class="sub" style="margin-top:4px"><b>The dialog</b>: focus starts in the text box, at the end of the text. The button is disabled until the text differs from the saved text after trimming (FR-006: “Unchanged text saves nothing and rebuilds nothing.”). Esc and <b>Not now</b> close it and keep nothing typed. On <b>Save</b>, text under 10 or over 2,000 characters after trimming keeps the dialog open with New request's own message under the box (B5); nothing is saved.</p>
+  <p class="sub" style="margin-top:4px"><b>When it fails or the state changed</b>: if Plato can't be reached, the dialog stays open with the text and a toast says “Couldn't reach Plato. Try again.”, as v1.4 does. If the build changed while the dialog was open (it started, was paused by Plato, published, was cancelled or deleted), nothing is saved and the dialog stays open with the text, so the learner can copy it (B6); unlike v1.4's dialogs, it doesn't close, because it holds typing.</p>
+
+  <div class="row">
+    <figure class="d">
+      <figcaption>B1 · Paused by the learner, ⋯ open <span>FR-005</span></figcaption>
+      <div class="win fit">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav"><span class="sd pause">Paused</span><span class="ic" style="margin-left:auto; width:20px; height:20px; font-size:9px">▷</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work. I sail a small boat on weekends and want to…</div>
+              <div class="s" style="margin-top:4px"><span class="sd pause">Paused by you</span> · 9 of 14 claims checked</div></div><span class="mwrap"><span class="ic on">⋯</span><div class="menu" style="width:190px"><div>Continue build</div><hr><div class="hov">Edit request… <i class="n">1</i></div><div>Rebuild from a step…</div><hr><div>Cancel build</div><div class="del">Delete request…</div></div></span></div>
+            <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div>
+              <div class="bs paus"><span class="mk">ⅱ</span><b>Research</b><span class="ex">Paused · 9 of 14 claims checked</span></div>
+            </div><div class="req"><span class="k">▾ Your request</span><div class="b">How tides work. I sail a small boat on weekends and want to read tide tables with confidence.</div></div></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>In the middle group, with the other item that redoes the build; the first group moves the build on, the last ends it. The same item on <i>Paused by Plato</i>, <i>Not built</i> (v1.4 B4) and <i>Queued</i>; not while <i>Building</i> or <i>Pausing</i> (table). <i>Your request</i> stays a disclosure for reading; editing isn't done in place.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>B2 · Edit, then Save and rebuild <span>FR-006 · v1.4 FR-007</span></figcaption>
+      <div class="win">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav"><span class="sd pause">Paused</span></div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
+          <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">How tides work. I sail a small boat on weekends and want to…</div>
+              <div class="s" style="margin-top:4px"><span class="sd pause">Paused by you</span> · 9 of 14 claims checked</div></div><span class="ic">⋯</span></div><div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">5 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 4 lessons</span><span class="chev"></span></div><div class="bs paus"><span class="mk">ⅱ</span><b>Research</b><span class="ex">Paused</span></div></div></div>
+        </div><div class="scrim"></div>
+        <div class="dlg" style="width:460px">
+          <div class="t" style="font-size:15px">Edit request</div>
+          <div class="input area edit focus">How tides work. I sail a small boat on weekends and want to read tide tables with confidence. Skip the astronomy maths; focus on UK coastal tides.|</div>
+          <div class="s">This uses your ChatGPT plan again. <i class="n">1</i></div>
+          <div class="acts"><span class="btn ghost sm">Not now</span><span class="btn sm">Save and rebuild <i class="n">2</i></span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>FR-006: “Saving and rebuilding are one step: Plato says saving rebuilds the build and uses the learner's plan again, and does both only after the learner confirms. Unlike v1.4 FR-007, it does not name the step the rebuild starts from.” So the button says it rebuilds and the plan line, v1.4 B5's word for word, says it uses the plan: no line naming Key questions, decided by the maintainer, and no second dialog.</span></li>
+        <li><i class="n">2</i><span>Confirming is this button. “Declining leaves the text and the build as they were”: <b>Not now</b> and Esc. After it the page reads as a build queued or building from Key questions (v1.4 B1), with the new text as its title and in <i>Your request</i>. Disabled until the text changes.</span></li>
+      </ol>
+    </figure>
+  </div>
+
+  <div class="row" style="flex-direction:row; flex-wrap:wrap; margin-top:24px">
+    <figure class="m">
+      <figcaption>B3 · Phone, Save and rebuild <span>FR-006</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
+        <div class="pbody"><div class="t" style="font-size:16px">How tides work. I sail a small boat on weekends…</div></div>
+        <div class="scrim"></div>
+        <div class="dlg">
+          <div class="t" style="font-size:15px">Edit request</div>
+          <div class="input area edit focus" style="min-height:150px">How tides work. I sail a small boat on weekends and want to read tide tables with confidence. Skip the astronomy maths; focus on UK coastal tides.|</div>
+          <div class="s">This uses your ChatGPT plan again.</div>
+          <div class="stack"><span class="btn">Save and rebuild <i class="n">1</i></span><span class="btn ghost">Not now</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>Same content as B2; buttons stack full width, the action on top, 44 px (as v1.4 B8). The box grows with the text up to half the screen, then scrolls; with the keyboard up, the dialog scrolls so the buttons can be reached.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>B4 · Library, a request not started yet <span>FR-005, FR-008 · v1.4 C9</span></figcaption>
+      <div class="win" style="height:420px">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / library</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
+          <div class="main">
+            <div class="h">Library</div>
+            <div class="k">In progress</div>
+            <div class="libg">
+              <div class="card"><div class="cover">Tides</div><div class="in"><div class="t">How tides work</div><div class="s">2 of 4 completed</div><div class="bar"><i style="width:50%"></i></div></div></div>
+            </div>
+            <div class="k">Requests</div>
+            <div class="libg">
+              <div style="position:relative"><div class="card req"><div class="in" style="padding-right:36px"><div class="s" style="color:var(--ink)">Why volcanoes erupt, for a trip to Iceland.</div><div class="s">Not started</div></div></div><span class="mwrap" style="position:absolute; top:8px; right:8px"><span class="ic on">⋯</span><div class="menu" style="width:170px"><div>Build course</div><hr><div class="hov">Edit request… <i class="n">1</i></div><hr><div class="del">Delete request…</div></div></span>
+                </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>A request that never started has no build page, so <b>Edit request…</b> joins the tile's ⋯, after <i>Build course</i>. Its dialog is B2's with <b>Save</b> and without the plan line: nothing is rebuilt and no plan is used. A request the operator held before the upgrade is now <i>Not started</i> like this one, and <i>Build course</i> is no longer disabled for it (FR-008).</span></li>
+      </ol>
+    </figure>
+  </div>
+
+  <div class="row" style="flex-direction:row; flex-wrap:wrap; margin-top:24px">
+    <figure class="d">
+      <figcaption>B5 · Too short <span>FR-005 · v1 FR-001</span></figcaption>
+      <div class="win" style="height:340px">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / library</div></div>
+        <div class="app"><div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div><div class="main"><div class="h">Library</div></div></div>
+        <div class="scrim"></div>
+        <div class="dlg" style="width:460px">
+          <div class="t" style="font-size:15px">Edit request</div>
+          <div class="input area edit inv" style="min-height:90px">Volcanoes|</div>
+          <div class="errl">Describe what you want to learn in at least 10 characters. <i class="n">1</i></div>
+          <div class="acts"><span class="btn ghost sm">Not now</span><span class="btn sm">Save</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The messages and red line New request already uses: “Describe what you want to learn in at least 10 characters.” and “Keep it under 2,000 characters.” Shown after pressing the button, gone on the next keystroke, as on New request. Not started here, so <b>Save</b>.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="d">
+      <figcaption>B6 · The build changed meanwhile <span>FR-006</span></figcaption>
+      <div class="win" style="height:340px">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / builds / b_91c2</div></div>
+        <div class="app"><div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav bldnav"><span class="sd run">Building</span></div></div><div class="main" style="max-width:680px"><div class="h">How tides work. I sail a small boat on weekends and want to…</div><div class="s" style="margin-top:4px"><span class="sd run">Building</span> · Searching sources</div></div></div>
+        <div class="scrim"></div>
+        <div class="dlg" style="width:460px">
+          <div class="t" style="font-size:15px">Edit request</div>
+          <div class="input area edit" style="min-height:90px">How tides work. I sail a small boat on weekends and want to read tide tables with confidence. Skip the astronomy maths; focus on UK coastal tides.</div>
+          <div class="errl">This build changed, so nothing was saved. <i class="n">1</i></div>
+          <div class="acts"><span class="btn ghost sm">Close</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>FR-006: “If the build changed between opening the edit and saving or confirming, nothing is saved and Plato says why.” The page behind shows the new state. The text stays so it can be copied. The button becomes what the new state offers by the table: here the build is <i>Building</i>, so it's gone and <b>Not now</b> reads <b>Close</b>; if the new state still offers editing (say a <i>Queued</i> build started in another tab and Plato then paused it at Key questions), the button changes to that state's (<b>Save</b> becomes <b>Save and rebuild</b>) and the learner can press it. Pressing <b>Save</b> never starts a build or a model call: if the new state needs a rebuild, nothing is saved, the plan line appears and the button becomes <b>Save and rebuild</b>, which the learner has to press.</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="flow" id="mastery">
+  <h2>C. No mastery (#29 · FR-007)</h2>
+  <p class="sub">FR-007: “Plato MUST NOT show concept mastery anywhere. Syllabus shows no mastery under a completed lesson. Review scheduling is unchanged (v1 FR-019).” Today the only place is Syllabus: a <i>Mastery</i> disclosure on each completed lesson, with each concept's dots and level (checked on main: <code>MasteryDisclosure</code>, <code>MasteryMeter</code>, used only in <code>syllabus/page.tsx</code>). Both go; nothing replaces them.</p>
+  <div class="row" style="margin-top:12px">
+    <figure class="d">
+      <figcaption>C1 · Before: today, Mastery open <span>v1 FR-021</span></figcaption>
+      <div class="win fit" style="min-height:0">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
+          <div class="main" style="padding-bottom:22px">
+            <div class="t">2 of 4 completed</div>
+            <div class="mod">Module 1 · Why the sea moves</div>
+            <div class="rrow" style="border-bottom:0"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ⌄</span></div>
+            <div style="display:flex; flex-direction:column; gap:6px; padding:0 0 10px 18px; font-size:12px; color:var(--mid); border-bottom:1px solid var(--line)">
+              <div class="spread"><span>The Moon pulls hardest on the water facing it.</span><span>●●○○ Shaky</span></div>
+              <div class="spread"><span>Two bulges give most coasts two high tides a day.</span><span>○○○○ Not yet reviewed</span></div>
+            </div>
+            <div class="rrow"><span class="tl">2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms">Mastery ›</span></div>
+            <div class="rrow"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ms"><span class="ic">⋯</span></span></div>
+          </div>
+        </div>
+      </div>
+    </figure>
+    <figure class="d">
+      <figcaption>C2 · After <span>FR-007</span></figcaption>
+      <div class="win fit" style="min-height:0">
+        <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
+        <div class="app">
+          <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div></div>
+          <div class="main" style="padding-bottom:22px">
+            <div class="t">2 of 4 completed</div>
+            <div class="mod">Module 1 · Why the sea moves</div>
+            <div class="rrow"><span class="tl">1. Two tides a day</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms"> <i class="n">1</i></span></div>
+            <div class="rrow"><span class="tl">2. The Moon's pull</span><span class="lstat"><span class="dot full"></span>Completed</span><span></span><span class="ms"><span class="cl">1 correction</span></span></div>
+            <div class="rrow"><span>3. Spring and neap tides</span><span class="lstat"><span class="dot half"></span>In progress · at Read</span><span></span><span class="ms"><span class="ic">⋯</span></span></div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The action column stays, empty, so statuses line up on every row (Syllabus rows table, section A). A completed lesson's title still opens its brief. Lesson 2's mark is A2's; without corrections the row is like Lesson 1's. On a phone the same (A4).</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+</body>
+</html>

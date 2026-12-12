@@ -251,20 +251,18 @@ export interface LessonEstimateShape {
   readMinutes: number
   /** `recall_queue`'s length; before the ticks, the most it can be. */
   recallQueueLength: number | null
-  keyQuestionCount: number
 }
 
 /**
  * The estimate of the rest of the budget unit that contains `position`. Budget
- * units are Warm up, Guess first, Read, and Recall together with step 5
- * (§7.7), so a resumed step is sized by what is left of it.
+ * units are Warm up, Guess first, Read and Recall (§7.7), so a resumed step
+ * is sized by what is left of it.
  */
 export function lessonUnitEstimate(
   position: LessonPosition,
   s: LessonEstimateShape
 ): number {
   const exercises = s.recallQueueLength ?? RECALL_EXERCISES_MAX
-  const boards = s.keyQuestionCount * EST.answersBoard
   switch (position.step) {
     case "warmup":
       return (s.warmupCount - position.index) * EST.warmupPrompt
@@ -273,15 +271,13 @@ export function lessonUnitEstimate(
     case "read":
       return s.readMinutes * 60
     case "recall": {
-      const rest = exercises * EST.recallExercise + boards
+      const rest = exercises * EST.recallExercise
       if (position.phase === "write") {
         return EST.recallWrite + EST.recallTick + rest
       }
       if (position.phase === "tick") return EST.recallTick + rest
-      return (exercises - position.index) * EST.recallExercise + boards
+      return (exercises - position.index) * EST.recallExercise
     }
-    case "answers":
-      return (s.keyQuestionCount - position.index) * EST.answersBoard
     case "done":
       return 0
   }
@@ -302,9 +298,7 @@ export function startsBudgetUnit(
   to: LessonPosition
 ): boolean {
   if (to.step === "done") return false
-  if (from.step === to.step) return false
-  // Recall and step 5 are one budget unit.
-  return !(from.step === "recall" && to.step === "answers")
+  return from.step !== to.step
 }
 
 // --- Moving on --------------------------------------------------------------
@@ -429,7 +423,6 @@ export function playerUnitKind(
           return lesson.phase === "exercises"
             ? "recall-exercises-answers"
             : "recall-write-tick"
-        case "answers":
         case "done":
           return "recall-exercises-answers"
       }

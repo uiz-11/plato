@@ -260,6 +260,10 @@ export function PlayerRuntimeProvider({
   const drafts = useRef(new Map<string, DraftCopy>())
   const position = useRef<ExpectedPosition | null>(null)
   const backOverride = useRef<string | null>(null)
+
+  // Add to your answers is gone, so nothing reads its boards' local copies
+  // any more; the server copies became notes (v1.4 D8).
+  useEffect(() => forgetLocalNoteDrafts(), [])
   const [asking, setAsking] = useState(false)
   const exitEvent = useRef<{
     event: PlayerEvent
@@ -628,6 +632,21 @@ function markLocalSent(key: string, sessionId: string): void {
     )
   } catch {
     // Storage full or disabled: the copy stays unmarked.
+  }
+}
+
+/** Removes every local copy of an Add to your answers board (v1.4 D8). */
+export function forgetLocalNoteDrafts(): void {
+  try {
+    const prefix = storageKey("note:")
+    const keys: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key?.startsWith(prefix)) keys.push(key)
+    }
+    for (const key of keys) localStorage.removeItem(key)
+  } catch {
+    // Storage disabled: nothing to clean up.
   }
 }
 

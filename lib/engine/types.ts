@@ -9,8 +9,19 @@ export type LessonPosition =
   | { step: "recall"; phase: "write" }
   | { step: "recall"; phase: "tick" }
   | { step: "recall"; phase: "exercises"; index: number; answered?: string }
-  | { step: "answers"; index: number } // index into the lesson's key questions
   | { step: "done" }
+
+/**
+ * A lesson position as stored. Rows saved before v1.4 can be at Add to your
+ * answers, which reads as `done` (v1.4 D7, `readPosition`).
+ */
+export type StoredLessonPosition =
+  LessonPosition | { step: "answers"; index: number }
+
+/** A stored position as the lesson reads it today (v1.4 D7). */
+export function readPosition(p: StoredLessonPosition): LessonPosition {
+  return p.step === "answers" ? { step: "done" } : p
+}
 
 /** Where a session is (§7.7). Lesson detail lives in `LessonPosition`. */
 export type SessionPosition =
@@ -37,8 +48,6 @@ export type PlayerEventKind =
   | "recall-tick"
   | "answer"
   | "answer-next"
-  | "note-stick"
-  | "answers-skip"
   | "skip-lesson"
   | "budget-end"
   | "continue"

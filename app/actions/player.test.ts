@@ -148,10 +148,28 @@ describe("player actions", () => {
       randomUUID(),
       { ...rating(0), activeMs: "1" },
     ],
+    // Add to your answers is gone (v1.4 D6): its events and position too.
     [
-      "a blank sticky note",
+      "a sticky note",
       randomUUID(),
-      { ...rating(0), event: { kind: "note-stick", text: "  " } },
+      { ...rating(0), event: { kind: "note-stick", text: "keys" } },
+    ],
+    [
+      "Skip this step on a board",
+      randomUUID(),
+      { ...rating(0), event: { kind: "answers-skip" } },
+    ],
+    [
+      "a position at Add to your answers",
+      randomUUID(),
+      {
+        ...rating(0),
+        expected: {
+          session: { unit: "lesson", lessonId: "l" },
+          lesson: { step: "answers", index: 0 },
+        },
+        event: { kind: "answer-next" },
+      },
     ],
     [
       "a guess without an option",

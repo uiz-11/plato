@@ -30,20 +30,33 @@ async function expectStep(page: Page, n: number, step: string) {
   if (test.info().project.name === "phone") {
     // In the page, not the live region that announces it (WF-J).
     await expect(
-      page.getByRole("main").getByText(`Step ${n} of 5 · ${step}`)
+      page.getByRole("main").getByText(`Step ${n} of 4 · ${step}`)
     ).toBeVisible()
   } else {
     await expect(
       page
         .getByRole("list", { name: "Lesson steps" })
         .locator("[aria-current=step]")
-    ).toContainText(step === "Add to your answers" ? "Answers" : step)
+    ).toContainText(step)
+    // Four steps: the lesson ends after Recall (v1.4 FR-002).
+    await expect(
+      page.getByRole("list", { name: "Lesson steps" }).getByRole("listitem")
+    ).toHaveText([/Warm up/, /Guess first/, /Read/, /Recall/])
   }
 }
 
 test("journey 2: a lesson from Today, through Recall, resumed the next day @phone", async ({
   page,
 }) => {
+  // Counts the canvases confetti adds (as time-up.spec does).
+  await page.addInitScript(() => {
+    const w = window as unknown as { confetti: number }
+    w.confetti = 0
+    new MutationObserver((records) => {
+      for (const r of records)
+        for (const n of r.addedNodes) if (n.nodeName === "CANVAS") w.confetti++
+    }).observe(document, { childList: true, subtree: true })
+  })
   // Today: only Ready courses, so it offers Lesson 1 of one.
   await page.goto("/")
   await expect(
@@ -151,38 +164,30 @@ test("journey 2: a lesson from Today, through Recall, resumed the next day @phon
     .getByRole("textbox", { name: "Type the missing word" })
     .fill("doubles")
   await confidence(page, "Sure").click()
+  await expectStep(page, 4, "Recall")
   await page.getByRole("button", { name: "Next" }).click()
 
-  // Add to your answers (WF-E6): one board per key question.
-  await expectStep(page, 5, "Add to your answers")
-  await expect(
-    page.getByRole("heading", { name: "Add to your answers" })
-  ).toBeVisible()
-  const stick = page.getByRole("button", { name: "Stick it" })
-  await expect(stick).toBeDisabled()
-  const note = page.getByRole("textbox", { name: "Your note for Q2" })
-  await note.fill("both sides share one secret key")
-  // A sticky note is typed text too: a reload keeps it.
-  await page.reload()
-  await expect(note).toHaveValue("both sides share one secret key")
-  expect(await axe(page)).toEqual([])
-  await stick.click()
-  await expect(
-    page.getByRole("textbox", { name: "Your note for Q1" })
-  ).toBeVisible()
-  await page.getByRole("button", { name: "Skip this step" }).click()
-
-  // Lesson complete (WF-E7), with the next lesson's hook.
+  // The last exercise's Next completes the lesson (v1.4 FR-002, A5): Lesson
+  // complete (WF-E7) with its confetti, and the next lesson's hook.
   await expect(
     page.getByRole("heading", { name: "Lesson 1 complete" })
   ).toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { confetti: number }).confetti)
+    )
+    .toBeGreaterThan(0)
   await expect(
     page.getByText(
       "Next, Lesson 2: How can you tell that a file you downloaded is exactly the one its author published?"
     )
   ).toBeVisible()
   expect(await axe(page)).toEqual([])
-  expect(seed.notes(ENC.id)).toEqual(["both sides share one secret key"])
+  expect(seed.lessonRow(ENC.id, ENC.lessons[0])).toMatchObject({
+    position: JSON.stringify({ step: "done" }),
+    completed_at: expect.any(Number),
+  })
+  expect(seed.notes(ENC.id)).toEqual([])
   expect(Object.keys(seed.schedules(ENC.id)).sort()).toEqual(
     [...ENC.firstLessonConcepts].sort()
   )

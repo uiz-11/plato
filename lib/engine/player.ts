@@ -84,8 +84,6 @@ export type PlayerEvent =
   | { kind: "answer-next" }
   | { kind: "recall-write"; text: string }
   | { kind: "recall-tick"; ticked: string[] }
-  | { kind: "note-stick"; text: string }
-  | { kind: "answers-skip" }
   | { kind: "skip-lesson" }
   /** The client's budget check failed before a checkpoint exercise (§7.7). */
   | { kind: "budget-end" }
@@ -338,7 +336,7 @@ export function recallQuestionText(
 export type TimeUpPlace =
   | { unit: "reviews" }
   | { unit: "checkpoint" }
-  | { unit: "lesson"; step: LessonStep | null; hasAnswers: boolean }
+  | { unit: "lesson"; step: LessonStep | null }
 
 /**
  * The footer line once time is up (v1.3 D33): what the learner can finish
@@ -356,12 +354,9 @@ export function timeUpLine(place: TimeUpPlace): string | null {
           return "Finish reading; you can stop after this step."
         case "warmup":
         case "guess":
-        case "answers":
           return "Finish this step; you can stop after it."
         case "recall":
-          return place.hasAnswers
-            ? "Finish Recall and Answers; you can stop after them."
-            : "Finish Recall; you can stop after it."
+          return "Finish Recall; you can stop after it."
         case null:
           return null
       }

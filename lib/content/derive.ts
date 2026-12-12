@@ -64,8 +64,7 @@ export function readMinutes(markdown: string): number {
 
 /**
  * A lesson's estimate in seconds (§7.7): warm-up (when it has one), Guess
- * first, Read, Recall with the most Recall exercises, and one Add-to-your-
- * answers board per key question.
+ * first, Read, and Recall with the most Recall exercises.
  */
 export function lessonEstimateSeconds(
   lesson: Lesson,
@@ -78,8 +77,7 @@ export function lessonEstimateSeconds(
     readMin * 60 +
     EST.recallWrite +
     EST.recallTick +
-    RECALL_EXERCISES_MAX * EST.recallExercise +
-    lesson.keyQuestions.length * EST.answersBoard
+    RECALL_EXERCISES_MAX * EST.recallExercise
   )
 }
 

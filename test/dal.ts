@@ -7,7 +7,7 @@ import { vi } from "vitest"
 import { clearContentCache } from "@/lib/content/load"
 import type { Db } from "@/lib/db/client"
 import { conceptSchedule, lessonProgress } from "@/lib/db/schema"
-import type { LessonPosition } from "@/lib/engine/types"
+import type { StoredLessonPosition } from "@/lib/engine/types"
 
 import { createTestDb } from "./db"
 
@@ -85,7 +85,7 @@ export function putLesson(
   opts: {
     at: number
     day?: string
-    position?: LessonPosition
+    position?: StoredLessonPosition
     skipped?: boolean
     lastSessionId?: string
   }

@@ -278,16 +278,15 @@ describe("budget unit estimates", () => {
     guessCount: 2,
     readMinutes: 7,
     recallQueueLength: null,
-    keyQuestionCount: 2,
   }
   it.each<[LessonPosition, number]>([
     [{ step: "warmup", index: 0 }, 120],
     [{ step: "warmup", index: 2 }, 40],
     [{ step: "guess", index: 0 }, 60],
     [{ step: "read" }, 420],
-    [{ step: "recall", phase: "write" }, 90 + 30 + 3 * 45 + 2 * 45],
-    [{ step: "recall", phase: "tick" }, 30 + 3 * 45 + 2 * 45],
-    [{ step: "answers", index: 1 }, 45],
+    // No boards after Recall (v1.4 FR-002).
+    [{ step: "recall", phase: "write" }, 90 + 30 + 3 * 45],
+    [{ step: "recall", phase: "tick" }, 30 + 3 * 45],
     [{ step: "done" }, 0],
   ])("%j → %i s", (p, seconds) => {
     expect(lessonUnitEstimate(p, s)).toBe(seconds)
@@ -299,7 +298,7 @@ describe("budget unit estimates", () => {
         { step: "recall", phase: "exercises", index: 1 },
         { ...s, recallQueueLength: 2 }
       )
-    ).toBe(45 + 2 * 45)
+    ).toBe(45)
   })
 
   it.each<[LessonPosition, LessonPosition, boolean]>([
@@ -311,12 +310,7 @@ describe("budget unit estimates", () => {
       { step: "recall", phase: "exercises", index: 0 },
       false,
     ],
-    [
-      { step: "recall", phase: "exercises", index: 1 },
-      { step: "answers", index: 0 },
-      false,
-    ],
-    [{ step: "answers", index: 0 }, { step: "done" }, false],
+    [{ step: "recall", phase: "exercises", index: 1 }, { step: "done" }, false],
   ])("%j → %j starts a budget unit: %s", (from, to, starts) => {
     expect(startsBudgetUnit(from, to)).toBe(starts)
   })
@@ -432,7 +426,6 @@ describe("player units", () => {
       { step: "recall", phase: "exercises", index: 0 },
       "recall-exercises-answers",
     ],
-    [lesson, { step: "answers", index: 0 }, "recall-exercises-answers"],
     [lesson, { step: "done" }, "recall-exercises-answers"],
     [{ unit: "checkpoint", moduleId: "m1", index: 6 }, null, "checkpoint"],
     [{ unit: "end", screen: "summary" }, null, "end"],
