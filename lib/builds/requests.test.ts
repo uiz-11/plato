@@ -963,6 +963,18 @@ describe("rebuilding from a step (v1.4 FR-006, T007)", () => {
     expect(h.db.select().from(build).all()).toHaveLength(1)
   }, 60_000)
 
+  it("points a second click at the rebuild already queued", async () => {
+    const { id } = await pausedAtResearch()
+    const first = await rebuildFromStep(deps, id, "scope")
+    if (!first.ok) throw new Error(first.reason)
+    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
+      ok: false,
+      reason: "active",
+      buildId: first.buildId,
+    })
+    expect(h.db.select().from(build).all()).toHaveLength(2)
+  }, 60_000)
+
   it("replaces only a build that is still paused", async () => {
     const r = submit("leap-years")
     let created = 0

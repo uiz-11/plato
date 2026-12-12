@@ -525,6 +525,12 @@ export async function rebuildFromStep(
   // The learner rebuilds an outline build; a lesson or checkpoint keeps
   // **Try again** (v1.4 D27).
   if (row.targetKind !== "outline") return refused
+  // A second click or tab finds the build ended by the first rebuild: the
+  // one it queued is the build to follow.
+  if (row.state === "cancelled") {
+    const active = activeBuildOf(deps.db, row.requestId)
+    return active ? { ok: false, reason: "active", buildId: active } : refused
+  }
   if (row.state !== "paused" && row.state !== "not_built") return refused
   // Only a step that has started can be the start (FR-006).
   if (loadBuild(deps.db, row.id).stages[chosen].attempts < 1) return refused
@@ -561,7 +567,11 @@ export async function rebuildFromStep(
       const ended = await deps.runner.replace(row.id, create)
       if (!ended.cancelled) {
         if (carry) deps.runner.dropWorkspace(newId)
-        return refused
+        // A second click or tab: the first rebuild is the build to follow.
+        const active = activeBuildOf(deps.db, row.requestId)
+        return active
+          ? { ok: false, reason: "active", buildId: active }
+          : refused
       }
     } else create()
   } catch (error) {

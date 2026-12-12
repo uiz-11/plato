@@ -200,9 +200,8 @@ export class BuildRunner {
   /**
    * Copies a failed or paused build's workspace for its start-over or rebuild
    * (FR-010, v1.4 FR-006), clearing the files of `stage` and every later stage
-   * so it starts clean, and their gates. False if
-   * the stage cannot resume or the failed build's files are gone or could
-   * not be copied.
+   * so it starts clean, and their gates. False if the stage cannot resume or
+   * the failed build's files are gone or could not be copied.
    */
   carryWorkspace(fromId: string, toId: string, stage: BuildStage): boolean {
     const outputs = RESUMABLE[stage]
