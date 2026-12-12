@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto"
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -13,6 +14,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -465,7 +467,7 @@ describe("deleting a course (FR-009, SC-003)", () => {
   it("leaves no record or file that refers to it, and the other course's rows and files as they were", async () => {
     const x = await outlineCourse()
     const y = await fullCourse()
-    seedLearner(x)
+    const xSession = seedLearner(x)
     seedLearner(y)
     // A queued lesson build of the course, so it has an active build too.
     queueLesson(x, 1)
@@ -508,6 +510,10 @@ describe("deleting a course (FR-009, SC-003)", () => {
     expect(snapshot(y)).toEqual(other)
     expect(other.files).not.toEqual({})
 
+    // Its ended session, which held nothing else, is deleted.
+    expect(
+      h.db.select().from(session).where(eq(session.id, xSession)).get()
+    ).toBeUndefined()
     expect(reviewsAnsweredOn(h.db, DAY)).toBe(reviewsBefore - 1)
     expect(shownUp(h.db)).toEqual(shownBefore)
     expect(shownUp(h.db).days).toBe(1)
@@ -524,6 +530,9 @@ describe("deleting a course (FR-009, SC-003)", () => {
     const ids = idsOf(r)
     expect(rowsNaming(ids).build_activity?.length).toBeGreaterThan(0)
     const other = snapshot(y)
+    // Its workspace, as a Not built build that offers start-over keeps it.
+    mkdirSync(join(h.workspaces, r.buildId, "stages"), { recursive: true })
+    expect(filesNaming(ids)).not.toEqual([])
 
     expect(await deleteRequest(deps(), r.requestId)).toEqual({ ok: true })
 
@@ -559,6 +568,49 @@ describe("deleting a course (FR-009, SC-003)", () => {
       ok: false,
       reason: "operator",
     })
+    expect({ rows: rows(), files: dataFiles() }).toEqual(before)
+  }, 60_000)
+
+  it("refuses a request whose course the operator published before cancelling any of its builds", async () => {
+    const r = h.submit("leap-years")
+    // The deployed catalog names the request: the operator built it.
+    const deployed = mkdtempSync(join(tmpdir(), "plato-deployed-"))
+    scratch.push(deployed)
+    cpSync(FIXTURES, deployed, { recursive: true })
+    const manifest = JSON.parse(
+      readFileSync(join(deployed, "published.json"), "utf8")
+    ) as { courses: { id: string; requestId?: string }[] }
+    manifest.courses[0].requestId = r.requestId
+    writeFileSync(join(deployed, "published.json"), JSON.stringify(manifest))
+    clearContentCache()
+    const before = { rows: rows(), files: dataFiles() }
+
+    expect(
+      await deleteRequest(
+        { ...deps(), roots: { ...h.roots, deployed } },
+        r.requestId
+      )
+    ).toEqual({ ok: false, reason: "operator" })
+    expect(loadBuild(h.db, r.buildId).state).toBe("queued")
+    expect({ rows: rows(), files: dataFiles() }).toEqual(before)
+  }, 60_000)
+
+  it("refuses a request the operator reserved while the delete waited for the lock", async () => {
+    const r = h.submit("leap-years", { decline: "Too broad" })
+    await h.drain()
+    const gate = deferred()
+    const held = withPublicationLock(h.roots.built, () => gate.promise)
+    const deleting = deleteRequest(deps(), r.requestId)
+    expect(await pending(deleting)).toBe(true)
+    h.db
+      .update(courseRequest)
+      .set({ operatorReservedAt: AT })
+      .where(eq(courseRequest.id, r.requestId))
+      .run()
+    const before = { rows: rows(), files: dataFiles() }
+    gate.resolve()
+    await held
+    expect(await deleting).toEqual({ ok: false, reason: "reserved" })
     expect({ rows: rows(), files: dataFiles() }).toEqual(before)
   }, 60_000)
 })
