@@ -92,7 +92,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
   - It shows next to the passage it corrects, wherever the lesson's text shows: in the lesson, when rereading (v1.3 FR-014), in a look-back (v1.3 FR-001) and in the lesson text beside an exercise. The passage itself is not changed.
   - Its source is cited as the lesson's citations are, from the course's Sources.
   - Syllabus MUST mark a _Completed_ lesson that has corrections, and opening it from that mark goes to the first correction. Other lessons show their corrections when the learner reaches the passage.
-- **FR-003** — Each exercise a correction affects MUST be treated as one that failed the blind solve (v1.1 FR-017): shown with the correction where it is shown, never scored, and no longer used as a review version.
+- **FR-003** — Each exercise a correction affects, of any kind, MUST be shown with the correction where it is shown, never scored, and no longer used as a review version, as an exercise that failed the blind solve is (v1.1 FR-017). A short answer, which has no blind solve, is handled the same way: the learner still sees the sample answer, and their rating records nothing.
   - It applies from the correction on. Answers and review dates recorded before stay.
   - Only the corrected lesson's own exercises can be affected. Checkpoints already built are not corrected; later ones are built with the corrections (FR-004).
   - A concept whose review versions are all affected is reviewed with its recall prompts only.
@@ -138,7 +138,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 - **SC-001** — With a fake builder whose Lesson 3 build reports, about a _Completed_ Lesson 1, one backed error (twice), one whose evidence check fails, one citing a source Research did not keep, one whose passage is found 0 times and one found twice:
   - exactly one correction publishes. It shows next to its passage in the lesson, when rereading, in a look-back and in the lesson text beside an exercise, and the Syllabus mark on Lesson 1 opens at it. Lesson 1's text is byte for byte unchanged;
   - the other four errors are in the course audit, and none of them added a Check attempt;
-  - the affected exercise is in no review planned over the next 60 days of a simulated clock, and the concept is still reviewed;
+  - the affected exercises, one multiple choice and one short answer, are in no review planned over the next 60 days of a simulated clock and count toward no score; rating the short answer in Recall records nothing; the concept is still reviewed;
   - a later Lesson 4 build reporting the same passage adds no correction, a build reporting 5 backed errors publishes 3, and a checkpoint build reporting a backed error publishes it the same way;
   - the next lesson and checkpoint builds' requests to the model contain the correction.
 - **SC-002** — Counted by the fake builder's model calls, for every state in FR-006:
