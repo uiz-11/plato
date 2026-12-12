@@ -909,6 +909,28 @@ describe("what the build page and sidebar read of a pause (v1.4 T006)", () => {
 
   it("changes the stream's version when a new step starts, with no activity line", () => {
     const a = h.submit("leap-years")
+    const step = (seq: number) =>
+      h.db
+        .insert(buildStep)
+        .values({
+          buildId: a.buildId,
+          seq,
+          stage: "key_questions",
+          attempt: 1,
+          kind: "model",
+          name: "draft key questions",
+          startedAt: h.clock.t,
+        })
+        .run()
+    // Only a Building build's steps are read: a queued one's change nothing.
+    const queued = buildsVersion(h.db, h.clock.t)
+    step(98)
+    expect(buildsVersion(h.db, h.clock.t)).toBe(queued)
+    h.db
+      .update(build)
+      .set({ state: "building" })
+      .where(eq(build.id, a.buildId))
+      .run()
     const before = buildsVersion(h.db, h.clock.t)
     h.db
       .insert(buildStep)

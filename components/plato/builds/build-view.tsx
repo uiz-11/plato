@@ -826,6 +826,7 @@ export function BuildMenu({
               key={a}
               className="min-h-11 md:min-h-8"
               variant={a === "cancel" ? "destructive" : "default"}
+              disabled={pending}
               onClick={onSelect[a]}
             >
               {BUILD_ACTION_LABEL[a]}

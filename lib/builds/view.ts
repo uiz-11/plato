@@ -332,7 +332,8 @@ export function buildsVersion(db: Db, at: number): string {
     .from(buildActivity)
     .get()
   // A step starts, and may commit, with no activity line; a pause names the
-  // one running (v1.4 FR-005).
+  // one running (v1.4 FR-005). Only a *Building* build's steps are read, so
+  // a poll does not grow with the build history.
   const st = db
     .select({
       u: max(buildStep.startedAt),
@@ -340,6 +341,8 @@ export function buildsVersion(db: Db, at: number): string {
       c: sql<number>`count(*) filter (where ${buildStep.status} = 'committed')`,
     })
     .from(buildStep)
+    .innerJoin(build, eq(build.id, buildStep.buildId))
+    .where(eq(build.state, "building"))
     .get()
   return [
     b?.n,
