@@ -86,14 +86,14 @@ export async function deleteCourse(
   deps: DeleteDeps,
   courseId: string
 ): Promise<DeleteResult> {
-  if (readPublished(deps.roots.deployed).some((e) => e.id === courseId))
-    return { ok: false, reason: "operator" }
   let entry
   try {
+    if (readPublished(deps.roots.deployed).some((e) => e.id === courseId))
+      return { ok: false, reason: "operator" }
     entry = readBuiltManifest(deps.roots.built).find((e) => e.id === courseId)
   } catch (error) {
     ;(deps.log ?? console).error(
-      `Couldn't read the built manifest to delete ${courseId}`,
+      `Couldn't read the manifests to delete ${courseId}`,
       error
     )
     return { ok: false, reason: "failed" }
@@ -120,9 +120,9 @@ async function remove(
   requestId: string
 ): Promise<DeleteResult> {
   const log = deps.log ?? console
-  const refused = refusal(deps, requestId)
-  if (refused) return refused
   try {
+    const refused = refusal(deps, requestId)
+    if (refused) return refused
     for (let round = 0; round < MAX_DELETE_ROUNDS; round++) {
       // (1) Not under the lock: a cancel takes it, and a run ending may too.
       for (const id of activeBuildsOf(deps.db, requestId))

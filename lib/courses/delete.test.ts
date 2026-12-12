@@ -595,6 +595,27 @@ describe("deleting a course (FR-009, SC-003)", () => {
     expect({ rows: rows(), files: dataFiles() }).toEqual(before)
   }, 60_000)
 
+  it("fails, deleting nothing, when the deployed manifest cannot be read", async () => {
+    const r = h.submit("leap-years")
+    const deployed = mkdtempSync(join(tmpdir(), "plato-deployed-"))
+    scratch.push(deployed)
+    writeFileSync(join(deployed, "published.json"), "{ not json")
+    clearContentCache()
+    const broken = { ...deps(), roots: { ...h.roots, deployed } }
+    const before = { rows: rows(), files: dataFiles() }
+
+    expect(await deleteRequest(broken, r.requestId)).toEqual({
+      ok: false,
+      reason: "failed",
+    })
+    expect(await deleteCourse(broken, "leap-years")).toEqual({
+      ok: false,
+      reason: "failed",
+    })
+    expect(loadBuild(h.db, r.buildId).state).toBe("queued")
+    expect({ rows: rows(), files: dataFiles() }).toEqual(before)
+  }, 60_000)
+
   it("refuses a request the operator reserved while the delete waited for the lock", async () => {
     const r = h.submit("leap-years", { decline: "Too broad" })
     await h.drain()
