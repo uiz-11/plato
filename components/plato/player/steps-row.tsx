@@ -67,6 +67,11 @@ export function StepsRow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [label])
 
+  // A review shown in a look-back belongs to no lesson step, so the row goes
+  // while it shows; the review's own segments say where it is (#175).
+  const screen = player.lookBack?.screens[player.lookBack.index]
+  if (screen?.kind === "review") return null
+
   // A finished step is a button only when it has an item to open (D50).
   const canOpen = (step: LessonStep, i: number) =>
     i < at && lookable.includes(`${lessonId}|${step}`)
