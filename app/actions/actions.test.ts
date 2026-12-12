@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { createBuild, loadBuild } from "@/lib/builder/store"
 import type { Db } from "@/lib/db/client"
 import {
   answerNote,
@@ -26,7 +27,7 @@ import {
 } from "@/test/dal"
 
 import { addNote, deleteNote, editNote, restoreNote } from "./notes"
-import { createRequest } from "./requests"
+import { createRequest, pauseBuild } from "./requests"
 import { setHideTimer, setSessionMinutes } from "./settings"
 import { skipLesson, unskipLesson } from "./lessons"
 import { startSession } from "./sessions"
@@ -125,6 +126,42 @@ describe("createRequest", () => {
   it("is not a progress event", async () => {
     await createRequest("How do vaccines work?")
     expect(shownUpDays()).toEqual([])
+  })
+})
+
+describe("pauseBuild (v1.4 D23)", () => {
+  function queued(): string {
+    const requestId = randomUUID()
+    db.insert(courseRequest)
+      .values({ id: requestId, text: "How do tides work?", createdAt: at })
+      .run()
+    const id = randomUUID()
+    createBuild(db, { id, requestId, origin: "app" }, at)
+    return id
+  }
+
+  it("pauses a queued build at once as the learner's and refreshes", async () => {
+    const id = queued()
+    expect(await pauseBuild(id)).toEqual({ ok: true })
+    expect(loadBuild(db, id)).toMatchObject({
+      state: "paused",
+      pauseReason: "learner",
+    })
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
+  it("refuses a paused or unknown build", async () => {
+    const id = queued()
+    await pauseBuild(id)
+    expect(await pauseBuild(id)).toEqual({ ok: false, reason: "not_pausable" })
+    expect(await pauseBuild("no-such-build")).toEqual({
+      ok: false,
+      reason: "not_pausable",
+    })
+  })
+
+  it("refuses bad input", async () => {
+    await expect(pauseBuild(42)).rejects.toThrow()
   })
 })
 
@@ -557,6 +594,7 @@ describe("requireLearner refusals", () => {
 
   it.each<[string, () => Promise<unknown>]>([
     ["createRequest", () => createRequest("How do vaccines work?")],
+    ["pauseBuild", () => pauseBuild("00000000-0000-4000-8000-000000000000")],
     ["setSessionMinutes", () => setSessionMinutes(20)],
     ["setHideTimer", () => setHideTimer(true)],
     ["skipLesson", () => skipLesson(ref)],

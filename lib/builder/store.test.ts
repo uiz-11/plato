@@ -460,6 +460,40 @@ describe("a learner's pause request (v1.4 FR-005)", () => {
     ).toHaveLength(1)
   })
 
+  it("pauses before new work as `learner`, while committed steps replay (D20)", async () => {
+    await attempt(
+      new StepStore(db, "b1", { now }),
+      async () => "Q1",
+      async () => 1
+    )
+    applyEvent(db, "b1", { type: "request_pause", at: 7 }, now())
+    const exec = vi.fn(async () => ({ result: "x" as unknown }))
+    const store = new StepStore(db, "b1", { now })
+    store.beginAttempt()
+    // Committed steps replay with the request pending, which stays.
+    const replayed = await store.run(
+      { kind: "model", name: "draft questions", activity: "" },
+      exec
+    )
+    expect(replayed).toMatchObject({ result: "Q1", replayed: true })
+    expect(column()).toEqual({ at: 7, state: "building" })
+    await store.run(
+      { kind: "tool", name: "workspace_write", activity: "" },
+      exec
+    )
+    const before = steps()
+    await expect(
+      store.run({ kind: "model", name: "more", activity: "" }, exec)
+    ).rejects.toThrow(BuildNotRunning)
+    expect(exec).not.toHaveBeenCalled()
+    expect(steps()).toEqual(before)
+    expect(loadBuild(db, "b1")).toMatchObject({
+      state: "paused",
+      pauseReason: "learner",
+      pauseRequestedAt: null,
+    })
+  })
+
   it("raises no shell notice when the learner pauses, and does for a usage limit", () => {
     const notices = () =>
       db.$client.prepare("SELECT pause_reason FROM build_notice").all()
