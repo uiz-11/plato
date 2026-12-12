@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from "node:fs"
+import { existsSync, readdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
 import { and, eq } from "drizzle-orm"
@@ -944,6 +944,48 @@ describe("rebuilding from a step (v1.4 FR-006, T007)", () => {
     await h.drain()
     // Cancelled, it no longer replaces the failed build.
     expect(canRebuild(h.db, id)).toBe(true)
+  }, 60_000)
+
+  it("refuses a request with a later not-built.json decision, writing nothing", async () => {
+    const { r, id } = await pausedAtResearch()
+    failAtResearch(id)
+    const before = JSON.stringify(state(id))
+    const decided = {
+      requestId: r.requestId,
+      reason: "Not a course",
+      decidedAt: new Date(2100, 0, 1).toISOString(),
+    }
+    const real = deps.catalog
+    deps.catalog = () => ({ ...real(), notBuilt: [decided] })
+    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    })
+    expect(h.db.select().from(build).all()).toHaveLength(1)
+    expect(JSON.stringify(state(id))).toBe(before)
+    expect(readdirSync(h.workspaces)).toEqual([id])
+    // Without the decision the same call rebuilds.
+    deps.catalog = real
+    expect((await rebuildFromStep(deps, id, "scope")).ok).toBe(true)
+  }, 60_000)
+
+  it("refuses a request the operator holds, writing nothing", async () => {
+    const { r, id } = await pausedAtResearch()
+    failAtResearch(id)
+    h.db
+      .update(courseRequest)
+      .set({ operatorReservedAt: h.clock.t })
+      .where(eq(courseRequest.id, r.requestId))
+      .run()
+    const before = JSON.stringify(state(id))
+    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
+      ok: false,
+      reason: "reserved",
+    })
+    expect(h.db.select().from(build).all()).toHaveLength(1)
+    expect(JSON.stringify(state(id))).toBe(before)
+    // The copied workspace of the refused rebuild is gone again.
+    expect(readdirSync(h.workspaces)).toEqual([id])
   }, 60_000)
 
   it("leaves the old build paused when creating the new one fails", async () => {
