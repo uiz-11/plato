@@ -23,8 +23,8 @@ As a learner, I want a lesson I already took to show where it was wrong, so that
 **Acceptance Scenarios**
 
 1. **Given** the Lesson 3 build finds a factual error in Lesson 1, **when** Lesson 3 publishes, **then** Lesson 1 shows the correction next to the wrong passage, and the passage itself is unchanged.
-2. **Given** Lesson 1 has a correction, **when** the learner opens Syllabus, **then** Lesson 1 is marked as corrected and opens at the correction.
-3. **Given** a review exercise of Lesson 1 depends on the wrong passage, **when** reviews are planned, **then** that exercise is no longer asked, and the concept is reviewed with its other versions.
+2. **Given** Lesson 1 is _Completed_ and has a correction, **when** the learner opens Syllabus, **then** Lesson 1 is marked as corrected, and the mark opens it at the correction.
+3. **Given** the correction affects a review exercise of Lesson 1, **when** reviews are planned, **then** that exercise is no longer asked, and the concept is reviewed with its other versions.
 4. **Given** the correction cannot be backed by a source, **when** Lesson 3 publishes, **then** Lesson 1 shows nothing new and the error stays in the course audit, as in v1.4.
 
 ### User Story 2 - Edit a request and rebuild it (Priority: P1)
@@ -40,7 +40,7 @@ As a learner, I want to change what I asked for after seeing where the build wen
 1. **Given** an outline build is _Paused_ or _Not built_, **when** the learner edits the request's text and saves, **then** Plato says the build starts again from Key questions with the new text and uses their plan again. Nothing changes until they confirm.
 2. **Given** the learner confirms, **when** the rebuild runs, **then** every step runs again with the new text, and the request shows the new text everywhere.
 3. **Given** the learner declines, **when** they look at the request, **then** its text and its build are as before.
-4. **Given** a request is _Not started_ or its build is _Queued_, **when** the learner edits its text, **then** the new text is saved and the request keeps its place, with nothing rebuilt.
+4. **Given** a request is _Not started_ or its build is _Queued_ to start from Key questions, **when** the learner edits its text, **then** the new text is saved and the request keeps its place, with nothing rebuilt.
 
 ### User Story 3 - No mastery indicator (Priority: P2)
 
@@ -109,7 +109,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 
 #### Mastery
 
-- **FR-007** — Plato MUST NOT show concept mastery anywhere. Syllabus shows a completed lesson's status only. Review scheduling is unchanged (v1 FR-019).
+- **FR-007** — Plato MUST NOT show concept mastery anywhere. Syllabus shows no mastery under a completed lesson. Review scheduling is unchanged (v1 FR-019).
 
 #### Retire the operator build
 
@@ -135,7 +135,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 
 ### Measurable Outcomes
 
-- **SC-001** — With a fake builder whose Lesson 3 build reports one backed and one unbacked error in Lesson 1: after Lesson 3 publishes, Lesson 1 shows exactly one correction next to its passage, Lesson 1's text is byte for byte unchanged, the unbacked error is in the course audit, the affected exercise is in 0 of 20 planned review blocks, Check ran once, and the Lesson 4 build's request to the model contains the correction.
+- **SC-001** — With a fake builder whose Lesson 3 build reports one backed and one unbacked error in Lesson 1: after Lesson 3 publishes, Lesson 1 shows exactly one correction next to its passage, Lesson 1's text is byte for byte unchanged, the unbacked error is in the course audit, the affected exercise is in 0 of 20 planned review blocks, the unbacked correction added no Check attempt, and the Lesson 4 build's request to the model contains the correction.
 - **SC-002** — Counted by the fake builder's model calls: an edit saved on a _Paused_ outline build, or on a _Queued_ one that starts from Research, starts no call until confirmed; after confirming, every step's calls receive the new text and none the old one; declining makes 0 calls and leaves the stored text unchanged.
 - **SC-003** — On a fixture with completed lessons and reviewed concepts, no page shows a mastery level, dot or **Mastery** label, and every concept's next review date equals v1.4's for the same answers.
 - **SC-004** — After upgrading a fixture database with two courses, operator builds and one reserved request: both courses open with unchanged progress, the request is _Not started_ and is built in the app with a fake builder, and no command, page or API to export or publish as the operator remains.
@@ -144,4 +144,4 @@ As the maintainer, I want one way to build a course, so that the product has no 
 
 - A request cannot be edited after its outline publishes: the outline cannot change then (v1.2 FR-002).
 - Checking corrections spends some of the learner's plan usage within the lesson build. The release check runs one real lesson build to see it, with the maintainer's approval.
-- Out of scope: a lesson summary (O2), "Last time" on resume (O3), and failure reasons in plain words.
+- Out of scope: a lesson summary, "Last time" on resume, and failure reasons in plain words.
