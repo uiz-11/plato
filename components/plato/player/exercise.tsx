@@ -963,7 +963,7 @@ function RatedShortAnswer({
           <div className="flex flex-col gap-2">
             {stored ? (
               <p className="text-sm text-muted-foreground">
-                You said: {RECALL_RATING_LABEL[stored.rating]}
+                You said: <b>{RECALL_RATING_LABEL[stored.rating]}</b>
               </p>
             ) : null}
             <Button
@@ -1005,7 +1005,7 @@ function ShortRead({
         <StackedAnswers text={rated.text} sample={exercise.sample} />
         <BriefLink anchor={exercise.anchor} brief={brief} />
         <p className="text-sm text-muted-foreground">
-          You said: {RECALL_RATING_LABEL[rated.rating]}
+          You said: <b>{RECALL_RATING_LABEL[rated.rating]}</b>
         </p>
       </div>
     )
