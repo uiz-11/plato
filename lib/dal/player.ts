@@ -1969,8 +1969,9 @@ function applyLessonEvent(
   const save = (position: LessonPosition) =>
     tx
       .update(lessonProgress)
-      // With the queue as read, so a trimmed queue is stored with the
-      // position that counts in it (v1.4 D16).
+      // With the queue as read: a move stores a trimmed queue with the index
+      // that counts in it (v1.4 D16). An answer moves no index, and its
+      // retry grows the queue as read.
       .set({ position, recallQueue: current.recallQueue, updatedAt: at })
       .where(where)
       .run()
@@ -2173,8 +2174,7 @@ function applyLessonEvent(
       tx.update(lessonProgress)
         .set({
           position,
-          // The queue as read, or grown: never the stored shape (v1.4 D16).
-          recallQueue: grown ?? queue,
+          ...(grown ? { recallQueue: grown } : {}),
           updatedAt: at,
         })
         .where(where)
