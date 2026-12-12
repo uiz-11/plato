@@ -37,7 +37,7 @@ As a learner, I want to change what I asked for after seeing where the build wen
 
 **Acceptance Scenarios**
 
-1. **Given** an outline build is _Not built_, or _Paused_ after one of its steps started, **when** the learner edits the request's text and saves, **then** Plato says the build starts again from Key questions with the new text and uses their plan again. Nothing changes until they confirm.
+1. **Given** an outline build is _Not built_, or _Paused_ after one of its steps started, **when** the learner edits the request's text and saves, **then** Plato says saving rebuilds the build and uses their plan again. Nothing changes until they confirm.
 2. **Given** the learner confirms, **when** the rebuild runs, **then** every step runs again with the new text, and the request shows the new text everywhere.
 3. **Given** the learner declines, **when** they look at the request, **then** its text and its build are as before.
 4. **Given** a request is _Not started_, or its build starts from Key questions and has started no step yet (_Queued_, or paused while queued), **when** the learner edits its text, **then** the new text is saved and the request keeps its place, with nothing rebuilt.
@@ -103,7 +103,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 - **FR-005** — The learner MUST be able to edit the text of a request whose outline has not published, while no build of it is running (_Building_ or pausing). The edited text follows the same rules as when the request was first sent (v1 FR-001: 10–2,000 characters after trimming).
 - **FR-006** — Saving changed text MUST:
   - for a _Not started_ request, or an outline build that starts from Key questions and has started no step yet (_Queued_, or _Paused_ while queued): save it. The build, if any, keeps its place and status, and uses the new text when it runs.
-  - for every other _Paused_, _Not built_ or _Queued_ outline build, that is, one with a step already started, or one queued by **Rebuild from a step…** from Scope or Research (v1.4 FR-005, FR-006): rebuild from Key questions with the new text. Saving and rebuilding are one step: Plato says the build starts from Key questions, every step runs again and it uses the learner's plan again, and does both only after the learner confirms (v1.4 FR-007). Declining leaves the text and the build as they were.
+  - for every other _Paused_, _Not built_ or _Queued_ outline build, that is, one with a step already started, or one queued by **Rebuild from a step…** from Scope or Research (v1.4 FR-005, FR-006): rebuild from Key questions with the new text. Saving and rebuilding are one step: Plato says saving rebuilds the build and uses the learner's plan again, and does both only after the learner confirms. Unlike v1.4 FR-007, it does not name the step the rebuild starts from. Declining leaves the text and the build as they were.
 
   Unchanged text saves nothing and rebuilds nothing. If the build changed between opening the edit and saving or confirming, nothing is saved and Plato says why. The new text shows wherever the request's text shows: the build page, Today and Library.
 
@@ -124,7 +124,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 - v1.1 FR-017: exercises affected by a correction are handled as blind-solve failures (FR-003).
 - v1.2 FR-002: a published lesson can gain corrections; its text still does not change (FR-002).
 - v1.2 FR-008: a factual error in another built lesson gets a correction when it can be backed by a source; otherwise it is recorded as before (FR-001).
-- v1.4 FR-006, FR-007: an outline build can also be rebuilt from Key questions with edited text (FR-006).
+- v1.4 FR-006, FR-007: an outline build can also be rebuilt from Key questions with edited text; its confirmation names no step (FR-006).
 - v1.4: the edge case on requests the operator holds is removed (FR-008).
 
 ### Key Entities
