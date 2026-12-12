@@ -341,6 +341,9 @@ describe("a pause requested mid-call (D20)", () => {
     expect(await h.runner.tick()).toBe(true) // start
     expect(pause(a.buildId)).toEqual({ ok: true })
     expect(state(a.buildId).state).toBe("building")
+    // The account hit a limit meanwhile: the learner's pause lands first,
+    // before the runner looks at the account (D20).
+    h.conn.blocked.set("r1", "usage_limit")
     const runner = h.restart()
     runner.recover()
     expect(await runner.tick()).toBe(true)
