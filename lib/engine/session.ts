@@ -248,8 +248,8 @@ function leadInRows(
 ): { row: ScheduleRow; due: boolean }[] {
   if (
     !course ||
+    // Reviews only has no target, so it gets none here too.
     target?.kind !== "lesson" ||
-    input.kind === "reviews_only" ||
     input.keepGoing ||
     !input.lessonConcepts ||
     !atFirstStep(course.lessons.get(target.lessonId))
