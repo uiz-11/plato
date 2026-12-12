@@ -103,7 +103,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 - **FR-005** — The learner MUST be able to edit the text of a request whose outline has not published, while no build of it is running. The edited text follows the same rules as when the request was first sent (v1 FR-001: 10–2,000 characters after trimming).
 - **FR-006** — Saving changed text MUST:
   - for a _Not started_ request, or an outline build that starts from Key questions and has run no step yet (_Queued_, or _Paused_ while queued): save it. The build, if any, keeps its place and status, and uses the new text when it runs.
-  - for any other _Paused_ outline build (paused by the learner or by Plato), a _Not built_ one, or a _Queued_ one that starts from a later step (v1.4 FR-006): rebuild from Key questions with the new text. Saving and rebuilding are one step: Plato says the build starts from Key questions, every step runs again and it uses the learner's plan again, and does both only after the learner confirms (v1.4 FR-007). Declining leaves the text and the build as they were.
+  - for every other _Paused_, _Not built_ or _Queued_ outline build, such as one paused by the learner or by Plato after a step started, or one queued by **Continue** or **Rebuild from a step…** (v1.4 FR-005, FR-006): rebuild from Key questions with the new text. Saving and rebuilding are one step: Plato says the build starts from Key questions, every step runs again and it uses the learner's plan again, and does both only after the learner confirms (v1.4 FR-007). Declining leaves the text and the build as they were.
 
   Unchanged text saves nothing and rebuilds nothing.
 
