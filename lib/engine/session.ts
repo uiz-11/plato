@@ -237,8 +237,9 @@ const rowKey = (r: Pick<ScheduleRow, "courseId" | "conceptId">) =>
 /**
  * The lead-in (v1.4 D20, D21): only when the session's first target is a
  * lesson at its first step, in a _standard_ or **Full lesson** session not
- * started by **Keep going**; the source lesson's first three concepts that
- * have a schedule row, in authored order.
+ * started by **Keep going**; of the source lesson's first three concepts, in
+ * authored order, those with a schedule row (a completed lesson writes one
+ * for each).
  */
 function leadInRows(
   input: AssemblyInput,

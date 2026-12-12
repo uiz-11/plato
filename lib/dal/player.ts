@@ -951,29 +951,6 @@ function lessonBrief(db: Conn, courseId: string, lessonId: string): BriefView {
   }
 }
 
-/**
- * The concepts session `sessionId` has reviewed in the course: the distinct
- * concept ids of its `review` attempts there, retries included (v1.3 D35).
- */
-export function reviewedInSession(
-  db: Conn,
-  sessionId: string,
-  courseId: string
-): Set<string> {
-  const rows = db
-    .selectDistinct({ conceptId: attempt.conceptId })
-    .from(attempt)
-    .where(
-      and(
-        eq(attempt.sessionId, sessionId),
-        eq(attempt.courseId, courseId),
-        eq(attempt.context, "review")
-      )
-    )
-    .all()
-  return new Set(rows.flatMap((r) => (r.conceptId ? [r.conceptId] : [])))
-}
-
 function guessUnit(
   { cp, lessonId, pickingUp }: LessonCtx,
   index: number
