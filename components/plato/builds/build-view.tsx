@@ -808,7 +808,11 @@ export function BuildMenu({
         >
           <EllipsisIcon aria-hidden />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+        {/* 44 px rows on a phone, 8 px apart (WF-I, B11). */}
+        <DropdownMenuContent
+          align="end"
+          className="flex w-48 flex-col gap-2 md:gap-0"
+        >
           {part && (
             <DropdownMenuItem
               className="min-h-11 md:min-h-8"
