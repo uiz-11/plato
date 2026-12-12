@@ -963,6 +963,18 @@ describe("rebuilding from a step (v1.4 FR-006, T007)", () => {
     expect(h.db.select().from(build).all()).toHaveLength(1)
   }, 60_000)
 
+  it("replaces only a build that is still paused", async () => {
+    const r = submit("leap-years")
+    let created = 0
+    // Queued, not paused: nothing is cancelled and nothing is created.
+    expect(await h.runner.replace(built(r), () => created++)).toEqual({
+      cancelled: false,
+      reason: "ended",
+    })
+    expect(created).toBe(0)
+    expect(state(built(r)).state).toBe("queued")
+  })
+
   it("asks Key questions once over pause, continue and rebuild from Scope", async () => {
     const r = submit("leap-years")
     h.hook.fn = (n) => {
