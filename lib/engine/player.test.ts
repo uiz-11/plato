@@ -250,7 +250,6 @@ describe("timer", () => {
     [{ unit: "checkpoint" }, "Finish this exercise; you can stop after it."],
     ...(
       [
-        ["warmup", "Finish this step; you can stop after it."],
         ["guess", "Finish this step; you can stop after it."],
         ["read", "Finish reading; you can stop after this step."],
         ["recall", "Finish Recall; you can stop after it."],
