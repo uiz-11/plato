@@ -1,10 +1,17 @@
 import { randomUUID } from "node:crypto"
 
 import Database from "better-sqlite3"
+import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Db } from "@/lib/db/client"
-import { attempt, conceptSchedule, draft, session } from "@/lib/db/schema"
+import {
+  attempt,
+  conceptSchedule,
+  draft,
+  lessonProgress,
+  session,
+} from "@/lib/db/schema"
 import { getPlayerUnit } from "@/lib/dal/player"
 import { startNewSession } from "@/lib/dal/sessions"
 import { ENC, LEAP, putLesson, putSchedule, setNow, setupDal } from "@/test/dal"
@@ -325,5 +332,85 @@ describe("the Recall question's answer (v1.3 D27)", () => {
       ok: true,
     })
     expect(refresh).toHaveBeenCalledOnce()
+  })
+})
+
+describe("a Recall short answer's response (v1.4 D12)", () => {
+  const LESSON = "symmetric-ciphers"
+  const KERCKHOFFS = "e-kerckhoffs-recall"
+
+  async function atShortAnswer() {
+    db.delete(conceptSchedule).run() // no review is due: the lesson comes first
+    putLesson(db, ENC, LESSON, {
+      at: Date.now() - 864e5,
+      position: { step: "recall", phase: "exercises", index: 1 },
+    })
+    db.update(lessonProgress)
+      .set({
+        recallQueue: ["e-shared-key-recall", KERCKHOFFS],
+        recallTicked: [],
+      })
+      .where(eq(lessonProgress.lessonId, LESSON))
+      .run()
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    const view = await getPlayerUnit(id)
+    expect(view.expected.lesson).toEqual({
+      step: "recall",
+      phase: "exercises",
+      index: 1,
+    })
+    return { id, expected: view.expected }
+  }
+  const answer = (
+    expected: unknown,
+    response: Record<string, unknown>,
+    confidence: unknown = null
+  ) => ({
+    id: randomUUID(),
+    expected,
+    activeMs: 1000,
+    event: {
+      kind: "answer",
+      answer: { kind: "exercise", response, confidence },
+    },
+  })
+
+  it.each([
+    [
+      "both ticks and a rating",
+      { type: "short", text: "x", ticked: [0], rating: "right" },
+    ],
+    ["neither ticks nor a rating", { type: "short", text: "x" }],
+    ["no text", { type: "short", rating: "right" }],
+    ["a rating that is not one", { type: "short", text: "x", rating: "fine" }],
+    ["ticks, in Recall", { type: "short", text: "x", ticked: [0] }],
+    [
+      "a rating on another type",
+      { type: "mc", optionId: "e-kerckhoffs-recall-a", rating: "right" },
+    ],
+  ])("refuses %s and writes nothing", async (_, response) => {
+    const { id, expected } = await atShortAnswer()
+    const before = db.select().from(lessonProgress).all()
+    expect(await recordEvent(id, answer(expected, response))).toEqual({
+      ok: false,
+      refused: true,
+    })
+    expect(db.select().from(attempt).all()).toEqual([])
+    expect(db.select().from(lessonProgress).all()).toEqual(before)
+  })
+
+  it("records a rating", async () => {
+    const { id, expected } = await atShortAnswer()
+    expect(
+      await recordEvent(
+        id,
+        answer(expected, { type: "short", text: "x", rating: "partly" })
+      )
+    ).toEqual({ ok: true })
+    expect(db.select().from(attempt).get()).toMatchObject({
+      exerciseId: KERCKHOFFS,
+      selfMark: "partial",
+      grade: "partly",
+    })
   })
 })

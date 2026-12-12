@@ -68,15 +68,23 @@ const LessonPosition = z.union([
 const Grade = z.enum(["forgot", "partly", "remembered"])
 const Text = z.string().max(20_000)
 
-const ExerciseResponse = z.discriminatedUnion("type", [
+// A plain union: two strict `short` shapes share the discriminator.
+const ExerciseResponse = z.union([
   z.strictObject({ type: z.literal("mc"), optionId: Id }),
   z.strictObject({ type: z.literal("scenario"), optionId: Id }),
   z.strictObject({ type: z.literal("fill"), text: Text }),
   z.strictObject({ type: z.literal("spot"), sentenceId: Id, fixId: Id }),
+  // A short answer is ticked, or rated once in Recall (v1.4 D12); which one
+  // fits where is checked by `checkShortResponse`.
   z.strictObject({
     type: z.literal("short"),
     text: Text,
     ticked: z.array(Index).max(20),
+  }),
+  z.strictObject({
+    type: z.literal("short"),
+    text: Text,
+    rating: z.enum(["not", "partly", "right"]),
   }),
 ])
 

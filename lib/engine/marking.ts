@@ -16,6 +16,42 @@ export type ExerciseResponse =
   | { type: "spot"; sentenceId: string; fixId: string }
   /** `ticked` holds indexes into the exercise's checklist. */
   | { type: "short"; text: string; ticked: number[] }
+  /** A Recall short answer, rated once (v1.4 D12). */
+  | { type: "short"; text: string; rating: RecallRating }
+
+/** The learner's rating of a Recall short answer (FR-004). */
+export type RecallRating = "not" | "partly" | "right"
+
+export const RECALL_RATINGS: readonly RecallRating[] = [
+  "not",
+  "partly",
+  "right",
+]
+
+const RATING_SELF_MARK: Record<RecallRating, SelfMark> = {
+  not: "none",
+  partly: "partial",
+  right: "full",
+}
+
+/** Where an exercise is answered; a short answer's shape depends on it. */
+export type ExerciseContext = "recall" | "review" | "checkpoint"
+
+/**
+ * A short answer is rated in Recall and ticked elsewhere (v1.4 D12). Throws
+ * when the shape does not fit the context. The one place this is checked.
+ */
+export function checkShortResponse(
+  context: ExerciseContext,
+  response: ExerciseResponse
+): void {
+  if (response.type !== "short") return
+  const rated = "rating" in response
+  if (context === "recall" && !rated)
+    throw new Error("A Recall short answer is rated, not ticked")
+  if (context !== "recall" && rated)
+    throw new Error(`A ${context} short answer is ticked, not rated`)
+}
 
 /** An automatically marked answer, or a self-marked short answer. */
 export type Marked =
@@ -65,6 +101,11 @@ export function markExercise(
       }
     }
     case "short": {
+      if ("rating" in response) {
+        const mark = RATING_SELF_MARK[response.rating]
+        if (!mark) throw new Error(`Not a rating: ${String(response.rating)}`)
+        return { kind: "self", selfMark: mark }
+      }
       const ticked = new Set(
         (response as { ticked: number[] }).ticked.filter(
           (i) => Number.isInteger(i) && i >= 0 && i < exercise.checklist.length

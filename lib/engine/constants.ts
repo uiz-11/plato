@@ -22,7 +22,7 @@ export const WARMUP_PROMPTS = 3
 
 /** Recall exercises per lesson: `clamp(missed, 2, 3)` (§7.3). */
 export const RECALL_EXERCISES_MIN = 2
-export const RECALL_EXERCISES_MAX = 3
+export const RECALL_EXERCISES_MAX = 2
 
 /** The learning day starts at 04:00 local time (§7.1, R7). */
 export const DAY_START_HOUR = 4

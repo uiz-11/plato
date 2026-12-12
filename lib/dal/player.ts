@@ -1729,7 +1729,7 @@ function applyCheckpointEvent(
       const { exercise } = lessonWithExercise(cp, queue[pos.index]!)
       let marked
       try {
-        marked = markExerciseItem(exercise, event.answer)
+        marked = markExerciseItem(exercise, event.answer, "checkpoint")
       } catch (error) {
         throw bad(error instanceof Error ? error.message : String(error))
       }
@@ -1969,7 +1969,9 @@ function applyLessonEvent(
   const save = (position: LessonPosition) =>
     tx
       .update(lessonProgress)
-      .set({ position, updatedAt: at })
+      // With the queue as read, so a trimmed queue is stored with the
+      // position that counts in it (v1.4 D16).
+      .set({ position, recallQueue: current.recallQueue, updatedAt: at })
       .where(where)
       .run()
 
@@ -2139,7 +2141,7 @@ function applyLessonEvent(
       if (!exercise) throw new Error(`No Recall exercise at ${position.index}`)
       let marked
       try {
-        marked = markExerciseItem(exercise, event.answer)
+        marked = markExerciseItem(exercise, event.answer, "recall")
       } catch (error) {
         throw bad(error instanceof Error ? error.message : String(error))
       }
@@ -2171,7 +2173,8 @@ function applyLessonEvent(
       tx.update(lessonProgress)
         .set({
           position,
-          ...(grown ? { recallQueue: grown } : {}),
+          // The queue as read, or grown: never the stored shape (v1.4 D16).
+          recallQueue: grown ?? queue,
           updatedAt: at,
         })
         .where(where)

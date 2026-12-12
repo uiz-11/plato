@@ -5,6 +5,7 @@
 import type { BuildBlock } from "@/lib/chatgpt/state"
 import type { Course, ExerciseType } from "@/lib/content/schema"
 
+import type { RecallRating } from "./marking"
 import { MASTERY_LABEL } from "./mastery"
 import {
   checkpointNumber,
@@ -98,6 +99,13 @@ export const GRADE_LABEL: Record<Grade, string> = {
   forgot: "Forgot",
   partly: "Partly",
   remembered: "Remembered",
+}
+
+/** A Recall short answer's ratings, worst to best (v1.4 D13, A3). */
+export const RECALL_RATING_LABEL: Record<RecallRating, string> = {
+  not: "Not right",
+  partly: "Partly right",
+  right: "Right",
 }
 
 /** The step a position names: Warm up, Guess first, Read, Recall, … */
