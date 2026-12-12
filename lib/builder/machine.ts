@@ -189,12 +189,18 @@ function apply(b: BuildSnapshot, e: BuildEvent): Transition {
         !CONTINUE_REQUIRED.has(e.reason)
       )
         return { next: b, activity: null }
-      if (b.state === "paused" && b.pauseReason === e.reason)
+      // A cause that clears by itself must not resume a build the learner
+      // asked to pause either (FR-005): it waits for Continue as `learner`.
+      const reason =
+        b.pauseRequestedAt !== null && !CONTINUE_REQUIRED.has(e.reason)
+          ? "learner"
+          : e.reason
+      if (b.state === "paused" && b.pauseReason === reason)
         return { next: b, activity: null }
       next.state = "paused"
-      next.pauseReason = e.reason
+      next.pauseReason = reason
       if (cur.status !== "waiting") cur.status = "paused"
-      return { next, activity: PAUSE_MESSAGES[e.reason] }
+      return { next, activity: PAUSE_MESSAGES[reason] }
     }
     case "request_pause": {
       if (b.state !== "building") refuse()

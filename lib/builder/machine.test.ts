@@ -214,5 +214,22 @@ describe("build machine", () => {
       })
     })
 
+    it("pauses as `learner` when a cause that clears by itself ends the requested call", () => {
+      for (const reason of ["access_lost", "not_eligible"] as const) {
+        const paused = run([{ type: "pause", reason }], asked())
+        expect(paused).toMatchObject({
+          state: "paused",
+          pauseReason: "learner",
+          pauseRequestedAt: null,
+        })
+        expect(() => transition(paused, { type: "resume" })).toThrow(
+          TransitionError
+        )
+      }
+      // A cause that needs Continue anyway keeps its own reason.
+      expect(
+        run([{ type: "pause", reason: "usage_limit" }], asked())
+      ).toMatchObject({ state: "paused", pauseReason: "usage_limit" })
+    })
   })
 })
