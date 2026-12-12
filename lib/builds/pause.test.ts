@@ -20,7 +20,7 @@ import { createHarness, type Harness } from "@/test/runner"
 
 import { BRIEF_OUTAGE_MS, defaultSleep } from "./drive"
 import { appPublisher, readBuiltManifest } from "./publication"
-import { enqueuePartBuild } from "./queue"
+import { enqueuePartBuild, frontOfQueue } from "./queue"
 import { continueBuild, pauseBuild, type ActionDeps } from "./requests"
 import { activeBuilds } from "./view"
 
@@ -301,6 +301,28 @@ describe("a pause requested mid-call (D20)", () => {
     })
     expect(activity(a.buildId).filter((x) => x.kind === "retry")).toEqual([])
     // The failed step is not repeated, and nothing else started.
+    expect(steps(a.buildId)).toEqual(before)
+    expect(h.calls).toHaveLength(3)
+  })
+
+  it("pauses with no retry when the held call is refused web search", async () => {
+    const a = h.submit("leap-years")
+    const held = await holdCall(a.buildId, 3)
+    const before = steps(a.buildId)
+    expect(pause(a.buildId)).toEqual({ ok: true })
+    await held.release(
+      new ProviderError("unsupported", {
+        ...emptyDiagnostics(),
+        param: "tools[0].web_search",
+      })
+    )
+    expect(state(a.buildId)).toMatchObject({
+      state: "paused",
+      pauseReason: "learner",
+    })
+    expect(activity(a.buildId).map((x) => x.message)).not.toContain(
+      "Retrying without web search, which this account does not offer"
+    )
     expect(steps(a.buildId)).toEqual(before)
     expect(h.calls).toHaveLength(3)
   })
@@ -588,6 +610,23 @@ describe("the queue around a learner's pause (D21, D22)", () => {
         [a2, 2],
         [a, null],
       ])
+    }, 120_000)
+
+    it("is not held back by an earlier operator build of its request", async () => {
+      const { a } = await partsQueued()
+      const { requestId } = h.db
+        .select({ requestId: build.requestId })
+        .from(build)
+        .where(eq(build.id, a))
+        .get()!
+      h.db.$client
+        .prepare(
+          `INSERT INTO build (id, seq, request_id, origin, state, stage, pause_reason,
+             target_kind, target_id, created_at, updated_at)
+           VALUES ('op', 0, ?, 'operator', 'paused', 'write', 'interrupted', 'lesson', 'l-op', 1, 1)`
+        )
+        .run(requestId)
+      expect(frontOfQueue(h.db)?.id).toBe(a)
     }, 120_000)
 
     it("keeps a build Plato paused at the front when an earlier part ahead of it ends", async () => {
