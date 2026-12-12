@@ -411,6 +411,7 @@ function pauseOne(deps: ActionDeps, buildId: string, platoToo: boolean) {
     if (error instanceof TransitionError) return false
     throw error
   }
+  // A retry wait ends now (D31); the caller pokes the runner if it must.
   if (building) deps.runner.wakeRetry(buildId)
   return true
 }
@@ -459,7 +460,6 @@ export function pauseAll(deps: ActionDeps): AllResult {
     const paused = pauseOne(deps, b.id, true)
     result[paused ? "changed" : "skipped"].push(b.id)
   }
-  deps.runner.poke()
   return result
 }
 
@@ -481,7 +481,7 @@ export function resumeAll(deps: ActionDeps): AllResult {
         : keepRunning(deps, b.id)
     result[ok ? "changed" : "skipped"].push(b.id)
   }
-  deps.runner.poke()
+  // Each `continueBuild` pokes the runner; a Pausing build is running.
   return result
 }
 
