@@ -8,7 +8,7 @@
 
 **Baseline:** [Plato v1.4 specification](../v1.4/spec.md)
 
-**Input** — v1.5 fixes mistakes after a lesson is published and gives the learner one more way to steer a build. When a later lesson build finds a factual error in an earlier lesson, Plato adds a correction next to the wrong passage instead of only noting it in the course audit. The learner can edit a request's text before its course publishes and rebuild it from the start. Plato stops showing concept mastery, because it cannot tell how well the learner really knows a concept. The command-line operator build is retired, so courses are built only in the app. Resolves [#92](https://github.com/uiz-11/plato/issues/92), the rest of [#63](https://github.com/uiz-11/plato/issues/63), and [#29](https://github.com/uiz-11/plato/issues/29) by removing the indicator.
+**Input** — v1.5 fixes mistakes after a lesson is published and gives the learner one more way to steer a build. When a later lesson or checkpoint build finds a factual error in an earlier lesson, Plato adds a correction next to the wrong passage instead of only noting it in the course audit. The learner can edit a request's text before its course publishes and rebuild it from the start. Plato stops showing concept mastery, because it cannot tell how well the learner really knows a concept. The command-line operator build is retired, so courses are built only in the app. Resolves [#92](https://github.com/uiz-11/plato/issues/92), the rest of [#63](https://github.com/uiz-11/plato/issues/63), and [#29](https://github.com/uiz-11/plato/issues/29) by removing the indicator.
 
 ## User Scenarios & Testing
 
@@ -71,7 +71,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 ### Edge Cases
 
 - A correction found while the learner is partway through the corrected lesson shows the next time the passage is shown.
-- Two corrections to the same passage both show, in the order they were found.
+- Two corrections to the same passage from different builds both show, in the order they were found. One build gives a passage at most one correction, even if its Check reports the error more than once.
 - Editing while the build is _Building_ is not offered; the learner pauses it first (v1.4 FR-005).
 - Saving an edit after the build changed in another tab, such as it started or was cancelled, saves nothing and says why.
 - Deleting a course deletes its corrections with the rest of its content (v1.4 FR-009).
@@ -83,20 +83,20 @@ As the maintainer, I want one way to build a course, so that the product has no 
 
 #### Corrections
 
-- **FR-001** — When a lesson build finds a factual error in another built lesson (v1.2 FR-008), it MUST ask the model for a correction: the wrong passage, what is right, its source, and the exercises of that lesson the error affects. The source is one the course's Research kept, so it can be checked against the stored text.
+- **FR-001** — When a lesson or checkpoint build finds a factual error in a built lesson (v1.2 FR-008), it MUST ask the model for a correction: the wrong passage, what is right, its source, and the exercises of that lesson the error affects. The source is one the course's Research kept, so it can be checked against the stored text.
   - Term inconsistencies and repeated content are still fixed in the new lesson only (v1.2 FR-008).
   - A correction MUST pass the claims evidence check against its source (v1.1 FR-017), once, in the Check that found it. A correction that fails, cites no kept source, or whose passage is not found exactly once in that lesson, is not published and stays in the course audit as today. A failed correction never makes Check run again.
-  - A correction never stops the new lesson from publishing.
-  - Corrections spend no extra build: they are part of the lesson build that finds the error.
-- **FR-002** — A correction MUST publish with the lesson build that found it.
+  - A correction never stops the new lesson or checkpoint from publishing.
+  - Corrections spend no extra build: they are part of the build that finds the error.
+- **FR-002** — A correction MUST publish with the build that found it.
   - It shows next to the passage it corrects, wherever the lesson's text shows: in the lesson, when rereading (v1.3 FR-014), in a look-back (v1.3 FR-001) and in the lesson text beside an exercise. The passage itself is not changed.
   - Its source is cited as the lesson's citations are, from the course's Sources.
   - Syllabus MUST mark a _Completed_ lesson that has corrections, and opening it from that mark goes to the first correction. Other lessons show their corrections when the learner reaches the passage.
 - **FR-003** — Each exercise a correction affects MUST be treated as one that failed the blind solve (v1.1 FR-017): shown with the correction where it is shown, never scored, and no longer used as a review version.
   - It applies from the correction on. Answers and review dates recorded before stay.
-  - Only the corrected lesson's own exercises can be affected. Checkpoint exercises are not: a lesson build does not see checkpoints.
+  - Only the corrected lesson's own exercises can be affected. Checkpoints already built are not corrected; later ones are built with the corrections (FR-004).
   - A concept whose review versions are all affected is reviewed with its recall prompts only.
-- **FR-004** — Later lesson builds MUST be given the corrections of the lessons they are given (v1.2 FR-005), so they do not repeat the error.
+- **FR-004** — Later lesson and checkpoint builds MUST be given the corrections of the lessons they are given (v1.2 FR-005), so they do not repeat the error.
 
 #### Edit a request
 
@@ -135,7 +135,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 
 ### Measurable Outcomes
 
-- **SC-001** — With a fake builder whose Lesson 3 build reports one backed and one unbacked error in Lesson 1: after Lesson 3 publishes, Lesson 1 shows exactly one correction next to its passage, Lesson 1's text is byte for byte unchanged, the unbacked error is in the course audit, the affected exercise is in 0 of 20 planned review blocks, the unbacked correction added no Check attempt, and the Lesson 4 build's request to the model contains the correction.
+- **SC-001** — With a fake builder whose Lesson 3 build reports one backed and one unbacked error in Lesson 1: after Lesson 3 publishes, Lesson 1 shows exactly one correction next to its passage, Lesson 1's text is byte for byte unchanged, the unbacked error is in the course audit, the affected exercise is in 0 of 20 planned review blocks, the unbacked correction added no Check attempt, and the next lesson build's and checkpoint build's requests to the model contain the correction. A checkpoint build that reports an error in Lesson 1 publishes a correction the same way.
 - **SC-002** — Counted by the fake builder's model calls: an edit saved on a _Paused_ outline build, or on a _Queued_ one that starts from Research, starts no call until confirmed; after confirming, every step's calls receive the new text and none the old one; declining makes 0 calls and leaves the stored text unchanged.
 - **SC-003** — On a fixture with completed lessons and reviewed concepts, no page shows a mastery level, dot or **Mastery** label, and every concept's next review date equals v1.4's for the same answers.
 - **SC-004** — After upgrading a fixture database with two courses, operator builds and one reserved request: both courses open with unchanged progress, the request is _Not started_ and is built in the app with a fake builder, and no command, page or API to export or publish as the operator remains.
@@ -143,5 +143,5 @@ As the maintainer, I want one way to build a course, so that the product has no 
 ## Assumptions
 
 - A request cannot be edited after its outline publishes: the outline cannot change then (v1.2 FR-002).
-- Checking corrections spends some of the learner's plan usage within the lesson build. The release check runs one real lesson build to see it, with the maintainer's approval.
+- Checking corrections spends some of the learner's plan usage within lesson and checkpoint builds. The release check runs one real lesson build to see it, with the maintainer's approval.
 - Out of scope: a lesson summary, "Last time" on resume, and failure reasons in plain words.
