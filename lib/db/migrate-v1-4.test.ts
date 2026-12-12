@@ -17,7 +17,7 @@ import { openDb, type Db } from "./client"
 import { applyPendingRestore, stageRestore } from "./files"
 import { migrate, migrationsFolder, widenPauseReasonCheck } from "./migrate"
 
-// Migration 0010 on a v1.3 database (v1.4 T004; plan: Pause; D1): the `learner`
+// Migration 0010 on a v1.3 database (v1.4 T004; plan: Pause; D17): the `learner`
 // pause reason and the pause request arrive without the rebuild of `build`
 // that would delete its children (v1.2 D14), and a second connection sees it.
 
@@ -53,7 +53,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-/** Builds in several states, each with a stage, a step and an activity line. */
+/** Outline and lesson builds in several states, each with a stage, a step and an activity line. */
 function seed() {
   const run = (q: string, ...v: unknown[]) => db.$client.prepare(q).run(...v)
   run(
@@ -65,7 +65,11 @@ function seed() {
   run(ins, "b1", 1, "r1", "paused", "research", "usage_limit", null, null)
   run(ins, "b2", 2, "r2", "queued", "key_questions", null, null, null)
   run(ins, "b3", 3, "r3", "not_built", "research", null, "Bad", 5)
-  for (const id of ["b1", "b2", "b3"]) {
+  run(
+    `INSERT INTO build (id, seq, request_id, origin, state, stage, target_kind, target_id, created_at, updated_at)
+     VALUES ('b4', 4, 'r1', 'app', 'queued', 'write', 'lesson', 'l1', 1, 1)`
+  )
+  for (const id of ["b1", "b2", "b3", "b4"]) {
     run(
       "INSERT INTO build_stage (build_id, stage, status, attempts, updated_at) VALUES (?, 'key_questions', 'passed', 1, 1)",
       id
@@ -108,10 +112,10 @@ it("keeps every build and child row, trigger and index, and passes the integrity
   const rows = counts(db.$client)
   const before = objects(db.$client)
   expect(rows).toEqual({
-    build: 3,
-    build_stage: 3,
-    build_step: 3,
-    build_activity: 3,
+    build: 4,
+    build_stage: 4,
+    build_step: 4,
+    build_activity: 4,
     build_notice: 1,
   })
   migrate(db)
@@ -136,6 +140,7 @@ it("numbers every build that can still run by `seq` and leaves an ended one null
     { id: "b1", seq: 1, qo: 1 }, // paused
     { id: "b2", seq: 2, qo: 2 }, // paused by the seeded interruption
     { id: "b3", seq: 3, qo: null }, // not built: ended before v1.4
+    { id: "b4", seq: 4, qo: 4 }, // a queued lesson build
   ])
   expect(() =>
     db.$client.prepare("UPDATE build SET queue_order = 1 WHERE id = 'b2'").run()
@@ -193,7 +198,7 @@ it("changes the table once and then does nothing", () => {
   const version = db.$client.pragma("schema_version", { simple: true })
   expect(widenPauseReasonCheck(db)).toBe(false)
   expect(db.$client.pragma("schema_version", { simple: true })).toBe(version)
-  expect(counts(db.$client).build).toBe(3)
+  expect(counts(db.$client).build).toBe(4)
 })
 
 it("leaves unsafe mode off afterwards", () => {
