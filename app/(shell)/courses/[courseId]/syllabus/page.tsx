@@ -188,7 +188,7 @@ function LessonRow({
       {l.build && isActive(l.build) ? (
         <BuildMenu
           buildId={l.build.buildId!}
-          startOver={false}
+          backToNotBuilt={false}
           part={`Lesson ${l.number}`}
         />
       ) : l.build?.offer ? (

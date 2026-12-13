@@ -23,9 +23,11 @@ import {
   COURSE_KINDS,
   isPartKind,
   MAX_GATE_ATTEMPTS,
+  REBUILD_STAGES,
   type BuildStage,
   type BuildState,
   type PauseReason,
+  type RebuildStage,
 } from "@/lib/builder/types"
 import { TransitionError } from "@/lib/builder/machine"
 import type { ConnectionState } from "@/lib/chatgpt/state"
@@ -656,9 +658,29 @@ export function startOver(deps: ActionDeps, buildId: string): StartResult {
   return enqueue(deps, row.requestId, reg, buildId, startOverKind(row))
 }
 
-/** The steps a rebuild can start from (v1.4 FR-006); Publish never. */
-export const REBUILD_STAGES = ["key_questions", "scope", "research"] as const
-export type RebuildStage = (typeof REBUILD_STAGES)[number]
+export { REBUILD_STAGES, type RebuildStage }
+
+/**
+ * Whether ⋯ offers *Rebuild from a step…* (v1.4 D60): the checks
+ * `rebuildFromStep` makes before the connection. An app outline build (the
+ * backend never rebuilds a pre-v1.2 `course` build, D27) that is _Paused_,
+ * or _Not built_ with `canRebuild`, with a step started and no published
+ * course for its request.
+ */
+export function rebuildOffered(
+  db: Db,
+  buildId: string,
+  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[],
+  published: readonly Pick<PublishedEntry, "requestId">[]
+): boolean {
+  const row = appBuild(db, buildId)
+  if (!row || row.targetKind !== "outline") return false
+  if (row.state !== "paused" && row.state !== "not_built") return false
+  const { stages } = loadBuild(db, row.id)
+  if (!REBUILD_STAGES.some((s) => stages[s].attempts > 0)) return false
+  if (published.some((p) => p.requestId === row.requestId)) return false
+  return row.state === "paused" || canRebuild(db, row.id, notBuilt)
+}
 
 /**
  * *Rebuild from a step…* (v1.4 FR-006): a new outline build of the same
@@ -678,24 +700,23 @@ export async function rebuildFromStep(
   const row = typeof buildId === "string" ? appBuild(deps.db, buildId) : null
   if (!row || !REBUILD_STAGES.includes(stage as RebuildStage)) return refused
   const chosen = stage as RebuildStage
-  // The learner rebuilds an outline build; a lesson or checkpoint keeps
-  // **Try again** (v1.4 D27).
-  if (row.targetKind !== "outline") return refused
   // A second click or tab finds the build ended by the first rebuild: the
   // one it queued is the build to follow.
-  if (row.state === "cancelled") {
+  if (row.targetKind === "outline" && row.state === "cancelled") {
     const active = activeBuildOf(deps.db, row.requestId)
     return active ? { ok: false, reason: "active", buildId: active } : refused
   }
-  if (row.state !== "paused" && row.state !== "not_built") return refused
+  const { published, notBuilt } = deps.catalog()
+  if (!rebuildOffered(deps.db, row.id, notBuilt, published)) {
+    // A *Not built* build rebuilt or started over from another tab.
+    const active =
+      row.targetKind === "outline" && row.state === "not_built"
+        ? activeBuildOf(deps.db, row.requestId)
+        : null
+    return active ? { ok: false, reason: "active", buildId: active } : refused
+  }
   // Only a step that has started can be the start (FR-006).
   if (loadBuild(deps.db, row.id).stages[chosen].attempts < 1) return refused
-  const { published, notBuilt } = deps.catalog()
-  if (published.some((p) => p.requestId === row.requestId)) return refused
-  if (row.state === "not_built" && !canRebuild(deps.db, row.id, notBuilt)) {
-    const active = activeBuildOf(deps.db, row.requestId)
-    return active ? { ok: false, reason: "active", buildId: active } : refused
-  }
   const reg = usable(deps)
   if (!reg.ok) return { ok: false, reason: "connection", state: reg.state }
 

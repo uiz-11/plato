@@ -45,6 +45,10 @@ export const BUILD_STAGES = [
 ] as const
 export type BuildStage = (typeof BUILD_STAGES)[number]
 
+/** The steps a rebuild can start from (v1.4 FR-006); Publish never. */
+export const REBUILD_STAGES = ["key_questions", "scope", "research"] as const
+export type RebuildStage = (typeof REBUILD_STAGES)[number]
+
 /** A stage's status (FR-018). */
 export const STAGE_STATUSES = [
   "waiting",

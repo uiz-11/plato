@@ -4,7 +4,9 @@
 import { STAGE_LABELS } from "@/lib/builder/machine"
 import {
   MAX_GATE_ATTEMPTS,
+  REBUILD_STAGES,
   type BuildStage,
+  type RebuildStage,
   type StageStatus,
 } from "@/lib/builder/types"
 import { plural } from "@/lib/engine/labels"
@@ -88,6 +90,12 @@ export function runningCall(
 export function pageStatusLine(d: BuildDetail, at: number): string {
   if (d.pausing)
     return `Pausing after the ${runningCall(d.runningStep)} now running`
+  // A course's failed step and its tries (v1.4 B4; D63).
+  const failed = d.stages.find((s) => s.stage === d.stage)
+  if (d.state === "not_built" && !d.part && failed?.status === "failed") {
+    const tries = Math.min(Math.max(failed.attempts, 1), MAX_GATE_ATTEMPTS)
+    return `Not built · stopped at ${STAGE_LABELS[d.stage]} after ${plural(tries, "try", "tries")}`
+  }
   return statusLine(d, at)
 }
 
@@ -307,4 +315,41 @@ export function oneLineReason(reason: string): string {
   return chars.length > REASON_CHARS
     ? `${chars.slice(0, REASON_CHARS).join("")}…`
     : line
+}
+
+export interface RebuildChoices {
+  /** One per step that has started, in order; Publish never (v1.4 D61). */
+  steps: { stage: RebuildStage; label: string; text: string }[]
+  /** Chosen when the dialog opens. */
+  chosen: RebuildStage
+}
+
+/**
+ * What **Rebuild from a step…** offers (v1.4 B5, D61): each started step
+ * with its result, and the build's current step chosen, or Research when
+ * that is Publish.
+ */
+export function rebuildChoices(
+  d: Pick<BuildDetail, "stage" | "stages">
+): RebuildChoices {
+  const steps = REBUILD_STAGES.flatMap((stage) => {
+    const s = d.stages.find((x) => x.stage === stage)
+    if (!s || s.attempts < 1) return []
+    const word = STAGE_STATUS_LABEL[s.status].toLowerCase()
+    const summary =
+      s.status === "passed" ? stageSummary(stage, s.result)?.summary : null
+    return [
+      {
+        stage,
+        label: STAGE_LABELS[stage],
+        text: summary ? `${word} · ${summary}` : word,
+      },
+    ]
+  })
+  const chosen: RebuildStage = (REBUILD_STAGES as readonly string[]).includes(
+    d.stage
+  )
+    ? (d.stage as RebuildStage)
+    : "research"
+  return { steps, chosen }
 }

@@ -144,7 +144,7 @@ test("the build page shows the stages, the pause and its recovery", async ({
   ).toContainText("Not started")
 })
 
-test("ended builds: Ready opens the course; a failed gate offers start-over", async ({
+test("ended builds: Ready opens the course; a failed course build offers no start-over (v1.4 D60, D63)", async ({
   page,
 }) => {
   seed
@@ -181,18 +181,15 @@ test("ended builds: Ready opens the course; a failed gate offers start-over", as
   await page.goto("/")
   await tiles(requests(page)).filter({ hasText: "Rome" }).click()
   await expect(page).toHaveURL("/builds/b-fail")
-  await expect(alert.getByRole("heading")).toHaveText(
-    "Couldn't build this course"
-  )
+  // A pre-v1.2 course build: Start over is gone and it gets no rebuild
+  // (B4; D60): only the rephrase hint (Known gaps).
+  await expect(alert.getByRole("heading")).toHaveText("Not built")
   await expect(alert).toContainText("Some claims still didn't match")
-  await alert.getByRole("button", { name: "Start over" }).click()
-  const confirm = page.getByRole("alertdialog", { name: "Start over?" })
-  await expect(confirm).toContainText("uses your ChatGPT plan again")
-  await confirm.getByRole("button", { name: "Start over" }).click()
-  // Not connected: nothing starts (FR-006).
-  await expect(
-    page.getByRole("alertdialog", { name: "Fix your ChatGPT connection" })
-  ).toBeVisible()
+  await expect(alert).toContainText("Try rephrasing it as a")
+  await expect(alert.getByRole("button")).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Build actions" })).toHaveCount(
+    0
+  )
 
   // A declined request offers no start-over (Edge Cases).
   await page.goto("/builds/b-no")

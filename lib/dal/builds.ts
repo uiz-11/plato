@@ -1,12 +1,6 @@
 import "server-only"
 
-import { existsSync } from "node:fs"
-import { join } from "node:path"
-
 import { and, desc, eq, gt, ne } from "drizzle-orm"
-
-import { RESUMABLE } from "@/lib/builder/stages"
-import type { BuildStage } from "@/lib/builder/types"
 
 import { requireLearner } from "@/lib/auth/learner"
 import { getChatGPT } from "@/lib/chatgpt/app"
@@ -17,8 +11,7 @@ import {
   type BuildDetail,
   type BuildSummary,
 } from "@/lib/builds/view"
-import { workspacesDir } from "@/lib/builds/app"
-import { canStartOver } from "@/lib/builds/requests"
+import { rebuildOffered } from "@/lib/builds/requests"
 import { now } from "@/lib/clock"
 import {
   catalogPublished,
@@ -36,13 +29,8 @@ import { readBuildBlock } from "./chatgpt"
 /** The build page (spec FR-015, FR-016; WF-D1–D4). */
 export interface BuildPageView {
   detail: BuildDetail
-  /** Start-over is offered: a gate used all its attempts (FR-010). */
-  canStartOver: boolean
-  /**
-   * Where a start-over begins: the stage that failed, keeping the ones that
-   * passed; null for Key questions (FR-010).
-   */
-  startOverAt: BuildStage | null
+  /** ⋯ offers **Rebuild from a step…** (v1.4 D60). */
+  canRebuild: boolean
   /** The connection's state now, for the alert's recovery action. */
   connection: ConnectionState
   /**
@@ -51,8 +39,14 @@ export interface BuildPageView {
    * never in the activity log (FR-015).
    */
   accounts: { startedOn: string | null; activeOn: string | null } | null
-  /** The failed build this one starts over, if it does (FR-010). */
-  startOverOf: string | null
+  /**
+   * The *Not built* build that cancelling this one goes back to: through
+   * `start_over_of`, past builds that ended cancelled (v1.4 D64). Null when
+   * the request goes back to *Not started*.
+   */
+  returnsTo: string | null
+  /** The rebuild that replaced this paused build, if one did (v1.4 D64). */
+  rebuiltAs: string | null
   /**
    * For a *Not built* build: the request's later in-app build (a start-over
    * from another tab, say), which the page points to instead. Null otherwise.
@@ -125,20 +119,14 @@ export async function getBuildPage(
       }
   }
 
-  // startOver refuses a request published since, so don't offer it.
+  // As `rebuildFromStep` decides it, short of the connection (D60).
   const roots = catalogRoots()
-  const offerStartOver =
-    canStartOver(db, buildId, readNotBuilt(roots.deployed)) &&
-    !catalogPublished(roots).some((p) => p.requestId === row?.requestId)
-
-  // As `startOver` decides it: the failed stage resumes when it can and the
-  // failed build's files are still there.
-  const startOverAt =
-    offerStartOver &&
-    RESUMABLE[detail.stage] &&
-    existsSync(join(workspacesDir(), buildId))
-      ? detail.stage
-      : null
+  const canRebuild = rebuildOffered(
+    db,
+    buildId,
+    readNotBuilt(roots.deployed),
+    catalogPublished(roots)
+  )
 
   const part =
     detail.part && detail.courseId
@@ -165,16 +153,50 @@ export async function getBuildPage(
 
   return {
     detail,
-    canStartOver: offerStartOver,
-    startOverAt,
+    canRebuild,
     laterBuild,
     laterByOperator: later?.origin === "operator",
     connection: status.state,
     accounts,
-    startOverOf: row?.startOverOf ?? null,
+    returnsTo: returnsTo(db, row?.startOverOf ?? null),
+    rebuiltAs:
+      detail.state === "cancelled"
+        ? (db
+            .select({ id: build.id })
+            .from(build)
+            .where(eq(build.startOverOf, buildId))
+            .orderBy(desc(build.seq))
+            .get()?.id ?? null)
+        : null,
     course,
     part,
   }
+}
+
+/**
+ * Follows `start_over_of` past cancelled builds to the first that ended
+ * *Not built* (v1.4 D64): a rebuild of a build the learner paused ended that
+ * build as cancelled, and cancelling the rebuild goes back further.
+ */
+function returnsTo(
+  db: ReturnType<typeof getDb>,
+  from: string | null
+): string | null {
+  const seen = new Set<string>()
+  let id = from
+  while (id && !seen.has(id)) {
+    seen.add(id)
+    const b = db
+      .select({ state: build.state, startOverOf: build.startOverOf })
+      .from(build)
+      .where(eq(build.id, id))
+      .get()
+    if (!b) return null
+    if (b.state === "not_built") return id
+    if (b.state !== "cancelled") return null
+    id = b.startOverOf
+  }
+  return null
 }
 
 /** What a lesson or checkpoint build's page offers (v1.2 D47, D48). */

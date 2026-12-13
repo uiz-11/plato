@@ -163,6 +163,12 @@ export class Seed {
       attempts?: number
       activity?: string[]
       minutesAgo?: number
+      /** An outline build (v1.2), not a pre-v1.2 whole-course one. */
+      targetKind?: "course" | "outline"
+      /** Results of passed stages, over the default Key questions one. */
+      results?: Record<string, unknown>
+      /** The build it starts over or rebuilds. */
+      startOverOf?: string
     }
   ): this {
     const stages = [
@@ -183,14 +189,15 @@ export class Seed {
       ).n ?? 0
     this.db
       .prepare(
-        `INSERT INTO build (id, seq, request_id, origin, state, stage, progress,
-           created_at, started_at, progress_at, updated_at)
-         VALUES (?, ?, ?, 'app', 'queued', ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO build (id, seq, request_id, origin, target_kind, state,
+           stage, progress, created_at, started_at, progress_at, updated_at)
+         VALUES (?, ?, ?, 'app', ?, 'queued', ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
         seq + 1,
         requestId,
+        opts.targetKind ?? "course",
         stage,
         stages.indexOf(stage) * 166,
         t,
@@ -217,12 +224,18 @@ export class Seed {
               ])
             : "waiting",
         before ? 1 : at && opts.state !== "queued" ? (opts.attempts ?? 1) : 0,
-        before && s === "key_questions"
-          ? JSON.stringify({ questions: ["Q1?", "Q2?", "Q3?"], policies: [] })
-          : null,
+        before && opts.results?.[s] !== undefined
+          ? JSON.stringify(opts.results[s])
+          : before && s === "key_questions"
+            ? JSON.stringify({ questions: ["Q1?", "Q2?", "Q3?"], policies: [] })
+            : null,
         t
       )
     }
+    if (opts.startOverOf)
+      this.db
+        .prepare("UPDATE build SET start_over_of = ? WHERE id = ?")
+        .run(opts.startOverOf, id)
     for (const [i, message] of (opts.activity ?? []).entries())
       this.db
         .prepare(
@@ -347,6 +360,19 @@ export class Seed {
       state: string
       pause_reason: string | null
     }[]
+  }
+
+  /** Every build and stage row, to prove an action wrote nothing. */
+  buildRows(): string {
+    return JSON.stringify(
+      this.db
+        .prepare(
+          `SELECT b.id, b.state, b.stage, s.stage AS s, s.status, s.attempts
+             FROM build b JOIN build_stage s ON s.build_id = b.id
+           ORDER BY b.seq, s.stage`
+        )
+        .all()
+    )
   }
 
   /** Ends a seeded build as cancelled, as another tab's Cancel would. */

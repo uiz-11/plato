@@ -8,6 +8,7 @@ import {
   buildActions,
   pageStatusLine,
   pausingStageText,
+  rebuildChoices,
   runningCall,
   shownStageStatus,
   formatAgo,
@@ -389,5 +390,109 @@ describe("the learner's pause on the build page (v1.4 T006; B1–B3, B11)", () =
               [...got].sort((x, y) => order.indexOf(x) - order.indexOf(y))
             ).toEqual(got)
           }
+  })
+})
+
+describe("Rebuild from a step (v1.4 T008; B4, B5, B8; D61, D63)", () => {
+  const kq = { questions: ["Q1?", "Q2?", "Q3?", "Q4?", "Q5?"], policies: [] }
+  const scope = { lessons: ["L1", "L2", "L3", "L4"] }
+  const detail = (over: Partial<BuildDetail> = {}): BuildDetail => ({
+    ...summary(),
+    state: "not_built",
+    stage: "research",
+    notBuiltReason: "3 claims didn't match their sources",
+    requestText: "How tides work",
+    stages: [
+      { stage: "key_questions", status: "passed", attempts: 1, result: kq },
+      { stage: "scope", status: "passed", attempts: 2, result: scope },
+      { stage: "research", status: "failed", attempts: 3, result: null },
+      { stage: "write", status: "waiting", attempts: 0, result: null },
+      { stage: "check", status: "waiting", attempts: 0, result: null },
+      { stage: "publish", status: "waiting", attempts: 0, result: null },
+    ],
+    activity: [],
+    runningStep: null,
+    ...over,
+  })
+
+  it("lists each started step with its result, the failed one chosen (B5)", () => {
+    expect(rebuildChoices(detail())).toEqual({
+      steps: [
+        {
+          stage: "key_questions",
+          label: "Key questions",
+          text: "passed · 5 questions",
+        },
+        { stage: "scope", label: "Scope", text: "passed · 4 lessons" },
+        { stage: "research", label: "Research", text: "failed" },
+      ],
+      chosen: "research",
+    })
+  })
+
+  it("lists only started steps, and a paused build's step as paused", () => {
+    const d = detail({
+      state: "paused",
+      stage: "scope",
+      stages: [
+        { stage: "key_questions", status: "passed", attempts: 1, result: kq },
+        { stage: "scope", status: "paused", attempts: 1, result: null },
+        { stage: "research", status: "waiting", attempts: 0, result: null },
+      ],
+    })
+    expect(rebuildChoices(d)).toEqual({
+      steps: [
+        {
+          stage: "key_questions",
+          label: "Key questions",
+          text: "passed · 5 questions",
+        },
+        { stage: "scope", label: "Scope", text: "paused" },
+      ],
+      chosen: "scope",
+    })
+  })
+
+  it("chooses Research after a failed Publish, and never lists Publish", () => {
+    const d = detail({
+      stage: "publish",
+      stages: [
+        { stage: "key_questions", status: "passed", attempts: 1, result: kq },
+        { stage: "scope", status: "passed", attempts: 1, result: scope },
+        {
+          stage: "research",
+          status: "passed",
+          attempts: 1,
+          result: { sources: [] },
+        },
+        { stage: "publish", status: "failed", attempts: 1, result: null },
+      ],
+    })
+    const { steps, chosen } = rebuildChoices(d)
+    expect(chosen).toBe("research")
+    expect(steps.map((s) => s.stage)).toEqual([
+      "key_questions",
+      "scope",
+      "research",
+    ])
+  })
+
+  it("says where a course stopped, and after how many tries (B4)", () => {
+    expect(pageStatusLine(detail(), 0)).toBe(
+      "Not built · stopped at Research after 3 tries"
+    )
+    const once = detail({
+      stage: "key_questions",
+      stages: [
+        { stage: "key_questions", status: "failed", attempts: 1, result: null },
+      ],
+    })
+    expect(pageStatusLine(once, 0)).toBe(
+      "Not built · stopped at Key questions after 1 try"
+    )
+    // A lesson build keeps today's line, with its card.
+    expect(
+      pageStatusLine(detail({ part: { kind: "lesson", id: "l1" } }), 0)
+    ).toBe("Not built")
   })
 })
