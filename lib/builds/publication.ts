@@ -26,6 +26,7 @@ import {
 import { join } from "node:path"
 
 import { and, eq, inArray } from "drizzle-orm"
+import { parse, stringify } from "yaml"
 
 import { courseHash } from "@/lib/builder/evidence"
 import { targetAudit, targetFiles, type Part } from "@/lib/builder/part"
@@ -50,6 +51,13 @@ import {
   PublishedManifest,
   type PublishedEntry,
 } from "@/lib/content/schema"
+import {
+  byOf,
+  CORRECTIONS_FILE,
+  CORRECTIONS_PATH,
+  Correction,
+  CorrectionsFile,
+} from "@/lib/content/corrections"
 import { validateCourse } from "@/lib/content/validate"
 import type { Db } from "@/lib/db/client"
 import { copyListed, readBuiltList } from "@/lib/db/files"
@@ -378,6 +386,49 @@ function partFiles(root: string, courseId: string, part: Part) {
   }
 }
 
+/** The corrections a part build kept (v1.5 D14), as Check wrote them. */
+const KeptCorrections = CorrectionsFile.extend({
+  corrections: CorrectionsFile.shape.corrections.element
+    .omit({ by: true, at: true })
+    .array(),
+})
+
+function keptCorrections(root: string) {
+  const path = join(root, CORRECTIONS_PATH)
+  return existsSync(path)
+    ? KeptCorrections.parse(JSON.parse(readFileSync(path, "utf8"))).corrections
+    : []
+}
+
+/**
+ * Appends a build's corrections to a course folder's `corrections.yaml`,
+ * each with its target and the publish time, skipping one already there for
+ * that target, so a retry leaves one entry (v1.5 D19).
+ */
+function appendCorrections(
+  dir: string,
+  kept: ReturnType<typeof keptCorrections>,
+  by: string,
+  at: string
+): void {
+  const path = join(dir, CORRECTIONS_FILE)
+  const existing: Correction[] = existsSync(path)
+    ? CorrectionsFile.parse(
+        parse(readFileSync(path, "utf8"), { schema: "failsafe" })
+      ).corrections
+    : []
+  const added = kept
+    .filter(
+      (k) =>
+        !existing.some(
+          (e) => e.lesson === k.lesson && e.passage === k.passage && e.by === by
+        )
+    )
+    .map((k) => ({ ...k, by, at }))
+  if (added.length)
+    writeAtomic(path, stringify({ corrections: [...existing, ...added] }))
+}
+
 async function publishPartLocked(
   deps: PublisherDeps,
   c: { courseId: string; root: string; part: Part }
@@ -397,6 +448,7 @@ async function publishPartLocked(
     publishedAt: new Date(deps.now()).toISOString(),
   }
   const next = { built: [...list.built, listed] }
+  const kept = keptCorrections(c.root)
 
   // (3) The live course's listed content with the part added, checked.
   const stage = join(deps.roots.built, STAGING, randomUUID())
@@ -408,6 +460,8 @@ async function publishPartLocked(
       cpSync(join(from, f), join(staged, f))
     }
     writeFileSync(join(staged, "built.json"), JSON.stringify(next, null, 1))
+    // The corrections are checked with the course they join (D19).
+    appendCorrections(staged, kept, byOf(c.part), listed.publishedAt)
     const errors = validateCourse(c.courseId, {
       root: stage,
       publish: true,
@@ -426,6 +480,9 @@ async function publishPartLocked(
     mkdirSync(join(live, f, ".."), { recursive: true })
     cpSync(join(from, f), join(live, f))
   }
+  // (4b) The corrections, before the listing: the loader shows only those
+  // whose target the listing names, and a retry adds none twice (D19).
+  appendCorrections(live, kept, byOf(c.part), listed.publishedAt)
   // (5) The lesson's passages, before the listing (D21).
   if (c.part.kind === "lesson") {
     const passages = join("passages", `${c.part.id}.json`)

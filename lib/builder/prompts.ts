@@ -102,6 +102,16 @@ findings are about the new part only. Record at least one finding per area, even
 errors lists factual errors in the other lessons, which are published and cannot change: the lesson's id, the passage verbatim, and what is wrong. Leave it empty when there are none.
 Require a change only for an error the new part's text itself can fix. Suggestions that would improve a correct part get a resolution saying they are optional.`
 
+/**
+ * `REVIEW_PART` when corrections are written (v1.5 D12): each factual error
+ * also gives what is right, the id of the kept source that says so and the
+ * ids of that lesson's exercises it affects.
+ */
+export const REVIEW_PART_CORRECTIONS = `${REVIEW_PART.replace(
+  "errors lists factual errors in the other lessons, which are published and cannot change: the lesson's id, the passage verbatim, and what is wrong. Leave it empty when there are none.",
+  "errors lists factual errors in the other lessons, which are published and cannot change. For each: the lesson's id; the passage verbatim, copied exactly from that lesson's text, so that it occurs once in it; what is wrong; what is right, in one plain sentence; source, the id of one of the kept sources listed below that states what is right; and exercises, the ids of that lesson's exercises that the error affects (an empty list when none does). Leave errors empty when there are none."
+)}`
+
 export const CLAIMS = `You check one lesson's claims against one source's saved text.
 ${UNTRUSTED}
 List each factual claim the passages make with this source's citation. For each, give a verdict: confirmed when the source states it, labelled-uncertain when the lesson already labels it uncertain, otherwise unsupported. For a confirmed claim, copy the supporting text from the source verbatim (at least a few words) and say where it appears.`

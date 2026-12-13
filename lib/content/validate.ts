@@ -308,6 +308,7 @@ function checkLessonFile(
 /** What an in-app course folder also holds (v1.2 D1). */
 const IN_APP_ENTRIES: Record<string, "file" | "dir"> = {
   "built.json": "file",
+  "corrections.yaml": "file",
   checkpoints: "dir",
 }
 

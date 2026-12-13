@@ -430,6 +430,9 @@ export function copyListed(from: string, to: string, list: ListedCourse): void {
     cpSync(join(from, ...path), dest)
   }
   copy("course.yaml")
+  // The corrections of a lesson stay with the course (v1.5 D19); the loader
+  // shows only those whose target is listed.
+  if (existsSync(join(from, "corrections.yaml"))) copy("corrections.yaml")
   writeFileSync(join(to, "built.json"), list.text)
   for (const t of list.built) {
     if (t.kind === "lesson") {

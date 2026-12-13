@@ -142,6 +142,26 @@ export const PartReviewOut = ReviewOut.extend({
 })
 export type PartReviewOut = z.infer<typeof PartReviewOut>
 
+/**
+ * The same review when corrections are written (v1.5 D12): each error also
+ * says what is right, which kept source says so and which exercises of that
+ * lesson it affects. A strict structured output cannot make a field optional,
+ * so this is a second output beside `PartReviewOut`, not a field of it.
+ */
+export const PartReviewCorrectionsOut = ReviewOut.extend({
+  errors: z.array(
+    z.strictObject({
+      lesson: Text,
+      passage: Text,
+      issue: Text,
+      right: Text,
+      source: Text,
+      exercises: z.array(Text),
+    })
+  ),
+})
+export type PartReviewCorrectionsOut = z.infer<typeof PartReviewCorrectionsOut>
+
 /** The kept source list, as the Research gate passes it on. */
 export interface KeptSource {
   id: string
