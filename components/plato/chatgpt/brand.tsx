@@ -122,7 +122,8 @@ export function PlanUsage({ className }: { className?: string }) {
       <ChatGPTLogo className="size-3.5" />
       <span>Using ChatGPT plan</span>
       <span aria-hidden>·</span>
-      <ManageUsageLink className="text-foreground" />
+      {/* 44 px to tap on a phone; a sentence's link keeps its size (#189). */}
+      <ManageUsageLink className="inline-flex min-h-11 items-center text-foreground md:min-h-0" />
     </span>
   )
 }

@@ -81,7 +81,7 @@ function GoDeeper({ links }: { links: Link[] }) {
             href={l.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 md:min-h-0"
+            className="inline-flex min-h-11 min-w-11 items-center font-medium text-foreground underline underline-offset-4 md:min-h-0 md:min-w-0"
           >
             {l.title}
           </a>

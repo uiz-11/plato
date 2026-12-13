@@ -78,7 +78,8 @@
   --muted-foreground: oklch(0.556 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  /* Red text passes 4.5:1 on its own 10–15% tint and on white (#187). */
+  --destructive: oklch(0.505 0.213 27.518);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   /* Darker than the stock 0.708 so focus rings reach 3:1 (WCAG 1.4.11). */
@@ -116,7 +117,8 @@
   --muted-foreground: oklch(0.708 0 0);
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
+  /* Red text passes 4.5:1 on its own 20–25% tint and on the popover (#187). */
+  --destructive: oklch(0.77 0.14 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
