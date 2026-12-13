@@ -376,6 +376,30 @@ export class Seed {
     )
   }
 
+  /**
+   * Queues a seeded build again, its stages as they were, as *Continue
+   * build* or *Rebuild from a step…* from a later step leave it (v1.5 T006):
+   * a queued build that has started a step. Hold the queue in front of it.
+   */
+  requeue(id: string): this {
+    this.db
+      .prepare(
+        `UPDATE build SET state = 'queued', pause_reason = NULL,
+           finished_at = NULL, updated_at = ? WHERE id = ?`
+      )
+      .run(Date.now(), id)
+    return this
+  }
+
+  /** A request's saved text. */
+  requestText(id: string): string | undefined {
+    return (
+      this.db
+        .prepare("SELECT text FROM course_request WHERE id = ?")
+        .get(id) as { text: string } | undefined
+    )?.text
+  }
+
   /** Ends a seeded build as cancelled, as another tab's Cancel would. */
   cancelBuild(id: string): this {
     this.db

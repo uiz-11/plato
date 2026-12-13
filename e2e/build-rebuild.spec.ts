@@ -146,7 +146,11 @@ test("a failed outline build has no card and no Try again; ⋯ opens the dialog 
   for (const name of ["Start over", "Try again"])
     await expect(page.getByRole("button", { name })).toHaveCount(0)
   await shot(page, info, "B4-failed-at-research")
-  expect(await menu(page)).toEqual(["Rebuild from a step…", "Delete request…"])
+  expect(await menu(page)).toEqual([
+    "Edit request…",
+    "Rebuild from a step…",
+    "Delete request…",
+  ])
   await page.getByRole("menuitem", { name: "Rebuild from a step…" }).click()
 
   // B5: only started steps, with their results, and the plan line.
@@ -271,6 +275,7 @@ test("a paused build is rebuilt from Scope only on confirm, which opens the new 
   await expect(status(page)).toHaveText(/^Paused by you · /)
   expect(await menu(page)).toEqual([
     "Continue build",
+    "Edit request…",
     "Rebuild from a step…",
     "Cancel build",
     "Delete request…",

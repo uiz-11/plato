@@ -15,6 +15,9 @@ import {
   type BuildSummary,
 } from "@/lib/builds/view"
 import { workspacesDir } from "@/lib/builds/app"
+import { editSeen } from "@/lib/builds/edit"
+import type { EditOffer, EditSeen } from "@/lib/builds/edit-offer"
+import { editOffer } from "@/lib/builds/edit-offer"
 import { rebuildOffered } from "@/lib/builds/requests"
 import { now } from "@/lib/clock"
 import { catalogPublished, catalogRoots, getCourse } from "@/lib/content/load"
@@ -56,6 +59,12 @@ export interface BuildPageView {
    * from another tab, say), which the page points to instead. Null otherwise.
    */
   laterBuild: string | null
+  /**
+   * **Edit request…** (v1.5 B1): what its dialog is opened on and its button,
+   * or null when ⋯ does not offer it here: this build is not the request's
+   * latest outline build (D43), or the table offers no edit for its state.
+   */
+  edit: { seen: EditSeen; offer: EditOffer } | null
   /** The published course, once *Done* (WF-D4). */
   course: { id: string; title: string; meta: string } | null
   /**
@@ -120,7 +129,23 @@ export async function getBuildPage(
 
   // As `rebuildFromStep` decides it, short of the connection (D60).
   const roots = catalogRoots()
-  const canRebuild = rebuildOffered(db, buildId, catalogPublished(roots))
+  const published = catalogPublished(roots)
+  const canRebuild = rebuildOffered(db, buildId, published)
+
+  // Only on the build the edit is about, never on one a later build
+  // replaced (plan: Save and rebuild; D51).
+  let edit: BuildPageView["edit"] = null
+  if (row && !detail.part) {
+    const seen = editSeen(db, row.requestId)
+    const offer =
+      seen.buildId === buildId
+        ? editOffer(
+            seen,
+            published.some((p) => p.requestId === row.requestId)
+          )
+        : null
+    if (offer) edit = { seen, offer }
+  }
 
   const part =
     detail.part && detail.courseId
@@ -162,6 +187,7 @@ export async function getBuildPage(
             .orderBy(desc(build.seq))
             .get()?.id ?? null)
         : null,
+    edit,
     course,
     part,
   }

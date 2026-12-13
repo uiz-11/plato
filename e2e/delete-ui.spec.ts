@@ -357,7 +357,8 @@ test("Delete request… on an outline build page while the request has no course
   // The dialog quotes the request, with the build line while it is active.
   await page.goto("/builds/b-paused")
   await page.getByRole("button", { name: "Build actions" }).click()
-  // B1: a divider right before Delete request….
+  // v1.5 B1: Delete request… is in the last group, with Cancel build, after
+  // a divider.
   await expect(
     page.getByRole("menuitem", { name: "Delete request…" })
   ).toBeVisible()
@@ -372,7 +373,7 @@ test("Delete request… on an outline build page while the request has no course
           : (e.textContent ?? "").trim()
       )
     )
-  expect(order.slice(-2)).toEqual(["—", "Delete request…"])
+  expect(order.slice(-3)).toEqual(["—", "Cancel build", "Delete request…"])
   await page.getByRole("menuitem", { name: "Delete request…" }).click()
   const d = dialog(page)
   await expect(d.getByRole("heading")).toHaveText("Delete this request?")
@@ -395,7 +396,7 @@ test("Delete request… on an outline build page while the request has no course
   expect(seed.builds().some((b) => b.id === "b-notbuilt")).toBe(false)
 })
 
-test("a Not started tile's ⋯ has Build course and Delete request…; other tiles have none @phone", async ({
+test("a Not started tile's ⋯ has Build course, Edit request… and Delete request…; other tiles have none @phone", async ({
   page,
 }) => {
   const text = "Why volcanoes erupt, for a trip to Iceland."
@@ -414,9 +415,10 @@ test("a Not started tile's ⋯ has Build course and Delete request…; other til
   await tile(text).getByRole("button", { name: "Request actions" }).click()
   await expect(page.getByRole("menuitem")).toHaveText([
     "Build course",
+    "Edit request…",
     "Delete request…",
   ])
-  // C9: Delete request… after a divider.
+  // C9: Delete request… after a divider (v1.5 B4: each in its group).
   const order = await page
     .locator(
       "[data-slot=dropdown-menu-item], [data-slot=dropdown-menu-separator]"
@@ -428,7 +430,13 @@ test("a Not started tile's ⋯ has Build course and Delete request…; other til
           : (e.textContent ?? "").trim()
       )
     )
-  expect(order).toEqual(["Build course", "—", "Delete request…"])
+  expect(order).toEqual([
+    "Build course",
+    "—",
+    "Edit request…",
+    "—",
+    "Delete request…",
+  ])
   await page.getByRole("menuitem", { name: "Delete request…" }).click()
   const d = dialog(page)
   await expect(d).toContainText(`“${text}”`)

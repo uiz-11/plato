@@ -38,6 +38,7 @@ import {
 import {
   activityByStage,
   announcement,
+  BUILD_ACTION_GROUP,
   BUILD_ACTION_LABEL,
   buildActions,
   currentActivity,
@@ -60,6 +61,7 @@ import { COURSE_MISSING } from "@/lib/engine/status"
 import { cn } from "@/lib/utils"
 
 import { useBuildEvents } from "./build-events"
+import { useEditRequest, type EditTarget } from "./edit-request"
 import { RebuildDialog } from "./rebuild-dialog"
 import { ManageUsageButton, USAGE_LIMIT } from "./start-build"
 import type { RequestDeletion } from "@/lib/courses/delete-copy"
@@ -93,6 +95,7 @@ const STALE = "This build changed. Check it and try again."
 const SHOWN = new Set<BuildAction>([
   "pause",
   "continue",
+  "edit",
   "rebuild",
   "cancel",
   "delete",
@@ -113,13 +116,31 @@ const TAP = "min-h-11 md:min-h-0"
 
 export function BuildView({ view }: { view: BuildPageView }) {
   const live = useBuildEvents().detail
-  // The stream's copy once it arrives; the server's until then.
-  const d: BuildDetail = live && live.id === view.detail.id ? live : view.detail
+  // The stream's copy once it arrives; the server's until then. The
+  // request's text is the server's: the stream sends it once, and an edit
+  // changes it with no build event (v1.5 FR-006; D55).
+  const d: BuildDetail =
+    live && live.id === view.detail.id
+      ? {
+          ...live,
+          request: view.detail.request,
+          requestText: view.detail.requestText,
+        }
+      : view.detail
   const now = useNow()
   const active = ACTIVE.has(d.state)
   const logs = activityByStage(d.activity)
+  // Edit only where the server offers it, for the state it rendered: the
+  // stream can show a newer state before the page's refresh lands (D51).
+  const edit =
+    view.edit &&
+    view.edit.seen.buildId === d.id &&
+    view.edit.seen.state === d.state &&
+    !d.pausing
+      ? view.edit
+      : null
   // Rebuild only where `rebuildFromStep` would take it (D60).
-  const actions = buildActions(d).filter(
+  const actions = buildActions(d, !!edit).filter(
     (a) => SHOWN.has(a) && (a !== "rebuild" || view.canRebuild)
   )
   // A failed outline step says why when the page has no card (B4; D63).
@@ -157,6 +178,14 @@ export function BuildView({ view }: { view: BuildPageView }) {
             actions={actions}
             detail={d}
             keepsFiles={view.rebuildKeepsFiles}
+            edit={
+              edit && {
+                requestId: d.requestId,
+                text: d.requestText,
+                seen: edit.seen,
+                offer: edit.offer,
+              }
+            }
             request={{
               requestId: d.requestId,
               text: d.requestText,
@@ -731,7 +760,10 @@ export function BuildMenu({
   detail,
   keepsFiles = true,
   request,
+  edit,
 }: {
+  /** What **Edit request…** opens its dialog on (v1.5 B1). */
+  edit?: EditTarget | null
   part?: string
   /** What **Delete request…**'s dialog says (D51); an outline build's page. */
   request?: RequestDeletion
@@ -749,6 +781,7 @@ export function BuildMenu({
   const [rebuild, setRebuild] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const { pending, run } = useAction()
+  const editing = useEditRequest()
 
   function cancel() {
     setConfirm(false)
@@ -775,6 +808,7 @@ export function BuildMenu({
         }
       ),
     continue: () => run(() => continueBuild(buildId), continueRefused),
+    edit: edit ? () => editing.open(edit) : undefined,
     rebuild: () => setRebuild(true),
     cancel: () => setConfirm(true),
     delete: request ? () => setDeleting(true) : undefined,
@@ -811,8 +845,12 @@ export function BuildMenu({
           )}
           {actions.map((a, i) => (
             <Fragment key={a}>
-              {/* B1: a divider before Delete request…, the destructive one. */}
-              {a === "delete" && i > 0 && <DropdownMenuSeparator />}
+              {/* v1.5 B1: a divider between groups; an empty group has none. */}
+              {i > 0 &&
+                BUILD_ACTION_GROUP[a] !==
+                  BUILD_ACTION_GROUP[actions[i - 1]] && (
+                  <DropdownMenuSeparator />
+                )}
               <DropdownMenuItem
                 className="min-h-11 md:min-h-8"
                 disabled={pending}
@@ -826,6 +864,7 @@ export function BuildMenu({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+      {editing.dialog}
       {request && (
         <RequestDeleteDialog
           open={deleting}
