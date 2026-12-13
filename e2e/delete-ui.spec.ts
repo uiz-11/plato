@@ -143,6 +143,25 @@ test("Delete course…: ⋯ after the title, the dialog's lines, Cancel and Esc 
     const cancel = await d.getByRole("button", { name: "Cancel" }).boundingBox()
     expect(act!.y).toBeLessThan(cancel!.y)
   }
+  // C7, WF-I: 44 px buttons below 768, at 767 too where they sit side by side; 32 px from 768.
+  await page.waitForTimeout(300) // after the dialog's zoom-in
+  const heights = async () =>
+    Promise.all(
+      ["Cancel", "Delete course"].map(async (name) =>
+        Math.round(
+          (await d.getByRole("button", { name }).boundingBox())!.height
+        )
+      )
+    )
+  if (phone) {
+    for (const h of await heights()) expect(h).toBeGreaterThanOrEqual(44)
+    const size = page.viewportSize()!
+    await page.setViewportSize({ width: 767, height: size.height })
+    for (const h of await heights()) expect(h).toBeGreaterThanOrEqual(44)
+    await page.setViewportSize(size)
+  } else {
+    expect(await heights()).toEqual([32, 32])
+  }
 
   // Esc, Cancel and a click outside write nothing.
   const before = JSON.stringify(seed.learnerRows())

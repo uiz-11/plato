@@ -14,8 +14,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+
 import { afterDelete, clearCourseKeys } from "@/lib/courses/delete-copy"
 import type { DeleteResult } from "@/lib/courses/delete"
+
+/** 44 px tall on touch widths, stacked full width; 32 px from 768 (wireframes C7, WF-I). */
+const TAP = "min-h-11 md:min-h-0"
 
 /**
  * The confirm for **Delete course…** and **Delete request…** (v1.4 C2–C5,
@@ -108,12 +112,18 @@ export function DeleteDialog({
           <Button
             ref={cancel}
             variant="outline"
+            className={TAP}
             disabled={pending}
             onClick={() => onOpenChange(false)}
           >
             Cancel
           </Button>
-          <Button variant="destructive" disabled={pending} onClick={confirm}>
+          <Button
+            variant="destructive"
+            className={TAP}
+            disabled={pending}
+            onClick={confirm}
+          >
             {pending ? "Deleting…" : failed ? "Try again" : confirmLabel}
           </Button>
         </AlertDialogFooter>
