@@ -330,6 +330,7 @@ function Stage({
   const label = STAGE_LABELS[stage.stage]
   const summary =
     stage.status === "passed" ? stageSummary(stage.stage, stage.result) : null
+  const wraps = shown === "failed" && !!failedReason
   const status = pausing
     ? pausingText
     : shown === "failed" && failedReason
@@ -344,6 +345,8 @@ function Stage({
           aria-hidden
           className={cn(
             "size-4 shrink-0",
+            // A failed step's reason can wrap: the icon stays on its first line.
+            wraps && "mt-0.5",
             (shown === "running" || shown === "fixing") &&
               "animate-spin motion-reduce:animate-none",
             shown === "waiting" && "text-muted-foreground"
@@ -390,7 +393,14 @@ function Stage({
       data-status={pausing ? "pausing" : shown}
       aria-current={current ? "step" : undefined}
     >
-      <div className="flex min-h-8 items-center gap-2">{head}</div>
+      <div
+        className={cn(
+          "flex min-h-8 gap-2",
+          wraps ? "items-start py-1.5" : "items-center"
+        )}
+      >
+        {head}
+      </div>
       {stage.status !== "waiting" && <Log entries={log} indent />}
     </li>
   )

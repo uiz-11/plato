@@ -95,7 +95,8 @@ export function RebuildDialog({
           data-slot="rebuild-dialog"
           className="data-[size=default]:max-w-[calc(100%-2rem)] data-[size=default]:sm:max-w-md"
         >
-          <AlertDialogHeader>
+          {/* Left-aligned on a phone too, as B8 draws it. */}
+          <AlertDialogHeader className="place-items-start text-left">
             <AlertDialogTitle id={titleId}>
               Rebuild from which step?
             </AlertDialogTitle>
