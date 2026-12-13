@@ -60,6 +60,7 @@ import {
   takenCourseIds,
   type CancelResult,
   type PublisherDeps,
+  withPublicationLock,
 } from "./publication"
 import { followPublication } from "./follow"
 import { frontOfQueue } from "./queue"
@@ -274,6 +275,23 @@ export class BuildRunner {
     )
     if (result.cancelled) await this.cleanUp(buildId)
     this.poke()
+    return result
+  }
+
+  /**
+   * Runs `write` under the publication lock, as `cancel` and `replace` are,
+   * so no course publishes while it reads the catalog and writes; then
+   * cleans up the build it ended, if any (v1.5 FR-006). `write` must be
+   * synchronous and do its writes in one transaction.
+   */
+  async exclusive<T>(
+    write: () => { result: T; ended: string | null }
+  ): Promise<T> {
+    const { result, ended } = await withPublicationLock(
+      this.deps.roots.built,
+      write
+    )
+    if (ended) await this.cleanUp(ended)
     return result
   }
 

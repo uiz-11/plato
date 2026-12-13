@@ -22,6 +22,7 @@ import {
 import { passGate } from "./builder-gate"
 import { appDisplayCheck } from "./display"
 import { builderFixture } from "./fixture-hook"
+import type { EditDeps } from "./edit"
 import type { ActionDeps } from "./requests"
 import { BuildRunner, type RunnerDeps } from "./runner"
 
@@ -138,4 +139,9 @@ export function actionDeps(): ActionDeps {
     }),
     now,
   }
+}
+
+/** What *Edit request…* uses in the app (`./edit`): the actions' deps. */
+export function editDeps(): EditDeps {
+  return { ...actionDeps(), runner: getRunner() }
 }
