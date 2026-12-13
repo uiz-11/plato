@@ -170,8 +170,9 @@ export async function editRequest(
           result: { ok: true, buildId: newId, usageLimited: reg.usageLimited },
           ended: ends ? old : null,
         }
-      },
-      { behavior: "immediate" }
+      }
+      // Immediate, as `openDb` starts every transaction (v1.2 D25): no other
+      // connection writes between the re-read and the write.
     )
   )
   if (result.ok && result.buildId) deps.runner.poke()
