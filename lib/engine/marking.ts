@@ -200,8 +200,8 @@ export function isWrongSure(answer: MarkedAnswer): boolean {
 
 /**
  * Whether the item at `index` is a retry: the same key appears earlier in the
- * queue. Retries are stored with `is_retry` and never touch the schedule,
- * mastery or the checkpoint score.
+ * queue. Retries are stored with `is_retry` and never touch the schedule
+ * or the checkpoint score.
  */
 export function isRetryAt<T>(
   queue: readonly T[],

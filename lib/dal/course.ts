@@ -7,7 +7,6 @@ import { cache } from "react"
 
 import { ACTIVE_BUILD_STATES } from "@/lib/builder/types"
 import { requireLearner } from "@/lib/auth/learner"
-import { today } from "@/lib/clock"
 import {
   getRenderedCourse,
   getRenderedLesson,
@@ -15,7 +14,7 @@ import {
 } from "@/lib/content/render"
 import type { CourseDeletion } from "@/lib/courses/delete-copy"
 import { getDb } from "@/lib/db/client"
-import { answerNote, conceptSchedule } from "@/lib/db/schema"
+import { answerNote } from "@/lib/db/schema"
 import type { BuildBlock } from "@/lib/chatgpt/state"
 import {
   buildBlockLine,
@@ -32,12 +31,6 @@ import {
   unbuiltLine,
   waitsForConnection,
 } from "@/lib/engine/labels"
-import {
-  mastery,
-  MASTERY_DOTS,
-  MASTERY_LABEL,
-  type Mastery,
-} from "@/lib/engine/mastery"
 import {
   checkpointNumber,
   checkpointStatus,
@@ -251,15 +244,6 @@ function partRow(
 
 // --- Syllabus (WF-C1) -------------------------------------------------------
 
-export interface ConceptMastery {
-  conceptId: string
-  statement: string
-  mastery: Mastery
-  label: string
-  /** Filled dots out of four. */
-  dots: number
-}
-
 export interface SyllabusLesson {
   lessonId: string
   number: number
@@ -267,8 +251,6 @@ export interface SyllabusLesson {
   status: LessonStatus
   /** "Completed", "In progress · at Recall", … */
   statusLabel: string
-  /** The concepts' mastery, for a *Completed* lesson's disclosure. */
-  mastery: ConceptMastery[] | null
   /** What the ⋯ menu offers (§9.4). */
   menu: "skip" | "unskip" | null
   /** An unbuilt lesson's build status, shown instead of its learning one. */
@@ -302,32 +284,9 @@ export interface SyllabusView {
 
 export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
   const c = await courseOr404(courseId)
-  const day = today()
-  const schedules = new Map(
-    getDb()
-      .select()
-      .from(conceptSchedule)
-      .where(eq(conceptSchedule.courseId, courseId))
-      .all()
-      .map((r) => [r.conceptId, r])
-  )
   const rendered = getRenderedCourse(courseId)
   if (!rendered) notFound()
   const { completed, total } = completedCount(c)
-
-  const conceptMastery = (lessonId: string): ConceptMastery[] =>
-    c.loaded.lessonsById.get(lessonId)!.lesson.concepts.map((k) => {
-      const row = schedules.get(k.id)
-      // A completed lesson always has rows (§7.4); none reads as not reviewed.
-      const m: Mastery = row ? mastery(row, day) : "not_yet_reviewed"
-      return {
-        conceptId: k.id,
-        statement: k.statement,
-        mastery: m,
-        label: MASTERY_LABEL[m],
-        dots: MASTERY_DOTS[m],
-      }
-    })
 
   // v1.3 D15: rendered with the page, from the memoized HAST.
   const reread = (lessonId: string): SyllabusLesson["reread"] => {
@@ -378,7 +337,6 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
             status,
             c.lessons.get(id)?.position ?? null
           ),
-          mastery: status === "completed" ? conceptMastery(id) : null,
           reread: status === "completed" ? reread(id) : null,
           // Only a built lesson can be skipped (lessons.ts refuses others).
           menu: !c.loaded.lessonsById.has(id)

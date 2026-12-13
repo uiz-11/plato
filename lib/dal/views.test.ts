@@ -419,10 +419,9 @@ describe("getSyllabusView", () => {
       [4, "Not started", "skip"],
     ])
     expect(m2.checkpoint.label).toBe("Locked")
-    expect(m1.lessons[1].mastery).toBeNull()
   })
 
-  it("lists a completed lesson's concepts with their mastery", async () => {
+  it("shows a reviewed, completed lesson with no mastery (v1.5 FR-007)", async () => {
     putLesson(db, ENC, "symmetric-ciphers", { at: at - 1e8, day: "2026-11-01" })
     putSchedule(db, ENC, "c-shared-key", {
       dueDay: "2026-12-20",
@@ -431,36 +430,19 @@ describe("getSyllabusView", () => {
       laterDayReviews: 3,
       lastGrade: "remembered",
     })
-    putSchedule(db, ENC, "c-kerckhoffs", {
-      dueDay: "2026-11-23",
-      lastEventDay: "2026-11-21",
-      intervalDays: 2,
-      laterDayReviews: 1,
-      lastGrade: "partly",
-    })
-    putSchedule(db, ENC, "c-key-length", {
-      dueDay: "2026-11-25",
-      lastEventDay: "2026-11-01",
-    })
     const view = await getSyllabusView(ENC)
-    expect(view.modules[0].lessons[0].mastery).toEqual([
-      expect.objectContaining({
-        conceptId: "c-shared-key",
-        mastery: "strong",
-        label: "Strong",
-        dots: 4,
-      }),
-      expect.objectContaining({
-        conceptId: "c-kerckhoffs",
-        mastery: "shaky",
-        dots: 1,
-      }),
-      expect.objectContaining({
-        conceptId: "c-key-length",
-        mastery: "not_yet_reviewed",
-        dots: 0,
-      }),
+    const [l1] = view.modules[0].lessons
+    expect(Object.keys(l1).sort()).toEqual([
+      "build",
+      "lessonId",
+      "menu",
+      "number",
+      "reread",
+      "status",
+      "statusLabel",
+      "title",
     ])
+    expect(l1).toMatchObject({ status: "completed", menu: null })
   })
 })
 

@@ -6,7 +6,6 @@ import type { BuildBlock } from "@/lib/chatgpt/state"
 import type { Course, ExerciseType } from "@/lib/content/schema"
 
 import type { RecallRating } from "./marking"
-import { MASTERY_LABEL } from "./mastery"
 import {
   checkpointNumber,
   checkpointStatus,
@@ -23,8 +22,6 @@ import {
 } from "./status"
 import type { LessonStep } from "./lesson"
 import type { AttemptContext, Confidence, Grade, LessonPosition } from "./types"
-
-export { MASTERY_LABEL }
 
 /** "1 review", "9 reviews". */
 export function plural(n: number, one: string, many = `${one}s`): string {
