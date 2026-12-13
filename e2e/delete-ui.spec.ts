@@ -17,6 +17,8 @@ import { ENC, LEAP, Seed } from "./seed"
 const COURSE = "delete-ui-tides-7q2w"
 const REQUEST = "5d1e2f3a-4b5c-4d6e-8f7a-9b0c1d2e3f4a"
 const [L1, L2] = LESSONS
+const COURSE_LEAD_TEXT =
+  "The course and everything you've done in it will be deleted:"
 
 let seed: Seed
 test.beforeEach(() => {
@@ -128,6 +130,11 @@ test("Delete course…: ⋯ after the title, the dialog's lines, Cancel and Esc 
   )
   // Focus starts on Cancel (C2 note 3).
   await expect(d.getByRole("button", { name: "Cancel" })).toBeFocused()
+  // Left-aligned at every width, the phone's too (C7; design walkthrough).
+  for (const el of [d.getByRole("heading"), d.getByText(COURSE_LEAD_TEXT)])
+    expect(await el.evaluate((e) => getComputedStyle(e).textAlign)).toMatch(
+      /^(left|start)$/
+    )
   if (phone) {
     // C7: the action above Cancel.
     const act = await d
@@ -341,6 +348,22 @@ test("Delete request… on an outline build page while the request has no course
   // The dialog quotes the request, with the build line while it is active.
   await page.goto("/builds/b-paused")
   await page.getByRole("button", { name: "Build actions" }).click()
+  // B1: a divider right before Delete request….
+  await expect(
+    page.getByRole("menuitem", { name: "Delete request…" })
+  ).toBeVisible()
+  const order = await page
+    .locator(
+      "[data-slot=dropdown-menu-item], [data-slot=dropdown-menu-separator]"
+    )
+    .evaluateAll((els) =>
+      els.map((e) =>
+        e.dataset.slot === "dropdown-menu-separator"
+          ? "—"
+          : (e.textContent ?? "").trim()
+      )
+    )
+  expect(order.slice(-2)).toEqual(["—", "Delete request…"])
   await page.getByRole("menuitem", { name: "Delete request…" }).click()
   const d = dialog(page)
   await expect(d.getByRole("heading")).toHaveText("Delete this request?")

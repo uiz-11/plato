@@ -1,6 +1,13 @@
 "use client"
 
-import { useEffect, useId, useRef, useState, useTransition } from "react"
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+} from "react"
 import Link from "next/link"
 import { unstable_rethrow, useRouter } from "next/navigation"
 import {
@@ -38,6 +45,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -838,17 +846,20 @@ export function BuildMenu({
               View build
             </DropdownMenuItem>
           )}
-          {actions.map((a) => (
-            <DropdownMenuItem
-              key={a}
-              className="min-h-11 md:min-h-8"
-              disabled={pending}
-              // Only Delete request… is red; Cancel build is plain (B1, C8).
-              variant={a === "delete" ? "destructive" : "default"}
-              onClick={onSelect[a]}
-            >
-              {BUILD_ACTION_LABEL[a]}
-            </DropdownMenuItem>
+          {actions.map((a, i) => (
+            <Fragment key={a}>
+              {/* B1: a divider before Delete request…, the destructive one. */}
+              {a === "delete" && i > 0 && <DropdownMenuSeparator />}
+              <DropdownMenuItem
+                className="min-h-11 md:min-h-8"
+                disabled={pending}
+                // Only Delete request… is red; Cancel build is plain (B1, C8).
+                variant={a === "delete" ? "destructive" : "default"}
+                onClick={onSelect[a]}
+              >
+                {BUILD_ACTION_LABEL[a]}
+              </DropdownMenuItem>
+            </Fragment>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>

@@ -40,7 +40,8 @@ describe("courseLines (v1.4 C2; D50)", () => {
 
   it("says answers or notes alone, and one in the singular", () => {
     expect(courseLines(course({ answered: true }))).toContain("Your answers")
-    expect(courseLines(course({ notes: 1 }))).toContain("Your 1 note")
+    expect(courseLines(course({ notes: 1 }))).toContain("Your note")
+    expect(courseLines(course({ notes: 3 }))).toContain("Your 3 notes")
     expect(
       courseLines(course({ lessons: 1, answered: true, notes: 1, concepts: 1 }))
     ).toEqual([

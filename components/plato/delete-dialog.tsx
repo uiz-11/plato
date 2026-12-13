@@ -91,7 +91,9 @@ export function DeleteDialog({
       }}
     >
       <AlertDialogContent initialFocus={cancel} data-slot="delete-dialog">
-        <AlertDialogHeader>
+        {/* Left-aligned at every width, as wireframes C2, C7 and C8 draw it:
+            a list and a quote read badly centered (design walkthrough). */}
+        <AlertDialogHeader className="place-items-start text-left">
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription render={<div />}>
             {children}

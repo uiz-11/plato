@@ -48,7 +48,8 @@ export function courseLines(d: CourseDeletion): string[] {
   if (d.answered && d.notes > 0)
     lines.push(`Your answers and ${count(d.notes, "note")}`)
   else if (d.answered) lines.push("Your answers")
-  else if (d.notes > 0) lines.push(`Your ${count(d.notes, "note")}`)
+  else if (d.notes === 1) lines.push("Your note")
+  else if (d.notes > 0) lines.push(`Your ${d.notes} notes`)
   if (d.concepts > 0)
     lines.push(`Reviews for its ${count(d.concepts, "concept")}`)
   return lines
