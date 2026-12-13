@@ -51,3 +51,47 @@ Decisions made while doing the tasks, one line each. Spec changes go to the main
 - **D46** (T011) `deleteCourse(courseId)` and `deleteRequest(requestId)` in `lib/courses/delete.ts`, with the server actions of the same names in `app/actions/delete.ts`, return `{ ok: true }` or `{ ok: false, reason }`: `reserved` (the operator holds the request), `operator` (a course in the deployed catalog, or a request it names), `unavailable` (no such course or request, as after a delete in another tab) and `failed` (nothing was deleted: builds cancelled before stay cancelled; try again). A course is found through its built manifest entry's `requestId`, and deleting a request deletes its in-app course with it. A file that cannot be removed after the commit is logged and does not fail the delete; the next start sweeps it. When a deployed course now has the same id as the deleted one, the rows and sessions under that id are kept, since the catalog shows the deployed course; the built entry, folder, sources and builds still go. Refusals are checked before any cancel and again under the lock, the operator's reservation in the delete's transaction, since the pipeline reserves from another process. Why: T012's dialog needs only whether it worked and whether **Try again** makes sense (FR-009), and plan "Delete" makes the manifest the commit point.
 - **D47** (T011) Sessions: a session that names a deleted course in `course_id`, `from_course_id` or a `review_queue` item loses it: those fields are cleared, the queue keeps the other courses' items in order, and `checkpoint_queue` and `skip_undo` are cleared when it was the session's course. One left with nothing of another course (no course, no item, no answer) is deleted once ended. A session on the course is ended and its position set past its kept reviews, so an open tab's next save is stale and lands on Today. A session that only reviewed the course stays open at the same review, renumbered, or at the next kept one when it was at the course's; when none is left after it, it is ended. Why: plan "Sessions"; keeping a session that holds another course's answers keeps their look-back, which pairs the i-th answer with the i-th item, and ending one that has nothing left to ask avoids choosing a next unit outside the player.
 - **D48** (T011) Late writes: `upsertDrafts` skips a draft whose course, the key's second part, `getCourse` does not find, so `saveDraftText` and × both drop it. The notes Undo copies move to `lib/dal/note-undo.ts` on `globalThis`, and a delete drops its course's copies, so a later Undo is refused as `not_restorable`. Until T012 adds the buttons, the e2e calls the delete through the test-hooks route `POST /api/test/delete`. Why: plan "Late writes"; the notes actions and the delete are bundled apart, so the copies must be shared to be purged.
+- **D49** (T012) **Delete course…** is offered when the course's origin is `built` and the operator does not hold its request: `CourseHeaderView.deletion` is set then, and null otherwise (a `deployed` course, or a reserved request that T011 refuses as `reserved`). The header draws ⋯ in the title row after the title and its badge, as a ghost icon button: 44 px on a phone, 32 px from `md`, with no border until hovered or open. It is in the course layout, so it shows on every tab (C1 note 1). The menu has the one item in the destructive variant, aligned to ⋯'s start from `md` and its end on a phone (C1 note 2, C6 note 1). Why: FR-008 offers **Delete** only where T011 can carry it out.
+- **D50** (T012) The course dialog's lines come from `CourseHeaderView.deletion`, read with the page:
+  - `lessons`: the catalog's lesson count, always shown as "Its N lessons and sources".
+  - `completed`: lessons with `lesson_progress` completed, as "Your progress: X of N lessons completed".
+  - `answered`: whether the course has any `attempt` or `guess_answer` row. `notes` is its `answer_note` count. Together they make "Your answers and N notes"; with answers and no notes, "Your answers"; with notes and no answers, "Your N notes".
+  - `concepts`: the course's `concept_schedule` rows, as "Reviews for its N concepts".
+  - `building`: whether any build with the course's id is _Queued_, _Building_ or _Paused_. If so, "The build in progress is cancelled; usage already spent still counts." comes before the last line.
+
+  A line whose number is zero is left out, and a count of one is singular ("1 note", "1 concept"). The two one-sided answer lines are derived from C2's line, for the design walkthrough to check. Why: C2 notes 2 and 3. The dialog shows what the page showed when it was drawn, and the delete itself reads the rows again (T011).
+- **D51** (T012) **Delete request…** opens one dialog titled "Delete this request?" that quotes the request's full text in curly quotes under the title (C8 note 1).
+  - The body is "The request and its build will be deleted. This can't be undone." when the request has a build, and "The request will be deleted. This can't be undone." for a _Not started_ request.
+  - "The build is cancelled; usage already spent still counts." is added when its build is _Queued_, _Building_ or _Paused_.
+  - The second body copy fills a gap in the wireframes; the designer set it.
+
+  It is offered in an outline build page's ⋯ while the request has no course: _Queued_, _Building_, _Paused_, _Not built_ or _Cancelled_ (C8 note 1). It is added to T006's `SHOWN`, in the destructive variant and last. A _Done_ outline build has a course, so deleting its request would delete the course (D46), and the course header offers that. This narrows D41's "every state" for `delete`. It is also offered in a _Not started_ tile's ⋯, after a divider, below **Build course**, and disabled with it while the operator holds the request (C9). No other tile gets ⋯. Why: FR-008 "every request without a course".
+- **D52** (T012) Both dialogs are one `DeleteDialog` on shadcn's AlertDialog, with no icon and one destructive button: "Delete course" or "Delete request".
+  - Focus starts on **Cancel**.
+  - **Cancel**, **Esc** and a click outside close it and write nothing.
+  - While the action runs, both buttons are disabled, the action button reads "Deleting…", and `onOpenChange` ignores Esc and outside clicks (C3).
+  - `{ ok: false, reason: "failed" }` or a thrown action keeps the dialog open with one destructive line above the buttons:
+    - "Couldn't delete the course. Check your connection to Plato and try again.", or
+    - "Couldn't delete the request. Check your connection to Plato and try again." (designer's copy).
+
+    The action button becomes **Try again**, which repeats the delete (C4).
+  - `reserved` and `operator` show the same line: ⋯ is not offered for them, so they arrive only from a change meanwhile.
+  - `unavailable` means it is gone already, as after another tab deleted it. It ends as a success does.
+  - On a phone the footer stacks full width with the action on top (C7).
+- **D53** (T012) On success the tab:
+  1. removes its own `plato:draft:` and `plato:short-check:` keys whose draft key names the course second (`<kind>:<courseId>:…`, as T011 deletes `draft` rows);
+  2. shows the toast "Deleted “<title>”." or "Deleted the request." with no Undo;
+  3. calls `router.push("/library")`. The toaster is in the root layout, so the toast survives the navigation (C5).
+- **D54** (T012) Tests, on desktop and phone (Playwright):
+  - ⋯ sits right after the title or badge, and nowhere near the main button: bounding boxes.
+  - A `deployed` seeded course shows no ⋯.
+  - Two seeded courses, one fresh and one with progress, answers, notes, schedules and a queued lesson build, give the lines of D50, with zero lines left out.
+  - **Cancel** and **Esc** write nothing: the course is still in Library and Today after a reload.
+  - "Deleting…" with both buttons disabled and Esc ignored: the action's request is held with `page.route` until released.
+  - A failure: the first action request is aborted with `page.route`, the C4 line and **Try again** show, and **Try again** succeeds.
+  - Library opens with the toast, and the course is gone from Library and Today.
+  - This tab's `plato:draft:` and `plato:short-check:` keys for the course are gone, and another course's keys stay.
+  - **Delete request…** appears in an outline build page's ⋯ for _Queued_, _Paused_ and _Not built_, not for a _Done_ outline build, and not on a lesson or checkpoint build page. Its dialog quotes the text, with and without the build line.
+  - A _Not started_ tile has ⋯ with **Build course** and **Delete request…**; queued, building, paused and _Not built_ tiles have none.
+  - A `failed` result, as opposed to a thrown action, is covered in a component test of `DeleteDialog`.
+  - Mutation check with each wiring point broken.
