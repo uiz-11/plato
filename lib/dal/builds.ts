@@ -1,5 +1,8 @@
 import "server-only"
 
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+
 import { and, desc, eq, gt, ne } from "drizzle-orm"
 
 import { requireLearner } from "@/lib/auth/learner"
@@ -11,6 +14,7 @@ import {
   type BuildDetail,
   type BuildSummary,
 } from "@/lib/builds/view"
+import { workspacesDir } from "@/lib/builds/app"
 import { rebuildOffered } from "@/lib/builds/requests"
 import { now } from "@/lib/clock"
 import {
@@ -31,6 +35,11 @@ export interface BuildPageView {
   detail: BuildDetail
   /** ⋯ offers **Rebuild from a step…** (v1.4 D60). */
   canRebuild: boolean
+  /**
+   * The build's files are still there, so a rebuild can keep its passed
+   * steps; otherwise it can start only from Key questions (D61).
+   */
+  rebuildKeepsFiles: boolean
   /** The connection's state now, for the alert's recovery action. */
   connection: ConnectionState
   /**
@@ -154,6 +163,7 @@ export async function getBuildPage(
   return {
     detail,
     canRebuild,
+    rebuildKeepsFiles: canRebuild && existsSync(join(workspacesDir(), buildId)),
     laterBuild,
     laterByOperator: later?.origin === "operator",
     connection: status.state,

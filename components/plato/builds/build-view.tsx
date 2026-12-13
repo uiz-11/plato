@@ -145,6 +145,7 @@ export function BuildView({ view }: { view: BuildPageView }) {
             backToNotBuilt={view.returnsTo !== null}
             actions={actions}
             detail={d}
+            keepsFiles={view.rebuildKeepsFiles}
           />
         )}
       </header>
@@ -720,6 +721,7 @@ export function BuildMenu({
   part,
   actions = ["cancel"],
   detail,
+  keepsFiles = true,
 }: {
   part?: string
   buildId: string
@@ -729,6 +731,8 @@ export function BuildMenu({
   actions?: BuildAction[]
   /** The build's steps, for **Rebuild from a step…** (D61). */
   detail?: Pick<BuildDetail, "stage" | "stages">
+  /** A rebuild can keep passed steps: the build's files are there (D61). */
+  keepsFiles?: boolean
 }) {
   const [confirm, setConfirm] = useState(false)
   const [rebuild, setRebuild] = useState(false)
@@ -831,6 +835,7 @@ export function BuildMenu({
         <RebuildDialog
           buildId={buildId}
           detail={detail}
+          keepsFiles={keepsFiles}
           open
           onOpenChange={setRebuild}
         />

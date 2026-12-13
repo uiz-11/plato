@@ -33,15 +33,18 @@ const STALE = "This build changed. Check it and try again."
 export function RebuildDialog({
   buildId,
   detail,
+  keepsFiles,
   open,
   onOpenChange,
 }: {
   buildId: string
   detail: Pick<BuildDetail, "stage" | "stages">
+  /** The build's files are there, so later steps can be kept (D61). */
+  keepsFiles: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const { steps, chosen: initial } = rebuildChoices(detail)
+  const { steps, chosen: initial } = rebuildChoices(detail, keepsFiles)
   const [chosen, setChosen] = useState<RebuildStage>(initial)
   const [pending, startTransition] = useTransition()
   const router = useRouter()

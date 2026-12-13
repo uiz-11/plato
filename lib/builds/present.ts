@@ -340,11 +340,19 @@ export interface RebuildChoices {
  * that is Publish.
  */
 export function rebuildChoices(
-  d: Pick<BuildDetail, "stage" | "stages">
+  d: Pick<BuildDetail, "stage" | "stages">,
+  keepsFiles = true
 ): RebuildChoices {
-  const steps = REBUILD_STAGES.flatMap((stage) => {
+  const passed = (stage: string) =>
+    d.stages.find((x) => x.stage === stage)?.status === "passed"
+  const steps = REBUILD_STAGES.flatMap((stage, i) => {
     const s = d.stages.find((x) => x.stage === stage)
     if (!s || s.attempts < 1) return []
+    // A later step keeps the ones before it, so each must have passed and
+    // the build's files must still be there; from Key questions nothing is
+    // kept (`rebuildFromStep`, D61).
+    if (i > 0 && (!keepsFiles || !REBUILD_STAGES.slice(0, i).every(passed)))
+      return []
     const word = STAGE_STATUS_LABEL[s.status].toLowerCase()
     const summary =
       s.status === "passed" ? stageSummary(stage, s.result)?.summary : null

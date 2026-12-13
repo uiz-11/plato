@@ -493,6 +493,33 @@ describe("Rebuild from a step (v1.4 T008; B4, B5, B8; D61, D63)", () => {
     expect(chosen).toBe("scope")
   })
 
+  it("offers only Key questions when the build's files are gone, or a step before failed (D61)", () => {
+    const gone = rebuildChoices(detail(), false)
+    expect(gone.steps.map((s) => s.stage)).toEqual(["key_questions"])
+    expect(gone.chosen).toBe("key_questions")
+    // Scope failed once, then Research ran: Research cannot keep Scope.
+    const scopeFailed = rebuildChoices(
+      detail({
+        stage: "research",
+        stages: [
+          {
+            stage: "key_questions",
+            status: "passed",
+            attempts: 1,
+            result: null,
+          },
+          { stage: "scope", status: "failed", attempts: 1, result: null },
+          { stage: "research", status: "failed", attempts: 3, result: null },
+        ],
+      })
+    )
+    expect(scopeFailed.steps.map((s) => s.stage)).toEqual([
+      "key_questions",
+      "scope",
+    ])
+    expect(scopeFailed.chosen).toBe("scope")
+  })
+
   it("says where a course stopped, and after how many tries (B4)", () => {
     expect(pageStatusLine(detail(), 0, true)).toBe(
       "Not built · stopped at Research after 3 tries"

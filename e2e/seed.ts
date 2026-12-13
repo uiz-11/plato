@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { rmSync } from "node:fs"
+import { mkdirSync, rmSync } from "node:fs"
+import { dirname, join } from "node:path"
 
 import Database from "better-sqlite3"
 
@@ -169,8 +170,15 @@ export class Seed {
       results?: Record<string, unknown>
       /** The build it starts over or rebuilds. */
       startOverOf?: string
+      /**
+       * An outline build keeps its files in its workspace, which a rebuild
+       * copies to keep passed steps (D61); false for one whose files are gone.
+       */
+      workspace?: boolean
     }
   ): this {
+    if (opts.targetKind === "outline" && opts.workspace !== false)
+      mkdirSync(join(dirname(this.path), "builds", id), { recursive: true })
     const stages = [
       "key_questions",
       "scope",

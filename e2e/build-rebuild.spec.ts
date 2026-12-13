@@ -94,12 +94,16 @@ async function radios(page: Page) {
 const snapshot = () => seed.buildRows()
 
 /** A Not built outline build of "How tides work", failed at `at`. */
-function failedTides(at: "research" | "publish" = "research") {
+function failedTides(
+  at: "research" | "publish" = "research",
+  workspace = true
+) {
   seed
     .request("r-tides", "How tides work, for sailing a small boat.", 30)
     .build("b-tides", "r-tides", {
       state: "not_built",
       targetKind: "outline",
+      workspace,
       stage: at,
       attempts: 3,
       notBuiltReason: "3 claims didn't match their sources",
@@ -202,6 +206,23 @@ test("after a failed Publish, Research is chosen and Publish is not listed", asy
   await expect(
     dialog(page).getByRole("radio", { name: /Publish/ })
   ).toHaveCount(0)
+})
+
+test("with the build's files gone, only Key questions is offered and chosen (D61)", async ({
+  page,
+}) => {
+  failedTides("research", false)
+  await page.goto("/builds/b-tides")
+  await openRebuild(page)
+  await expect(
+    dialog(page).getByRole("radio", { name: /Key questions/ })
+  ).toBeChecked()
+  expect(await radios(page)).toEqual([
+    "Key questions passed · 5 questions (chosen)",
+  ])
+  await expect(
+    dialog(page).getByRole("button", { name: "Rebuild from Key questions" })
+  ).toBeVisible()
 })
 
 test("Not now and Esc close the dialog and write nothing @phone", async ({
