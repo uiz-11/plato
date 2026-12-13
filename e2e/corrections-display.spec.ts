@@ -55,7 +55,7 @@ function publish(corrections: boolean) {
     right: ${RIGHT}
     source: src-shannon
     exercises: []
-    by: lesson-hash-functions
+    by: lesson-symmetric-ciphers
     at: "2026-12-10T10:00:00Z"
 `
       )

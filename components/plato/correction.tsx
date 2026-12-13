@@ -55,12 +55,13 @@ export function CorrectionBox({
       <div className="mb-1 text-xs font-semibold text-muted-foreground">
         Correction
       </div>
-      <div>
+      {/* A paragraph, so the chip is a link in running text (WCAG 2.5.8). */}
+      <p className="m-0">
         {children}
         {number !== null ? (
           <CitationChip courseId={courseId} number={number} newTab={newTab} />
         ) : null}
-      </div>
+      </p>
     </aside>
   )
 }
