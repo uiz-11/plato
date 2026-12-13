@@ -16,7 +16,6 @@ import {
   rebuildFromStep,
   REBUILD_STAGES,
   resumeAll,
-  startOver,
   submitRequest,
   tryAgain as queueAgain,
   type AllResult,
@@ -108,14 +107,6 @@ export async function resumeAllBuilds(): Promise<AllResult> {
 export async function cancelBuild(buildId: unknown): Promise<CancelResult> {
   await requireLearner()
   const result = await cancelAppBuild(actionDeps(), Id.parse(buildId))
-  refresh()
-  return result
-}
-
-/** *Start over* on a failed build, after the learner confirmed (FR-010). */
-export async function startOverBuild(buildId: unknown): Promise<StartResult> {
-  await requireLearner()
-  const result = startOver(actionDeps(), Id.parse(buildId))
   refresh()
   return result
 }

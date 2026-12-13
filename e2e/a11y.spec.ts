@@ -96,6 +96,7 @@ const shellScreens: Array<{
     },
   },
   {
+    // An outline build that failed: no card, ⋯ rebuilds (v1.4 B4).
     name: "build page, not built",
     path: "/builds/b-fail",
     seed: (s) =>
@@ -103,12 +104,37 @@ const shellScreens: Array<{
         .request("r-fail", "History of Rome", 5)
         .build("b-fail", "r-fail", {
           state: "not_built",
-          stage: "check",
+          targetKind: "outline",
+          stage: "research",
           stageStatus: "failed",
           attempts: 3,
           notBuiltReason: "Some claims still didn't match their sources",
         })
         .noticesShown(),
+  },
+  {
+    name: "build page, rebuild dialog",
+    path: "/builds/b-fail",
+    seed: (s) =>
+      s
+        .request("r-fail", "History of Rome", 5)
+        .build("b-fail", "r-fail", {
+          state: "not_built",
+          targetKind: "outline",
+          stage: "research",
+          stageStatus: "failed",
+          attempts: 3,
+          notBuiltReason: "Some claims still didn't match their sources",
+        })
+        .noticesShown(),
+    then: async (page) => {
+      await page.getByRole("button", { name: "Build actions" }).click()
+      await page.getByRole("menuitem", { name: "Rebuild from a step…" }).click()
+      const dialog = page.getByRole("alertdialog")
+      await expect(dialog).toBeVisible()
+      await expect(dialog).toHaveCSS("opacity", "1")
+      await expect(dialog.getByRole("radio", { checked: true })).toBeFocused()
+    },
   },
   {
     name: "settings, ChatGPT menu",
