@@ -150,7 +150,8 @@ export const BUILD_ACTION_LABEL: Record<BuildAction, string> = {
  * build** once the learner paused it (Plato's pauses keep their card);
  * **Rebuild from a step…** for an outline build that is paused or *Not
  * built*, once a step has started; **Cancel build** while active;
- * **Delete request…** for an outline build in every state.
+ * **Delete request…** for an outline build while its request has no course:
+ * every state but *Done* (D51).
  */
 export function buildActions(
   d: Pick<BuildDetail, "state" | "pauseReason" | "pausing" | "part" | "stages">
@@ -164,7 +165,8 @@ export function buildActions(
       outline && (d.state === "paused" || d.state === "not_built") && started,
     cancel:
       d.state === "queued" || d.state === "building" || d.state === "paused",
-    delete: outline,
+    // A request without a course (v1.4 D51): a Done outline build published one.
+    delete: outline && d.state !== "done",
   }
   return BUILD_ACTIONS.filter((a) => offered[a])
 }

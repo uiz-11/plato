@@ -338,7 +338,8 @@ describe("the learner's pause on the build page (v1.4 T006; B1–B3, B11)", () =
       { state: "not_built" },
       ["Rebuild from a step…", "Delete request…"],
     ],
-    ["Done", { state: "done" }, ["Delete request…"]],
+    // A Done outline build published the course: delete it from the course (D51).
+    ["Done", { state: "done" }, []],
     ["Cancelled", { state: "cancelled" }, ["Delete request…"]],
   ])("an outline build %s offers %j", (_, over, expected) =>
     expect(labels(over)).toEqual(expected)

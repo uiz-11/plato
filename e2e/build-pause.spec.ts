@@ -158,7 +158,11 @@ test("Pause build on a running build: Pausing… names the running call, then Pa
     "running"
   )
   await expect(indicator(page)).toContainText("Course building")
-  expect(await menu(page)).toEqual(["Pause build", "Cancel build"])
+  expect(await menu(page)).toEqual([
+    "Pause build",
+    "Cancel build",
+    "Delete request…",
+  ])
   // Cancel build is a plain item, as Pause build: only Delete request… is red (B1).
   const color = (name: string) =>
     page
@@ -183,7 +187,7 @@ test("Pause build on a running build: Pausing… names the running call, then Pa
   await expect(alert(page)).toHaveCount(0)
   expect(seed.builds().find((x) => x.id === a)?.state).toBe("building")
   await shot(page, info, "B2-pausing")
-  expect(await menu(page)).toEqual(["Cancel build"])
+  expect(await menu(page)).toEqual(["Cancel build", "Delete request…"])
   await closeMenu(page)
 
   // The call ends: Paused by you, no card, and the next request's build
@@ -202,6 +206,7 @@ test("Pause build on a running build: Pausing… names the running call, then Pa
     "Continue build",
     "Rebuild from a step…",
     "Cancel build",
+    "Delete request…",
   ])
   await shot(page, info, "B3-paused-by-you-menu")
   await closeMenu(page)
@@ -223,7 +228,11 @@ test("Pause build on a running build: Pausing… names the running call, then Pa
   await expect(stage(page, "research").locator("> div").first()).toHaveText(
     "Research, Waiting"
   )
-  expect(await menu(page)).toEqual(["Pause build", "Cancel build"])
+  expect(await menu(page)).toEqual([
+    "Pause build",
+    "Cancel build",
+    "Delete request…",
+  ])
   await closeMenu(page)
 
   // With b gone it runs again, in Research where it paused; its next call
@@ -267,6 +276,7 @@ test("with no call running, such as while waiting to retry, Pause build pauses a
     "Continue build",
     "Rebuild from a step…",
     "Cancel build",
+    "Delete request…",
   ])
   await closeMenu(page)
   await gate(page, { fail: false })
@@ -289,18 +299,26 @@ test("a queued build pauses at once and waits to start, for outline, lesson and 
   // Continue.
   await page.goto("/builds/b-hold")
   await expect(alert(page)).toContainText("Paused until you continue")
-  expect(await menu(page)).toEqual(["Cancel build"])
+  expect(await menu(page)).toEqual(["Cancel build", "Delete request…"])
   await closeMenu(page)
 
   await page.goto("/builds/b-volc")
   await expect(status(page)).toHaveText(/^Queued · /)
-  expect(await menu(page)).toEqual(["Pause build", "Cancel build"])
+  expect(await menu(page)).toEqual([
+    "Pause build",
+    "Cancel build",
+    "Delete request…",
+  ])
   await closeMenu(page)
   await choose(page, "Pause build")
   await expect(status(page)).toHaveText("Paused by you · waiting to start")
   await expect(alert(page)).toHaveCount(0)
   // No rebuild: no step has started (B11).
-  expect(await menu(page)).toEqual(["Continue build", "Cancel build"])
+  expect(await menu(page)).toEqual([
+    "Continue build",
+    "Cancel build",
+    "Delete request…",
+  ])
   await shot(page, info, "B11-paused-waiting-to-start-menu")
   await closeMenu(page)
   await shot(page, info, "B11-paused-waiting-to-start")
@@ -347,7 +365,11 @@ test("an action that fails says Couldn't reach Plato and changes nothing; one on
   ).toBeVisible()
   await expect(status(page)).toHaveText(/^Queued · /)
   expect(seed.builds().find((x) => x.id === "b-volc")?.state).toBe("queued")
-  expect(await menu(page)).toEqual(["Pause build", "Cancel build"])
+  expect(await menu(page)).toEqual([
+    "Pause build",
+    "Cancel build",
+    "Delete request…",
+  ])
   await closeMenu(page)
   await page.unrouteAll()
 
