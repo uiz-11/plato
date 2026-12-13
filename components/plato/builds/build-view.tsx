@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useRef, useState } from "react"
+import { Fragment, useEffect, useId, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -38,6 +38,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -65,7 +66,10 @@ import { cn } from "@/lib/utils"
 
 import { useBuildEvents } from "./build-events"
 import { ManageUsageButton, USAGE_LIMIT, useStartBuild } from "./start-build"
+import type { RequestDeletion } from "@/lib/courses/delete-copy"
+
 import { TryAgainButton } from "./try-again"
+import { RequestDeleteDialog } from "../request-delete-dialog"
 import { useAction } from "./use-action"
 
 // The build page (spec FR-015, FR-016; WF-D1–D4): the only place with stages
@@ -87,10 +91,10 @@ const ACTIVE = new Set(["queued", "building", "paused"])
 const STALE = "This build changed. Check it and try again."
 
 /**
- * The actions ⋯ shows on the build page. **Rebuild from a step…** (T008) and
- * **Delete request…** (T012) join once they have their dialogs (D41).
+ * The actions ⋯ shows on the build page. **Rebuild from a step…** (T008)
+ * joins once it has its dialog (D41); **Delete request…** has T012's (D51).
  */
-const SHOWN = new Set<BuildAction>(["pause", "continue", "cancel"])
+const SHOWN = new Set<BuildAction>(["pause", "continue", "cancel", "delete"])
 
 /** A refused **Continue build**, said as a toast. */
 function continueRefused(r: ContinueResult) {
@@ -141,6 +145,15 @@ export function BuildView({ view }: { view: BuildPageView }) {
             buildId={d.id}
             startOver={view.startOverOf !== null}
             actions={actions}
+            request={{
+              requestId: d.requestId,
+              text: d.requestText,
+              hasBuild: true,
+              building:
+                d.state === "queued" ||
+                d.state === "building" ||
+                d.state === "paused",
+            }}
           />
         )}
       </header>
@@ -736,8 +749,11 @@ export function BuildMenu({
   startOver,
   part,
   actions = ["cancel"],
+  request,
 }: {
   part?: string
+  /** What **Delete request…**'s dialog says (D51); an outline build's page. */
+  request?: RequestDeletion
   buildId: string
   /** A start-over: cancelling restores the earlier *Not built* (FR-010). */
   startOver: boolean
@@ -745,6 +761,7 @@ export function BuildMenu({
   actions?: BuildAction[]
 }) {
   const [confirm, setConfirm] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const { pending, run } = useAction()
 
   function cancel() {
@@ -773,6 +790,7 @@ export function BuildMenu({
       ),
     continue: () => run(() => continueBuild(buildId), continueRefused),
     cancel: () => setConfirm(true),
+    delete: request ? () => setDeleting(true) : undefined,
   }
 
   return (
@@ -804,18 +822,30 @@ export function BuildMenu({
               View build
             </DropdownMenuItem>
           )}
-          {actions.map((a) => (
-            <DropdownMenuItem
-              key={a}
-              className="min-h-11 md:min-h-8"
-              disabled={pending}
-              onClick={onSelect[a]}
-            >
-              {BUILD_ACTION_LABEL[a]}
-            </DropdownMenuItem>
+          {actions.map((a, i) => (
+            <Fragment key={a}>
+              {/* B1: a divider before Delete request…, the destructive one. */}
+              {a === "delete" && i > 0 && <DropdownMenuSeparator />}
+              <DropdownMenuItem
+                className="min-h-11 md:min-h-8"
+                disabled={pending}
+                // Only Delete request… is red; Cancel build is plain (B1, C8).
+                variant={a === "delete" ? "destructive" : "default"}
+                onClick={onSelect[a]}
+              >
+                {BUILD_ACTION_LABEL[a]}
+              </DropdownMenuItem>
+            </Fragment>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+      {request && (
+        <RequestDeleteDialog
+          open={deleting}
+          onOpenChange={setDeleting}
+          deletion={request}
+        />
+      )}
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>

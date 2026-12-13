@@ -13,6 +13,7 @@ import {
   getRenderedLesson,
   type RenderedLesson,
 } from "@/lib/content/render"
+import type { CourseDeletion } from "@/lib/courses/delete-copy"
 import { getDb } from "@/lib/db/client"
 import { answerNote, conceptSchedule } from "@/lib/db/schema"
 import type { BuildBlock } from "@/lib/chatgpt/state"
@@ -54,6 +55,7 @@ import {
 } from "@/lib/engine/status"
 
 import { readBuildBlock } from "./chatgpt"
+import { courseDeletion } from "./delete-view"
 import {
   isPartial,
   loadCourseState,
@@ -109,6 +111,11 @@ export interface CourseHeaderView {
     /** **Try again**, when it wasn't built and ChatGPT can build. */
     retry: { kind: "lesson" | "checkpoint"; id: string; label: string } | null
   } | null
+  /**
+   * **Delete course…** and what its dialog lists (v1.4 D49, D50); null for a
+   * course the app did not build or whose request the operator holds.
+   */
+  deletion: CourseDeletion | null
   /** Why the rest of the course can't be built, once per course (FR-003). */
   connection: {
     title: string
@@ -163,6 +170,7 @@ export const getCourseHeader = cache(async function getCourseHeader(
     mainButton: label ? { label } : null,
     unbuilt: next?.built === false ? unbuiltHeader(c, next) : null,
     connection: connectionNotice(c),
+    deletion: courseDeletion(getDb(), c.loaded),
   }
 })
 

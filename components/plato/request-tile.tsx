@@ -85,6 +85,7 @@ export function RequestTile({
       {request.status === "not_started" && (
         <RequestMenu
           requestId={request.id}
+          text={request.text}
           reserved={reserved}
           connected={connected}
         />
