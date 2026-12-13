@@ -288,7 +288,9 @@ test("a second press while the action runs sends nothing more @phone", async ({
   })
   await pauseAll(page).click()
   await expect(button(page)).toHaveAttribute("aria-disabled", "true")
-  await button(page).click()
+  // Playwright treats aria-disabled as not clickable; a learner's press
+  // still lands, so force it.
+  await button(page).click({ force: true })
   release()
   await expect(resumeAll(page)).toBeVisible()
   await expect(button(page)).not.toHaveAttribute("aria-disabled", "true")
