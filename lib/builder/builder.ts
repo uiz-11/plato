@@ -31,6 +31,10 @@ export interface BuilderDeps {
   takenIds: () => ReadonlySet<string>
   displayCheck?: DisplayCheck | null
   /**
+   * Write corrections (v1.5 D18): off unless a build, or a test, turns it on.
+   */
+  corrections?: boolean
+  /**
    * Copies the course and its source store into the workspace, for a lesson
    * or checkpoint build (v1.2 D32).
    */
@@ -83,6 +87,7 @@ export async function runBuilder(deps: BuilderDeps): Promise<BuildSnapshot> {
       fetchPage:
         deps.fetchPage ?? ((url, signal) => fetchPublic(url, { signal })),
       displayCheck: deps.displayCheck ?? null,
+      corrections: deps.corrections ?? false,
       publish: deps.publish,
       takenIds: deps.takenIds,
     })
