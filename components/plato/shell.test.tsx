@@ -1,3 +1,4 @@
+import { PauseIcon, PlayIcon } from "lucide-react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -183,13 +184,20 @@ describe("the build line's count and Pause all button (v1.4 B9, B11; D55, D56)",
       b("b1", "paused", "usage_limit"),
       b("b2", "paused", "learner"),
     ])
+    // What is drawn: ⅱ is lucide's pause icon, ▷ its play icon.
+    const drawn = (icon: React.ReactElement) =>
+      renderToStaticMarkup(icon).replace(/^<svg[^>]*>|<\/svg>$/g, "")
     expect(pause).toContain('aria-label="Pause all builds"')
     expect(pause).not.toContain("Resume all builds")
+    expect(pause).toContain(drawn(<PauseIcon />))
+    expect(pause).not.toContain(drawn(<PlayIcon />))
     const resume = line([
       b("b1", "paused", "learner"),
       b("b2", "paused", "learner"),
     ])
     expect(resume).toContain('aria-label="Resume all builds"')
+    expect(resume).toContain(drawn(<PlayIcon />))
+    expect(resume).not.toContain(drawn(<PauseIcon />))
     // Every build counts, not only the front one: a Pausing… front build
     // with one queued behind it is still ⅱ.
     const front = line([
