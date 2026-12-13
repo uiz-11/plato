@@ -14,8 +14,8 @@ export const migrationsFolder = join(process.cwd(), "lib/db/migrations")
 
 /**
  * Applies pending migrations, then the schema edits SQL cannot make. The one
- * way to migrate: server start (instrumentation.ts), restore, the operator
- * scripts and the tests all come through here (v1.4 D17).
+ * way to migrate: server start (instrumentation.ts), restore, the scripts
+ * and the tests all come through here (v1.4 D17).
  */
 export function migrate(
   db: Db = getDb(),

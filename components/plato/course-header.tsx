@@ -16,12 +16,16 @@ import { PendingSubmit } from "./pending-submit"
  * and the main button. It stays on every tab. The main button starts a
  * standard session on this course: due reviews first, then its next target
  * (WF-C1.1).
+ *
+ * One row from `lg`. From `md` to `lg` the sidebar leaves the header too
+ * little width for a row, so the build status or the main button goes under
+ * the title, left-aligned at its own width (#188).
  */
 export function CourseHeader({ header }: { header: CourseHeaderView }) {
   return (
     <header
       data-slot="course-header"
-      className="flex flex-col gap-4 md:flex-row md:items-center"
+      className="flex flex-col gap-4 lg:flex-row lg:items-center"
     >
       <div className="flex min-w-0 flex-1 items-center gap-4">
         {/* Wide enough for a 12-character label (§5.2). */}
@@ -53,7 +57,7 @@ export function CourseHeader({ header }: { header: CourseHeaderView }) {
         // nothing moves when the part is ready (WF-I1).
         <div
           data-slot="course-build-status"
-          className="flex min-h-11 w-full items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-muted px-3.5 text-sm md:min-h-9 md:w-auto md:justify-end md:rounded-none md:bg-transparent md:px-0"
+          className="flex min-h-11 w-full items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-muted px-3.5 text-sm md:min-h-9 md:w-auto md:justify-start md:self-start md:rounded-none md:bg-transparent md:px-0 lg:justify-end lg:self-auto"
         >
           <BuildStatus
             state={header.unbuilt.state}
@@ -80,13 +84,17 @@ export function CourseHeader({ header }: { header: CourseHeaderView }) {
       )}
       {header.mainButton && (
         <form
+          className="md:self-start lg:self-auto"
           action={startSession.bind(null, {
             kind: "standard",
             courseId: header.courseId,
             fromCourse: true,
           })}
         >
-          <PendingSubmit size="lg" className="min-h-11 w-full md:min-h-9">
+          <PendingSubmit
+            size="lg"
+            className="min-h-11 w-full md:min-h-9 md:w-auto"
+          >
             <PlayIcon data-icon="inline-start" aria-hidden />
             {header.mainButton.label}
           </PendingSubmit>

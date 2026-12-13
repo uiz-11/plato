@@ -4,7 +4,7 @@
 import { oneLineReason } from "@/lib/builds/present"
 import { isActiveBuildState, type ActiveBuildState } from "@/lib/builder/types"
 import type { BuildBlock } from "@/lib/chatgpt/state"
-import type { NotBuiltEntry, PublishedEntry } from "@/lib/content/schema"
+import type { PublishedEntry } from "@/lib/content/schema"
 
 import { addDays, daysBetween, isBackAfterBreak } from "./day"
 import {
@@ -119,7 +119,6 @@ export interface TodayInput {
   requests: ReadonlyArray<RequestRef & { text: string; createdAt: number }>
   /** Both catalog roots' manifest entries (`catalogPublished`). */
   published: readonly Pick<PublishedEntry, "requestId">[]
-  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "reason" | "decidedAt">[]
   /** App builds, for the requests' build statuses (spec FR-009). */
   builds?: readonly RequestBuild[]
   /** Lesson and checkpoint builds, for an unbuilt next activity (D31). */
@@ -138,7 +137,7 @@ export type RequestRow = {
    */
   buildId?: string
 } & (
-  | { status: "not_started"; reservedByOperator: boolean }
+  | { status: "not_started" }
   | { status: "building"; build: ActiveBuildState }
   | { status: "not_built"; reason: string }
 )
@@ -170,22 +169,17 @@ export interface TodayView {
 export const readyMeta = (c: TodayCourse) =>
   `${plural(completedCount(c).total, "lesson")} · ${c.length}`
 
-/** The build a request row opens, if an in-app build explains its status. */
+/** The build a request row opens, if a build explains its status. */
 function rowBuild(
   requestId: string,
   s: RequestStatusInfo,
-  builds: readonly RequestBuild[],
-  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[]
+  builds: readonly RequestBuild[]
 ): string | undefined {
   const own = builds.filter((b) => b.requestId === requestId)
-  // An operator build has no build page to open.
-  const page = (b: RequestBuild | undefined) =>
-    b && b.origin !== "operator" ? b.id : undefined
   if (s.status === "building")
-    return page(own.find((b) => isActiveBuildState(b.state)))
+    return own.find((b) => isActiveBuildState(b.state))?.id
   if (s.status !== "not_built") return undefined
-  // The latest build whose outcome is the reason shown, of either origin:
-  // a later operator outcome is not the app build's to open.
+  // The latest build whose outcome is the reason shown.
   const latest = own
     .filter(
       (b) =>
@@ -193,14 +187,7 @@ function rowBuild(
         (b.state === "done" && s.reason === COURSE_MISSING)
     )
     .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))[0]
-  if (!latest) return undefined
-  // A later `not-built.json` entry gave the reason, even with the same words
-  // (`requestStatus`: a build wins a tie).
-  const at = latest.finishedAt ?? 0
-  const later = notBuilt.some(
-    (n) => n.requestId === requestId && Date.parse(n.decidedAt) > at
-  )
-  return later ? undefined : page(latest)
+  return latest?.id
 }
 
 export function todayView(input: TodayInput): TodayView {
@@ -456,10 +443,7 @@ const newestFirst = (cs: readonly TodayCourse[]) =>
 
 /** The rows below the card (§7.8). */
 export function todayRows(
-  input: Pick<
-    TodayInput,
-    "courses" | "requests" | "published" | "notBuilt" | "builds"
-  >
+  input: Pick<TodayInput, "courses" | "requests" | "published" | "builds">
 ): Omit<TodayView, "card"> {
   const inProgress = input.courses
     .filter((c) => courseStatus(c) === "in_progress")
@@ -488,21 +472,20 @@ export function todayRows(
   const rows = [...input.requests]
     .sort((a, b) => b.createdAt - a.createdAt)
     .flatMap((r): RequestRow[] => {
-      const s = requestStatus(r, input.published, input.notBuilt, builds)
+      const s = requestStatus(r, input.published, builds)
       if (s.status === "published") return []
       return [
         {
           id: r.id,
           text: r.text,
-          buildId: rowBuild(r.id, s, builds, input.notBuilt),
+          buildId: rowBuild(r.id, s, builds),
           ...s,
         },
       ]
     })
   // Active builds in queue order: by submission (`seq`), as the runner takes
   // them, so the running or paused build is first (FR-008).
-  // A row with no in-app build (an operator build) is not in the queue: it
-  // goes after the in-app ones.
+  // A row with no build id is not in the queue: it goes after the others.
   const seq = new Map(
     builds.flatMap((b) => (b.id ? [[b.id, b.seq ?? 0] as const] : []))
   )

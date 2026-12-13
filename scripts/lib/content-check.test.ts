@@ -12,6 +12,8 @@ import { dirname, join } from "node:path"
 
 import { afterEach, describe, expect, it } from "vitest"
 
+import type { NotBuiltEntry, PublishedEntry } from "@/lib/content/schema"
+
 import {
   checkContent,
   gitTree,
@@ -19,7 +21,26 @@ import {
   workTree,
   type Tree,
 } from "./content-check"
-import { formatNotBuilt, formatPublished } from "./manifest"
+
+// The manifests as the deployed root keeps them: one entry per line, so an
+// append is a one-line diff.
+function formatPublished(entries: PublishedEntry[]): string {
+  if (!entries.length) return `{ "courses": [] }\n`
+  const lines = entries.map((e) => `    ${entryJson(e)}`).join(",\n")
+  return `{\n  "courses": [\n${lines}\n  ]\n}\n`
+}
+
+function formatNotBuilt(entries: NotBuiltEntry[]): string {
+  if (!entries.length) return "[]\n"
+  return `[\n${entries.map((e) => `  ${entryJson(e)}`).join(",\n")}\n]\n`
+}
+
+function entryJson(entry: object): string {
+  const fields = Object.entries(entry)
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`)
+  return `{ ${fields.join(", ")} }`
+}
 
 /**
  * Ignore the developer's own git config (signing, hooks), so the temporary
@@ -174,7 +195,7 @@ describe("checkContent", () => {
     }
     // "old" was published before suffixes and keeps its id.
     expect(checkContent(tree(BASE), tree(head)).errors).toEqual([
-      'content/published.json: "fresh" has no random id suffix. Publish it with `npm run course:publish`, which adds one.',
+      'content/published.json: "fresh" has no random id suffix. Give it one, as in `tides-7f3k`, so it cannot collide with a course the app builds.',
     ])
   })
 })

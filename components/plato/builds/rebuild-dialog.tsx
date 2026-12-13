@@ -61,7 +61,7 @@ export function RebuildDialog({
       try {
         const r = await rebuildBuildFromStep(buildId, stage)
         onOpenChange(false)
-        if (r.ok || r.reason === "connection" || r.reason === "reserved") {
+        if (r.ok || r.reason === "connection") {
           handle(r)
           // A usage-limit dialog links to the new build itself.
           if (r.ok && !r.usageLimited) router.push(`/builds/${r.buildId}`)

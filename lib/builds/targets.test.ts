@@ -13,7 +13,7 @@ import { eq } from "drizzle-orm"
 import { migrate as applyMigrations } from "drizzle-orm/better-sqlite3/migrator"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { applyEvent, createBuild, loadBuild } from "@/lib/builder/store"
+import { applyEvent, loadBuild } from "@/lib/builder/store"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
 import { openDb } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
@@ -247,7 +247,7 @@ describe("migration 0009 on a v1.1 database", () => {
 
   type Old = [
     id: string,
-    origin: "app" | "operator",
+    origin: "app",
     state: string,
     stage: string,
     startedAt: number | null,
@@ -261,7 +261,6 @@ describe("migration 0009 on a v1.1 database", () => {
     ["paused-started", "app", "paused", "scope", 5],
     ["done", "app", "done", "publish", 5],
     ["failed", "app", "not_built", "key_questions", 5],
-    ["operator", "operator", "queued", "key_questions", null],
   ]
 
   it("makes outline builds of those with nothing spent on lessons", () => {
@@ -312,18 +311,9 @@ describe("migration 0009 on a v1.1 database", () => {
       "paused-started": "course",
       done: "course",
       failed: "course",
-      operator: "course",
     })
     // The history stays: the table is not rebuilt (D14).
     expect(db.select().from(buildStage).all()).toHaveLength(OLD.length)
-    // The operator's database still queues whole courses.
-    db.insert(courseRequest)
-      .values({ id: "r-new", text: "x", createdAt: 1 })
-      .run()
-    createBuild(db, { id: "new", requestId: "r-new", origin: "operator" }, 1)
-    expect(
-      db.select().from(build).where(eq(build.id, "new")).get()!.targetKind
-    ).toBe("course")
     db.$client.close()
   })
 })

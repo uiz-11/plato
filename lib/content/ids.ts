@@ -1,12 +1,12 @@
 // Course ids (v1.1 plan, In-app publication). Learner progress is keyed by
-// course id, and two parties mint them without seeing each other: the
-// operator, whose courses are deployed, and the app, which publishes the
-// courses it builds on the learner's server. Both append a random suffix to a
-// readable slug, `tides-7f3k`, so their ids do not collide in practice. The
-// app also checks the deployed catalog when it publishes, and the catalog
-// rejects an id in both roots.
+// course id, and two places hold courses: the deployed root, whose courses
+// ship with the server, and the app, which publishes the courses it builds on
+// the learner's server. Both use a random suffix on a readable slug,
+// `tides-7f3k`, so their ids do not collide in practice. The app also checks
+// the deployed catalog when it publishes, and the catalog rejects an id in
+// both roots.
 //
-// No `server-only`: `course:publish` runs in plain Node.
+// No `server-only`: `content:check` runs in plain Node.
 
 import { randomInt } from "node:crypto"
 

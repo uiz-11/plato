@@ -102,7 +102,7 @@ describe("the queue (FR-008, SC-002)", () => {
     const published = readBuiltManifest(h.roots.built)
     const builds = readRequestBuilds(h.db)
     for (const r of readRequests(h.db))
-      expect(requestStatus(r, published, [], builds).status).toBe("published")
+      expect(requestStatus(r, published, builds).status).toBe("published")
     expect(listCourses().filter((c) => c.origin === "built")).toHaveLength(2)
     // A Done notice for each, waiting for the shell (FR-014).
     expect(notices()).toEqual([
@@ -321,7 +321,7 @@ describe("the end of a build", () => {
     expect(notices(a.buildId)).toEqual([])
     // The cancelled build's request is Not started again (FR-010).
     const r = readRequests(h.db).find((x) => x.id === a.requestId)!
-    expect(requestStatus(r, [], [], readRequestBuilds(h.db)).status).toBe(
+    expect(requestStatus(r, [], readRequestBuilds(h.db)).status).toBe(
       "not_started"
     )
   }, 60_000)

@@ -69,16 +69,6 @@ describe("courseDeletion (D49)", () => {
     ).toBeNull()
   })
 
-  it("is not offered while the operator holds the request", () => {
-    const requestId = request()
-    t.db
-      .update(courseRequest)
-      .set({ operatorReservedAt: 5 })
-      .where(eq(courseRequest.id, requestId))
-      .run()
-    expect(courseDeletion(t.db, course({ requestId }))).toBeNull()
-  })
-
   it("counts completed lessons only, and says a build of the course is active", () => {
     const c = course()
     t.db

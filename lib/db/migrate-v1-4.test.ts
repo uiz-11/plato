@@ -32,17 +32,27 @@ const BUILD_TABLES = [
 let dir: string
 let path: string
 let db: Db
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "plato-v14-"))
-  // The migrations folder as v1.3 shipped it: up to 0009.
-  const v13 = join(dir, "migrations")
-  cpSync(migrationsFolder, v13, { recursive: true })
-  const journalFile = join(v13, "meta", "_journal.json")
+/** The migrations folder as v1.4 shipped it: up to 0010. */
+let v14: string
+
+/** A copy of the migrations folder with the journal cut after `last`. */
+function migrationsUpTo(name: string, last: number): string {
+  const folder = join(dir, name)
+  cpSync(migrationsFolder, folder, { recursive: true })
+  const journalFile = join(folder, "meta", "_journal.json")
   const journal = JSON.parse(readFileSync(journalFile, "utf8")) as {
     entries: { idx: number }[]
   }
-  journal.entries = journal.entries.filter((e) => e.idx <= 9)
+  journal.entries = journal.entries.filter((e) => e.idx <= last)
   writeFileSync(journalFile, JSON.stringify(journal))
+  return folder
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "plato-v14-"))
+  // The migrations folder as v1.3 shipped it: up to 0009.
+  const v13 = migrationsUpTo("v13", 9)
+  v14 = migrationsUpTo("v14", 10)
   path = join(dir, "plato.db")
   db = openDb(path)
   applyMigrations(db, { migrationsFolder: v13 })
@@ -128,7 +138,7 @@ it("keeps every build and child row, trigger and index, and passes the integrity
     build_activity: 8,
     build_notice: 1,
   })
-  migrate(db)
+  migrate(db, v14)
   expect(counts(db.$client)).toEqual(rows)
   // The unique index on the queue order is new; every other index and trigger stays.
   expect(objects(db.$client)).toEqual(
@@ -151,7 +161,7 @@ it("keeps every build and child row, trigger and index, and passes the integrity
 })
 
 it("numbers every build that can still run by `seq` and leaves an ended one null", () => {
-  migrate(db)
+  migrate(db, v14)
   const order = db.$client
     .prepare("SELECT id, seq, queue_order AS qo FROM build ORDER BY seq")
     .all()
@@ -171,7 +181,7 @@ it("numbers every build that can still run by `seq` and leaves an ended one null
 })
 
 it("accepts the learner reason, refuses an unknown one, and raises a notice only for the old reasons", () => {
-  migrate(db)
+  migrate(db, v14)
   const d = db.$client
   const n = notices(d)
   d.prepare("UPDATE build SET pause_reason = 'learner' WHERE id = 'b1'").run()
@@ -195,7 +205,7 @@ it("is seen by a connection that already read the table, and by a new one", () =
   // The migrator's own SQL first, so the other connection caches the table as
   // it is just before the in-place edit; only the new schema version makes it
   // read the edited definition.
-  applyMigrations(db, { migrationsFolder })
+  applyMigrations(db, { migrationsFolder: v14 })
   const early = new Database(path)
   early.pragma("foreign_keys = ON")
   early.prepare("SELECT count(*) FROM build").get()
@@ -223,7 +233,7 @@ it("is seen by a connection that already read the table, and by a new one", () =
 })
 
 it("changes the table once and then does nothing", () => {
-  migrate(db)
+  migrate(db, v14)
   const version = db.$client.pragma("schema_version", { simple: true })
   expect(widenPauseReasonCheck(db)).toBe(false)
   expect(db.$client.pragma("schema_version", { simple: true })).toBe(version)
@@ -231,7 +241,7 @@ it("changes the table once and then does nothing", () => {
 })
 
 it("leaves unsafe mode off afterwards", () => {
-  migrate(db)
+  migrate(db, v14)
   // With unsafe mode on, this would let the schema be written.
   expect(() => {
     db.$client.pragma("writable_schema = ON")
@@ -246,15 +256,15 @@ it("restores a v1.3 backup through the same migration and keeps its builds", () 
   copyFileSync(path, backup)
   const live = join(dir, "live.db")
   const current = openDb(live)
-  migrate(current)
+  migrate(current, v14)
   current.$client.close()
 
-  stageRestore(backup, live, migrationsFolder)
-  const result = applyPendingRestore(live, { migrationsFolder })
+  stageRestore(backup, live, v14)
+  const result = applyPendingRestore(live, { migrationsFolder: v14 })
   expect(result?.status).toBe("restored")
   const restored = openDb(live)
   try {
-    migrate(restored) // what the next start does
+    migrate(restored, v14) // what the next start does
     expect(counts(restored.$client)).toEqual(rows)
     restored.$client
       .prepare("UPDATE build SET pause_reason = 'learner' WHERE id = 'b1'")

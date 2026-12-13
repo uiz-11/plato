@@ -1,9 +1,10 @@
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { afterEach, describe, expect, it } from "vitest"
 
-import { clearContentCache, listCourses, readNotBuilt } from "./load"
+import { clearContentCache, listCourses } from "./load"
+import { NotBuiltList } from "./schema"
 
 // The fixture courses (§10.2) are test data for e2e and demo content. These
 // tests pin what they must contain; the validator's structure checks (T07)
@@ -33,8 +34,12 @@ describe("fixture courses", () => {
       ["how-encryption-works", true],
       ["leap-years", true],
     ])
-    // One decision, for the Not built request in e2e/pipeline-export.spec.ts.
-    expect(readNotBuilt(root).map((n) => n.requestId)).toEqual([
+    // One decision from before v1.5: the app no longer reads it, and the file
+    // stays as it is because `content:check` keeps it append-only.
+    const notBuilt = NotBuiltList.parse(
+      JSON.parse(readFileSync(join(root, "not-built.json"), "utf8"))
+    )
+    expect(notBuilt.map((n) => n.requestId)).toEqual([
       "5d0c3b8e-7a41-4f2e-9c6d-1e2f3a4b5c6d",
     ])
   })

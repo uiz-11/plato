@@ -2,12 +2,7 @@
 // the next target (§7.3, §7.6, §7.9). All derived from progress rows; never
 // stored (§14).
 
-import type {
-  Course,
-  Module,
-  NotBuiltEntry,
-  PublishedEntry,
-} from "@/lib/content/schema"
+import type { Course, Module, PublishedEntry } from "@/lib/content/schema"
 
 import {
   isActiveBuildState,
@@ -331,8 +326,6 @@ export const COURSE_MISSING =
 /** A request as its status needs it. */
 export interface RequestRef {
   id: string
-  /** Set while operator export holds the request (spec FR-022). */
-  operatorReservedAt?: number | null
 }
 
 /** A build as its request's status needs it. */
@@ -353,7 +346,7 @@ export type RequestStatusInfo =
   | { status: "published" }
   | { status: "building"; build: ActiveBuildState }
   | { status: "not_built"; reason: string }
-  | { status: "not_started"; reservedByOperator: boolean }
+  | { status: "not_started" }
 
 /**
  * A request's status (§7.9, spec FR-009, FR-010, FR-022):
@@ -362,23 +355,17 @@ export type RequestStatusInfo =
  *    `requestId`.
  * 2. *Building*, with the build's status, while it has an active build.
  * 3. *Not built*, with the reason of its latest outcome, whichever is later:
- *    an app build that ended *Not built*, a `not-built.json` entry, or an app
- *    build that is *Done* but whose course is not in the catalog (gone after
- *    a restore, or left out as unusable), which gives `COURSE_MISSING`. So
- *    such a request stays visible and is never exported again, and a later
- *    outcome still shows.
+ *    a build that ended *Not built*, or a build that is *Done* but whose
+ *    course is not in the catalog (gone after a restore, or left out as
+ *    unusable), which gives `COURSE_MISSING`. So such a request stays
+ *    visible, and a later outcome still shows.
  *    Cancelled builds never count, so cancelling a start-over restores the
  *    previous *Not built* reason.
- * 4. *Not started* otherwise, which covers v1's *Requested*, with whether
- *    the operator holds the request.
+ * 4. *Not started* otherwise, which covers v1's *Requested*.
  */
 export function requestStatus(
   request: RequestRef,
   published: readonly Pick<PublishedEntry, "requestId">[],
-  notBuilt: readonly Pick<
-    NotBuiltEntry,
-    "requestId" | "reason" | "decidedAt"
-  >[],
   builds: readonly RequestBuild[] = []
 ): RequestStatusInfo {
   if (published.some((p) => p.requestId === request.id)) {
@@ -393,8 +380,6 @@ export function requestStatus(
   const consider = (at: number, reason: string) => {
     if (!latest || at >= latest.at) latest = { at, reason }
   }
-  for (const n of notBuilt)
-    if (n.requestId === request.id) consider(Date.parse(n.decidedAt), n.reason)
   for (const b of own) {
     if (b.state === "not_built" && b.notBuiltReason !== null)
       consider(b.finishedAt ?? 0, b.notBuiltReason)
@@ -408,10 +393,7 @@ export function requestStatus(
       reason: (latest as { reason: string }).reason,
     }
 
-  return {
-    status: "not_started",
-    reservedByOperator: (request.operatorReservedAt ?? null) !== null,
-  }
+  return { status: "not_started" }
 }
 
 // ---------------------------------------------------------------------------

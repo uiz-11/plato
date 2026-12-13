@@ -1,7 +1,7 @@
 // The shared builder (spec FR-017–FR-019): runs a *Building* build stage by
-// stage until it ends or stops. The app runner and the operator CLI call it
-// with their own database, connection and publisher; both see the same
-// stages and activity log.
+// stage until it ends or stops. The app runner and the builder evaluation
+// call it with their own database, connection and publisher; both see the
+// same stages and activity log.
 //
 // Errors from a step (provider failures, `StepNeedsApproval`,
 // `BuildNotRunning`, aborts) propagate: the caller decides whether to retry,

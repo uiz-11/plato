@@ -107,8 +107,7 @@ describe("afterDelete (D52)", () => {
     [{ ok: true } as const, "done"],
     [{ ok: false, reason: "unavailable" } as const, "done"],
     [{ ok: false, reason: "failed" } as const, "failed"],
-    [{ ok: false, reason: "reserved" } as const, "failed"],
-    [{ ok: false, reason: "operator" } as const, "failed"],
+    [{ ok: false, reason: "deployed" } as const, "failed"],
     ["threw" as const, "failed"],
   ])("%j → %s", (result, expected) => {
     expect(afterDelete(result)).toBe(expected)

@@ -9,12 +9,7 @@ import type { DeleteDeps } from "@/lib/courses/delete"
 import { connectionModel, type BuilderModel } from "@/lib/builder/model"
 import { getChatGPT } from "@/lib/chatgpt/app"
 import { now } from "@/lib/clock"
-import {
-  catalogPublished,
-  catalogRoots,
-  getCourse,
-  readNotBuilt,
-} from "@/lib/content/load"
+import { catalogPublished, catalogRoots, getCourse } from "@/lib/content/load"
 import { dbPath, getDb } from "@/lib/db/client"
 import { build } from "@/lib/db/schema"
 import { sourcesDirOf } from "@/lib/db/files"
@@ -140,7 +135,6 @@ export function actionDeps(): ActionDeps {
     course: (id) => getCourse(id),
     catalog: () => ({
       published: catalogPublished(roots),
-      notBuilt: readNotBuilt(roots.deployed),
     }),
     now,
   }

@@ -19,7 +19,7 @@ import type { Conn } from "./load"
 
 /**
  * **Delete course…** is offered for a course built in the app whose request
- * the operator does not hold (D49); null otherwise.
+ * is still there (D49); null otherwise.
  */
 export function courseDeletion(
   db: Conn,
@@ -29,11 +29,11 @@ export function courseDeletion(
   const entry = course.published
   if (!entry?.requestId) return null
   const request = db
-    .select({ held: courseRequest.operatorReservedAt })
+    .select({ id: courseRequest.id })
     .from(courseRequest)
     .where(eq(courseRequest.id, entry.requestId))
     .get()
-  if (!request || request.held != null) return null
+  if (!request) return null
 
   const id = course.id
   const n = (q: { n: number } | undefined) => q?.n ?? 0

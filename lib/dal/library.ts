@@ -1,7 +1,7 @@
 import "server-only"
 
 import { requireLearner } from "@/lib/auth/learner"
-import { catalogPublished, readNotBuilt } from "@/lib/content/load"
+import { catalogPublished } from "@/lib/content/load"
 import { getDb } from "@/lib/db/client"
 import { completedLabel } from "@/lib/engine/labels"
 import { completedCount, courseStatus } from "@/lib/engine/status"
@@ -52,7 +52,6 @@ export async function getLibraryView(): Promise<LibraryView> {
     courses,
     requests,
     published: catalogPublished(),
-    notBuilt: readNotBuilt(),
     builds,
   })
   const cover = new Map(courses.map((c) => [c.course.id, c.course.coverLabel]))

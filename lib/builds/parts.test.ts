@@ -191,7 +191,7 @@ function actions(): ActionDeps {
       dropWorkspace: () => {},
       replace: () => Promise.resolve({ cancelled: false, reason: "ended" }),
     },
-    catalog: () => ({ published: [], notBuilt: [] }),
+    catalog: () => ({ published: [] }),
     now: () => h.clock.t,
     course: (id) => course(id),
   }

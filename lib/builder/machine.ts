@@ -1,7 +1,7 @@
 // The build state machine (spec FR-008–FR-018). Pure: it takes a snapshot and
 // an event and returns the next snapshot plus a plain-language activity line,
 // or throws `TransitionError`. The step store applies the result in one
-// transaction, so the app runner and the operator CLI share these rules.
+// transaction, so every caller of the builder shares these rules.
 
 import {
   BUILD_STAGES,
