@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { createBuild, loadBuild } from "@/lib/builder/store"
@@ -9,8 +9,8 @@ import { getBuildPage } from "@/lib/dal/builds"
 import { getLibraryView } from "@/lib/dal/library"
 import { getTodayView } from "@/lib/dal/today"
 import type { Db } from "@/lib/db/client"
-import { build, courseRequest } from "@/lib/db/schema"
-import { setNow, setupDal } from "@/test/dal"
+import { build, buildStage, courseRequest } from "@/lib/db/schema"
+import { lockGate, setNow, setupDal } from "@/test/dal"
 
 import { editRequest } from "./requests"
 
@@ -142,5 +142,57 @@ describe("editRequest: shown (plan: Shown)", () => {
     expect(
       db.select().from(build).where(eq(build.id, queued.buildId!)).get()!.state
     ).toBe("queued")
+  })
+})
+
+describe("editRequest: guards", () => {
+  /** A build paused after Key questions started: it offers Save and rebuild. */
+  function startedAndPaused() {
+    const r = request()
+    db.update(build)
+      .set({ state: "paused", pauseReason: "learner" })
+      .where(eq(build.id, r.buildId!))
+      .run()
+    db.update(buildStage)
+      .set({ attempts: 1, status: "paused" })
+      .where(
+        and(
+          eq(buildStage.buildId, r.buildId!),
+          eq(buildStage.stage, "key_questions")
+        )
+      )
+      .run()
+    return r
+  }
+
+  it("without the rebuild argument, it is Save: a state that needs a rebuild saves nothing and starts no build", async () => {
+    const r = startedAndPaused()
+    const before = JSON.stringify(loadBuild(db, r.buildId!))
+    expect(
+      await editRequest(
+        r.requestId,
+        "Why does the bay have two tides a day?",
+        editSeen(db, r.requestId)
+      )
+    ).toEqual({ ok: false, reason: "rebuild" })
+    expect(textOf(r.requestId)).toBe(OLD)
+    expect(JSON.stringify(loadBuild(db, r.buildId!))).toBe(before)
+    expect(db.select().from(build).all()).toHaveLength(1)
+  })
+
+  it("redirects to /unlock and writes nothing without the learner's session", async () => {
+    const r = request()
+    lockGate()
+    const error = await editRequest(
+      r.requestId,
+      "Why does the bay have two tides a day?",
+      editSeen(db, r.requestId)
+    ).then(
+      () => null,
+      (e: unknown) => e as { digest?: string }
+    )
+    expect(error?.digest?.split(";")[2]).toBe("/unlock")
+    expect(textOf(r.requestId)).toBe(OLD)
+    expect(cache.revalidatePath).not.toHaveBeenCalled()
   })
 })

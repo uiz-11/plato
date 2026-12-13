@@ -1,7 +1,8 @@
+import Database from "better-sqlite3"
 import { and, eq, max } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { loadBuild } from "@/lib/builder/store"
+import { createBuild, loadBuild } from "@/lib/builder/store"
 import { BUILD_STAGES, type BuildStage } from "@/lib/builder/types"
 import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
 import type { ConnectionState } from "@/lib/chatgpt/state"
@@ -10,7 +11,7 @@ import { build, buildStage, courseRequest } from "@/lib/db/schema"
 import { createHarness, type Harness } from "@/test/runner"
 
 import { editOffer, editRequest, editSeen, type EditDeps } from "./edit"
-import { readBuiltManifest } from "./publication"
+import { readBuiltManifest, withPublicationLock } from "./publication"
 import {
   buildSavedRequest,
   cancelAppBuild,
@@ -30,10 +31,12 @@ const NEW = "New words about orbits and why a year is not whole days"
 let h: Harness
 let deps: EditDeps
 let connState: ConnectionState
+let pokes: number
 
 beforeEach(() => {
   h = createHarness()
   connState = "connected"
+  pokes = 0
   deps = {
     db: h.db,
     connection: {
@@ -49,7 +52,9 @@ beforeEach(() => {
       },
     },
     runner: {
-      poke: () => {},
+      poke: () => {
+        pokes++
+      },
       approveRepeat: (id) => h.runner.approveRepeat(id),
       wakeRetry: (id) => h.runner.wakeRetry(id),
       cancel: (id) => h.runner.cancel(id),
@@ -724,5 +729,162 @@ describe("the queue, faults and races", () => {
     expect(h.db.select().from(courseRequest).all()).toHaveLength(0)
     expect(buildCount()).toBe(0)
     expect(h.calls).toHaveLength(0)
+  })
+})
+
+describe("QA follow-ups (PR #198)", () => {
+  it("a state that offers Save only saves even when asked to rebuild (D46)", async () => {
+    const r = submit()
+    pokes = 0
+    const count = buildCount()
+    const before = row(r.buildId)
+    expect(
+      await editRequest(
+        deps,
+        r.requestId,
+        `  ${NEW}  `,
+        seen(r.requestId),
+        true
+      )
+    ).toEqual({ ok: true, buildId: null, usageLimited: false })
+    // Saved trimmed, with no new build, no cancel and no poke.
+    expect(textOf(r.requestId)).toBe(NEW)
+    expect(buildCount()).toBe(count)
+    expect(row(r.buildId).state).toBe(before.state)
+    expect(row(r.buildId).queueOrder).toBe(before.queueOrder)
+    expect(pokes).toBe(0)
+  })
+
+  it("pokes the runner once after a rebuild", async () => {
+    const r = await pausedAtResearch()
+    pokes = 0
+    const res = await editRequest(
+      deps,
+      r.requestId,
+      NEW,
+      seen(r.requestId),
+      true
+    )
+    expect(res).toMatchObject({ ok: true })
+    expect(pokes).toBe(1)
+  }, 60_000)
+
+  it("waits for a publication holding the lock, and sees the outline it published", async () => {
+    const r = await pausedAtResearch()
+    const opened = seen(r.requestId)
+    let listed = false
+    const real = deps.catalog
+    deps.catalog = () => ({
+      published: [
+        ...real().published,
+        ...(listed ? [{ requestId: r.requestId }] : []),
+      ] as never,
+    })
+    let release!: () => void
+    const held = withPublicationLock(h.roots.built, async () => {
+      await new Promise<void>((done) => (release = done))
+      // The outline commits before the lock is let go.
+      listed = true
+    })
+    let settled = false
+    const edit = editRequest(deps, r.requestId, NEW, opened, true).finally(
+      () => (settled = true)
+    )
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+    expect(settled).toBe(false)
+    expect(textOf(r.requestId)).toBe(OLD)
+    release()
+    await held
+    expect(await edit).toEqual({ ok: false, reason: "not_offered" })
+    expect(textOf(r.requestId)).toBe(OLD)
+    expect(loadBuild(h.db, r.buildId).state).toBe("paused")
+  }, 60_000)
+
+  it("no other connection writes between the re-read and the write", async () => {
+    const r = submit()
+    const other = new Database(h.dbPath)
+    other.pragma("busy_timeout = 0")
+    let refused: unknown = null
+    const real = deps.catalog
+    // Read inside the transaction, after the request and build are re-read.
+    deps.catalog = () => {
+      try {
+        other
+          .prepare("UPDATE course_request SET text = ? WHERE id = ?")
+          .run("Words another process wrote meanwhile", r.requestId)
+      } catch (error) {
+        refused = error
+      }
+      return real()
+    }
+    try {
+      expect(
+        await editRequest(deps, r.requestId, NEW, seen(r.requestId), false)
+      ).toMatchObject({ ok: true })
+    } finally {
+      other.close()
+    }
+    expect((refused as { code?: string } | null)?.code).toMatch(/^SQLITE_BUSY/)
+    expect(textOf(r.requestId)).toBe(NEW)
+  })
+
+  it("only the request's in-app outline build counts, not a newer operator build", async () => {
+    const r = submit()
+    const opened = seen(r.requestId)
+    expect(opened).toMatchObject({ buildId: r.buildId, state: "queued" })
+    // An ended operator build, newer than the app build (it cannot be
+    // active beside it).
+    const top = h.db
+      .select({ seq: max(build.seq) })
+      .from(build)
+      .get()!.seq!
+    h.db
+      .insert(build)
+      .values({
+        id: "operator-build",
+        seq: top + 1,
+        requestId: r.requestId,
+        origin: "operator",
+        state: "not_built",
+        notBuiltReason: "Stopped",
+        finishedAt: h.clock.t + 1,
+        targetKind: "outline",
+        createdAt: ++h.clock.t,
+        updatedAt: h.clock.t,
+      })
+      .run()
+    expect(seen(r.requestId)).toEqual(opened)
+    expect(await editRequest(deps, r.requestId, NEW, opened, false)).toEqual({
+      ok: true,
+      buildId: null,
+      usageLimited: false,
+    })
+    expect(textOf(r.requestId)).toBe(NEW)
+  })
+
+  it("only the request's in-app outline build counts, not a newer lesson build", async () => {
+    const r = submit()
+    const opened = seen(r.requestId)
+    expect(opened).toMatchObject({ buildId: r.buildId, state: "queued" })
+    // An active lesson build of the same request, newer.
+    createBuild(
+      h.db,
+      {
+        id: "lesson-build",
+        requestId: r.requestId,
+        origin: "app",
+        targetKind: "lesson",
+        targetId: "l1",
+        courseId: "some-course",
+      },
+      ++h.clock.t
+    )
+    expect(seen(r.requestId)).toEqual(opened)
+    expect(await editRequest(deps, r.requestId, NEW, opened, false)).toEqual({
+      ok: true,
+      buildId: null,
+      usageLimited: false,
+    })
+    expect(textOf(r.requestId)).toBe(NEW)
   })
 })
