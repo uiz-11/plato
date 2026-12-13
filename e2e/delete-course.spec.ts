@@ -1,16 +1,7 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs"
-import { join } from "node:path"
-
 import { expect, test } from "@playwright/test"
 
-import { LESSONS, PARTIAL_ID, partialRoot } from "../test/partial"
+import { LESSONS } from "../test/partial"
+import { publishBuiltCourse } from "./built-course"
 
 import { Seed } from "./seed"
 
@@ -20,44 +11,8 @@ import { Seed } from "./seed"
 
 const COURSE = "delete-encryption-4h2m"
 const REQUEST = "0b7c4f2e-3d5a-4e8f-9a1b-6c2d7e8f9a0b"
-const BUILT = `${process.env.PLATO_E2E_DB_PATH}.built`
 const [L1] = LESSONS
 const Q1 = "How can two strangers agree on a secret over a public channel?"
-
-/** Publishes the fixture course, renamed, with Lesson 1 built. */
-function publishCourse() {
-  const root = partialRoot([L1])
-  try {
-    const from = join(root, "courses", PARTIAL_ID)
-    const to = join(BUILT, "courses", COURSE)
-    writeFileSync(
-      join(from, "course.yaml"),
-      readFileSync(join(from, "course.yaml"), "utf8").replace(
-        /^id: .*$/m,
-        `id: ${COURSE}`
-      )
-    )
-    mkdirSync(to, { recursive: true })
-    for (const name of ["course.yaml", "lessons", "assets", "_audit"])
-      if (existsSync(join(from, name)))
-        cpSync(join(from, name), join(to, name), { recursive: true })
-    cpSync(join(from, "built.json"), join(to, "built.json"))
-    writeFileSync(
-      join(BUILT, "published.json"),
-      JSON.stringify({
-        courses: [
-          {
-            id: COURSE,
-            publishedAt: "2026-12-01T00:00:00Z",
-            requestId: REQUEST,
-          },
-        ],
-      })
-    )
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
-}
 
 let seed: Seed
 test.beforeEach(() => {
@@ -72,7 +27,7 @@ test("a course deleted with a session and its Answers open in other tabs: later 
   context,
   request,
 }) => {
-  publishCourse()
+  publishBuiltCourse(COURSE, REQUEST)
   seed
     .request(REQUEST, "How encryption works")
     .startLesson(COURSE, L1.id, { step: "recall", phase: "write" })

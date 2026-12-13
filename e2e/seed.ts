@@ -360,6 +360,25 @@ export class Seed {
     return this
   }
 
+  /**
+   * Shows a seeded build as *Building* (v1.4 T012), its current stage
+   * running. Hold the queue in front of it so the runner leaves it alone.
+   */
+  setBuildState(id: string, state: "building"): this {
+    const t = Date.now()
+    this.db
+      .prepare(
+        "UPDATE build SET state = ?, started_at = ?, progress_at = ?, updated_at = ? WHERE id = ?"
+      )
+      .run(state, t, t, t, id)
+    this.db
+      .prepare(
+        "UPDATE build_stage SET status = 'running', attempts = 1 WHERE build_id = ? AND stage = (SELECT stage FROM build WHERE id = ?)"
+      )
+      .run(id, id)
+    return this
+  }
+
   /** Marks every pending shell notice shown. */
   noticesShown(): this {
     this.db.exec("UPDATE build_notice SET shown_at = 1 WHERE shown_at IS NULL")
