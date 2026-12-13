@@ -9,11 +9,12 @@
 //
 // No `server-only` here: it runs in plain Node.
 
-import { existsSync, readdirSync, statSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 
 import type { Nodes, Root as MdastRoot } from "mdast"
 import { visit } from "unist-util-visit"
+import { parse as parseYaml } from "yaml"
 import type { z } from "zod"
 
 import {
@@ -25,6 +26,7 @@ import {
   REVIEW_AREAS,
   ReviewAudit,
 } from "./audit"
+import { CORRECTIONS_FILE, CorrectionsFile } from "./corrections"
 import { briefWordCount } from "./derive"
 import {
   contentRoot,
@@ -162,7 +164,67 @@ export function validateCourse(
   const v = new CourseChecks(loaded, base, out)
   v.run()
   if (opts.publish) checkAudit(loaded, v, root, base, out)
+  checkCorrections(dir, base, loaded, out)
   return result()
+}
+
+/**
+ * `corrections.yaml` of an in-app course (v1.5 D19), when it has one: the
+ * file parses, and every correction names a lesson the course has, a source
+ * of the course and exercises of that lesson.
+ */
+function checkCorrections(
+  dir: string,
+  base: string,
+  loaded: LoadedCourse,
+  out: Findings
+) {
+  const path = join(dir, CORRECTIONS_FILE)
+  if (!existsSync(path)) return
+  const file = `${base}/${CORRECTIONS_FILE}`
+  let raw: unknown
+  try {
+    raw = parseYaml(readFileSync(path, "utf8"), { schema: "failsafe" })
+  } catch {
+    out.error("schema", file, [], "not valid YAML")
+    return
+  }
+  const parsed = CorrectionsFile.safeParse(raw)
+  if (!parsed.success) {
+    for (const i of parsed.error.issues)
+      out.error("schema", file, i.path as (string | number)[], i.message)
+    return
+  }
+  parsed.data.corrections.forEach((c, n) => {
+    const where = ["corrections", n] as (string | number)[]
+    const lesson = loaded.lessonsById.get(c.lesson)
+    if (!lesson)
+      out.error(
+        "schema",
+        file,
+        [...where, "lesson"],
+        "a lesson the course does not have"
+      )
+    else {
+      const own = new Set(lesson.lesson.exercises.map((x) => x.id))
+      c.exercises.forEach((id, k) => {
+        if (!own.has(id))
+          out.error(
+            "schema",
+            file,
+            [...where, "exercises", k],
+            "an exercise the lesson does not have"
+          )
+      })
+    }
+    if (!loaded.course.sources.some((s) => s.id === c.source))
+      out.error(
+        "schema",
+        file,
+        [...where, "source"],
+        "not a source of the course"
+      )
+  })
 }
 
 // ---------------------------------------------------------------------------

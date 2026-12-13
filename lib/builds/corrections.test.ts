@@ -32,7 +32,11 @@ import { createHarness, type Harness } from "@/test/runner"
 import type { Knobs } from "@/scripts/lib/builder-fixture"
 
 import { queuePartByHand } from "./follow"
-import { appPublisher, readBuiltManifest } from "./publication"
+import {
+  appendCorrections,
+  appPublisher,
+  readBuiltManifest,
+} from "./publication"
 
 const FIXTURE = "how-encryption-works"
 
@@ -381,6 +385,67 @@ describe("corrections in the build (D11–D19)", () => {
     ).toBe(false)
   }, 120_000)
 
+  it("keeps nothing when the check answers no claim, or confirms one claim and not the other", async () => {
+    const r = await withErrors(2, ["empty", "mixed"])
+    expect(r.built.state).toBe("done")
+    expect(corrections(r.s.courseId)).toEqual([])
+    expect(audit(r.s.courseId, r.d).map((e) => e.reason)).toEqual([
+      "claim not supported",
+      "claim not supported",
+    ])
+  }, 120_000)
+
+  it("refuses a publication whose corrections name a source, a lesson or an exercise the course does not have, and leaves the course as it was", async () => {
+    for (const bad of [
+      { source: "src-no-such-source" },
+      { lesson: "no-such-lesson" },
+      { exercises: ["e-no-such-exercise"] },
+    ]) {
+      // What Check would have kept, with one wrong field, once Lesson 1 is built.
+      let kept: Record<string, unknown> | null = null
+      h = createHarness({
+        corrections: true,
+        publisher: (deps) => {
+          const real = appPublisher(deps)
+          return async (x) => {
+            if (kept && x.target)
+              writeFileSync(
+                join(x.root, "corrections.json"),
+                JSON.stringify({ corrections: [{ ...kept, ...bad }] })
+              )
+            return real(x)
+          }
+        },
+      })
+      const r = h.submit(FIXTURE)
+      h.db
+        .update(build)
+        .set({ targetKind: "outline" })
+        .where(eq(build.id, r.buildId))
+        .run()
+      await h.drain()
+      const courseId = loadBuild(h.db, r.buildId).courseId!
+      const lessons = course(courseId).course.modules.flatMap((m) => m.lessons)
+      kept = {
+        lesson: lessons[0],
+        passage: "A passage.",
+        right: "What is right.",
+        source: course(courseId).course.sources[0].id,
+        exercises: [],
+      }
+      const built = await buildLesson(
+        { requestId: r.requestId, courseId },
+        lessons[1]
+      )
+      expect(built.state, JSON.stringify(bad)).toBe("not_built")
+      expect(corrections(courseId)).toEqual([])
+      expect(existsSync(live(courseId, "lessons", `${lessons[1]}.md`))).toBe(
+        false
+      )
+      h.close()
+    }
+  }, 240_000)
+
   it("pauses on a usage limit during a claim check, and checks again after Continue", async () => {
     const s = await started()
     const [, b, c, d] = s.lessons
@@ -727,4 +792,45 @@ describe("corrections in the build (D11–D19)", () => {
     ).toEqual({ ok: true })
     expect(existsSync(live(s.courseId, "corrections.yaml"))).toBe(false)
   }, 120_000)
+})
+
+describe("appending corrections (D19)", () => {
+  const entry = (passage: string, by: string) => ({
+    lesson: "key-exchange",
+    passage,
+    right: "What is right.",
+    source: "src-rsa",
+    exercises: [],
+  })
+  const read = (dir: string) =>
+    (
+      parse(readFileSync(join(dir, "corrections.yaml"), "utf8"), {
+        schema: "failsafe",
+      }) as { corrections: { passage: string; by: string }[] }
+    ).corrections.map((c) => `${c.by}:${c.passage}`)
+
+  it("adds what is not there for that target, one entry per passage, and nothing twice", () => {
+    const dir = mkdtempSync(join(tmpdir(), "plato-append-"))
+    try {
+      const at = "2026-12-12T10:00:00.000Z"
+      appendCorrections(dir, [entry("P1", "x")], "lesson-a", at)
+      // A retry with one more for the same lesson and target: the first is not added again, the second is.
+      appendCorrections(
+        dir,
+        [entry("P1", "x"), entry("P2", "x")],
+        "lesson-a",
+        at
+      )
+      expect(read(dir)).toEqual(["lesson-a:P1", "lesson-a:P2"])
+      // The same passage by another target is another correction (it is a different report).
+      appendCorrections(dir, [entry("P1", "x")], "checkpoint-m", at)
+      expect(read(dir)).toEqual([
+        "lesson-a:P1",
+        "lesson-a:P2",
+        "checkpoint-m:P1",
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

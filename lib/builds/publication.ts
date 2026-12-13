@@ -411,7 +411,7 @@ function keptCorrections(root: string) {
  * each with its target and the publish time, skipping one already there for
  * that target, so a retry leaves one entry (v1.5 D19).
  */
-function appendCorrections(
+export function appendCorrections(
   dir: string,
   kept: ReturnType<typeof keptCorrections>,
   by: string,

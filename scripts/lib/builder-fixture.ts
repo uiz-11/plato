@@ -56,9 +56,17 @@ export interface Knobs {
   /** How each claim check of a correction (v1.5 D16) answers, in the order
    *  they are asked: "confirmed" (the default), "unsupported", "error" (the
    *  call fails), "garbage" (an answer that is not JSON) or "quote-missing"
-   *  (confirmed, with a quote the source does not hold). */
+   *  (confirmed, with a quote the source does not hold), "empty" (no claim at
+   *  all) or "mixed" (two claims, one confirmed with its quote and one
+   *  unsupported). */
   correctionChecks?: (
-    "confirmed" | "unsupported" | "error" | "garbage" | "quote-missing"
+    | "confirmed"
+    | "unsupported"
+    | "error"
+    | "garbage"
+    | "quote-missing"
+    | "empty"
+    | "mixed"
   )[]
   /** Builds the course's outline only (v1.2 T004). */
   outline?: boolean
@@ -423,6 +431,24 @@ export class FixtureModel implements BuilderModel {
         this.knobs.correctionChecks?.[this.correctionCalls++] ?? "confirmed"
       if (verdict === "error") throw new Error("The stream ended")
       if (verdict === "garbage") return { output: [message("not json")] }
+      if (verdict === "empty") return json({ claims: [] })
+      if (verdict === "mixed")
+        return json({
+          claims: [
+            {
+              claim: "What is right",
+              verdict: "confirmed",
+              quote: pageQuote(untrustedSource(input)),
+              locator: "Introduction",
+            },
+            {
+              claim: "Another thing",
+              verdict: "unsupported",
+              quote: pageQuote(untrustedSource(input)),
+              locator: "Introduction",
+            },
+          ],
+        })
       return json({
         claims: [
           verdict === "unsupported"
