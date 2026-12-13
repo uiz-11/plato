@@ -132,7 +132,7 @@ describe("underlining a passage (D23)", () => {
       corr("q", "a quote line"),
       corr("c", "cell two"),
     ])
-    expect(underlined(t, "h")).toBe("A heading with ")
+    expect(underlined(t, "h")).toBe("A heading with")
     expect(underlined(t, "l")).toBe("second item ")
     expect(underlined(t, "q")).toBe("a quote line")
     expect(underlined(t, "c")).toBe("cell two")
