@@ -26,7 +26,7 @@ import { deleteCourse } from "@/lib/courses/delete"
 import { BACKUP_BUILT, backup } from "@/lib/db/files"
 import { validateCourse } from "@/lib/content/validate"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
-import { build, buildStage } from "@/lib/db/schema"
+import { build, buildStage, buildStep } from "@/lib/db/schema"
 import { createHarness, type Harness } from "@/test/runner"
 import type { Knobs } from "@/scripts/lib/builder-fixture"
 
@@ -345,6 +345,41 @@ describe("corrections in the build (D11–D19)", () => {
     )
   }, 120_000)
 
+  it("does not check an error whose passage is not in the lesson's brief exactly once, whose source is not kept, or that was only in the .yaml", async () => {
+    const s = await started()
+    const [, b, c, d] = s.lessons
+    await buildLesson(s, b)
+    await buildLesson(s, c)
+    const md = readFileSync(live(s.courseId, "lessons", `${c}.md`), "utf8")
+    const yaml = readFileSync(live(s.courseId, "lessons", `${c}.yaml`), "utf8")
+    const twice = "the "
+    expect(md.split(twice).length - 1).toBeGreaterThan(1)
+    const onlyYaml = yaml
+      .split("\n")
+      .map((l) => l.replace(/^[\s-]*[a-zA-Z]+:\s*/, "").trim())
+      .find((l) => l.length > 25 && !md.includes(l))!
+    expect(onlyYaml).toBeTruthy()
+    const good = passages(s.courseId, c, 1)[0]
+    const built = await buildLesson(s, d, {
+      lessonErrors: [
+        { lesson: c, passage: twice, issue: "x" },
+        { lesson: c, passage: onlyYaml, issue: "x" },
+        { lesson: c, passage: good, issue: "x", source: "src-no-such-source" },
+      ],
+    })
+    expect(built.state).toBe("done")
+    expect(corrections(s.courseId)).toEqual([])
+    const reasons = audit(s.courseId, d).map((e) => e.reason)
+    expect(reasons[0]).toMatch(/^passage found \d+ times$/)
+    expect(reasons.slice(1)).toEqual(["passage not found", "unknown source"])
+    expect(
+      h.calls.some(
+        (x) =>
+          x.buildId === built.buildId && x.task.startsWith("check correction ")
+      )
+    ).toBe(false)
+  }, 120_000)
+
   it("does not keep a correction whose confirming quote the source does not hold", async () => {
     const r = await withErrors(2, ["quote-missing", "confirmed"])
     expect(corrections(r.s.courseId).map((x) => x.passage)).toEqual([r.ps[1]])
@@ -459,8 +494,15 @@ describe("corrections in the build (D11–D19)", () => {
       false
     )
     expect(existsSync(live(courseId, "corrections.yaml"))).toBe(false)
-    // The error is still recorded, as in v1.4.
+    // The error is still recorded, as in v1.4: no reason, no correction step.
     expect(audit(courseId, d)).toHaveLength(1)
+    expect(audit(courseId, d)[0].reason).toBeUndefined()
+    const steps = h.db
+      .select()
+      .from(buildStep)
+      .where(eq(buildStep.buildId, built.buildId))
+      .all()
+    expect(steps.some((x) => /corrections/.test(x.name))).toBe(false)
   }, 120_000)
 
   it("publishes nothing new for a passage already corrected, and a checkpoint's correction is by the checkpoint", async () => {
