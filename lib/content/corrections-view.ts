@@ -64,11 +64,34 @@ const positioned = (range: Range): { start: unknown; end: unknown } => ({
   end: { line: 0, column: 0, offset: range[1] },
 })
 
+/**
+ * The text of a fenced code block is the lines between its fences, so it is
+ * placed there and cut like any text, not taken whole (D22). `gap` is the
+ * block's range, fences included; an indented block, whose text is not a
+ * slice of the source, keeps the gap.
+ */
+function fencedText(
+  parent: Parent,
+  node: Text,
+  gap: Range,
+  md: string
+): Range | null {
+  if (!(parent.type === "element" && parent.tagName === "code")) return null
+  const first = md.indexOf("\n", gap[0])
+  if (first < 0 || first >= gap[1]) return null
+  const start = first + 1
+  const end = start + node.value.length
+  return end <= gap[1] && md.slice(start, end) === node.value
+    ? [start, end]
+    : null
+}
+
 /** The range of every node of `parent`, a node without one taking the gap (D22). */
 function assign(
   parent: Parent,
   range: Range,
-  ranges: WeakMap<object, Range>
+  ranges: WeakMap<object, Range>,
+  md: string
 ): void {
   let prevEnd = range[0]
   const kids = parent.children as RootContent[]
@@ -90,10 +113,13 @@ function assign(
         }
       }
       const gap: Range = [prevEnd, Math.max(prevEnd, nextStart)]
-      ranges.set(k, gap)
+      ranges.set(
+        k,
+        (k.type === "text" && fencedText(parent, k, gap, md)) || gap
+      )
       prevEnd = gap[1]
     }
-    if (k.type === "element") assign(k, ranges.get(k)!, ranges)
+    if (k.type === "element") assign(k, ranges.get(k)!, ranges, md)
   })
 }
 
@@ -251,11 +277,11 @@ export function applyCorrections(
 
   // The underlines, one correction at a time on the tree the last left.
   for (const c of sorted) {
-    assign(root, [0, md.length], ranges)
+    assign(root, [0, md.length], ranges, md)
     mark(root, [c.start, c.end], c.id, ranges, md)
   }
   // The boxes.
-  assign(root, [0, md.length], ranges)
+  assign(root, [0, md.length], ranges, md)
   const placed = new Map<Element, number>()
   for (const c of sorted) {
     const host = hostOf(pathTo(root, c.start, ranges))

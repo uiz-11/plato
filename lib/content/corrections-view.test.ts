@@ -138,9 +138,55 @@ describe("underlining a passage (D23)", () => {
     expect(underlined(t, "c")).toBe("cell two")
   })
 
-  it("wraps the whole text of a code block and of a display-math block it cannot cut", () => {
+  it("underlines the passage in a one-line code block, and a display-math block whole", () => {
     const t = applyCorrections(tree(), MD, [corr("k", "const a = 1")])
-    expect(underlined(t, "k")).toBe("const a = 1\n")
+    expect(underlined(t, "k")).toBe("const a = 1")
+    const m = applyCorrections(tree(), MD, [corr("m", "x = y")])
+    expect(underlined(m, "m").trim().length).toBeGreaterThan(0)
+  })
+})
+
+describe("a fenced code block (D22)", () => {
+  const CODE = [
+    "Before.",
+    "",
+    "```python",
+    "def f(x):",
+    "    secret = x + 1",
+    "    return secret * 2",
+    "assert f(1) == 4",
+    "```",
+    "",
+    "After.",
+    "",
+  ].join("\n")
+  const t = () => renderBrief(CODE, { sourceNumbers: new Map() }) as Root
+  const c = (passage: string): ViewCorrection => {
+    const start = CODE.indexOf(passage)
+    return {
+      id: "k",
+      start,
+      end: start + passage.length,
+      right: right("Right."),
+      number: 1,
+    }
+  }
+
+  it("underlines only the lines of the passage, not the whole block", () => {
+    const out = applyCorrections(t(), CODE, [c("    return secret * 2")])
+    expect(underlined(out, "k")).toBe("    return secret * 2")
+    // The rest of the code is still there, outside the mark.
+    expect(JSON.stringify(out)).toContain("def f(x):")
+  })
+
+  it("underlines a part of one line", () => {
+    const out = applyCorrections(t(), CODE, [c("secret * 2")])
+    expect(underlined(out, "k")).toBe("secret * 2")
+  })
+
+  it("keeps the box after the block", () => {
+    const out = applyCorrections(t(), CODE, [c("assert f(1) == 4")])
+    expect(before(out).k).toMatch(/^pre:/)
   })
 })
 
