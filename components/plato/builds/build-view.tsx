@@ -134,7 +134,7 @@ export function BuildView({ view }: { view: BuildPageView }) {
               className="inline-flex items-center gap-1.5"
             >
               {d.pausing && <PausingRing />}
-              {pageStatusLine(d, now)}
+              {pageStatusLine(d, now, view.canRebuild)}
             </span>
             {active && view.connection === "connected" && <PlanUsage />}
           </p>

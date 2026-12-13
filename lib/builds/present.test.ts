@@ -477,8 +477,24 @@ describe("Rebuild from a step (v1.4 T008; B4, B5, B8; D61, D63)", () => {
     ])
   })
 
+  it("chooses a listed step when the build's own step never ran (D61)", () => {
+    // A rebuild from Research, paused while queued: Research has no attempt.
+    const d = detail({
+      state: "paused",
+      stage: "research",
+      stages: [
+        { stage: "key_questions", status: "passed", attempts: 1, result: null },
+        { stage: "scope", status: "passed", attempts: 1, result: null },
+        { stage: "research", status: "waiting", attempts: 0, result: null },
+      ],
+    })
+    const { steps, chosen } = rebuildChoices(d)
+    expect(steps.map((s) => s.stage)).toEqual(["key_questions", "scope"])
+    expect(chosen).toBe("scope")
+  })
+
   it("says where a course stopped, and after how many tries (B4)", () => {
-    expect(pageStatusLine(detail(), 0)).toBe(
+    expect(pageStatusLine(detail(), 0, true)).toBe(
       "Not built · stopped at Research after 3 tries"
     )
     const once = detail({
@@ -487,12 +503,14 @@ describe("Rebuild from a step (v1.4 T008; B4, B5, B8; D61, D63)", () => {
         { stage: "key_questions", status: "failed", attempts: 1, result: null },
       ],
     })
-    expect(pageStatusLine(once, 0)).toBe(
+    expect(pageStatusLine(once, 0, true)).toBe(
       "Not built · stopped at Key questions after 1 try"
     )
+    // One that cannot be rebuilt keeps today's line, with its card (D63).
+    expect(pageStatusLine(detail(), 0, false)).toBe("Not built")
     // A lesson build keeps today's line, with its card.
     expect(
-      pageStatusLine(detail({ part: { kind: "lesson", id: "l1" } }), 0)
+      pageStatusLine(detail({ part: { kind: "lesson", id: "l1" } }), 0, true)
     ).toBe("Not built")
   })
 })

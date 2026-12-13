@@ -87,12 +87,22 @@ export function runningCall(
  * The status line of a build page: a *Pausing…* build names the call it
  * waits for (v1.4 B2); otherwise `statusLine`.
  */
-export function pageStatusLine(d: BuildDetail, at: number): string {
+export function pageStatusLine(
+  d: BuildDetail,
+  at: number,
+  canRebuild = false
+): string {
   if (d.pausing)
     return `Pausing after the ${runningCall(d.runningStep)} now running`
-  // A course's failed step and its tries (v1.4 B4; D63).
+  // A course's failed step and its tries, when it can be rebuilt; one that
+  // cannot keeps today's line and card (v1.4 B4; D63).
   const failed = d.stages.find((s) => s.stage === d.stage)
-  if (d.state === "not_built" && !d.part && failed?.status === "failed") {
+  if (
+    canRebuild &&
+    d.state === "not_built" &&
+    !d.part &&
+    failed?.status === "failed"
+  ) {
     const tries = Math.min(Math.max(failed.attempts, 1), MAX_GATE_ATTEMPTS)
     return `Not built · stopped at ${STAGE_LABELS[d.stage]} after ${plural(tries, "try", "tries")}`
   }
@@ -346,10 +356,12 @@ export function rebuildChoices(
       },
     ]
   })
-  const chosen: RebuildStage = (REBUILD_STAGES as readonly string[]).includes(
-    d.stage
-  )
-    ? (d.stage as RebuildStage)
-    : "research"
+  // The build's own step, or Research after a failed Publish, when it is
+  // listed; otherwise the last step that started, such as for a rebuild
+  // paused before its first step ran (D61).
+  const listed = (stage: string) => steps.find((s) => s.stage === stage)
+  const chosen: RebuildStage =
+    (listed(d.stage) ?? listed("research") ?? steps.at(-1))?.stage ??
+    "key_questions"
   return { steps, chosen }
 }

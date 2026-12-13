@@ -77,7 +77,15 @@ export function RebuildDialog({
 
   return (
     <>
-      <AlertDialog open={open} onOpenChange={onOpenChange}>
+      {/* While the rebuild is sent, the learner cannot close it: it would
+          look as if nothing happens, then open the new build anyway. */}
+      <AlertDialog
+        open={open}
+        onOpenChange={(o) => {
+          if (!o && pending) return
+          onOpenChange(o)
+        }}
+      >
         <AlertDialogContent
           aria-labelledby={titleId}
           initialFocus={chosenRef}
@@ -117,6 +125,7 @@ export function RebuildDialog({
             <Button
               variant="outline"
               className="min-h-11 md:min-h-0"
+              disabled={pending}
               onClick={() => onOpenChange(false)}
             >
               Not now
