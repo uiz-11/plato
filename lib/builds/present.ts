@@ -4,7 +4,9 @@
 import { STAGE_LABELS } from "@/lib/builder/machine"
 import {
   MAX_GATE_ATTEMPTS,
+  REBUILD_STAGES,
   type BuildStage,
+  type RebuildStage,
   type StageStatus,
 } from "@/lib/builder/types"
 import { plural } from "@/lib/engine/labels"
@@ -85,9 +87,25 @@ export function runningCall(
  * The status line of a build page: a *Pausing…* build names the call it
  * waits for (v1.4 B2); otherwise `statusLine`.
  */
-export function pageStatusLine(d: BuildDetail, at: number): string {
+export function pageStatusLine(
+  d: BuildDetail,
+  at: number,
+  canRebuild = false
+): string {
   if (d.pausing)
     return `Pausing after the ${runningCall(d.runningStep)} now running`
+  // A course's failed step and its tries, when it can be rebuilt; one that
+  // cannot keeps today's line and card (v1.4 B4; D63).
+  const failed = d.stages.find((s) => s.stage === d.stage)
+  if (
+    canRebuild &&
+    d.state === "not_built" &&
+    !d.part &&
+    failed?.status === "failed"
+  ) {
+    const tries = Math.min(Math.max(failed.attempts, 1), MAX_GATE_ATTEMPTS)
+    return `Not built · stopped at ${STAGE_LABELS[d.stage]} after ${plural(tries, "try", "tries")}`
+  }
   return statusLine(d, at)
 }
 
@@ -309,6 +327,53 @@ export function oneLineReason(reason: string): string {
   return chars.length > REASON_CHARS
     ? `${chars.slice(0, REASON_CHARS).join("")}…`
     : line
+}
+
+export interface RebuildChoices {
+  /** One per step that has started, in order; Publish never (v1.4 D61). */
+  steps: { stage: RebuildStage; label: string; text: string }[]
+  /** Chosen when the dialog opens. */
+  chosen: RebuildStage
+}
+
+/**
+ * What **Rebuild from a step…** offers (v1.4 B5, D61): each started step
+ * with its result, and the build's current step chosen, or Research when
+ * that is Publish.
+ */
+export function rebuildChoices(
+  d: Pick<BuildDetail, "stage" | "stages">,
+  keepsFiles = true
+): RebuildChoices {
+  const passed = (stage: string) =>
+    d.stages.find((x) => x.stage === stage)?.status === "passed"
+  const steps = REBUILD_STAGES.flatMap((stage, i) => {
+    const s = d.stages.find((x) => x.stage === stage)
+    if (!s || s.attempts < 1) return []
+    // A later step keeps the ones before it, so each must have passed and
+    // the build's files must still be there; from Key questions nothing is
+    // kept (`rebuildFromStep`, D61).
+    if (i > 0 && (!keepsFiles || !REBUILD_STAGES.slice(0, i).every(passed)))
+      return []
+    const word = STAGE_STATUS_LABEL[s.status].toLowerCase()
+    const summary =
+      s.status === "passed" ? stageSummary(stage, s.result)?.summary : null
+    return [
+      {
+        stage,
+        label: STAGE_LABELS[stage],
+        text: summary ? `${word} · ${summary}` : word,
+      },
+    ]
+  })
+  // The build's own step, or Research after a failed Publish, when it is
+  // listed; otherwise the last step that started, such as for a rebuild
+  // paused before its first step ran (D61).
+  const listed = (stage: string) => steps.find((s) => s.stage === stage)
+  const chosen: RebuildStage =
+    (listed(d.stage) ?? listed("research") ?? steps.at(-1))?.stage ??
+    "key_questions"
+  return { steps, chosen }
 }
 
 /** The sidebar line's button: ⅱ, ▷, or none (v1.4 B9; D55). */

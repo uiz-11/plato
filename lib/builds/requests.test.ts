@@ -20,6 +20,7 @@ import {
   canRebuild,
   canStartOver,
   rebuildFromStep,
+  rebuildOffered,
   continueBuild,
   pauseBuild,
   startOver,
@@ -1050,6 +1051,66 @@ describe("rebuilding from a step (v1.4 FR-006, T007)", () => {
       buildId: first.buildId,
     })
     expect(h.db.select().from(build).all()).toHaveLength(2)
+  }, 60_000)
+
+  it("offers the rebuild exactly where rebuildFromStep takes it (D60)", async () => {
+    const offered = (id: string) => {
+      const { published, notBuilt } = deps.catalog()
+      return rebuildOffered(h.db, id, notBuilt, published)
+    }
+    const { r, id } = await pausedAtResearch()
+    expect(offered(id)).toBe(true)
+
+    // A pre-v1.2 course build: neither offered nor taken (D27).
+    h.db
+      .update(build)
+      .set({ targetKind: "course" })
+      .where(eq(build.id, id))
+      .run()
+    expect(offered(id)).toBe(false)
+    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    })
+    h.db
+      .update(build)
+      .set({ targetKind: "outline" })
+      .where(eq(build.id, id))
+      .run()
+
+    // Published since.
+    const real = deps.catalog
+    deps.catalog = () => ({
+      ...real(),
+      published: [{ requestId: r.requestId }] as never,
+    })
+    expect(offered(id)).toBe(false)
+    deps.catalog = real
+
+    // Failed for good: offered; once rebuilt, the old build is not.
+    failAtResearch(id)
+    expect(offered(id)).toBe(true)
+    const first = await rebuildFromStep(deps, id, "key_questions")
+    if (!first.ok) throw new Error(first.reason)
+    expect(offered(id)).toBe(false)
+    // Queued: no step to rebuild from yet.
+    expect(offered(first.buildId)).toBe(false)
+    // Paused before any step ran: still none, and the action refuses.
+    expect(pauseBuild(deps, first.buildId)).toEqual({ ok: true })
+    expect(
+      h.db.select().from(build).where(eq(build.id, first.buildId)).get()
+    ).toMatchObject({ state: "paused" })
+    expect(offered(first.buildId)).toBe(false)
+    expect(await rebuildFromStep(deps, first.buildId, "key_questions")).toEqual(
+      { ok: false, reason: "unavailable" }
+    )
+  }, 60_000)
+
+  it("offers no rebuild of a declined request (D60)", async () => {
+    const r = submit("leap-years", { decline: "Not a course" })
+    await h.drain()
+    const { published, notBuilt } = deps.catalog()
+    expect(rebuildOffered(h.db, built(r), notBuilt, published)).toBe(false)
   }, 60_000)
 
   it("replaces only a build that is still paused", async () => {

@@ -8,6 +8,7 @@ import {
   buildActions,
   pageStatusLine,
   pausingStageText,
+  rebuildChoices,
   PAUSE_ALL_LABEL,
   pauseAllButton,
   runningCall,
@@ -392,6 +393,166 @@ describe("the learner's pause on the build page (v1.4 T006; B1–B3, B11)", () =
               [...got].sort((x, y) => order.indexOf(x) - order.indexOf(y))
             ).toEqual(got)
           }
+  })
+})
+
+describe("Rebuild from a step (v1.4 T008; B4, B5, B8; D61, D63)", () => {
+  const kq = { questions: ["Q1?", "Q2?", "Q3?", "Q4?", "Q5?"], policies: [] }
+  const scope = { lessons: ["L1", "L2", "L3", "L4"] }
+  const detail = (over: Partial<BuildDetail> = {}): BuildDetail => ({
+    ...summary(),
+    state: "not_built",
+    stage: "research",
+    notBuiltReason: "3 claims didn't match their sources",
+    requestText: "How tides work",
+    stages: [
+      { stage: "key_questions", status: "passed", attempts: 1, result: kq },
+      { stage: "scope", status: "passed", attempts: 2, result: scope },
+      { stage: "research", status: "failed", attempts: 3, result: null },
+      { stage: "write", status: "waiting", attempts: 0, result: null },
+      { stage: "check", status: "waiting", attempts: 0, result: null },
+      { stage: "publish", status: "waiting", attempts: 0, result: null },
+    ],
+    activity: [],
+    runningStep: null,
+    ...over,
+  })
+
+  it("lists each started step with its result, the failed one chosen (B5)", () => {
+    expect(rebuildChoices(detail())).toEqual({
+      steps: [
+        {
+          stage: "key_questions",
+          label: "Key questions",
+          text: "passed · 5 questions",
+        },
+        { stage: "scope", label: "Scope", text: "passed · 4 lessons" },
+        { stage: "research", label: "Research", text: "failed" },
+      ],
+      chosen: "research",
+    })
+  })
+
+  it("lists only started steps, and a paused build's step as paused", () => {
+    const d = detail({
+      state: "paused",
+      stage: "scope",
+      stages: [
+        { stage: "key_questions", status: "passed", attempts: 1, result: kq },
+        { stage: "scope", status: "paused", attempts: 1, result: null },
+        { stage: "research", status: "waiting", attempts: 0, result: null },
+      ],
+    })
+    expect(rebuildChoices(d)).toEqual({
+      steps: [
+        {
+          stage: "key_questions",
+          label: "Key questions",
+          text: "passed · 5 questions",
+        },
+        { stage: "scope", label: "Scope", text: "paused" },
+      ],
+      chosen: "scope",
+    })
+  })
+
+  it("chooses Research after a failed Publish, and never lists Publish", () => {
+    const d = detail({
+      stage: "publish",
+      stages: [
+        { stage: "key_questions", status: "passed", attempts: 1, result: kq },
+        { stage: "scope", status: "passed", attempts: 1, result: scope },
+        {
+          stage: "research",
+          status: "passed",
+          attempts: 1,
+          result: { sources: [] },
+        },
+        { stage: "publish", status: "failed", attempts: 1, result: null },
+      ],
+    })
+    const { steps, chosen } = rebuildChoices(d)
+    expect(chosen).toBe("research")
+    expect(steps.map((s) => s.stage)).toEqual([
+      "key_questions",
+      "scope",
+      "research",
+    ])
+  })
+
+  it("chooses a listed step when the build's own step never ran (D61)", () => {
+    // A rebuild from Research, paused while queued: Research has no attempt.
+    const d = detail({
+      state: "paused",
+      stage: "research",
+      stages: [
+        { stage: "key_questions", status: "passed", attempts: 1, result: null },
+        { stage: "scope", status: "passed", attempts: 1, result: null },
+        { stage: "research", status: "waiting", attempts: 0, result: null },
+      ],
+    })
+    const { steps, chosen } = rebuildChoices(d)
+    expect(steps.map((s) => s.stage)).toEqual(["key_questions", "scope"])
+    expect(chosen).toBe("scope")
+  })
+
+  it("offers only Key questions when the build's files are gone, or a step before failed (D61)", () => {
+    const gone = rebuildChoices(detail(), false)
+    expect(gone.steps.map((s) => s.stage)).toEqual(["key_questions"])
+    expect(gone.chosen).toBe("key_questions")
+    // Scope failed once, then Research ran: Research cannot keep Scope.
+    const scopeFailed = rebuildChoices(
+      detail({
+        stage: "research",
+        stages: [
+          {
+            stage: "key_questions",
+            status: "passed",
+            attempts: 1,
+            result: null,
+          },
+          { stage: "scope", status: "failed", attempts: 1, result: null },
+          { stage: "research", status: "failed", attempts: 3, result: null },
+        ],
+      })
+    )
+    expect(scopeFailed.steps.map((s) => s.stage)).toEqual([
+      "key_questions",
+      "scope",
+    ])
+    expect(scopeFailed.chosen).toBe("scope")
+  })
+
+  it("says where a course stopped, and after how many tries (B4)", () => {
+    expect(pageStatusLine(detail(), 0, true)).toBe(
+      "Not built · stopped at Research after 3 tries"
+    )
+    const once = detail({
+      stage: "key_questions",
+      stages: [
+        { stage: "key_questions", status: "failed", attempts: 1, result: null },
+      ],
+    })
+    expect(pageStatusLine(once, 0, true)).toBe(
+      "Not built · stopped at Key questions after 1 try"
+    )
+    // Tries never read more than the gate's limit (MAX_GATE_ATTEMPTS).
+    const over = detail({
+      stages: [
+        { stage: "key_questions", status: "passed", attempts: 1, result: null },
+        { stage: "scope", status: "passed", attempts: 1, result: null },
+        { stage: "research", status: "failed", attempts: 5, result: null },
+      ],
+    })
+    expect(pageStatusLine(over, 0, true)).toBe(
+      "Not built · stopped at Research after 3 tries"
+    )
+    // One that cannot be rebuilt keeps today's line, with its card (D63).
+    expect(pageStatusLine(detail(), 0, false)).toBe("Not built")
+    // A lesson build keeps today's line, with its card.
+    expect(
+      pageStatusLine(detail({ part: { kind: "lesson", id: "l1" } }), 0, true)
+    ).toBe("Not built")
   })
 })
 

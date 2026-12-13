@@ -202,9 +202,9 @@ test("Pause build on a running build: Pausing… names the running call, then Pa
   await expect.poll(() => held(page)).toBe(1) // b, at its own search
   await expect(indicator(page)).toContainText("Course building")
   await expect(indicator(page)).toHaveAttribute("href", `/builds/${b}`)
-  // Rebuild from a step… comes with its dialog (T008; D41).
   expect(await menu(page)).toEqual([
     "Continue build",
+    "Rebuild from a step…",
     "Cancel build",
     "Delete request…",
   ])
@@ -274,6 +274,7 @@ test("with no call running, such as while waiting to retry, Pause build pauses a
   )
   expect(await menu(page)).toEqual([
     "Continue build",
+    "Rebuild from a step…",
     "Cancel build",
     "Delete request…",
   ])

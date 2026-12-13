@@ -2,7 +2,6 @@
 
 import { Fragment, useEffect, useId, useRef, useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import {
   CheckIcon,
   CircleIcon,
@@ -17,12 +16,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import {
-  cancelBuild,
-  continueBuild,
-  pauseBuild,
-  startOverBuild,
-} from "@/app/actions/requests"
+import { cancelBuild, continueBuild, pauseBuild } from "@/app/actions/requests"
 import { PlanUsage } from "@/components/plato/chatgpt/brand"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
@@ -50,6 +44,7 @@ import {
   formatAgo,
   formatDuration,
   isLongRequest,
+  oneLineReason,
   pageStatusLine,
   pausingStageText,
   shownStageStatus,
@@ -65,7 +60,8 @@ import { COURSE_MISSING } from "@/lib/engine/status"
 import { cn } from "@/lib/utils"
 
 import { useBuildEvents } from "./build-events"
-import { ManageUsageButton, USAGE_LIMIT, useStartBuild } from "./start-build"
+import { RebuildDialog } from "./rebuild-dialog"
+import { ManageUsageButton, USAGE_LIMIT } from "./start-build"
 import type { RequestDeletion } from "@/lib/courses/delete-copy"
 
 import { TryAgainButton } from "./try-again"
@@ -94,7 +90,13 @@ const STALE = "This build changed. Check it and try again."
  * The actions ⋯ shows on the build page. **Rebuild from a step…** (T008)
  * joins once it has its dialog (D41); **Delete request…** has T012's (D51).
  */
-const SHOWN = new Set<BuildAction>(["pause", "continue", "cancel", "delete"])
+const SHOWN = new Set<BuildAction>([
+  "pause",
+  "continue",
+  "rebuild",
+  "cancel",
+  "delete",
+])
 
 /** A refused **Continue build**, said as a toast. */
 function continueRefused(r: ContinueResult) {
@@ -116,7 +118,15 @@ export function BuildView({ view }: { view: BuildPageView }) {
   const now = useNow()
   const active = ACTIVE.has(d.state)
   const logs = activityByStage(d.activity)
-  const actions = buildActions(d).filter((a) => SHOWN.has(a))
+  // Rebuild only where `rebuildFromStep` would take it (D60).
+  const actions = buildActions(d).filter(
+    (a) => SHOWN.has(a) && (a !== "rebuild" || view.canRebuild)
+  )
+  // A failed outline step says why when the page has no card (B4; D63).
+  const failedReason =
+    d.state === "not_built" && !d.part && view.canRebuild
+      ? d.notBuiltReason && oneLineReason(d.notBuiltReason)
+      : null
 
   return (
     <>
@@ -135,7 +145,7 @@ export function BuildView({ view }: { view: BuildPageView }) {
               className="inline-flex items-center gap-1.5"
             >
               {d.pausing && <PausingRing />}
-              {pageStatusLine(d, now)}
+              {pageStatusLine(d, now, view.canRebuild)}
             </span>
             {active && view.connection === "connected" && <PlanUsage />}
           </p>
@@ -143,8 +153,10 @@ export function BuildView({ view }: { view: BuildPageView }) {
         {actions.length > 0 && (
           <BuildMenu
             buildId={d.id}
-            startOver={view.startOverOf !== null}
+            backToNotBuilt={view.returnsTo !== null}
             actions={actions}
+            detail={d}
+            keepsFiles={view.rebuildKeepsFiles}
             request={{
               requestId: d.requestId,
               text: d.requestText,
@@ -178,6 +190,7 @@ export function BuildView({ view }: { view: BuildPageView }) {
               shown={shownStageStatus(s, d.state)}
               pausing={d.pausing && s.stage === d.stage}
               pausingText={pausingStageText(d)}
+              failedReason={s.stage === d.stage ? failedReason : null}
               log={logs.get(s.stage) ?? []}
             />
           ))}
@@ -318,6 +331,7 @@ function Stage({
   shown,
   pausing,
   pausingText,
+  failedReason,
   log,
 }: {
   stage: StageView
@@ -327,15 +341,20 @@ function Stage({
   /** The current stage of a build that is pausing (v1.4 B2). */
   pausing: boolean
   pausingText: string
+  /** The reason a failed outline step shows on its row (B4; D63). */
+  failedReason?: string | null
   log: ActivityView[]
 }) {
   const Icon = STAGE_ICON[shown]
   const label = STAGE_LABELS[stage.stage]
   const summary =
     stage.status === "passed" ? stageSummary(stage.stage, stage.result) : null
+  const wraps = shown === "failed" && !!failedReason
   const status = pausing
     ? pausingText
-    : stageStatusText({ ...stage, status: shown })
+    : shown === "failed" && failedReason
+      ? `${stageStatusText({ ...stage, status: shown })} · ${failedReason}`
+      : stageStatusText({ ...stage, status: shown })
   const head = (
     <>
       {pausing ? (
@@ -345,6 +364,8 @@ function Stage({
           aria-hidden
           className={cn(
             "size-4 shrink-0",
+            // A failed step's reason can wrap: the icon stays on its first line.
+            wraps && "mt-0.5",
             (shown === "running" || shown === "fixing") &&
               "animate-spin motion-reduce:animate-none",
             shown === "waiting" && "text-muted-foreground"
@@ -391,7 +412,14 @@ function Stage({
       data-status={pausing ? "pausing" : shown}
       aria-current={current ? "step" : undefined}
     >
-      <div className="flex min-h-8 items-center gap-2">{head}</div>
+      <div
+        className={cn(
+          "flex min-h-8 gap-2",
+          wraps ? "items-start py-1.5" : "items-center"
+        )}
+      >
+        {head}
+      </div>
       {stage.status !== "waiting" && <Log entries={log} indent />}
     </li>
   )
@@ -444,16 +472,6 @@ function BuildAlert({
   detail: BuildDetail
 }) {
   const { pending, run } = useAction()
-  const [confirmStart, setConfirmStart] = useState(false)
-  // A start-over that keeps the passed stages is a retry, not a restart.
-  const resumeAt = view.startOverAt ? STAGE_LABELS[view.startOverAt] : null
-  const startLabel = resumeAt ? "Try again" : "Start over"
-  // A failed request has no Build course on Today: start over from here.
-  const { handle, dialogs } = useStartBuild(
-    undefined,
-    "Try again from this page once the connection is fixed."
-  )
-  const router = useRouter()
 
   const proceed = () => run(() => continueBuild(d.id), continueRefused)
   const continueButton = (
@@ -593,18 +611,10 @@ function BuildAlert({
             </Link>
           </>
         )
-      } else if (view.canStartOver) {
-        title = "Couldn't build this course"
-        text = d.notBuiltReason
-        actions = (
-          <Button
-            onClick={() => setConfirmStart(true)}
-            disabled={pending}
-            className={TAP}
-          >
-            {startLabel}
-          </Button>
-        )
+      } else if (view.canRebuild) {
+        // No card and no button: the status line and the failed step say
+        // it, and ⋯ rebuilds (B4; D63).
+        return null
       } else if (view.laterBuild) {
         // Started over since, from another tab: follow that build.
         title = "Not built"
@@ -642,12 +652,24 @@ function BuildAlert({
       break
     case "cancelled":
       title = "Cancelled"
-      // Cancelling a start-over restores the earlier outcome (FR-010).
-      text = view.startOverOf ? (
+      // Cancelling a start-over or rebuild restores the earlier outcome
+      // (FR-010); a paused build a rebuild replaced points to it (D64).
+      text = view.rebuiltAs ? (
+        <>
+          This request was{" "}
+          <Link
+            href={`/builds/${view.rebuiltAs}`}
+            className="rounded-sm underline underline-offset-4 focus-ring"
+          >
+            built again
+          </Link>
+          .
+        </>
+      ) : view.returnsTo ? (
         <>
           Your request is back to its{" "}
           <Link
-            href={`/builds/${view.startOverOf}`}
+            href={`/builds/${view.returnsTo}`}
             className="rounded-sm underline underline-offset-4 focus-ring"
           >
             earlier Not built result
@@ -696,45 +718,6 @@ function BuildAlert({
           </div>
         )}
       </Alert>
-
-      <AlertDialog open={confirmStart} onOpenChange={setConfirmStart}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {resumeAt ? `Try ${resumeAt} again?` : "Start over?"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {resumeAt
-                ? `This keeps the stages that passed and picks up at ${resumeAt}. It uses your ChatGPT plan again.`
-                : "This rebuilds the course from the beginning and uses your ChatGPT plan again."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button variant="outline" onClick={() => setConfirmStart(false)}>
-              Not now
-            </Button>
-            <Button
-              disabled={pending}
-              onClick={() => {
-                setConfirmStart(false)
-                run(
-                  () => startOverBuild(d.id),
-                  (r) => {
-                    handle(r)
-                    // A usage-limit dialog links to the new build itself;
-                    // navigating now would unmount it.
-                    if (r.ok && !r.usageLimited)
-                      router.push(`/builds/${r.buildId}`)
-                  }
-                )
-              }}
-            >
-              {startLabel}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      {dialogs}
     </>
   )
 }
@@ -746,21 +729,28 @@ function BuildAlert({
  */
 export function BuildMenu({
   buildId,
-  startOver,
+  backToNotBuilt,
   part,
   actions = ["cancel"],
+  detail,
+  keepsFiles = true,
   request,
 }: {
   part?: string
   /** What **Delete request…**'s dialog says (D51); an outline build's page. */
   request?: RequestDeletion
   buildId: string
-  /** A start-over: cancelling restores the earlier *Not built* (FR-010). */
-  startOver: boolean
+  /** Cancelling restores an earlier *Not built* result (FR-010; D64). */
+  backToNotBuilt: boolean
   /** What ⋯ offers, top to bottom (`buildActions`). */
   actions?: BuildAction[]
+  /** The build's steps, for **Rebuild from a step…** (D61). */
+  detail?: Pick<BuildDetail, "stage" | "stages">
+  /** A rebuild can keep passed steps: the build's files are there (D61). */
+  keepsFiles?: boolean
 }) {
   const [confirm, setConfirm] = useState(false)
+  const [rebuild, setRebuild] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const { pending, run } = useAction()
 
@@ -789,6 +779,7 @@ export function BuildMenu({
         }
       ),
     continue: () => run(() => continueBuild(buildId), continueRefused),
+    rebuild: () => setRebuild(true),
     cancel: () => setConfirm(true),
     delete: request ? () => setDeleting(true) : undefined,
   }
@@ -854,7 +845,7 @@ export function BuildMenu({
               Usage so far still counts toward your ChatGPT plan.{" "}
               {part
                 ? `${part} goes back to how it was before this build.`
-                : startOver
+                : backToNotBuilt
                   ? "Your request goes back to its earlier Not built result."
                   : "Your request stays saved to build later."}
             </AlertDialogDescription>
@@ -869,6 +860,15 @@ export function BuildMenu({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {rebuild && detail && (
+        <RebuildDialog
+          buildId={buildId}
+          detail={detail}
+          keepsFiles={keepsFiles}
+          open
+          onOpenChange={setRebuild}
+        />
+      )}
     </>
   )
 }
