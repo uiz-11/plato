@@ -13,7 +13,7 @@ import { parse } from "yaml"
 
 import { loadBuild } from "@/lib/builder/store"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
-import { build } from "@/lib/db/schema"
+import { build, buildStage } from "@/lib/db/schema"
 import { createHarness, type Harness } from "@/test/runner"
 import type { Knobs } from "@/scripts/lib/builder-fixture"
 
@@ -222,5 +222,133 @@ describe("corrections in the build (D11–D19)", () => {
       false
     )
     void s
+  }, 120_000)
+
+  /** `n` passages of `lesson`'s brief, each occurring once: 40 characters from spaced places. */
+  function passages(courseId: string, lesson: string, n: number): string[] {
+    const md = readFileSync(live(courseId, "lessons", `${lesson}.md`), "utf8")
+    const out: string[] = []
+    for (let i = 20; out.length < n && i + 40 < md.length; i += 90) {
+      const p = md.slice(i, i + 40).trim()
+      if (p.length > 30 && !p.includes("\n") && md.split(p).length === 2)
+        out.push(p)
+    }
+    expect(out.length).toBe(n)
+    return out
+  }
+
+  /** A part build of the second module's second lesson with `n` errors in the first, and these checks. */
+  async function withErrors(
+    n: number,
+    checks: Knobs["correctionChecks"],
+    extra: Knobs = {}
+  ) {
+    const s = await started()
+    const [, b, c, d] = s.lessons
+    await buildLesson(s, b)
+    await buildLesson(s, c)
+    const ps = passages(s.courseId, c, n)
+    const built = await buildLesson(s, d, {
+      lessonErrors: ps.map((passage, i) => ({
+        lesson: c,
+        passage,
+        issue: `Wrong ${i + 1}.`,
+      })),
+      correctionChecks: checks,
+      ...extra,
+    })
+    const asked = h.calls.filter(
+      (x) =>
+        x.buildId === built.buildId && x.task.startsWith("check correction ")
+    ).length
+    return { s, c, d, ps, built, asked }
+  }
+
+  it("publishes 3 of 5 backed errors and makes 3 checks (the caps)", async () => {
+    const r = await withErrors(5, [])
+    expect(r.built.state).toBe("done")
+    expect(r.asked).toBe(3)
+    expect(corrections(r.s.courseId).map((x) => x.passage)).toEqual(
+      r.ps.slice(0, 3)
+    )
+  }, 120_000)
+
+  it("makes 6 checks of 8 errors that all fail, and publishes none", async () => {
+    const r = await withErrors(8, Array(8).fill("unsupported"))
+    expect(r.built.state).toBe("done")
+    expect(r.asked).toBe(6)
+    expect(corrections(r.s.courseId)).toEqual([])
+    const reasons = audit(r.s.courseId, r.d).map((e) => e.reason)
+    expect(reasons.filter((x) => x === "claim not supported")).toHaveLength(6)
+    expect(reasons.filter((x) => x?.startsWith("not checked"))).toHaveLength(2)
+  }, 120_000)
+
+  it("stops at the third that passes: fail, pass, fail, pass, pass makes 5 checks and never the 6th or 7th", async () => {
+    const r = await withErrors(7, [
+      "unsupported",
+      "confirmed",
+      "unsupported",
+      "confirmed",
+      "confirmed",
+    ])
+    expect(r.asked).toBe(5)
+    expect(corrections(r.s.courseId).map((x) => x.passage)).toEqual([
+      r.ps[1],
+      r.ps[3],
+      r.ps[4],
+    ])
+  }, 120_000)
+
+  it("takes the errors in the order found across Check attempts", async () => {
+    const s = await started()
+    const [, b, c, d] = s.lessons
+    await buildLesson(s, b)
+    await buildLesson(s, c)
+    const ps = passages(s.courseId, c, 5)
+    const built = await buildLesson(s, d, {
+      reviewOpenOnce: d,
+      rewordOnFix: d,
+      lessonErrors: ps
+        .slice(0, 2)
+        .map((passage) => ({ lesson: c, passage, issue: "Wrong." })),
+      // The second attempt's review also finds three more.
+      answer: (task, value, call) =>
+        task === "review the course" && call === 2
+          ? {
+              ...value,
+              errors: [
+                ...ps
+                  .slice(2)
+                  .map((passage) => ({ ...value.errors[0], passage })),
+                ...value.errors,
+              ],
+            }
+          : value,
+    })
+    expect(built.state).toBe("done")
+    // The first attempt's errors come first, whatever order the second reported them in.
+    expect(corrections(s.courseId).map((x) => x.passage)).toEqual(
+      ps.slice(0, 3)
+    )
+  }, 120_000)
+
+  it("lets a failed, unparsable or erroring claim check leave the lesson publishing and the error in the audit", async () => {
+    const r = await withErrors(3, ["error", "garbage", "confirmed"])
+    expect(r.built.state).toBe("done")
+    expect(corrections(r.s.courseId).map((x) => x.passage)).toEqual([r.ps[2]])
+    const reasons = audit(r.s.courseId, r.d).map((e) => e.reason)
+    expect(reasons).toEqual(["check failed", "check failed", undefined])
+    // No Check attempt was added by any of it.
+    const check = h.db
+      .select()
+      .from(buildStage)
+      .where(
+        and(
+          eq(buildStage.buildId, r.built.buildId),
+          eq(buildStage.stage, "check")
+        )
+      )
+      .get()!
+    expect(check.attempts).toBe(1)
   }, 120_000)
 })
