@@ -10,7 +10,6 @@ import { BuildIndicator, DOT } from "./builds/build-indicator"
 import { CourseCard } from "./course-card"
 import { CourseRow } from "./course-row"
 import { EmptyIllustration } from "./empty-illustration"
-import { MasteryMeter } from "./mastery-meter"
 import { RequestTile } from "./request-tile"
 import { AppSidebar, isActive, PhoneHeader, PhoneTabs } from "./shell-nav"
 import { StatusDot } from "./status-dot"
@@ -288,19 +287,6 @@ describe("StatusDot", () => {
     expect(out).toContain('aria-hidden="true"')
     expect(out).toContain('data-shape="half"')
     expect(out).toContain("In progress · at Recall")
-  })
-})
-
-describe("MasteryMeter", () => {
-  it.each([
-    ["not_yet_reviewed", 0, "Not yet reviewed"],
-    ["shaky", 1, "Shaky"],
-    ["good", 3, "Good"],
-    ["strong", 4, "Strong"],
-  ] as const)("%s", (mastery, filled, word) => {
-    const out = html(<MasteryMeter mastery={mastery} />)
-    expect(out).toContain(`data-filled="${filled}"`)
-    expect(out).toContain(`>${word}<`)
   })
 })
 

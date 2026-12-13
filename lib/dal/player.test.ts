@@ -1861,7 +1861,7 @@ describe("a checkpoint", () => {
     expect(Object.keys(view.unit.briefs)).toEqual([`${LEAP}/leap-rule`])
   })
 
-  it("records answers as review events, re-queues a wrong Sure, then shows mastery", async () => {
+  it("records answers as review events, re-queues a wrong Sure, then shows the result", async () => {
     leapDone()
     const { id } = await startNewSession({ kind: "standard", courseId: LEAP })
     await saveDraftText({
@@ -1933,7 +1933,7 @@ describe("a checkpoint", () => {
       ["x-leap-drift", true],
     ])
 
-    // The mastery summary: the retry does not count toward the score.
+    // The result: the retry does not count toward the score.
     const view = await getPlayerUnit(id)
     expect(view.frame.tag).toBe("done")
     if (view.unit.kind !== "checkpoint") throw new Error("not a checkpoint")
@@ -2010,7 +2010,7 @@ describe("a checkpoint", () => {
       exercise({ type: "short", text: "drift", ticked: [0, 1] }, null),
     ].entries())
       await answerAt(id, i, item)
-    // At the mastery summary, before **Continue**.
+    // At the result, before **Continue**.
     expect(await exitPlayerSession(id, { activeMs: 1000, drafts: [] })).toEqual(
       { leaveTo: null }
     )
