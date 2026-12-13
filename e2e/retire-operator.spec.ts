@@ -40,6 +40,11 @@ test("the pipeline routes answer 404", async ({ request }) => {
 
 // --- A server of its own on a v1.4 database --------------------------------
 
+// Request ids are UUIDs, as the app makes them: a build writes its request's
+// id into the course it publishes, and the schema checks it.
+const R_HELD = "0b6f3c1e-5a2d-4c7e-9f10-2a3b4c5d6e01"
+const R_OP_BUILDING = "0b6f3c1e-5a2d-4c7e-9f10-2a3b4c5d6e02"
+const R_OP_DONE = "0b6f3c1e-5a2d-4c7e-9f10-2a3b4c5d6e03"
 const HELD = "Glaciers of the Andes, for a hiking trip"
 const OP_BUILDING = "Salt marshes and the tide"
 const OP_DONE = "How lighthouse lenses bend light"
@@ -62,26 +67,26 @@ function v14Database(dir: string): string {
     const ins = sqlite.prepare(
       "INSERT INTO course_request (id, text, created_at, operator_reserved_at) VALUES (?, ?, ?, ?)"
     )
-    ins.run("r-held", HELD, now - 3_000, now - 2_000)
-    ins.run("r-op-building", OP_BUILDING, now - 2_000, null)
-    ins.run("r-op-done", OP_DONE, now - 1_000, null)
+    ins.run(R_HELD, HELD, now - 3_000, now - 2_000)
+    ins.run(R_OP_BUILDING, OP_BUILDING, now - 2_000, null)
+    ins.run(R_OP_DONE, OP_DONE, now - 1_000, null)
     sqlite
       .prepare(
         `INSERT INTO build (id, seq, request_id, origin, state, stage, queue_order,
            target_kind, created_at, started_at, updated_at)
-         VALUES ('b-op-building', 1, 'r-op-building', 'operator', 'building',
+         VALUES ('b-op-building', 1, ?, 'operator', 'building',
            'research', 1, 'outline', ?, ?, ?)`
       )
-      .run(now, now, now)
+      .run(R_OP_BUILDING, now, now, now)
     // Its course went to the operator's content folder, not the app's roots.
     sqlite
       .prepare(
         `INSERT INTO build (id, seq, request_id, origin, state, stage, course_id,
            target_kind, created_at, finished_at, updated_at)
-         VALUES ('b-op-done', 2, 'r-op-done', 'operator', 'done', 'publish',
+         VALUES ('b-op-done', 2, ?, 'operator', 'done', 'publish',
            'lenses-e5f6', 'outline', ?, ?, ?)`
       )
-      .run(now, now, now)
+      .run(R_OP_DONE, now, now, now)
   } finally {
     sqlite.close()
   }
@@ -198,18 +203,21 @@ test("a v1.4 database upgrades to three Not started requests that Build course b
       await expect
         .poll(
           () =>
-            (
-              db
-                .prepare(
-                  `SELECT request_id AS r FROM build
-                   WHERE origin = 'app' AND target_kind = 'outline' AND state = 'done'
-                   ORDER BY request_id`
-                )
-                .all() as { r: string }[]
-            ).map((b) => b.r),
+            db
+              .prepare(
+                `SELECT request_id AS r, state, stage, pause_reason AS p,
+                   not_built_reason AS n FROM build
+                 WHERE origin = 'app' AND target_kind = 'outline'
+                 ORDER BY request_id`
+              )
+              .all(),
           { timeout: 360_000, intervals: [2_000] }
         )
-        .toEqual(["r-held", "r-op-building", "r-op-done"])
+        .toEqual(
+          [R_HELD, R_OP_BUILDING, R_OP_DONE]
+            .sort()
+            .map((r) => expect.objectContaining({ r, state: "done" }))
+        )
     } finally {
       db.close()
     }
@@ -218,7 +226,10 @@ test("a v1.4 database upgrades to three Not started requests that Build course b
     if (server.exitCode === null) {
       const exited = new Promise((r) => server.once("exit", r))
       server.kill()
+      // A build in progress can hold a graceful stop: kill it after 5 s.
+      const force = setTimeout(() => server.kill("SIGKILL"), 5_000)
       await exited
+      clearTimeout(force)
     }
     rmSync(dir, { recursive: true, force: true })
   }
