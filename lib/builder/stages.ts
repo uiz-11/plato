@@ -4,12 +4,18 @@
 // failed attempt saves its problems, and the next attempt fixes only those
 // (FR-018).
 
+import { createHash } from "node:crypto"
+import { join } from "node:path"
+
 import { parse, stringify } from "yaml"
+import type { z } from "zod"
 
 import { cleanSourceUrl } from "@/lib/chatgpt/responses"
 import { withIdSuffix } from "@/lib/content/ids"
 import { normalizeAnswer } from "@/lib/content/normalize"
 import type { Exercise } from "@/lib/content/schema"
+import { pauseReasonOf } from "@/lib/chatgpt/connection"
+import { CORRECTIONS_PATH, readCorrections } from "@/lib/content/corrections"
 import { validateCourse } from "@/lib/content/validate"
 
 import {
@@ -53,6 +59,7 @@ import {
   ClaimsOut,
   KeyQuestionsOut,
   NotesOut,
+  PartReviewCorrectionsOut,
   PartReviewOut,
   ReviewOut,
   ScopeOut,
@@ -142,6 +149,12 @@ export interface StageContext extends TaskContext {
   now: () => number
   fetchPage: (url: string, signal?: AbortSignal) => Promise<FetchedPage>
   displayCheck: DisplayCheck | null
+  /**
+   * Whether corrections are written (v1.5 D18): the review asks for them and
+   * Check keeps the backed ones. Off on `main` until a correction shows in
+   * the app (T004); a test turns it on.
+   */
+  corrections: boolean
   publish: Publisher
   /** Course ids in use in every catalog root. */
   takenIds: () => ReadonlySet<string>
@@ -910,15 +923,53 @@ function partOutline(ctx: StageContext, courseId: string, part: Part) {
 }
 
 const lessonText = (ctx: StageContext, courseId: string, id: string) =>
-  [`lessons/${id}.md`, `lessons/${id}.yaml`]
-    .map((f) => P.untrusted(f, ctx.ws.read(`${courseDir(courseId)}${f}`)))
-    .join("\n")
+  [
+    ...[`lessons/${id}.md`, `lessons/${id}.yaml`].map((f) =>
+      P.untrusted(f, ctx.ws.read(`${courseDir(courseId)}${f}`))
+    ),
+    ...correctionsText(ctx, courseId, id),
+  ].join("\n")
+
+/**
+ * The corrections to a lesson that its course already shows, as the text a
+ * later Write, fix and review is given (v1.5 FR-004, D19): the wrong passage
+ * and what is right.
+ */
+function correctionsText(
+  ctx: StageContext,
+  courseId: string,
+  lesson: string
+): string[] {
+  const dir = join(ctx.ws.root, courseDir(courseId))
+  const manifest = ctx.ws.files().has(`${courseDir(courseId)}built.json`)
+    ? (JSON.parse(ctx.ws.read(`${courseDir(courseId)}built.json`)) as {
+        built: { kind: string; id: string }[]
+      })
+    : { built: [] }
+  const listed = new Set(manifest.built.map((b) => `${b.kind}-${b.id}`))
+  const mine = readCorrections(dir, listed).filter((c) => c.lesson === lesson)
+  return mine.length
+    ? [
+        P.untrusted(
+          `corrections to lesson ${lesson}`,
+          mine.map((c) => `Wrong: ${c.passage}\nRight: ${c.right}`).join("\n\n")
+        ),
+      ]
+    : []
+}
 
 /** The errors in other lessons this build has recorded (v1.2 D35). */
 const errorsPath = (ctx: StageContext, courseId: string, part: Part) =>
   `${targetAudit(courseId, part)}/errors-${ctx.buildId}.yaml`
 
-type LessonError = PartReviewOut["errors"][number]
+type LessonError = PartReviewOut["errors"][number] & {
+  /** v1.5 D12: set when the review was asked for corrections. */
+  right?: string
+  source?: string
+  exercises?: string[]
+  /** Why no correction was published for it (D14). */
+  reason?: string
+}
 
 const knownErrors = (
   ctx: StageContext,
@@ -1148,13 +1199,20 @@ async function reviewPart(
     task: "review the course",
     activity: (v) =>
       `Reviewed the ${part.kind}: ${v.findings.filter((f) => !f.resolution).length} changes needed`,
-    instructions: P.REVIEW_PART,
+    // One of the two call sites of the switch (v1.5 D18): what is asked, the
+    // kept sources it may name, and the output that can say it.
+    instructions: ctx.corrections ? P.REVIEW_PART_CORRECTIONS : P.REVIEW_PART,
     input: [
       `Topic policies: ${p.kq.policies.join(", ") || "none"}`,
       P.untrusted(
         "course.yaml",
         ctx.ws.read(`${courseDir(p.courseId)}course.yaml`)
       ),
+      ...(ctx.corrections
+        ? [
+            `Kept sources:\n${p.sources.map((s) => `${s.id}: ${s.title}`).join("\n")}`,
+          ]
+        : []),
       `The new ${part.kind}:\n${targetFiles(p.courseId, part)
         .map((f) => P.untrusted(f, ctx.ws.read(f)))
         .join("\n")}`,
@@ -1162,7 +1220,9 @@ async function reviewPart(
         (id) => `Published lesson ${id}:\n${lessonText(ctx, p.courseId, id)}`
       ),
     ].join("\n\n"),
-    schema: PartReviewOut,
+    schema: (ctx.corrections
+      ? PartReviewCorrectionsOut
+      : PartReviewOut) as z.ZodType<PartReviewOut | PartReviewCorrectionsOut>,
   })
   // Only another built lesson of the module can be named: the publication
   // checks refuse a report on any other, and no fix could change it.
@@ -1557,6 +1617,11 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
         )
     }
   )
+  // The other call site of the switch (v1.5 D18): once Check has passed, the
+  // errors this build found in earlier lessons become corrections (D14). None
+  // of it is a Check problem, so it adds no attempt.
+  if (ctx.corrections && part && !final.length)
+    await writeCorrections(ctx, p, part)
   return final.length
     ? { type: "failed", problems: final }
     : {
@@ -1579,6 +1644,211 @@ async function check(ctx: StageContext): Promise<StageOutcome> {
             : {}),
         },
       }
+}
+
+// Corrections (v1.5 D13–D17).
+
+/** Corrections one build keeps, at most; and checks it makes, at most. */
+const MAX_CORRECTIONS = 3
+const MAX_CORRECTION_CHECKS = 6
+
+/** A reported error that passed the code checks and awaits its claim check. */
+interface Candidate {
+  lesson: string
+  passage: string
+  right: string
+  source: string
+  exercises: string[]
+}
+
+interface CorrectionPlan {
+  candidates: Candidate[]
+  /** Errors that were not candidates, each with why (the audit's `reason`). */
+  rejected: { lesson: string; passage: string; reason: string }[]
+}
+
+interface CorrectionCheck {
+  ok: boolean
+  /** Why it did not pass. */
+  reason?: string
+}
+
+/** Eight hex digits of a passage's SHA-256: part of a check's step name only. */
+const passageHash = (passage: string) =>
+  createHash("sha256").update(passage).digest("hex").slice(0, 8)
+
+/**
+ * The candidates among this build's errors, in the order found (D13): the
+ * first error for each `(lesson, passage)`, kept when its passage is in the
+ * lesson's `.md` exactly once, no correction of the course has it, its source
+ * is a kept source with text (D15), and no earlier candidate has the same
+ * step name.
+ */
+function planCorrections(
+  ctx: StageContext,
+  p: Plan,
+  part: Part
+): CorrectionPlan {
+  const c = loadDraft(ctx.ws, p.courseId)
+  const sourceText = sourceReader(ctx, p)
+  const have = readCorrections(join(ctx.ws.root, courseDir(p.courseId)), null)
+  const seen = new Set<string>()
+  const names = new Set<string>()
+  const plan: CorrectionPlan = { candidates: [], rejected: [] }
+  for (const e of knownErrors(ctx, p.courseId, part)) {
+    const key = JSON.stringify([e.lesson, e.passage])
+    if (seen.has(key)) continue // the same error found again
+    seen.add(key)
+    const reject = (reason: string) =>
+      plan.rejected.push({ lesson: e.lesson, passage: e.passage, reason })
+    if (e.right === undefined || e.source === undefined) {
+      reject("no correction given")
+      continue
+    }
+    const occurrences =
+      ctx.ws.read(briefPath(p.courseId, e.lesson)).split(e.passage).length - 1
+    if (occurrences === 0) reject("passage not found")
+    else if (occurrences > 1) reject(`passage found ${occurrences} times`)
+    else if (have.some((h) => h.lesson === e.lesson && h.passage === e.passage))
+      reject("already corrected")
+    else if (!sourceText(e.source)) reject("unknown source")
+    else {
+      const name = `${e.lesson} ${passageHash(e.passage)}`
+      if (names.has(name)) {
+        reject("duplicate")
+        continue
+      }
+      names.add(name)
+      const own = new Set(
+        c.lessonsById.get(e.lesson)?.lesson.exercises.map((x) => x.id) ?? []
+      )
+      plan.candidates.push({
+        lesson: e.lesson,
+        passage: e.passage,
+        right: e.right,
+        source: e.source,
+        exercises: (e.exercises ?? []).filter((x) => own.has(x)),
+      })
+    }
+  }
+  return plan
+}
+
+/**
+ * One claim check of a candidate: `right` against its source's stored text,
+ * as Check checks a lesson's claims. A call that errors or times out, or an
+ * answer that does not parse, ends it as `check failed` and never fails the
+ * build: the model's error is turned into an empty answer, which the step
+ * commits like any answer, so a replay sees the same.
+ */
+async function checkCorrection(
+  ctx: StageContext,
+  p: Plan,
+  cand: Candidate
+): Promise<CorrectionCheck> {
+  const s = p.sources.find((x) => x.id === cand.source)!
+  const text = sourceReader(ctx, p)(cand.source)
+  const quiet: TaskContext = {
+    store: ctx.store,
+    signal: ctx.signal,
+    model: {
+      webSearch: ctx.model.webSearch,
+      respond: async (task, req, opts) => {
+        try {
+          return await ctx.model.respond(task, req, opts)
+        } catch (e) {
+          // A stop, a usage limit or an account problem pauses the build as
+          // anywhere else (and the step repeats after Continue); only the
+          // call's own failure is turned into an empty answer.
+          if (ctx.signal?.aborted || pauseReasonOf(e) !== null) throw e
+          return { output: [] }
+        }
+      },
+    },
+  }
+  try {
+    const { value } = await jsonTask(quiet, {
+      task: `check correction ${cand.lesson} ${passageHash(cand.passage)}`,
+      activity: (v) =>
+        `Checked a correction to ${cand.lesson} against ${host(s.url)}: ${v.claims.length} claims`,
+      instructions: P.CLAIMS,
+      input: [
+        `Passages citing ${cand.source}:\n${P.untrusted("claim", cand.right)}`,
+        `Source text:\n${P.untrusted(s.url, text.slice(0, PAGE_CHARS))}`,
+      ].join("\n\n"),
+      schema: ClaimsOut,
+    })
+    const backed =
+      value.claims.length > 0 &&
+      value.claims.every(
+        (cl) =>
+          cl.verdict === "confirmed" && !!cl.quote && quoteFound(cl.quote, text)
+      )
+    return backed ? { ok: true } : { ok: false, reason: "claim not supported" }
+  } catch (e) {
+    if (!(e instanceof MalformedOutput)) throw e
+    return { ok: false, reason: "check failed" }
+  }
+}
+
+/**
+ * The correction steps of a part build (v1.5 D14): plan, check in order until
+ * 3 pass or 6 are checked, keep. A replay takes the same path: the candidates
+ * come from the committed plan and each check from its own committed step.
+ */
+async function writeCorrections(
+  ctx: StageContext,
+  p: Plan,
+  part: Part
+): Promise<void> {
+  const plan = await codeStep(
+    ctx,
+    "plan corrections",
+    (r: CorrectionPlan) =>
+      `Planned ${r.candidates.length} corrections to check${r.rejected.length ? `; ${r.rejected.length} errors cannot be corrections` : ""}`,
+    () => planCorrections(ctx, p, part)
+  )
+  const kept: Candidate[] = []
+  const reasons = new Map<string, string>()
+  const key = (x: { lesson: string; passage: string }) =>
+    JSON.stringify([x.lesson, x.passage])
+  for (const r of plan.rejected) reasons.set(key(r), r.reason)
+  let checked = 0
+  for (const cand of plan.candidates) {
+    if (kept.length >= MAX_CORRECTIONS || checked >= MAX_CORRECTION_CHECKS) {
+      reasons.set(key(cand), "not checked: the limit was reached")
+      continue
+    }
+    checked += 1
+    const r = await checkCorrection(ctx, p, cand)
+    if (r.ok) kept.push(cand)
+    else reasons.set(key(cand), r.reason!)
+  }
+  await codeStep(
+    ctx,
+    "keep corrections",
+    (n: number) => `Kept ${n} corrections`,
+    () => {
+      if (kept.length)
+        ctx.ws.write(
+          CORRECTIONS_PATH,
+          JSON.stringify({ corrections: kept }, null, 1)
+        )
+      // Each error that published nothing says why, next to the error.
+      const all = knownErrors(ctx, p.courseId, part)
+      if (all.length)
+        ctx.ws.write(
+          errorsPath(ctx, p.courseId, part),
+          stringify({
+            errors: all.map((e) => {
+              const reason = reasons.get(key(e))
+              return reason ? { ...e, reason } : e
+            }),
+          })
+        )
+      return kept.length
+    }
+  )
 }
 
 /** What Check's fixes left unresolved, by kind. */
