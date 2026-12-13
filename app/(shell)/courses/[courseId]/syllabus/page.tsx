@@ -223,7 +223,7 @@ function LessonRow({
  * the title, then the status and the mark, with a 44 px column for ⋯.
  */
 const ROW =
-  "grid min-h-11 grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-x-3 py-1 md:grid-cols-[minmax(0,1fr)_200px_112px]"
+  "grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(2.75rem,auto)] items-center gap-x-3 py-1 md:grid-cols-[minmax(0,1fr)_200px_112px]"
 const TITLE = "col-start-1 row-start-1"
 const STATUS =
   "col-start-1 row-start-2 flex min-w-0 items-center gap-3 md:col-start-2 md:row-start-1"
