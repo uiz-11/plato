@@ -1,6 +1,6 @@
 "use client"
 
-import { useTransition } from "react"
+import { useState, useTransition } from "react"
 import { EllipsisIcon } from "lucide-react"
 import { unstable_rethrow } from "next/navigation"
 import { toast } from "sonner"
@@ -12,27 +12,33 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
+import { RequestDeleteDialog } from "../request-delete-dialog"
 import { useStartBuild } from "./start-build"
 
 /**
  * ⋯ on a *Not started* request (WF-C1): **Build course**, an AI entry point
- * (FR-006). Unavailable while the operator holds the request (FR-022). A
+ * (FR-006), and **Delete request…** (v1.4 C9). Unavailable while the operator holds the request (FR-022). A
  * connection problem opens the same dialog as New request (WF-B2).
  */
 export function RequestMenu({
   requestId,
+  text,
   reserved,
   connected,
 }: {
   requestId: string
+  /** Quoted in **Delete request…**'s dialog (v1.4 C9). */
+  text: string
   reserved: boolean
   /** Shows whose plan Build course uses (FR-005). */
   connected: boolean
 }) {
   const [pending, startTransition] = useTransition()
+  const [deleting, setDeleting] = useState(false)
   const { handle, dialogs } = useStartBuild()
 
   function build() {
@@ -71,9 +77,24 @@ export function RequestMenu({
             Build course
           </DropdownMenuItem>
           {connected && <PlanUsage className="px-2 py-1.5" />}
+          {/* v1.4 C9: after a divider, in red; held by the operator, neither acts. */}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-8"
+            variant="destructive"
+            disabled={reserved}
+            onClick={() => setDeleting(true)}
+          >
+            Delete request…
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {dialogs}
+      <RequestDeleteDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        deletion={{ requestId, text, hasBuild: false, building: false }}
+      />
     </>
   )
 }

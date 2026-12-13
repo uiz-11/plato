@@ -8,6 +8,7 @@ import type { CourseHeaderView } from "@/lib/dal/course"
 import { TryAgainButton } from "./builds/try-again"
 import { BuildStatus } from "./builds/build-status"
 import { CoverTile } from "./course-card"
+import { CourseMenu } from "./course-menu"
 import { PendingSubmit } from "./pending-submit"
 
 /**
@@ -32,6 +33,14 @@ export function CourseHeader({ header }: { header: CourseHeaderView }) {
               <Badge variant="secondary" data-status={header.status}>
                 {header.badge}
               </Badge>
+            )}
+            {/* v1.4 C1, C6: right after the title and badge, wrapping with them. */}
+            {header.deletion && (
+              <CourseMenu
+                courseId={header.courseId}
+                title={header.title}
+                deletion={header.deletion}
+              />
             )}
           </div>
           <p className="text-xs text-muted-foreground">{header.meta}</p>
