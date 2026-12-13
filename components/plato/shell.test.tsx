@@ -188,6 +188,14 @@ describe("the build line's count and Pause all button (v1.4 B9, B11; D55, D56)",
       b("b2", "paused", "learner"),
     ])
     expect(resume).toContain('aria-label="Resume all builds"')
+    // Every build counts, not only the front one: a Pausing… front build
+    // with one queued behind it is still ⅱ.
+    const front = line([
+      { ...b("b1", "building"), pausing: true },
+      b("b2", "queued"),
+    ])
+    expect(front).toContain("Pausing…")
+    expect(front).toContain('aria-label="Pause all builds"')
     expect(resume).toContain("Course paused")
     expect(resume).toContain("+1 more")
   })
