@@ -187,9 +187,10 @@ test("ended builds: Ready opens the course; a failed course build offers no star
   await expect(alert).toContainText("Some claims still didn't match")
   await expect(alert).toContainText("Try rephrasing it as a")
   await expect(alert.getByRole("button")).toHaveCount(0)
-  await expect(page.getByRole("button", { name: "Build actions" })).toHaveCount(
-    0
-  )
+  // Its request has no course, so ⋯ holds only Delete request… (T012, D51).
+  await page.getByRole("button", { name: "Build actions" }).click()
+  await expect(page.getByRole("menuitem")).toHaveText(["Delete request…"])
+  await page.keyboard.press("Escape")
 
   // A declined request offers no start-over (Edge Cases).
   await page.goto("/builds/b-no")
