@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test"
 import { ENC, LEAP, Seed } from "./seed"
 
 // The course page (§9.4, WF-C1 to WF-C3): header, tabs, the Syllabus's
-// statuses and mastery disclosure, and Sources.
+// statuses, and Sources.
 
 let seed: Seed
 test.beforeAll(() => {
@@ -44,12 +44,8 @@ test("header and tabs stay on every tab @phone", async ({ page }) => {
   }
 })
 
-test("Syllabus shows statuses, the out-of-scope line and mastery", async ({
-  page,
-}) => {
+test("Syllabus shows statuses and the out-of-scope line", async ({ page }) => {
   seed.reset().completeLesson(ENC.id, ENC.lessons[0], -1)
-  for (const c of ENC.firstLessonConcepts)
-    seed.schedule(ENC.id, c, { due: 1, last: -1 })
   await page.goto(`/courses/${ENC.id}/syllabus`)
 
   await expect(page.getByText("1 of 4 completed")).toBeVisible()
@@ -79,18 +75,9 @@ test("Syllabus shows statuses, the out-of-scope line and mastery", async ({
   await expect(page.locator("[data-slot=checkpoint-row]").nth(1)).toHaveText(
     /Checkpoint 2\s*Locked$/
   )
-
-  // Collapsed by default; opens to the concepts' meters (WF-C1.3).
-  const toggle = lesson1.getByRole("button", { name: "Mastery, Lesson 1" })
-  await expect(toggle).toHaveAttribute("aria-expanded", "false")
-  const list = lesson1.getByRole("list", { name: "Mastery, Lesson 1" })
-  await expect(list).toBeHidden()
-  await toggle.click()
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
-  await expect(list.getByRole("listitem")).toHaveCount(3)
-  await expect(list.locator("[data-slot=mastery-meter]").first()).toHaveText(
-    "Not yet reviewed"
-  )
+  // The Mastery disclosure is gone (v1.5 FR-007): the action column holds the
+  // corrections mark, ⋯ or nothing.
+  await expect(lesson1.getByRole("button", { name: /Mastery/ })).toHaveCount(0)
 })
 
 test("the main button starts a session on this course", async ({ page }) => {

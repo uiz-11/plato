@@ -55,6 +55,8 @@ import {
 } from "@/lib/engine/status"
 
 import { readBuildBlock } from "./chatgpt"
+import { briefCorrections } from "./corrections"
+import type { BriefView } from "./player"
 import { courseDeletion } from "./delete-view"
 import {
   isPartial,
@@ -273,8 +275,21 @@ export interface SyllabusLesson {
   menu: "skip" | "unskip" | null
   /** An unbuilt lesson's build status, shown instead of its learning one. */
   build: PartRow | null
-  /** A *Completed* lesson's brief and reading time, to reread (v1.3 FR-014, D15). */
-  reread: { lesson: RenderedLesson; readMinutes: number } | null
+  /**
+   * A *Completed* lesson's brief and reading time, to reread (v1.3 FR-014,
+   * D15), with the lesson's corrections for the brief to draw (v1.5 T003).
+   */
+  reread:
+    | ({ lesson: RenderedLesson; readMinutes: number } & Pick<
+        BriefView,
+        "markdown" | "corrections"
+      >)
+    | null
+  /**
+   * How many corrections the lesson has (v1.5 D27): shown as a mark on a
+   * *Completed* lesson, so 0 for any other.
+   */
+  corrections: number
 }
 
 export interface SyllabusModule {
@@ -333,7 +348,13 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
   const reread = (lessonId: string): SyllabusLesson["reread"] => {
     const loaded = c.loaded.lessonsById.get(lessonId)
     const lesson = loaded && getRenderedLesson(courseId, lessonId)
-    return loaded && lesson ? { lesson, readMinutes: loaded.readMinutes } : null
+    return loaded && lesson
+      ? {
+          lesson,
+          readMinutes: loaded.readMinutes,
+          ...briefCorrections(courseId, lessonId),
+        }
+      : null
   }
 
   const partial = isPartial(c)
@@ -380,6 +401,10 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
           ),
           mastery: status === "completed" ? conceptMastery(id) : null,
           reread: status === "completed" ? reread(id) : null,
+          corrections:
+            status === "completed"
+              ? c.loaded.corrections.filter((x) => x.lesson === id).length
+              : 0,
           // Only a built lesson can be skipped (lessons.ts refuses others).
           menu: !c.loaded.lessonsById.has(id)
             ? null

@@ -6,10 +6,8 @@ import { PartMenu } from "@/components/plato/part-menu"
 import { TryAgainButton } from "@/components/plato/builds/try-again"
 import { NotBuiltReason } from "@/components/plato/builds/not-built-reason"
 import { Content, type ContentContext } from "@/components/plato/content"
-import { MasteryDisclosure } from "@/components/plato/mastery-disclosure"
 import { LessonBrief } from "@/components/plato/lesson-brief"
-import { MasteryMeter } from "@/components/plato/mastery-meter"
-import { RereadTitle } from "@/components/plato/reread-title"
+import { CorrectionsMark, RereadTitle } from "@/components/plato/reread-title"
 import { StatusDot } from "@/components/plato/status-dot"
 import { SyllabusMenu } from "@/components/plato/syllabus-menu"
 import {
@@ -85,22 +83,28 @@ function ModuleSection({
         <li
           data-slot="checkpoint-row"
           data-status={m.checkpoint.status}
-          className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2"
+          className={ROW}
         >
-          {m.checkpoint.build ? (
-            <>
-              <RowHead>
-                <RowTitle
-                  build={m.checkpoint.build}
-                  className="text-sm font-medium"
-                >
-                  Checkpoint {m.checkpoint.number}
-                </RowTitle>
-                <PartState
-                  build={m.checkpoint.build}
-                  name={`Checkpoint ${m.checkpoint.number}`}
-                />
-              </RowHead>
+          <RowTitle
+            build={m.checkpoint.build}
+            className={cn(TITLE, "text-sm font-medium")}
+          >
+            Checkpoint {m.checkpoint.number}
+          </RowTitle>
+          <div data-slot="row-status" className={STATUS}>
+            {m.checkpoint.build ? (
+              <PartState
+                build={m.checkpoint.build}
+                name={`Checkpoint ${m.checkpoint.number}`}
+              />
+            ) : (
+              <StatusDot shape={CHECKPOINT_STATUS_DOT[m.checkpoint.status]}>
+                {m.checkpoint.label}
+              </StatusDot>
+            )}
+          </div>
+          <div data-slot="row-action" className={ACTION}>
+            {m.checkpoint.build && (
               <RowRetry
                 build={m.checkpoint.build}
                 courseId={courseId}
@@ -108,30 +112,18 @@ function ModuleSection({
                 id={m.moduleId}
                 name={`Checkpoint ${m.checkpoint.number}`}
               />
-            </>
-          ) : (
-            <>
-              <RowTitle build={null} className="text-sm font-medium">
-                Checkpoint {m.checkpoint.number}
-              </RowTitle>
-              <StatusDot shape={CHECKPOINT_STATUS_DOT[m.checkpoint.status]}>
-                {m.checkpoint.label}
-              </StatusDot>
-            </>
-          )}
-          {m.checkpoint.build?.offer ? (
-            <PartMenu
-              courseId={courseId}
-              kind="checkpoint"
-              id={m.moduleId}
-              name={`Checkpoint ${m.checkpoint.number}`}
-              offer={m.checkpoint.build.offer}
-              skipHint={false}
-            />
-          ) : (
-            // Lines the status up with the lesson rows' menus.
-            <span aria-hidden className="w-11 md:w-8" />
-          )}
+            )}
+            {m.checkpoint.build?.offer && (
+              <PartMenu
+                courseId={courseId}
+                kind="checkpoint"
+                id={m.moduleId}
+                name={`Checkpoint ${m.checkpoint.number}`}
+                offer={m.checkpoint.build.offer}
+                skipHint={false}
+              />
+            )}
+          </div>
         </li>
       </ul>
     </section>
@@ -145,24 +137,39 @@ function LessonRow({
   lesson: SyllabusLesson
   courseId: string
 }) {
+  const mark = l.corrections > 0 && l.status === "completed"
+  const markClass =
+    "min-h-11 cursor-pointer text-xs font-medium whitespace-nowrap text-muted-foreground underline underline-offset-4 focus-ring hover:text-foreground md:min-h-8"
   return (
-    <li
-      data-slot="lesson-row"
-      data-status={l.status}
-      className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-1"
-    >
-      {l.build ? (
-        <>
-          <RowHead>
-            <RowTitle
-              build={l.build}
-              className="text-sm"
-              reread={rereadOf(l, courseId)}
-            >
-              {l.number}. {l.title}
-            </RowTitle>
-            <PartState build={l.build} name={`Lesson ${l.number}`} />
-          </RowHead>
+    <li data-slot="lesson-row" data-status={l.status} className={ROW}>
+      <RowTitle
+        build={l.build}
+        className={cn(TITLE, "text-sm")}
+        reread={rereadOf(l, courseId)}
+        lessonId={l.lessonId}
+      >
+        {l.number}. {l.title}
+      </RowTitle>
+      <div data-slot="row-status" className={STATUS}>
+        {l.build ? (
+          <PartState build={l.build} name={`Lesson ${l.number}`} />
+        ) : (
+          <StatusDot shape={LESSON_STATUS_DOT[l.status]}>
+            {l.statusLabel}
+          </StatusDot>
+        )}
+        {mark && (
+          // On a phone the mark follows the status (12 px, the row's gap).
+          <CorrectionsMark
+            lessonId={l.lessonId}
+            lessonNumber={l.number}
+            count={l.corrections}
+            className={cn(markClass, "md:hidden")}
+          />
+        )}
+      </div>
+      <div data-slot="row-action" className={ACTION}>
+        {l.build && (
           <RowRetry
             build={l.build}
             courseId={courseId}
@@ -170,80 +177,58 @@ function LessonRow({
             id={l.lessonId}
             name={`Lesson ${l.number}`}
           />
-        </>
-      ) : (
-        <>
-          <RowTitle
-            build={null}
-            className="text-sm"
-            reread={rereadOf(l, courseId)}
-          >
-            {l.number}. {l.title}
-          </RowTitle>
-          <StatusDot shape={LESSON_STATUS_DOT[l.status]}>
-            {l.statusLabel}
-          </StatusDot>
-        </>
-      )}
-      {l.build && isActive(l.build) ? (
-        <BuildMenu
-          buildId={l.build.buildId!}
-          backToNotBuilt={false}
-          part={`Lesson ${l.number}`}
-        />
-      ) : l.build?.offer ? (
-        <PartMenu
-          courseId={courseId}
-          kind="lesson"
-          id={l.lessonId}
-          name={`Lesson ${l.number}`}
-          offer={l.build.offer}
-          skipHint
-        />
-      ) : l.mastery ? (
-        <MasteryDisclosure lessonNumber={l.number}>
-          <ul
-            aria-label={`Mastery, Lesson ${l.number}`}
-            className="flex flex-col gap-2 pt-1 pb-2 pl-6"
-          >
-            {l.mastery.map((k) => (
-              <li
-                key={k.conceptId}
-                className="flex flex-col gap-1 text-sm md:flex-row md:items-center md:justify-between md:gap-4"
-              >
-                <span className="text-muted-foreground">{k.statement}</span>
-                <MasteryMeter mastery={k.mastery} className="shrink-0" />
-              </li>
-            ))}
-          </ul>
-        </MasteryDisclosure>
-      ) : l.menu ? (
-        <SyllabusMenu
-          courseId={courseId}
-          lessonId={l.lessonId}
-          number={l.number}
-          title={l.title}
-          offer={l.menu}
-        />
-      ) : (
-        <span aria-hidden className="w-11 md:w-8" />
-      )}
+        )}
+        {l.build && isActive(l.build) ? (
+          <BuildMenu
+            buildId={l.build.buildId!}
+            backToNotBuilt={false}
+            part={`Lesson ${l.number}`}
+          />
+        ) : l.build?.offer ? (
+          <PartMenu
+            courseId={courseId}
+            kind="lesson"
+            id={l.lessonId}
+            name={`Lesson ${l.number}`}
+            offer={l.build.offer}
+            skipHint
+          />
+        ) : mark ? (
+          // On a computer the mark is in the action column.
+          <CorrectionsMark
+            lessonId={l.lessonId}
+            lessonNumber={l.number}
+            count={l.corrections}
+            className={cn(markClass, "hidden md:inline-flex md:items-center")}
+          />
+        ) : l.menu ? (
+          <SyllabusMenu
+            courseId={courseId}
+            lessonId={l.lessonId}
+            number={l.number}
+            title={l.title}
+            offer={l.menu}
+          />
+        ) : null}
+      </div>
     </li>
   )
 }
 
 /**
- * A row's name and build status. On a phone the status sits under the name,
- * so the name keeps the row's width and the actions stay to the right of
- * both lines (v1.2 WF-I2); from `md` they share one line.
+ * A lesson or checkpoint row (v1.5 D27, wireframes A2–A5): on a computer one
+ * line, the title filling it, the status in a 200 px column and the action
+ * (the corrections mark, ⋯, **Try again** or nothing) in a 112 px one, so
+ * statuses start at one x and marks and ⋯ end at one x; on a phone two lines,
+ * the title, then the status and the mark, with a 44 px column for ⋯.
  */
-function RowHead({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-3">
-      {children}
-    </div>
-  )
-}
+const ROW =
+  "grid min-h-11 grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-x-3 py-1 md:grid-cols-[minmax(0,1fr)_200px_112px]"
+const TITLE = "col-start-1 row-start-1"
+const STATUS =
+  "col-start-1 row-start-2 flex min-w-0 items-center gap-3 md:col-start-2 md:row-start-1"
+const ACTION =
+  "col-start-2 row-span-2 row-start-1 flex items-center justify-self-end md:col-start-3 md:row-span-1 md:w-full md:justify-end md:gap-2 md:justify-self-stretch"
 
 /** A part with a build under way, which can be viewed and cancelled. */
 function isActive(b: PartRow) {
@@ -264,7 +249,13 @@ function rereadOf(l: SyllabusLesson, courseId: string) {
     },
     brief: (
       <LessonBrief
-        brief={{ courseId, lesson: l.reread.lesson, guessPicks: {} }}
+        brief={{
+          courseId,
+          lesson: l.reread.lesson,
+          guessPicks: {},
+          markdown: l.reread.markdown,
+          corrections: l.reread.corrections,
+        }}
         surface="course"
         reread
       />
@@ -280,18 +271,21 @@ function RowTitle({
   build,
   className,
   reread,
+  lessonId,
   children,
 }: {
   build: PartRow | null
   className: string
   reread?: ReturnType<typeof rereadOf>
+  lessonId?: string
   children: React.ReactNode
 }) {
-  const all = cn("min-w-0 flex-1", className)
+  const all = cn("min-w-0", className)
   if (reread && !(build && isActive(build)))
     return (
       <RereadTitle
         lesson={reread.lesson}
+        lessonId={lessonId!}
         brief={reread.brief}
         className={cn(
           all,

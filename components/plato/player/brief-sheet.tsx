@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/sheet"
 
 import { BRIEF_SHEET_PREFIX } from "./logic"
+import { RESUME_GAP_PX } from "./read-place"
 
 /** The lesson a whole-lesson sheet names in its header (v1.3 D16). */
 export interface SheetLesson {
@@ -39,7 +40,16 @@ export function BriefSheet({
   /** Where focus goes on close; by default, where it was before opening. */
   finalFocus?: React.RefObject<HTMLElement | null>
 } & (
-  { anchor: string; lesson?: never } | { lesson: SheetLesson; anchor?: never }
+  | { anchor: string; lesson?: never; atCorrection?: never }
+  | {
+      lesson: SheetLesson
+      anchor?: never
+      /**
+       * Open at the lesson's first correction (v1.5 D28): its block starts
+       * `RESUME_GAP_PX` below the header and focus goes to its box.
+       */
+      atCorrection?: boolean
+    }
 )) {
   const body = useRef<HTMLDivElement>(null)
 
@@ -47,11 +57,27 @@ export function BriefSheet({
   // moves the scroll afterwards. `contentId()` under BRIEF_SHEET_PREFIX; not
   // imported, as it would bring the content renderer into the client bundle.
   const scrollToAnchor = (isOpen: boolean) => {
+    if (isOpen && target.atCorrection) return toFirstCorrection()
     if (!isOpen || target.anchor === undefined) return
     const el = body.current?.querySelector<HTMLElement>(
       `#${CSS.escape(`${BRIEF_SHEET_PREFIX}-${target.anchor}`)}`
     )
     el?.scrollIntoView({ block: "start" })
+  }
+
+  // The first correction in the lesson's order: its passage's block, 48 px
+  // below the header, and focus on its box (D28).
+  const toFirstCorrection = () => {
+    const el = body.current
+    const mark = el?.querySelector<HTMLElement>('[data-slot="correction-mark"]')
+    if (!el || !mark) return
+    const block =
+      mark.closest<HTMLElement>("p, li, h1, h2, h3, blockquote, pre, td, th") ??
+      mark
+    const gap = el.getBoundingClientRect().top + RESUME_GAP_PX
+    el.scrollTop += block.getBoundingClientRect().top - gap
+    const box = mark.getAttribute("aria-describedby")
+    if (box) document.getElementById(box)?.focus({ preventScroll: true })
   }
 
   return (
