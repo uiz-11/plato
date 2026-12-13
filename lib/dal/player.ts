@@ -1563,7 +1563,7 @@ function applyReviewEvent(
  * A checkpoint's events (§7.6, §8.4): each answer is recorded and is a review
  * event for the concepts it tags that were completed on an earlier day (R5);
  * a wrong *Sure* comes back later. Next on the last exercise leads to the
- * mastery summary, with no budget check; **Continue** there moves on.
+ * checkpoint result, with no budget check; **Continue** there moves on.
  */
 function applyCheckpointEvent(
   tx: Tx,

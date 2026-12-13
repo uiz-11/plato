@@ -573,21 +573,46 @@ export class Seed {
 
   /**
    * A review schedule row for a concept, due on `day(dueOffset)`. `cursor`
-   * picks the review version shown next (§7.4).
+   * picks the review version shown next (§7.4); `interval`, `reviews` and
+   * `grade` give a reviewed concept's state (default: never reviewed).
    */
   schedule(
     courseId: string,
     conceptId: string,
-    { due, last, cursor = 0 }: { due: number; last: number; cursor?: number }
+    {
+      due,
+      last,
+      cursor = 0,
+      interval = 1,
+      reviews = 0,
+      grade = null,
+    }: {
+      due: number
+      last: number
+      cursor?: number
+      interval?: number
+      reviews?: number
+      grade?: "forgot" | "partly" | "remembered" | null
+    }
   ): this {
     this.db
       .prepare(
         `INSERT INTO concept_schedule
            (course_id, concept_id, lesson_day, due_day, interval_days, ease,
             last_event_day, later_day_reviews, last_grade, version_cursor)
-         VALUES (?, ?, ?, ?, 1, 2.5, ?, 0, NULL, ?)`
+         VALUES (?, ?, ?, ?, ?, 2.5, ?, ?, ?, ?)`
       )
-      .run(courseId, conceptId, day(last), day(due), day(last), cursor)
+      .run(
+        courseId,
+        conceptId,
+        day(last),
+        day(due),
+        interval,
+        day(last),
+        reviews,
+        grade,
+        cursor
+      )
     return this
   }
 

@@ -440,7 +440,7 @@ describe("a built checkpoint of a partial course", () => {
     { type: "short", text: "a key", ticked: [0] },
   ]
 
-  it("plays end to end: its items render on their lessons, answers mark, and the mastery shows", async () => {
+  it("plays end to end: its items render on their lessons, answers mark, and the result shows", async () => {
     useCourse([L1, L2, CHECKPOINTS[0]])
     putLesson(db, ENC, L1.id, { at: at - 2 * 864e5, day: "2026-11-22" })
     putLesson(db, ENC, L2.id, { at: at - 864e5, day: "2026-11-23" })

@@ -75,9 +75,10 @@ test("Syllabus shows statuses and the out-of-scope line", async ({ page }) => {
   await expect(page.locator("[data-slot=checkpoint-row]").nth(1)).toHaveText(
     /Checkpoint 2\s*Locked$/
   )
-  // The Mastery disclosure is gone (v1.5 FR-007): the action column holds the
-  // corrections mark, ⋯ or nothing.
+  // No mastery (v1.5 FR-007): the action column holds the corrections mark,
+  // ⋯ or nothing.
   await expect(lesson1.getByRole("button", { name: /Mastery/ })).toHaveCount(0)
+  await expect(lesson1.locator("[data-slot=mastery-meter]")).toHaveCount(0)
 })
 
 test("the main button starts a session on this course", async ({ page }) => {
