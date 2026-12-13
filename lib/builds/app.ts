@@ -24,6 +24,7 @@ import {
   loadFixture,
 } from "@/scripts/lib/builder-fixture"
 
+import { passGate } from "./builder-gate"
 import { appDisplayCheck } from "./display"
 import { builderFixture } from "./fixture-hook"
 import type { ActionDeps } from "./requests"
@@ -66,13 +67,22 @@ function fixtureBuilder(): Partial<RunnerDeps> {
   const id = builderFixture()
   if (!id) return {}
   return {
-    model: (_registrationId, { build: b }): BuilderModel =>
-      new FixtureModel(
+    model: (_registrationId, { build: b }): BuilderModel => {
+      const m = new FixtureModel(
         loadFixture(id),
         b.workspace,
         b.requestId,
         fixturePart(b.workspace)
-      ),
+      )
+      // e2e can hold or fail a call (builder-gate.ts, v1.4 T006).
+      return {
+        webSearch: m.webSearch,
+        respond: async (task, req, opts) => {
+          await passGate(task, opts?.signal)
+          return m.respond(task, req)
+        },
+      }
+    },
     fetchPage: async (url) => fixturePage(url),
   }
 }

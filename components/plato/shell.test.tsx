@@ -90,6 +90,7 @@ describe("shell nav", () => {
       progressAt: 0,
       finishedAt: null,
       stalled: false,
+      pausing: false,
     })
     const sidebar = (builds: ReturnType<typeof b>[]) =>
       html(
@@ -111,6 +112,16 @@ describe("shell nav", () => {
       </BuildEventsProvider>
     )
     expect(phone).toContain("Course building")
+    // A pause waiting for its running call (v1.4 B2).
+    const pausing = html(
+      <BuildEventsProvider
+        initial={[{ ...b("b1", "building"), pausing: true }]}
+      >
+        <BuildIndicator variant="phone" />
+      </BuildEventsProvider>
+    )
+    expect(pausing).toContain("Pausing…")
+    expect(pausing).not.toContain("Course building")
   })
 })
 
@@ -135,6 +146,7 @@ describe("BuildIndicator dot (#69)", () => {
         progressAt: 0,
         finishedAt: null,
         stalled: false,
+        pausing: false,
       }
       const out = html(
         <BuildEventsProvider initial={[build]}>
