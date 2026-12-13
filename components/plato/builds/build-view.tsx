@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useId, useRef, useState, useTransition } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import Link from "next/link"
-import { unstable_rethrow, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import {
   CheckIcon,
   CircleIcon,
@@ -66,6 +66,7 @@ import { cn } from "@/lib/utils"
 import { useBuildEvents } from "./build-events"
 import { ManageUsageButton, USAGE_LIMIT, useStartBuild } from "./start-build"
 import { TryAgainButton } from "./try-again"
+import { useAction } from "./use-action"
 
 // The build page (spec FR-015, FR-016; WF-D1–D4): the only place with stages
 // and detail. One terminal-style view: each stage, its status and its log.
@@ -419,24 +420,6 @@ function Log({
       ))}
     </ul>
   )
-}
-
-/** A runnable action with its pending state and failure toast. */
-function useAction() {
-  const [pending, startTransition] = useTransition()
-  const router = useRouter()
-  function run<T>(action: () => Promise<T>, then: (r: T) => void) {
-    startTransition(async () => {
-      try {
-        then(await action())
-      } catch (err) {
-        unstable_rethrow(err)
-        toast.error("Couldn't reach Plato. Try again.")
-      }
-      router.refresh()
-    })
-  }
-  return { pending, run }
 }
 
 /** The alert at the top of the page for each state (WF-D2–D4). */
