@@ -61,9 +61,13 @@ export function readCorrections(
 ): Correction[] {
   const path = join(courseDir, CORRECTIONS_FILE)
   if (!existsSync(path)) return []
-  const parsed = CorrectionsFile.safeParse(
-    parse(readFileSync(path, "utf8"), { schema: "failsafe" })
-  )
+  let raw: unknown
+  try {
+    raw = parse(readFileSync(path, "utf8"), { schema: "failsafe" })
+  } catch {
+    return []
+  }
+  const parsed = CorrectionsFile.safeParse(raw)
   if (!parsed.success) return []
   return parsed.data.corrections.filter((c) => !listed || listed.has(c.by))
 }
