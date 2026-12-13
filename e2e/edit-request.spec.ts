@@ -15,6 +15,8 @@ const CHANGED = "This build changed, so nothing was saved."
 const PLAN = "This uses your ChatGPT plan again."
 const SHORT = "Describe what you want to learn in at least 10 characters."
 const LONG = "Keep it under 2,000 characters."
+const NO_CONNECTION =
+  "Nothing was saved. Fix your ChatGPT connection in Settings, then try again."
 /** Made-up request texts, with none of the step names in them. */
 const VOLC = "Why volcanoes erupt, for a trip to Iceland."
 const TIDES = "How tides turn, for sailing a small boat."
@@ -678,6 +680,27 @@ test("B6: another tab started the build and Plato's retries let it pause there, 
   expect(seed.requestText("r-tides")).toBe(typed)
   expect(seed.builds().map((x) => x.state)[0]).toBe("cancelled")
   await other.close()
+})
+
+test("with no usable ChatGPT connection, Save and rebuild saves nothing, keeps the dialog and its text, and says how to fix it (D54) @phone", async ({
+  page,
+}) => {
+  // Nothing is connected in this spec unless a test connects.
+  seedTides({ state: "paused", pauseReason: "learner", started: true })
+  await page.goto("/builds/b-tides")
+  await openFromBuild(page)
+  const typed = `${TIDES} Skip the astronomy maths.`
+  await box(page).fill(typed)
+  await dialog(page).getByRole("button", { name: "Save and rebuild" }).click()
+  await expect(
+    page.locator("[data-sonner-toast]").filter({ hasText: NO_CONNECTION })
+  ).toBeVisible()
+  await expect(dialog(page)).toBeVisible()
+  await expect(box(page)).toHaveValue(typed)
+  expect(seed.requestText("r-tides")).toBe(TIDES)
+  expect(seed.builds().map((x) => [x.id, x.state])).toEqual([
+    ["b-tides", "paused"],
+  ])
 })
 
 test("on a phone the dialog's buttons stack full width, the action on top, 44 px tall (B3) @phone", async ({

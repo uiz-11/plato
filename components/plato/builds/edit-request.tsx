@@ -172,7 +172,9 @@ function EditRequestDialog({
             break
           case "connection":
             // Keeps the dialog, which holds typing (D54).
-            toast.error("Connect ChatGPT in Settings to rebuild.")
+            toast.error(
+              "Nothing was saved. Fix your ChatGPT connection in Settings, then try again."
+            )
             break
           case "unchanged":
             onClose()
