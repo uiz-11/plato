@@ -6,7 +6,7 @@ import { ratingsReady } from "./rating"
 
 // e2e journey 4 (§10, T18, WF-E7, WF-G1, WF-G2): finish a module's last
 // lesson, come back the next day, take its checkpoint after the reviews, and
-// end on the mastery summary.
+// end on the checkpoint result.
 
 let seed: Seed
 test.beforeEach(async ({ request }) => {
