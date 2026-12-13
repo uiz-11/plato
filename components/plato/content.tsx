@@ -14,12 +14,17 @@ import { toJsxRuntime, type Components } from "hast-util-to-jsx-runtime"
 import { useId, type ComponentProps, type ReactNode } from "react"
 import { Fragment, jsx, jsxs } from "react/jsx-runtime"
 
+import {
+  applyCorrections,
+  type ViewCorrection,
+} from "@/lib/content/corrections-view"
 import type { ContentLabelKind, RenderedLesson } from "@/lib/content/render"
 import { withIdSuffix } from "@/lib/content/svg"
 import { cn } from "@/lib/utils"
 
 import { CitationChip } from "./citation-chip"
 import { ContentLabel } from "./content-label"
+import { CorrectionBox, CorrectionMark } from "./correction"
 import { DisplayMath } from "./display-math"
 
 export type ContentContext = {
@@ -37,6 +42,11 @@ export type ContentContext = {
    * with `contentId(ctx, anchorId)`.
    */
   idPrefix?: string
+  /**
+   * The lesson's `.md` text and its corrections (v1.5 T003, D25): `Brief`
+   * draws each one's underline and box. Absent: no corrections.
+   */
+  corrections?: { markdown: string; list: readonly ViewCorrection[] }
   /** Replaces or adds elements, e.g. an input for `plato-blank` in the player. */
   components?: Partial<ContentComponents>
 }
@@ -138,9 +148,18 @@ export function Brief({
   ctx: ContentContext & { lesson: RenderedLesson }
   className?: string
 }) {
+  // The corrections are drawn into a copy on each render, from the loaded
+  // course's current ones, so the memoized tree never goes stale (D25).
+  const tree = ctx.corrections
+    ? applyCorrections(
+        ctx.lesson.brief,
+        ctx.corrections.markdown,
+        ctx.corrections.list
+      )
+    : ctx.lesson.brief
   return (
     <div className={cn("text-sm leading-relaxed", className)}>
-      {renderContent(ctx.lesson.brief, ctx)}
+      {renderContent(tree, ctx)}
     </div>
   )
 }
@@ -290,6 +309,23 @@ function components(ctx: ContentContext, svgs: Element[]): ContentComponents {
       <span className="inline-block w-16 border-b border-foreground align-baseline">
         <span className="sr-only">blank</span>
       </span>
+    ),
+    "plato-correction-mark": (props: PlatoProps) => (
+      <CorrectionMark boxId={contentId(ctx, attr(props, "data-correction"))}>
+        {props.children}
+      </CorrectionMark>
+    ),
+    "plato-correction": (props: PlatoProps) => (
+      <CorrectionBox
+        id={contentId(ctx, attr(props, "data-id"))}
+        courseId={ctx.courseId}
+        number={
+          attr(props, "data-number") ? Number(attr(props, "data-number")) : null
+        }
+        newTab={newTab}
+      >
+        {props.children}
+      </CorrectionBox>
     ),
     "plato-question": (props: PlatoProps) => (
       <span className="text-muted-foreground">

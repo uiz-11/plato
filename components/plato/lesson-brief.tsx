@@ -37,6 +37,9 @@ export function LessonBrief({
     lesson: brief.lesson,
     guessPicks: reread ? undefined : brief.guessPicks,
     idPrefix: reread ? BRIEF_SHEET_PREFIX : undefined,
+    corrections: brief.corrections
+      ? { markdown: brief.markdown ?? "", list: brief.corrections }
+      : undefined,
   }
   const why = renderContent(brief.lesson.whyThisMatters, ctx)
   return (

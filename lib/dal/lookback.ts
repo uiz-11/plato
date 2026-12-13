@@ -21,6 +21,7 @@ import type {
   SelfMark,
 } from "@/lib/engine/types"
 
+import { briefCorrections } from "./corrections"
 import { DalError } from "./errors"
 import {
   loadCourseState,
@@ -293,7 +294,12 @@ function lessonItems(
     const rendered = renderedLesson(courseId, lessonId)
     const key = briefKey(courseId, lessonId)
     const brief = () => {
-      briefs[key] ??= { courseId, lesson: rendered, guessPicks: {} }
+      briefs[key] ??= {
+        courseId,
+        lesson: rendered,
+        guessPicks: {},
+        ...briefCorrections(courseId, lessonId),
+      }
     }
 
     // D8: warm-up, guesses, Read, Recall notes, Recall exercises, Answers.
@@ -453,7 +459,12 @@ function checkpointItems(
       })
       if (!found) continue
       const { rendered, item } = found
-      briefs[item.briefKey] ??= { courseId, lesson: rendered, guessPicks: {} }
+      briefs[item.briefKey] ??= {
+        courseId,
+        lesson: rendered,
+        guessPicks: {},
+        ...briefCorrections(courseId, rendered.lessonId),
+      }
       items.push({
         kind: "checkpoint-exercise",
         courseId,

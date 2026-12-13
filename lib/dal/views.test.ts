@@ -431,6 +431,7 @@ describe("getSyllabusView", () => {
     const [l1] = view.modules[0].lessons
     expect(Object.keys(l1).sort()).toEqual([
       "build",
+      "corrections",
       "lessonId",
       "menu",
       "number",

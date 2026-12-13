@@ -26,6 +26,7 @@ import {
   readMinutes,
   sourceNumbers,
 } from "./derive"
+import { type Correction, readCorrections } from "./corrections"
 import { hasIdSuffix } from "./ids"
 import { clearMemo, memo } from "./memo"
 import {
@@ -102,6 +103,11 @@ export type LoadedCourse = {
   published: PublishedEntry | null
   /** Source id → its citation number (§9.4). */
   sourceNumbers: ReadonlyMap<string, number>
+  /**
+   * The corrections to built lessons (v1.5 D11, D25): those whose target the
+   * built manifest lists, in the file's order. None for a deployed course.
+   */
+  corrections: readonly Correction[]
   lessonCount: number
   lengthSeconds: number
   /** "~40 min", "~4.5 hrs" */
@@ -614,6 +620,7 @@ export function loadCourseDir(
     checkpoints,
     published,
     sourceNumbers: sourceNumbers(course),
+    corrections: built ? readCorrections(dir, new Set(built.order)) : [],
     lessonCount: lessonCount(course),
     lengthSeconds,
     lengthLabel: formatCourseLength(lengthSeconds),

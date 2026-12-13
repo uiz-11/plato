@@ -495,10 +495,9 @@ test("Try again sits on the Syllabus row and in the course header, and hides whe
     expect(await tapTargets(page)).toEqual([])
     // WF-I2: the status sits under the name, and Try again to the right of
     // both lines; the name keeps the row's width, in at most two lines.
-    const head = row.locator(":scope > div").first()
-    const box = async (l: typeof head) => (await l.boundingBox())!
-    const title = await box(head.locator(":scope > span").first())
-    const state = await box(head.locator("[data-slot=build-status]"))
+    const box = async (l: typeof row) => (await l.boundingBox())!
+    const title = await box(row.locator(":scope > span").first())
+    const state = await box(row.locator("[data-slot=build-status]"))
     const action = await box(
       row.getByRole("button", { name: /Try again to build/ })
     )

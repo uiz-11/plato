@@ -58,6 +58,9 @@ export function briefNodes(
           lesson: b.lesson,
           guessPicks: b.guessPicks,
           idPrefix: BRIEF_SHEET_PREFIX,
+          corrections: b.corrections
+            ? { markdown: b.markdown ?? "", list: b.corrections }
+            : undefined,
         }}
       />,
     ])
