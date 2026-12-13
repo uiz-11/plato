@@ -1095,6 +1095,15 @@ describe("rebuilding from a step (v1.4 FR-006, T007)", () => {
     expect(offered(id)).toBe(false)
     // Queued: no step to rebuild from yet.
     expect(offered(first.buildId)).toBe(false)
+    // Paused before any step ran: still none, and the action refuses.
+    expect(pauseBuild(deps, first.buildId)).toEqual({ ok: true })
+    expect(
+      h.db.select().from(build).where(eq(build.id, first.buildId)).get()
+    ).toMatchObject({ state: "paused" })
+    expect(offered(first.buildId)).toBe(false)
+    expect(await rebuildFromStep(deps, first.buildId, "key_questions")).toEqual(
+      { ok: false, reason: "unavailable" }
+    )
   }, 60_000)
 
   it("offers no rebuild of a declined request (D60)", async () => {
