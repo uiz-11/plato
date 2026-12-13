@@ -90,12 +90,16 @@ export function BuildIndicator({ variant }: { variant: "sidebar" | "phone" }) {
             : "min-h-11 px-4"
         )}
       >
-        <span
-          aria-hidden
-          data-state={dotState(front)}
-          className={cn("size-2 shrink-0 rounded-full", DOT[dotState(front)])}
-        />
-        <span className="min-w-0 truncate">{indicatorLabel(front)}</span>
+        {/* The dot and the words stay on one row and truncate; only the
+            count wraps below them (B9). */}
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span
+            aria-hidden
+            data-state={dotState(front)}
+            className={cn("size-2 shrink-0 rounded-full", DOT[dotState(front)])}
+          />
+          <span className="min-w-0 truncate">{indicatorLabel(front)}</span>
+        </span>
         {more > 0 && (
           <span
             className={cn(
