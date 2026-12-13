@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { and, asc, eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { afterEach, describe, expect, it } from "vitest"
 import { parse } from "yaml"
 
@@ -127,7 +127,7 @@ function audit(courseId: string, lesson: string) {
 describe("corrections in the build (D11–D19)", () => {
   it("keeps one backed error, publishes it once, and leaves Lesson 1 as it was", async () => {
     const s = await started()
-    // The second module's two lessons: the second one's review reports on the first.
+    // The second moduleId's two lessons: the second one's review reports on the first.
     const [, l2b, l1, l3] = s.lessons
     await buildLesson(s, l2b)
     await buildLesson(s, l1)
@@ -250,7 +250,7 @@ describe("corrections in the build (D11–D19)", () => {
     return out
   }
 
-  /** A part build of the second module's second lesson with `n` errors in the first, and these checks. */
+  /** A part build of the second moduleId's second lesson with `n` errors in the first, and these checks. */
   async function withErrors(
     n: number,
     checks: Knobs["correctionChecks"],
@@ -409,7 +409,7 @@ describe("corrections in the build (D11–D19)", () => {
     expect(check.attempts).toBe(1)
   }, 120_000)
 
-  /** The second module, `c` and `d` built: `c` has a correction found by `d`. */
+  /** The second moduleId, `c` and `d` built: `c` has a correction found by `d`. */
   async function corrected(extra: Knobs = {}) {
     const s = await started()
     const [, b, c, d] = s.lessons
@@ -507,7 +507,7 @@ describe("corrections in the build (D11–D19)", () => {
 
   it("publishes nothing new for a passage already corrected, and a checkpoint's correction is by the checkpoint", async () => {
     const { s, c, d, ps } = await corrected()
-    const module = course(s.courseId).course.modules[1].id
+    const moduleId = course(s.courseId).course.modules[1].id
     h.adopt(s.requestId, FIXTURE, {
       lessonErrors: [
         {
@@ -528,7 +528,7 @@ describe("corrections in the build (D11–D19)", () => {
       h.db,
       course(s.courseId),
       "checkpoint",
-      module,
+      moduleId,
       "r1",
       h.clock.t
     )
@@ -542,8 +542,8 @@ describe("corrections in the build (D11–D19)", () => {
       passage: ps[0],
       by: `lesson-${d}`,
     })
-    expect(list[1]).toMatchObject({ lesson: d, by: `checkpoint-${module}` })
-    const dir = live(s.courseId, "_audit", `checkpoint-${module}`)
+    expect(list[1]).toMatchObject({ lesson: d, by: `checkpoint-${moduleId}` })
+    const dir = live(s.courseId, "_audit", `checkpoint-${moduleId}`)
     const file = readdirSync(dir).find((f) => /^errors-/.test(f))!
     const errors = (
       parse(readFileSync(join(dir, file), "utf8"), { schema: "failsafe" }) as {
