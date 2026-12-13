@@ -15,7 +15,7 @@
 import { rmSync } from "node:fs"
 import { join } from "node:path"
 
-import { and, eq, inArray, notInArray, or, sql } from "drizzle-orm"
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm"
 
 import { ACTIVE_BUILD_STATES } from "@/lib/builder/types"
 import { readPublished, type CatalogRoots } from "@/lib/content/load"
@@ -236,14 +236,9 @@ function deleteLocked(
           )
           .run()
     }
-    // Stages, steps, activity and notices cascade.
-    tx.delete(build)
-      .where(
-        ids.length > 0
-          ? or(eq(build.requestId, requestId), inArray(build.courseId, ids))
-          : eq(build.requestId, requestId)
-      )
-      .run()
+    // Stages, steps, activity and notices cascade. A build naming the
+    // course is always its request's: a part build takes the course's.
+    tx.delete(build).where(eq(build.requestId, requestId)).run()
     tx.delete(courseRequest).where(eq(courseRequest.id, requestId)).run()
     // The commit point: a failed write rolls every row back.
     if (kept.length !== manifest.length) writeBuiltManifest(roots.built, kept)

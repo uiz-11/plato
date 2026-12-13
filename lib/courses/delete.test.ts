@@ -571,6 +571,44 @@ describe("deleting a course (FR-009, SC-003)", () => {
     expect({ rows: rows(), files: dataFiles() }).toEqual(before)
   }, 60_000)
 
+  it("refuses a request the operator holds before cancelling any of its builds", async () => {
+    const r = h.submit("leap-years")
+    // The operator reserves it once the app's build ended, and builds it
+    // in the pipeline: an active build of origin `operator` (v1.1 FR-022).
+    await h.runner.cancel(r.buildId)
+    h.db
+      .update(courseRequest)
+      .set({ operatorReservedAt: AT })
+      .where(eq(courseRequest.id, r.requestId))
+      .run()
+    const row = h.db.select().from(build).where(eq(build.id, r.buildId)).get()!
+    const op = `${r.buildId}-op`
+    h.db
+      .insert(build)
+      .values({
+        ...row,
+        id: op,
+        origin: "operator",
+        state: "queued",
+        seq: row.seq + 1,
+        finishedAt: null,
+        pauseReason: null,
+        notBuiltReason: null,
+        queueOrder: (row.queueOrder ?? row.seq) + 1000,
+      })
+      .run()
+    const before = { rows: rows(), files: dataFiles() }
+    const { runner, settled } = recording()
+
+    expect(await deleteRequest(deps(runner), r.requestId)).toEqual({
+      ok: false,
+      reason: "reserved",
+    })
+    expect(settled).toEqual([])
+    expect(loadBuild(h.db, op).state).toBe("queued")
+    expect({ rows: rows(), files: dataFiles() }).toEqual(before)
+  }, 60_000)
+
   it("refuses a request whose course the operator published before cancelling any of its builds", async () => {
     const r = h.submit("leap-years")
     // The deployed catalog names the request: the operator built it.
@@ -612,6 +650,13 @@ describe("deleting a course (FR-009, SC-003)", () => {
     })
     writeFileSync(join(deployed, "published.json"), JSON.stringify(manifest))
     clearContentCache()
+    // A build of another request, such as the operator's, naming that id.
+    const other = h.submit("leap-years")
+    h.db
+      .update(build)
+      .set({ courseId: x.courseId })
+      .where(eq(build.id, other.buildId))
+      .run()
     const kept = rowsNaming([x.courseId])
     for (const t of [
       "lesson_progress",
@@ -636,6 +681,7 @@ describe("deleting a course (FR-009, SC-003)", () => {
     ])
       expect(rowsNaming([x.courseId])[t], t).toEqual(kept[t])
     expect(rowsNaming([x.requestId])).toEqual({})
+    expect(loadBuild(h.db, other.buildId).courseId).toBe(x.courseId)
     expect(readBuiltManifest(h.roots.built).map((e) => e.id)).not.toContain(
       x.courseId
     )
