@@ -190,6 +190,30 @@ test("the next lesson shows its build status, and the connection action when Cha
   await expect(card.getByRole("link", { name: "Open Settings" })).toHaveCount(0)
 })
 
+test("after Pause all builds the course header and Today show their usual paused, with no all-paused text (v1.4 T010, B9)", async ({
+  page,
+}) => {
+  publishCourse([L1])
+  lesson1DoneWithReviews(seed)
+  await connect(page)
+  queueLesson2(seed)
+  await page.goto(`/courses/${COURSE}/syllabus`)
+  const header = page.locator("[data-slot=course-header]")
+  await expect(header).toContainText("Lesson 2 is queued")
+  await page
+    .locator("[data-slot=build-line]")
+    .filter({ visible: true })
+    .getByRole("button", { name: "Pause all builds" })
+    .click()
+  await expect(header).toContainText("Lesson 2 is paused")
+  await expect(page.locator("body")).not.toContainText(/all paused/i)
+  await page.goto("/")
+  const card = page.locator("[data-slot=today-card]")
+  await expect(card).toContainText("Lesson 2 is paused.")
+  await expect(card.locator("[data-slot=build-status]")).toHaveText("Paused")
+  await expect(page.locator("body")).not.toContainText(/all paused/i)
+})
+
 test("Syllabus shows each unbuilt part's build status and its actions @phone", async ({
   page,
 }) => {

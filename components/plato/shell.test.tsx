@@ -1,5 +1,6 @@
+import { PauseIcon, PlayIcon } from "lucide-react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { CHECKPOINT_STATUS_DOT, LESSON_STATUS_DOT } from "@/lib/engine/labels"
@@ -21,7 +22,11 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   unstable_rethrow: vi.fn(),
 }))
-vi.mock("@/app/actions/requests", () => ({ buildRequest: vi.fn() }))
+vi.mock("@/app/actions/requests", () => ({
+  buildRequest: vi.fn(),
+  pauseAllBuilds: vi.fn(),
+  resumeAllBuilds: vi.fn(),
+}))
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(node)
 
@@ -105,7 +110,7 @@ describe("shell nav", () => {
     expect(out).toMatch(/data-slot="build-indicator"[^>]*>/)
     expect(out).toContain('href="/builds/b1"')
     expect(out).toContain("Course paused")
-    expect(out).toContain("+1 queued")
+    expect(out).toContain("+1 more")
     const phone = html(
       <BuildEventsProvider initial={[b("b1", "building")]}>
         <BuildIndicator variant="phone" />
@@ -122,6 +127,107 @@ describe("shell nav", () => {
     )
     expect(pausing).toContain("Pausing…")
     expect(pausing).not.toContain("Course building")
+  })
+})
+
+describe("the build line's count and Pause all button (v1.4 B9, B11; D55, D56)", () => {
+  beforeEach(() => {
+    pathname.current = "/"
+  })
+  const b = (
+    id: string,
+    state: "queued" | "building" | "paused",
+    pauseReason: "learner" | "usage_limit" | null = null
+  ) => ({
+    id,
+    requestId: `r-${id}`,
+    request: id,
+    state,
+    stage: "write" as const,
+    pauseReason,
+    notBuiltReason: null,
+    courseId: null,
+    progress: 0,
+    queuePosition: 1,
+    createdAt: 0,
+    startedAt: 0,
+    progressAt: 0,
+    finishedAt: null,
+    stalled: false,
+    pausing: false,
+  })
+  const line = (
+    builds: ReturnType<typeof b>[],
+    variant: "sidebar" | "phone" = "phone"
+  ) =>
+    html(
+      <BuildEventsProvider initial={builds}>
+        <BuildIndicator variant={variant} />
+      </BuildEventsProvider>
+    )
+  /** The element with `data-slot=<slot>`, from its tag to its end tag. */
+  const slot = (out: string, s: string) => {
+    const start = out.lastIndexOf("<", out.indexOf(`data-slot="${s}"`))
+    const tag = out.slice(start + 1).match(/^\w+/)![0]
+    return out.slice(start, out.indexOf(`</${tag}>`, start) + tag.length + 3)
+  }
+
+  it("counts every other active build, paused ones included, as +N more", () => {
+    const out = line([b("b1", "building"), b("b2", "paused", "learner")])
+    expect(out).toContain("+1 more")
+    expect(out).not.toContain("queued")
+    expect(line([b("b1", "building")])).not.toContain("more")
+  })
+
+  it("is ⅱ Pause all builds while any build can be paused, ▷ Resume all builds when all are the learner's", () => {
+    const pause = line([
+      b("b1", "paused", "usage_limit"),
+      b("b2", "paused", "learner"),
+    ])
+    // What is drawn: ⅱ is lucide's pause icon, ▷ its play icon.
+    const drawn = (icon: React.ReactElement) =>
+      renderToStaticMarkup(icon).replace(/^<svg[^>]*>|<\/svg>$/g, "")
+    expect(pause).toContain('aria-label="Pause all builds"')
+    expect(pause).not.toContain("Resume all builds")
+    expect(pause).toContain(drawn(<PauseIcon />))
+    expect(pause).not.toContain(drawn(<PlayIcon />))
+    const resume = line([
+      b("b1", "paused", "learner"),
+      b("b2", "paused", "learner"),
+    ])
+    expect(resume).toContain('aria-label="Resume all builds"')
+    expect(resume).toContain(drawn(<PlayIcon />))
+    expect(resume).not.toContain(drawn(<PauseIcon />))
+    // Every build counts, not only the front one: a Pausing… front build
+    // with one queued behind it is still ⅱ.
+    const front = line([
+      { ...b("b1", "building"), pausing: true },
+      b("b2", "queued"),
+    ])
+    expect(front).toContain("Pausing…")
+    expect(front).toContain('aria-label="Pause all builds"')
+    expect(resume).toContain("Course paused")
+    expect(resume).toContain("+1 more")
+  })
+
+  it("puts the button beside the link, never inside it", () => {
+    for (const variant of ["sidebar", "phone"] as const) {
+      const out = line([b("b1", "queued")], variant)
+      expect(slot(out, "build-line")).toContain('data-slot="pause-all"')
+      expect(slot(out, "build-indicator")).not.toContain("<button")
+    }
+  })
+
+  it("is 44 px on a phone and 28 px in the desktop sidebar", () => {
+    const cls = (out: string) =>
+      slot(out, "pause-all")
+        .match(/class="([^"]*)"/)![1]
+        .split(" ")
+    expect(cls(line([b("b1", "queued")], "phone"))).toContain("size-11")
+    expect(cls(line([b("b1", "queued")], "phone"))).not.toContain("md:size-7")
+    expect(cls(line([b("b1", "queued")], "sidebar"))).toEqual(
+      expect.arrayContaining(["size-11", "md:size-7"])
+    )
   })
 })
 
