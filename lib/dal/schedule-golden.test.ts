@@ -278,5 +278,8 @@ describe("the schedule over 60 days (golden, recorded on v1.4)", () => {
     for (const [day, rows] of Object.entries(golden.days))
       expect({ day, rows: recorded.days[day] }).toEqual({ day, rows })
     expect(Object.keys(recorded.days)).toEqual(Object.keys(golden.days))
-  }, 120_000)
+    // 120 sessions through the real player: about 70 s alone, and more than
+    // 120 s in CI beside the other files. Splitting the courses or skipping
+    // the player would no longer replay what v1.4 recorded.
+  }, 600_000)
 })
