@@ -148,7 +148,7 @@ function PauseAllButton({
             aria-disabled={pending || undefined}
             onClick={press}
             className={cn(
-              "shrink-0 text-muted-foreground",
+              "shrink-0 text-muted-foreground aria-disabled:cursor-default aria-disabled:opacity-50",
               // 44 px on a phone (B11), the shell's 28 px small control on
               // desktop (D56).
               variant === "sidebar" ? "size-11 md:size-7" : "size-11"

@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { CHECKPOINT_STATUS_DOT, LESSON_STATUS_DOT } from "@/lib/engine/labels"
@@ -130,7 +130,9 @@ describe("shell nav", () => {
 })
 
 describe("the build line's count and Pause all button (v1.4 B9, B11; D55, D56)", () => {
-  pathname.current = "/"
+  beforeEach(() => {
+    pathname.current = "/"
+  })
   const b = (
     id: string,
     state: "queued" | "building" | "paused",
