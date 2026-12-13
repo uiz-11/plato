@@ -86,9 +86,9 @@ Decisions made while doing the tasks, one line each. Spec changes go to the main
   - ⋯ sits right after the title or badge, and nowhere near the main button: bounding boxes.
   - A `deployed` seeded course shows no ⋯.
   - Two seeded courses, one fresh and one with progress, answers, notes, schedules and a queued lesson build, give the lines of D50, with zero lines left out.
-  - **Cancel** and **Esc** write nothing: the course is still in Library and Today after a reload.
-  - "Deleting…" with both buttons disabled and Esc ignored: the action's request is held with `page.route` until released.
-  - A failure: the first action request is aborted with `page.route`, the C4 line and **Try again** show, and **Try again** succeeds.
+  - **Cancel** and **Esc** write nothing: after a reload the course's title is in Library and its lessons are on Today. The same check, after a delete, finds neither.
+  - "Deleting…" with both buttons disabled and Esc ignored: the action's request is held with `page.route`. The test first waits until the route has caught the request, asserts the held state, then releases it and waits for Library.
+  - A failure: the first action request is aborted with `page.route`, and the test asserts the route aborted exactly one request. The C4 line and **Try again** show, and **Try again** succeeds.
   - Library opens with the toast, and the course is gone from Library and Today.
   - This tab's `plato:draft:` and `plato:short-check:` keys for the course are gone, and another course's keys stay.
   - **Delete request…** appears in an outline build page's ⋯ for _Queued_, _Paused_ and _Not built_, not for a _Done_ outline build, and not on a lesson or checkpoint build page. Its dialog quotes the text, with and without the build line.
