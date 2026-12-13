@@ -20,6 +20,7 @@ import {
   type RenderedExercise,
   type RenderedLesson,
 } from "@/lib/content/render"
+import { getCourse } from "@/lib/content/load"
 import type { Exercise, Lesson, Link } from "@/lib/content/schema"
 import {
   answerNote,
@@ -2096,6 +2097,9 @@ function upsertDrafts(tx: Tx, drafts: readonly DraftView[]): void {
   for (const d of drafts) {
     if (!DRAFT_KEY.test(d.key))
       throw new DalError("bad_draft", `Not a draft key: ${d.key}`)
+    // A draft for a course no longer in the catalog, such as one deleted
+    // since the tab opened, is dropped (v1.4 FR-009).
+    if (!getCourse(d.key.split(":")[1])) continue
     if (d.key.startsWith("read:") && !beforeRecall(tx, d.key)) continue
     tx.insert(draft)
       .values(d)

@@ -2318,7 +2318,8 @@ describe("v1.3 storage: typed answers (T001)", () => {
       await expect(draftAt(key), key).rejects.toMatchObject({
         code: "bad_draft",
       })
-    await draftAt("review:x:y:10")
+    // A good key of a course in the catalog (v1.4 D48).
+    await draftAt("review:leap-years:y:10")
     expect(draftRows()).toHaveLength(1)
   })
 })
