@@ -11,6 +11,7 @@ import { getDb } from "@/lib/db/client"
 import { answerNote } from "@/lib/db/schema"
 
 import { DalError } from "./errors"
+import { recentlyDeleted } from "./note-undo"
 
 /** A note's length limit, checked by the actions' schemas. */
 export const NOTE_MAX_CHARS = 2000
@@ -79,15 +80,6 @@ export async function updateNote(input: { id: string; text: string }) {
 
 /** How long a deleted note can be restored: the Undo toast's life, plus slack. */
 export const RESTORE_WINDOW_MS = 60_000
-
-type NoteRow = typeof answerNote.$inferSelect
-
-/**
- * Notes deleted in the last minute, so Undo restores the server's own copy and
- * the client sends only the id. In memory: the app is one process (D2), and a
- * restart only costs an Undo that was about to expire anyway.
- */
-const recentlyDeleted = new Map<string, { row: NoteRow; deletedAt: number }>()
 
 /**
  * Undo after a delete: puts the note back exactly as it was (id, lesson,

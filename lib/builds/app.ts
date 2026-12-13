@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from "node:path"
 
 import { eq } from "drizzle-orm"
 
+import type { DeleteDeps } from "@/lib/courses/delete"
 import { connectionModel, type BuilderModel } from "@/lib/builder/model"
 import { getChatGPT } from "@/lib/chatgpt/app"
 import { now } from "@/lib/clock"
@@ -116,6 +117,17 @@ function fixturePart(workspace: { root: string }) {
 /** Recovers interrupted builds and publications, then works the queue. */
 export function startRunner(): void {
   getRunner().start()
+}
+
+/** What deleting a course or request uses in the app (v1.4 FR-009). */
+export function deleteDeps(): DeleteDeps {
+  return {
+    db: getDb(),
+    runner: getRunner(),
+    roots: catalogRoots(),
+    sources: sourcesDirOf(dbPath()),
+    now,
+  }
 }
 
 /** What the learner's build actions use in the app (`./requests`). */
