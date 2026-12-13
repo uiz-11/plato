@@ -1,10 +1,14 @@
 // The shared builder's vocabulary (spec FR-008–FR-018): build states, the six
 // stages and their statuses, pause reasons, and step kinds. Framework-free, so
-// the app runner, the operator CLI and the database schema share one list.
+// the app runner and the database schema share one list.
 //
 // No `@/` imports: drizzle-kit loads this file through `lib/db/schema.ts`.
 
-/** Where a build runs (FR-021). The app and operator keep separate databases. */
+/**
+ * Where a build ran (FR-021). Every build runs in the app since v1.5, whose
+ * migration 0011 deleted the others; the value stays for `build.origin`'s
+ * CHECK, which only a rebuild of `build` could narrow (v1.2 D14).
+ */
 export const BUILD_ORIGINS = ["app", "operator"] as const
 export type BuildOrigin = (typeof BUILD_ORIGINS)[number]
 

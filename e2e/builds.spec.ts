@@ -4,9 +4,9 @@ import { fakeChatGPTURL } from "./auth"
 import { LEAP, Seed } from "./seed"
 
 // US2 · Request a course and follow it (tasks T008; spec FR-005–FR-009,
-// FR-014–FR-016, FR-020, FR-022): requests saved while disconnected, the
-// operator's hold, live progress on the build page, notices on return to
-// the shell, and a connected request that builds. Seeded builds are ones
+// FR-014–FR-016, FR-020): requests saved while disconnected, live progress
+// on the build page, notices on return to the shell, and a connected request
+// that builds. Seeded builds are ones
 // the server's runner leaves alone (`Seed.build`).
 
 let seed: Seed
@@ -29,24 +29,10 @@ const tiles = (region: ReturnType<typeof builds>) =>
 test("a request saved while disconnected can be built later from ⋯", async ({
   page,
 }) => {
-  seed
-    .request("r-open", "Climate tipping points for a non-scientist", 5)
-    .request("r-held", "Rust ownership for a C programmer", 3)
-  seed.reserve("r-held")
+  seed.request("r-open", "Climate tipping points for a non-scientist", 5)
   await page.goto("/")
   const open = tiles(requests(page)).filter({ hasText: "Climate" })
   await expect(open).toContainText("Not started")
-  // The operator's request: marked, and Build course is unavailable (FR-022).
-  const held = tiles(requests(page)).filter({ hasText: "Rust" })
-  await expect(held).toContainText("With the operator")
-  await held.getByRole("button", { name: "Request actions" }).click()
-  await expect(
-    page.getByRole("menuitem", { name: "Build course" })
-  ).toHaveAttribute("aria-disabled", "true")
-  await page.keyboard.press("Escape")
-  // The closing menu stays in the page for a moment; wait for it to go, or
-  // the next menu's item matches twice.
-  await expect(page.getByRole("menu")).toHaveCount(0)
 
   // Not connected: the same dialog as New request, and nothing builds (FR-007).
   await open.getByRole("button", { name: "Request actions" }).click()

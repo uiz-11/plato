@@ -33,12 +33,10 @@ import {
   CheckpointFile,
   CourseFile,
   Lesson,
-  NotBuiltList,
   PublishedManifest,
   type Course,
   type Exercise,
   type LessonOutline,
-  type NotBuiltEntry,
   type PublishedEntry,
 } from "./schema"
 
@@ -401,12 +399,6 @@ export function catalogRoots(
   env: Record<string, string | undefined> = process.env
 ): CatalogRoots {
   return { deployed: contentRoot(env), built: builtContentRoot(env) }
-}
-
-export function readNotBuilt(root: string = contentRoot()): NotBuiltEntry[] {
-  return memo(`not-built\0${root}`, () =>
-    parseContentFile(NotBuiltList, root, join(root, "not-built.json"), "json")
-  )
 }
 
 // ---------------------------------------------------------------------------

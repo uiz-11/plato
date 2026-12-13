@@ -1,9 +1,9 @@
 // Runs one *Building* build until it ends, pauses or is stopped (spec FR-011,
-// FR-013, FR-021): the recovery rules the app runner and the operator CLI
-// share. Committed steps replay and at most the interrupted step repeats.
+// FR-013, FR-021): the recovery rules every runner of the builder shares.
+// Committed steps replay and at most the interrupted step repeats.
 // Temporary failures are retried with bounded backoff; one that lasts past
 // the brief-outage window pauses the build, as does anything that needs the
-// learner or operator to continue.
+// learner to continue.
 
 import { and, eq, sql } from "drizzle-orm"
 
@@ -55,7 +55,7 @@ export interface DriveDeps {
   /** Write corrections (v1.5 D18). */
   corrections?: boolean
   fetchPage?: (url: string, signal?: AbortSignal) => Promise<FetchedPage>
-  /** The learner or operator approved repeating an interrupted step (FR-013). */
+  /** The learner approved repeating an interrupted step (FR-013). */
   approveRepeat?: boolean
   /**
    * Called when the build stops paused with that approval still unused, such

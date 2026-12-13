@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { axe, isPhone, tapTargets } from "./audit"
 import { emptyBaseURL, locked } from "./auth"
+import { publishBuiltCourse } from "./built-course"
 import { ratingsReady } from "./rating"
 import { ENC, LEAP, Seed } from "./seed"
 
@@ -18,6 +19,58 @@ async function audit(page: Page) {
 
 // --- Shell screens ----------------------------------------------------------
 
+// A course built in the app, so it offers Delete course… (v1.4 C1).
+const BUILT = "a11y-tides-built-7q2w"
+const BUILT_REQUEST = "6e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b"
+const builtCourse = (s: Seed) => {
+  publishBuiltCourse(BUILT, BUILT_REQUEST)
+  s.request(BUILT_REQUEST, "How tides work, for sailing")
+}
+
+/** Opens an overlay and waits until it has faded in. */
+async function opened(page: Page, overlay: ReturnType<Page["getByRole"]>) {
+  await expect(overlay).toBeVisible()
+  await expect(overlay).toHaveCSS("opacity", "1")
+}
+
+/**
+ * Connects ChatGPT through Settings (the fake provider), so the pages show
+ * what a connected learner sees.
+ */
+async function connect(page: Page) {
+  await page.goto("/settings")
+  await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
+  await page
+    .getByRole("alertdialog", { name: "You're using your ChatGPT plan" })
+    .getByRole("button", { name: "Got it" })
+    .click()
+  await expect(
+    page.getByRole("button", { name: "ChatGPT actions" })
+  ).toBeVisible()
+}
+
+/**
+ * Opens Delete course… on the built course. With `hover`, the pointer rests
+ * on the red button, so axe checks its hover colours (#187).
+ */
+async function deleteCourseDialog(page: Page, hover: boolean) {
+  await page.getByRole("button", { name: "Course actions" }).click()
+  await page.getByRole("menuitem", { name: "Delete course…" }).click()
+  const dialog = page.getByRole("alertdialog")
+  await opened(page, dialog)
+  if (hover) await dialog.getByRole("button", { name: "Delete course" }).hover()
+}
+
+/** Opens Disconnect ChatGPT? with the pointer on its red button (#187). */
+async function disconnectDialog(page: Page) {
+  await connect(page)
+  await page.getByRole("button", { name: "ChatGPT actions" }).click()
+  await page.getByRole("menuitem", { name: /Disconnect/ }).click()
+  const dialog = page.getByRole("alertdialog", { name: "Disconnect ChatGPT?" })
+  await opened(page, dialog)
+  await dialog.getByRole("button", { name: "Disconnect" }).hover()
+}
+
 const shellScreens: Array<{
   name: string
   path: string
@@ -27,6 +80,8 @@ const shellScreens: Array<{
   seed?: (seed: Seed) => void
   /** Opens an overlay on the screen before the audit. */
   then?: (page: Page) => Promise<void>
+  /** Audits the dark theme instead of the light one. */
+  scheme?: "dark"
 }> = [
   { name: "unlock", path: "/unlock", locked: true },
   { name: "today", path: "/" },
@@ -145,6 +200,112 @@ const shellScreens: Array<{
       await expect(page.getByRole("menu")).toHaveCSS("opacity", "1")
     },
   },
+  // The red button and menu item, at rest and on hover, light and dark (#187).
+  {
+    name: "course page, course menu",
+    path: `/courses/${BUILT}/syllabus`,
+    seed: builtCourse,
+    then: async (page) => {
+      await page.getByRole("button", { name: "Course actions" }).click()
+      await opened(page, page.getByRole("menu"))
+      await page.getByRole("menuitem", { name: "Delete course…" }).hover()
+    },
+  },
+  {
+    name: "course page, delete dialog",
+    path: `/courses/${BUILT}/syllabus`,
+    seed: builtCourse,
+    then: (page) => deleteCourseDialog(page, false),
+  },
+  {
+    name: "course page, delete dialog, hover",
+    path: `/courses/${BUILT}/syllabus`,
+    seed: builtCourse,
+    then: (page) => deleteCourseDialog(page, true),
+  },
+  {
+    name: "course page, delete dialog, hover, dark",
+    path: `/courses/${BUILT}/syllabus`,
+    seed: builtCourse,
+    then: (page) => deleteCourseDialog(page, true),
+    scheme: "dark",
+  },
+  {
+    name: "build page, delete request dialog, hover",
+    path: "/builds/b-stoic",
+    seed: (s) => s.buildQueue().noticesShown(),
+    then: async (page) => {
+      await page.getByRole("button", { name: "Build actions" }).click()
+      await page.getByRole("menuitem", { name: "Delete request…" }).click()
+      const dialog = page.getByRole("alertdialog")
+      await opened(page, dialog)
+      await dialog.getByRole("button", { name: "Delete request" }).hover()
+    },
+  },
+  {
+    name: "settings, disconnect dialog, hover",
+    path: "/settings",
+    then: disconnectDialog,
+  },
+  {
+    name: "settings, disconnect dialog, hover, dark",
+    path: "/settings",
+    then: disconnectDialog,
+    scheme: "dark",
+  },
+  // Phone touch targets that were under 44 px (#189).
+  // Confirm dialogs: their footer's buttons and links are 44 px on a phone.
+  {
+    name: "build page, cancel confirm",
+    path: "/builds/b-stoic",
+    seed: (s) => s.buildQueue().noticesShown(),
+    then: async (page) => {
+      await page.getByRole("button", { name: "Build actions" }).click()
+      await page.getByRole("menuitem", { name: "Cancel build" }).click()
+      await opened(
+        page,
+        page.getByRole("alertdialog", { name: "Cancel this build?" })
+      )
+    },
+  },
+  {
+    name: "settings, ChatGPT plan notice",
+    path: "/settings",
+    then: async (page) => {
+      await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
+      await opened(
+        page,
+        page.getByRole("alertdialog", {
+          name: "You're using your ChatGPT plan",
+        })
+      )
+    },
+  },
+  {
+    name: "build page, plan line",
+    path: "/builds/b-stoic",
+    seed: (s) => s.buildQueue().noticesShown(),
+    then: async (page) => {
+      await connect(page)
+      await page.goto("/builds/b-stoic")
+      await expect(
+        page.getByRole("link", { name: "Manage usage (opens ChatGPT)" })
+      ).toBeVisible()
+    },
+  },
+  {
+    name: "build page, notice toast",
+    path: "/builds/b-stoic",
+    // Notices left unshown, so a toast with View build opens.
+    seed: (s) => s.buildQueue(),
+    then: async (page) => {
+      const toast = page.locator("[data-sonner-toast]").first()
+      await opened(page, toast)
+      await expect(
+        toast.getByRole("button", { name: "View build" })
+      ).toBeVisible()
+    },
+  },
   { name: "not found", path: "/no-such-page" },
 ]
 
@@ -161,6 +322,7 @@ test.describe("shell screens", () => {
     test.describe(screen.name, () => {
       if (screen.locked) test.use(locked)
       if (screen.base) test.use({ baseURL: screen.base })
+      if (screen.scheme) test.use({ colorScheme: screen.scheme })
       test(`${screen.name} passes the audit @phone`, async ({ page }) => {
         screen.seed?.(seed)
         await page.goto(screen.path)
@@ -264,6 +426,20 @@ const playerScreens: Array<{
       await expect(
         page.getByRole("button", { name: "Done reading" })
       ).toBeVisible()
+    },
+  },
+  {
+    // Lesson 2's brief ends with Beyond this lesson, whose links have short
+    // titles (SHA-2, HMAC): 44 px wide on a phone (#189).
+    name: "read, beyond this lesson",
+    open: async (page, seed) => {
+      seed.completeLesson(ENC.id, ENC.lessons[0], -1)
+      seed.startLesson(ENC.id, ENC.lessons[1], { step: "read" })
+      await startFromToday(page)
+      await expect(
+        page.getByRole("heading", { name: "Beyond this lesson" })
+      ).toBeAttached()
+      await expect(page.getByRole("link", { name: "SHA-2" })).toBeVisible()
     },
   },
   {

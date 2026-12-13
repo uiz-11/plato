@@ -122,9 +122,6 @@ export function useStartBuild(
     switch (result.reason) {
       case "connection":
         return open({ kind: "connection" })
-      case "reserved":
-        toast.error("The operator is building this request.")
-        break
       case "active":
         if (result.buildId) {
           const id = result.buildId

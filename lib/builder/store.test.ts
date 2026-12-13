@@ -90,7 +90,7 @@ describe("builds", () => {
     db.insert(courseRequest)
       .values({ id: "r2", text: "Moons", createdAt: 1 })
       .run()
-    createBuild(db, { id: "b2", requestId: "r2", origin: "operator" }, now())
+    createBuild(db, { id: "b2", requestId: "r2", origin: "app" }, now())
     const b2 = loadBuild(db, "b2")
     expect(b2.state).toBe("queued")
     expect(Object.values(b2.stages).every((s) => s.status === "waiting")).toBe(

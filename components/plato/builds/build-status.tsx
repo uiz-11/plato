@@ -20,7 +20,9 @@ const PART_DOT: Record<RowState | "built", string> = {
   queued: DOT.queued,
   building: DOT.building,
   paused: DOT.paused,
-  not_built: "bg-destructive",
+  // A dot needs a saturated red, not the text red, which is paler in dark
+  // so red text passes 4.5:1 (#187).
+  not_built: "bg-destructive dark:bg-red-500",
 }
 
 /** *Planned*: a dashed circle, in the text's muted colour. */

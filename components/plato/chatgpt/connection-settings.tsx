@@ -69,7 +69,8 @@ const LIGHT: Record<ConnectionState, string> = {
   not_connected: "border border-muted-foreground",
   plan_usage_off: "bg-amber-500",
   not_eligible: "bg-amber-500",
-  needs_reconnecting: "bg-destructive",
+  // The saturated red in dark, as the build's Not built dot (#187).
+  needs_reconnecting: "bg-destructive dark:bg-red-500",
 }
 
 /** What the row says under the account in each state (FR-002, FR-003). */

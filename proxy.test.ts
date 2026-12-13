@@ -20,7 +20,7 @@ describe("proxy matcher", () => {
     ["/_next/staticfoo", true],
     ["/_next/imagefoo", true],
     ["/unlock", false],
-    ["/api/pipeline/requests", false],
+    ["/api/any/route", false],
     ["/api/test/clock", false],
     ["/_next/static/chunks/main.js", false],
     ["/_next/image?url=x", false],

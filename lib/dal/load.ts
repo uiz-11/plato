@@ -266,7 +266,6 @@ export function readRequests(db: Conn) {
       id: courseRequest.id,
       text: courseRequest.text,
       createdAt: courseRequest.createdAt,
-      operatorReservedAt: courseRequest.operatorReservedAt,
     })
     .from(courseRequest)
     .all()

@@ -216,18 +216,8 @@ test("a course with nothing started lists only its lessons, with no build line",
   await expect(dialog(page)).not.toContainText("The build in progress")
 })
 
-test("no ⋯ on a deployed course, nor on a built course whose request the operator holds", async ({
-  page,
-}) => {
+test("no ⋯ on a deployed course", async ({ page }) => {
   await page.goto(`/courses/${LEAP.id}`)
-  await expect(page.locator("h1").first()).toBeVisible()
-  await expect(
-    page.getByRole("button", { name: "Course actions" })
-  ).toHaveCount(0)
-
-  publishBuiltCourse(COURSE, REQUEST)
-  seed.request(REQUEST, "How tides work").reserve(REQUEST)
-  await page.goto(`/courses/${COURSE}`)
   await expect(page.locator("h1").first()).toBeVisible()
   await expect(
     page.getByRole("button", { name: "Course actions" })
@@ -411,8 +401,6 @@ test("a Not started tile's ⋯ has Build course and Delete request…; other til
   const text = "Why volcanoes erupt, for a trip to Iceland."
   seed
     .request("r-new", text)
-    .request("r-held", "Held by the operator")
-    .reserve("r-held")
     .holdQueue()
     .request("r-queued", "Queued one")
     .build("b-q", "r-queued", { state: "queued" })
@@ -422,18 +410,6 @@ test("a Not started tile's ⋯ has Build course and Delete request…; other til
   await expect(
     tile("Queued one").getByRole("button", { name: "Request actions" })
   ).toHaveCount(0)
-
-  await tile("Held by the operator")
-    .getByRole("button", { name: "Request actions" })
-    .click()
-  await expect(
-    page.getByRole("menuitem", { name: "Build course" })
-  ).toBeDisabled()
-  await expect(
-    page.getByRole("menuitem", { name: "Delete request…" })
-  ).toBeDisabled()
-  await page.keyboard.press("Escape")
-  await expect(page.getByRole("menu")).toHaveCount(0)
 
   await tile(text).getByRole("button", { name: "Request actions" }).click()
   await expect(page.getByRole("menuitem")).toHaveText([

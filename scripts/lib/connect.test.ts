@@ -16,15 +16,21 @@ import {
 import { connectionModel } from "@/lib/builder/model"
 import { ChatGPTConnection } from "@/lib/chatgpt/connection"
 import { CredentialStore } from "@/lib/chatgpt/credentials"
-import { serveFake, type FakeChatGPT } from "@/lib/chatgpt/fake"
+import { FakeChatGPT, serveFake } from "@/lib/chatgpt/fake"
 import { clearJwksCache } from "@/lib/chatgpt/id-token"
 import { clearDiscoveryCache } from "@/lib/chatgpt/oauth"
 import { importTransfer, serverInfo, type Remote } from "@/lib/chatgpt/transfer"
-import type { Db } from "@/lib/db/client"
+import { openDb, type Db } from "@/lib/db/client"
+import { migrate } from "@/lib/db/migrate"
 import { chatgptRegistration } from "@/lib/db/schema"
 
-import { connectServer, sshRemote, type Run } from "./connect"
-import { openOperatorDb } from "./operator"
+import {
+  connectServer,
+  MemoryCredentialStore,
+  signInHere,
+  sshRemote,
+  type Run,
+} from "./connect"
 
 // Connecting a server install (tasks T013; spec FR-005; research: Server
 // transfer): `chatgpt:connect` signs in on this computer with the server's
@@ -51,7 +57,8 @@ beforeEach(() => {
   fake.requests.length = 0
   dir = mkdtempSync(join(tmpdir(), "plato-connect-"))
   // The server's database, as its start-up migrated it.
-  db = openOperatorDb(join(dir, "plato.db"))
+  db = openDb(join(dir, "plato.db"))
+  migrate(db)
   server = new ChatGPTConnection({
     db,
     store: new CredentialStore(join(dir, "credentials")),
@@ -107,6 +114,39 @@ const browser = (opened: string[]) => async (url: string) => {
 const registrations = () => db.select().from(chatgptRegistration).all()
 
 // Each test runs the import script as its own process, several times.
+describe("signInHere", () => {
+  it("signs in over a loopback callback, asking again for plan usage", async () => {
+    // A fake of its own: the consent changes between the two sign-ins.
+    const local = new FakeChatGPT("https://chatgpt.fake.test", () => Date.now())
+    local.consent = "no_plan_usage"
+    const store = new MemoryCredentialStore()
+    const conn = new ChatGPTConnection({
+      db,
+      store,
+      endpoints: local.endpoints,
+      fetch: local.fetch,
+    })
+    const opened: string[] = []
+    const result = await signInHere(conn, async (url) => {
+      opened.push(url)
+      const callback = await local.authorize(url)
+      local.consent = "approve"
+      // The browser follows ChatGPT's redirect to the loopback callback.
+      const res = await fetch(callback)
+      expect(res.status).toBe(200)
+    })
+    expect(result).toMatchObject({ outcome: "connected" })
+    expect(opened).toHaveLength(2)
+    expect(new URL(opened[1]).searchParams.get("prompt")).toBe("consent")
+    expect(conn.status()).toMatchObject({
+      state: "connected",
+      active: { planUsage: true },
+    })
+    if (result.outcome === "connected")
+      expect(store.has(result.registrationId)).toBe(true)
+  })
+})
+
 describe("connectServer", { timeout: 30_000 }, () => {
   it("transfers a session the server then builds with and refreshes", async () => {
     const opened: string[] = []

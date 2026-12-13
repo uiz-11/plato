@@ -118,8 +118,8 @@ export type DisplayCheck = (
 ) => Promise<{ failures: { lesson: string | null; message: string }[] }>
 
 /**
- * Makes the checked course openable (in-app) or hands it to the v1 release
- * workflow (operator). Must be idempotent: an interrupted publish repeats.
+ * Makes the checked course openable in the app. Must be idempotent: an
+ * interrupted publish repeats.
  * The builder applies *Done* only after it returns, so the caller must
  * serialize the commit with cancellation (plan: In-app publication; T007).
  */

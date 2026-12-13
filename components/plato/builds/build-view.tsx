@@ -630,10 +630,6 @@ function BuildAlert({
             .
           </>
         )
-      } else if (view.laterByOperator) {
-        title = "Not built"
-        text =
-          `${d.notBuiltReason ?? ""} The operator has built this request since.`.trim()
       } else {
         title = "Not built"
         text = (

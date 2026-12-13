@@ -160,13 +160,11 @@ describe("getTodayView", () => {
         id: "r2",
         text: "Newer request text",
         status: "not_started",
-        reservedByOperator: false,
       },
       {
         id: "r1",
         text: "Older request text",
         status: "not_started",
-        reservedByOperator: false,
       },
     ])
   })
@@ -255,7 +253,6 @@ describe("getLibraryView", () => {
         id: "r1",
         text: "How do tides work?",
         status: "not_started",
-        reservedByOperator: false,
       },
     ])
   })

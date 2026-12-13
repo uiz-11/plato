@@ -1,6 +1,6 @@
 # Plato
 
-A personal learning app for one learner. Courses come from two places: the operator writes them offline and commits them to `content/`, and the app builds the ones the learner requests with the learner's ChatGPT plan. Progress is kept in one SQLite file. The v1 documentation covers the [product specification](docs/v1/spec.md), [implementation plan and publishing workflow](docs/v1/plan.md), and [task checklist](docs/v1/tasks.md). The v1.1 documentation, for in-app builds, covers the [specification](docs/v1.1/spec.md), [plan](docs/v1.1/plan.md), [provider research](docs/v1.1/research.md) and [tasks](docs/v1.1/tasks.md). To run it, see [Deployment](docs/deployment.md).
+A personal learning app for one learner. Courses come from two places: the deployed content root, `content/`, which ships with the server, and the app, which builds the ones the learner requests with the learner's ChatGPT plan. Progress is kept in one SQLite file. The v1 documentation covers the [product specification](docs/v1/spec.md), [implementation plan and publishing workflow](docs/v1/plan.md), and [task checklist](docs/v1/tasks.md). The v1.1 documentation, for in-app builds, covers the [specification](docs/v1.1/spec.md), [plan](docs/v1.1/plan.md), [provider research](docs/v1.1/research.md) and [tasks](docs/v1.1/tasks.md). To run it, see [Deployment](docs/deployment.md).
 
 ## Development
 
@@ -21,7 +21,7 @@ With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no 
 | `npm run e2e` | Playwright against the built standalone server (build first) |
 | `npm run content:check` | The content checks CI runs (§5.6, §11.4) |
 | `npm run db:backup`, `npm run db:restore` | See [Backups](#backups) |
-| `npm run build:report -- <build-id> [--db <path>]` | A build's model, timings, retries and token usage, as Markdown. Reads `PLATO_DB_PATH`; operator builds are in `.pipeline/operator.db` |
+| `npm run build:report -- <build-id> [--db <path>]` | A build's model, timings, retries and token usage, as Markdown. Reads `PLATO_DB_PATH` |
 | `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](docs/deployment.md#8-connect-chatgpt) |
 
 To take a task to a pull request, see [Contributing](docs/contributing.md).
@@ -31,9 +31,8 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 | Variable | Required | Purpose |
 |---|---|---|
 | `PLATO_DB_PATH` | production (absolute) | The SQLite file. The image sets `/data/plato.db`. Development defaults to `plato.db`. |
-| `PLATO_PASSCODE` (≥ 20 characters), `PLATO_COOKIE_SECRET` | production | The passcode gate, and the pipeline's bearer token |
+| `PLATO_PASSCODE` (≥ 20 characters), `PLATO_COOKIE_SECRET` | production | The passcode gate; the passcode is also accepted as a bearer token |
 | `PLATO_TIME_ZONE` | no (default `UTC`) | The learner's IANA time zone. A day starts at 04:00 local time. |
-| `PLATO_URL` | operator machine only | The app's URL, for `npm run requests:export` and `npm run course:build` |
 | `PLATO_CONTENT_DIR` | no (default `<app root>/content`) | The content root |
 | `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where the app publishes the courses it builds. Keep it on the database's volume. |
 | `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | ChatGPT credential files, one per saved account, readable only by the server's user. Backups never include them. |
@@ -45,18 +44,6 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.
 
 After migrations, the server starts the build runner. It recovers interrupted builds and publications, then builds queued requests one at a time in the background. Each build works in `builds/<build id>/` beside `PLATO_DB_PATH`, which is removed when the build ends. Backups never need that folder. Before an upgrade, finish or cancel every build that has started: a new version may not be able to resume it. Queued builds are kept.
-
-## Operator builds
-
-The operator builds a request with the same builder as the app, on their own ChatGPT account. Claiming it keeps the app from building it until the course deploys, it is marked *Not built*, or it is released.
-
-```bash
-npm run course:build -- connect                    # once: sign in with the operator's ChatGPT account
-PLATO_URL=… PLATO_PASSCODE=… npm run course:build -- <request-id>
-PLATO_URL=… PLATO_PASSCODE=… npm run course:build -- release <request-id>
-```
-
-The build prints its stages and activity. Ctrl-C stops it; running it again resumes from the last saved step and continues a paused build. When every gate passes, it runs `course:publish` into `content/`: commit the course and `published.json` and open a pull request. A *Not built* outcome is recorded with `course:not-built`. Its database, credentials and workspaces live in `.pipeline/`. The display check needs `npm run build` and Playwright's Chromium.
 
 ## Deployment
 

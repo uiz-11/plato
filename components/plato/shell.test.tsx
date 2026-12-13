@@ -343,7 +343,6 @@ describe("course and request shapes", () => {
           id: "r1",
           text: "Climate tipping points",
           status: "not_started",
-          reservedByOperator: false,
         }}
       />
     )
@@ -352,18 +351,6 @@ describe("course and request shapes", () => {
     // ⋯ holds Build course (WF-C1).
     expect(requested).toContain('aria-label="Request actions"')
     expect(requested).toContain(">Not started<")
-    expect(requested).not.toContain("With the operator")
-    const reserved = html(
-      <RequestTile
-        request={{
-          id: "r1",
-          text: "Rust ownership",
-          status: "not_started",
-          reservedByOperator: true,
-        }}
-      />
-    )
-    expect(reserved).toContain("With the operator")
     const notBuilt = html(
       <RequestTile
         request={{
@@ -376,7 +363,7 @@ describe("course and request shapes", () => {
     )
     expect(notBuilt).toContain(">Not built<")
     expect(notBuilt).toContain("A support request, not a topic to learn")
-    // From the operator's not-built list: no build page to open.
+    // With no build id: no build page to open.
     expect(notBuilt).not.toContain("<a ")
     expect(notBuilt).not.toContain("<button")
   })

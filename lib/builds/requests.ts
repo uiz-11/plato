@@ -32,19 +32,14 @@ import {
 import { TransitionError } from "@/lib/builder/machine"
 import type { ConnectionState } from "@/lib/chatgpt/state"
 import type { LoadedCourse } from "@/lib/content/load"
-import type { NotBuiltEntry, PublishedEntry } from "@/lib/content/schema"
+import type { PublishedEntry } from "@/lib/content/schema"
 import type { Db } from "@/lib/db/client"
 import { build, buildStage, courseRequest } from "@/lib/db/schema"
 import { requestStatus } from "@/lib/engine/status"
 
 import { queuePartByHand, queueRetry } from "./follow"
 import type { CancelResult } from "./publication"
-import {
-  BuildAlreadyActive,
-  enqueueBuild,
-  RequestReserved,
-  RUNNABLE_KINDS,
-} from "./queue"
+import { BuildAlreadyActive, enqueueBuild, RUNNABLE_KINDS } from "./queue"
 
 /** What the actions need of the ChatGPT connection. */
 export interface ActionConnection {
@@ -82,13 +77,9 @@ export interface ActionDeps {
   db: Db
   connection: ActionConnection
   runner: ActionRunner
-  /** Both catalog roots' outcomes, for the request's status (FR-009). */
+  /** Both catalog roots' published courses, for the request's status (FR-009). */
   catalog: () => {
     published: readonly Pick<PublishedEntry, "requestId">[]
-    notBuilt: readonly Pick<
-      NotBuiltEntry,
-      "requestId" | "reason" | "decidedAt"
-    >[]
   }
   /** Milliseconds since the epoch. */
   now: () => number
@@ -100,8 +91,6 @@ export interface ActionDeps {
 export type StartRefusal =
   /** The connection is not *Connected*: fix it in Settings (WF-B2). */
   | { ok: false; reason: "connection"; state: ConnectionState }
-  /** The operator holds the request (FR-022). */
-  | { ok: false; reason: "reserved" }
   /** The request already has a queued, running or paused build (FR-008). */
   | { ok: false; reason: "active"; buildId: string | null }
   /** Published, not this action's to build, or unknown. */
@@ -155,8 +144,6 @@ function enqueue(
     )
   } catch (error) {
     if (carry) deps.runner.dropWorkspace(buildId)
-    if (error instanceof RequestReserved)
-      return { ok: false, reason: "reserved" }
     if (error instanceof BuildAlreadyActive)
       return {
         ok: false,
@@ -222,10 +209,7 @@ export function submitRequest(deps: ActionDeps, text: string): SubmitResult {
   return { requestId, build: started }
 }
 
-/**
- * *Build course* on a saved *Not started* request (FR-007, WF-C1). A request
- * the operator holds stays with the operator (FR-022).
- */
+/** *Build course* on a saved *Not started* request (FR-007, WF-C1). */
 export function buildSavedRequest(
   deps: ActionDeps,
   requestId: string
@@ -236,7 +220,7 @@ export function buildSavedRequest(
     .where(eq(courseRequest.id, requestId))
     .get()
   if (!req) return { ok: false, reason: "unavailable" }
-  const { published, notBuilt } = deps.catalog()
+  const { published } = deps.catalog()
   const builds = deps.db
     .select({
       requestId: build.requestId,
@@ -247,7 +231,7 @@ export function buildSavedRequest(
     .from(build)
     .where(eq(build.requestId, requestId))
     .all()
-  const s = requestStatus(req, published, notBuilt, builds)
+  const s = requestStatus(req, published, builds)
   if (s.status === "building")
     return {
       ok: false,
@@ -255,7 +239,6 @@ export function buildSavedRequest(
       buildId: activeBuildOf(deps.db, requestId),
     }
   if (s.status !== "not_started") return { ok: false, reason: "unavailable" }
-  if (s.reservedByOperator) return { ok: false, reason: "reserved" }
   const reg = usable(deps)
   if (!reg.ok) return { ok: false, reason: "connection", state: reg.state }
   return enqueue(deps, requestId, reg)
@@ -518,12 +501,8 @@ export async function cancelAppBuild(
  * after a gate used all its attempts, never after Key questions declined
  * the request, and only while it is still the request's latest outcome.
  */
-export function canStartOver(
-  db: Db,
-  buildId: string,
-  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[] = []
-): boolean {
-  return startOverOpen(db, buildId, notBuilt, false)
+export function canStartOver(db: Db, buildId: string): boolean {
+  return startOverOpen(db, buildId, false)
 }
 
 /**
@@ -532,7 +511,7 @@ export function canStartOver(
  * it is queued, running or paused, since cancelling that one offers it again.
  */
 export function keepsStartOverFiles(db: Db, buildId: string): boolean {
-  return startOverOpen(db, buildId, [], true, true)
+  return startOverOpen(db, buildId, true, true)
 }
 
 /**
@@ -541,33 +520,19 @@ export function keepsStartOverFiles(db: Db, buildId: string): boolean {
  * counts after any number of attempts, since a failure no attempt can repair
  * stops there (v1.2 D36) and is rebuilt from an earlier step (v1.4 D27).
  */
-export function canRebuild(
-  db: Db,
-  buildId: string,
-  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[] = []
-): boolean {
-  return startOverOpen(db, buildId, notBuilt, false, true)
+export function canRebuild(db: Db, buildId: string): boolean {
+  return startOverOpen(db, buildId, false, true)
 }
 
 function startOverOpen(
   db: Db,
   buildId: string,
-  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[],
   whileActive: boolean,
   rebuild = false
 ): boolean {
   const row = appBuild(db, buildId)
   // A lesson or checkpoint is retried on its own, not started over (D18).
   if (!row || row.state !== "not_built" || isPartKind(row.targetKind))
-    return false
-  // A later `not-built.json` decision is the request's outcome now (a build
-  // wins a tie, as in `requestStatus`).
-  const at = row.finishedAt ?? 0
-  if (
-    notBuilt.some(
-      (n) => n.requestId === row.requestId && Date.parse(n.decidedAt) > at
-    )
-  )
     return false
   const failed = db
     .select({ attempts: buildStage.attempts })
@@ -640,8 +605,8 @@ function carriedStages(
  * reason.
  */
 export function startOver(deps: ActionDeps, buildId: string): StartResult {
-  const { published, notBuilt } = deps.catalog()
-  if (!canStartOver(deps.db, buildId, notBuilt)) {
+  const { published } = deps.catalog()
+  if (!canStartOver(deps.db, buildId)) {
     // A start-over already running (a second click, another tab) is the
     // build to follow, not a refusal.
     const failed = appBuild(deps.db, buildId)
@@ -670,7 +635,6 @@ export { REBUILD_STAGES, type RebuildStage }
 export function rebuildOffered(
   db: Db,
   buildId: string,
-  notBuilt: readonly Pick<NotBuiltEntry, "requestId" | "decidedAt">[],
   published: readonly Pick<PublishedEntry, "requestId">[]
 ): boolean {
   const row = appBuild(db, buildId)
@@ -679,7 +643,7 @@ export function rebuildOffered(
   const { stages } = loadBuild(db, row.id)
   if (!REBUILD_STAGES.some((s) => stages[s].attempts > 0)) return false
   if (published.some((p) => p.requestId === row.requestId)) return false
-  return row.state === "paused" || canRebuild(db, row.id, notBuilt)
+  return row.state === "paused" || canRebuild(db, row.id)
 }
 
 /**
@@ -706,8 +670,8 @@ export async function rebuildFromStep(
     const active = activeBuildOf(deps.db, row.requestId)
     return active ? { ok: false, reason: "active", buildId: active } : refused
   }
-  const { published, notBuilt } = deps.catalog()
-  if (!rebuildOffered(deps.db, row.id, notBuilt, published)) {
+  const { published } = deps.catalog()
+  if (!rebuildOffered(deps.db, row.id, published)) {
     // A *Not built* build rebuilt or started over from another tab.
     const active =
       row.targetKind === "outline" && row.state === "not_built"
@@ -753,8 +717,6 @@ export async function rebuildFromStep(
     } else create()
   } catch (error) {
     if (carry) deps.runner.dropWorkspace(newId)
-    if (error instanceof RequestReserved)
-      return { ok: false, reason: "reserved" }
     if (error instanceof BuildAlreadyActive)
       return {
         ok: false,

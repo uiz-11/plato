@@ -574,7 +574,7 @@ export type RestoreResult =
  * - With no live database, the staged file is applied whatever its age.
  * - A staged file that is not a Plato database this build can read is
  *   renamed to `<db>.restore-rejected-<stamp>` and the live file is kept, so
- *   the server still starts and the operator can look at the logs. With no
+ *   the server still starts and whoever runs it can read the logs. With no
  *   live database it is kept and this throws instead.
  * - Throws if renaming fails.
  * - With `builtDir`, a built catalog staged beside it (`<builtDir>.restore`)
@@ -638,7 +638,7 @@ export function applyPendingRestore(
     if (existsSync(`${staged}-wal`))
       throw new Error(`${staged}-wal is not empty; stage the backup again`)
   } catch (error) {
-    if (!live) throw error // keep it for the operator; see above
+    if (!live) throw error // keep it to look at; see above
     const movedTo = `${dbPath}.restore-rejected-${stamp}`
     renameSync(staged, movedTo)
     setAsideFolders("restore-rejected")
