@@ -31,6 +31,16 @@ const isAction = (r: Request) =>
   r.method() === "POST" && r.headers()["next-action"] !== undefined
 
 const dialog = (page: Page) => page.getByRole("alertdialog")
+/**
+ * The dialog stays open: still visible, and not closing, after its close
+ * animation would have ended (100 ms; D52).
+ */
+async function stillOpen(page: Page) {
+  await page.waitForTimeout(400)
+  await expect(dialog(page)).toBeVisible()
+  await expect(dialog(page)).not.toHaveAttribute("data-closed")
+}
+
 const toast = (page: Page, text: string) =>
   page.locator("[data-sonner-toast]").filter({ hasText: text })
 
@@ -133,7 +143,7 @@ test("Delete course…: ⋯ after the title, the dialog's lines, Cancel and Esc 
   await expect(d).toBeHidden()
   await openCourseMenu(page)
   await page.mouse.click(5, 5)
-  await expect(d).toBeVisible()
+  await stillOpen(page)
   await d.getByRole("button", { name: "Cancel" }).click()
   await expect(d).toBeHidden()
   expect(JSON.stringify(seed.learnerRows())).toBe(before)
@@ -221,8 +231,9 @@ test("while deleting both buttons are disabled and neither Esc nor a click outsi
   await expect(d.getByRole("button", { name: "Deleting…" })).toBeDisabled()
   await expect(d.getByRole("button", { name: "Cancel" })).toBeDisabled()
   await page.keyboard.press("Escape")
+  await stillOpen(page)
   await page.mouse.click(5, 5)
-  await expect(d).toBeVisible()
+  await stillOpen(page)
   release()
   await expect(page).toHaveURL(/\/library$/)
 })
