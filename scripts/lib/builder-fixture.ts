@@ -11,6 +11,7 @@ import { parseDocument, stringify } from "yaml"
 import { courseHash, loadDraft, solverQuestion } from "@/lib/builder/evidence"
 import { bareText, citedBlocks, passagesFile } from "@/lib/builder/passages"
 import type { BuilderModel } from "@/lib/builder/model"
+import * as P from "@/lib/builder/prompts"
 import type { KeptSource } from "@/lib/builder/outputs"
 import type { FetchedPage } from "@/lib/builder/web"
 import type { Workspace } from "@/lib/builder/workspace"
@@ -42,7 +43,20 @@ export interface Knobs {
   /** Changes the published course a part build copies. */
   published?: (workspace: Workspace) => void
   /** The part's review names these errors in other lessons. */
-  lessonErrors?: { lesson: string; passage: string; issue: string }[]
+  lessonErrors?: {
+    lesson: string
+    passage: string
+    issue: string
+    /** When the review is asked for corrections (v1.5 D12): what is right,
+     *  the source and the exercises; made up when left out. */
+    right?: string
+    source?: string
+    exercises?: string[]
+  }[]
+  /** How each claim check of a correction (v1.5 D16) answers, in the order
+   *  they are asked: "confirmed" (the default), "unsupported", "error" (the
+   *  call fails) or "garbage" (an answer that is not JSON). */
+  correctionChecks?: ("confirmed" | "unsupported" | "error" | "garbage")[]
   /** Builds the course's outline only (v1.2 T004). */
   outline?: boolean
   /** Changes a task's JSON answer; `call` counts that task's calls from 1. */
@@ -126,6 +140,8 @@ export class FixtureModel implements BuilderModel {
   readonly calls: string[] = []
   /** What each request was sent, by task. */
   readonly inputs: { task: string; input: string }[] = []
+  /** The instructions each request was sent with, by task. */
+  readonly instructions: { task: string; instructions: string }[] = []
   /** The files the shape mistakes of `badShape` went into. */
   private readonly misshapen = new Map<string, string>()
   /** The files each fix was allowed to change. */
@@ -136,6 +152,7 @@ export class FixtureModel implements BuilderModel {
   readonly written = new Map<string, string>()
   private readonly done = new Set<string>()
   private n = 0
+  private correctionCalls = 0
   private draft: { hash: string; course: LoadedCourse } | null = null
 
   constructor(
@@ -170,6 +187,7 @@ export class FixtureModel implements BuilderModel {
       .map((i) => (typeof i.content === "string" ? i.content : ""))
       .join("\n")
     this.inputs.push({ task, input })
+    this.instructions.push({ task, instructions: req.instructions ?? "" })
     const nth = this.calls.filter((t) => t === task).length
     const json = (v: unknown) => ({
       output: [message(JSON.stringify(this.knobs.answer?.(task, v, nth) ?? v))],
@@ -348,8 +366,27 @@ export class FixtureModel implements BuilderModel {
       case "blind-solve an exercise":
         return json(this.solve(input))
       case "review the course": {
+        // Asked for corrections (v1.5 D12), each error also says what is
+        // right, its source and the exercises it affects.
+        const withCorrections = req.instructions === P.REVIEW_PART_CORRECTIONS
         const part = this.knobs.part
-          ? { errors: this.knobs.lessonErrors ?? [] }
+          ? {
+              errors: (this.knobs.lessonErrors ?? []).map((e) =>
+                withCorrections
+                  ? {
+                      lesson: e.lesson,
+                      passage: e.passage,
+                      issue: e.issue,
+                      right: e.right ?? "What is right.",
+                      source:
+                        e.source ??
+                        /Kept sources:\n(\S+?):/.exec(input)?.[1] ??
+                        "src-1",
+                      exercises: e.exercises ?? [],
+                    }
+                  : { lesson: e.lesson, passage: e.passage, issue: e.issue }
+              ),
+            }
           : {}
         const open = this.knobs.reviewOpenOnce
         if (open && this.once("review"))
@@ -377,6 +414,29 @@ export class FixtureModel implements BuilderModel {
           ...part,
         })
       }
+    }
+    if (task.startsWith("check correction ")) {
+      const verdict =
+        this.knobs.correctionChecks?.[this.correctionCalls++] ?? "confirmed"
+      if (verdict === "error") throw new Error("The stream ended")
+      if (verdict === "garbage") return { output: [message("not json")] }
+      return json({
+        claims: [
+          verdict === "unsupported"
+            ? {
+                claim: "An unsupported claim",
+                verdict,
+                quote: null,
+                locator: "None",
+              }
+            : {
+                claim: "What is right",
+                verdict,
+                quote: pageQuote(untrustedSource(input)),
+                locator: "Introduction",
+              },
+        ],
+      })
     }
     throw new Error(`The fixture model has no answer for ${task}`)
   }
