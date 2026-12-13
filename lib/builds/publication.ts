@@ -238,6 +238,12 @@ export interface PublisherDeps {
   sources: string
   /** Milliseconds since the epoch. */
   now: () => number
+  /**
+   * Called at named points of a part's publication, for a test to fail it
+   * there (v1.5 D19): `corrections-written` is after `corrections.yaml` is in
+   * the live course and before `built.json` is rewritten.
+   */
+  fault?: (point: "corrections-written") => void
 }
 
 /**
@@ -483,6 +489,7 @@ async function publishPartLocked(
   // (4b) The corrections, before the listing: the loader shows only those
   // whose target the listing names, and a retry adds none twice (D19).
   appendCorrections(live, kept, byOf(c.part), listed.publishedAt)
+  deps.fault?.("corrections-written")
   // (5) The lesson's passages, before the listing (D21).
   if (c.part.kind === "lesson") {
     const passages = join("passages", `${c.part.id}.json`)

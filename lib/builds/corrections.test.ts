@@ -4,21 +4,34 @@
 // runner with the fixture model, as a learner's builds run.
 
 import { createHash } from "node:crypto"
-import { existsSync, readFileSync, readdirSync } from "node:fs"
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { and, asc, eq } from "drizzle-orm"
 import { afterEach, describe, expect, it } from "vitest"
 import { parse } from "yaml"
 
-import { loadBuild } from "@/lib/builder/store"
+import * as P from "@/lib/builder/prompts"
+import { applyEvent, loadBuild } from "@/lib/builder/store"
+import { readCorrections } from "@/lib/content/corrections"
+import { deleteCourse } from "@/lib/courses/delete"
+import { BACKUP_BUILT, backup } from "@/lib/db/files"
+import { validateCourse } from "@/lib/content/validate"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
 import { build, buildStage } from "@/lib/db/schema"
 import { createHarness, type Harness } from "@/test/runner"
 import type { Knobs } from "@/scripts/lib/builder-fixture"
 
 import { queuePartByHand } from "./follow"
-import { readBuiltManifest } from "./publication"
+import { appPublisher, readBuiltManifest } from "./publication"
 
 const FIXTURE = "how-encryption-works"
 
@@ -332,6 +345,15 @@ describe("corrections in the build (D11–D19)", () => {
     )
   }, 120_000)
 
+  it("does not keep a correction whose confirming quote the source does not hold", async () => {
+    const r = await withErrors(2, ["quote-missing", "confirmed"])
+    expect(corrections(r.s.courseId).map((x) => x.passage)).toEqual([r.ps[1]])
+    expect(audit(r.s.courseId, r.d).map((e) => e.reason)).toEqual([
+      "claim not supported",
+      undefined,
+    ])
+  }, 120_000)
+
   it("lets a failed, unparsable or erroring claim check leave the lesson publishing and the error in the audit", async () => {
     const r = await withErrors(3, ["error", "garbage", "confirmed"])
     expect(r.built.state).toBe("done")
@@ -350,5 +372,290 @@ describe("corrections in the build (D11–D19)", () => {
       )
       .get()!
     expect(check.attempts).toBe(1)
+  }, 120_000)
+
+  /** The second module, `c` and `d` built: `c` has a correction found by `d`. */
+  async function corrected(extra: Knobs = {}) {
+    const s = await started()
+    const [, b, c, d] = s.lessons
+    await buildLesson(s, b)
+    await buildLesson(s, c)
+    const ps = passages(s.courseId, c, 3)
+    const built = await buildLesson(s, d, {
+      lessonErrors: [
+        {
+          lesson: c,
+          passage: ps[0],
+          issue: "Wrong.",
+          right: "The right claim, spelled out.",
+        },
+      ],
+      ...extra,
+    })
+    expect(built.state).toBe("done")
+    return { s, c, d, ps }
+  }
+
+  it("asks for corrections with the kept sources named, and keeps only the exercises the lesson has", async () => {
+    const s = await started()
+    const [, b, c, d] = s.lessons
+    await buildLesson(s, b)
+    await buildLesson(s, c)
+    const ps = passages(s.courseId, c, 2)
+    const real = (
+      parse(readFileSync(live(s.courseId, "lessons", `${c}.yaml`), "utf8")) as {
+        exercises: { id: string }[]
+      }
+    ).exercises[0].id
+    const built = await buildLesson(s, d, {
+      lessonErrors: [
+        {
+          lesson: c,
+          passage: ps[0],
+          issue: "Wrong.",
+          exercises: [real, "e-no-such-exercise"],
+        },
+        { lesson: c, passage: ps[1], issue: "Wrong.", exercises: [] },
+      ],
+    })
+    expect(built.state).toBe("done")
+    const kept = corrections(s.courseId)
+    expect(kept.map((x) => x.exercises)).toEqual([[real], []])
+    const review = h.calls.find(
+      (x) => x.buildId === built.buildId && x.task === "review the course"
+    )!
+    expect(review.instructions).toBe(P.REVIEW_PART_CORRECTIONS)
+    for (const src of course(s.courseId).course.sources)
+      expect(review.input).toContain(`${src.id}: ${src.title}`)
+  }, 120_000)
+
+  it("asks for nothing more and lists no sources while corrections are off", async () => {
+    h = createHarness()
+    const r = h.submit(FIXTURE)
+    h.db
+      .update(build)
+      .set({ targetKind: "outline" })
+      .where(eq(build.id, r.buildId))
+      .run()
+    await h.drain()
+    const courseId = loadBuild(h.db, r.buildId).courseId!
+    const [, b, c, d] = course(courseId).course.modules.flatMap(
+      (m) => m.lessons
+    )
+    const s = { requestId: r.requestId, courseId }
+    await buildLesson(s, b)
+    await buildLesson(s, c)
+    const built = await buildLesson(s, d, {
+      lessonErrors: [
+        { lesson: c, passage: passages(courseId, c, 1)[0], issue: "Wrong." },
+      ],
+    })
+    const review = h.calls.find(
+      (x) => x.buildId === built.buildId && x.task === "review the course"
+    )!
+    expect(review.instructions).toBe(P.REVIEW_PART)
+    expect(review.input).not.toContain("Kept sources")
+    expect(h.calls.some((x) => x.task.startsWith("check correction "))).toBe(
+      false
+    )
+    expect(existsSync(live(courseId, "corrections.yaml"))).toBe(false)
+    // The error is still recorded, as in v1.4.
+    expect(audit(courseId, d)).toHaveLength(1)
+  }, 120_000)
+
+  it("publishes nothing new for a passage already corrected, and a checkpoint's correction is by the checkpoint", async () => {
+    const { s, c, d, ps } = await corrected()
+    const module = course(s.courseId).course.modules[1].id
+    h.adopt(s.requestId, FIXTURE, {
+      lessonErrors: [
+        {
+          lesson: c,
+          passage: ps[0],
+          issue: "Again.",
+          right: "The right claim, spelled out.",
+        },
+        {
+          lesson: d,
+          passage: passages(s.courseId, d, 1)[0],
+          issue: "Wrong.",
+          right: "The checkpoint's claim.",
+        },
+      ],
+    })
+    const id = queuePartByHand(
+      h.db,
+      course(s.courseId),
+      "checkpoint",
+      module,
+      "r1",
+      h.clock.t
+    )
+    expect(id).not.toBeNull()
+    await h.drain()
+    expect(loadBuild(h.db, id!).state).toBe("done")
+    const list = corrections(s.courseId)
+    expect(list).toHaveLength(2)
+    expect(list[0]).toMatchObject({
+      lesson: c,
+      passage: ps[0],
+      by: `lesson-${d}`,
+    })
+    expect(list[1]).toMatchObject({ lesson: d, by: `checkpoint-${module}` })
+    const dir = live(s.courseId, "_audit", `checkpoint-${module}`)
+    const file = readdirSync(dir).find((f) => /^errors-/.test(f))!
+    const errors = (
+      parse(readFileSync(join(dir, file), "utf8"), { schema: "failsafe" }) as {
+        errors: { reason?: string }[]
+      }
+    ).errors
+    expect(errors.map((e) => e.reason)).toEqual([
+      "already corrected",
+      undefined,
+    ])
+    // The checkpoint's Write was given the lesson's correction (FR-004).
+    const write = h.calls.find(
+      (x) => x.buildId === id && x.task === "write the checkpoint"
+    )!
+    expect(write.input).toContain("The right claim, spelled out.")
+    expect(write.input).toContain(ps[0])
+  }, 120_000)
+
+  it("shows no correction of a build whose publication stopped before its commit, and a retry leaves one entry", async () => {
+    let armed = false
+    let seen: { entries: number; shown: number } | null = null
+    h = createHarness({
+      corrections: true,
+      publisher: (deps) =>
+        appPublisher({
+          ...deps,
+          fault: () => {
+            if (!armed) return
+            armed = false
+            const courseId = readBuiltManifest(h.roots.built)[0].id
+            const dir = live(courseId)
+            const listedNow = new Set(
+              (
+                JSON.parse(readFileSync(join(dir, "built.json"), "utf8")) as {
+                  built: { kind: string; id: string }[]
+                }
+              ).built.map((b) => `${b.kind}-${b.id}`)
+            )
+            seen = {
+              entries: corrections(courseId).length,
+              shown: readCorrections(dir, listedNow).length,
+            }
+            throw new Error("fault: the publication stops here")
+          },
+        }),
+    })
+    const r = h.submit(FIXTURE)
+    h.db
+      .update(build)
+      .set({ targetKind: "outline" })
+      .where(eq(build.id, r.buildId))
+      .run()
+    await h.drain()
+    const courseId = loadBuild(h.db, r.buildId).courseId!
+    const s = { requestId: r.requestId, courseId }
+    const [, b, c, d] = course(courseId).course.modules.flatMap(
+      (m) => m.lessons
+    )
+    await buildLesson(s, b)
+    await buildLesson(s, c)
+    armed = true // the next part publication stops after its corrections are written
+    const built = await buildLesson(s, d, {
+      lessonErrors: [
+        { lesson: c, passage: passages(courseId, c, 1)[0], issue: "Wrong." },
+      ],
+    })
+    // The publication stopped after writing the file: the build is paused.
+    expect(built.state).toBe("paused")
+    // At the fault the file held the entry and the loader showed none.
+    expect(seen).toEqual({ entries: 1, shown: 0 })
+    // Continue: the retry publishes, and the file still holds one entry.
+    applyEvent(h.db, built.buildId, { type: "continue" }, h.clock.t)
+    h.runner.approveRepeat(built.buildId)
+    await h.drain()
+    expect(loadBuild(h.db, built.buildId).state).toBe("done")
+    // After the retry: exactly one entry, shown once.
+    expect(corrections(courseId)).toHaveLength(1)
+    const listed = new Set(
+      (
+        JSON.parse(readFileSync(live(courseId, "built.json"), "utf8")) as {
+          built: { kind: string; id: string }[]
+        }
+      ).built.map((x) => `${x.kind}-${x.id}`)
+    )
+    expect(readCorrections(live(courseId), listed)).toHaveLength(1)
+  }, 120_000)
+
+  it("leaves no correction on the lesson of a build that fails its publication", async () => {
+    const s = await started()
+    const [, b, c, d] = s.lessons
+    await buildLesson(s, b)
+    await buildLesson(s, c)
+    const base = h
+    h.restart({
+      publisher: (deps) => {
+        const real = appPublisher(deps)
+        return async (x) => {
+          // The new lesson is no longer in the live outline: the course with it fails its checks.
+          const yaml = live(s.courseId, "course.yaml")
+          writeFileSync(
+            yaml,
+            readFileSync(yaml, "utf8").replaceAll(d, `${d}-gone`)
+          )
+          return real(x)
+        }
+      },
+    })
+    void base
+    const built = await buildLesson(s, d, {
+      lessonErrors: [
+        { lesson: c, passage: passages(s.courseId, c, 1)[0], issue: "Wrong." },
+      ],
+    })
+    expect(built.state).toBe("not_built")
+    expect(corrections(s.courseId)).toEqual([])
+  }, 120_000)
+
+  it("is in a backup, passes the course checks and goes with the course", async () => {
+    const { s } = await corrected()
+    expect(
+      validateCourse(s.courseId, {
+        root: h.roots.built,
+        publish: true,
+      }).findings.filter((f) => f.level === "error")
+    ).toEqual([])
+    const dir = mkdtempSync(join(tmpdir(), "plato-corr-"))
+    try {
+      const dest = join(dir, "backup")
+      backup(h.dbPath, h.roots.built, dest)
+      expect(
+        readFileSync(
+          join(dest, BACKUP_BUILT, "courses", s.courseId, "corrections.yaml"),
+          "utf8"
+        )
+      ).toBe(readFileSync(live(s.courseId, "corrections.yaml"), "utf8"))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    const requestId = readBuiltManifest(h.roots.built).find(
+      (e) => e.id === s.courseId
+    )!.requestId!
+    expect(requestId).toBeTruthy()
+    expect(
+      await deleteCourse(
+        {
+          db: h.db,
+          runner: h.runner,
+          roots: h.roots,
+          sources: h.sources,
+          now: () => h.clock.t,
+        },
+        s.courseId
+      )
+    ).toEqual({ ok: true })
+    expect(existsSync(live(s.courseId, "corrections.yaml"))).toBe(false)
   }, 120_000)
 })

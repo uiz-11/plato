@@ -55,8 +55,11 @@ export interface Knobs {
   }[]
   /** How each claim check of a correction (v1.5 D16) answers, in the order
    *  they are asked: "confirmed" (the default), "unsupported", "error" (the
-   *  call fails) or "garbage" (an answer that is not JSON). */
-  correctionChecks?: ("confirmed" | "unsupported" | "error" | "garbage")[]
+   *  call fails), "garbage" (an answer that is not JSON) or "quote-missing"
+   *  (confirmed, with a quote the source does not hold). */
+  correctionChecks?: (
+    "confirmed" | "unsupported" | "error" | "garbage" | "quote-missing"
+  )[]
   /** Builds the course's outline only (v1.2 T004). */
   outline?: boolean
   /** Changes a task's JSON answer; `call` counts that task's calls from 1. */
@@ -431,8 +434,11 @@ export class FixtureModel implements BuilderModel {
               }
             : {
                 claim: "What is right",
-                verdict,
-                quote: pageQuote(untrustedSource(input)),
+                verdict: "confirmed",
+                quote:
+                  verdict === "quote-missing"
+                    ? "A sentence the source never says."
+                    : pageQuote(untrustedSource(input)),
                 locator: "Introduction",
               },
         ],

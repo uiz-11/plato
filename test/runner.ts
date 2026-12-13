@@ -73,7 +73,13 @@ export interface Harness {
   conn: FakeConnection
   runner: BuildRunner
   /** Model requests so far, across every build. */
-  calls: { buildId: string; task: string }[]
+  calls: {
+    buildId: string
+    task: string
+    /** What the request carried, for a test that reads it (v1.5 T002). */
+    instructions: string
+    input: string
+  }[]
   hook: { fn: ModelHook | null }
   clock: { t: number }
   /** Adds a request for a fixture course and queues its build. */
@@ -183,7 +189,14 @@ export function createHarness(
           .get()!.r!
         // As the real connection does before every request (FR-006).
         conn.assertUsable(registrationId)
-        calls.push({ buildId: row.id, task })
+        calls.push({
+          buildId: row.id,
+          task,
+          instructions: req.instructions ?? "",
+          input: ((req as { input: { content?: unknown }[] }).input ?? [])
+            .map((i) => (typeof i.content === "string" ? i.content : ""))
+            .join("\n"),
+        })
         await hook.fn?.(calls.length, task, row.id, opts?.signal)
         opts?.signal?.throwIfAborted()
         return inner.respond(task, req as { input: Record<string, unknown>[] })
