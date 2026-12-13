@@ -14,7 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { clearCourseKeys } from "@/lib/courses/delete-copy"
+import { afterDelete, clearCourseKeys } from "@/lib/courses/delete-copy"
 import type { DeleteResult } from "@/lib/courses/delete"
 
 /**
@@ -68,16 +68,14 @@ export function DeleteDialog({
   function confirm() {
     setFailed(false)
     startTransition(async () => {
-      let result: DeleteResult
+      let result: DeleteResult | "threw"
       try {
         result = await remove()
       } catch (err) {
         unstable_rethrow(err)
-        setFailed(true)
-        return
+        result = "threw"
       }
-      // `unavailable`: gone already, as after another tab deleted it (D52).
-      if (result.ok || result.reason === "unavailable") done()
+      if (afterDelete(result) === "done") done()
       else setFailed(true)
     })
   }

@@ -105,9 +105,9 @@ Decisions made while doing the tasks, one line each. Spec changes go to the main
     - Library opens with the toast, and the course is gone from Library and Today.
     - This tab's `plato:draft:` and `plato:short-check:` keys for the course are gone.
     - Keys of another course stay, including one whose id starts with the deleted course's id (`<id>x:`).
-  - **`DeleteDialog` component tests.**
-    - `failed`, `reserved` and `operator` each keep the dialog open with the error line and **Try again**.
-    - `unavailable` takes the success path: the toast and `router.push("/library")`, asserted on mocks.
+  - **What a result does.** The project's Vitest runs in Node with no DOM, so the dialog's handling of a result is the pure `afterDelete` in `lib/courses/delete-copy.ts`, which `DeleteDialog` calls.
+    - Unit tests: `failed`, `reserved`, `operator` and a thrown action each give `failed` (the error line and **Try again**); `ok` and `unavailable` give `done`.
+    - e2e for `unavailable`: a second tab deletes the course while the first has the dialog open. The first tab's **Delete course** then lands on Library with the toast.
   - **Mutation check.** Each wiring point, broken, makes a test go red:
     - the delete action's call;
     - `router.push("/library")`;
@@ -120,4 +120,4 @@ Decisions made while doing the tasks, one line each. Spec changes go to the main
     - the tile's **Delete request…** item;
     - `onOpenChange` ignoring Esc while deleting;
     - the disabled buttons;
-    - the `unavailable` branch.
+    - `DeleteDialog` calling `afterDelete`, and `afterDelete`'s `unavailable` branch.

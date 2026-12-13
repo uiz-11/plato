@@ -104,3 +104,16 @@ export function namesCourse(key: string, courseId: string): boolean {
   }
   return false
 }
+
+/**
+ * What a delete dialog does with the action's result (D52): `done` lands on
+ * Library with the toast, also when it was gone already (`unavailable`, as
+ * after another tab deleted it); anything else keeps the dialog open with the
+ * error line and **Try again**. A thrown action is `failed` too.
+ */
+export function afterDelete(
+  result: { ok: true } | { ok: false; reason: string } | "threw"
+): "done" | "failed" {
+  if (result === "threw") return "failed"
+  return result.ok || result.reason === "unavailable" ? "done" : "failed"
+}
