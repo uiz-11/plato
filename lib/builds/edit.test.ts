@@ -555,6 +555,61 @@ describe("refusals write nothing", () => {
         )
     }, 60_000)
 
+    it("only its state changed: a build queued by Continue after a step started begins running", async () => {
+      const r = await learnerPausedAtResearch()
+      expect(continueBuild(deps, r.buildId)).toEqual({ ok: true })
+      const opened = seen(r.requestId)
+      expect(opened).toEqual({
+        buildId: r.buildId,
+        state: "queued",
+        started: true,
+      })
+      await h.runner.tick() // start
+      const now = seen(r.requestId)
+      expect(now).toEqual({ ...opened, state: "building" })
+      await expectNothingWritten(
+        r,
+        () => editRequest(deps, r.requestId, NEW, opened, true),
+        { ok: false, reason: "changed", now }
+      )
+    }, 60_000)
+
+    it("only started changed: paused by Plato while queued, then resumed and paused by Plato again after starting", async () => {
+      const r = submit()
+      h.conn.active = null
+      await h.runner.tick()
+      const opened = seen(r.requestId)
+      expect(opened).toMatchObject({ state: "paused", started: false })
+      h.conn.active = "r1"
+      h.hook.fn = (n) => {
+        if (n === 1) throw providerError("usage_limit")
+      }
+      await h.drain()
+      h.hook.fn = null
+      const now = seen(r.requestId)
+      expect(now).toEqual({ ...opened, started: true })
+      await expectNothingWritten(
+        r,
+        () => editRequest(deps, r.requestId, NEW, opened, false),
+        { ok: false, reason: "changed", now }
+      )
+    }, 60_000)
+
+    it("only the build changed: another tab rebuilt it from Scope, and the new build is paused too", async () => {
+      const r = await pausedAtResearch()
+      const opened = seen(r.requestId)
+      const other = await rebuildFromStep(deps, r.buildId, "scope")
+      if (!other.ok) throw new Error(other.reason)
+      expect(pauseBuild(deps, other.buildId)).toEqual({ ok: true })
+      const now = seen(r.requestId)
+      expect(now).toEqual({ ...opened, buildId: other.buildId })
+      await expectNothingWritten(
+        { requestId: r.requestId, buildId: other.buildId },
+        () => editRequest(deps, r.requestId, NEW, opened, true),
+        { ok: false, reason: "changed", now }
+      )
+    }, 60_000)
+
     it("paused by Plato while queued, then resumed by itself", async () => {
       const r = submit()
       h.conn.active = null
