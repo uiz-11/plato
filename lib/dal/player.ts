@@ -133,7 +133,10 @@ import type {
   SessionPosition,
 } from "@/lib/engine/types"
 
+import type { ViewCorrection } from "@/lib/content/corrections-view"
+
 import { queueFollowUps } from "./build-follow"
+import { briefCorrections } from "./corrections"
 import { DalError } from "./errors"
 import { cutNoteText } from "./notes"
 import {
@@ -225,6 +228,12 @@ export interface BriefView {
   courseId: string
   lesson: RenderedLesson
   guessPicks: Record<string, string>
+  /**
+   * The lesson's `.md` text and its corrections, when it has any (v1.5 T003,
+   * D25): `Brief` draws each correction's underline and box.
+   */
+  markdown?: string
+  corrections?: ViewCorrection[]
 }
 
 export interface ReviewUnitView {
@@ -763,6 +772,7 @@ export function reviewItemView(
       courseId: cp.course.id,
       lesson: rendered,
       guessPicks: {},
+      ...briefCorrections(cp.course.id, loaded.lesson.id),
     }
     version = { kind: "exercise", ...view }
   }
@@ -949,6 +959,7 @@ function lessonBrief(db: Conn, courseId: string, lessonId: string): BriefView {
     courseId,
     lesson: renderedLesson(courseId, lessonId),
     guessPicks: guessPicks(db, courseId, lessonId),
+    ...briefCorrections(courseId, lessonId),
   }
 }
 
