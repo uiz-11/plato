@@ -2,7 +2,7 @@ import "server-only"
 
 import { requireLearner } from "@/lib/auth/learner"
 import { today } from "@/lib/clock"
-import { catalogPublished, readNotBuilt } from "@/lib/content/load"
+import { catalogPublished } from "@/lib/content/load"
 import { getDb } from "@/lib/db/client"
 import { todayView, type TodayView } from "@/lib/engine/today"
 import type { SessionMinutes } from "@/lib/engine/types"
@@ -49,7 +49,6 @@ export async function getTodayView(): Promise<TodayPageView> {
     courses: state.courses,
     requests,
     published: catalogPublished(),
-    notBuilt: readNotBuilt(),
     builds,
     parts: builds,
     // Only a partial course can wait for ChatGPT (v1.2 FR-003).

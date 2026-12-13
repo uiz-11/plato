@@ -155,7 +155,6 @@ function actions(db: Db = h.db): ActionDeps {
     },
     catalog: () => ({
       published: readBuiltManifest(h.roots.built),
-      notBuilt: [],
     }),
     now: () => ++h.clock.t,
   }

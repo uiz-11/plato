@@ -18,7 +18,6 @@ import {
   getCourse,
   listCourses,
   loadCourseDir,
-  readNotBuilt,
   readPublished,
 } from "./load"
 
@@ -46,7 +45,6 @@ describe("contentRoot", () => {
 
   it("the repository's content root loads", () => {
     expect(Array.isArray(listCourses({ includeDrafts: false }))).toBe(true)
-    expect(Array.isArray(readNotBuilt())).toBe(true)
   })
 })
 
@@ -414,18 +412,4 @@ describe("memoization", () => {
     content.writeCourse(makeCourse("cells", { title: "Edited" }))
     expect(getCourse("cells", { root: content.root })).toBe(first)
   })
-})
-
-it("reads not-built.json", () => {
-  content.writeFile(
-    "not-built.json",
-    JSON.stringify([
-      {
-        requestId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-        reason: "Not a topic",
-        decidedAt: "2026-11-01T00:00:00Z",
-      },
-    ])
-  )
-  expect(readNotBuilt(content.root)[0].reason).toBe("Not a topic")
 })

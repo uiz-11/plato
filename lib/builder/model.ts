@@ -43,7 +43,7 @@ export interface BuilderModel {
   readonly webSearch: boolean
 }
 
-/** Binds a registration of the ChatGPT connection (app and operator). */
+/** Binds a registration of the ChatGPT connection. */
 export function connectionModel(
   conn: ChatGPTConnection,
   registrationId: string,

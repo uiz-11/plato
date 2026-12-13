@@ -33,14 +33,6 @@ import type { LoadedCourse } from "@/lib/content/load"
 import type { Db } from "@/lib/db/client"
 import { build } from "@/lib/db/schema"
 
-/** The operator holds the request (FR-022): the app cannot build it. */
-export class RequestReserved extends Error {
-  override name = "RequestReserved"
-  constructor() {
-    super("The operator is building this request")
-  }
-}
-
 /**
  * The request already has a queued, running or paused build of this target
  * (FR-008; v1.2 FR-004).
@@ -78,9 +70,8 @@ export interface EnqueueOptions {
 }
 
 /**
- * Queues an in-app build at the back. The database refuses a request the
- * operator reserved and a second active build, so of two racing claims
- * exactly one commits (SC-005).
+ * Queues an in-app build at the back. The database refuses a second active
+ * build, so of two racing claims exactly one commits (SC-005).
  */
 export function enqueueBuild(
   db: Db,
@@ -166,8 +157,6 @@ function insert(
     createBuild(db, b, at, carry)
   } catch (error) {
     const msg = error instanceof Error ? error.message : ""
-    if (msg.includes("request_reserved_by_operator"))
-      throw new RequestReserved()
     if (msg.includes("build.request_id")) throw new BuildAlreadyActive()
     throw error
   }

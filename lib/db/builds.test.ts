@@ -15,8 +15,8 @@ import {
   courseRequest,
 } from "./schema"
 
-// v1.1 connection, ownership and checkpoint state (tasks T002; spec FR-008,
-// FR-009, FR-014, FR-019, FR-022, SC-005).
+// v1.1 connection and checkpoint state (tasks T002; spec FR-008, FR-009,
+// FR-014, FR-019).
 
 let t: ReturnType<typeof createTestDb>
 let db: Db
@@ -58,13 +58,6 @@ function addBuild(
     .run()
   return id
 }
-
-const reserve = (id: string) =>
-  db
-    .update(courseRequest)
-    .set({ operatorReservedAt: 5 })
-    .where(eq(courseRequest.id, id))
-    .run()
 
 describe("ChatGPT connection", () => {
   it("seeds one Not connected row", () => {
@@ -144,7 +137,6 @@ describe("builds", () => {
   it("runs one app build at a time", () => {
     addBuild("r1", "building")
     expect(() => addBuild("r2", "building")).toThrow(/UNIQUE/)
-    addBuild("r2", "building", "operator")
   })
 
   it("orders the queue by a unique sequence", () => {
@@ -217,52 +209,6 @@ describe("builds", () => {
     expect(() =>
       db.update(build).set({ progress: 1001 }).where(eq(build.id, id)).run()
     ).toThrow(/CHECK/)
-  })
-})
-
-describe("request ownership (FR-022, SC-005)", () => {
-  it("an operator reservation blocks an app build", () => {
-    reserve("r1")
-    expect(() => addBuild("r1")).toThrow(/request_reserved_by_operator/)
-    addBuild("r1", "queued", "operator")
-  })
-
-  it("an active app build blocks the reservation", () => {
-    addBuild("r1", "paused")
-    expect(() => reserve("r1")).toThrow(/request_has_app_build/)
-  })
-
-  it("an ended app build does not block the reservation", () => {
-    addBuild("r1", "cancelled")
-    addBuild("r1", "not_built")
-    reserve("r1")
-  })
-
-  it("whichever claim commits first wins, across connections", () => {
-    // SQLite serializes writers, so concurrent claims commit in some order;
-    // a second connection stands in for the other workflow.
-    const Database = db.$client.constructor as typeof import("better-sqlite3")
-    const other = new Database(t.path)
-    const reserveOther = (id: string) =>
-      other
-        .prepare(
-          "UPDATE course_request SET operator_reserved_at = 5 WHERE id = ?"
-        )
-        .run(id)
-    try {
-      addBuild("r1")
-      expect(() => reserveOther("r1")).toThrow(/request_has_app_build/)
-      reserveOther("r2")
-      expect(() => addBuild("r2")).toThrow(/request_reserved_by_operator/)
-    } finally {
-      other.close()
-    }
-  })
-
-  it("a reservation can be released and the app can then build", () => {
-    reserve("r1")
-    db.update(courseRequest).set({ operatorReservedAt: null }).run()
-    addBuild("r1")
   })
 })
 

@@ -98,30 +98,24 @@ it("upgrades a v1 database and keeps its rows", () => {
   // A session from before the upgrade returns to Today (#28).
   expect(db.select().from(session).get()?.fromCourseId).toBe(null)
   expect(db.select().from(courseRequest).all()).toEqual([
-    { id: "r1", text: "Tides", createdAt: 1, operatorReservedAt: null },
-    { id: "r2", text: "Wi-Fi", createdAt: 2, operatorReservedAt: null },
-    { id: "r3", text: "Leap years", createdAt: 3, operatorReservedAt: null },
+    { id: "r1", text: "Tides", createdAt: 1 },
+    { id: "r2", text: "Wi-Fi", createdAt: 2 },
+    { id: "r3", text: "Leap years", createdAt: 3 },
   ])
   expect(db.select().from(chatgptConnection).get()?.activeRegistrationId).toBe(
     null
   )
 
-  // v1 outcomes, from the manifests, keep their meaning; *Requested* is now
-  // *Not started*.
+  // A v1 publication keeps its meaning; *Requested* is now *Not started*,
+  // and since v1.5 no `not-built.json` decision is read, so a request v1
+  // declined there is *Not started* too.
   const published = [{ requestId: "r3" }]
-  const notBuilt = [
-    {
-      requestId: "r2",
-      reason: "Not a topic",
-      decidedAt: "2026-11-24T00:00:00Z",
-    },
-  ]
   const builds = readRequestBuilds(db)
   expect(
-    readRequests(db).map((r) => requestStatus(r, published, notBuilt, builds))
+    readRequests(db).map((r) => requestStatus(r, published, builds))
   ).toEqual([
-    { status: "not_started", reservedByOperator: false },
-    { status: "not_built", reason: "Not a topic" },
+    { status: "not_started" },
+    { status: "not_started" },
     { status: "published" },
   ])
 })

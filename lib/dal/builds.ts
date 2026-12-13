@@ -17,12 +17,7 @@ import {
 import { workspacesDir } from "@/lib/builds/app"
 import { rebuildOffered } from "@/lib/builds/requests"
 import { now } from "@/lib/clock"
-import {
-  catalogPublished,
-  catalogRoots,
-  getCourse,
-  readNotBuilt,
-} from "@/lib/content/load"
+import { catalogPublished, catalogRoots, getCourse } from "@/lib/content/load"
 import { getDb } from "@/lib/db/client"
 import { build } from "@/lib/db/schema"
 import { plural } from "@/lib/engine/labels"
@@ -61,11 +56,6 @@ export interface BuildPageView {
    * from another tab, say), which the page points to instead. Null otherwise.
    */
   laterBuild: string | null
-  /**
-   * For a *Not built* build: the operator built the request since. Operator
-   * builds have no page, so the page says so without a link.
-   */
-  laterByOperator: boolean
   /** The published course, once *Done* (WF-D4). */
   course: { id: string; title: string; meta: string } | null
   /**
@@ -130,12 +120,7 @@ export async function getBuildPage(
 
   // As `rebuildFromStep` decides it, short of the connection (D60).
   const roots = catalogRoots()
-  const canRebuild = rebuildOffered(
-    db,
-    buildId,
-    readNotBuilt(roots.deployed),
-    catalogPublished(roots)
-  )
+  const canRebuild = rebuildOffered(db, buildId, catalogPublished(roots))
 
   const part =
     detail.part && detail.courseId
@@ -146,7 +131,7 @@ export async function getBuildPage(
   const later =
     detail.state === "not_built" && row && !part
       ? (db
-          .select({ id: build.id, origin: build.origin })
+          .select({ id: build.id })
           .from(build)
           .where(
             and(
@@ -158,14 +143,13 @@ export async function getBuildPage(
           .orderBy(desc(build.seq))
           .get() ?? null)
       : null
-  const laterBuild = later?.origin === "app" ? later.id : null
+  const laterBuild = later?.id ?? null
 
   return {
     detail,
     canRebuild,
     rebuildKeepsFiles: canRebuild && existsSync(join(workspacesDir(), buildId)),
     laterBuild,
-    laterByOperator: later?.origin === "operator",
     connection: status.state,
     accounts,
     returnsTo: returnsTo(db, row?.startOverOf ?? null),

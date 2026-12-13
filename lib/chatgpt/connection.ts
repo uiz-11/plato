@@ -2,8 +2,9 @@
 // entry point for inference on the learner's plan (spec FR-001–FR-006,
 // FR-011–FR-012; plan: ChatGPT connection).
 //
-// Framework-free apart from the database handle, so the app and the operator
-// CLI each make one with their own database and credentials folder (FR-021).
+// Framework-free apart from the database handle, so the app and the scripts
+// (`chatgpt:connect`, `chatgpt-import`) each make one with their own database
+// and credentials (FR-021).
 
 import { randomUUID } from "node:crypto"
 

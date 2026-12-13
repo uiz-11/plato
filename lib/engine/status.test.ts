@@ -236,11 +236,7 @@ describe("next target", () => {
 })
 
 describe("request status", () => {
-  const at = (iso: string) => Date.parse(iso)
   const published = [{ requestId: "r1" }, { requestId: undefined }]
-  const notBuilt = [
-    { requestId: "r2", reason: "Too broad", decidedAt: "2026-01-02T00:00:00Z" },
-  ]
   const b = (
     requestId: string,
     state: RequestBuild["state"],
@@ -250,24 +246,17 @@ describe("request status", () => {
 
   it.each([
     ["r1", { status: "published" }],
-    ["r2", { status: "not_built", reason: "Too broad" }],
     // v1's *Requested* is *Not started* (FR-009).
-    ["r3", { status: "not_started", reservedByOperator: false }],
-  ])("legacy outcome %s", (id, expected) => {
-    expect(requestStatus({ id }, published, notBuilt)).toEqual(expected)
-  })
-
-  it("shows an operator reservation on a Not started request", () => {
-    expect(
-      requestStatus({ id: "r3", operatorReservedAt: 5 }, published, notBuilt)
-    ).toEqual({ status: "not_started", reservedByOperator: true })
+    ["r3", { status: "not_started" }],
+  ])("with no build, %s", (id, expected) => {
+    expect(requestStatus({ id }, published)).toEqual(expected)
   })
 
   it.each(["queued", "building", "paused"] as const)(
     "is Building with a %s build",
     (state) => {
       expect(
-        requestStatus({ id: "r3" }, published, notBuilt, [
+        requestStatus({ id: "r3" }, published, [
           b("r3", "cancelled"),
           b("r3", state),
         ])
@@ -277,42 +266,35 @@ describe("request status", () => {
 
   it("publication outranks every build", () => {
     expect(
-      requestStatus({ id: "r1" }, published, notBuilt, [b("r1", "building")])
+      requestStatus({ id: "r1" }, published, [b("r1", "building")])
     ).toEqual({ status: "published" })
   })
 
   it("stays visible as Not built when a Done build's course is missing", () => {
-    expect(
-      requestStatus({ id: "r3" }, [], notBuilt, [b("r3", "done", null, 9)])
-    ).toEqual({ status: "not_built", reason: COURSE_MISSING })
-    // A later outcome shows: a start-over that failed, or the operator's.
+    expect(requestStatus({ id: "r3" }, [], [b("r3", "done", null, 9)])).toEqual(
+      { status: "not_built", reason: COURSE_MISSING }
+    )
+    // A later outcome shows: a start-over that failed.
     expect(
       requestStatus(
         { id: "r3" },
-        [],
         [],
         [b("r3", "done", null, 9), b("r3", "not_built", "Too broad", 20)]
       )
     ).toEqual({ status: "not_built", reason: "Too broad" })
+    // Its course in the catalog makes it Published.
     expect(
       requestStatus(
         { id: "r3" },
-        [],
-        [{ requestId: "r3", reason: "No.", decidedAt: "2026-01-01T00:00:00Z" }],
+        [{ requestId: "r3" }],
         [b("r3", "done", null, 9)]
       )
-    ).toEqual({ status: "not_built", reason: "No." })
-    // Its course in the catalog makes it Published.
-    expect(
-      requestStatus({ id: "r3" }, [{ requestId: "r3" }], notBuilt, [
-        b("r3", "done", null, 9),
-      ])
     ).toEqual({ status: "published" })
   })
 
   it("is Not built with the reason of a failed app build", () => {
     expect(
-      requestStatus({ id: "r3" }, [], [], [b("r3", "not_built", "Gate", 9)])
+      requestStatus({ id: "r3" }, [], [b("r3", "not_built", "Gate", 9)])
     ).toEqual({ status: "not_built", reason: "Gate" })
   })
 
@@ -321,7 +303,7 @@ describe("request status", () => {
       b("r3", "not_built", "Check failed", 10),
       b("r3", "cancelled", null, 20),
     ]
-    expect(requestStatus({ id: "r3" }, [], [], builds)).toEqual({
+    expect(requestStatus({ id: "r3" }, [], builds)).toEqual({
       status: "not_built",
       reason: "Check failed",
     })
@@ -329,22 +311,8 @@ describe("request status", () => {
 
   it("a cancelled first build leaves the request Not started", () => {
     expect(
-      requestStatus({ id: "r3" }, [], [], [b("r3", "cancelled", null, 20)])
-    ).toEqual({ status: "not_started", reservedByOperator: false })
-  })
-
-  it("takes the later of a not-built.json entry and a failed build", () => {
-    const later = b("r2", "not_built", "App gate", at("2026-01-03T00:00:00Z"))
-    const earlier = b("r2", "not_built", "App gate", at("2026-01-01T00:00:00Z"))
-    expect(requestStatus({ id: "r2" }, [], notBuilt, [later]).status).toBe(
-      "not_built"
-    )
-    expect(requestStatus({ id: "r2" }, [], notBuilt, [later])).toMatchObject({
-      reason: "App gate",
-    })
-    expect(requestStatus({ id: "r2" }, [], notBuilt, [earlier])).toMatchObject({
-      reason: "Too broad",
-    })
+      requestStatus({ id: "r3" }, [], [b("r3", "cancelled", null, 20)])
+    ).toEqual({ status: "not_started" })
   })
 })
 

@@ -342,16 +342,6 @@ export class Seed {
       .build("b-stoic", "r-stoic", { state: "queued" })
   }
 
-  /** The operator exported the request (FR-022). */
-  reserve(requestId: string): this {
-    this.db
-      .prepare(
-        "UPDATE course_request SET operator_reserved_at = ? WHERE id = ?"
-      )
-      .run(Date.now(), requestId)
-    return this
-  }
-
   /** In-app builds in the order they were created, with their request. */
   builds(): {
     id: string
