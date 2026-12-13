@@ -96,7 +96,20 @@ export const ReviewAudit = z.strictObject({
  * its build found in other lessons (v1.2 FR-008, D10).
  */
 export const ErrorsAudit = z.strictObject({
-  errors: z.array(z.strictObject({ lesson: Id, passage: Text, issue: Text })),
+  errors: z.array(
+    z.strictObject({
+      lesson: Id,
+      passage: Text,
+      issue: Text,
+      // v1.5 (D12): what is right, its source and the exercises it affects,
+      // and why no correction was published for it (D15, D16). Optional, so
+      // a v1.4 file still validates.
+      right: Text.optional(),
+      source: Id.optional(),
+      exercises: z.array(Id).optional(),
+      reason: Text.optional(),
+    })
+  ),
 })
 
 export type ClaimsAudit = z.infer<typeof ClaimsAudit>
