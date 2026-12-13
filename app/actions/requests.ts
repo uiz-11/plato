@@ -1,10 +1,11 @@
 "use server"
 
-import { refresh } from "next/cache"
+import { refresh, revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { requireLearner } from "@/lib/auth/learner"
-import { actionDeps } from "@/lib/builds/app"
+import { actionDeps, editDeps } from "@/lib/builds/app"
+import { editRequest as edit, type EditResult } from "@/lib/builds/edit"
 import type { CancelResult } from "@/lib/builds/publication"
 import {
   buildPart as queuePart,
@@ -25,6 +26,7 @@ import {
   type StartResult,
   type TryAgainResult,
 } from "@/lib/builds/requests"
+import { BUILD_STATES } from "@/lib/builder/types"
 import { REQUEST_MAX_CHARS, REQUEST_MIN_CHARS } from "@/lib/dal/requests"
 
 // The learner's request and build actions (spec FR-006–FR-011; tasks T008).
@@ -166,5 +168,51 @@ export async function tryAgain(
     Id.parse(id)
   )
   refresh()
+  return result
+}
+
+/** What the edit dialog was opened on (D41). */
+const Seen = z.object({
+  buildId: Id.nullable(),
+  state: z.enum(BUILD_STATES).nullable(),
+  started: z.boolean(),
+})
+
+export type EditRequestResult =
+  | EditResult
+  /** Under 10 or over 2,000 characters after trimming (B5): nothing saved. */
+  | { ok: false; reason: "invalid"; error: string }
+
+/**
+ * *Save*, or *Save and rebuild* (`rebuild`), in the *Edit request…* dialog
+ * (v1.5 FR-005, FR-006). The text follows New request's rules; *Save and
+ * rebuild* is an AI entry point, pressed after the dialog said it rebuilds
+ * and uses the learner's plan (v1.1 FR-006). A refusal writes nothing.
+ */
+export async function editRequest(
+  requestId: unknown,
+  text: unknown,
+  seen: unknown,
+  rebuild: unknown = false
+): Promise<EditRequestResult> {
+  await requireLearner()
+  const parsed = RequestText.safeParse(text)
+  if (!parsed.success)
+    return {
+      ok: false,
+      reason: "invalid",
+      error: parsed.error.issues[0].message,
+    }
+  const result = await edit(
+    editDeps(),
+    Id.parse(requestId),
+    parsed.data,
+    Seen.parse(seen),
+    z.boolean().parse(rebuild)
+  )
+  // Shown: the build page, Today and Library read the text on each render.
+  revalidatePath("/builds/[buildId]", "page")
+  revalidatePath("/")
+  revalidatePath("/library")
   return result
 }

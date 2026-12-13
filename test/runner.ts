@@ -80,6 +80,8 @@ export interface Harness {
     instructions: string
     input: string
   }[]
+  /** Each model request's body as JSON, in the order of `calls` (v1.5 T005). */
+  bodies: string[]
   hook: { fn: ModelHook | null }
   clock: { t: number }
   /** Adds a request for a fixture course and queues its build. */
@@ -128,6 +130,7 @@ export function createHarness(
   const clock = { t: Date.parse("2026-12-01T09:00:00Z") }
   const now = () => ++clock.t
   const calls: Harness["calls"] = []
+  const bodies: string[] = []
   const hook: Harness["hook"] = { fn: null }
   const fixtures = new Map<string, { id: FixtureId; knobs: Knobs }>()
 
@@ -197,6 +200,7 @@ export function createHarness(
             .map((i) => (typeof i.content === "string" ? i.content : ""))
             .join("\n"),
         })
+        bodies.push(JSON.stringify(req))
         await hook.fn?.(calls.length, task, row.id, opts?.signal)
         opts?.signal?.throwIfAborted()
         return inner.respond(task, req as { input: Record<string, unknown>[] })
@@ -231,6 +235,7 @@ export function createHarness(
     conn,
     runner: make(),
     calls,
+    bodies,
     hook,
     clock,
     submit(fixture, knobs = {}, registrationId = "r1") {

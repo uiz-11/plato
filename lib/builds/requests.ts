@@ -109,7 +109,7 @@ export type StartResult =
   | StartRefusal
 
 /** The active registration, when the connection may start a build. */
-function usable(
+export function usable(
   deps: ActionDeps
 ):
   | { ok: true; id: string; usageLimited: boolean }
