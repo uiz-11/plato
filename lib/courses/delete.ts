@@ -239,8 +239,8 @@ function deleteLocked(
     // Stages, steps, activity and notices cascade.
     tx.delete(build)
       .where(
-        ids.length > 0
-          ? or(eq(build.requestId, requestId), inArray(build.courseId, ids))
+        rowIds.length > 0
+          ? or(eq(build.requestId, requestId), inArray(build.courseId, rowIds))
           : eq(build.requestId, requestId)
       )
       .run()

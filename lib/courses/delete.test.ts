@@ -612,6 +612,13 @@ describe("deleting a course (FR-009, SC-003)", () => {
     })
     writeFileSync(join(deployed, "published.json"), JSON.stringify(manifest))
     clearContentCache()
+    // A build of another request, such as the operator's, naming that id.
+    const other = h.submit("leap-years")
+    h.db
+      .update(build)
+      .set({ courseId: x.courseId })
+      .where(eq(build.id, other.buildId))
+      .run()
     const kept = rowsNaming([x.courseId])
     for (const t of [
       "lesson_progress",
@@ -636,6 +643,7 @@ describe("deleting a course (FR-009, SC-003)", () => {
     ])
       expect(rowsNaming([x.courseId])[t], t).toEqual(kept[t])
     expect(rowsNaming([x.requestId])).toEqual({})
+    expect(loadBuild(h.db, other.buildId).courseId).toBe(x.courseId)
     expect(readBuiltManifest(h.roots.built).map((e) => e.id)).not.toContain(
       x.courseId
     )
