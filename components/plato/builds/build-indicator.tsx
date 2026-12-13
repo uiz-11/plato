@@ -8,10 +8,12 @@ import { cn } from "@/lib/utils"
 
 import { buildIdOf, useBuildEvents } from "./build-events"
 
-/** The indicator's words for the build at the front of the queue (WF-C1). */
+/** The indicator's words for the build at the front of the queue (WF-C1, v1.4 B2). */
 export function indicatorLabel(b: BuildSummary): string {
   if (b.state === "paused") return "Course paused"
   if (b.state === "queued") return "Course queued"
+  // Waiting for its running call before it pauses (v1.4 B2).
+  if (b.pausing) return "Pausing…"
   return b.stalled ? "Course building · stalled" : "Course building"
 }
 

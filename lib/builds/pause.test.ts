@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 
-import { asc, eq } from "drizzle-orm"
+import { and, asc, eq, sql } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { CHECKED_PATH } from "@/lib/builder/evidence"
@@ -13,7 +13,13 @@ import { Workspace } from "@/lib/builder/workspace"
 import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"
 import { readRequestBuilds, readRequests } from "@/lib/dal/load"
-import { build, buildActivity, buildNotice, buildStep } from "@/lib/db/schema"
+import {
+  build,
+  buildActivity,
+  buildNotice,
+  buildStage,
+  buildStep,
+} from "@/lib/db/schema"
 import { requestStatus } from "@/lib/engine/status"
 import { fixturePage } from "@/scripts/lib/builder-eval"
 import { createHarness, type Harness } from "@/test/runner"
@@ -22,7 +28,7 @@ import { BRIEF_OUTAGE_MS, defaultSleep } from "./drive"
 import { appPublisher, readBuiltManifest } from "./publication"
 import { enqueuePartBuild, frontOfQueue } from "./queue"
 import { continueBuild, pauseBuild, type ActionDeps } from "./requests"
-import { activeBuilds } from "./view"
+import { activeBuilds, buildDetail, buildsVersion } from "./view"
 
 let h: Harness
 beforeEach(() => {
@@ -866,4 +872,110 @@ describe("a pause around Publish (D31)", () => {
     expect(pause(a.buildId)).toEqual({ ok: false, reason: "not_pausable" })
     expect(written(a.buildId)).toEqual(before)
   }, 60_000)
+})
+
+describe("what the build page and sidebar read of a pause (v1.4 T006)", () => {
+  it("reads Pausing with the running call while the call runs, then neither once paused", async () => {
+    const a = h.submit("leap-years")
+    const held = await holdCall(a.buildId, 3)
+    const detail = () => buildDetail(h.db, a.buildId, h.clock.t)!
+    expect(detail()).toMatchObject({
+      pausing: false,
+      runningStep: { kind: "model", name: "find sources" },
+    })
+    const version = buildsVersion(h.db, h.clock.t)
+
+    expect(pause(a.buildId)).toEqual({ ok: true })
+    expect(detail()).toMatchObject({
+      state: "building",
+      pausing: true,
+      runningStep: { kind: "model", name: "find sources" },
+    })
+    expect(activeBuilds(h.db, h.clock.t)[0]).toMatchObject({
+      id: a.buildId,
+      pausing: true,
+    })
+    // The stream re-reads, so the sidebar's line follows.
+    expect(buildsVersion(h.db, h.clock.t)).not.toBe(version)
+
+    await held.release()
+    expect(detail()).toMatchObject({
+      state: "paused",
+      pauseReason: "learner",
+      pausing: false,
+      runningStep: null,
+    })
+  })
+
+  it("changes the stream's version when a new step starts, with no activity line", () => {
+    const a = h.submit("leap-years")
+    const step = (seq: number) =>
+      h.db
+        .insert(buildStep)
+        .values({
+          buildId: a.buildId,
+          seq,
+          stage: "key_questions",
+          attempt: 1,
+          kind: "model",
+          name: "draft key questions",
+          startedAt: h.clock.t,
+        })
+        .run()
+    // Only a Building build's steps are read: a queued one's change nothing.
+    const queued = buildsVersion(h.db, h.clock.t)
+    step(98)
+    expect(buildsVersion(h.db, h.clock.t)).toBe(queued)
+    h.db
+      .update(build)
+      .set({ state: "building" })
+      .where(eq(build.id, a.buildId))
+      .run()
+    const before = buildsVersion(h.db, h.clock.t)
+    h.db
+      .insert(buildStep)
+      .values({
+        buildId: a.buildId,
+        seq: 99,
+        stage: "key_questions",
+        attempt: 1,
+        kind: "model",
+        name: "draft key questions",
+        startedAt: h.clock.t,
+      })
+      .run()
+    const started = buildsVersion(h.db, h.clock.t)
+    expect(started).not.toBe(before)
+    // Committing it, with no activity line either, changes it again.
+    h.db
+      .update(buildStep)
+      .set({ status: "committed", committedAt: h.clock.t })
+      .where(and(eq(buildStep.buildId, a.buildId), eq(buildStep.seq, 99)))
+      .run()
+    expect(buildsVersion(h.db, h.clock.t)).not.toBe(started)
+  })
+
+  it("names no call left uncommitted by an earlier attempt of the stage", async () => {
+    const a = h.submit("leap-years")
+    const held = await holdCall(a.buildId, 3)
+    const detail = () => buildDetail(h.db, a.buildId, h.clock.t)!
+    const stage = detail().stage
+    expect(detail().runningStep).toMatchObject({ name: "find sources" })
+    // The stage moves to its next attempt; the held step stays Running, as a
+    // failed step of an earlier attempt does.
+    const bump = (by: number) =>
+      h.db
+        .update(buildStage)
+        .set({ attempts: sql`${buildStage.attempts} + ${by}` })
+        .where(
+          and(eq(buildStage.buildId, a.buildId), eq(buildStage.stage, stage))
+        )
+        .run()
+    bump(1)
+    expect(detail().runningStep).toBeNull()
+    expect(pause(a.buildId)).toEqual({ ok: true })
+    expect(detail()).toMatchObject({ pausing: true, runningStep: null })
+    bump(-1)
+    await held.release()
+  })
 })
