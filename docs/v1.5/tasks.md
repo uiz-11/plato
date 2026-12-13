@@ -64,7 +64,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 4 — User Story 3 · No mastery indicator (Priority: P2)
 
-- [ ] T007 [P] [US3] Remove mastery (plan: [No mastery](plan.md#no-mastery)). Verify: on a fixture with completed lessons, reviewed concepts and a done checkpoint, which on v1.4 shows the meter and all four labels, each page loads without error, and Syllabus, the checkpoint result, the lesson pages, Today and Library contain no `mastery-meter` element and none of the texts Not yet reviewed, Shaky, Good or Strong; `git grep -i mastery` in `lib/`, `app/` and `components/` finds no import of the deleted files; for the same answers over 60 days of a simulated clock, every concept's `concept_schedule` rows equal v1.4's.
+- [x] T007 [P] [US3] Remove mastery (plan: [No mastery](plan.md#no-mastery)). Verify: on a fixture with completed lessons, reviewed concepts and a done checkpoint, which on v1.4 shows the meter and all four labels, each page loads without error, and Syllabus, the checkpoint result, the lesson pages, Today and Library contain no `mastery-meter` element and none of the texts Not yet reviewed, Shaky, Good or Strong; `git grep -i mastery` in `lib/`, `app/` and `components/` finds no import of the deleted files; for the same answers over 60 days of a simulated clock, every concept's `concept_schedule` rows equal v1.4's.
 
 ## Phase 5 — Release
 
