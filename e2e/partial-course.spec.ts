@@ -179,7 +179,11 @@ test("the next lesson shows its build status, and the connection action when Cha
   await expect(
     header.getByRole("link", { name: "View build" })
   ).toHaveAttribute("href", "/builds/b-lesson-2")
-  await expect(header.getByRole("button")).toHaveCount(0)
+  // No main button: the header's one button is ⋯ (v1.4 T012).
+  await expect(header.getByRole("button")).toHaveCount(1)
+  await expect(
+    header.getByRole("button", { name: "Course actions" })
+  ).toBeVisible()
   await page.goto("/")
   await expect(card).toContainText("3 reviews. Lesson 2 is queued.")
   await expect(card.locator("[data-slot=build-status]")).toHaveText("Queued")
