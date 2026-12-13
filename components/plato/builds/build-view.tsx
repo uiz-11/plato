@@ -346,10 +346,10 @@ function Stage({
   log: ActivityView[]
 }) {
   const Icon = STAGE_ICON[shown]
+  const passed = stage.status === "passed"
   const label = STAGE_LABELS[stage.stage]
   const summary =
     stage.status === "passed" ? stageSummary(stage.stage, stage.result) : null
-  const wraps = shown === "failed" && !!failedReason
   const status = pausing
     ? pausingText
     : shown === "failed" && failedReason
@@ -358,14 +358,15 @@ function Stage({
   const head = (
     <>
       {pausing ? (
-        <PausingRing />
+        // The status can wrap at phone width: the icon stays on its first line.
+        <PausingRing className="mt-0.5" />
       ) : (
         <Icon
           aria-hidden
           className={cn(
             "size-4 shrink-0",
-            // A failed step's reason can wrap: the icon stays on its first line.
-            wraps && "mt-0.5",
+            // A status or a failed step's reason can wrap at phone width: the icon stays on its first line.
+            !passed && "mt-0.5",
             (shown === "running" || shown === "fixing") &&
               "animate-spin motion-reduce:animate-none",
             shown === "waiting" && "text-muted-foreground"
@@ -413,10 +414,9 @@ function Stage({
       aria-current={current ? "step" : undefined}
     >
       <div
-        className={cn(
-          "flex min-h-8 gap-2",
-          wraps ? "items-start py-1.5" : "items-center"
-        )}
+        // Aligned to the first line, so a wrapped status (B2 pausing, B4 failed) keeps the icon and the stage
+        // name beside its first line; one line is the same height as centred.
+        className="flex min-h-8 items-start gap-2 py-1.5"
       >
         {head}
       </div>

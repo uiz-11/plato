@@ -187,6 +187,24 @@ test("Pause build on a running build: Pausing… names the running call, then Pa
   await expect(alert(page)).toHaveCount(0)
   expect(seed.builds().find((x) => x.id === a)?.state).toBe("building")
   await shot(page, info, "B2-pausing")
+  if (info.project.name === "phone") {
+    // B2 at 375 px: the status wraps, and the ring and the stage name stay
+    // beside its first line, not centred on the two.
+    const size = page.viewportSize()!
+    await page.setViewportSize({ width: 375, height: size.height })
+    const row = stage(page, "research")
+    const ring = (await row.locator("[data-slot=pausing-ring]").boundingBox())!
+    const name = (await row
+      .getByText("Research", { exact: true })
+      .boundingBox())!
+    const text = (await row
+      .getByText("Finishing this search, then pausing")
+      .boundingBox())!
+    expect(text.height).toBeGreaterThan(name.height * 1.5) // two lines
+    expect(Math.abs(name.y - text.y)).toBeLessThanOrEqual(1)
+    expect(ring.y + ring.height / 2).toBeLessThan(text.y + name.height)
+    await page.setViewportSize(size)
+  }
   expect(await menu(page)).toEqual(["Cancel build", "Delete request…"])
   await closeMenu(page)
 
