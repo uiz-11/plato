@@ -6,9 +6,7 @@ import { PartMenu } from "@/components/plato/part-menu"
 import { TryAgainButton } from "@/components/plato/builds/try-again"
 import { NotBuiltReason } from "@/components/plato/builds/not-built-reason"
 import { Content, type ContentContext } from "@/components/plato/content"
-import { MasteryDisclosure } from "@/components/plato/mastery-disclosure"
 import { LessonBrief } from "@/components/plato/lesson-brief"
-import { MasteryMeter } from "@/components/plato/mastery-meter"
 import { RereadTitle } from "@/components/plato/reread-title"
 import { StatusDot } from "@/components/plato/status-dot"
 import { SyllabusMenu } from "@/components/plato/syllabus-menu"
@@ -200,23 +198,6 @@ function LessonRow({
           offer={l.build.offer}
           skipHint
         />
-      ) : l.mastery ? (
-        <MasteryDisclosure lessonNumber={l.number}>
-          <ul
-            aria-label={`Mastery, Lesson ${l.number}`}
-            className="flex flex-col gap-2 pt-1 pb-2 pl-6"
-          >
-            {l.mastery.map((k) => (
-              <li
-                key={k.conceptId}
-                className="flex flex-col gap-1 text-sm md:flex-row md:items-center md:justify-between md:gap-4"
-              >
-                <span className="text-muted-foreground">{k.statement}</span>
-                <MasteryMeter mastery={k.mastery} className="shrink-0" />
-              </li>
-            ))}
-          </ul>
-        </MasteryDisclosure>
       ) : l.menu ? (
         <SyllabusMenu
           courseId={courseId}
