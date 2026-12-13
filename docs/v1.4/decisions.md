@@ -68,8 +68,8 @@ Decisions made while doing the tasks, one line each. Spec changes go to the main
   It is offered in an outline build page's ⋯ while the request has no course: _Queued_, _Building_, _Paused_, _Not built_ or _Cancelled_ (C8 note 1). It is added to T006's `SHOWN`, in the destructive variant and last. A _Done_ outline build has a course, so deleting its request would delete the course (D46), and the course header offers that. This narrows D41's "every state" for `delete`. It is also offered in a _Not started_ tile's ⋯, after a divider, below **Build course**, and disabled with it while the operator holds the request (C9). No other tile gets ⋯. Why: FR-008 "every request without a course".
 - **D52** (T012) Both dialogs are one `DeleteDialog` on shadcn's AlertDialog, with no icon and one destructive button: "Delete course" or "Delete request".
   - Focus starts on **Cancel**.
-  - **Cancel**, **Esc** and a click outside close it and write nothing.
-  - While the action runs, both buttons are disabled, the action button reads "Deleting…", and `onOpenChange` ignores Esc and outside clicks (C3).
+  - **Cancel** and **Esc** close it and write nothing. A click outside does nothing, as in Plato's other confirms: Base UI's AlertDialog never closes on a pointer outside.
+  - While the action runs, both buttons are disabled, the action button reads "Deleting…", and `onOpenChange` ignores Esc (C3).
   - `{ ok: false, reason: "failed" }` or a thrown action keeps the dialog open with one destructive line above the buttons:
     - "Couldn't delete the course. Check your connection to Plato and try again.", or
     - "Couldn't delete the request. Check your connection to Plato and try again." (designer's copy).
@@ -92,7 +92,7 @@ Decisions made while doing the tasks, one line each. Spec changes go to the main
     - D50's lines from two seeded courses: one fresh, and one with progress, answers, notes, schedules and a queued lesson build. Lines that are zero are left out.
     - The request dialog quotes the text, with and without the build line.
     - Focus starts on **Cancel**. On a phone the footer stacks with the action above **Cancel** (y order).
-  - **Writes nothing.** **Cancel**, **Esc** and a click outside each close it and write nothing. After a reload the course's title is in Library and its lessons are on Today. The same check finds neither after a delete.
+  - **Writes nothing.** **Cancel** and **Esc** each close it and write nothing. A click outside leaves it open. After a reload the course's title is in Library and its lessons are on Today. The same check finds neither after a delete.
   - **Deleting.**
     - The action's request is held with `page.route`.
     - The test waits until the route has caught it, then asserts "Deleting…", both buttons disabled, and that neither Esc nor a click outside closes the dialog.
