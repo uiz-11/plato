@@ -177,8 +177,11 @@ export class Seed {
       workspace?: boolean
     }
   ): this {
+    // Workspaces outlive `reset`, so one whose files are gone is removed.
+    const workspace = join(dirname(this.path), "builds", id)
     if (opts.targetKind === "outline" && opts.workspace !== false)
-      mkdirSync(join(dirname(this.path), "builds", id), { recursive: true })
+      mkdirSync(workspace, { recursive: true })
+    else rmSync(workspace, { recursive: true, force: true })
     const stages = [
       "key_questions",
       "scope",
