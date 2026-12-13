@@ -421,6 +421,19 @@ test("a Not started tile's ⋯ has Build course and Delete request…; other til
     "Build course",
     "Delete request…",
   ])
+  // C9: Delete request… after a divider.
+  const order = await page
+    .locator(
+      "[data-slot=dropdown-menu-item], [data-slot=dropdown-menu-separator]"
+    )
+    .evaluateAll((els) =>
+      els.map((e) =>
+        e.dataset.slot === "dropdown-menu-separator"
+          ? "—"
+          : (e.textContent ?? "").trim()
+      )
+    )
+  expect(order).toEqual(["Build course", "—", "Delete request…"])
   await page.getByRole("menuitem", { name: "Delete request…" }).click()
   const d = dialog(page)
   await expect(d).toContainText(`“${text}”`)

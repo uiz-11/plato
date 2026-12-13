@@ -79,18 +79,29 @@ describe("courseDeletion (D49)", () => {
     expect(courseDeletion(t.db, course({ requestId }))).toBeNull()
   })
 
-  it("counts completed lessons, and says a build of the course is active", () => {
+  it("counts completed lessons only, and says a build of the course is active", () => {
     const c = course()
     t.db
       .insert(lessonProgress)
-      .values({
-        courseId: c.id,
-        lessonId: "l1",
-        position: { step: "done" },
-        completedAt: 10,
-        completedDay: "2026-12-01",
-        updatedAt: 10,
-      })
+      .values([
+        {
+          courseId: c.id,
+          lessonId: "l1",
+          position: { step: "done" },
+          completedAt: 10,
+          completedDay: "2026-12-01",
+          updatedAt: 10,
+        },
+        // Opened and not finished: not "completed" (C2's progress line).
+        {
+          courseId: c.id,
+          lessonId: "l2",
+          position: { step: "read" },
+          completedAt: null,
+          completedDay: null,
+          updatedAt: 20,
+        },
+      ])
       .run()
     const b = enqueueBuild(
       t.db,
