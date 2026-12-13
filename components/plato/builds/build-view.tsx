@@ -825,7 +825,6 @@ export function BuildMenu({
             <DropdownMenuItem
               key={a}
               className="min-h-11 md:min-h-8"
-              variant={a === "cancel" ? "destructive" : "default"}
               disabled={pending}
               onClick={onSelect[a]}
             >

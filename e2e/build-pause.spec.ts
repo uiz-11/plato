@@ -159,6 +159,12 @@ test("Pause build on a running build: Pausing… names the running call, then Pa
   )
   await expect(indicator(page)).toContainText("Course building")
   expect(await menu(page)).toEqual(["Pause build", "Cancel build"])
+  // Cancel build is a plain item, as Pause build: only Delete request… is red (B1).
+  const color = (name: string) =>
+    page
+      .getByRole("menuitem", { name })
+      .evaluate((el) => getComputedStyle(el).color)
+  expect(await color("Cancel build")).toBe(await color("Pause build"))
   await shot(page, info, "B1-building-menu")
   await closeMenu(page)
 
