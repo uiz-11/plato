@@ -41,8 +41,9 @@ const SHORT = "What is a hash collision, and why does finding one break a hash?"
  */
 async function neededBoxes(page: Page): Promise<string[]> {
   const tree = await page.locator("main").ariaSnapshot()
-  return [...tree.matchAll(/- textbox "([^"]*)"/g)]
-    .map((m) => m[1])
+  // A box with no name is counted too: it cannot say it is optional.
+  return [...tree.matchAll(/- textbox(?: "([^"]*)")?/g)]
+    .map((m) => m[1] ?? "(unnamed)")
     .filter((name) => !/optional/i.test(name))
 }
 
