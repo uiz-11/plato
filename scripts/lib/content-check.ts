@@ -5,9 +5,8 @@
 //   both files are append-only.
 // - No file under a course folder published at the base is added, changed or
 //   deleted.
-// - Every course newly added to `published.json` has a random id suffix
-//   (`course:publish` adds it), so its id cannot collide with a course the
-//   app builds.
+// - Every course newly added to `published.json` has a random id suffix, so
+//   its id cannot collide with a course the app builds.
 // - Every course newly added to `published.json` passes
 //   `course:validate --publish` and the display check (§11.4), which
 //   `scripts/content-check.ts` runs on the newly published ids.
@@ -97,7 +96,7 @@ export function checkContent(
   for (const id of newlyPublished)
     if (!hasIdSuffix(id))
       errors.push(
-        `${publishedFile}: "${id}" has no random id suffix. Publish it with \`npm run course:publish\`, which adds one.`
+        `${publishedFile}: "${id}" has no random id suffix. Give it one, as in \`tides-7f3k\`, so it cannot collide with a course the app builds.`
       )
   return { errors, newlyPublished }
 }

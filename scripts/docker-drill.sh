@@ -16,8 +16,8 @@
 #      unfinished builds (T013);
 #   5. the display check passes on a fixture course in the image, with the
 #      image's own Chromium (T014).
-# Requests are written straight to SQLite and read back through the pipeline
-# endpoint, so the running server is what is checked.
+# Requests are written straight to SQLite and read back from the Library page,
+# so the running server is what is checked.
 set -euo pipefail
 
 image=${1:-plato:ci}
@@ -65,10 +65,15 @@ add_request() {
   "
 }
 
-# The open requests' ids, sorted, one per line.
+# The app's view: a page's text, through the bearer gate.
+page() {
+  curl -fsS -H "authorization: Bearer $passcode" "$url$1"
+}
+
+# The ids of the requests the Library shows, sorted, on one line.
 requests() {
-  curl -fsS -H "authorization: Bearer $passcode" "$url/api/pipeline/requests" |
-    node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).map(r=>r.id).sort().join(" ")))'
+  page /library |
+    node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log([...new Set([...s.matchAll(/Drill ([a-z])\b/g)].map(m=>m[1]))].sort().join(" ")))'
 }
 
 expect_requests() {
@@ -120,11 +125,6 @@ docker logs "$name" 2>&1 | grep -q "Restored the database" ||
 expect_requests "a" "restoring the backup"
 docker exec "$name" sh -c 'ls /data/plato.db.pre-restore-* >/dev/null' ||
   { echo "the replaced database was not kept"; exit 1; }
-
-# The app's view: a page's text, through the bearer gate.
-page() {
-  curl -fsS -H "authorization: Bearer $passcode" "$url$1"
-}
 
 # The status word beside the ChatGPT connection's light.
 connection_status() {

@@ -191,7 +191,6 @@ function actions(): ActionDeps {
     },
     catalog: () => ({
       published: readBuiltManifest(h.roots.built),
-      notBuilt: [],
     }),
     now: () => ++h.clock.t,
     course: (id) => loaded(id),
@@ -472,71 +471,21 @@ describe("deleting a course (FR-009, SC-003)", () => {
     })
   }, 60_000)
 
-  it("refuses a request the operator holds, and a course the operator published, writing nothing", async () => {
+  it("refuses a course in the deployed root, writing nothing", async () => {
     await fullCourse()
-    const r = h.submit("leap-years")
-    // The operator reserves a request with no app build (v1.1 FR-022).
-    h.db.delete(build).where(eq(build.id, r.buildId)).run()
-    h.db
-      .update(courseRequest)
-      .set({ operatorReservedAt: AT })
-      .where(eq(courseRequest.id, r.requestId))
-      .run()
+    h.submit("leap-years")
     const before = { rows: rows(), files: dataFiles() }
-
-    expect(await deleteRequest(deps(), r.requestId)).toEqual({
-      ok: false,
-      reason: "reserved",
-    })
-    // `leap-years` is the deployed fixture course: the operator's.
+    // `leap-years` is the deployed fixture course.
     expect(await deleteCourse(deps(), "leap-years")).toEqual({
       ok: false,
-      reason: "operator",
+      reason: "deployed",
     })
     expect({ rows: rows(), files: dataFiles() }).toEqual(before)
   }, 60_000)
 
-  it("refuses a request the operator holds before cancelling any of its builds", async () => {
+  it("refuses a request a deployed course was built for before cancelling any of its builds", async () => {
     const r = h.submit("leap-years")
-    // The operator reserves it once the app's build ended, and builds it
-    // in the pipeline: an active build of origin `operator` (v1.1 FR-022).
-    await h.runner.cancel(r.buildId)
-    h.db
-      .update(courseRequest)
-      .set({ operatorReservedAt: AT })
-      .where(eq(courseRequest.id, r.requestId))
-      .run()
-    const row = h.db.select().from(build).where(eq(build.id, r.buildId)).get()!
-    const op = `${r.buildId}-op`
-    h.db
-      .insert(build)
-      .values({
-        ...row,
-        id: op,
-        origin: "operator",
-        state: "queued",
-        seq: row.seq + 1,
-        finishedAt: null,
-        pauseReason: null,
-        notBuiltReason: null,
-        queueOrder: (row.queueOrder ?? row.seq) + 1000,
-      })
-      .run()
-    const before = { rows: rows(), files: dataFiles() }
-    const { runner, settled } = recording()
-
-    expect(await deleteRequest(deps(runner), r.requestId)).toEqual({
-      ok: false,
-      reason: "reserved",
-    })
-    expect(settled).toEqual([])
-    expect(loadBuild(h.db, op).state).toBe("queued")
-    expect({ rows: rows(), files: dataFiles() }).toEqual(before)
-  }, 60_000)
-
-  it("refuses a request whose course the operator published before cancelling any of its builds", async () => {
-    const r = h.submit("leap-years")
-    // The deployed catalog names the request: the operator built it.
+    // The deployed catalog names the request.
     const deployed = mkdtempSync(join(tmpdir(), "plato-deployed-"))
     scratch.push(deployed)
     cpSync(FIXTURES, deployed, { recursive: true })
@@ -553,7 +502,7 @@ describe("deleting a course (FR-009, SC-003)", () => {
         { ...deps(), roots: { ...h.roots, deployed } },
         r.requestId
       )
-    ).toEqual({ ok: false, reason: "operator" })
+    ).toEqual({ ok: false, reason: "deployed" })
     expect(loadBuild(h.db, r.buildId).state).toBe("queued")
     expect({ rows: rows(), files: dataFiles() }).toEqual(before)
   }, 60_000)
@@ -561,7 +510,7 @@ describe("deleting a course (FR-009, SC-003)", () => {
   it("keeps the rows under its id when a deployed course now has the same id, and deletes the rest", async () => {
     const x = await outlineCourse()
     seedLearner(x)
-    // The operator later deployed a course with the same id and no request:
+    // A course with the same id and no request was deployed later:
     // the catalog shows that one, so the rows under the id are its own.
     const deployed = mkdtempSync(join(tmpdir(), "plato-deployed-"))
     scratch.push(deployed)
@@ -575,7 +524,7 @@ describe("deleting a course (FR-009, SC-003)", () => {
     })
     writeFileSync(join(deployed, "published.json"), JSON.stringify(manifest))
     clearContentCache()
-    // A build of another request, such as the operator's, naming that id.
+    // A build of another request naming that id.
     const other = h.submit("leap-years")
     h.db
       .update(build)
@@ -630,25 +579,6 @@ describe("deleting a course (FR-009, SC-003)", () => {
       reason: "failed",
     })
     expect(loadBuild(h.db, r.buildId).state).toBe("queued")
-    expect({ rows: rows(), files: dataFiles() }).toEqual(before)
-  }, 60_000)
-
-  it("refuses a request the operator reserved while the delete waited for the lock", async () => {
-    const r = h.submit("leap-years", { decline: "Too broad" })
-    await h.drain()
-    const gate = deferred()
-    const held = withPublicationLock(h.roots.built, () => gate.promise)
-    const deleting = deleteRequest(deps(), r.requestId)
-    expect(await pending(deleting)).toBe(true)
-    h.db
-      .update(courseRequest)
-      .set({ operatorReservedAt: AT })
-      .where(eq(courseRequest.id, r.requestId))
-      .run()
-    const before = { rows: rows(), files: dataFiles() }
-    gate.resolve()
-    await held
-    expect(await deleting).toEqual({ ok: false, reason: "reserved" })
     expect({ rows: rows(), files: dataFiles() }).toEqual(before)
   }, 60_000)
 })

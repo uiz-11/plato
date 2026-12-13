@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, rmSync } from "node:fs"
+import { existsSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
 import { and, eq } from "drizzle-orm"
@@ -74,7 +74,6 @@ beforeEach(() => {
     },
     catalog: () => ({
       published: readBuiltManifest(h.roots.built),
-      notBuilt: [],
     }),
     now: () => ++h.clock.t,
   }
@@ -88,7 +87,6 @@ function statusOf(requestId: string) {
   return requestStatus(
     req,
     readBuiltManifest(h.roots.built),
-    [],
     readRequestBuilds(h.db)
   )
 }
@@ -180,7 +178,6 @@ describe("submitting a request (FR-007, FR-008, SC-002)", () => {
     ).toBe("Teach me about tides and the moon")
     expect(statusOf(r.requestId)).toEqual({
       status: "not_started",
-      reservedByOperator: false,
     })
     expect(activeBuilds(h.db, h.clock.t)).toEqual([])
   })
@@ -214,22 +211,6 @@ describe("building a saved request (FR-007, FR-022)", () => {
       reason: "unavailable",
     })
   }, 60_000)
-
-  it("refuses a request the operator holds", () => {
-    h.conn.active = null
-    const r = submit("leap-years")
-    h.db
-      .update(courseRequest)
-      .set({ operatorReservedAt: h.clock.t })
-      .where(eq(courseRequest.id, r.requestId))
-      .run()
-    h.conn.active = "r1"
-    expect(buildSavedRequest(deps, r.requestId)).toEqual({
-      ok: false,
-      reason: "reserved",
-    })
-    expect(activeBuilds(h.db, h.clock.t)).toEqual([])
-  })
 
   it("points at the build a request already has", () => {
     const r = submit("leap-years")
@@ -358,7 +339,6 @@ describe("cancelling (FR-010)", () => {
     expect(state(built(r)).state).toBe("cancelled")
     expect(statusOf(r.requestId)).toEqual({
       status: "not_started",
-      reservedByOperator: false,
     })
     expect(await cancelAppBuild(deps, built(r))).toEqual({
       cancelled: false,
@@ -380,7 +360,6 @@ describe("queue blocking (FR-008, FR-010, T010)", () => {
     expect(await cancelAppBuild(deps, built(a))).toEqual({ cancelled: true })
     expect(statusOf(a.requestId)).toEqual({
       status: "not_started",
-      reservedByOperator: false,
     })
     expect(h.conn.blocked.get("r1")).toBe("usage_limit")
     await h.drain()
@@ -982,48 +961,6 @@ describe("rebuilding from a step (v1.4 FR-006, T007)", () => {
     expect(canRebuild(h.db, id)).toBe(true)
   }, 60_000)
 
-  it("refuses a request with a later not-built.json decision, writing nothing", async () => {
-    const { r, id } = await pausedAtResearch()
-    failAtResearch(id)
-    const before = JSON.stringify(state(id))
-    const decided = {
-      requestId: r.requestId,
-      reason: "Not a course",
-      decidedAt: new Date(2100, 0, 1).toISOString(),
-    }
-    const real = deps.catalog
-    deps.catalog = () => ({ ...real(), notBuilt: [decided] })
-    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
-      ok: false,
-      reason: "unavailable",
-    })
-    expect(h.db.select().from(build).all()).toHaveLength(1)
-    expect(JSON.stringify(state(id))).toBe(before)
-    expect(readdirSync(h.workspaces)).toEqual([id])
-    // Without the decision the same call rebuilds.
-    deps.catalog = real
-    expect((await rebuildFromStep(deps, id, "scope")).ok).toBe(true)
-  }, 60_000)
-
-  it("refuses a request the operator holds, writing nothing", async () => {
-    const { r, id } = await pausedAtResearch()
-    failAtResearch(id)
-    h.db
-      .update(courseRequest)
-      .set({ operatorReservedAt: h.clock.t })
-      .where(eq(courseRequest.id, r.requestId))
-      .run()
-    const before = JSON.stringify(state(id))
-    expect(await rebuildFromStep(deps, id, "scope")).toEqual({
-      ok: false,
-      reason: "reserved",
-    })
-    expect(h.db.select().from(build).all()).toHaveLength(1)
-    expect(JSON.stringify(state(id))).toBe(before)
-    // The copied workspace of the refused rebuild is gone again.
-    expect(readdirSync(h.workspaces)).toEqual([id])
-  }, 60_000)
-
   it("leaves the old build paused when creating the new one fails", async () => {
     const { id } = await pausedAtResearch()
     const was = JSON.stringify(state(id))
@@ -1055,8 +992,8 @@ describe("rebuilding from a step (v1.4 FR-006, T007)", () => {
 
   it("offers the rebuild exactly where rebuildFromStep takes it (D60)", async () => {
     const offered = (id: string) => {
-      const { published, notBuilt } = deps.catalog()
-      return rebuildOffered(h.db, id, notBuilt, published)
+      const { published } = deps.catalog()
+      return rebuildOffered(h.db, id, published)
     }
     const { r, id } = await pausedAtResearch()
     expect(offered(id)).toBe(true)
@@ -1109,8 +1046,8 @@ describe("rebuilding from a step (v1.4 FR-006, T007)", () => {
   it("offers no rebuild of a declined request (D60)", async () => {
     const r = submit("leap-years", { decline: "Not a course" })
     await h.drain()
-    const { published, notBuilt } = deps.catalog()
-    expect(rebuildOffered(h.db, built(r), notBuilt, published)).toBe(false)
+    const { published } = deps.catalog()
+    expect(rebuildOffered(h.db, built(r), published)).toBe(false)
   }, 60_000)
 
   it("replaces only a build that is still paused", async () => {

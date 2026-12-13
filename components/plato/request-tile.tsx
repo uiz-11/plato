@@ -25,8 +25,7 @@ function badge(r: RequestRow): string {
  * sits in the same grid.
  *
  * A request with an in-app build opens its build page. A *Not started*
- * request has ⋯ with **Build course**, unavailable while the operator holds
- * it (*With the operator*, FR-022).
+ * request has ⋯ with **Build course**.
  */
 export function RequestTile({
   request,
@@ -38,8 +37,6 @@ export function RequestTile({
   connected?: boolean
   className?: string
 }) {
-  const reserved =
-    request.status === "not_started" && request.reservedByOperator
   const body = (
     <>
       <span className="line-clamp-2 text-sm" title={request.text}>
@@ -50,7 +47,6 @@ export function RequestTile({
       )}
       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
         <Badge variant="outline">{badge(request)}</Badge>
-        {reserved && <span>With the operator</span>}
       </span>
     </>
   )
@@ -86,7 +82,6 @@ export function RequestTile({
         <RequestMenu
           requestId={request.id}
           text={request.text}
-          reserved={reserved}
           connected={connected}
         />
       )}

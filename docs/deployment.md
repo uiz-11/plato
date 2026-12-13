@@ -4,7 +4,7 @@ Plato runs as **one** Docker container, always on, with everything it keeps (the
 
 The same steps deploy Plato on your own computer or on a server. On your own computer you open it at `http://localhost:3000`. On a server you put HTTPS in front of it ([step 6](#6-on-a-server-put-https-in-front)), because the session cookie is sent only over HTTPS.
 
-The *learner* uses the app. The *operator* maintains it: deploys it, and writes or builds courses from a Plato checkout. Often they are the same person.
+The *learner* uses the app. Whoever deploys and maintains it follows these steps; often that is the learner too.
 
 For every environment variable, see [Environment](../README.md#environment). For backups and restores, see [Backups](../README.md#backups) and [Restore](../README.md#restore).
 
@@ -49,7 +49,7 @@ Show the passcode and save it in a password manager:
 grep PLATO_PASSCODE ~/plato.env
 ```
 
-It unlocks the app, and the operator's commands use it as `PLATO_PASSCODE`. If you write your own passcode instead, it must be at least 20 characters.
+It unlocks the app. If you write your own passcode instead, it must be at least 20 characters.
 
 ## 3. Build the image
 
@@ -172,7 +172,7 @@ ChatGPT can't show usage or revoke access for the server separately. To remove a
 
 ## Upgrades
 
-New code and operator-built courses ship in the image. To upgrade, pull `main` when its CI is green, rebuild, and replace the container. The volume keeps the data, and the server migrates the database at start-up.
+New code and the courses in `content/` ship in the image. To upgrade, pull `main` when its CI is green, rebuild, and replace the container. The volume keeps the data, and the server migrates the database at start-up.
 
 ```bash
 git pull && docker build -t plato .
@@ -192,12 +192,6 @@ Each rebuild leaves the previous image behind, untagged. Remove old ones with:
 
 ```bash
 docker image prune -f
-```
-
-**Only if this install ran Plato v1 before**: after its first upgrade, run `requests:export` once. It reserves the requests the operator already has in progress, so the app doesn't build them too. A fresh install skips this. Run it from a Plato checkout with Node 24 and `npm ci` run, as in step 8. `PLATO_URL` is the app's address: `https://` and your domain on a server, or `http://localhost:3000` on your own computer.
-
-```bash
-PLATO_URL=… PLATO_PASSCODE=… npm run requests:export
 ```
 
 ## Stop, start and remove

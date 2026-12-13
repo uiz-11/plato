@@ -26,7 +26,7 @@ import { createHarness, type Harness } from "@/test/runner"
 
 import { BRIEF_OUTAGE_MS, defaultSleep } from "./drive"
 import { appPublisher, readBuiltManifest } from "./publication"
-import { enqueuePartBuild, frontOfQueue } from "./queue"
+import { enqueuePartBuild } from "./queue"
 import { continueBuild, pauseBuild, type ActionDeps } from "./requests"
 import { activeBuilds, buildDetail, buildsVersion } from "./view"
 
@@ -153,7 +153,6 @@ function actions(): ActionDeps {
     },
     catalog: () => ({
       published: readBuiltManifest(h.roots.built),
-      notBuilt: [],
     }),
     now: () => ++h.clock.t,
     course: (id) => course(id),
@@ -361,7 +360,7 @@ describe("a pause requested mid-call (D31)", () => {
     expect(existsSync(join(h.workspaces, a.buildId))).toBe(false)
     expect(h.db.select().from(buildNotice).all()).toEqual([])
     const r = readRequests(h.db).find((x) => x.id === a.requestId)!
-    expect(requestStatus(r, [], [], readRequestBuilds(h.db)).status).toBe(
+    expect(requestStatus(r, [], readRequestBuilds(h.db)).status).toBe(
       "not_started"
     )
   })
@@ -617,23 +616,6 @@ describe("the queue around a learner's pause (D32, D33)", () => {
         [a2, 2],
         [a, null],
       ])
-    }, 120_000)
-
-    it("is not held back by an earlier operator build of its request", async () => {
-      const { a } = await partsQueued()
-      const { requestId } = h.db
-        .select({ requestId: build.requestId })
-        .from(build)
-        .where(eq(build.id, a))
-        .get()!
-      h.db.$client
-        .prepare(
-          `INSERT INTO build (id, seq, request_id, origin, state, stage, pause_reason,
-             target_kind, target_id, created_at, updated_at)
-           VALUES ('op', 0, ?, 'operator', 'paused', 'write', 'interrupted', 'lesson', 'l-op', 1, 1)`
-        )
-        .run(requestId)
-      expect(frontOfQueue(h.db)?.id).toBe(a)
     }, 120_000)
 
     it("keeps a build Plato paused at the front when an earlier part ahead of it ends", async () => {

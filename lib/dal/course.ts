@@ -113,7 +113,7 @@ export interface CourseHeaderView {
   } | null
   /**
    * **Delete course…** and what its dialog lists (v1.4 D49, D50); null for a
-   * course the app did not build or whose request the operator holds.
+   * course the app did not build.
    */
   deletion: CourseDeletion | null
   /** Why the rest of the course can't be built, once per course (FR-003). */

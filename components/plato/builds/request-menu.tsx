@@ -21,19 +21,16 @@ import { useStartBuild } from "./start-build"
 
 /**
  * ⋯ on a *Not started* request (WF-C1): **Build course**, an AI entry point
- * (FR-006), and **Delete request…** (v1.4 C9). Unavailable while the operator holds the request (FR-022). A
- * connection problem opens the same dialog as New request (WF-B2).
+ * (FR-006), and **Delete request…** (v1.4 C9). A connection problem opens the same dialog as New request (WF-B2).
  */
 export function RequestMenu({
   requestId,
   text,
-  reserved,
   connected,
 }: {
   requestId: string
   /** Quoted in **Delete request…**'s dialog (v1.4 C9). */
   text: string
-  reserved: boolean
   /** Shows whose plan Build course uses (FR-005). */
   connected: boolean
 }) {
@@ -69,20 +66,15 @@ export function RequestMenu({
           <EllipsisIcon aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuItem
-            className="min-h-11 md:min-h-8"
-            disabled={reserved}
-            onClick={build}
-          >
+          <DropdownMenuItem className="min-h-11 md:min-h-8" onClick={build}>
             Build course
           </DropdownMenuItem>
           {connected && <PlanUsage className="px-2 py-1.5" />}
-          {/* v1.4 C9: after a divider, in red; held by the operator, neither acts. */}
+          {/* v1.4 C9: after a divider, in red. */}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className="min-h-11 md:min-h-8"
             variant="destructive"
-            disabled={reserved}
             onClick={() => setDeleting(true)}
           >
             Delete request…

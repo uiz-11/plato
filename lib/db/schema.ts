@@ -82,10 +82,6 @@ export const courseRequest = sqliteTable("course_request", {
   id: text("id").primaryKey(), // UUID
   text: text("text").notNull(),
   createdAt: ms("created_at").notNull(),
-  // Set when operator export reserves the request (spec FR-022). While set,
-  // the app cannot build it; a trigger in migration 0003 enforces both
-  // directions, so of two concurrent claims exactly one succeeds (SC-005).
-  operatorReservedAt: ms("operator_reserved_at"),
 })
 
 export const lessonProgress = sqliteTable(
@@ -306,9 +302,8 @@ export const chatgptConnection = sqliteTable(
 )
 
 // ---------------------------------------------------------------------------
-// v1.1: builds and their checkpoints (spec FR-008–FR-019). The app and the
-// operator CLI each keep these in their own database; the operator's mirrors
-// the requests it exported into its own `course_request`.
+// v1.1: builds and their checkpoints (spec FR-008–FR-019). Every build runs
+// in the app; v1.5's migration 0011 deleted the last builds of other origins.
 
 export const build = sqliteTable(
   "build",
@@ -395,8 +390,7 @@ export const build = sqliteTable(
       "build_course",
       sql`${t.state} <> 'done' OR ${t.courseId} IS NOT NULL`
     ),
-    // An ended build has a finish time, which orders its outcome against
-    // `not-built.json` (§7.9).
+    // An ended build has a finish time, which orders its outcomes (§7.9).
     check(
       "build_finished",
       sql`(${t.state} IN ('done', 'not_built', 'cancelled')) = (${t.finishedAt} IS NOT NULL)`

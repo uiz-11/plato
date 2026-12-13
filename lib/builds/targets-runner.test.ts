@@ -38,7 +38,7 @@ function actions(): ActionDeps {
       dropWorkspace: () => {},
       replace: () => Promise.resolve({ cancelled: false, reason: "ended" }),
     },
-    catalog: () => ({ published: [], notBuilt: [] }),
+    catalog: () => ({ published: [] }),
     now: () => h.clock.t,
   }
 }
@@ -87,6 +87,6 @@ describe("Start over by kind (D18)", () => {
 
   it("is not offered for a lesson build, which has Try again", () => {
     const r = failed("lesson")
-    expect(canStartOver(h.db, r.buildId, [])).toBe(false)
+    expect(canStartOver(h.db, r.buildId)).toBe(false)
   })
 })

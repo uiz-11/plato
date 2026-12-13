@@ -6,6 +6,7 @@
 // refresh tokens rotate, so only the server may hold and refresh them.
 
 import { spawn } from "node:child_process"
+import { createServer } from "node:http"
 
 import { eq } from "drizzle-orm"
 
@@ -18,13 +19,15 @@ import {
   type CredentialRecord,
 } from "@/lib/chatgpt/credentials"
 import type { Fetch } from "@/lib/chatgpt/id-token"
-import type { Endpoints } from "@/lib/chatgpt/provider"
+import {
+  callbackUri,
+  CALLBACK_PATH,
+  type Endpoints,
+} from "@/lib/chatgpt/provider"
 import type { Remote, ServerInfo } from "@/lib/chatgpt/transfer"
 import { openDb } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
 import { chatgptConnection, chatgptRegistration } from "@/lib/db/schema"
-
-import { connectOperator } from "./operator"
 
 // ---------------------------------------------------------------------------
 // On the learner's computer (`scripts/chatgpt-connect.ts`)
@@ -107,7 +110,7 @@ export async function connectServer(
       endpoints: opts.endpoints,
       fetch: opts.fetch,
     })
-    const result = await connectOperator(conn, open, {
+    const result = await signInHere(conn, open, {
       switchAccount: opts.switchAccount,
       timeoutMs: opts.timeoutMs,
     })
@@ -124,6 +127,92 @@ export async function connectServer(
   } finally {
     store.clear()
     db.$client.close()
+  }
+}
+
+/**
+ * Signs the learner in on this computer: a loopback callback, as in the app,
+ * then a second consent if the account has not enabled plan usage. `open`
+ * shows the learner the URL; tests play the browser there.
+ */
+export async function signInHere(
+  conn: ChatGPTConnection,
+  open: (url: string) => void | Promise<void>,
+  opts: { switchAccount?: boolean; timeoutMs?: number } = {}
+): Promise<AuthorizationResult> {
+  const active = opts.switchAccount ? null : conn.status().active
+  let result = await authorizeOnce(conn, open, {
+    registrationId: active?.id,
+    timeoutMs: opts.timeoutMs,
+  })
+  if (result.outcome === "plan_usage_off")
+    result = await authorizeOnce(conn, open, {
+      registrationId: result.registrationId,
+      enablePlanUsage: true,
+      timeoutMs: opts.timeoutMs,
+    })
+  return result
+}
+
+async function authorizeOnce(
+  conn: ChatGPTConnection,
+  open: (url: string) => void | Promise<void>,
+  opts: {
+    registrationId?: string
+    enablePlanUsage?: boolean
+    timeoutMs?: number
+  }
+): Promise<AuthorizationResult> {
+  let finish: (r: AuthorizationResult) => void
+  let fail: (e: unknown) => void
+  const done = new Promise<AuthorizationResult>((resolve, reject) => {
+    finish = resolve
+    fail = reject
+  })
+  // Rejected before it is awaited if the sign-in fails while `open` runs.
+  done.catch(() => {})
+  let attempt: string | null = null
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://127.0.0.1")
+    if (
+      url.pathname !== CALLBACK_PATH ||
+      url.searchParams.get("state") !== attempt
+    ) {
+      res.writeHead(404).end()
+      return
+    }
+    conn.completeAuthorization(url.searchParams).then(
+      (r) => {
+        res
+          .writeHead(200, { "Content-Type": "text/plain; charset=utf-8" })
+          .end("Plato: you can close this tab and return to the terminal.\n")
+        finish(r)
+      },
+      (e) => {
+        res.writeHead(500).end()
+        fail(e)
+      }
+    )
+  })
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const timer = setTimeout(
+    () => fail(new Error("Timed out waiting for ChatGPT's sign-in")),
+    opts.timeoutMs ?? 15 * 60 * 1000
+  )
+  try {
+    const port = (server.address() as { port: number }).port
+    const { url, state } = conn.beginAuthorization({
+      redirectUri: callbackUri(port),
+      registrationId: opts.registrationId,
+      enablePlanUsage: opts.enablePlanUsage,
+    })
+    attempt = state
+    await open(url)
+    return await done
+  } finally {
+    clearTimeout(timer)
+    server.closeAllConnections()
+    await new Promise((resolve) => server.close(resolve))
   }
 }
 

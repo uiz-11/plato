@@ -72,10 +72,8 @@ export interface DeleteDeps {
 /** What a delete did (v1.4 D46). */
 export type DeleteResult =
   | { ok: true }
-  /** The operator holds the request (v1.1 FR-022). */
-  | { ok: false; reason: "reserved" }
-  /** A course the operator published, or a request it built one for. */
-  | { ok: false; reason: "operator" }
+  /** A course in the deployed root, or a request one was built for. */
+  | { ok: false; reason: "deployed" }
   /** No such course or request: never there, or deleted already. */
   | { ok: false; reason: "unavailable" }
   /** Nothing was deleted; builds cancelled before stay cancelled. */
@@ -89,7 +87,7 @@ export async function deleteCourse(
   let entry
   try {
     if (readPublished(deps.roots.deployed).some((e) => e.id === courseId))
-      return { ok: false, reason: "operator" }
+      return { ok: false, reason: "deployed" }
     entry = readBuiltManifest(deps.roots.built).find((e) => e.id === courseId)
   } catch (error) {
     ;(deps.log ?? console).error(
@@ -154,10 +152,8 @@ function requestRow(db: Db, requestId: string) {
 
 /** Why the request cannot be deleted, if it cannot (FR-008). */
 function refusal(deps: DeleteDeps, requestId: string): DeleteResult | null {
-  if (requestRow(deps.db, requestId)?.operatorReservedAt != null)
-    return { ok: false, reason: "reserved" }
   if (readPublished(deps.roots.deployed).some((e) => e.requestId === requestId))
-    return { ok: false, reason: "operator" }
+    return { ok: false, reason: "deployed" }
   return null
 }
 
@@ -182,9 +178,8 @@ function deleteLocked(
 ): DeleteResult | "busy" {
   const { db, roots } = deps
   // Checked again: the lock was not held while the builds were cancelled.
-  // The operator's reservation is checked in the transaction below.
   if (readPublished(roots.deployed).some((e) => e.requestId === requestId))
-    return { ok: false, reason: "operator" }
+    return { ok: false, reason: "deployed" }
   // A rebuild or a queued lesson started meanwhile: cancel it first.
   if (activeBuildsOf(db, requestId).length > 0) return "busy"
 
@@ -208,15 +203,7 @@ function deleteLocked(
   const learnerIds = new Set(ids.filter((id) => !deployed.has(id)))
   const rowIds = [...learnerIds]
 
-  const reserved = db.transaction((tx) => {
-    // In the transaction, which takes the write lock first: the pipeline,
-    // another process, may have reserved the request since (plan "Delete").
-    const held = tx
-      .select({ at: courseRequest.operatorReservedAt })
-      .from(courseRequest)
-      .where(eq(courseRequest.id, requestId))
-      .get()
-    if (held?.at != null) return true
+  db.transaction((tx) => {
     dropFromSessions(tx, learnerIds, deps.now())
     if (rowIds.length > 0) {
       tx.delete(lessonProgress)
@@ -242,9 +229,7 @@ function deleteLocked(
     tx.delete(courseRequest).where(eq(courseRequest.id, requestId)).run()
     // The commit point: a failed write rolls every row back.
     if (kept.length !== manifest.length) writeBuiltManifest(roots.built, kept)
-    return false
   })
-  if (reserved) return { ok: false, reason: "reserved" }
   forgetDeletedNotes(learnerIds)
 
   // (3) Files. A failure is swept at the next start (`discardUncommitted`,

@@ -52,7 +52,6 @@ const input = (over: Partial<TodayInput> = {}): TodayInput => ({
   courses: [],
   requests: [],
   published: [],
-  notBuilt: [],
   ...over,
 })
 
@@ -280,7 +279,6 @@ describe("rows below the card", () => {
       ],
       requests: [],
       published: [],
-      notBuilt: [],
     })
     expect(rows.inProgress).toEqual([
       {
@@ -309,18 +307,19 @@ describe("rows below the card", () => {
         { id: "r2", text: "Built", createdAt: 2 },
         { id: "r3", text: "Refused", createdAt: 3 },
         { id: "r4", text: "Queued", createdAt: 4 },
-        { id: "r5", text: "Exported", createdAt: 5, operatorReservedAt: 9 },
+        { id: "r5", text: "Later", createdAt: 5 },
         { id: "r6", text: "Running", createdAt: 6 },
       ],
       published: [{ requestId: "r2" }],
-      notBuilt: [
-        {
-          requestId: "r3",
-          reason: "Too broad",
-          decidedAt: "2026-01-01T00:00:00Z",
-        },
-      ],
       builds: [
+        {
+          id: "b3",
+          seq: 3,
+          requestId: "r3",
+          state: "not_built",
+          notBuiltReason: "Too broad",
+          finishedAt: 7,
+        },
         {
           id: "b2",
           seq: 2,
@@ -358,42 +357,16 @@ describe("rows below the card", () => {
       },
     ])
     expect(rows.requested).toEqual([
+      { id: "r5", text: "Later", status: "not_started" },
       {
-        id: "r5",
-        text: "Exported",
-        status: "not_started",
-        reservedByOperator: true,
+        id: "r3",
+        text: "Refused",
+        buildId: "b3",
+        status: "not_built",
+        reason: "Too broad",
       },
-      { id: "r3", text: "Refused", status: "not_built", reason: "Too broad" },
-      {
-        id: "r1",
-        text: "Old",
-        status: "not_started",
-        reservedByOperator: false,
-      },
+      { id: "r1", text: "Old", status: "not_started" },
     ])
-  })
-
-  it("never links a row to an operator build, which has no build page", () => {
-    const rows = todayRows({
-      courses: [],
-      requests: [{ id: "r1", text: "Rust", createdAt: 1 }],
-      published: [],
-      notBuilt: [],
-      builds: [
-        {
-          id: "op1",
-          seq: 1,
-          origin: "operator",
-          requestId: "r1",
-          state: "building",
-          notBuiltReason: null,
-          finishedAt: null,
-        },
-      ],
-    })
-    expect(rows.builds).toHaveLength(1)
-    expect(rows.builds[0].buildId).toBeUndefined()
   })
 
   it("todayView combines the card and rows", () => {
