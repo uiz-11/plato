@@ -35,6 +35,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: "cn-toast",
+          // Every toast action is 44 px tall on a phone (#189).
+          actionButton: "max-md:!h-11 max-md:!px-3",
         },
       }}
       {...props}
