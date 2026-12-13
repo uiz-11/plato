@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import type { Db } from "../lib/db/client"
 import { LESSONS } from "../test/partial"
-import { files, rowsNaming, type SweepPlace } from "../test/sweep"
+import { files, rowsNaming, TABLES, type SweepPlace } from "../test/sweep"
 import { fakeChatGPTURL } from "./auth"
 import { publishBuiltCourse } from "./built-course"
 import { ratingsReady } from "./rating"
@@ -349,6 +349,9 @@ test("journey 9: the v1.4 stories @phone", async ({ page, context }) => {
     seed
       .request(REQUEST, "How tides work, for a weekend sailor.")
       .startLesson(COURSE, L1.id, { step: "recall", phase: "write" })
+      .guess(COURSE, L1.id, "g-caesar", "g-caesar-25")
+      .attempt("recall", COURSE, { offset: -1 })
+      .saveDraft(`short:${COURSE}:e-key-length-recall`, "longer keys")
       .note(COURSE, "q1", "high water twice a day")
       .note(COURSE, "q2", "the Moon pulls the sea")
       .schedule(COURSE, ENC.firstLessonConcepts[0], { due: 0, last: -1 })
@@ -372,8 +375,12 @@ test("journey 9: the v1.4 stories @phone", async ({ page, context }) => {
     const enc = rowsNaming(kept.db, [ENC.id])
     // The same sweep finds the course and the request before the deletes, so
     // finding nothing after them means something.
-    expect(Object.keys(rowsNaming(kept.db, [COURSE]))).toEqual(
-      expect.arrayContaining(["answer_note", "lesson_progress", "session"])
+    // Every table the sweep says can name a course holds a row of this one.
+    const courseTables = Object.entries(TABLES)
+      .filter(([, kind]) => kind === "course")
+      .map(([t]) => t)
+    expect(Object.keys(rowsNaming(kept.db, [COURSE, REQUEST])).sort()).toEqual(
+      expect.arrayContaining(courseTables)
     )
     expect(Object.keys(rowsNaming(kept.db, [NOT_BUILT]))).toEqual(
       expect.arrayContaining(["course_request", "build"])

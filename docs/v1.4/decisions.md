@@ -167,10 +167,10 @@ Decisions made while doing the tasks, one line each. Spec changes go to the main
 
   No call count is read in e2e: the server exposes none. SC-002's counts are the unit tests' (T005 `pause.test.ts`, T007 `requests.test.ts` "asks Key questions once…", T009 `pause-all.test.ts` "with each call made once" and its 5 s and 60 s cases). `plan.md` cites them. The journey adds the rebuild's confirm (with T008). Why: T013's SC-002 line.
 - **D69** (T013) **Deleting in the journey** goes through T012's buttons, not the test route.
-  - The course: an app-built course (`publishBuiltCourse`) with progress, two notes and a review due today. A second tab has its session open at Recall's write box. **Delete course…** from the header.
+  - The course: an app-built course (`publishBuiltCourse`) with a row in every table the sweep says can name a course: a lesson started, a guess, an attempt, a draft, two notes, a review due today, its request and an open session. A second tab has its session open at Recall's write box. **Delete course…** from the header.
   - The second tab's next save lands on Today and writes nothing.
   - A _Not built_ request is deleted from its build page's ⋯.
-  - Then the journey checks Today and Library (neither lists them, and the due review is gone from Today's count) and starts the next session, which runs on the other course.
+  - Then the journey checks Today and Library (neither lists them) and starts the next session, which runs on the other course.
 - **D70** (T013) **SC-003's sweep repeated after the journey.** T011's sweep helpers (`TABLES`, `rowsNaming`, `filesNaming`) move from `lib/courses/delete.test.ts` to `test/sweep.ts`, unchanged, and both the unit test and the journey import them. After the journey's deletes, the journey opens the e2e database and the built and sources folders and asserts no row and no file names the deleted course or request. A second course's rows are snapshotted before and after and must be unchanged. Why: T013's SC-003 line asks for "the sweep and snapshots from T011, repeated after the journey".
 - **D71** (T013) **Records.**
   - `plan.md` gets "### Success-criteria evidence (T013)" under "Release checks", as v1.3's did: a paragraph with the branch and the run's counts, then an `| SC | Evidence |` table naming each test.
