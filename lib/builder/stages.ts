@@ -14,6 +14,7 @@ import { cleanSourceUrl } from "@/lib/chatgpt/responses"
 import { withIdSuffix } from "@/lib/content/ids"
 import { normalizeAnswer } from "@/lib/content/normalize"
 import type { Exercise } from "@/lib/content/schema"
+import { pauseReasonOf } from "@/lib/chatgpt/connection"
 import { CORRECTIONS_PATH, readCorrections } from "@/lib/content/corrections"
 import { validateCourse } from "@/lib/content/validate"
 
@@ -1756,7 +1757,10 @@ async function checkCorrection(
         try {
           return await ctx.model.respond(task, req, opts)
         } catch (e) {
-          if (ctx.signal?.aborted) throw e
+          // A stop, a usage limit or an account problem pauses the build as
+          // anywhere else (and the step repeats after Continue); only the
+          // call's own failure is turned into an empty answer.
+          if (ctx.signal?.aborted || pauseReasonOf(e) !== null) throw e
           return { output: [] }
         }
       },

@@ -20,6 +20,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { parse } from "yaml"
 
 import * as P from "@/lib/builder/prompts"
+import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
 import { applyEvent, loadBuild } from "@/lib/builder/store"
 import { readCorrections } from "@/lib/content/corrections"
 import { deleteCourse } from "@/lib/courses/delete"
@@ -378,6 +379,32 @@ describe("corrections in the build (D11–D19)", () => {
           x.buildId === built.buildId && x.task.startsWith("check correction ")
       )
     ).toBe(false)
+  }, 120_000)
+
+  it("pauses on a usage limit during a claim check, and checks again after Continue", async () => {
+    const s = await started()
+    const [, b, c, d] = s.lessons
+    await buildLesson(s, b)
+    await buildLesson(s, c)
+    const passage = passages(s.courseId, c, 1)[0]
+    let armed = true
+    h.hook.fn = (_n, task) => {
+      if (armed && task.startsWith("check correction ")) {
+        armed = false
+        throw new ProviderError("usage_limit", emptyDiagnostics())
+      }
+    }
+    const built = await buildLesson(s, d, {
+      lessonErrors: [{ lesson: c, passage, issue: "Wrong." }],
+    })
+    // The limit paused the build as anywhere else; nothing was committed for the check.
+    expect(built.state).toBe("paused")
+    expect(loadBuild(h.db, built.buildId).pauseReason).toBe("usage_limit")
+    expect(corrections(s.courseId)).toEqual([])
+    applyEvent(h.db, built.buildId, { type: "continue" }, h.clock.t)
+    await h.drain()
+    expect(loadBuild(h.db, built.buildId).state).toBe("done")
+    expect(corrections(s.courseId).map((x) => x.passage)).toEqual([passage])
   }, 120_000)
 
   it("does not keep a correction whose confirming quote the source does not hold", async () => {
