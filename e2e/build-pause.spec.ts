@@ -222,6 +222,7 @@ test("Pause build on a running build: Pausing… names the running call, then Pa
   await expect(indicator(page)).toHaveAttribute("href", `/builds/${b}`)
   expect(await menu(page)).toEqual([
     "Continue build",
+    "Edit request…",
     "Rebuild from a step…",
     "Cancel build",
     "Delete request…",
@@ -248,6 +249,7 @@ test("Pause build on a running build: Pausing… names the running call, then Pa
   )
   expect(await menu(page)).toEqual([
     "Pause build",
+    "Edit request…",
     "Cancel build",
     "Delete request…",
   ])
@@ -292,6 +294,7 @@ test("with no call running, such as while waiting to retry, Pause build pauses a
   )
   expect(await menu(page)).toEqual([
     "Continue build",
+    "Edit request…",
     "Rebuild from a step…",
     "Cancel build",
     "Delete request…",
@@ -317,13 +320,18 @@ test("a queued build pauses at once and waits to start, for outline, lesson and 
   // Continue.
   await page.goto("/builds/b-hold")
   await expect(alert(page)).toContainText("Paused until you continue")
-  expect(await menu(page)).toEqual(["Cancel build", "Delete request…"])
+  expect(await menu(page)).toEqual([
+    "Edit request…",
+    "Cancel build",
+    "Delete request…",
+  ])
   await closeMenu(page)
 
   await page.goto("/builds/b-volc")
   await expect(status(page)).toHaveText(/^Queued · /)
   expect(await menu(page)).toEqual([
     "Pause build",
+    "Edit request…",
     "Cancel build",
     "Delete request…",
   ])
@@ -334,6 +342,7 @@ test("a queued build pauses at once and waits to start, for outline, lesson and 
   // No rebuild: no step has started (B11).
   expect(await menu(page)).toEqual([
     "Continue build",
+    "Edit request…",
     "Cancel build",
     "Delete request…",
   ])
@@ -385,6 +394,7 @@ test("an action that fails says Couldn't reach Plato and changes nothing; one on
   expect(seed.builds().find((x) => x.id === "b-volc")?.state).toBe("queued")
   expect(await menu(page)).toEqual([
     "Pause build",
+    "Edit request…",
     "Cancel build",
     "Delete request…",
   ])

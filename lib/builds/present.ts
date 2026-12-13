@@ -126,10 +126,11 @@ export function shownStageStatus(
   return state === "queued" && s.status === "paused" ? "waiting" : s.status
 }
 
-/** The build page's actions, in ⋯'s order (v1.4 actions table; D41). */
+/** The build page's actions, in ⋯'s order (v1.4 actions table; D41; v1.5 B1). */
 export const BUILD_ACTIONS = [
   "pause",
   "continue",
+  "edit",
   "rebuild",
   "cancel",
   "delete",
@@ -139,6 +140,7 @@ export type BuildAction = (typeof BUILD_ACTIONS)[number]
 export const BUILD_ACTION_LABEL: Record<BuildAction, string> = {
   pause: "Pause build",
   continue: "Continue build",
+  edit: "Edit request…",
   rebuild: "Rebuild from a step…",
   cancel: "Cancel build",
   delete: "Delete request…",
@@ -151,16 +153,23 @@ export const BUILD_ACTION_LABEL: Record<BuildAction, string> = {
  * **Rebuild from a step…** for an outline build that is paused or *Not
  * built*, once a step has started; **Cancel build** while active;
  * **Delete request…** for an outline build while its request has no course:
- * every state but *Done* (D51).
+ * every state but *Done* (D51). **Edit request…** when `editable`, which the
+ * server decides by the table (v1.5 B; `BuildPageView.edit`), and never
+ * while *Building* or pausing.
  */
 export function buildActions(
-  d: Pick<BuildDetail, "state" | "pauseReason" | "pausing" | "part" | "stages">
+  d: Pick<BuildDetail, "state" | "pauseReason" | "pausing" | "part" | "stages">,
+  editable = false
 ): BuildAction[] {
   const outline = !d.part
   const started = d.stages.some((s) => s.status !== "waiting")
   const offered: Record<BuildAction, boolean> = {
     pause: d.state === "queued" || (d.state === "building" && !d.pausing),
     continue: d.state === "paused" && d.pauseReason === "learner",
+    edit:
+      editable &&
+      outline &&
+      (d.state === "queued" || d.state === "paused" || d.state === "not_built"),
     rebuild:
       outline && (d.state === "paused" || d.state === "not_built") && started,
     cancel:
@@ -169,6 +178,20 @@ export function buildActions(
     delete: outline && d.state !== "done",
   }
   return BUILD_ACTIONS.filter((a) => offered[a])
+}
+
+/**
+ * ⋯'s three groups, divided by lines (v1.5 B1): what moves the build on,
+ * what redoes it, what ends it. A group with no item takes its divider with
+ * it.
+ */
+export const BUILD_ACTION_GROUP: Record<BuildAction, 0 | 1 | 2> = {
+  pause: 0,
+  continue: 0,
+  edit: 1,
+  rebuild: 1,
+  cancel: 2,
+  delete: 2,
 }
 
 export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {

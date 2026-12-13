@@ -10,26 +10,16 @@ import { randomUUID } from "node:crypto"
 import { and, desc, eq, gt, inArray, ne } from "drizzle-orm"
 
 import { applyEvent, type Conn } from "@/lib/builder/store"
-import { COURSE_KINDS, type BuildState } from "@/lib/builder/types"
+import { COURSE_KINDS } from "@/lib/builder/types"
 import type { ConnectionState } from "@/lib/chatgpt/state"
 import { build, buildStage, courseRequest } from "@/lib/db/schema"
 
+import { editOffer, NO_BUILD, type EditSeen } from "./edit-offer"
 import { enqueueBuild } from "./queue"
 import { usable, type ActionDeps, type ActionRunner } from "./requests"
 
-/**
- * What the dialog was opened on (D41): the request's latest outline build as
- * the page rendered it, or all null for a request with no build.
- */
-export interface EditSeen {
-  buildId: string | null
-  state: BuildState | null
-  /** Any of the build's stages has `attempts > 0` (plan: Started). */
-  started: boolean
-}
-
-/** What the dialog's button does for a state (wireframes, table B). */
-export type EditOffer = "save" | "rebuild"
+export type { EditOffer, EditSeen } from "./edit-offer"
+export { editOffer } from "./edit-offer"
 
 export type EditResult =
   /** Saved; `buildId` is the new build when it rebuilt. */
@@ -61,7 +51,7 @@ export interface EditDeps extends ActionDeps {
   runner: EditRunner
 }
 
-const NONE: EditSeen = { buildId: null, state: null, started: false }
+const NONE: EditSeen = NO_BUILD
 
 /**
  * The request's build the edit is about (D43): its latest in-app outline
@@ -89,29 +79,6 @@ export function editSeen(db: Conn, requestId: string): EditSeen {
     .where(and(eq(buildStage.buildId, latest.id), gt(buildStage.attempts, 0)))
     .get()
   return { buildId: latest.id, state: latest.state, started: !!started }
-}
-
-/**
- * Which button **Edit request…** offers (wireframes, table B), or null when
- * it is not offered: while _Building_ or pausing, once _Done_, or once the
- * request's outline published.
- */
-export function editOffer(
-  seen: EditSeen,
-  published: boolean
-): EditOffer | null {
-  if (published) return null
-  switch (seen.state) {
-    case null:
-      return "save"
-    case "queued":
-    case "paused":
-      return seen.started ? "rebuild" : "save"
-    case "not_built":
-      return "rebuild"
-    default:
-      return null
-  }
 }
 
 const same = (a: EditSeen, b: EditSeen) =>

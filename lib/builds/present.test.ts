@@ -5,6 +5,7 @@ import {
   activityByStage,
   announcement,
   BUILD_ACTION_LABEL,
+  BUILD_ACTION_GROUP,
   buildActions,
   pageStatusLine,
   pausingStageText,
@@ -394,6 +395,54 @@ describe("the learner's pause on the build page (v1.4 T006; B1–B3, B11)", () =
             ).toEqual(got)
           }
   })
+})
+
+describe("Edit request… in ⋯ (v1.5 T006; B1)", () => {
+  const detail = (over: Partial<BuildDetail> = {}): BuildDetail => ({
+    ...summary(),
+    state: "paused",
+    pauseReason: "learner",
+    stage: "research",
+    notBuiltReason: null,
+    requestText: "How tides work",
+    stages: [
+      { stage: "key_questions", status: "passed", attempts: 1, result: null },
+      { stage: "scope", status: "passed", attempts: 1, result: null },
+      { stage: "research", status: "paused", attempts: 1, result: null },
+      { stage: "write", status: "waiting", attempts: 0, result: null },
+      { stage: "check", status: "waiting", attempts: 0, result: null },
+      { stage: "publish", status: "waiting", attempts: 0, result: null },
+    ],
+    activity: [],
+    runningStep: null,
+    ...over,
+  })
+  const groups = (over: Partial<BuildDetail>, editable = true) =>
+    buildActions(detail(over), editable).map(
+      (a) => `${BUILD_ACTION_GROUP[a]}:${BUILD_ACTION_LABEL[a]}`
+    )
+
+  it("goes in the middle group, before Rebuild from a step…, so ⋯ has five items", () =>
+    expect(groups({})).toEqual([
+      "0:Continue build",
+      "1:Edit request…",
+      "1:Rebuild from a step…",
+      "2:Cancel build",
+      "2:Delete request…",
+    ]))
+
+  it.each<[string, Partial<BuildDetail>]>([
+    ["Building", { state: "building", pauseReason: null }],
+    ["Pausing", { state: "building", pauseReason: null, pausing: true }],
+    ["Done", { state: "done", pauseReason: null }],
+    ["Cancelled", { state: "cancelled", pauseReason: null }],
+    ["a lesson build", { part: { kind: "lesson", id: "l1" } }],
+  ])("is never offered for %s, even when the server says so", (_, over) =>
+    expect(groups(over)).not.toContain("1:Edit request…")
+  )
+
+  it("is offered only when the server says so", () =>
+    expect(groups({}, false)).not.toContain("1:Edit request…"))
 })
 
 describe("Rebuild from a step (v1.4 T008; B4, B5, B8; D61, D63)", () => {
