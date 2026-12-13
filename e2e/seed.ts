@@ -416,6 +416,14 @@ export class Seed {
     return this
   }
 
+  /** Ends every open session, so a new one can be seeded (one is open at most). */
+  endOpenSessions(): this {
+    this.db
+      .prepare("UPDATE session SET ended_at = ? WHERE ended_at IS NULL")
+      .run(Date.now())
+    return this
+  }
+
   /** Marks every pending shell notice shown. */
   noticesShown(): this {
     this.db.exec("UPDATE build_notice SET shown_at = 1 WHERE shown_at IS NULL")
