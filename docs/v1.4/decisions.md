@@ -82,16 +82,42 @@ Decisions made while doing the tasks, one line each. Spec changes go to the main
   1. removes its own `plato:draft:` and `plato:short-check:` keys whose draft key names the course second (`<kind>:<courseId>:…`, as T011 deletes `draft` rows);
   2. shows the toast "Deleted “<title>”." or "Deleted the request." with no Undo;
   3. calls `router.push("/library")`. The toaster is in the root layout, so the toast survives the navigation (C5).
-- **D54** (T012) Tests, on desktop and phone (Playwright):
-  - ⋯ sits right after the title or badge, and nowhere near the main button: bounding boxes.
-  - A `deployed` seeded course shows no ⋯.
-  - Two seeded courses, one fresh and one with progress, answers, notes, schedules and a queued lesson build, give the lines of D50, with zero lines left out.
-  - **Cancel** and **Esc** write nothing: after a reload the course's title is in Library and its lessons are on Today. The same check, after a delete, finds neither.
-  - "Deleting…" with both buttons disabled and Esc ignored: the action's request is held with `page.route`. The test first waits until the route has caught the request, asserts the held state, then releases it and waits for Library.
-  - A failure: the first action request is aborted with `page.route`, and the test asserts the route aborted exactly one request. The C4 line and **Try again** show, and **Try again** succeeds.
-  - Library opens with the toast, and the course is gone from Library and Today.
-  - This tab's `plato:draft:` and `plato:short-check:` keys for the course are gone, and another course's keys stay.
-  - **Delete request…** appears in an outline build page's ⋯ for _Queued_, _Paused_ and _Not built_, not for a _Done_ outline build, and not on a lesson or checkpoint build page. Its dialog quotes the text, with and without the build line.
-  - A _Not started_ tile has ⋯ with **Build course** and **Delete request…**; queued, building, paused and _Not built_ tiles have none.
-  - A `failed` result, as opposed to a thrown action, is covered in a component test of `DeleteDialog`.
-  - Mutation check with each wiring point broken.
+- **D54** (T012) Tests. Playwright runs on desktop and phone.
+  - **Offered (D49, D51).**
+    - ⋯ sits right after the title or badge, apart from the main button (bounding boxes).
+    - No ⋯ on a `deployed` seeded course, nor on a built course whose request the operator holds.
+    - A _Not started_ tile has ⋯ with **Build course** and **Delete request…**, both disabled while the operator holds the request. Queued, building, paused and _Not built_ tiles have no ⋯.
+    - On an outline build page, **Delete request…** is in ⋯ in each of _Queued_, _Building_, _Paused_, _Not built_ and _Cancelled_, asserted one by one. It is absent on a _Done_ outline build and on a lesson or checkpoint build page.
+  - **The dialog.**
+    - D50's lines from two seeded courses: one fresh, and one with progress, answers, notes, schedules and a queued lesson build. Lines that are zero are left out.
+    - The request dialog quotes the text, with and without the build line.
+    - Focus starts on **Cancel**. On a phone the footer stacks with the action above **Cancel** (y order).
+  - **Writes nothing.** **Cancel**, **Esc** and a click outside each close it and write nothing. After a reload the course's title is in Library and its lessons are on Today. The same check finds neither after a delete.
+  - **Deleting.**
+    - The action's request is held with `page.route`.
+    - The test waits until the route has caught it, then asserts "Deleting…", both buttons disabled, and that neither Esc nor a click outside closes the dialog.
+    - It then releases the request and waits for Library.
+  - **A failure.**
+    - The first action request is aborted with `page.route`. The test asserts the route aborted exactly one request.
+    - The C4 line and **Try again** show, and **Try again** succeeds.
+  - **What `page.route` matches.** Both routes take only Next's server-action requests: method `POST` with a `next-action` header. So `router.refresh()`'s RSC requests are neither held nor counted.
+  - **After the delete.**
+    - Library opens with the toast, and the course is gone from Library and Today.
+    - This tab's `plato:draft:` and `plato:short-check:` keys for the course are gone.
+    - Keys of another course stay, including one whose id starts with the deleted course's id (`<id>x:`).
+  - **`DeleteDialog` component tests.**
+    - `failed`, `reserved` and `operator` each keep the dialog open with the error line and **Try again**.
+    - `unavailable` takes the success path: the toast and `router.push("/library")`, asserted on mocks.
+  - **Mutation check.** Each wiring point, broken, makes a test go red:
+    - the delete action's call;
+    - `router.push("/library")`;
+    - the toast;
+    - the key clearing's course match (made a prefix match);
+    - `deletion` set for a `deployed` or reserved course;
+    - the header rendering ⋯;
+    - `delete` in `SHOWN`;
+    - the outline-without-a-course condition;
+    - the tile's **Delete request…** item;
+    - `onOpenChange` ignoring Esc while deleting;
+    - the disabled buttons;
+    - the `unavailable` branch.
