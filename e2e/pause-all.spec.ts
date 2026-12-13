@@ -264,3 +264,33 @@ test("an action that fails says Couldn't reach Plato and changes nothing @phone"
   })
   expect(build("b-volc")?.state).toBe("queued")
 })
+
+test("a second press while the action runs sends nothing more @phone", async ({
+  page,
+}) => {
+  seed
+    .holdQueue()
+    .request("r-volc", "Why volcanoes erupt, for a trip to Iceland.", 5)
+    .build("b-volc", "r-volc", { state: "queued" })
+    .noticesShown()
+  await page.goto("/library")
+  await expect(pauseAll(page)).toBeVisible()
+
+  // The action's request waits until released, so the button is pending.
+  let posts = 0
+  let release = () => {}
+  const held = new Promise<void>((r) => (release = r))
+  await page.route("**/library", async (route) => {
+    if (route.request().method() !== "POST") return route.continue()
+    posts++
+    await held
+    await route.continue()
+  })
+  await pauseAll(page).click()
+  await expect(button(page)).toHaveAttribute("aria-disabled", "true")
+  await button(page).click()
+  release()
+  await expect(resumeAll(page)).toBeVisible()
+  await expect(button(page)).not.toHaveAttribute("aria-disabled", "true")
+  expect(posts).toBe(1)
+})
