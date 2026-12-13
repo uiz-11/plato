@@ -143,7 +143,7 @@ Decisions made while doing the tasks, one line each. Spec changes go to the main
 - **D65** (T013) **One journey, one `test.step` per story.** `e2e/journey-9-v1-4.spec.ts` runs on desktop and phone (`@phone`), on one database, with the clock reset to 0 before and after. Its steps, named with their SC:
   1. Lesson 2 the day after Lesson 1 (SC-001).
   2. Pause with a second request running, continue, then pause and resume all builds (SC-002).
-  3. A rebuild from Scope (SC-002). It is added when T008's dialog merges.
+  3. A rebuild from Scope, confirmed first (SC-002).
   4. A course deleted with a second tab open on it, then a _Not built_ request deleted, then Today, Library and the next session checked (SC-003).
 
   The fine cases stay in each task's spec. The journey shows that the stories work together. Why: as journey 8 did for v1.3 (`journey-8-v1-3.spec.ts`).

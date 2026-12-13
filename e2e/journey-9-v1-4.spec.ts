@@ -291,6 +291,58 @@ test("journey 9: the v1.4 stories @phone", async ({ page, context }) => {
     await gate(page, { hold: null, release: true })
   })
 
+  await test.step("SC-002: a rebuild from Scope, confirmed first", async () => {
+    await gate(page, { hold: "find sources" })
+    const old = await request(page, "How tides work, for reading tide tables.")
+    await expect.poll(() => held(page)).toBe(1)
+    await page.goto(`/builds/${old}`)
+    await choose(page, "Pause build")
+    await gate(page, { release: true })
+    await expect(status(page)).toHaveText(/^Paused by you · /)
+
+    // The dialog asks first: opening it, and Not now, start nothing.
+    const count = seed.builds().length
+    const dialog = page.getByRole("alertdialog", {
+      name: "Rebuild from which step?",
+    })
+    await choose(page, "Rebuild from a step…")
+    await expect(dialog).toContainText("This uses your ChatGPT plan again.")
+    await dialog.getByRole("button", { name: "Not now" }).click()
+    await expect(dialog).toHaveCount(0)
+    expect(seed.builds()).toHaveLength(count)
+
+    await choose(page, "Rebuild from a step…")
+    await dialog.getByRole("radio", { name: /Scope/ }).click()
+    // Hold every call, so the new build is seen at the step it starts from.
+    await gate(page, { hold: "*" })
+    await dialog.getByRole("button", { name: "Rebuild from Scope" }).click()
+    await expect(page).not.toHaveURL(`/builds/${old}`)
+    const fresh = seed
+      .builds()
+      .find((b) => b.id !== old && b.state !== "cancelled")
+    expect(fresh).toBeDefined()
+    await expect(page).toHaveURL(`/builds/${fresh!.id}`)
+    expect(build(old)?.state).toBe("cancelled")
+    // From Scope: Key questions keeps its result; Scope runs again.
+    const stage = (st: string) =>
+      page.locator(`[data-slot=build-stages] > li[data-stage=${st}]`)
+    await expect(stage("key_questions")).toHaveAttribute(
+      "data-status",
+      "passed"
+    )
+    await expect.poll(() => held(page)).toBe(1)
+    await expect(stage("scope")).toHaveAttribute("data-status", "running")
+
+    // Done with it: cancel, so the deletes start clean.
+    await choose(page, "Cancel build")
+    await page
+      .getByRole("alertdialog", { name: "Cancel this build?" })
+      .getByRole("button", { name: "Cancel build" })
+      .click()
+    await expect(status(page)).toHaveText("Cancelled")
+    await gate(page, { hold: null, release: true })
+  })
+
   await test.step("SC-003: a course deleted with a second tab open, then a Not built request, then Today, Library and the next session", async () => {
     publishBuiltCourse(COURSE, REQUEST)
     seed
