@@ -8,6 +8,8 @@ import {
   buildActions,
   pageStatusLine,
   pausingStageText,
+  PAUSE_ALL_LABEL,
+  pauseAllButton,
   runningCall,
   shownStageStatus,
   formatAgo,
@@ -389,5 +391,52 @@ describe("the learner's pause on the build page (v1.4 T006; B1–B3, B11)", () =
               [...got].sort((x, y) => order.indexOf(x) - order.indexOf(y))
             ).toEqual(got)
           }
+  })
+})
+
+describe("the sidebar's Pause all / Resume all button (v1.4 B9; D55)", () => {
+  type B = Parameters<typeof pauseAllButton>[0][number]
+  const queued: B = { state: "queued", pauseReason: null, pausing: false }
+  const building: B = { state: "building", pauseReason: null, pausing: false }
+  const pausing: B = { state: "building", pauseReason: null, pausing: true }
+  const byYou: B = { state: "paused", pauseReason: "learner", pausing: false }
+  const byPlato: B = {
+    state: "paused",
+    pauseReason: "usage_limit",
+    pausing: false,
+  }
+  const interrupted: B = { ...byPlato, pauseReason: "interrupted" }
+
+  it("is ⅱ while any build is Queued, Building (not pausing) or paused by Plato", () => {
+    expect(pauseAllButton([queued])).toBe("pause")
+    expect(pauseAllButton([building])).toBe("pause")
+    expect(pauseAllButton([byPlato])).toBe("pause")
+    expect(pauseAllButton([interrupted])).toBe("pause")
+    expect(pauseAllButton([byYou, building])).toBe("pause")
+    expect(pauseAllButton([pausing, queued])).toBe("pause")
+  })
+
+  it("checks rows top to bottom: one paused by Plato and one by the learner is ⅱ", () => {
+    expect(pauseAllButton([byPlato, byYou])).toBe("pause")
+    expect(pauseAllButton([byYou, byPlato])).toBe("pause")
+  })
+
+  it("is ▷ when every build is paused by the learner or Pausing…, which counts as the learner's", () => {
+    expect(pauseAllButton([byYou])).toBe("resume")
+    expect(pauseAllButton([byYou, byYou])).toBe("resume")
+    // B2 draws ▷ beside a lone Pausing… build.
+    expect(pauseAllButton([pausing])).toBe("resume")
+    expect(pauseAllButton([pausing, byYou])).toBe("resume")
+  })
+
+  it("is absent with no active build", () => {
+    expect(pauseAllButton([])).toBeNull()
+  })
+
+  it("names each state as its tooltip and accessible name", () => {
+    expect(PAUSE_ALL_LABEL).toEqual({
+      pause: "Pause all builds",
+      resume: "Resume all builds",
+    })
   })
 })

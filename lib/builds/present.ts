@@ -308,3 +308,32 @@ export function oneLineReason(reason: string): string {
     ? `${chars.slice(0, REASON_CHARS).join("")}…`
     : line
 }
+
+/** The sidebar line's button: ⅱ, ▷, or none (v1.4 B9; D55). */
+export type PauseAllState = "pause" | "resume"
+
+export const PAUSE_ALL_LABEL: Record<PauseAllState, string> = {
+  pause: "Pause all builds",
+  resume: "Resume all builds",
+}
+
+/**
+ * The sidebar button's state from the active builds, by B9's table, its
+ * rows checked top to bottom (D55): any build *Queued*, *Building* and not
+ * pausing, or paused by Plato gives ⅱ; otherwise, with any build left,
+ * every one is paused by the learner or *Pausing…* (which counts as the
+ * learner's), so ▷; with no active build there is no button.
+ */
+export function pauseAllButton(
+  builds: readonly Pick<BuildSummary, "state" | "pauseReason" | "pausing">[]
+): PauseAllState | null {
+  const pausable = builds.some(
+    (b) =>
+      b.state === "queued" ||
+      (b.state === "building" && !b.pausing) ||
+      (b.state === "paused" && b.pauseReason !== "learner")
+  )
+  if (pausable) return "pause"
+  if (builds.length > 0) return "resume"
+  return null
+}
