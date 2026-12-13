@@ -1,8 +1,7 @@
 "use client"
 
-import { useEffect, useId, useRef, useState, useTransition } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import Link from "next/link"
-import { unstable_rethrow, useRouter } from "next/navigation"
 import {
   CheckIcon,
   CircleIcon,
@@ -44,6 +43,7 @@ import {
   formatAgo,
   formatDuration,
   isLongRequest,
+  oneLineReason,
   pageStatusLine,
   pausingStageText,
   shownStageStatus,
@@ -62,6 +62,7 @@ import { useBuildEvents } from "./build-events"
 import { RebuildDialog } from "./rebuild-dialog"
 import { ManageUsageButton, USAGE_LIMIT } from "./start-build"
 import { TryAgainButton } from "./try-again"
+import { useAction } from "./use-action"
 
 // The build page (spec FR-015, FR-016; WF-D1–D4): the only place with stages
 // and detail. One terminal-style view: each stage, its status and its log.
@@ -114,7 +115,7 @@ export function BuildView({ view }: { view: BuildPageView }) {
   // A failed outline step says why when the page has no card (B4; D63).
   const failedReason =
     d.state === "not_built" && !d.part && view.canRebuild
-      ? d.notBuiltReason
+      ? d.notBuiltReason && oneLineReason(d.notBuiltReason)
       : null
 
   return (
@@ -431,24 +432,6 @@ function Log({
       ))}
     </ul>
   )
-}
-
-/** A runnable action with its pending state and failure toast. */
-function useAction() {
-  const [pending, startTransition] = useTransition()
-  const router = useRouter()
-  function run<T>(action: () => Promise<T>, then: (r: T) => void) {
-    startTransition(async () => {
-      try {
-        then(await action())
-      } catch (err) {
-        unstable_rethrow(err)
-        toast.error("Couldn't reach Plato. Try again.")
-      }
-      router.refresh()
-    })
-  }
-  return { pending, run }
 }
 
 /** The alert at the top of the page for each state (WF-D2–D4). */
