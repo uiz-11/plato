@@ -150,6 +150,22 @@ If the manifest is renamed and the commit then fails, the course is hidden while
 - No real build: stages and prompts are unchanged. `npm run builder:eval` runs for the `lib/builder/` changes.
 - QA's reserved time is in `tasks.md`; it is not cut.
 
+### Success-criteria evidence (T013)
+
+Run on branch `feat/v1.4-t013` with `main` merged in:
+
+- `npm test`: 2306 passed, 2 failed (the two known `/dev/shm` cases of `lib/env.test.ts`, which fail on macOS only).
+- `npm run typecheck` and `npm run lint`: clean.
+- `npm run e2e`: 360 passed, 2 skipped (phone-only tests on the desktop project), 0 failed, desktop and phone projects.
+
+Journey 9 (`e2e/journey-9-v1-4.spec.ts`) goes through every story in one run with the fixture builder and no real build. It was mutated at its call sites: six changes, each made it fail (see the PR).
+
+| SC | Evidence |
+| --- | --- |
+| SC-001 | Journey 9 step "SC-001: Lesson 2 the day after Lesson 1, with one concept due and a short answer in Recall". From Guess first to _Lesson 2 complete_, the step reads, on each screen, the text boxes the page asks for (visible textboxes whose name does not say "optional", D67). It asserts exactly two: Recall's write box and the short answer. The lead-in's optional review answer box is not counted. The estimate is 690 s, at most 11.5 minutes: `lib/content/derive.test.ts` "is exactly 690 s in the flow review's case (SC-001, D25)". |
+| SC-002 | **Calls, counted by the fixture model:** `lib/builds/pause.test.ts` "leaves the build Building until the call ends, then commits the step, starts no new step and pauses as learner" (each committed step run once on Continue); `lib/builds/requests.test.ts` "asks Key questions once over pause, continue and rebuild from Scope"; `lib/builds/pause-all.test.ts` "pauses every build as the learner's, then resumes them as X, Y, Z, W with each call made once". **The 5 s and 60 s checks:** `pause.test.ts` "starts another request's build within 5 s of the pause, which then makes its next call"; in the same `pause-all.test.ts` case, no call starts in 60 s once every build is paused, and the first build in the queue makes its next call within 5 s of Resume all. **Journey 9 step "SC-002: pause with a second request running, continue, pause and resume all builds":** two requests through the UI, with the builder gate holding calls. The other build makes its next call while the first is paused; the first rejoins behind it on Continue; after Resume all, the first in the queue makes the next call. **Journey 9 step "SC-002: a rebuild from Scope, confirmed first":** opening the dialog and Not now start nothing; on confirm the new build keeps Key questions' result and runs Scope again. |
+| SC-003 | **Unit:** `lib/courses/delete.test.ts` "leaves no record or file that refers to it, and the other course's rows and files as they were" and "deletes a Not built request the same way, and it does not come back as Not started". **Journey 9 step "SC-003: …":** a course with progress, two notes and a due review is deleted from its header while a second tab has its session open at Recall's write box. The second tab's next save lands on Today and writes nothing. A _Not built_ request is deleted from its build page. Today and Library list neither, and the next session starts on the course that is left. T011's sweep (`test/sweep.ts`, D70) is repeated on the e2e database and on Plato's data folders: no row and no file names the course, its request or the _Not built_ request. The other course's rows are as they were. Before the deletes, the same sweep finds them. |
+
 ## Open questions
 
 None.

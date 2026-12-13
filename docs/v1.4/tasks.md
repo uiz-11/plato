@@ -41,7 +41,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 4 — Release
 
-- [ ] T013 Pass CI and an e2e journey through every story: Lesson 2 the day after Lesson 1 with one concept due and a short answer in Recall; pause with a second request running meanwhile, continue, pause and resume all builds, and a rebuild from Scope with the fixture builder; a course with progress, notes and due reviews deleted with a second tab open, and a _Not built_ request deleted, then Today, Library and the next session checked. Record in `plan.md` each SC with its evidence:
+- [x] T013 Pass CI and an e2e journey through every story: Lesson 2 the day after Lesson 1 with one concept due and a short answer in Recall; pause with a second request running meanwhile, continue, pause and resume all builds, and a rebuild from Scope with the fixture builder; a course with progress, notes and due reviews deleted with a second tab open, and a _Not built_ request deleted, then Today, Library and the next session checked. Record in `plan.md` each SC with its evidence:
   - SC-001: the estimate of the flow review's case (T003) and the typing count of the journey's lesson, counted as the text fields the e2e fills from Guess first to _Lesson N complete_, with the optional review answer box left out: two (Recall's write box and the short answer), and the test fails on any other number. No real build is needed in v1.4: stages and prompts are unchanged, and the fixture builder covers pause and rebuild.
   - SC-002: the fixture model's call counts from T005, T007 and T009, the 5 s and 60 s checks from T005 and T009, and the journey's rebuild confirmed first.
   - SC-003: the sweep and snapshots from T011, repeated after the journey.
