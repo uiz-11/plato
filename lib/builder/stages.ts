@@ -151,8 +151,8 @@ export interface StageContext extends TaskContext {
   displayCheck: DisplayCheck | null
   /**
    * Whether corrections are written (v1.5 D18): the review asks for them and
-   * Check keeps the backed ones. Off on `main` until a correction shows in
-   * the app (T004); a test turns it on.
+   * Check keeps the backed ones. On in the app since T004 (D38), when a
+   * correction began to show; a test can turn it off.
    */
   corrections: boolean
   publish: Publisher

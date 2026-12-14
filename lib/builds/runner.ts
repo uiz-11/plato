@@ -101,7 +101,7 @@ export interface RunnerDeps {
   displayCheck?: DisplayCheck | null
   /**
    * Builds write corrections (v1.5 D18). Left out on `main` until a
-   * correction shows in the app (T004); a test turns it on.
+   * correction shows in the app (T004, D38); on unless a test says false.
    */
   corrections?: boolean
   /** Makes a build's publisher. Defaults to `appPublisher`. */
@@ -654,7 +654,7 @@ export class BuildRunner {
           : {}),
         takenIds: () => takenCourseIds(this.deps.roots),
         displayCheck: this.deps.displayCheck ?? null,
-        corrections: this.deps.corrections ?? false,
+        corrections: this.deps.corrections ?? true,
         fetchPage: this.deps.fetchPage,
         approveRepeat: this.approvals.delete(buildId),
         keepApproval: () => void this.approvals.add(buildId),

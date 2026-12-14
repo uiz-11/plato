@@ -74,6 +74,8 @@ describe("the shown course shape", () => {
         }) as Node
       )
       allowed.delete("exercises[].unresolved")
+      // Set when the course loads, from the corrections (v1.5 D31).
+      allowed.delete("exercises[].affectedAt")
       // One link of a lesson is recommended, so only one list shows the key.
       allowed.delete("beyond.notCovered[].links[].recommended")
       expect([...usedKeys(example)].sort()).toEqual([...allowed].sort())

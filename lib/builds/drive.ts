@@ -52,7 +52,7 @@ export interface DriveDeps {
   onDone?: DoneHook
   takenIds: () => ReadonlySet<string>
   displayCheck?: DisplayCheck | null
-  /** Write corrections (v1.5 D18). */
+  /** Write corrections (v1.5 D18); on unless a test says false (D38). */
   corrections?: boolean
   fetchPage?: (url: string, signal?: AbortSignal) => Promise<FetchedPage>
   /** The learner approved repeating an interrupted step (FR-013). */
@@ -181,7 +181,7 @@ export async function driveBuild(deps: DriveDeps): Promise<void> {
           onDone: deps.onDone,
           takenIds: deps.takenIds,
           displayCheck: deps.displayCheck ?? null,
-          corrections: deps.corrections ?? false,
+          corrections: deps.corrections ?? true,
           fetchPage: deps.fetchPage,
           signal: controller.signal,
           store,

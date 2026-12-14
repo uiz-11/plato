@@ -48,6 +48,7 @@ import {
 } from "@/lib/engine/status"
 
 import { readBuildBlock } from "./chatgpt"
+import { lessonCorrections } from "@/lib/content/lesson-corrections"
 import { briefCorrections } from "./corrections"
 import type { BriefView } from "./player"
 import { courseDeletion } from "./delete-view"
@@ -360,9 +361,7 @@ export async function getSyllabusView(courseId: string): Promise<SyllabusView> {
           ),
           reread: status === "completed" ? reread(id) : null,
           corrections:
-            status === "completed"
-              ? c.loaded.corrections.filter((x) => x.lesson === id).length
-              : 0,
+            status === "completed" ? lessonCorrections(c.loaded, id).length : 0,
           // Only a built lesson can be skipped (lessons.ts refuses others).
           menu: !c.loaded.lessonsById.has(id)
             ? null
