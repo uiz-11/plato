@@ -44,3 +44,27 @@ export function lessonCorrections(
   byLesson.set(lessonId, out)
   return out
 }
+
+/**
+ * The correction an affected exercise is shown with (v1.5 D35): the first one
+ * in the file that names it, what is right and its source's number; null when
+ * none does.
+ */
+export function exerciseCorrection(
+  course: LoadedCourse,
+  lessonId: string,
+  exerciseId: string
+): { right: ViewCorrection["right"]; number: number | null } | null {
+  const loaded = course.lessonsById.get(lessonId)
+  const c = course.corrections.find(
+    (x) => x.lesson === lessonId && x.exercises.includes(exerciseId)
+  )
+  if (!loaded || !c) return null
+  return {
+    right: renderInline(c.right, {
+      sourceNumbers: course.sourceNumbers,
+      lesson: loaded.lesson,
+    }),
+    number: course.sourceNumbers.get(c.source) ?? null,
+  }
+}

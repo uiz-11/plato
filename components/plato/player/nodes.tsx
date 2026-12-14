@@ -3,6 +3,7 @@
 // look-back (v1.3 D12), so no Markdown or KaTeX code reaches the browser.
 
 import { Brief, renderContent } from "@/components/plato/content"
+import { CorrectionBox } from "@/components/plato/correction"
 import type { RenderedOptions } from "@/lib/content/render"
 import type {
   BriefView,
@@ -35,9 +36,21 @@ export function exerciseItem(
     sentences: options(r.sentences),
     fixes: options(r.fixes),
   }
+  // The box an affected exercise shows above its prompt (v1.5 D36).
+  const correction = view.correction ? (
+    <CorrectionBox
+      id={`exercise-correction-${view.exercise.id}`}
+      courseId={courseId}
+      number={view.correction.number}
+      newTab
+    >
+      {renderContent(view.correction.right, ctx)}
+    </CorrectionBox>
+  ) : undefined
   return {
     exercise: view.exercise,
     nodes,
+    correction,
     briefKey: view.briefKey,
     draftKey: view.draftKey,
   }

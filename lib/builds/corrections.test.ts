@@ -208,7 +208,7 @@ describe("corrections in the build (D11–D19)", () => {
   it("writes nothing and asks for nothing while corrections are off", async () => {
     const s = await started()
     h.close()
-    h = createHarness() // off, as on main until T004
+    h = createHarness({ corrections: false }) // the switch off (D38)
     const r = h.submit(FIXTURE)
     h.db
       .update(build)
@@ -557,7 +557,7 @@ describe("corrections in the build (D11–D19)", () => {
   }, 120_000)
 
   it("asks for nothing more and lists no sources while corrections are off", async () => {
-    h = createHarness()
+    h = createHarness({ corrections: false })
     const r = h.submit(FIXTURE)
     h.db
       .update(build)

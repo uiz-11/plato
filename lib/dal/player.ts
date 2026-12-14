@@ -20,6 +20,8 @@ import {
   type RenderedExercise,
   type RenderedLesson,
 } from "@/lib/content/render"
+import type { MarkedAnswer } from "@/lib/engine/marking"
+import { affectedFrom, answeredAfterCorrection } from "@/lib/content/affected"
 import { getCourse } from "@/lib/content/load"
 import type { Exercise, Lesson, Link } from "@/lib/content/schema"
 import {
@@ -136,7 +138,11 @@ import type {
 import type { ViewCorrection } from "@/lib/content/corrections-view"
 
 import { queueFollowUps } from "./build-follow"
-import { briefCorrections } from "./corrections"
+import {
+  briefCorrections,
+  exerciseCorrectionOf,
+  type ExerciseCorrection,
+} from "./corrections"
 import { DalError } from "./errors"
 import { cutNoteText } from "./notes"
 import {
@@ -191,6 +197,8 @@ export interface ExerciseItemView {
   exercise: Exercise
   rendered: RenderedExercise
   briefKey: string
+  /** The correction an affected exercise is shown with (v1.5 D35). */
+  correction?: ExerciseCorrection
   /** A short answer's draft key, where it can be answered (Recall). */
   draftKey?: string
 }
@@ -851,6 +859,7 @@ export function exerciseItem(
     exercise,
     rendered: r,
     briefKey: briefKey(rendered.courseId, rendered.lessonId),
+    ...exerciseCorrectionOf(rendered.courseId, rendered.lessonId, exercise),
   }
 }
 
@@ -1533,7 +1542,16 @@ function applyReviewEvent(
     eq(conceptSchedule.conceptId, item.conceptId)
   )
   const sched = tx.select().from(conceptSchedule).where(where).get()
-  if (sched) {
+  // An exercise a correction affects, answered after it, is never scored: a
+  // block saved before the correction leaves the schedule as it was (D33).
+  const version = item.version
+  const affected =
+    version.kind === "exercise" &&
+    answeredAfterCorrection(
+      lesson.exercises.find((e) => e.id === version.exerciseId) ?? {},
+      at
+    )
+  if (sched && !affected) {
     const touched = reviewEventConcepts(
       item.leadIn
         ? {
@@ -1552,7 +1570,7 @@ function applyReviewEvent(
     }
   }
 
-  const grown = reviewQueueAfter(queue, pos.index, marked)
+  const grown = affected ? null : reviewQueueAfter(queue, pos.index, marked)
   return {
     position: { unit: "reviews", index: pos.index, answered: env.id },
     ...(grown ? { reviewQueue: grown } : {}),
@@ -1715,22 +1733,27 @@ function completeLessonRow(
     .where(where)
     .run()
   // An unresolved exercise does not count toward the first interval (FR-017).
+  // One a correction affects counts only if answered strictly before it (D33).
   const conceptsOf = new Map(
-    lesson.exercises.filter((e) => !e.unresolved).map((e) => [e.id, e.concepts])
+    lesson.exercises
+      .filter((e) => !e.unresolved)
+      .map((e) => [e.id, { concepts: e.concepts, from: affectedFrom(e) }])
   )
   const results = tx
     .select({
       exerciseId: attempt.exerciseId,
       grade: attempt.grade,
       isRetry: attempt.isRetry,
+      answeredAt: attempt.answeredAt,
     })
     .from(attempt)
     .where(and(eq(attempt.courseId, courseId), eq(attempt.context, "recall")))
     .all()
     .flatMap((a) => {
-      const concepts = a.exerciseId ? conceptsOf.get(a.exerciseId) : undefined
-      return concepts && a.grade
-        ? [{ concepts, grade: a.grade, isRetry: a.isRetry }]
+      const one = a.exerciseId ? conceptsOf.get(a.exerciseId) : undefined
+      const counts = one && (one.from === null || a.answeredAt < one.from)
+      return one && counts && a.grade
+        ? [{ concepts: one.concepts, grade: a.grade, isRetry: a.isRetry }]
         : []
     })
   for (const s of lessonCompletionSchedules(
@@ -1989,9 +2012,19 @@ function applyLessonEvent(
       const id = queue[position.index]
       const exercise = lesson.exercises.find((e) => e.id === id)
       if (!exercise) throw new Error(`No Recall exercise at ${position.index}`)
+      // A short answer a correction affects is stored as written, with no
+      // rating or mark (v1.5 D37).
+      const unrated =
+        event.answer.kind === "exercise" &&
+        event.answer.response.type === "short" &&
+        "unrated" in event.answer.response
       let marked
       try {
-        marked = markExerciseItem(exercise, event.answer, "recall")
+        if (unrated && !answeredAfterCorrection(exercise, at))
+          throw new Error("This exercise is not affected by a correction")
+        marked = unrated
+          ? { correct: null, confidence: null, selfMark: null, grade: null }
+          : markExerciseItem(exercise, event.answer, "recall")
       } catch (error) {
         throw bad(error instanceof Error ? error.message : String(error))
       }
@@ -2017,9 +2050,12 @@ function applyLessonEvent(
           .run()
       // Recall exercises set only the first interval, at completion (R5).
       // An unresolved one is never scored, so never retried (FR-017).
-      const grown = exercise.unresolved
-        ? null
-        : recallQueueAfter(queue, position.index, marked)
+      const grown =
+        exercise.unresolved ||
+        answeredAfterCorrection(exercise, at) ||
+        marked.grade === null
+          ? null
+          : recallQueueAfter(queue, position.index, marked as MarkedAnswer)
       tx.update(lessonProgress)
         .set({
           position,

@@ -9,6 +9,8 @@ import { stringify } from "yaml"
 import { LESSONS, PARTIAL_ID, partialRoot } from "@/test/partial"
 
 import { lessonCorrections } from "./lesson-corrections"
+import { reviewVersions } from "@/lib/engine/schedule"
+
 import { loadCourseDir } from "./load"
 
 let root = ""
@@ -86,5 +88,73 @@ describe("lessonCorrections", () => {
     ])
     expect(c.corrections).toHaveLength(2)
     expect(lessonCorrections(c, first.id)).toEqual([])
+  })
+})
+
+describe("affected exercises (v1.5 T004, D31, D32)", () => {
+  const at = "2026-12-12T10:00:00.000Z"
+  const flagged = (c: ReturnType<typeof course>) =>
+    c.lessonsById
+      .get(first.id)!
+      .lesson.exercises.filter((e) => e.affectedAt)
+      .map((e) => [e.id, e.affectedAt])
+
+  it("flags the exercises a correction names, at its earliest `at`", () => {
+    const c = course([
+      {
+        ...entry("one key", "lesson-hash-functions"),
+        exercises: [
+          "e-shared-key-review",
+          "e-kerckhoffs-review",
+          "x-secrets-key", // a checkpoint exercise: never flagged (D34)
+          "nope",
+        ],
+        at: "2026-12-12T12:00:00.000Z",
+      },
+      {
+        ...entry("Because there are only 26", "lesson-hash-functions"),
+        exercises: ["e-shared-key-review"],
+        at,
+      },
+    ])
+    expect(flagged(c)).toEqual([
+      ["e-shared-key-review", at],
+      ["e-kerckhoffs-review", "2026-12-12T12:00:00.000Z"],
+    ])
+    // Nothing of another lesson, and no checkpoint exercise, is flagged.
+    expect(
+      c.lessonsById.get(second.id)!.lesson.exercises.filter((e) => e.affectedAt)
+    ).toEqual([])
+    for (const list of c.checkpoints.values())
+      expect(list.filter((e) => e.affectedAt)).toEqual([])
+  })
+
+  it("flags nothing without a correction, and ignores an authored value", () => {
+    expect(flagged(course(null))).toEqual([])
+    expect(
+      flagged(course([entry("one key", "lesson-hash-functions")]))
+    ).toEqual([])
+  })
+
+  it("leaves a flagged exercise out of a concept's review versions", () => {
+    const concept = "c-shared-key"
+    const all = course(null)
+    const lesson = all.lessonsById.get(first.id)!.lesson
+    const before = reviewVersions(lesson, concept).filter(
+      (v) => v.kind === "exercise"
+    )
+    expect(before.length).toBeGreaterThan(0)
+    const c = course([
+      {
+        ...entry("one key", "lesson-hash-functions"),
+        exercises: before.map((v) => (v as { exerciseId: string }).exerciseId),
+      },
+    ])
+    const after = reviewVersions(c.lessonsById.get(first.id)!.lesson, concept)
+    expect(after.filter((v) => v.kind === "exercise")).toEqual([])
+    // The recall prompts stay.
+    expect(after.filter((v) => v.kind === "prompt").length).toBe(
+      reviewVersions(lesson, concept).filter((v) => v.kind === "prompt").length
+    )
   })
 })

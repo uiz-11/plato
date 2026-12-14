@@ -116,7 +116,13 @@ export function RecallExercises({
     given: ExerciseItemAnswer,
     opts?: { next?: boolean; onSent?: () => void }
   ) => {
-    const marked = markExerciseItem(item.exercise, given, "recall")
+    // A short answer a correction affects is stored as written, unmarked
+    // (v1.5 D37); the server checks it is affected.
+    const unrated =
+      given.response.type === "short" && "unrated" in given.response
+    const marked = unrated
+      ? null
+      : markExerciseItem(item.exercise, given, "recall")
     const id = newEventId()
     player.send(
       { kind: "answer", answer: given },
@@ -124,13 +130,16 @@ export function RecallExercises({
       { id, onSent: opts?.onSent }
     )
     // The same re-queue the server applies, so both queues stay equal.
-    const grown = isWrongSure(marked)
-      ? requeueWrongSure(items, index, keyOf)
-      : null
+    // An affected exercise is never scored, so never requeued (D33). The
+    // client takes a flag as already in force: a published correction is past.
+    const grown =
+      marked && !item.exercise.affectedAt && isWrongSure(marked)
+        ? requeueWrongSure(items, index, keyOf)
+        : null
     if (grown) setItems(grown)
     if (opts?.next) {
       next(id)
-    } else {
+    } else if (marked) {
       setAnswered({ attemptId: id, exercise: { answer: given, marked } })
     }
   }
@@ -156,7 +165,7 @@ export function RecallExercises({
         item={item}
         answered={answered?.exercise ?? null}
         requeued={
-          answered
+          answered && !item.exercise.affectedAt
             ? showsRequeueNote(items, index, keyOf, answered.exercise.marked)
             : false
         }

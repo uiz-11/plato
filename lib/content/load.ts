@@ -529,6 +529,7 @@ export function loadCourseDir(
     return value
   }
 
+  const corrections = built ? readCorrections(dir, new Set(built.order)) : []
   const lessons: LoadedLesson[] = []
   const seen = new Set<string>()
   for (const [m, mod] of course.modules.entries()) {
@@ -548,6 +549,7 @@ export function loadCourseDir(
         lessonId
       )
       const brief = readText(root, join(dir, "lessons", `${lessonId}.md`))
+      flagAffected(lesson, corrections)
       lessons.push({
         lesson,
         brief,
@@ -620,10 +622,28 @@ export function loadCourseDir(
     checkpoints,
     published,
     sourceNumbers: sourceNumbers(course),
-    corrections: built ? readCorrections(dir, new Set(built.order)) : [],
+    corrections,
     lessonCount: lessonCount(course),
     lengthSeconds,
     lengthLabel: formatCourseLength(lengthSeconds),
+  }
+}
+
+/**
+ * Sets `affectedAt` on each exercise of `lesson` that a correction names: the
+ * earliest `at` of those (v1.5 D31). A checkpoint's exercises are never
+ * flagged (D34).
+ */
+function flagAffected(lesson: Lesson, corrections: readonly Correction[]) {
+  // Never authored: a value in the file is dropped.
+  for (const e of lesson.exercises) delete e.affectedAt
+  for (const c of corrections) {
+    if (c.lesson !== lesson.id) continue
+    for (const id of c.exercises) {
+      const e = lesson.exercises.find((x) => x.id === id)
+      if (e && (!e.affectedAt || Date.parse(c.at) < Date.parse(e.affectedAt)))
+        e.affectedAt = c.at
+    }
   }
 }
 

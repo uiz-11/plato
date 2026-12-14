@@ -218,7 +218,10 @@ export function reviewVersions(
     ...lesson.exercises
       .filter(
         (e) =>
-          e.pool === "review" && !e.unresolved && e.concepts.includes(conceptId)
+          e.pool === "review" &&
+          !e.unresolved &&
+          !e.affectedAt &&
+          e.concepts.includes(conceptId)
       )
       .map((e) => ({ kind: "exercise" as const, exerciseId: e.id })),
   ]
