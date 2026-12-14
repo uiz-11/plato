@@ -20,6 +20,7 @@ import {
   type RenderedExercise,
   type RenderedLesson,
 } from "@/lib/content/render"
+import type { MarkedAnswer } from "@/lib/engine/marking"
 import { affectedFrom, answeredAfterCorrection } from "@/lib/content/affected"
 import { getCourse } from "@/lib/content/load"
 import type { Exercise, Lesson, Link } from "@/lib/content/schema"
@@ -2004,9 +2005,19 @@ function applyLessonEvent(
       const id = queue[position.index]
       const exercise = lesson.exercises.find((e) => e.id === id)
       if (!exercise) throw new Error(`No Recall exercise at ${position.index}`)
+      // A short answer a correction affects is stored as written, with no
+      // rating or mark (v1.5 D37).
+      const unrated =
+        event.answer.kind === "exercise" &&
+        event.answer.response.type === "short" &&
+        "unrated" in event.answer.response
       let marked
       try {
-        marked = markExerciseItem(exercise, event.answer, "recall")
+        if (unrated && !answeredAfterCorrection(exercise, at))
+          throw new Error("This exercise is not affected by a correction")
+        marked = unrated
+          ? { correct: null, confidence: null, selfMark: null, grade: null }
+          : markExerciseItem(exercise, event.answer, "recall")
       } catch (error) {
         throw bad(error instanceof Error ? error.message : String(error))
       }
@@ -2033,9 +2044,11 @@ function applyLessonEvent(
       // Recall exercises set only the first interval, at completion (R5).
       // An unresolved one is never scored, so never retried (FR-017).
       const grown =
-        exercise.unresolved || answeredAfterCorrection(exercise, at)
+        exercise.unresolved ||
+        answeredAfterCorrection(exercise, at) ||
+        marked.grade === null
           ? null
-          : recallQueueAfter(queue, position.index, marked)
+          : recallQueueAfter(queue, position.index, marked as MarkedAnswer)
       tx.update(lessonProgress)
         .set({
           position,

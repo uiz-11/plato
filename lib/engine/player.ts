@@ -174,6 +174,8 @@ export function markExerciseItem(
   if (answer.kind !== "exercise")
     throw new Error("An exercise is answered with a response")
   checkShortResponse(context, answer.response)
+  if (answer.response.type === "short" && "unrated" in answer.response)
+    throw new Error("An unrated answer is not marked")
   return gradeAnswer(exercise, answer.response, answer.confidence)
 }
 

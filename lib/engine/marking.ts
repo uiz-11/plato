@@ -18,6 +18,11 @@ export type ExerciseResponse =
   | { type: "short"; text: string; ticked: number[] }
   /** A Recall short answer, rated once (v1.4 D12). */
   | { type: "short"; text: string; rating: RecallRating }
+  /**
+   * A Recall short answer a correction affects: written and submitted, never
+   * rated or marked (v1.5 D37).
+   */
+  | { type: "short"; text: string; unrated: true }
 
 /** The learner's rating of a Recall short answer (FR-004). */
 export type RecallRating = "not" | "partly" | "right"
@@ -46,6 +51,11 @@ export function checkShortResponse(
   response: ExerciseResponse
 ): void {
   if (response.type !== "short") return
+  if ("unrated" in response) {
+    if (context !== "recall")
+      throw new Error(`A ${context} short answer is ticked, not unrated`)
+    return
+  }
   const rated = "rating" in response
   if (context === "recall" && !rated)
     throw new Error("A Recall short answer is rated, not ticked")
