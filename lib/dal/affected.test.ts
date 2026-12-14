@@ -253,3 +253,151 @@ describe("over 60 days of a simulated clock (D32)", () => {
     expect(asked).toContain("c-kerckhoffs:e-kerckhoffs-review")
   }, 120_000)
 })
+
+type Right = Record<string, boolean>
+
+/**
+ * Plays Lesson 1 from the start to its end in a fresh database, ticking
+ * every concept, so the first two Recall exercises are asked, and answering each Recall
+ * exercise right or wrong as `right` says; the one in `unrated` is a short
+ * answer a correction affects. Returns the concept schedule rows.
+ */
+async function completeLesson(
+  right: Right,
+  opts: { found?: string[]; foundAt?: string }
+) {
+  close()
+  ;({ db, close } = setupDal())
+  // `setupDal` points the catalog at the fixture root again.
+  vi.stubEnv("PLATO_CONTENT_DIR", root)
+  setNow(`${DAY}T09:00:00Z`)
+  if (opts.found) correct(opts.found, opts.foundAt ?? "2026-11-01T00:00:00Z")
+  else {
+    rmSync(join(root, "courses", ENC, "corrections.yaml"), { force: true })
+    clearContentCache()
+  }
+  const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+  let ms = Date.parse(`${DAY}T09:00:00Z`)
+  // An unrated answer stores no grade, so the view does not show it as answered.
+  let moveOn = false
+  for (let step = 0; step < 100; step++) {
+    const view = await getPlayerUnit(id)
+    const u = view.unit
+    let event
+    switch (u.kind) {
+      case "summary":
+      case "checkpoint":
+      case "course-complete":
+        return scheduleRows()
+      case "guess":
+        event = {
+          kind: "guess-lock" as const,
+          optionId: u.guesses[u.index].options[0].id,
+        }
+        break
+      case "read":
+        event = { kind: "read-done" as const, recall: "now" as const }
+        break
+      case "recall-write-tick":
+        event =
+          u.phase === "write"
+            ? { kind: "recall-write" as const, text: "what I remember" }
+            : {
+                kind: "recall-tick" as const,
+                ticked: u.concepts.map((c) => c.id),
+              }
+        break
+      case "recall-exercises": {
+        if (u.stage === "done") event = { kind: "continue" as const }
+        else if (u.answered || moveOn) event = { kind: "answer-next" as const }
+        else {
+          const e = u.items[u.index].exercise
+          const ok = right[e.id] ?? true
+          const response =
+            e.type === "mc" || e.type === "scenario"
+              ? {
+                  type: e.type,
+                  optionId: ok
+                    ? e.correct
+                    : e.options.find((o) => o.id !== e.correct)!.id,
+                }
+              : e.type === "fill"
+                ? { type: "fill" as const, text: ok ? e.accepted[0] : "not it" }
+                : e.affectedAt && Date.parse(e.affectedAt) <= ms
+                  ? {
+                      type: "short" as const,
+                      text: "mine",
+                      unrated: true as const,
+                    }
+                  : {
+                      type: "short" as const,
+                      text: "mine",
+                      rating: "right" as const,
+                    }
+          event = {
+            kind: "answer" as const,
+            answer: {
+              kind: "exercise" as const,
+              response,
+              confidence: e.type === "short" ? null : ("sure" as const),
+            },
+          }
+        }
+        break
+      }
+      default:
+        throw new Error(`unexpected ${u.kind}`)
+    }
+    moveOn =
+      u.kind === "recall-exercises" &&
+      event.kind === "answer" &&
+      event.answer.kind === "exercise" &&
+      event.answer.response.type === "short"
+    ms += 20_000
+    setNow(new Date(ms).toISOString())
+    const result = await applyPlayerEvent(id, {
+      id: randomUUID(),
+      expected: view.expected,
+      activeMs: 20_000,
+      event,
+    })
+    if (!result.ok) throw new Error(JSON.stringify(result))
+  }
+  throw new Error("the lesson did not end")
+}
+
+describe("the first interval at completion (D33)", () => {
+  const FOUND = ["e-shared-key-recall", "e-kerckhoffs-recall"]
+
+  it("does not count an affected exercise answered after the correction", async () => {
+    const right = await completeLesson(
+      { "e-shared-key-recall": true },
+      { found: FOUND }
+    )
+    const wrong = await completeLesson(
+      { "e-shared-key-recall": false },
+      { found: FOUND }
+    )
+    expect(wrong).toEqual(right)
+  }, 60_000)
+
+  it("keeps the weight of an answer recorded before the correction", async () => {
+    // Found the same evening, after both answers were given.
+    const later = `${DAY}T23:00:00Z`
+    const right = await completeLesson(
+      { "e-shared-key-recall": true },
+      { found: FOUND, foundAt: later }
+    )
+    const wrong = await completeLesson(
+      { "e-shared-key-recall": false },
+      { found: FOUND, foundAt: later }
+    )
+    expect(wrong).not.toEqual(right)
+  }, 60_000)
+
+  it("counts the same answer when no correction names the exercise", async () => {
+    const right = await completeLesson({ "e-shared-key-recall": true }, {})
+    const wrong = await completeLesson({ "e-shared-key-recall": false }, {})
+    expect(wrong).not.toEqual(right)
+  }, 60_000)
+})
