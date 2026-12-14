@@ -1,7 +1,10 @@
 import "server-only"
 
 import type { ViewCorrection } from "@/lib/content/corrections-view"
-import { lessonCorrections } from "@/lib/content/lesson-corrections"
+import {
+  exerciseCorrection,
+  lessonCorrections,
+} from "@/lib/content/lesson-corrections"
 import { getCourse } from "@/lib/content/load"
 
 /**
@@ -19,3 +22,19 @@ export function briefCorrections(
   const corrections = lessonCorrections(course, lessonId)
   return corrections.length ? { markdown: loaded.brief, corrections } : {}
 }
+
+/** The correction an affected exercise shows (v1.5 D35); nothing for any other. */
+export function exerciseCorrectionOf(
+  courseId: string,
+  lessonId: string,
+  exercise: { id: string; affectedAt?: string }
+): { correction?: ExerciseCorrection } {
+  if (!exercise.affectedAt) return {}
+  const course = getCourse(courseId)
+  const found = course && exerciseCorrection(course, lessonId, exercise.id)
+  return found ? { correction: found } : {}
+}
+
+export type ExerciseCorrection = NonNullable<
+  ReturnType<typeof exerciseCorrection>
+>

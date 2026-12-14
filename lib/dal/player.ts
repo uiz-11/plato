@@ -138,7 +138,11 @@ import type {
 import type { ViewCorrection } from "@/lib/content/corrections-view"
 
 import { queueFollowUps } from "./build-follow"
-import { briefCorrections } from "./corrections"
+import {
+  briefCorrections,
+  exerciseCorrectionOf,
+  type ExerciseCorrection,
+} from "./corrections"
 import { DalError } from "./errors"
 import { cutNoteText } from "./notes"
 import {
@@ -193,6 +197,8 @@ export interface ExerciseItemView {
   exercise: Exercise
   rendered: RenderedExercise
   briefKey: string
+  /** The correction an affected exercise is shown with (v1.5 D35). */
+  correction?: ExerciseCorrection
   /** A short answer's draft key, where it can be answered (Recall). */
   draftKey?: string
 }
@@ -853,6 +859,7 @@ export function exerciseItem(
     exercise,
     rendered: r,
     briefKey: briefKey(rendered.courseId, rendered.lessonId),
+    ...exerciseCorrectionOf(rendered.courseId, rendered.lessonId, exercise),
   }
 }
 

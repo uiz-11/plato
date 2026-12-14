@@ -54,6 +54,8 @@ export interface ExerciseItem {
   /** The content with its answer key, so the client marks at once (§7.2). */
   exercise: Exercise
   nodes: ExerciseNodes
+  /** The correction box of an affected exercise (v1.5 D36). */
+  correction?: React.ReactNode
   /** Which of the unit's briefs "In the brief" opens. */
   briefKey: string
   /** A short answer's draft key (§8.4 Typed text). */
@@ -101,7 +103,27 @@ function writeCheck(draftKey: string, ticked: number[] | null): void {
   }
 }
 
-export function ExerciseCard({
+/**
+ * An exercise as it is answered or read. One a correction affects shows the
+ * wireframes' line and the correction's box above its prompt, answered or not
+ * (v1.5 D36, A6).
+ */
+export function ExerciseCard(props: React.ComponentProps<typeof ExerciseBody>) {
+  const { item } = props
+  if (!item.correction) return <ExerciseBody {...props} />
+  return (
+    <div className="flex flex-1 flex-col gap-4">
+      <p data-slot="affected-line" className="text-sm text-muted-foreground">
+        A correction affects this exercise, so it doesn&rsquo;t count toward
+        your progress.
+      </p>
+      {item.correction}
+      <ExerciseBody {...props} />
+    </div>
+  )
+}
+
+function ExerciseBody({
   item,
   answered,
   requeued,
@@ -188,7 +210,7 @@ export function ExerciseCard({
       onNext={onNext}
     />
   )
-  if (!exercise.unresolved) return card
+  if (!exercise.unresolved || item.correction) return card
   return (
     <div className="flex flex-1 flex-col gap-4">
       <p className="text-sm text-muted-foreground">
@@ -599,7 +621,10 @@ function ShortAnswer({
     )
   }
 
-  const written = stored?.text ?? text
+  const given = answered?.answer?.response
+  const savedText =
+    given?.type === "short" && "unrated" in given ? given.text : undefined
+  const written = stored?.text ?? savedText ?? text
   const toggle = (i: number, on: boolean) => {
     const next = on
       ? exercise.checklist
@@ -872,7 +897,23 @@ function RatedShortAnswer({
   }, [justSubmitted])
 
   const written = stored?.text ?? text
-  const rating = submitted && !answered
+  // A short answer a correction affects is not rated: **Next** stores the text
+  // (v1.5 D37, A7).
+  const unrated = Boolean(exercise.affectedAt)
+  const rating = submitted && !answered && !unrated
+  const finish = () => {
+    if (pending) return
+    submit()
+    writeCheck(draftKey, null)
+    onAnswer(
+      {
+        kind: "exercise",
+        response: { type: "short", text: written, unrated: true },
+        confidence: null,
+      },
+      { next: true, onSent: forget }
+    )
+  }
   const rate = (r: RecallRating) => {
     if (guarded || pending) return
     submit()
@@ -971,7 +1012,7 @@ function RatedShortAnswer({
               disabled={pending}
               className="min-h-11 w-full md:w-auto"
               onKeyDown={ignoreRepeat}
-              onClick={onNext}
+              onClick={submitted && !answered && unrated ? finish : onNext}
             >
               Next
             </Button>
@@ -1007,6 +1048,20 @@ function ShortRead({
         <p className="text-sm text-muted-foreground">
           You said: <b>{RECALL_RATING_LABEL[rated.rating]}</b>
         </p>
+      </div>
+    )
+  }
+  // A short answer a correction affected: the text and the sample, no
+  // rating (v1.5 D37).
+  const given = answered?.answer?.response
+  if (given?.type === "short" && "unrated" in given) {
+    return (
+      <div className="flex flex-1 flex-col gap-6">
+        <div className="text-lg leading-relaxed font-medium">
+          {nodes.prompt}
+        </div>
+        <StackedAnswers text={given.text} sample={exercise.sample} />
+        <BriefLink anchor={exercise.anchor} brief={brief} />
       </div>
     )
   }
