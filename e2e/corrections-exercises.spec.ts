@@ -128,6 +128,10 @@ test("an affected exercise shows the line and the box, is not scored, and a shor
     .poll(() => seed.attempts("recall").map((a) => a.exercise_id))
     .toEqual([MC])
   expect(seed.recallQueue(COURSE, L1.id)).toEqual([MC, SHORT])
+  // The client's queue did not grow either: still two exercises.
+  await expect(
+    page.getByRole("heading", { name: "Exercise 1 of 2 · multiple choice" })
+  ).toBeVisible()
   await page.reload()
   await expect(line).toBeVisible()
   await expect(box).toBeVisible()
