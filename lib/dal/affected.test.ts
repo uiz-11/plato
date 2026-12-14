@@ -176,3 +176,80 @@ describe("a review block saved before the correction (D33)", () => {
     expect(scheduleRows()).not.toEqual(rows)
   })
 })
+
+/** Plays one session on the course, answering every review right; returns what it asked. */
+async function playReviews(): Promise<string[]> {
+  const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+  const asked: string[] = []
+  for (let step = 0; step < 100; step++) {
+    const view = await getPlayerUnit(id)
+    const u = view.unit
+    if (u.kind !== "reviews") return asked
+    let event
+    if (u.answered) event = { kind: "answer-next" as const }
+    else {
+      const v = u.items[u.index].version
+      if (v.kind === "prompt") {
+        asked.push(`${u.items[u.index].conceptId}:prompt`)
+        event = {
+          kind: "answer" as const,
+          answer: { kind: "rating" as const, grade: "remembered" as const },
+        }
+      } else {
+        asked.push(`${u.items[u.index].conceptId}:${v.exercise.id}`)
+        const e = v.exercise
+        const response =
+          e.type === "mc" || e.type === "scenario"
+            ? { type: e.type, optionId: e.correct }
+            : e.type === "fill"
+              ? { type: "fill" as const, text: e.accepted[0] }
+              : null
+        if (!response) throw new Error(`unexpected ${e.type} in a review`)
+        event = {
+          kind: "answer" as const,
+          answer: {
+            kind: "exercise" as const,
+            response,
+            confidence: "sure" as const,
+          },
+        }
+      }
+    }
+    const result = await applyPlayerEvent(id, {
+      id: randomUUID(),
+      expected: view.expected,
+      activeMs: 1000,
+      event,
+    })
+    if (!result.ok) throw new Error(JSON.stringify(result))
+  }
+  throw new Error("the block did not end")
+}
+
+describe("over 60 days of a simulated clock (D32)", () => {
+  it("never asks an affected exercise in a review, and still reviews the concept with its other versions", async () => {
+    const AFFECTED = ["e-key-length-review", "e-shared-key-review"]
+    correct(AFFECTED, "2026-11-01T00:00:00Z")
+    putLesson(db, ENC, L1.id, { at: at - 864e5, day: "2026-11-23" })
+    for (const c of ["c-shared-key", "c-kerckhoffs", "c-key-length"])
+      putSchedule(db, ENC, c, { dueDay: DAY, lastEventDay: "2026-11-23" })
+
+    const asked: string[] = []
+    for (let d = 0; d < 60; d++) {
+      setNow(new Date(Date.parse(`${DAY}T09:00:00Z`) + d * 864e5).toISOString())
+      asked.push(...(await playReviews()))
+    }
+
+    expect(
+      asked.filter((a) => AFFECTED.some((e) => a.endsWith(`:${e}`)))
+    ).toEqual([])
+    // J (c-shared-key) has only its recall prompts left and K (c-key-length)
+    // its other versions: both are still reviewed.
+    for (const c of ["c-shared-key", "c-key-length"])
+      expect(asked.filter((a) => a.startsWith(`${c}:`)).length).toBeGreaterThan(
+        2
+      )
+    // The control: a concept no correction touches still gets its exercise.
+    expect(asked).toContain("c-kerckhoffs:e-kerckhoffs-review")
+  }, 120_000)
+})
