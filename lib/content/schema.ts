@@ -80,6 +80,12 @@ const exerciseBase = {
   unresolved: z
     .preprocess((v) => (v === "true" ? true : v), z.literal(true))
     .optional(),
+  /**
+   * The earliest `at` of a correction naming this exercise (v1.5 D31): set
+   * when the course is loaded, never authored. From then on the exercise is
+   * shown with the correction, never scored and no review version.
+   */
+  affectedAt: z.string().optional(),
 }
 
 export const Exercise = z.discriminatedUnion("type", [
