@@ -6,7 +6,6 @@ import { PartyPopperIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { AnsweredView, DraftView } from "@/lib/dal/player"
 import { exerciseItemLabel } from "@/lib/engine/labels"
-import { answeredAfterCorrection } from "@/lib/content/affected"
 import { markExerciseItem, showsRequeueNote } from "@/lib/engine/player"
 import { isWrongSure, requeueWrongSure } from "@/lib/engine/marking"
 import type { LessonPosition, SessionPosition } from "@/lib/engine/types"
@@ -131,11 +130,10 @@ export function RecallExercises({
       { id, onSent: opts?.onSent }
     )
     // The same re-queue the server applies, so both queues stay equal.
-    // An affected exercise is never scored, so never requeued (D33).
+    // An affected exercise is never scored, so never requeued (D33). The
+    // client takes a flag as already in force: a published correction is past.
     const grown =
-      marked &&
-      !answeredAfterCorrection(item.exercise, Date.now()) &&
-      isWrongSure(marked)
+      marked && !item.exercise.affectedAt && isWrongSure(marked)
         ? requeueWrongSure(items, index, keyOf)
         : null
     if (grown) setItems(grown)
@@ -167,7 +165,7 @@ export function RecallExercises({
         item={item}
         answered={answered?.exercise ?? null}
         requeued={
-          answered && !answeredAfterCorrection(item.exercise, Date.now())
+          answered && !item.exercise.affectedAt
             ? showsRequeueNote(items, index, keyOf, answered.exercise.marked)
             : false
         }
