@@ -159,7 +159,7 @@ Run on `main` at `725e688`, whose push CI run passed.
 | 9 | lesson `sun-and-tidal-range` | done | 7 min 46 s | 28 | 238,915 / 20,244 / 259,159 |
 
 - Build 9 ran the editorial review on the second lesson with the first published: its activity log reads "Reviewed the lesson: 1 changes needed", then "Reviewed the lesson: 0 changes needed", "Planned 0 corrections to check" and "Kept 0 corrections". Build 8 had no earlier lesson to review and also kept 0.
-- The course has no `corrections.yaml`, so no correction was published and the rule that each one cites a source Research kept holds with nothing to check. Finding an error is not required (spec Assumptions).
+- The corrections step ran in both lesson builds, and the review of the second lesson read the published first lesson; the review found no error, so nothing was planned, checked or published. The course has no `corrections.yaml`, and the rule that each published correction cites a source Research kept had no correction to apply to. This run does not show a correction being written or shown on a real course. Finding an error is not required (spec Assumptions), so the check passes by the plan's rule.
 - The first lesson was entered by a script to queue the second lesson's build; the script answered the four reviews that were due from an earlier course and part of the lesson, and left the lesson unfinished.
 
 ## Open questions

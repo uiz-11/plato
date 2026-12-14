@@ -68,7 +68,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 5 — Release
 
-- [ ] T008 Pass CI and the plan's [release checks](plan.md#release-checks): the e2e journey through every story, and SC-001–SC-004 from T001–T007. Then, with the maintainer's approval first, one real lesson build; it spends plan usage. Record the results in `plan.md`. If it fails, record why and ask the maintainer before running it again.
+- [x] T008 Pass CI and the plan's [release checks](plan.md#release-checks): the e2e journey through every story, and SC-001–SC-004 from T001–T007. Then, with the maintainer's approval first, one real lesson build; it spends plan usage. Record the results in `plan.md`. If it fails, record why and ask the maintainer before running it again.
 
 **Time reserved** — 3 working days for QA after T001–T007 merge, not cut: day 1 the real build first (it needs the maintainer's approval and the rest depends on its result), then corrections on every surface on desktop and phone; day 2 affected exercises over a simulated month, the upgrade from a v1.4 database, and editing a request in every state of the B table on desktop and phone; day 3 no mastery, full regression and mutation checks. Each round of regression after fixes adds 0.5 day; a failed real build adds up to half a day, decided by the maintainer.
 
