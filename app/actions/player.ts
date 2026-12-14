@@ -86,6 +86,13 @@ const ExerciseResponse = z.union([
     text: Text,
     rating: z.enum(["not", "partly", "right"]),
   }),
+  // A Recall short answer a correction affects: no rating (v1.5 D37); the
+  // player refuses it for an exercise that is not affected.
+  z.strictObject({
+    type: z.literal("short"),
+    text: Text,
+    unrated: z.literal(true),
+  }),
 ])
 
 const ItemAnswer = z.discriminatedUnion("kind", [

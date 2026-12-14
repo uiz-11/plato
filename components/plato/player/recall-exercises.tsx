@@ -6,6 +6,7 @@ import { PartyPopperIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { AnsweredView, DraftView } from "@/lib/dal/player"
 import { exerciseItemLabel } from "@/lib/engine/labels"
+import { answeredAfterCorrection } from "@/lib/content/affected"
 import { markExerciseItem, showsRequeueNote } from "@/lib/engine/player"
 import { isWrongSure, requeueWrongSure } from "@/lib/engine/marking"
 import type { LessonPosition, SessionPosition } from "@/lib/engine/types"
@@ -116,7 +117,13 @@ export function RecallExercises({
     given: ExerciseItemAnswer,
     opts?: { next?: boolean; onSent?: () => void }
   ) => {
-    const marked = markExerciseItem(item.exercise, given, "recall")
+    // A short answer a correction affects is stored as written, unmarked
+    // (v1.5 D37); the server checks it is affected.
+    const unrated =
+      given.response.type === "short" && "unrated" in given.response
+    const marked = unrated
+      ? null
+      : markExerciseItem(item.exercise, given, "recall")
     const id = newEventId()
     player.send(
       { kind: "answer", answer: given },
@@ -124,13 +131,17 @@ export function RecallExercises({
       { id, onSent: opts?.onSent }
     )
     // The same re-queue the server applies, so both queues stay equal.
-    const grown = isWrongSure(marked)
-      ? requeueWrongSure(items, index, keyOf)
-      : null
+    // An affected exercise is never scored, so never requeued (D33).
+    const grown =
+      marked &&
+      !answeredAfterCorrection(item.exercise, Date.now()) &&
+      isWrongSure(marked)
+        ? requeueWrongSure(items, index, keyOf)
+        : null
     if (grown) setItems(grown)
     if (opts?.next) {
       next(id)
-    } else {
+    } else if (marked) {
       setAnswered({ attemptId: id, exercise: { answer: given, marked } })
     }
   }
@@ -156,7 +167,7 @@ export function RecallExercises({
         item={item}
         answered={answered?.exercise ?? null}
         requeued={
-          answered
+          answered && !answeredAfterCorrection(item.exercise, Date.now())
             ? showsRequeueNote(items, index, keyOf, answered.exercise.marked)
             : false
         }
