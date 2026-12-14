@@ -103,7 +103,12 @@ describe("affected exercises (v1.5 T004, D31, D32)", () => {
     const c = course([
       {
         ...entry("one key", "lesson-hash-functions"),
-        exercises: ["e-shared-key-review", "e-kerckhoffs-review", "nope"],
+        exercises: [
+          "e-shared-key-review",
+          "e-kerckhoffs-review",
+          "x-secrets-key", // a checkpoint exercise: never flagged (D34)
+          "nope",
+        ],
         at: "2026-12-12T12:00:00.000Z",
       },
       {

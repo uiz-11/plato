@@ -15,6 +15,7 @@ import { putLesson, putSchedule, setNow, setupDal } from "@/test/dal"
 import { LESSONS, PARTIAL_ID as ENC, partialRoot } from "@/test/partial"
 
 import { applyPlayerEvent, getPlayerUnit } from "./player"
+import { readLookBack } from "./lookback"
 import { startNewSession } from "./sessions"
 
 // Affected exercises through the real player (v1.5 T004; FR-003; D31-D37): the
@@ -399,5 +400,85 @@ describe("the first interval at completion (D33)", () => {
     const right = await completeLesson({ "e-shared-key-recall": true }, {})
     const wrong = await completeLesson({ "e-shared-key-recall": false }, {})
     expect(wrong).not.toEqual(right)
+  }, 60_000)
+})
+
+describe("the look-back (D36)", () => {
+  it("shows an exercise answered before the correction as recorded, with the correction", async () => {
+    // Played with no correction: the learner's answers are recorded.
+    close()
+    ;({ db, close } = setupDal())
+    vi.stubEnv("PLATO_CONTENT_DIR", root)
+    clearContentCache()
+    setNow(`${DAY}T09:00:00Z`)
+    const { id } = await startNewSession({ kind: "standard", courseId: ENC })
+    let ms = Date.parse(`${DAY}T09:00:00Z`)
+    for (let step = 0; step < 100; step++) {
+      const view = await getPlayerUnit(id)
+      const u = view.unit
+      let event
+      if (u.kind === "guess")
+        event = {
+          kind: "guess-lock" as const,
+          optionId: u.guesses[u.index].options[0].id,
+        }
+      else if (u.kind === "read")
+        event = { kind: "read-done" as const, recall: "now" as const }
+      else if (u.kind === "recall-write-tick")
+        event =
+          u.phase === "write"
+            ? { kind: "recall-write" as const, text: "what I remember" }
+            : {
+                kind: "recall-tick" as const,
+                ticked: u.concepts.map((c) => c.id),
+              }
+      else break
+      ms += 20_000
+      setNow(new Date(ms).toISOString())
+      const result = await applyPlayerEvent(id, {
+        id: randomUUID(),
+        expected: view.expected,
+        activeMs: 20_000,
+        event,
+      })
+      if (!result.ok) throw new Error(JSON.stringify(result))
+    }
+    const view = await getPlayerUnit(id)
+    if (view.unit.kind !== "recall-exercises") throw new Error("not in Recall")
+    const e = view.unit.items[0].exercise
+    if (e.type !== "mc") throw new Error("not multiple choice")
+    await applyPlayerEvent(id, {
+      id: randomUUID(),
+      expected: view.expected,
+      activeMs: 1000,
+      event: {
+        kind: "answer",
+        answer: {
+          kind: "exercise",
+          response: { type: "mc", optionId: e.correct },
+          confidence: "sure",
+        },
+      },
+    })
+
+    const exercise = async () => {
+      const items = (await readLookBack(id)).items
+      return items.find((i) => i.kind === "recall-exercise")
+    }
+    const before = await exercise()
+    expect(
+      before?.kind === "recall-exercise" && before.item.correction
+    ).toBeFalsy()
+
+    // The correction names it after the fact.
+    correct([e.id], `${DAY}T09:30:00Z`)
+    const after = await exercise()
+    if (after?.kind !== "recall-exercise") throw new Error("not found")
+    expect(after.item.correction?.number).toBe(1)
+    // The learner's answer and its result stay as recorded.
+    expect(after.answer).toEqual(
+      before?.kind === "recall-exercise" ? before.answer : null
+    )
+    expect(after.grade).toBe("remembered")
   }, 60_000)
 })
