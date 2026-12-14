@@ -20,6 +20,7 @@ import {
   type RenderedExercise,
   type RenderedLesson,
 } from "@/lib/content/render"
+import { affectedFrom, answeredAfterCorrection } from "@/lib/content/affected"
 import { getCourse } from "@/lib/content/load"
 import type { Exercise, Lesson, Link } from "@/lib/content/schema"
 import {
@@ -1533,7 +1534,16 @@ function applyReviewEvent(
     eq(conceptSchedule.conceptId, item.conceptId)
   )
   const sched = tx.select().from(conceptSchedule).where(where).get()
-  if (sched) {
+  // An exercise a correction affects, answered after it, is never scored: a
+  // block saved before the correction leaves the schedule as it was (D33).
+  const version = item.version
+  const affected =
+    version.kind === "exercise" &&
+    answeredAfterCorrection(
+      lesson.exercises.find((e) => e.id === version.exerciseId) ?? {},
+      at
+    )
+  if (sched && !affected) {
     const touched = reviewEventConcepts(
       item.leadIn
         ? {
@@ -1552,7 +1562,7 @@ function applyReviewEvent(
     }
   }
 
-  const grown = reviewQueueAfter(queue, pos.index, marked)
+  const grown = affected ? null : reviewQueueAfter(queue, pos.index, marked)
   return {
     position: { unit: "reviews", index: pos.index, answered: env.id },
     ...(grown ? { reviewQueue: grown } : {}),
@@ -1715,22 +1725,27 @@ function completeLessonRow(
     .where(where)
     .run()
   // An unresolved exercise does not count toward the first interval (FR-017).
+  // One a correction affects counts only if answered strictly before it (D33).
   const conceptsOf = new Map(
-    lesson.exercises.filter((e) => !e.unresolved).map((e) => [e.id, e.concepts])
+    lesson.exercises
+      .filter((e) => !e.unresolved)
+      .map((e) => [e.id, { concepts: e.concepts, from: affectedFrom(e) }])
   )
   const results = tx
     .select({
       exerciseId: attempt.exerciseId,
       grade: attempt.grade,
       isRetry: attempt.isRetry,
+      answeredAt: attempt.answeredAt,
     })
     .from(attempt)
     .where(and(eq(attempt.courseId, courseId), eq(attempt.context, "recall")))
     .all()
     .flatMap((a) => {
-      const concepts = a.exerciseId ? conceptsOf.get(a.exerciseId) : undefined
-      return concepts && a.grade
-        ? [{ concepts, grade: a.grade, isRetry: a.isRetry }]
+      const one = a.exerciseId ? conceptsOf.get(a.exerciseId) : undefined
+      const counts = one && (one.from === null || a.answeredAt < one.from)
+      return one && counts && a.grade
+        ? [{ concepts: one.concepts, grade: a.grade, isRetry: a.isRetry }]
         : []
     })
   for (const s of lessonCompletionSchedules(
@@ -2017,9 +2032,10 @@ function applyLessonEvent(
           .run()
       // Recall exercises set only the first interval, at completion (R5).
       // An unresolved one is never scored, so never retried (FR-017).
-      const grown = exercise.unresolved
-        ? null
-        : recallQueueAfter(queue, position.index, marked)
+      const grown =
+        exercise.unresolved || answeredAfterCorrection(exercise, at)
+          ? null
+          : recallQueueAfter(queue, position.index, marked)
       tx.update(lessonProgress)
         .set({
           position,
