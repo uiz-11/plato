@@ -894,7 +894,8 @@
   .v6-gpt .v6-who .v6-st { margin-top: 4px; }
   .v6-mw { position: relative; flex: none; }
   /* C: the resume line, as ResumeLine draws it (text-xs, muted; the link in the text colour, underlined) */
-  .v6-resume { font-size: 12px; color: var(--mid); margin: 20px 0 -4px; }
+  .v6-resume { font-size: 12px; color: var(--mid); margin: 20px 0 6px; }
+  .phone .v6-resume { margin-bottom: 16px; }
   .v6-resume u { color: var(--ink); font-weight: 500; text-underline-offset: 4px; white-space: nowrap; }
   .v6-new { outline: 2px dashed #d9a400; outline-offset: 3px; border-radius: 2px; }
   /* D: where the sentence shows */
@@ -906,13 +907,25 @@
   .v6-tile { border: 1px dashed #d6d6d2; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
   .v6-tile .v6-q { color: var(--mid); font-size: 13px; }
   .v6-tile .v6-tag { align-self: flex-start; border: 1px solid var(--edge); border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 500; }
-  .v6-pop { width: 260px; background: #fff; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.08); padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; }
+  .v6-pop { width: 260px; color: var(--ink); background: #fff; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.08); padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; }
   .v6-pop u { text-underline-offset: 3px; }
   .v6-toast { width: 340px; background: #fff; border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.08); padding: 12px; display: flex; gap: 10px; align-items: flex-start; font-size: 12px; }
   .v6-toast .grow { flex: 1; display: flex; flex-direction: column; gap: 3px; }
   .v6-toast .grow b { font-weight: 500; }
   .v6-toast .btn { flex: none; background: var(--ink); color: #fff; border: 0; font-size: 11px; padding: 5px 9px; }
   table.v6-tbl td:first-child { white-space: nowrap; }
+  figure.m { width: 390px; }
+  figure.m.w320 { width: 320px; }
+  .bstages .bs b { width: auto; white-space: nowrap; }
+  .v6-bswhy + .bs { border-top: 1px solid #efefec; }
+  .v6-bswhy { padding: 0 0 10px 26px; font-size: 13px; color: var(--mid); line-height: 1.5; margin-top: -4px; }
+  .v6-alert { border: 1px solid var(--edge); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: 18px 1fr; column-gap: 10px; font-size: 13px; }
+  .v6-alert .ai { color: var(--destructive); font-size: 14px; line-height: 20px; }
+  .v6-alert .t { color: var(--destructive); font-weight: 500; font-size: 14px; line-height: 20px; }
+  .v6-alert .d { grid-column: 2; color: var(--mid); line-height: 1.5; margin-top: 4px; }
+  .v6-alert .a { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .phone .v6-alert .a .btn { min-height: 44px; flex: 1 1 auto; }
+  .v6-gpt .v6-sub { color: var(--mid); line-height: 1.5; margin-top: -2px; }
   table.v6-tbl td.v6-say { font-style: normal; color: var(--ink); }
   table.v6-tbl tr.v6-h td { background: var(--fill); font-weight: 600; }
 </style>
@@ -1044,6 +1057,7 @@
     <tr><td>Needs reconnecting</td><td>The account</td><td>Today's line, then the Mac line</td><td>None (today: <b>Reconnect</b>)</td></tr>
     <tr><td>Not eligible</td><td>The account</td><td>Today's line “ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.”, then the Mac line</td><td><b>Check again</b>, as today: it doesn't go through ChatGPT's sign-in</td></tr>
     <tr><td>Connected</td><td colspan="3">As today</td></tr>
+    <tr><td>Card layout on a phone</td><td colspan="3"><b>New, everywhere the card shows on a phone (below md), at any address.</b> Today the status sits beside the name, so the line under the name gets what is left: 109 px at 390 pt and 39 px at 320 pt, one word a line (measured in the app). Now: the first row is the logo, the name with the status under it (the status's look as today), and ⋯ at the right; the line under the name (the account, or “Connect to build courses…”) and Plan usage move below that row, 4 px under it, at the card's full inner width. The rest of the card follows as today. On the computer (md and up) the card is as today (B3).</td></tr>
     <tr><td>⋯ menu</td><td colspan="3">The same items in every state, as today; <b>Continue with ChatGPT</b>, <b>Switch account</b>, <b>Allow plan usage</b> and <b>Reconnect</b> are always greyed here, since each goes through ChatGPT's sign-in (Switch account's picker connects the account picked, or a new one). The others follow today's rules.</td></tr>
     <tr><td>The Mac line</td><td colspan="3">“Open the Plato app on your Mac and set up ChatGPT in its Settings.” The same line in every state above; no address. FR-007: the Plato app “MUST open Plato in the browser at the computer's own address, as typing that address does: Today, or the passcode page when the passcode is asked.” (<code>http://127.0.0.1:3000/</code> as the plan leans.) The learner goes to Settings from there, where connecting works as today. <code>127.0.0.1</code> is the host ChatGPT's sign-in returns to (<code>localhost</code> also works, since Plato then sends the learner back to the address they started from).</td></tr>
     <tr><td>Other ways in</td><td colspan="3">The first-run offer (“Build courses with your ChatGPT plan”) opens Settings from <b>Continue with ChatGPT</b> here, as it does for a server today. Nothing else starts a connection.</td></tr>
@@ -1059,7 +1073,8 @@
           <div class="h">Settings</div>
           <div class="v6-sec">Connections</div>
           <div class="v6-gpt">
-            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>Connect to build courses with your ChatGPT plan</span></div><span class="v6-st"><i class="no"></i>Not connected</span><span class="ic">⋯</span></div>
+            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span class="v6-st v6-new"><i class="no"></i>Not connected</span></div><span class="ic">⋯</span></div>
+            <div class="v6-sub v6-new">Connect to build courses with your ChatGPT plan <i class="n">2</i></div>
             <div class="v6-here v6-new">Open the Plato app on your Mac and set up ChatGPT in its Settings. <i class="n">1</i></div>
           </div>
         </div>
@@ -1067,6 +1082,28 @@
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>Replaces today's command block and its two paragraphs. No button: SC-002 “the ChatGPT page on the phone has no connect action”. No address on the phone: the learner opens the Plato app on the Mac.</span></li>
+        <li><i class="n">2</i><span>New phone layout (card layout row): the status under the name, the line under it at the card's full width. Today the status sits beside the name and squeezes this line to one word a line.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="m w320">
+      <figcaption>B1b · 320 pt phone, not connected <i class="n">1</i> <span>Edge Cases</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
+        <div class="pbody">
+          <div class="h">Settings</div>
+          <div class="v6-sec">Connections</div>
+          <div class="v6-gpt">
+            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span class="v6-st v6-new"><i class="no"></i>Not connected</span></div><span class="ic">⋯</span></div>
+            <div class="v6-sub v6-new">Connect to build courses with your ChatGPT plan</div>
+            <div class="v6-here v6-new">Open the Plato app on your Mac and set up ChatGPT in its Settings.</div>
+          </div>
+        </div>
+        <div class="tabbar"><div>Today</div><div>Library</div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The narrowest phone: the line under the name keeps the card's full width, two lines here; today it runs to ten (200 px tall, measured in the app).</span></li>
       </ol>
     </figure>
 
@@ -1079,7 +1116,8 @@
           <div class="h">Settings</div>
           <div class="v6-sec">Connections</div>
           <div class="v6-gpt">
-            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>sam@example.com</span><span class="v6-st"><i class="re"></i>Needs reconnecting</span></div><span class="ic">⋯</span></div>
+            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span class="v6-st"><i class="re"></i>Needs reconnecting</span></div><span class="ic">⋯</span></div>
+            <div class="v6-sub">sam@example.com</div>
             <div class="v6-ex">ChatGPT no longer accepts this account's session. Reconnect it to build courses.</div>
             <div class="v6-here">Open the Plato app on your Mac and set up ChatGPT in its Settings.</div>
           </div>
@@ -1087,7 +1125,7 @@
         <div class="tabbar"><div>Today</div><div>Library</div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>No <b>Reconnect</b> button under the card; today's line, then the Mac line. This frame is narrower than a phone, so the status is drawn under the account; on a 390 pt phone it sits beside the name, as today.</span></li>
+        <li><i class="n">1</i><span>No <b>Reconnect</b> button under the card; today's line, then the Mac line. The account is the line under the name, at full width (card layout row).</span></li>
       </ol>
     </figure>
 
@@ -1100,8 +1138,9 @@
           <div class="h">Settings</div>
           <div class="v6-sec">Connections</div>
           <div class="v6-gpt">
-            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>sam@example.com</span><span class="v6-st"><i class="re"></i>Needs reconnecting</span></div><span class="v6-mw"><span class="ic">⋯</span>
+            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span class="v6-st"><i class="re"></i>Needs reconnecting</span></div><span class="v6-mw"><span class="ic">⋯</span>
               <div class="v6-menu"><div class="off">Manage usage ↗</div><div class="off">Switch account</div><hr><div class="off">Continue with ChatGPT</div><div class="off">Allow plan usage</div><div class="off">Reconnect</div><div class="off">Check eligibility</div><hr><div class="del">Disconnect</div></div></span></div>
+            <div class="v6-sub">sam@example.com</div>
             <div class="v6-ex">ChatGPT no longer accepts this account's session. Reconnect it to build courses.</div>
             <div class="v6-here">Open the Plato app on your Mac and set up ChatGPT in its Settings.</div>
           </div>
@@ -1214,6 +1253,13 @@
   </table>
   <p class="sub" style="margin-top:4px">A course build doesn't run Write or Check (v1.2 D28), and a lesson or checkpoint build starts at Write, so these seven rows are every failure. Key questions ends <i>Not built</i> by a failed check only after its third try (none of its problems stops it sooner); a request the model declines there is a different outcome and keeps the model's own reason, so a test of this row fails the check three times. The longest sentence is 114 characters, under the 120 a one-line reason keeps. <b>Not changed</b>: a request declined at Key questions (the model's own reason), and “Its course can't be opened on this server. The server log says why.” (a build that finished but whose course is missing; not a failed check). The activity keeps today's “Check failed: …” with the technical reason.</p>
   <p class="sub" style="margin-top:4px"><b>Where it shows</b>: the same sentence in each place that shows the reason today, and nowhere new: Today's card (D1), the build page (D2 the failed step's row, D3 the card on a lesson's or checkpoint's build), Syllabus's ⓘ (D4), the request on Today and Library (D5) and the toast when the build ends (D6). Titles such as “Lesson 4 wasn't built” and “Not built · stopped at Research after 3 tries” stay.</p>
+  <p class="sub" style="margin-top:12px"><b>The look in each place</b> (this table is the definition). Two places change their layout, because today's makes the sentence hard to read; the others keep today's.</p>
+  <table class="statetbl v6-tbl">
+    <tr><th>Place</th><th>Look</th></tr>
+    <tr><td>Build page card (D3, D3m)</td><td><b>New.</b> One card, 1 px border, 12 px radius, 16 px padding at the sides, 14 at top and bottom. A first column of 18 px holds the ⓘ icon, 10 px from the text. The title in the destructive colour, medium weight. The sentence 4 px under it in the muted text colour, not red. The buttons 12 px under the sentence, 8 px apart, left-aligned with the text: <b>Try again</b> as the primary button (when shown), then <b>Back to course</b> as an outline button. On a phone the buttons are 44 pt tall. Today the sentence is red like the title and the buttons are both outlined in red.</td></tr>
+    <tr><td>Build page, failed step's row (D2)</td><td><b>New.</b> The row reads “Failed · try 3 of 3”; the sentence goes on its own line under it, starting at the step name's left edge, in the page's small body text, muted, 10 px above the next row's line. Today the reason follows on the row in the rows' monospace and wraps in the column after the step name.</td></tr>
+    <tr><td>Today's card (D1), Syllabus's ⓘ (D4), the request (D5), the toast (D6)</td><td>As today: the sentence takes the reason's place and wraps like it.</td></tr>
+  </table>
 
   <div class="row">
     <figure class="d">
@@ -1224,7 +1270,7 @@
           <div class="side"><div class="logo">Plato</div><div class="nav on">Today</div><div class="nav">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main" style="max-width:480px">
             <div class="h">Today</div>
-            <div class="v6-card"><div class="v6-ct">Lesson 4 wasn't built</div><div class="v6-why v6-new">Lesson 4 didn't pass Plato's review; you can try again.</div><span class="sd bad">Not built</span><div><span class="btn ghost sm">Try again</span></div></div>
+            <div class="v6-card"><div class="v6-ct">Lesson 4 wasn't built</div><div class="v6-why v6-new">Lesson 4 didn't pass Plato's review; you can try again.</div><span class="sd bad">Not built</span><div style="margin-top:10px"><span class="btn ghost sm">Try again</span></div></div>
           </div>
         </div>
       </div>
@@ -1242,13 +1288,13 @@
           <div class="main" style="max-width:680px"><div class="spread"><div><div class="h">Why the sea is salty</div>
               <div class="s" style="margin-top:4px">Not built · stopped at Research after 3 tries</div></div><span class="ic">⋯</span></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Key questions</b><span class="ex">4 questions</span><span class="chev"></span></div><div class="bs done"><span class="mk">✓</span><b>Scope</b><span class="ex">2 modules, 5 lessons</span><span class="chev"></span></div>
-              <div class="bs"><span class="mk">×</span><b>Research</b><span class="ex">Failed · try 3 of 3 · <span class="v6-new">The sources for this course didn't pass Plato's checks; you can edit your request or rebuild it from a step.</span></span></div>
+              <div class="bs"><span class="mk">×</span><b>Research</b><span class="ex">Failed · try 3 of 3</span></div><div class="v6-bswhy v6-new">The sources for this course didn't pass Plato's checks; you can edit your request or rebuild it from a step.</div>
               <div class="bs"><span class="mk">○</span><b>Publish</b><span class="ex">Waiting</span></div>
             </div><div class="req"><span class="k">▸ Your request</span></div></div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The sentence takes the reason's place in the failed row. The technical reason is still in the build's activity. Edit and Rebuild from a step… are in ⋯, as today (v1.5 B1).</span></li>
+        <li><i class="n">1</i><span>New: the row keeps “Failed · try 3 of 3”, and the sentence goes on its own line under it, from the step name's left edge, in the body font (failed row in the look table). Today the reason follows on the row, in the rows' monospace, and wraps in the narrow column after the step name. The technical reason is still in the build's activity. Edit and Rebuild from a step… are in ⋯, as today (v1.5 B1).</span></li>
       </ol>
     </figure>
 
@@ -1260,7 +1306,7 @@
           <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
           <div class="main" style="max-width:680px">
             <div><div class="h">Lesson 4: Reading a tide table</div><div class="s" style="margin-top:4px">Not built</div></div>
-            <div class="v6-err"><b>ⓘ Lesson 4 wasn't built</b><span class="v6-new">Lesson 4 didn't pass Plato's review; you can try again.</span><div><span class="btn ghost sm">Try again</span> <span class="btn ghost sm">Back to course</span></div></div>
+            <div class="v6-alert v6-new"><span class="ai">ⓘ</span><span class="t">Lesson 4 wasn't built</span><span class="d">Lesson 4 didn't pass Plato's review; you can try again.</span><span class="a"><span class="btn sm">Try again</span><span class="btn ghost sm">Back to course</span></span></div>
             <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Write</b><span class="ex">Passed</span><span class="chev"></span></div>
               <div class="bs"><span class="mk">×</span><b>Check</b><span class="ex">Failed · try 3 of 3</span></div>
               <div class="bs"><span class="mk">○</span><b>Publish</b><span class="ex">Waiting</span></div></div>
@@ -1268,7 +1314,26 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The card keeps its red, title and buttons; <b>Try again</b> shows when the lesson can be tried again, as today. The failed row keeps no reason, as today, so the sentence is said once.</span></li>
+        <li><i class="n">1</i><span>New look (build page card row in the look table): only the icon and the title are red; the sentence is in muted text, so it reads as an explanation, not as an error; the buttons sit 12 px under it. <b>Try again</b> is the primary button and shows when the lesson can be tried again, as today. The failed row keeps no reason, as today, so the sentence is said once.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="m">
+      <figcaption>D3m · Phone, Lesson 4's build <i class="n">1</i> <span>FR-010</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
+        <div class="pbody">
+          <div><div class="h">Lesson 4: Reading a tide table</div><div class="s" style="margin-top:4px">Not built</div></div>
+          <div class="v6-alert v6-new"><span class="ai">ⓘ</span><span class="t">Lesson 4 wasn't built</span><span class="d">Lesson 4 didn't pass Plato's review; you can try again.</span><span class="a"><span class="btn sm">Try again</span><span class="btn ghost sm">Back to course</span></span></div>
+          <div class="bstages"><div class="bs done"><span class="mk">✓</span><b>Write</b><span class="ex">Passed</span><span class="chev"></span></div>
+            <div class="bs"><span class="mk">×</span><b>Check</b><span class="ex">Failed · try 3 of 3</span></div>
+            <div class="bs"><span class="mk">○</span><b>Publish</b><span class="ex">Waiting</span></div></div>
+        </div>
+        <div class="tabbar"><div>Today</div><div class="on">Library</div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>On a phone the buttons are 44 pt tall and share the row; when both don't fit beside each other, each takes the full width, <b>Try again</b> first.</span></li>
       </ol>
     </figure>
 
@@ -1278,11 +1343,10 @@
         <div class="chrome"><i></i><i></i><i></i><div class="url">plato / courses / how-tides-work / syllabus</div></div>
         <div class="app">
           <div class="side"><div class="logo">Plato</div><div class="nav">Today</div><div class="nav on">Library</div><div class="btn ghost sm">+ New request</div><div class="nav set"><span class="gi">⚙</span>Settings</div></div>
-          <div class="main" style="padding-bottom:22px">
+          <div class="main" style="padding-bottom:110px">
             <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
             <div class="mod">Module 2 · Using the tides</div>
-            <div class="rrow"><span class="tl">4. Reading a tide table</span><span class="lstat"><span class="sd bad">Not built</span>&nbsp;<span class="ic">ⓘ</span></span><span></span><span class="ms"><span class="btn ghost sm">Try again</span></span></div>
-            <div style="margin-left:260px; margin-top:-6px" class="v6-pop"><span class="v6-new">Lesson 4 didn't pass Plato's review; you can try again.</span><u>Details</u></div>
+            <div class="rrow"><span class="tl">4. Reading a tide table</span><span class="lstat"><span class="sd bad">Not built</span>&nbsp;<span class="v6-mw"><span class="ic">ⓘ</span><div class="v6-pop" style="position:absolute; top:calc(100% + 4px); left:50%; transform:translateX(-50%); z-index:3"><span class="v6-new">Lesson 4 didn't pass Plato's review; you can try again.</span><u>Details</u></div></span></span><span></span><span class="ms"><span class="btn ghost sm">Try again</span></span></div>
           </div>
         </div>
       </div>
