@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { axe, isPhone } from "./audit"
 import { ENC, LEAP, Seed } from "./seed"
 
 // The course page (§9.4, WF-C1 to WF-C3): header, tabs, the Syllabus's
@@ -158,6 +159,88 @@ test("Sources dividers are straight, with none after a group's last entry (#68)"
   })
   expect(highlight.radius).not.toBe("0px")
   expect(highlight.background).not.toBe("rgba(0, 0, 0, 0)")
+})
+
+for (const colorScheme of ["light", "dark"] as const)
+  test.describe(`the source a citation opens, ${colorScheme}`, () => {
+    test.use({ colorScheme })
+
+    test("is marked evenly, off the dividers, and readable @phone", async ({
+      page,
+    }) => {
+      await page.goto(`/courses/${ENC.id}/sources#s6`)
+      const row = page.locator("#s6")
+      await expect(row).toBeInViewport()
+      const at = await row.evaluate((li) => {
+        const mark = li.querySelector(":scope > div")!
+        const box = mark.getBoundingClientRect()
+        const outer = li.getBoundingClientRect()
+        const number = document.createRange()
+        number.selectNodeContents(mark.firstElementChild!.lastChild!)
+        // The colours as painted, in sRGB.
+        const painted = (color: string) => {
+          const c = document.createElement("canvas").getContext("2d")!
+          for (const fill of [
+            getComputedStyle(document.body).backgroundColor,
+            color,
+          ]) {
+            c.fillStyle = fill
+            c.fillRect(0, 0, 1, 1)
+          }
+          return c.getImageData(0, 0, 1, 1).data[0]
+        }
+        return {
+          left: number.getBoundingClientRect().left - box.left,
+          right:
+            box.right - li.querySelector("time")!.getBoundingClientRect().right,
+          above: box.top - outer.top,
+          below: outer.bottom - box.bottom,
+          step: Math.abs(
+            painted(getComputedStyle(mark).backgroundColor) -
+              painted("transparent")
+          ),
+        }
+      })
+      expect(at.left).toBeCloseTo(8, 0)
+      expect(at.right).toBeCloseTo(8, 0)
+      expect(at.above).toBeGreaterThanOrEqual(4)
+      expect(at.below).toBeGreaterThanOrEqual(4)
+      // The mark was 4 levels off white before, too faint to see.
+      expect(at.step).toBeGreaterThanOrEqual(18)
+      // The muted text passes on the mark too.
+      expect(await axe(page)).toEqual([])
+    })
+  })
+
+test("Sources rows have the same space above and below their text @phone", async ({
+  page,
+}, testInfo) => {
+  await page.goto(`/courses/${ENC.id}/sources`)
+  const rows = page.locator("[data-slot=source-row]")
+  await expect(rows).toHaveCount(9)
+  const spaces = await rows.evaluateAll((lis) =>
+    lis.map((li) => {
+      const link = li.querySelector("a")!
+      const text = document.createRange()
+      text.selectNodeContents(link)
+      const t = text.getBoundingClientRect()
+      const box = li.getBoundingClientRect()
+      const divider = parseFloat(getComputedStyle(li).borderBottomWidth)
+      return {
+        above: t.top - box.top,
+        below: box.bottom - divider - t.bottom,
+        lines: Math.round(t.height / 20),
+        link: link.getBoundingClientRect().height,
+      }
+    })
+  )
+  // A one-line title is the case that had the space below it.
+  expect(spaces.some((s) => s.lines === 1)).toBe(true)
+  for (const s of spaces) {
+    expect(Math.abs(s.above - s.below)).toBeLessThanOrEqual(3)
+    if (isPhone(testInfo.project.name))
+      expect(s.link).toBeGreaterThanOrEqual(44)
+  }
 })
 
 test("an unknown course is not found", async ({ page }) => {

@@ -26,15 +26,17 @@ export default async function SourcesPage(
             <ul className="flex flex-col divide-y">
               {g.sources.map((s) => (
                 // The row stays square so its divider is straight; the
-                // rounded citation highlight is on the inner block (#68).
+                // rounded citation highlight is on the inner block (#68),
+                // 8 px past the text on both sides and 4 px off the dividers.
+                // On it, light mode's muted text is darker, to pass 4.5:1.
                 <li
                   key={s.id}
                   id={s.anchor}
                   data-slot="source-row"
-                  className="group scroll-mt-20"
+                  className="group scroll-mt-20 py-1"
                 >
-                  <div className="flex items-baseline gap-3 rounded-md py-2 text-sm group-target:bg-muted/60">
-                    <span className="w-6 shrink-0 text-right text-xs font-medium text-muted-foreground tabular-nums">
+                  <div className="-mx-2 flex items-baseline gap-3 rounded-md px-2 py-1 text-sm group-target:bg-foreground/8 not-dark:group-target:[--muted-foreground:oklch(0.439_0_0)] dark:group-target:bg-muted">
+                    <span className="w-5 shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
                       <span className="sr-only">Source </span>
                       {s.number}
                     </span>
@@ -43,7 +45,7 @@ export default async function SourcesPage(
                         href={s.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="block min-h-11 rounded-sm py-1 underline-offset-4 focus-ring hover:underline md:min-h-0 md:py-0"
+                        className="-my-2 block min-h-11 rounded-sm py-3 underline-offset-4 focus-ring hover:underline md:my-0 md:min-h-0 md:py-0"
                       >
                         <span className="text-muted-foreground">
                           {s.publisher} ·{" "}
