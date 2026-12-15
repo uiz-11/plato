@@ -922,7 +922,7 @@
   <div class="scope">
     <div class="hdr2">Spec</div><div class="hdr2">What the frames show</div><div class="hdr2">Frames</div>
     <div>FR-006</div><div>The phone app's own “can't be reached” page: the check on every open and every switch back, <b>Try again</b> and where it returns to</div><div><a href="#reach">A1</a>–A5, rules table</div>
-    <div>FR-006, Edge Cases</div><div>The ChatGPT card at the private-network address: no connect action, and the words that send the learner to the computer's own address</div><div><a href="#gpt">B1</a>–B3, rules table</div>
+    <div>FR-006, Edge Cases</div><div>The ChatGPT card at the private-network address: no connect action, and the line that sends the learner to the Plato app on the Mac</div><div><a href="#gpt">B1</a>–B3, rules table</div>
     <div>FR-009</div><div>The resume line on a later learning day: “You stopped here …”, <b>Read from the start</b> kept</div><div><a href="#last">C1</a>, C2, words table</div>
     <div>FR-010</div><div>One plain sentence per failed step, the same in every place the reason shows; the technical reason stays in the activity</div><div><a href="#why">D1</a>–D6, sentences table</div>
     <div>FR-001–005, 007, 008</div><div>Nothing on screen. At the computer's own address the ChatGPT card is as today (FR-007)</div><div>—</div>
@@ -1035,13 +1035,13 @@
   <p class="sub" style="margin-top:12px"><b>The card at the private-network address</b> (this table is the definition; at the computer's own address the card is as today).</p>
   <table class="statetbl v6-tbl">
     <tr><th>State</th><th>Under the name</th><th>Body</th><th>Button</th></tr>
-    <tr><td>Not connected</td><td>“Connect from your computer to build courses with your ChatGPT plan” (today's words for a server)</td><td>The computer line</td><td>None</td></tr>
-    <tr><td>Plan usage off</td><td>The account</td><td>Today's line “Plan usage is off. Allow it in ChatGPT to build courses.”, then the computer line</td><td>None (today: <b>Allow plan usage</b>)</td></tr>
-    <tr><td>Needs reconnecting</td><td>The account</td><td>Today's line, then the computer line</td><td>None (today: <b>Reconnect</b>)</td></tr>
-    <tr><td>Not eligible</td><td>The account</td><td>Today's line “ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.”, then the computer line</td><td><b>Check again</b>, as today: it doesn't go through ChatGPT's sign-in</td></tr>
+    <tr><td>Not connected</td><td>“Connect to build courses with your ChatGPT plan”, as at the computer's own address (the Mac line says where)</td><td>The Mac line</td><td>None</td></tr>
+    <tr><td>Plan usage off</td><td>The account</td><td>Today's line “Plan usage is off. Allow it in ChatGPT to build courses.”, then the Mac line</td><td>None (today: <b>Allow plan usage</b>)</td></tr>
+    <tr><td>Needs reconnecting</td><td>The account</td><td>Today's line, then the Mac line</td><td>None (today: <b>Reconnect</b>)</td></tr>
+    <tr><td>Not eligible</td><td>The account</td><td>Today's line “ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.”, then the Mac line</td><td><b>Check again</b>, as today: it doesn't go through ChatGPT's sign-in</td></tr>
     <tr><td>Connected</td><td colspan="3">As today</td></tr>
     <tr><td>⋯ menu</td><td colspan="3">The same items in every state, as today; <b>Continue with ChatGPT</b>, <b>Switch account</b>, <b>Allow plan usage</b> and <b>Reconnect</b> are always greyed here, since each goes through ChatGPT's sign-in (Switch account's picker connects the account picked, or a new one). The others follow today's rules.</td></tr>
-    <tr><td>The computer line</td><td colspan="3">“ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://127.0.0.1:3000</code> in a browser and connect there.” The address is the computer's own address for Plato, as the plan sets it (port 3000 today). It is <code>127.0.0.1</code>, the host ChatGPT's sign-in returns to (<code>localhost</code> also works, since Plato then sends the learner back to the address they started from). Not a link, since it opens nothing on the phone.</td></tr>
+    <tr><td>The Mac line</td><td colspan="3">“Open the Plato app on your Mac and set up ChatGPT in its Settings.” The same line in every state above; no address. The Plato app on the Mac opens Plato at the computer's own address, on Today (<code>http://127.0.0.1:3000/</code> as the plan leans); the learner goes to Settings from there, where connecting works as today. <code>127.0.0.1</code> is the host ChatGPT's sign-in returns to (<code>localhost</code> also works, since Plato then sends the learner back to the address they started from).</td></tr>
     <tr><td>Other ways in</td><td colspan="3">The first-run offer (“Build courses with your ChatGPT plan”) opens Settings from <b>Continue with ChatGPT</b> here, as it does for a server today. Nothing else starts a connection.</td></tr>
   </table>
 
@@ -1055,14 +1055,14 @@
           <div class="h">Settings</div>
           <div class="v6-sec">Connections</div>
           <div class="v6-gpt">
-            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>Connect from your computer to build courses with your ChatGPT plan</span></div><span class="v6-st"><i class="no"></i>Not connected</span><span class="ic">⋯</span></div>
-            <div class="v6-here v6-new">ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://127.0.0.1:3000</code> in a browser and connect there. <i class="n">1</i></div>
+            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>Connect to build courses with your ChatGPT plan</span></div><span class="v6-st"><i class="no"></i>Not connected</span><span class="ic">⋯</span></div>
+            <div class="v6-here v6-new">Open the Plato app on your Mac and set up ChatGPT in its Settings. <i class="n">1</i></div>
           </div>
         </div>
         <div class="tabbar"><div>Today</div><div>Library</div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>Replaces today's command block and its two paragraphs. No button: SC-002 “the ChatGPT page on the phone has no connect action”. The address never splits across lines.</span></li>
+        <li><i class="n">1</i><span>Replaces today's command block and its two paragraphs. No button: SC-002 “the ChatGPT page on the phone has no connect action”. No address on the phone: the learner opens the Plato app on the Mac.</span></li>
       </ol>
     </figure>
 
@@ -1078,7 +1078,7 @@
             <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>sam@example.com</span></div><span class="v6-st"><i class="re"></i>Needs reconnecting</span><span class="v6-mw"><span class="ic">⋯</span>
               <div class="v6-menu"><div class="off">Manage usage ↗</div><div class="off">Switch account</div><hr><div class="off">Continue with ChatGPT</div><div class="off">Allow plan usage</div><div class="off">Reconnect</div><div class="off">Check eligibility</div><hr><div class="del">Disconnect</div></div></span></div>
             <div class="v6-ex">ChatGPT no longer accepts this account's session. Reconnect it to build courses.</div>
-            <div class="v6-here">ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://127.0.0.1:3000</code> in a browser and connect there.</div>
+            <div class="v6-here">Open the Plato app on your Mac and set up ChatGPT in its Settings.</div>
           </div>
         </div>
         <div class="tabbar"><div>Today</div><div>Library</div></div>
@@ -1098,14 +1098,14 @@
             <div class="h">Settings</div>
             <div class="v6-sec">Connections</div>
             <div class="v6-gpt">
-              <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>Connect from your computer to build courses with your ChatGPT plan</span></div><span class="v6-st"><i class="no"></i>Not connected</span><span class="ic">⋯</span></div>
-              <div class="v6-here">ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://127.0.0.1:3000</code> in a browser and connect there. <i class="n">1</i></div>
+              <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>Connect to build courses with your ChatGPT plan</span></div><span class="v6-st"><i class="no"></i>Not connected</span><span class="ic">⋯</span></div>
+              <div class="v6-here">Open the Plato app on your Mac and set up ChatGPT in its Settings. <i class="n">1</i></div>
             </div>
           </div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The same card as B1: the address decides, not the width. On the computer the learner can open the address straight away; the line still says “on your computer” so it reads the same on both.</span></li>
+        <li><i class="n">1</i><span>The same card as B1: the address decides, not the width. A browser on the Mac at the private-network address can't connect either, so it gets the same line, which points to the Plato app.</span></li>
       </ol>
     </figure>
   </div>
