@@ -8,7 +8,7 @@
 
 ## Summary
 
-Plato runs on the learner's Mac as a login service: launchd keeps one Node server running from a release folder, on the computer's own address only, and Tailscale puts HTTPS in front of it for the learner's own devices. The server takes a lock beside its database, so a second copy cannot start; it makes the daily backup; and it applies an upgrade itself when no build is running. The phone app is one native screen around a web view, with its own "can't be reached" page. On the Mac, the Plato app is a one-line AppleScript that opens the browser. The last two changes are in the web app: the resume line counts learning days, and a failed step shows a fixed sentence. There is no new table and no migration.
+Plato runs on the learner's Mac as a login service: launchd keeps one Node server running from a release folder, on the computer's own address only, and Tailscale puts HTTPS in front of it for the learner's own devices. The server takes a lock beside its database, so a second copy cannot start; it makes the daily backup; and it applies an upgrade itself when no build is running. The phone app is one native screen around a web view, with its own "can't be reached" page. On the Mac, the Plato app is a one-line AppleScript that opens the browser. In the web app, the ChatGPT card says where to connect, the resume line counts learning days, and a failed step shows a fixed sentence. There is no new table and no migration.
 
 ## Technical Context
 
@@ -67,6 +67,7 @@ FR-001, FR-002. Everything is in `~/Library/Application Support/Plato/`, apart f
 | `env` | Passcode, cookie secret and time zone, readable only by the learner's user |
 | `releases/<commit>/` | One built Plato: the standalone server with the backup and restore scripts, as the Docker image has them |
 | `current` | Link to the release that runs |
+| `before-upgrade/` | The data as it was before the last upgrade ([Upgrades](#upgrades)) |
 | `run.sh` | The launcher that launchd starts |
 | `plato.log` | The server's output |
 
@@ -92,12 +93,12 @@ FR-004. At start-up, before a staged restore and before migrations, the server o
 FR-005: "an upgrade waits until no build is running". The server decides when, because only its runner starts builds; a script that looked at the database could stop Plato just as the next build starts.
 
 1. `npm run mac:upgrade`, in a clean checkout of the commit to release, builds Plato, copies it to `releases/<commit>/` and links it as `next`.
-2. Before each decision on the queue (`runner.ts`, `tick`), the runner looks for `next`. If it is there and no build is _Building_, it starts no more builds, renames `next` to `ready` and exits. An idle runner looks every 5 s.
-3. The launcher sees `ready`, makes a backup with the current release, points `current` to the new release, removes `ready` and starts. If the backup fails, it starts the current release, leaves the upgrade unapplied and logs why.
+2. Before each decision on the queue (`runner.ts`, `tick`), the runner looks for `next`. If it is there and no build is _Building_, it starts no more builds, waits for a running backup to end, renames `next` to `ready` and exits. An idle runner looks every 5 s.
+3. The launcher sees `ready` and removes it. With no Plato running, it copies the database, built courses, sources and unfinished builds to `before-upgrade/`, replacing the last copy, then points `current` to the new release and starts it. If the copy fails, it logs why and starts the current release; someone runs `mac:upgrade` again. `ready` is gone either way, so a later restart never changes the release.
 
 - After a crash during a build, the build is still _Building_, so the same release starts again and finishes it first.
 - A paused build does not hold an upgrade (FR-005). A release that cannot resume a paused build must say so in its plan.
-- To go back, the README gives the steps: link the previous release and restore the backup made in step 3. The last 2 releases are kept.
+- To go back, the README gives the steps: link the previous release and put `before-upgrade/` in place of the same folders in `data/`. What was learned since the upgrade is lost. A daily backup would not do here: it leaves out queued and paused builds, and their work has spent plan usage. ChatGPT credentials are not copied, since the current ones stay valid. The last 2 releases are kept.
 
 ### Sleep and wake
 
@@ -107,13 +108,14 @@ FR-003 needs no new code. After waking, a call to ChatGPT that was cut off fails
 
 FR-008. With `PLATO_SERVICE=1`, the server checks at start-up and every 10 minutes whether the current learning day (04:00 to 04:00) has a backup. If not, it runs `scripts/db-backup.ts` as a child process, so pages and builds go on while files are copied.
 
-- **Once a day** — A backup is `backups/plato-<timestamp>/`, as `db:backup` names it. One try per learning day: a failed one is logged and tried again the next day, or after a restart. A day on which the computer was off has no backup; the next start makes one.
+- **Complete or absent** — A backup is written under a temporary name and renamed when it is complete, for `db:backup` too. Today one killed midway leaves a folder with the database but not the courses, which would pass for that day's backup. Leftovers are removed at the next backup.
+- **Once a day** — A backup is `backups/plato-<timestamp>/`, as `db:backup` names it, with the server's clock, so tests can move it. One try per learning day: a failed one is logged and tried again the next day, or after a restart. A day on which the computer was off has no backup; the next start makes one.
 - **30 days** — After a backup succeeds, folders with that name whose timestamp is more than 30 days old are removed. Other files in `backups/` are left alone.
 - The Docker deployment keeps its cron lines (README, Backups).
 
 ### The phone app
 
-FR-006. One view controller holds a `WKWebView`, with the launch screen and the "can't be reached" page drawn natively over it, following wireframes A1–A5 and their rules table. The web view's default data store keeps the session cookie, so the passcode is asked once.
+FR-006. One view controller holds a `WKWebView`, with the launch screen and the _Can't reach Plato_ page drawn natively over it, following wireframes A1–A5 and their rules table. Below, _the check_ is one request for a small static file of Plato's. The web view's default data store keeps the session cookie, so the passcode is asked once.
 
 - **Address** — The private-network name is built in from a file that is not committed, as Agora's is. A build without it fails.
 - **Timeout** — 6 s, in the wireframes' range (at least 5 s, and the page within 10 s).
@@ -121,20 +123,25 @@ FR-006. One view controller holds a `WKWebView`, with the launch screen and the 
 
 | When | What the app does |
 | --- | --- |
-| Opening from scratch | Loads Today under the launch screen. The load is the check: if no response arrives in time, the page shows. |
-| Switching back | Blocks taps and typing, and requests one small static file of Plato's. On an answer, the page is as it was. |
-| In use, going to another page | The web view reports the failed load, and the page shows. |
-| In use, an action or a move inside Plato | Plato's pages use `fetch` for these, which the web view does not report. A script the app adds to each page tells it when a `fetch` to Plato fails or has had no answer for 3 s. The app then makes the same check as for switching back, and shows the page only if that fails, because a `fetch` also fails when the learner leaves a page. Together that is at most 9 s. |
+| Opening from scratch | Loads Today under the launch screen. If that load can't reach Plato, _Can't reach Plato_ shows. |
+| Switching back to a Plato page | Blocks taps and typing and makes the check, with the pill from 1 s. On an answer, Plato's page is as it was; otherwise _Can't reach Plato_ shows. |
+| Switching back to _Can't reach Plato_ | The same as **Try again**: the learner has often just turned the private network on. |
+| In use, loading another page | The app times every page load, not only its own. If it can't reach Plato, _Can't reach Plato_ shows. |
+| In use, an action or a move inside Plato | Plato's pages use `fetch` for these, which the web view does not report. A script the app adds to each page tells it when a `fetch` to Plato fails, gets a 502, 503 or 504, or has had no answer for 3 s. The app then makes the check, with no pill, fade or blocked taps, and shows _Can't reach Plato_ only if the check fails, because a `fetch` also fails when the learner leaves a page. Together that is at most 9 s. |
 | **Try again** | Makes the check; then loads the last page that was open in this run, or Today after opening from scratch. Loading it again takes the step from what Plato saved, with any unsent text from the page's own storage (v1 SC-002). |
 
-- **Links** — A link to another site opens in Safari.
+- **Links** — A link to another site opens in Safari. A Plato link that opens a new tab, as a lesson's source numbers do (`citation-chip.tsx`), opens in a sheet over the lesson with a **Done** button; the lesson stays as it was underneath. The web view ignores such a tap unless the app handles it.
 - **Layout** — The web view fills the safe area, and the app paints the rest in the page's background colour. Plato's phone layout is unchanged.
 - **Web content closed by iOS** — The app loads the last page again.
 - **Release** — A script archives and uploads the app, as Agora's `ios_upload.sh` does. CI builds and tests it on a macOS runner when `ios/` changes.
 
 ### The Plato app on the computer
 
-FR-007. `Plato.app` is compiled by `osacompile` from one line, `open location "http://127.0.0.1:3000/"`, given Plato's icon, and put in Applications and the Dock when Plato is set up. `127.0.0.1` is the address ChatGPT returns to, and signing in there works in Safari.
+FR-007. `Plato.app` is compiled by `osacompile` from one line, `open location "http://127.0.0.1:3000/"`, given Plato's [icon](#the-icon), and put in Applications and the Dock when Plato is set up. `127.0.0.1` is the address ChatGPT returns to, and signing in there works in Safari.
+
+### The icon
+
+Plato has none: `app/favicon.ico` is the Next.js starter's. The phone app and `Plato.app` each need one, so one design is drawn and the maintainer picks it: a 1024 px opaque PNG for the phone app, an `.icns` for `Plato.app`, and a new `favicon.ico`, so the browser tab matches.
 
 ### The ChatGPT card
 
@@ -146,16 +153,17 @@ The two ⋯ menus with `gap-2` on a phone (`connection-settings.tsx:317`, `build
 
 FR-009; wireframes C. The saved section is a draft with the time it was saved (`read-place.tsx`, `draft.updated_at`). When Read resumes, the line compares that time's learning day with today's, using the server's time zone and `learningDay` (`lib/engine/day.ts`), and picks the wireframes' words.
 
-- **What "last worked" needs** — Today the time changes only when the learner reaches another section. Someone who reads for five minutes inside one section on Tuesday would be told on Wednesday that they stopped on Monday. So when the learner has scrolled in Read, leaving the page saves the section again with the time they left. Opening Read and leaving without scrolling changes nothing.
+- **What "last worked" needs** — Today the time changes only when the learner reaches another section. Someone who reads for five minutes inside one section on Tuesday would be told on Wednesday that they stopped on Monday. So leaving Read saves the section again with the time they left, if the learner has scrolled since Read opened or since they last left it. Switching away from the phone app or the browser tab is leaving too, though the page stays open. Looking at Read and leaving without scrolling changes nothing.
 - The words are chosen once when Read opens, so the line does not change while it is on screen.
 
 ### Failure sentences
 
-FR-010; wireframes D. One pure function in `lib/builds/present.ts` makes the sentence from the build's kind, the step that failed, the part's name and whether the state offers an action. Every place that shows the reason today calls it: Today's card, the request tile, Syllabus's ⓘ, the build page and the toast.
+FR-010; wireframes D. One pure function in `lib/builds/present.ts` makes the sentence from the build's kind, the step that failed, the part's name and whether the state offers an action. Every place that gives the reason today calls it: Today's card, the request tile, Syllabus's ⓘ, the build page, what the build page tells a screen reader (`announcement`, `present.ts:312`), and the toast.
 
 - **Stored reason** — `build.not_built_reason` keeps the technical text, so builds that failed before v1.6 get the sentence too, and the activity keeps the full reason as today (`machine.ts:279-281`).
 - **Declined** — A request Key questions declined is told from a failed check as `requests.ts:549-554` does: it failed before its last try. It keeps the model's own reason.
-- **Second part** — Shown where the wireframes' table says, from the same checks that offer the actions (`canRebuild`, `canTryAgain`, the block on builds).
+- **Missing course** — "Its course can't be opened on this server. The server log says why." (`status.ts:323`) is not a failed check and keeps its words.
+- **Second part** — Shown where the wireframes' table says, from the same checks that offer the actions (`canRebuild`, `canTryAgain`). ChatGPT blocking builds removes it for a lesson or checkpoint build only; a course build can still be edited and rebuilt from ⋯.
 - **Look** — Only the failed step's row changes (D2).
 
 ## Complexity Tracking
@@ -173,7 +181,8 @@ Each is once, and the team says when:
 
 1. Turn on HTTPS certificates in the Tailscale admin console; they are off today. The certificate puts the computer's private-network name in a public log, as every HTTPS certificate does. The name can be seen, but Plato still cannot be reached.
 2. Create the app in App Store Connect, as for Agora.
-3. Be there for the move to the always-running Plato (T004).
+3. Pick the icon (T010), and be there for the move to the always-running Plato (T004).
+4. During the release checks, connect ChatGPT once on a test copy, log out and in, turn the computer off once, and lend her phone (T011).
 
 ## Release checks
 
