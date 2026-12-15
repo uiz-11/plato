@@ -363,6 +363,23 @@ export class Seed {
     }[]
   }
 
+  /** A paused build's failed ending while a page is open (v1.6 T009). */
+  fail(id: string, stage: string, reason: string): this {
+    this.db
+      .prepare(
+        `UPDATE build_stage SET status = 'failed'
+           WHERE build_id = ? AND stage = ?`
+      )
+      .run(id, stage)
+    this.db
+      .prepare(
+        `UPDATE build SET state = 'not_built', pause_reason = NULL,
+           not_built_reason = ?, finished_at = ?, updated_at = ? WHERE id = ?`
+      )
+      .run(reason, Date.now(), Date.now(), id)
+    return this
+  }
+
   /** Every build and stage row, to prove an action wrote nothing. */
   buildRows(): string {
     return JSON.stringify(

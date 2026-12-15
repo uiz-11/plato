@@ -268,7 +268,10 @@ test("Syllabus shows each unbuilt part's build status and its actions @phone", a
   const why = page.getByRole("button", { name: "Why Lesson 3 wasn't built" })
   await why.press("Enter")
   const tip = page.getByRole("dialog", { name: "Why Lesson 3 wasn't built" })
-  await expect(tip).toContainText("didn't back up two of its claims")
+  await expect(tip).toContainText(
+    "Lesson 3's draft didn't pass Plato's checks; you can try again."
+  )
+  await expect(tip).not.toContainText("didn't back up")
   await expect(tip.getByRole("link", { name: "Details" })).toHaveAttribute(
     "href",
     "/builds/b-lesson-3"
@@ -404,13 +407,13 @@ test("the preview shows a built checkpoint's exercises, named by its module", as
 })
 
 /** Lesson 2's build ended Not built, with a reason of two lines. */
-function lesson2NotBuilt(seed: Seed) {
+function lesson2NotBuilt(seed: Seed, stage = "write") {
   publishCourse([L1], REQUEST)
   seed
     .request(REQUEST, "How encryption works")
     .build("b-lesson-2", REQUEST, {
       state: "not_built",
-      stage: "write",
+      stage,
       notBuiltReason:
         "The sources didn't back up two of the lesson's claims.\nSee the Check stage.",
       courseId: COURSE,
@@ -426,7 +429,10 @@ test("a lesson that wasn't built offers Try again, which asks first and rebuilds
   await page.goto("/builds/b-lesson-2")
   const alert = page.locator("[data-slot=build-alert]")
   await expect(alert.getByRole("heading")).toHaveText("Lesson 2 wasn't built")
-  await expect(alert).toContainText("didn't back up two of the lesson's claims")
+  await expect(alert).toContainText(
+    "Lesson 2's draft didn't pass Plato's checks; you can try again."
+  )
+  await expect(alert).not.toContainText("didn't back up")
   await expect(
     alert.getByRole("link", { name: "Back to course" })
   ).toBeVisible()
@@ -443,6 +449,42 @@ test("a lesson that wasn't built offers Try again, which asks first and rebuilds
   await dialog.getByRole("button", { name: "Build again" }).click()
   await expect(page).toHaveURL(/\/builds\/(?!b-lesson-2$)[^/]+$/)
 })
+
+// v1.6 FR-010; wireframes D3, D4: the build page and the Syllabus say the
+// same sentence, and its second part goes with Try again. Today's card is in
+// lib/engine/today.test.ts.
+for (const [stage, first] of [
+  ["write", "Lesson 2's draft didn't pass Plato's checks"],
+  ["check", "Lesson 2 didn't pass Plato's review"],
+  ["publish", "Lesson 2 couldn't be added to the course"],
+] as const)
+  test(`a lesson that failed at ${stage} says "${first}", with "you can try again" while ChatGPT can build (FR-010)`, async ({
+    page,
+  }) => {
+    lesson2NotBuilt(seed, stage)
+    seed.noticesShown().completeLesson(COURSE, L1.id, -1)
+    const raw = "didn't back up two of the lesson's claims"
+    const alert = page.locator("[data-slot=build-alert]")
+    const why = page.getByRole("button", { name: "Why Lesson 2 wasn't built" })
+    const tip = page.getByRole("dialog", { name: "Why Lesson 2 wasn't built" })
+
+    // Not connected: ChatGPT can't build, so the first part only.
+    await page.goto("/builds/b-lesson-2")
+    await expect(alert).toContainText(`${first}.`)
+    await expect(alert).not.toContainText("you can try again")
+    await page.goto(`/courses/${COURSE}/syllabus`)
+    await why.press("Enter")
+    await expect(tip).toContainText(first)
+    await expect(tip).not.toContainText("you can try again")
+
+    await connect(page)
+    await page.goto("/builds/b-lesson-2")
+    await expect(alert).toContainText(`${first}; you can try again.`)
+    await expect(alert).not.toContainText(raw)
+    await page.goto(`/courses/${COURSE}/syllabus`)
+    await why.press("Enter")
+    await expect(tip).toContainText(`${first}; you can try again.`)
+  })
 
 test("Try again is hidden while ChatGPT can't build (D48)", async ({
   page,
