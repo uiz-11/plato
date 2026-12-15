@@ -24,7 +24,7 @@ As a learner, I want Plato as an app on my phone, so that I can take a lesson or
 
 1. **Given** the app is installed and the computer is awake, **when** the learner opens it for the first time, **then** Plato asks for the passcode once and shows Today, full screen, with no browser bar.
 2. **Given** the learner has signed in, **when** they quit and reopen the app, **then** Plato opens signed in, on Today.
-3. **Given** the computer is asleep, off, or out of the network, **when** the learner opens the app, **then** it says Plato can't be reached and offers to try again; when the computer is back, trying again opens Plato.
+3. **Given** the computer is asleep, off, or out of the network, **when** the learner opens the app, from scratch or by switching back to it, **then** it says Plato can't be reached and offers to try again; when the computer is back, trying again opens Plato.
 4. **Given** the learner is partway through a lesson step, **when** the connection drops and comes back, **then** trying again returns to the same step, with every step completed before the drop kept (v1 SC-002).
 
 ### User Story 2 - Plato always running on my computer (Priority: P1)
@@ -106,7 +106,8 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 - **FR-006** — A phone app, installed from TestFlight, MUST open the always-running Plato full screen, with Plato's phone layout.
   - The passcode is asked once; the app stays signed in as a browser does (one year).
-  - When Plato cannot be reached, the app MUST say so and offer to try again, instead of a blank or browser error page. Trying again when Plato is back opens the page the learner was on.
+  - Each time the app opens, from scratch or by switching back to it, it MUST check that Plato answers before showing anything the learner can act on. When Plato cannot be reached, then or later, the app MUST say so and offer to try again, instead of a blank or browser error page.
+  - Trying again when Plato is back opens the page the learner was on before the connection was lost in this run of the app; after opening from scratch, it opens Today.
   - Connecting ChatGPT is done on the computer (Edge Cases).
 - **FR-007** — On the computer, the learner uses Plato in a browser at the same address.
 
@@ -140,7 +141,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 ### Measurable Outcomes
 
 - **SC-001** — On the learner's computer and phone: after a login, Plato answers within 60 s with no one starting it; after its process is killed, within 30 s; after the computer wakes, the phone app reaches it within 30 s of trying again. A build left running over a sleep finishes with no step run twice. A phone on the same Wi-Fi but outside the private network, and a public address, get no answer.
-- **SC-002** — On a TestFlight build on the learner's phone: the first launch asks for the passcode and shows Today with no browser bar; the next 5 launches over 2 days ask for nothing. With the computer asleep, the app shows its "can't be reached" page within 10 s; after waking it, one **Try again** opens the page the learner was on. A lesson step and a review answered on the phone are on the computer's Plato within 2 s.
+- **SC-002** — On a TestFlight build on the learner's phone: the first launch asks for the passcode and shows Today with no browser bar; the next 5 launches over 2 days ask for nothing. With the computer asleep, the app shows its "can't be reached" page within 10 s both when opened from scratch and when switched back to from the background with a lesson step on screen; after waking the computer, one **Try again** opens that lesson step in the second case and Today in the first. A lesson step and a review answered on the phone are on the computer's Plato within 2 s.
 - **SC-003** — Over 3 simulated days the backup runs once a day while a build runs, the build finishes, and a 31-day-old backup is removed. One backup restored on a test copy brings back the courses and progress of that day.
 - **SC-004** — With a fake clock: a lesson left halfway through Read and resumed the next day shows the reminder naming the last section read; resumed the same day, at its start, or after **Read from the start**, it shows none. The reminder makes no model call.
 - **SC-005** — With a fake builder failing each step's checks in turn: the reason on Syllabus, Today and the build page is one sentence from the wireframes for that step, contains no `/`, no slug and no "more problems", and the build's activity still holds the full reason.
