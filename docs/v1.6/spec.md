@@ -108,7 +108,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
   - Each time the app opens, from scratch or by switching back to it, it MUST check that Plato answers before showing anything the learner can act on. When Plato cannot be reached, then or later, the app MUST say so and offer to try again, instead of a blank or browser error page. That page is drawn by the app itself, since Plato's pages cannot load then.
   - Trying again when Plato is back opens the page the learner was on before the connection was lost in this run of the app; after opening from scratch, it opens Today.
   - Connecting ChatGPT is done from the Plato app on the computer (Edge Cases).
-- **FR-007** — On the computer, a Plato app, in Applications and the Dock, MUST open Plato in the browser at the computer's own address, on Today. Plato also opens in a browser at the private-network address; both addresses open the same Plato and the same data.
+- **FR-007** — On the computer, a Plato app, in Applications and kept in the Dock, MUST open Plato in the browser at the computer's own address, as typing that address does: Today, or the passcode page when the passcode is asked. It does nothing else; while Plato is not answering, the browser shows its own error, and Plato restarts by itself (FR-001). Plato also opens in a browser at the private-network address; both addresses open the same Plato and the same data.
 
 #### Backups
 
@@ -133,7 +133,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 ### Key Entities
 
 - **Always-running Plato** — The one Plato on the learner's computer that starts at login, holds the learner's data, and is what the phone app, the Plato app on the computer and the computer's browser open (FR-001, FR-004, FR-007).
-- **Plato app** — The app on the computer that opens the always-running Plato in the browser at the computer's own address, on Today (FR-007). Not the phone app.
+- **Plato app** — The app on the computer that opens the always-running Plato in the browser at the computer's own address (FR-007). Not the phone app.
 - **Last time** — The resume line saying how long ago the learner stopped, shown when Read resumes on a later learning day (FR-009).
 
 ## Success Criteria
@@ -144,7 +144,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
   - after the move to the always-running Plato, the database's courses, progress and passcode compare equal to before, and ChatGPT shows _Connected_ without reconnecting;
   - after a log-in, Plato answers within 60 s with no one starting it; after its process is killed, within 30 s;
   - with a fake builder, a build running when the computer sleeps for at least 10 minutes (read from the system's sleep log), longer than v1.1 FR-013's brief outage: after waking it either carries on by itself or shows _Paused_ with **Continue**; either way it finishes, after **Continue** if shown; the fake builder's record shows every completed step once and at most the interrupted step twice;
-  - a phone in the private network gets an answer over HTTPS with no certificate warning, and none over plain HTTP; a phone on the same Wi-Fi but outside the private network, and a public address, get no answer; on the computer, the Plato app opens Today at the computer's own address and connecting ChatGPT there succeeds, and that address gets no answer from the phone or another device on the Wi-Fi;
+  - a phone in the private network gets an answer over HTTPS with no certificate warning, and none over plain HTTP; a phone on the same Wi-Fi but outside the private network, and a public address, get no answer; on the computer, the Plato app is in Applications and kept in the Dock, opens the computer's own address (Today, after the passcode on a new browser), and connecting ChatGPT there succeeds, and that address gets no answer from the phone or another device on the Wi-Fi;
   - while Plato idles for 10 minutes, it holds no power assertion keeping the computer awake;
   - a second copy of Plato started against the same data does not start, and the database is unchanged by it;
   - with a fake builder partway through a step, an upgrade does not restart Plato until the build ends or is paused, and no step runs twice.
