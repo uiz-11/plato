@@ -868,7 +868,7 @@
   .v6-spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--paper); border-radius: 50%; margin-right: 8px; vertical-align: -2px; }
   .v6-dim { position: relative; }
   .v6-dim::after { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.0); }
-  .v6-pill { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 2; white-space: nowrap;
+  .v6-pill { position: absolute; left: 50%; top: 75px; transform: translateX(-50%); z-index: 2; white-space: nowrap;
              font: 12px -apple-system, system-ui, sans-serif; background: var(--ink); color: #fff; border-radius: 999px; padding: 6px 12px; }
   /* B: ChatGPT card */
   .v6-gpt { border: 1px solid var(--edge); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; font-size: 12px; }
@@ -888,7 +888,10 @@
   .v6-menu div.off { color: var(--faint); }
   .v6-menu div.del { color: var(--destructive); }
   .v6-menu hr { border: 0; border-top: 1px solid var(--edge); margin: 4px 0; }
+  .phone .v6-menu { top: 36px; width: 224px; display: flex; flex-direction: column; gap: 8px; }
   .phone .v6-menu div { min-height: 44px; display: flex; align-items: center; padding: 0 10px; }
+  .phone .v6-menu hr { margin: 0; }
+  .v6-gpt .v6-who .v6-st { margin-top: 4px; }
   .v6-mw { position: relative; flex: none; }
   /* C: the resume line, as ResumeLine draws it (text-xs, muted; the link in the text colour, underlined) */
   .v6-resume { font-size: 12px; color: var(--mid); margin: 20px 0 -4px; }
@@ -922,7 +925,7 @@
   <div class="scope">
     <div class="hdr2">Spec</div><div class="hdr2">What the frames show</div><div class="hdr2">Frames</div>
     <div>FR-006</div><div>The phone app's own “can't be reached” page: the check on every open and every switch back, <b>Try again</b> and where it returns to</div><div><a href="#reach">A1</a>–A5, rules table</div>
-    <div>FR-006, FR-007, Edge Cases</div><div>The ChatGPT card at the private-network address: no connect action, and the line that sends the learner to the Plato app on the Mac</div><div><a href="#gpt">B1</a>–B3, rules table</div>
+    <div>FR-006, FR-007, Edge Cases</div><div>The ChatGPT card at the private-network address: no connect action, and the line that sends the learner to the Plato app on the Mac</div><div><a href="#gpt">B1</a>–B3 (B2b), rules table</div>
     <div>FR-009</div><div>The resume line on a later learning day: “You stopped here …”, <b>Read from the start</b> kept</div><div><a href="#last">C1</a>, C2, words table</div>
     <div>FR-010</div><div>One plain sentence per failed step, the same in every place the reason shows; the technical reason stays in the activity</div><div><a href="#why">D1</a>–D6, sentences table</div>
     <div>FR-001–005, 008</div><div>Nothing on screen. At the computer's own address the ChatGPT card is as today</div><div>—</div>
@@ -1068,7 +1071,7 @@
     </figure>
 
     <figure class="m">
-      <figcaption>B2 · Phone, needs reconnecting, ⋯ open <i class="n">1</i> <span>Edge Cases</span></figcaption>
+      <figcaption>B2 · Phone, needs reconnecting <i class="n">1</i> <span>Edge Cases</span></figcaption>
       <div class="phone">
         <div class="sb"><span>9:41</span><span>●●●</span></div>
         <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
@@ -1076,7 +1079,28 @@
           <div class="h">Settings</div>
           <div class="v6-sec">Connections</div>
           <div class="v6-gpt">
-            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>sam@example.com</span></div><span class="v6-st"><i class="re"></i>Needs reconnecting</span><span class="v6-mw"><span class="ic">⋯</span>
+            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>sam@example.com</span><span class="v6-st"><i class="re"></i>Needs reconnecting</span></div><span class="ic">⋯</span></div>
+            <div class="v6-ex">ChatGPT no longer accepts this account's session. Reconnect it to build courses.</div>
+            <div class="v6-here">Open the Plato app on your Mac and set up ChatGPT in its Settings.</div>
+          </div>
+        </div>
+        <div class="tabbar"><div>Today</div><div>Library</div></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>No <b>Reconnect</b> button under the card; today's line, then the Mac line. This frame is narrower than a phone, so the status is drawn under the account; on a 390 pt phone it sits beside the name, as today.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="m">
+      <figcaption>B2b · Phone, needs reconnecting, ⋯ open <i class="n">1</i> <span>Edge Cases</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="grow">Plato</span><span class="ic">⚙</span><span class="ic">+</span></div>
+        <div class="pbody">
+          <div class="h">Settings</div>
+          <div class="v6-sec">Connections</div>
+          <div class="v6-gpt">
+            <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>sam@example.com</span><span class="v6-st"><i class="re"></i>Needs reconnecting</span></div><span class="v6-mw"><span class="ic">⋯</span>
               <div class="v6-menu"><div class="off">Manage usage ↗</div><div class="off">Switch account</div><hr><div class="off">Continue with ChatGPT</div><div class="off">Allow plan usage</div><div class="off">Reconnect</div><div class="off">Check eligibility</div><hr><div class="del">Disconnect</div></div></span></div>
             <div class="v6-ex">ChatGPT no longer accepts this account's session. Reconnect it to build courses.</div>
             <div class="v6-here">Open the Plato app on your Mac and set up ChatGPT in its Settings.</div>
@@ -1085,7 +1109,7 @@
         <div class="tabbar"><div>Today</div><div>Library</div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>No <b>Reconnect</b> button under the card; in ⋯ <b>Reconnect</b> is greyed too. The other items are greyed or not by today's rules (in this state only <b>Disconnect</b> works).</span></li>
+        <li><i class="n">1</i><span>In ⋯ <b>Reconnect</b> is greyed with the other items that go through ChatGPT's sign-in; the rest are greyed or not by today's rules (in this state only <b>Disconnect</b> works). The menu is today's (224 px, 8 px between 44 px items, 4 px under ⋯, right edges aligned), drawn cut off at the tab bar.</span></li>
       </ol>
     </figure>
 
