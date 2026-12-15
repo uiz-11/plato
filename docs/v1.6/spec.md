@@ -39,7 +39,7 @@ As a learner, I want Plato to be there whenever my computer is on, so that I nev
 
 1. **Given** the learner logs in to the computer, **when** the login finishes, **then** Plato is running without anyone starting it.
 2. **Given** Plato stops unexpectedly, **when** a few seconds pass, **then** it is running again, with its data.
-3. **Given** a build is running, **when** the computer sleeps and wakes, **then** the build carries on from where it was (v1.4 FR-011), and the phone app can reach Plato again.
+3. **Given** a build is running, **when** the computer sleeps and wakes, **then** the build keeps its completed steps and carries on, repeating at most the step that was interrupted (v1.1 FR-013), and the phone app can reach Plato again.
 4. **Given** a device outside the learner's private network, or one on the same Wi-Fi but not in the private network, **when** it tries to open Plato, **then** it cannot reach it.
 
 ### User Story 3 - A backup every day (Priority: P2)
@@ -52,8 +52,8 @@ As a learner, I want my courses and progress backed up every day, so that a mist
 
 **Acceptance Scenarios**
 
-1. **Given** Plato is running, **when** a day passes, **then** a new backup is on the computer, and backups older than 30 days are gone.
-2. **Given** a backup, **when** it is restored as the README says, **then** courses and progress are as they were at the backup, and ChatGPT shows _Not connected_ until it is connected again (README, Backups).
+1. **Given** Plato is running, **when** a day passes, **then** a new backup is on the computer; a backup 30 days old stays and one older than that is gone.
+2. **Given** a backup, **when** it is restored as the README says (Restore), **then** courses and progress are as they were at the backup, and ChatGPT shows _Not connected_ until it is connected again (README, Backups).
 
 ### User Story 4 - "Last time" when a lesson resumes (Priority: P3)
 
@@ -61,12 +61,12 @@ As a learner, I want a short reminder of where I was when I come back to a lesso
 
 **Why this priority** — Sessions are short, so a lesson often spans days. Plato already returns to the place (v1.3 FR-012), but says nothing about how long ago or how far the learner had got.
 
-**Independent test** — Leave a lesson halfway through Read, come back the next day, and check the reminder; come back the same day and check there is none.
+**Independent test** — Leave a lesson halfway through Read, come back the next learning day, and check the line above the resumed section; come back the same learning day and check it is unchanged.
 
 **Acceptance Scenarios**
 
-1. **Given** the learner left a lesson partway through and last worked on it on an earlier day, **when** they resume it, **then** a one-line reminder shows above the resumed place, such as "Last time you read up to The method is not the secret."
-2. **Given** they last worked on it earlier the same day, **when** they resume it, **then** no reminder shows.
+1. **Given** the learner left a lesson partway through and last worked on it on an earlier learning day, **when** they resume it, **then** the line above the resumed section's heading says when they stopped there, for example "You stopped here 2 days ago · Read from the start", instead of "Picking up where you stopped · Read from the start".
+2. **Given** they last worked on it earlier the same learning day, **when** they resume it, **then** the line reads "Picking up where you stopped", as today.
 
 ### User Story 5 - Failure reasons in plain words (Priority: P3)
 
@@ -83,11 +83,10 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 ### Edge Cases
 
-- Connecting ChatGPT is done in a browser on the computer; on the phone, Plato's ChatGPT page says so instead of starting the connection.
-- A build that is running when the computer sleeps does not spend plan usage while asleep; it carries on after waking (US2 scenario 3).
-- An upgrade is not applied while a build is running; it waits until the build ends or the learner pauses it (README, Upgrades).
-- A backup that fails is retried the next day; Plato keeps running and the last good backup stays.
-- A lesson resumed the next day at its very start, or at a step with nothing read yet, shows no "Last time" reminder.
+- Connecting ChatGPT is done on the computer, at the computer's own address for Plato, because ChatGPT returns the learner there; at the private-network address, which is what the phone app opens, Plato's ChatGPT page says so instead of starting the connection. The wireframes set the words.
+- A build that is running when the computer sleeps spends no plan usage while asleep. After waking it carries on by itself, or, after a long outage, is _Paused_ until the learner continues it (v1.1 FR-011, FR-013).
+- An upgrade is not applied while a build is running; it waits until the build ends or the learner pauses it (deployment, Upgrades).
+- A lesson resumed on a later learning day where Read has no saved section (v1.3 FR-012) shows no "Last time" line, as it shows no "Picking up" line today.
 - A request declined at Key questions keeps the model's own reason, which is already written for the learner.
 
 ## Requirements
@@ -96,61 +95,73 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 #### Always running
 
-- **FR-001** — Plato MUST run on the learner's computer whenever the learner is logged in: it starts at login, restarts after it stops unexpectedly, and keeps its data across restarts. It uses the learner's existing data on that computer; nothing is rebuilt or reconnected.
+- **FR-001** — Plato MUST run on the learner's computer whenever the learner is logged in: it starts at login, restarts after it stops unexpectedly, and keeps its data across restarts. It uses the learner's existing data on that computer: courses, progress, the passcode and the ChatGPT connection are as before, and nothing is rebuilt or reconnected.
 - **FR-002** — Plato MUST be reachable only over HTTPS from the learner's own devices in their private network. Other devices, including ones on the same Wi-Fi, cannot reach it. The passcode still protects it (v1.1 FR-001).
-- **FR-003** — While the computer sleeps, Plato is unreachable and builds are paused by the system; after waking, it is reachable again and builds carry on (v1.4 FR-011). Plato does not keep the computer awake.
-- **FR-004** — Only the always-running Plato opens the learner's data. Real builds that the team runs for release checks MUST be submitted to it, not run against the data by a second copy of Plato.
+- **FR-003** — While the computer sleeps, Plato is unreachable and a running build stops with it; after waking, Plato is reachable again and the build resumes as after any interruption, keeping completed steps and repeating at most the interrupted one (v1.1 FR-013). Plato does not keep the computer awake.
+- **FR-004** — Only the always-running Plato writes the learner's data. A second copy of Plato MUST NOT run against it; real builds the team runs for release checks are submitted to the always-running Plato. Tools may read the data, for example for a release report.
 - **FR-005** — Upgrading Plato MUST keep the learner's data and MUST NOT interrupt a running build: an upgrade waits until no build is running.
 
 #### The phone app
 
 - **FR-006** — A phone app, installed from TestFlight, MUST open the always-running Plato full screen, with Plato's phone layout.
   - The passcode is asked once; the app stays signed in as a browser does (one year).
-  - Each time the app opens, from scratch or by switching back to it, it MUST check that Plato answers before showing anything the learner can act on. When Plato cannot be reached, then or later, the app MUST say so and offer to try again, instead of a blank or browser error page.
+  - Each time the app opens, from scratch or by switching back to it, it MUST check that Plato answers before showing anything the learner can act on. When Plato cannot be reached, then or later, the app MUST say so and offer to try again, instead of a blank or browser error page. That page is drawn by the app itself, since Plato's pages cannot load then.
   - Trying again when Plato is back opens the page the learner was on before the connection was lost in this run of the app; after opening from scratch, it opens Today.
   - Connecting ChatGPT is done on the computer (Edge Cases).
-- **FR-007** — On the computer, the learner uses Plato in a browser at the same address.
+- **FR-007** — On the computer, the learner uses Plato in a browser, at the private-network address or at the computer's own address; both open the same Plato and the same data.
 
 #### Backups
 
-- **FR-008** — Plato MUST back itself up once a day, on the same computer, as `npm run db:backup` does, and keep 30 days of backups. A backup never stops or slows Plato.
+- **FR-008** — Plato MUST back itself up once a day, on the same computer, as `npm run db:backup` does, and keep the backups of the last 30 days. Plato keeps answering while a backup runs. A backup that fails is tried again the next day and leaves the earlier backups in place.
 
 #### "Last time"
 
-- **FR-009** — When a lesson resumes on a later day than the learner last worked on it, Plato MUST show a one-line reminder above the resumed place (v1.3 FR-012) naming the last section they read. It is built from the lesson's published text, with no model call, and goes when the learner moves on.
+- **FR-009** — When Read resumes at a saved section (v1.3 FR-012) on a later learning day than the learner last worked on that lesson, the line above that section's heading MUST say how many learning days ago they stopped there, in place of "Picking up where you stopped"; **Read from the start** stays. The heading below already names the section, so the line does not repeat it. Only Read has a saved section; a lesson resumed at Recall or later shows no such line. A learning day is Plato's day, which starts at 04:00 in the learner's time zone. It needs no model call, and shows for as long as the "Picking up" line does today. The wireframes set its words and look.
 
 #### Failure reasons
 
-- **FR-010** — A build that fails its checks MUST show the learner one plain sentence: which part did not pass, and what they can do (**Try again**, **Rebuild from a step…** or edit the request, v1.4 FR-005, v1.5 FR-005). It names no file, internal name or count of problems. The wireframes set the sentences. The full technical reason stays in the build's activity.
+- **FR-010** — A build step that fails its checks, at Key questions, Scope, Research, Write, Check or Publish, MUST show the learner one plain sentence: which part did not pass, and what they can do (**Try again**, **Rebuild from a step…** or edit the request, v1.4 FR-005, v1.5 FR-005). It names no file, internal name or count of problems. The wireframes set the sentences. The full technical reason stays in the build's activity. A request declined at Key questions keeps the model's own reason (Edge Cases).
 
 ### Changes to the Baseline
 
 - v1 Assumptions: Plato is still desktop-first in a browser, and also has a phone app (FR-006).
 - v1.1 FR-001: the passcode still protects Plato, now reached only from the learner's private network (FR-002).
 - v1.2 FR-009 and v1.4 FR-005: the reason a part was not built is a plain sentence; the technical one moves to the build's activity (FR-010).
-- v1.3 FR-012: a lesson resumed on a later day also shows "Last time" (FR-009).
+- v1.3 FR-012: on a later learning day, the resume line says how long ago the learner stopped (FR-009).
 - Deployment: the documented way to run Plato on the learner's computer is the always-running service; the Docker deployment stays for servers.
 
 ### Key Entities
 
 - **Always-running Plato** — The one Plato on the learner's computer that starts at login, holds the learner's data, and is what the phone app and the computer's browser open (FR-001, FR-004).
-- **Last time** — The one-line reminder shown when a lesson resumes on a later day (FR-009).
+- **Last time** — The resume line saying how long ago the learner stopped, shown when Read resumes on a later learning day (FR-009).
 
 ## Success Criteria
 
 ### Measurable Outcomes
 
-- **SC-001** — On the learner's computer and phone: after a login, Plato answers within 60 s with no one starting it; after its process is killed, within 30 s; after the computer wakes, the phone app reaches it within 30 s of trying again. A build left running over a sleep finishes with no step run twice. A phone on the same Wi-Fi but outside the private network, and a public address, get no answer.
-- **SC-002** — On a TestFlight build on the learner's phone: the first launch asks for the passcode and shows Today with no browser bar; the next 5 launches over 2 days ask for nothing. With the computer asleep, the app shows its "can't be reached" page within 10 s both when opened from scratch and when switched back to from the background with a lesson step on screen; after waking the computer, one **Try again** opens that lesson step in the second case and Today in the first. A lesson step and a review answered on the phone are on the computer's Plato within 2 s.
-- **SC-003** — Over 3 simulated days the backup runs once a day while a build runs, the build finishes, and a 31-day-old backup is removed. One backup restored on a test copy brings back the courses and progress of that day.
-- **SC-004** — With a fake clock: a lesson left halfway through Read and resumed the next day shows the reminder naming the last section read; resumed the same day, at its start, or after **Read from the start**, it shows none. The reminder makes no model call.
-- **SC-005** — With a fake builder failing each step's checks in turn: the reason on Syllabus, Today and the build page is one sentence from the wireframes for that step, contains no `/`, no slug and no "more problems", and the build's activity still holds the full reason.
+- **SC-001** — On the learner's computer, in one run:
+  - after the move to the always-running Plato, the database's courses, progress and passcode compare equal to before, and ChatGPT shows _Connected_ without reconnecting;
+  - after a log-in, Plato answers within 60 s with no one starting it; after its process is killed, within 30 s;
+  - with a fake builder, a build running when the computer sleeps for at least 10 minutes (read from the system's sleep log) finishes after waking; the fake builder's record shows every completed step once and at most the interrupted step twice;
+  - a phone in the private network gets an answer over HTTPS with no certificate warning; plain HTTP gets none; a phone on the same Wi-Fi but outside the private network, and a public address, get no answer;
+  - while Plato idles for 10 minutes, it holds no power assertion keeping the computer awake;
+  - a second copy of Plato started against the same data does not start, and the database is unchanged by it;
+  - with a fake builder partway through a step, an upgrade does not restart Plato until the build ends or is paused, and no step runs twice.
+- **SC-002** — On a TestFlight build on the learner's phone:
+  - the first launch asks for the passcode and shows Today with no browser bar; 5 more launches over 2 days, each after quitting the app, ask for nothing;
+  - the app shows its "can't be reached" page within 10 s in each of: the computer asleep, the computer off, and the phone's private-network connection off with the computer awake; each both when the app is opened from scratch and when it is switched back to from the background with a lesson step on screen. After the cause is undone, one **Try again** opens that lesson step in the second case and Today in the first;
+  - with the connection cut partway through a lesson, after the first step is completed, **Try again** returns to the same step, and the completed step is still completed;
+  - a lesson step and a review answered on the phone show as answered on the computer's Plato within 2 s of the answer, on reload;
+  - the ChatGPT page on the phone has no connect action and says to connect on the computer, as the wireframes word it.
+- **SC-003** — With a fake clock over 3 days and a fake builder running: exactly 3 backups are made; a page requested while a backup runs answers within twice its time without one, measured; the build finishes. A backup dated 30 days back stays and one 31 days back is removed. A backup made to fail leaves the earlier ones and is made the next day. One backup restored on a test copy brings back that day's courses and progress, and ChatGPT shows _Not connected_.
+- **SC-004** — With a fake clock and the learner's time zone set: a lesson left halfway through Read at 03:59 and resumed at 04:01 shows the wireframes' line for 1 day ago above the saved section's heading, with **Read from the start**; resumed 3 learning days later, the line for 3 days; left at 04:01 and resumed at 23:59 the same learning day, it shows "Picking up where you stopped". A lesson with no saved section shows neither. **Read from the start** works from both lines. Showing the line makes no model call.
+- **SC-005** — With a fake builder failing each step's checks in turn: the reason on Syllabus, Today and the build page is the wireframes' sentence for that step, contains no `/`, no slug and no "more problems", and the build's activity still holds the full reason. A request declined at Key questions still shows the model's own reason.
 
 ## Assumptions
 
 - Plato is set up once on the learner's computer by the team; the learner does not install anything on the computer.
-- The phone app is a thin shell: everything the learner sees is Plato's own pages. A TestFlight build expires after 90 days, as Agora's does, and the team uploads a new one before then. The learner creates the app in App Store Connect once.
+- The phone app is a thin shell: everything the learner sees is Plato's own pages, except the app's own "can't be reached" page (FR-006). A TestFlight build expires after 90 days, as Agora's does, and the team uploads a new one before then. The learner creates the app in App Store Connect once.
 - The learner's computer is a Mac in the same private network as the phone, as for Agora.
-- Out of scope: learning offline on the phone, backups off the computer (iCloud or an external drive), keeping the computer awake, push notifications, a lesson summary, and a "key idea so far" in the reminder, which would need a model call or a change to how lessons are built.
+- Out of scope: learning offline on the phone, backups off the computer (iCloud or an external drive), keeping the computer awake, push notifications, a lesson summary, a "key idea so far" in the resume line, which would need a model call or a change to how lessons are built, and a resume line at Recall or later.
 </content>
 </invoke>
