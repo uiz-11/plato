@@ -1,0 +1,186 @@
+# Implementation Plan: Plato v1.6
+
+**Branch** — `docs/v1.6-plan` | **Date** — 2026-12-14 | **Spec** — [Plato v1.6](spec.md)
+
+**Input** — [Feature specification](spec.md) and [wireframes](wireframes/index.html)
+
+**Baseline** — Plato v1.5 (tag `v1.5`). Line references are to `main` at `bc9bdd1`.
+
+## Summary
+
+Plato runs on the learner's Mac as a login service: launchd keeps one Node server running from a release folder, on the computer's own address only, and Tailscale puts HTTPS in front of it for the learner's own devices. The server takes a lock beside its database, so a second copy cannot start; it makes the daily backup; and it applies an upgrade itself when no build is running. The phone app is one native screen around a web view, with its own "can't be reached" page. On the Mac, the Plato app is a one-line AppleScript that opens the browser. The last two changes are in the web app: the resume line counts learning days, and a failed step shows a fixed sentence. There is no new table and no migration.
+
+## Technical Context
+
+As in [v1.5](../v1.5/plan.md#technical-context). Changes:
+
+- **Language** — Swift for the phone app, shell for the service scripts. The server stays TypeScript on Node ≥ 24.
+- **Dependencies** — No new npm package and no Swift package. The computer needs Homebrew's `node` and the Tailscale app, both installed there; building the phone app needs Xcode and the maintainer's Apple developer account, as Agora's does.
+- **Storage** — The database is unchanged. The learner's data moves to one folder ([On the computer](#on-the-computer)).
+- **Testing** — Vitest and Playwright as today. The phone app has XCUITests on the iOS Simulator against a fake Plato.
+- **Environment** — One new variable, `PLATO_SERVICE=1`, set only by the service. It turns on what belongs to the always-running Plato: the daily backup, applying a staged upgrade, and the ChatGPT card's line for the private network.
+
+## Constitution Check
+
+- Learner data stays on the learner's computer. Backups stay there too, without ChatGPT credentials (v1.1).
+- Plato listens on `127.0.0.1` only. Devices outside the private network have no route to it (FR-002).
+- No model call is added.
+- The repository is public: the computer's private-network name, the passcode and the Apple team ID are never committed.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+docs/v1.6/
+├── spec.md          # Learner requirements
+├── plan.md          # Design decisions
+├── tasks.md         # Implementation and release checks
+├── decisions.md     # Decisions made during tasks
+└── wireframes/      # Can't reach Plato, the ChatGPT card, last time, failure reasons
+```
+
+### Source Code (repository root)
+
+```text
+scripts/mac/                                  Install, upgrade, launcher, Plato.app
+instrumentation.ts, lib/db/                   The lock; the daily backup
+lib/builds/runner.ts                          Apply a staged upgrade between builds
+lib/env.ts, README.md, docs/deployment.md     PLATO_SERVICE; running on your own computer
+lib/chatgpt/install.ts, components/plato/chatgpt/   The card at the private-network address
+components/plato/player/read-place.tsx        The resume line
+lib/builds/present.ts, components/plato/builds/     Failure sentences
+ios/                                          The phone app and its tests
+```
+
+**Structure Decision** — The phone app lives in this repository, because its bridge and Plato's pages change together.
+
+## Implementation Details
+
+### On the computer
+
+FR-001, FR-002. Everything is in `~/Library/Application Support/Plato/`, apart from the LaunchAgent:
+
+| Path | What it holds |
+| --- | --- |
+| `data/` | `plato.db`, `built/`, `course-sources/`, `credentials/`, `builds/`, `backups/` |
+| `env` | Passcode, cookie secret and time zone, readable only by the learner's user |
+| `releases/<commit>/` | One built Plato: the standalone server with the backup and restore scripts, as the Docker image has them |
+| `current` | Link to the release that runs |
+| `run.sh` | The launcher that launchd starts |
+| `plato.log` | The server's output |
+
+- **Service** — A LaunchAgent, as Agora's: starts at login and restarts after any exit. launchd waits at most 10 s between starts, inside SC-001's 30 s. The launcher reads `env`, sets `HOSTNAME=127.0.0.1`, `PORT=3000` and `PLATO_SERVICE=1`, and runs `current`'s `server.js`. The plist holds no secret.
+- **Own copy** — The service never runs from a checkout, since teammates build in those.
+- **Node** — Homebrew's `node`, by its full path. `better-sqlite3` 13 ships Node-API binaries, so a Homebrew upgrade of Node does not break a release.
+- **Display check** — The install script downloads the Chromium build that matches the release's `playwright-core`.
+- **Private network** — `tailscale serve` forwards HTTPS on the computer's private-network name to `127.0.0.1:3000`, and keeps doing so after a restart. Only port 443 is served, so plain HTTP gets no answer. Funnel, which would make Plato public, stays off. Plato needs no change: it already reads the forwarded host and protocol (`install.ts:31-33`).
+- **Moving the data** — Done once, with no Plato running and after a backup. The data folders move rather than being copied, so there is one set of ChatGPT credentials and no old copy to start by mistake. Passcode, cookie secret and time zone keep their values, so signed-in browsers stay signed in.
+- **Power** — Plato takes no power assertion. Nothing is added to keep the computer awake (FR-003).
+
+### One Plato per database
+
+FR-004. At start-up, before a staged restore and before migrations, the server opens `plato.lock` beside the database as a SQLite file and holds an exclusive transaction on it until it exits. If the lock is taken, it logs that another Plato is using this data and exits with status 1, having written nothing.
+
+- Tried on this computer: a second process is refused, and after `kill -9` of the first a new one gets the lock at once. A PID file would be left behind by a kill.
+- It applies to every server, `next dev` and Docker included. Scripts that read the database or stage a restore do not take it.
+- A Plato older than v1.6 does not know the lock. Moving the data covers that: no old checkout or script points at the new folder.
+- Real builds for release checks are submitted in the always-running Plato, and `build:report` reads its database. `docs/contributing.md` says so.
+
+### Upgrades
+
+FR-005: "an upgrade waits until no build is running". The server decides when, because only its runner starts builds; a script that looked at the database could stop Plato just as the next build starts.
+
+1. `npm run mac:upgrade`, in a clean checkout of the commit to release, builds Plato, copies it to `releases/<commit>/` and links it as `next`.
+2. Before each decision on the queue (`runner.ts`, `tick`), the runner looks for `next`. If it is there and no build is _Building_, it starts no more builds, renames `next` to `ready` and exits. An idle runner looks every 5 s.
+3. The launcher sees `ready`, makes a backup with the current release, points `current` to the new release, removes `ready` and starts. If the backup fails, it starts the current release, leaves the upgrade unapplied and logs why.
+
+- After a crash during a build, the build is still _Building_, so the same release starts again and finishes it first.
+- A paused build does not hold an upgrade (FR-005). A release that cannot resume a paused build must say so in its plan.
+- To go back, the README gives the steps: link the previous release and restore the backup made in step 3. The last 2 releases are kept.
+
+### Sleep and wake
+
+FR-003 needs no new code. After waking, a call to ChatGPT that was cut off fails as a temporary problem and the runner retries it (`drive.ts`): either it goes through, or after 2 minutes the build is _Paused_ with **Continue**. Committed steps replay, and the interrupted one repeats once. A connection that died silently is noticed by Node's `fetch` after at most 5 minutes. SC-001 checks this with a real sleep.
+
+### Daily backup
+
+FR-008. With `PLATO_SERVICE=1`, the server checks at start-up and every 10 minutes whether the current learning day (04:00 to 04:00) has a backup. If not, it runs `scripts/db-backup.ts` as a child process, so pages and builds go on while files are copied.
+
+- **Once a day** — A backup is `backups/plato-<timestamp>/`, as `db:backup` names it. One try per learning day: a failed one is logged and tried again the next day, or after a restart. A day on which the computer was off has no backup; the next start makes one.
+- **30 days** — After a backup succeeds, folders with that name whose timestamp is more than 30 days old are removed. Other files in `backups/` are left alone.
+- The Docker deployment keeps its cron lines (README, Backups).
+
+### The phone app
+
+FR-006. One view controller holds a `WKWebView`, with the launch screen and the "can't be reached" page drawn natively over it, following wireframes A1–A5 and their rules table. The web view's default data store keeps the session cookie, so the passcode is asked once.
+
+- **Address** — The private-network name is built in from a file that is not committed, as Agora's is. A build without it fails.
+- **Timeout** — 6 s, in the wireframes' range (at least 5 s, and the page within 10 s).
+- **Can't reach Plato** — The wireframes' rule: no answer before the timeout, a network error, or 502, 503 or 504. Any other answer is Plato's.
+
+| When | What the app does |
+| --- | --- |
+| Opening from scratch | Loads Today under the launch screen. The load is the check: if no response arrives in time, the page shows. |
+| Switching back | Blocks taps and typing, and requests one small static file of Plato's. On an answer, the page is as it was. |
+| In use, going to another page | The web view reports the failed load, and the page shows. |
+| In use, an action or a move inside Plato | Plato's pages use `fetch` for these, which the web view does not report. A script the app adds to each page tells it when a `fetch` to Plato fails or has had no answer for 3 s. The app then makes the same check as for switching back, and shows the page only if that fails, because a `fetch` also fails when the learner leaves a page. Together that is at most 9 s. |
+| **Try again** | Makes the check; then loads the last page that was open in this run, or Today after opening from scratch. Loading it again takes the step from what Plato saved, with any unsent text from the page's own storage (v1 SC-002). |
+
+- **Links** — A link to another site opens in Safari.
+- **Layout** — The web view fills the safe area, and the app paints the rest in the page's background colour. Plato's phone layout is unchanged.
+- **Web content closed by iOS** — The app loads the last page again.
+- **Release** — A script archives and uploads the app, as Agora's `ios_upload.sh` does. CI builds and tests it on a macOS runner when `ios/` changes.
+
+### The Plato app on the computer
+
+FR-007. `Plato.app` is compiled by `osacompile` from one line, `open location "http://127.0.0.1:3000/"`, given Plato's icon, and put in Applications and the Dock when Plato is set up. `127.0.0.1` is the address ChatGPT returns to, and signing in there works in Safari.
+
+### The ChatGPT card
+
+FR-006, Edge Cases; wireframes B. `appOrigin` already tells the computer's own address from any other (`install.ts:42`). At any other address, with `PLATO_SERVICE=1`, the card follows the wireframes' B table: the Mac line replaces the server command, and each action that goes through ChatGPT's sign-in has no button and is greyed in ⋯. Without the variable, a server shows the command as today. The server action already starts no ChatGPT sign-in there (`app/actions/settings.ts`), so the card is not the only guard. The first-visit offer opens Settings, as the wireframes' last B row says.
+
+The two ⋯ menus with `gap-2` on a phone (`connection-settings.tsx:317`, `build-view.tsx:836`) lose it, at any address.
+
+### Last time
+
+FR-009; wireframes C. The saved section is a draft with the time it was saved (`read-place.tsx`, `draft.updated_at`). When Read resumes, the line compares that time's learning day with today's, using the server's time zone and `learningDay` (`lib/engine/day.ts`), and picks the wireframes' words.
+
+- **What "last worked" needs** — Today the time changes only when the learner reaches another section. Someone who reads for five minutes inside one section on Tuesday would be told on Wednesday that they stopped on Monday. So when the learner has scrolled in Read, leaving the page saves the section again with the time they left. Opening Read and leaving without scrolling changes nothing.
+- The words are chosen once when Read opens, so the line does not change while it is on screen.
+
+### Failure sentences
+
+FR-010; wireframes D. One pure function in `lib/builds/present.ts` makes the sentence from the build's kind, the step that failed, the part's name and whether the state offers an action. Every place that shows the reason today calls it: Today's card, the request tile, Syllabus's ⓘ, the build page and the toast.
+
+- **Stored reason** — `build.not_built_reason` keeps the technical text, so builds that failed before v1.6 get the sentence too, and the activity keeps the full reason as today (`machine.ts:279-281`).
+- **Declined** — A request Key questions declined is told from a failed check as `requests.ts:549-554` does: it failed before its last try. It keeps the model's own reason.
+- **Second part** — Shown where the wireframes' table says, from the same checks that offer the actions (`canRebuild`, `canTryAgain`, the block on builds).
+- **Look** — Only the failed step's row changes (D2).
+
+## Complexity Tracking
+
+| Choice | Why | Simpler option rejected |
+| --- | --- | --- |
+| The runner applies upgrades | No build can start between the check and the stop | A script that checks the database and restarts Plato: it can interrupt a build that has just started (FR-005) |
+| A backup timer in the server | Runs at the next start when the computer was off | A launchd calendar job: skipped when the computer is off at that time |
+| A native phone app | FR-006 needs a page that shows when Plato's own pages cannot load, and TestFlight | Adding Plato to the home screen: no page of its own when Plato is down |
+| `PLATO_SERVICE` | The private network and a Docker server both reach Plato over HTTPS through a proxy, and need different cards | Guessing from the host name |
+
+## What the maintainer does
+
+Each is once, and the team says when:
+
+1. Turn on HTTPS certificates in the Tailscale admin console; they are off today. The certificate puts the computer's private-network name in a public log, as every HTTPS certificate does. The name can be seen, but Plato still cannot be reached.
+2. Create the app in App Store Connect, as for Agora.
+3. Be there for the move to the always-running Plato (T004).
+
+## Release checks
+
+- CI, with the phone app's tests, and SC-003 to SC-005 from their tasks.
+- SC-001 on the maintainer's computer and SC-002 on her phone, on the release build.
+- No real build: no prompt changes.
+
+## Open questions
+
+None.
