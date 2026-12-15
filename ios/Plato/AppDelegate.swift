@@ -1,0 +1,34 @@
+import UIKit
+
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+  func application(
+    _ application: UIApplication, configurationForConnecting session: UISceneSession,
+    options: UIScene.ConnectionOptions
+  ) -> UISceneConfiguration {
+    let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+    configuration.delegateClass = SceneDelegate.self
+    return configuration
+  }
+}
+
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+  var window: UIWindow?
+  private var plato: PlatoViewController?
+
+  func scene(
+    _ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions
+  ) {
+    guard let scene = scene as? UIWindowScene else { return }
+    let plato = PlatoViewController(home: PlatoAddress.home)
+    let window = UIWindow(windowScene: scene)
+    window.rootViewController = plato
+    window.makeKeyAndVisible()
+    self.plato = plato
+    self.window = window
+  }
+
+  func sceneDidEnterBackground(_ scene: UIScene) { plato?.enterBackground() }
+  func sceneWillEnterForeground(_ scene: UIScene) { plato?.enterForeground() }
+  func sceneDidBecomeActive(_ scene: UIScene) { plato?.becomeActive() }
+}

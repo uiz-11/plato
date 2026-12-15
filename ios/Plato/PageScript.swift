@@ -1,0 +1,48 @@
+/// What the app runs in Plato's pages.
+enum PageScript {
+  static let handler = "plato"
+
+  /// v1.6 D44: the web view does not report a page's `fetch`, so this tells the app when one to Plato fails, gets
+  /// a 502, 503 or 504, or has had no response for 3 s, and again every 3 s while it still has none.
+  static let watchFetch = """
+    (() => {
+      const fetch = window.fetch
+      const tell = (what) => window.webkit.messageHandlers.\(handler).postMessage(what)
+      const toPlato = (input) => {
+        try {
+          const url = input instanceof Request ? input.url : String(input)
+          return new URL(url, document.baseURI).origin === location.origin
+        } catch {
+          return false
+        }
+      }
+      window.fetch = function (input, init) {
+        const answer = fetch.call(this, input, init)
+        if (!toPlato(input)) return answer
+        const waiting = setInterval(() => tell("waiting"), 3000)
+        answer.then(
+          (response) => {
+            clearInterval(waiting)
+            if (response.status >= 502 && response.status <= 504) tell("failed")
+          },
+          () => {
+            clearInterval(waiting)
+            tell("failed")
+          }
+        )
+        return answer
+      }
+    })()
+    """
+
+  /// D46: the bottom of the header at the top of the page, in points from the web view's top, or null.
+  static let headerBottom = """
+    (() => {
+      const bottoms = [...document.querySelectorAll("header")]
+        .map((header) => header.getBoundingClientRect())
+        .filter((box) => box.height > 0 && box.top < 1 && box.bottom > 0)
+        .map((box) => box.bottom)
+      return bottoms.length ? Math.max(...bottoms) : null
+    })()
+    """
+}

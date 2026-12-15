@@ -1,0 +1,292 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		A16000000000000000000001 /* Plato.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Plato.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A16000000000000000000002 /* PlatoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PlatoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A16000000000000000000003 /* Plato */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Plato; sourceTree = "<group>"; };
+		A16000000000000000000004 /* PlatoUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = PlatoUITests; sourceTree = "<group>"; };
+		A16000000000000000000005 = {
+			isa = PBXGroup;
+			children = (
+				A16000000000000000000003 /* Plato */,
+				A16000000000000000000004 /* PlatoUITests */,
+				A16000000000000000000006 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A16000000000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A16000000000000000000001 /* Plato.app */,
+				A16000000000000000000002 /* PlatoUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A16000000000000000000007 /* Plato */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A16000000000000000000008;
+			buildPhases = (
+				A16000000000000000000009 /* Plato address */,
+				A1600000000000000000000A,
+				A1600000000000000000000B,
+				A1600000000000000000000C,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A16000000000000000000003 /* Plato */,
+			);
+			name = Plato;
+			productName = Plato;
+			productReference = A16000000000000000000001 /* Plato.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A1600000000000000000000D /* PlatoUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1600000000000000000000E;
+			buildPhases = (
+				A1600000000000000000000F,
+				A16000000000000000000010,
+				A16000000000000000000011,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A16000000000000000000012,
+			);
+			fileSystemSynchronizedGroups = (
+				A16000000000000000000004 /* PlatoUITests */,
+			);
+			name = PlatoUITests;
+			productName = PlatoUITests;
+			productReference = A16000000000000000000002 /* PlatoUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		A16000000000000000000013 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					A1600000000000000000000D = {
+						TestTargetID = A16000000000000000000007;
+					};
+				};
+			};
+			buildConfigurationList = A16000000000000000000014;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A16000000000000000000005;
+			productRefGroup = A16000000000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A16000000000000000000007 /* Plato */,
+				A1600000000000000000000D /* PlatoUITests */,
+			);
+		};
+		A16000000000000000000009 /* Plato address */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/copy-host.sh",
+				"$(SRCROOT)/plato-host.txt",
+			);
+			name = "Plato address";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/plato-host.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+		A16000000000000000000015 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A16000000000000000000013 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A16000000000000000000007;
+			remoteInfo = Plato;
+		};
+		A16000000000000000000012 = {
+			isa = PBXTargetDependency;
+			target = A16000000000000000000007 /* Plato */;
+			targetProxy = A16000000000000000000015;
+		};
+		A1600000000000000000000A = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1600000000000000000000B = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1600000000000000000000C = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1600000000000000000000F = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A16000000000000000000010 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A16000000000000000000011 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A16000000000000000000016 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.6;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A16000000000000000000017 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.6;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A16000000000000000000018 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info-Debug.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Plato;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.uiz-11.plato";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		A16000000000000000000019 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Plato;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.uiz-11.plato";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		A1600000000000000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.uiz-11.plato.uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Plato;
+			};
+			name = Debug;
+		};
+		A1600000000000000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.uiz-11.plato.uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Plato;
+			};
+			name = Release;
+		};
+		A16000000000000000000014 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A16000000000000000000016 /* Debug */,
+				A16000000000000000000017 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A16000000000000000000008 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A16000000000000000000018 /* Debug */,
+				A16000000000000000000019 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1600000000000000000000E = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1600000000000000000001A /* Debug */,
+				A1600000000000000000001B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = A16000000000000000000013 /* Project object */;
+}
