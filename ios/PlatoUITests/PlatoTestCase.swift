@@ -39,4 +39,46 @@ class PlatoTestCase: XCTestCase {
     return (try? JSONSerialization.jsonObject(with: Data(value.utf8))) as? [[String: String]] ?? []
   }
   var events: [String] { trace.compactMap { $0["event"] } }
+
+  /// The ways Plato can be away (the wireframes' rule).
+  enum Away: String, CaseIterable {
+    case silent, refused, s502, s503, s504
+  }
+
+  func goAway(_ how: Away) {
+    switch how {
+    case .silent: plato.first { _ in .silent }
+    case .refused: plato.stop()
+    case .s502: plato.first { _ in .status(502) }
+    case .s503: plato.first { _ in .status(503) }
+    case .s504: plato.first { _ in .status(504) }
+    }
+  }
+
+  func comeBack() throws {
+    plato.first(nil)
+    plato.stop()
+    try plato.start()
+  }
+
+  /// Out to the home screen and back. [whileOut] runs once the app is in the background.
+  func switchAway() { switchAway {} }
+  func switchAway(whileOut: () throws -> Void) rethrows {
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended)
+    try whileOut()
+    app.activate()
+  }
+
+  /// When the app wrote down the last [event].
+  func time(of event: String) throws -> TimeInterval {
+    try XCTUnwrap(trace.last { $0["event"] == event }.flatMap { Double($0["at"] ?? "") }, "no \(event) in \(events)")
+  }
+
+  /// _Can't reach Plato_ shows, and the app showed it within 10 s of [start], by the computer's clock.
+  func expectLost(since start: Date, _ what: String, file: StaticString = #filePath, line: UInt = #line) throws {
+    XCTAssertTrue(cantReach.waitForExistence(timeout: 15), "\(what): no page", file: file, line: line)
+    let took = try time(of: "lost") - start.timeIntervalSince1970
+    XCTAssertTrue((0...10).contains(took), "\(what): \(took) s", file: file, line: line)
+  }
 }

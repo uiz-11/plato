@@ -1,12 +1,100 @@
 import XCTest
 
-/// Wireframes A, "Opening from scratch" and "Lost while in use" by a page change.
+/// Wireframes A: opening from scratch, another page, and **Try again**.
 final class OpeningTests: PlatoTestCase {
   func testOpensToday() {
     app.launch()
     expect(page("Today"))
     XCTAssertFalse(cantReach.exists)
-    XCTAssertEqual(events.filter { $0 != "active" }, ["opening", "open"])
+    XCTAssertEqual(events.filter { $0 != "active" }, ["opening", "shown", "open"])
+  }
+
+  func testCantReachWhenOpening() throws {
+    for how in Away.allCases {
+      goAway(how)
+      app.launch()
+      let opened = Date(timeIntervalSince1970: try time(of: "opening"))
+      try expectLost(since: opened, "opening, \(how)")
+      XCTAssertFalse(app.otherElements["launch"].exists)
+      app.terminate()
+      try comeBack()
+    }
+  }
+
+  func testCantReachWhenAPageChanges() throws {
+    for how in Away.allCases {
+      app.launch()
+      expect(link("Lesson 3"))
+      goAway(how)
+      let tapped = Date()
+      link("Lesson 3").tap()
+      try expectLost(since: tapped, "page change, \(how)")
+      app.terminate()
+      try comeBack()
+    }
+  }
+
+  func testOtherAnswersArePlatos() throws {
+    for status in [404, 500] {
+      plato.on("/", .status(status))
+      app.launch()
+      expect(page("Answer \(status)"))
+      XCTAssertFalse(events.contains("lost"))
+      app.terminate()
+    }
+    plato.on("/", FakePlato.Answer(status: 307, headers: ["Location": "/unlock"]))
+    plato.on("/unlock", .page("Enter your passcode"))
+    app.launch()
+    expect(page("Enter your passcode"))
+    XCTAssertFalse(events.contains("lost"))
+  }
+
+  /// The launch screen stays until the page is here: never a blank page.
+  func testLateAnswerWhenOpening() throws {
+    var late = FakePlato.Answer.page("Today")
+    late.after = 4.5
+    plato.on("/", late)
+    app.launch()
+    expect(app.otherElements["launch"])
+    expect(page("Today"))
+    XCTAssertFalse(app.otherElements["launch"].exists)
+    XCTAssertFalse(events.contains("lost"))
+    XCTAssertGreaterThan(try time(of: "open") - time(of: "opening"), 4.4)
+  }
+
+  func testPlatoThatAnswersAfterTwoSeconds() throws {
+    plato.awayAtFirst(for: 2, .status(502))
+    app.launch()
+    expect(page("Today"))
+    XCTAssertFalse(events.contains("lost"))
+    XCTAssertGreaterThan(try time(of: "open") - time(of: "opening"), 1.9)
+    app.terminate()
+
+    plato.first(nil)
+    plato.stop()
+    app.launch()
+    let opening = try time(of: "opening")
+    Thread.sleep(until: Date(timeIntervalSince1970: opening + 2))
+    XCTAssertFalse(page("Today").exists)
+    try plato.start()
+    expect(page("Today"))
+    XCTAssertFalse(events.contains("lost"))
+  }
+
+  func testTryAgainAfterOpening() throws {
+    goAway(.s502)
+    app.launch()
+    expect(cantReach)
+    XCTAssertFalse(still.exists)
+    tryAgain.tap()
+    expect(app.buttons["Trying…"], within: 3)
+    expect(still, within: 12)
+    XCTAssertEqual(trace.filter { $0["event"] == "announce" }.map { $0["words"] }, ["Still can't reach Plato."])
+    expect(tryAgain)
+    try comeBack()
+    tryAgain.tap()
+    expect(page("Today"))
+    XCTAssertFalse(cantReach.exists)
   }
 
   /// D47: a link whose page can't be reached does not become the page **Try again** opens.
@@ -24,5 +112,70 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertFalse(page("Reading a tide table").exists)
     XCTAssertEqual(plato.requests(to: "/next").count, 0)
     XCTAssertEqual(plato.requests(to: "/lesson").count, 2)
+  }
+
+  /// D47: a move inside Plato (`pushState`) is the last page too.
+  func testTryAgainReturnsToAMoveInsidePlato() throws {
+    plato.on("/", .page("Today", "<button onclick=\"history.pushState({}, '', '/lesson')\">Move</button>"))
+    app.launch()
+    expect(app.webViews.buttons["Move"])
+    app.webViews.buttons["Move"].tap()
+    switchAway { goAway(.refused) }
+    expect(cantReach)
+    try comeBack()
+    tryAgain.tap()
+    expect(page("Spring tides"))
+  }
+
+  func testSessionSurvivesQuitting() throws {
+    let session = UUID().uuidString
+    plato.on("/unlock", .page("Enter your passcode", "<form method=post action=/unlocked><button>Open</button></form>"))
+    plato.on(
+      "/unlocked",
+      FakePlato.Answer(
+        status: 303,
+        headers: [
+          "Location": "/", "Set-Cookie": "plato_session=\(session); Path=/; Max-Age=15552000; HttpOnly; SameSite=lax",
+        ]))
+    plato.first { request in
+      guard request.path == "/", request.headers["cookie"]?.contains(session) != true else { return nil }
+      return FakePlato.Answer(status: 307, headers: ["Location": "/unlock"])
+    }
+    app.launch()
+    expect(app.webViews.buttons["Open"])
+    app.webViews.buttons["Open"].tap()
+    expect(page("Today"))
+    app.terminate()
+    app.launch()
+    expect(page("Today"))
+    XCTAssertEqual(plato.requests(to: "/unlock").count, 1)
+  }
+
+  func testALinkToAnotherSiteOpensSafari() throws {
+    let elsewhere = plato.url.replacingOccurrences(of: "127.0.0.1", with: "localhost")
+    plato.on("/", .page("Today", "<a href='\(elsewhere)other'>Elsewhere</a>"))
+    app.launch()
+    expect(link("Elsewhere"))
+    link("Elsewhere").tap()
+    let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+    XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
+    app.activate()
+    expect(link("Elsewhere"))
+    XCTAssertTrue(link("Elsewhere").isHittable)
+    XCTAssertFalse(events.contains("lost"))
+    safari.terminate()
+  }
+
+  /// D48: at the largest text size the page scrolls, and its button can be used.
+  func testLargestTextSize() throws {
+    app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+    goAway(.s502)
+    app.launch()
+    expect(cantReach)
+    try comeBack()
+    if !tryAgain.isHittable { app.swipeUp() }
+    XCTAssertTrue(tryAgain.isHittable)
+    tryAgain.tap()
+    expect(page("Today"))
   }
 }

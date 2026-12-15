@@ -7,6 +7,7 @@ enum Trace {
   #if DEBUG
     private static let on = ProcessInfo.processInfo.environment["PLATO_TEST_URL"] != nil
     private static var events: [[String: String]] = []
+    private static var window: UIWindow?
     private static let element = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
   #endif
 
@@ -32,13 +33,19 @@ enum Trace {
     #endif
   }
 
-  static func show(in view: UIView) {
+  /// In a window of its own, as a sheet hides what is under it from the tests.
+  static func show(in scene: UIWindowScene) {
     #if DEBUG
       guard on else { return }
       element.isAccessibilityElement = true
       element.accessibilityIdentifier = "trace"
-      element.isUserInteractionEnabled = false
-      view.addSubview(element)
+      let window = UIWindow(windowScene: scene)
+      window.frame = element.frame
+      window.windowLevel = .alert
+      window.isUserInteractionEnabled = false
+      window.addSubview(element)
+      window.isHidden = false
+      self.window = window
     #endif
   }
 }

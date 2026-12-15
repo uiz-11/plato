@@ -24,10 +24,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     let window = UIWindow(windowScene: scene)
     window.rootViewController = plato
     window.makeKeyAndVisible()
+    Trace.show(in: scene)
     self.plato = plato
     self.window = window
   }
 
+  func sceneWillResignActive(_ scene: UIScene) { plato?.resignActive() }
   func sceneDidEnterBackground(_ scene: UIScene) { plato?.enterBackground() }
   func sceneWillEnterForeground(_ scene: UIScene) { plato?.enterForeground() }
   func sceneDidBecomeActive(_ scene: UIScene) { plato?.becomeActive() }

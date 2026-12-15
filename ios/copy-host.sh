@@ -9,8 +9,8 @@ if [ ! -f "$from" ]; then
   echo "error: ios/plato-host.txt is missing. Put the computer's private-network name in it, on one line." >&2
   exit 1
 fi
-host=$(tr -d '[:space:]' < "$from")
-if [ "$(grep -c . "$from")" != 1 ] || ! printf '%s' "$host" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'; then
+host=$(cat "$from")
+if [ "$(printf '%s\n' "$host" | wc -l)" -ne 1 ] || ! printf '%s\n' "$host" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'; then
   echo "error: ios/plato-host.txt must hold one host name: letters, digits, - and . only." >&2
   exit 1
 fi

@@ -61,6 +61,15 @@ final class FakePlato: @unchecked Sendable {
   /// What goes before every rule, the check's file included: nil leaves the request to them.
   func first(_ answer: ((Request) -> Answer?)?) { queue.sync { everything = answer } }
 
+  /// Gives [answer] to everything for [seconds] from the next request, and then what it gave before.
+  func awayAtFirst(for seconds: TimeInterval, _ answer: Answer) {
+    var since: Date?
+    first { request in
+      if since == nil { since = request.at }
+      return request.at.timeIntervalSince(since!) < seconds ? answer : nil
+    }
+  }
+
   /// Takes connections, on the port it had before when there is one.
   func start() throws {
     let parameters = NWParameters.tcp
