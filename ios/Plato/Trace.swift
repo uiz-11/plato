@@ -1,11 +1,11 @@
 import UIKit
 
 /// v1.6 D53: what the app did and when, for the tests, which cannot look at an app in the background. Only a Debug
-/// build started with `PLATO_TEST_URL` keeps it, as the value of a hidden element; anywhere else this does nothing.
+/// build started with `PLATO_TEST_ADDRESS` keeps it, as the value of a hidden element; anywhere else this does nothing.
 @MainActor
 enum Trace {
   #if DEBUG
-    private static let on = ProcessInfo.processInfo.environment["PLATO_TEST_URL"] != nil
+    private static let on = ProcessInfo.processInfo.environment["PLATO_TEST_ADDRESS"] != nil
     private static var events: [[String: String]] = []
     private static var window: UIWindow?
     private static let element = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
@@ -38,7 +38,7 @@ enum Trace {
     #if DEBUG
       guard on else { return }
       element.isAccessibilityElement = true
-      element.accessibilityIdentifier = "trace"
+      element.accessibilityIdentifier = "plato-test-trace"
       let window = UIWindow(windowScene: scene)
       window.frame = element.frame
       window.windowLevel = .alert

@@ -11,7 +11,7 @@ class PlatoTestCase: XCTestCase {
     plato.on("/lesson", .page("Spring tides", "<a href='/next'>Next lesson</a>"))
     plato.on("/next", .page("Reading a tide table"))
     try plato.start()
-    app.launchEnvironment["PLATO_TEST_URL"] = plato.url
+    app.launchEnvironment["PLATO_TEST_ADDRESS"] = plato.url
   }
 
   override func tearDown() {
@@ -35,7 +35,7 @@ class PlatoTestCase: XCTestCase {
 
   /// What the app wrote down, in order: the event's name and its details.
   var trace: [[String: String]] {
-    let value = app.otherElements["trace"].value as? String ?? "[]"
+    let value = app.otherElements["plato-test-trace"].value as? String ?? "[]"
     return (try? JSONSerialization.jsonObject(with: Data(value.utf8))) as? [[String: String]] ?? []
   }
   var events: [String] { trace.compactMap { $0["event"] } }

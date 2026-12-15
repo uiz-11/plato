@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 # Prints how many of the three are in the built app $1.
 found() {
   n=0
-  for word in PLATO_TEST_URL plato-test-trace; do
+  for word in PLATO_TEST_ADDRESS plato-test-trace; do
     if grep -rqa "$word" "$1"; then n=$((n + 1)); fi
   done
   if plutil -p "$1/Info.plist" | grep -q NSAllowsLocalNetworking; then n=$((n + 1)); fi

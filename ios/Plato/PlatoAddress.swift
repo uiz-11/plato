@@ -4,7 +4,7 @@ import Foundation
 enum PlatoAddress {
   static var home: URL {
     #if DEBUG
-      if let test = ProcessInfo.processInfo.environment["PLATO_TEST_URL"], let url = URL(string: test) {
+      if let test = ProcessInfo.processInfo.environment["PLATO_TEST_ADDRESS"], let url = URL(string: test) {
         return url
       }
     #endif

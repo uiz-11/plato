@@ -41,11 +41,11 @@ final class SourcesSheet: UINavigationController {
 
   required init?(coder: NSCoder) { fatalError("not from a storyboard") }
 
-  /// D45, for the whole sheet: its bar and swiping it down too.
+  /// D45, for the whole sheet: its bar and swiping it down too. VoiceOver still reads the pill.
   func block(_ on: Bool) {
     page.block(on)
     view.isUserInteractionEnabled = !on
-    view.accessibilityElementsHidden = on
+    navigationBar.accessibilityElementsHidden = on
     isModalInPresentation = on
   }
 

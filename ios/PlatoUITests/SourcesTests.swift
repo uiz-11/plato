@@ -57,10 +57,10 @@ final class SourcesTests: PlatoTestCase {
     XCTAssertTrue(tapped.isHittable)
     XCTAssertGreaterThan(tapped.frame.minY, app.navigationBars["Sources"].frame.maxY)
     // Only the sources' own links, and none of Plato's.
-    let links = app.links.allElementsBoundByIndex.map(\.label)
+    let links = sources.links.allElementsBoundByIndex.map(\.label)
     XCTAssertTrue(links.contains("Paper 25"))
     XCTAssertEqual(links.filter { !$0.hasPrefix("Paper ") }, [])
-    XCTAssertEqual(app.buttons.allElementsBoundByIndex.map(\.label).filter { $0 != "Done" }, [])
+    XCTAssertEqual(sources.buttons.allElementsBoundByIndex.map(\.label), [])
   }
 
   func testDoneAndSwipingDownReturnToTheSamePlace() throws {
@@ -115,10 +115,12 @@ final class SourcesTests: PlatoTestCase {
     _ = openSheet()
     expect(app.staticTexts["tapped 25"])
     plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 3))
+    let bar = app.navigationBars["Sources"].frame
     let spot = app.coordinate(withNormalizedOffset: .zero).withOffset(
       CGVector(dx: done.frame.midX, dy: done.frame.midY))
     switchAway()
     expect(pill, within: 3)
+    XCTAssertEqual(pill.frame.minY - 6, bar.maxY + 8, accuracy: 0.5)  // the text is 6 pt inside the pill
     spot.tap()
     XCTAssertNotEqual(events.last, "open", "the tap came after the answer")
     expect(app.staticTexts["tapped 25"])

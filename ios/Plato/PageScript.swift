@@ -60,11 +60,18 @@ enum PageScript {
       const id = decodeURIComponent(location.hash.slice(1))
       if (!id) return
       const end = Date.now() + 10000
+      let moved = false
       const timer = setInterval(() => {
+        if (Date.now() > end) return clearInterval(timer)
         const row = document.getElementById(id)
-        const done = row?.matches(":target") && document.readyState === "complete"
-        if (done || Date.now() > end) return clearInterval(timer)
-        if (row && row.getBoundingClientRect().height > 0 && !row.matches(":target")) location.replace(location.hash)
+        // A row still hidden can be the target already, and stops being it when it is moved into the page.
+        if (!row || row.getBoundingClientRect().height === 0) return
+        if (moved && row.matches(":target")) {
+          if (document.readyState === "complete") clearInterval(timer)
+          return
+        }
+        moved = true
+        location.replace(location.hash)
       }, 50)
     })()
     """
