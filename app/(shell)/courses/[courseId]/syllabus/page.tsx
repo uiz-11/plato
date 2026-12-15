@@ -17,6 +17,7 @@ import {
   type SyllabusModule,
 } from "@/lib/dal/course"
 import { CHECKPOINT_STATUS_DOT, LESSON_STATUS_DOT } from "@/lib/engine/labels"
+import { failureSentence, partLabel } from "@/lib/builds/present"
 import { cn } from "@/lib/utils"
 
 // Syllabus (§9.4, spec F9, WF-C1): progress, the out-of-scope line, then each
@@ -342,7 +343,15 @@ function PartState({ build, name }: { build: PartRow; name: string }) {
       {build.reason && (
         <NotBuiltReason
           name={name}
-          reason={build.reason}
+          reason={failureSentence(
+            build.reason,
+            build.stage && {
+              kind: "part",
+              stage: build.stage,
+              part: partLabel(name),
+              offered: build.retry,
+            }
+          )}
           buildId={build.buildId!}
         />
       )}
