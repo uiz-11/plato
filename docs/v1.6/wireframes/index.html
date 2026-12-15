@@ -888,9 +888,9 @@
   .v6-menu div.off { color: var(--faint); }
   .v6-menu div.del { color: var(--destructive); }
   .v6-menu hr { border: 0; border-top: 1px solid var(--edge); margin: 4px 0; }
-  .phone .v6-menu { top: 36px; width: 224px; display: flex; flex-direction: column; gap: 8px; }
+  .phone .v6-menu { top: 36px; width: 224px; display: flex; flex-direction: column; gap: 0; }
   .phone .v6-menu div { min-height: 44px; display: flex; align-items: center; padding: 0 10px; }
-  .phone .v6-menu hr { margin: 0; }
+  .phone .v6-menu hr { margin: 4px 0; }
   .v6-gpt .v6-who .v6-st { margin-top: 4px; }
   .v6-mw { position: relative; flex: none; }
   /* C: the resume line, as ResumeLine draws it (text-xs, muted; the link in the text colour, underlined) */
@@ -944,6 +944,7 @@
     <div>FR-006, FR-007, Edge Cases</div><div>The ChatGPT card at the private-network address: no connect action, and the line that sends the learner to the Plato app on the Mac</div><div><a href="#gpt">B1</a>–B3 (B2b), rules table</div>
     <div>FR-009</div><div>The resume line on a later learning day: “You stopped here …”, <b>Read from the start</b> kept</div><div><a href="#last">C1</a>, C2, words table</div>
     <div>FR-010</div><div>One plain sentence per failed step, the same in every place the reason shows; the technical reason stays in the activity</div><div><a href="#why">D1</a>–D6, sentences table</div>
+    <div>No FR</div><div>The maintainer's picks while drawing: on a phone, no space between the items of the ChatGPT card's ⋯ and the build page's ⋯; the failed step's sentence on its own line</div><div><a href="#gpt">B2b</a>, D2, D look table</div>
     <div>FR-001–005, 008</div><div>Nothing on screen. At the computer's own address the ChatGPT card is as today</div><div>—</div>
   </div>
 </header>
@@ -1060,7 +1061,7 @@
     <tr><td>Needs reconnecting</td><td>The account</td><td>Today's line, then the Mac line</td><td>None (today: <b>Reconnect</b>)</td></tr>
     <tr><td>Not eligible</td><td>The account</td><td>Today's line “ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.”, then the Mac line</td><td><b>Check again</b>, as today: it doesn't go through ChatGPT's sign-in</td></tr>
     <tr><td>Connected</td><td colspan="3">As today</td></tr>
-    <tr><td>⋯ menu</td><td colspan="3">The same items in every state, as today; <b>Continue with ChatGPT</b>, <b>Switch account</b>, <b>Allow plan usage</b> and <b>Reconnect</b> are always greyed here, since each goes through ChatGPT's sign-in (Switch account's picker connects the account picked, or a new one). The others follow today's rules.</td></tr>
+    <tr><td>⋯ menu</td><td colspan="3">The same items in every state, as today; <b>Continue with ChatGPT</b>, <b>Switch account</b>, <b>Allow plan usage</b> and <b>Reconnect</b> are always greyed here, since each goes through ChatGPT's sign-in (Switch account's picker connects the account picked, or a new one). The others follow today's rules. <b>New, at any address:</b> on a phone the menu's items have no space between them (today 8 px); each stays 44 pt tall (B2b). The build page's ⋯ does the same (D, look table).</td></tr>
     <tr><td>The Mac line</td><td colspan="3">“Open the Plato app on your Mac and set up ChatGPT in its Settings.” The same line in every state above; no address. FR-007: the Plato app “MUST open Plato in the browser at the computer's own address, as typing that address does: Today, or the passcode page when the passcode is asked.” (<code>http://127.0.0.1:3000/</code> as the plan leans.) The learner goes to Settings from there, where connecting works as today. <code>127.0.0.1</code> is the host ChatGPT's sign-in returns to (<code>localhost</code> also works, since Plato then sends the learner back to the address they started from).</td></tr>
     <tr><td>Other ways in</td><td colspan="3">The first-run offer (“Build courses with your ChatGPT plan”) opens Settings from <b>Continue with ChatGPT</b> here, as it does for a server today. Nothing else starts a connection.</td></tr>
   </table>
@@ -1118,7 +1119,7 @@
           <div class="v6-sec">Connections</div>
           <div class="v6-gpt">
             <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>sam@example.com</span></div><span class="v6-st"><i class="re"></i>Needs reconnecting</span><span class="v6-mw"><span class="ic">⋯</span>
-              <div class="v6-menu"><div class="off">Manage usage ↗</div><div class="off">Switch account</div><hr><div class="off">Continue with ChatGPT</div><div class="off">Allow plan usage</div><div class="off">Reconnect</div><div class="off">Check eligibility</div><hr><div class="del">Disconnect</div></div></span></div>
+              <div class="v6-menu v6-new"><div class="off">Manage usage ↗</div><div class="off">Switch account</div><hr><div class="off">Continue with ChatGPT</div><div class="off">Allow plan usage</div><div class="off">Reconnect</div><div class="off">Check eligibility</div><hr><div class="del">Disconnect</div></div></span></div>
             <div class="v6-ex">ChatGPT no longer accepts this account's session. Reconnect it to build courses.</div>
             <div class="v6-here">Open the Plato app on your Mac and set up ChatGPT in its Settings.</div>
           </div>
@@ -1126,7 +1127,7 @@
         <div class="tabbar"><div>Today</div><div>Library</div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>In ⋯ <b>Reconnect</b> is greyed with the other items that go through ChatGPT's sign-in; the rest are greyed or not by today's rules (in this state only <b>Disconnect</b> works). The menu is today's (224 px, 8 px between 44 px items, 4 px under ⋯, right edges aligned), drawn cut off at the tab bar.</span></li>
+        <li><i class="n">1</i><span>In ⋯ <b>Reconnect</b> is greyed with the other items that go through ChatGPT's sign-in; the rest are greyed or not by today's rules (in this state only <b>Disconnect</b> works). New: on a phone this menu's items have no space between them (today 8 px); each stays 44 pt tall, and the menu is otherwise today's (224 px, 4 px under ⋯, right edges aligned). This changes the app, at any address.</span></li>
       </ol>
     </figure>
 
@@ -1231,10 +1232,11 @@
   </table>
   <p class="sub" style="margin-top:4px">A course build doesn't run Write or Check (v1.2 D28), and a lesson or checkpoint build starts at Write, so these seven rows are every failure. Key questions ends <i>Not built</i> by a failed check only after its third try (none of its problems stops it sooner); a request the model declines there is a different outcome and keeps the model's own reason, so a test of this row fails the check three times. The longest sentence is 114 characters, under the 120 a one-line reason keeps. <b>Not changed</b>: a request declined at Key questions (the model's own reason), and “Its course can't be opened on this server. The server log says why.” (a build that finished but whose course is missing; not a failed check). The activity keeps today's “Check failed: …” with the technical reason.</p>
   <p class="sub" style="margin-top:4px"><b>Where it shows</b>: the same sentence in each place that shows the reason today, and nowhere new: Today's card (D1), the build page (D2 the failed step's row, D3 the card on a lesson's or checkpoint's build), Syllabus's ⓘ (D4), the request on Today and Library (D5) and the toast when the build ends (D6). Titles such as “Lesson 4 wasn't built” and “Not built · stopped at Research after 3 tries” stay.</p>
-  <p class="sub" style="margin-top:12px"><b>The look in each place</b> (this table is the definition). One place changes its layout, the maintainer's pick, because today's makes the sentence hard to read; the others keep today's.</p>
+  <p class="sub" style="margin-top:12px"><b>The look in each place</b> (this table is the definition). Two things change, the maintainer's picks: the failed step's row, because today's makes the sentence hard to read, and the build page's ⋯ on a phone; the others keep today's.</p>
   <table class="statetbl v6-tbl">
     <tr><th>Place</th><th>Look</th></tr>
     <tr><td>Build page, failed step's row (D2)</td><td><b>New.</b> The row reads “Failed · try 3 of 3”; the sentence goes on its own line under it, starting at the step name's left edge, in the page's small body text, muted, 10 px above the next row's line. Today the reason follows on the row in the rows' monospace and wraps in the column after the step name.</td></tr>
+    <tr><td>Build page ⋯ menu on a phone (v1.5 B1's items)</td><td><b>New</b>, the maintainer's pick: no space between the items (today 8 px); each stays 44 pt tall; otherwise as today. With this and the ChatGPT card's ⋯ (B2b), every menu in the app has no space between its items on a phone, as the others already do.</td></tr>
     <tr><td>Build page card (D3, D3m), Today's card (D1), Syllabus's ⓘ (D4), the request (D5), the toast (D6)</td><td>As today: the sentence takes the reason's place and wraps like it.</td></tr>
   </table>
 
