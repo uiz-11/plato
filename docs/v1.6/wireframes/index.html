@@ -1030,7 +1030,7 @@
 <!-- ============================================================ -->
 <section class="flow" id="gpt">
   <h2>B. ChatGPT on the phone (FR-006, Edge Cases)</h2>
-  <p class="sub">Edge Cases: “Connecting ChatGPT is done on the computer, at the computer's own address for Plato, because ChatGPT returns the learner there; at the private-network address, which is what the phone app opens, Plato's ChatGPT page says so instead of starting the connection. The wireframes set the words.” Today any address that isn't the computer's own (plain HTTP on <code>localhost</code>) shows the server install's command (v1.1 A4). At the private-network address that is replaced by the line below, whatever the screen width: a browser on the computer at the private-network address gets the same card (B3).</p>
+  <p class="sub">Edge Cases: “Connecting ChatGPT is done on the computer, at the computer's own address for Plato, because ChatGPT returns the learner there; at the private-network address, which is what the phone app opens, Plato's ChatGPT page says so instead of starting the connection. The wireframes set the words.” Today any address that isn't the computer's own (plain HTTP on a loopback address) shows the server install's command (v1.1 A4). At the private-network address that is replaced by the line below, whatever the screen width: a browser on the computer at the private-network address gets the same card (B3).</p>
 
   <p class="sub" style="margin-top:12px"><b>The card at the private-network address</b> (this table is the definition; at the computer's own address the card is as today).</p>
   <table class="statetbl v6-tbl">
@@ -1041,7 +1041,7 @@
     <tr><td>Not eligible</td><td>The account</td><td>As today</td><td><b>Check again</b>, as today: it doesn't go through ChatGPT's sign-in</td></tr>
     <tr><td>Connected</td><td colspan="3">As today</td></tr>
     <tr><td>⋯ menu</td><td colspan="3">The same items in every state, as today; <b>Continue with ChatGPT</b>, <b>Allow plan usage</b> and <b>Reconnect</b> are always greyed here. The others follow today's rules.</td></tr>
-    <tr><td>The computer line</td><td colspan="3">“ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://localhost:3000</code> in a browser and connect there.” The address is the computer's own address for Plato, as the plan sets it (the port shown is an example); not a link, since it opens nothing on the phone.</td></tr>
+    <tr><td>The computer line</td><td colspan="3">“ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://127.0.0.1:3000</code> in a browser and connect there.” The address is the computer's own address for Plato, as the plan sets it (port 3000 today). It is <code>127.0.0.1</code>, not <code>localhost</code>: ChatGPT returns only to <code>127.0.0.1</code>, and a sign-in at <code>localhost</code> doesn't carry over to it. Not a link, since it opens nothing on the phone.</td></tr>
     <tr><td>Other ways in</td><td colspan="3">The first-run offer (“Build courses with your ChatGPT plan”) opens Settings from <b>Continue with ChatGPT</b> here, as it does for a server today. Nothing else starts a connection.</td></tr>
   </table>
 
@@ -1056,7 +1056,7 @@
           <div class="v6-sec">Connections</div>
           <div class="v6-gpt">
             <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>Connect from your computer to build courses with your ChatGPT plan</span></div><span class="v6-st"><i class="no"></i>Not connected</span><span class="ic">⋯</span></div>
-            <div class="v6-here v6-new">ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://localhost:3000</code> in a browser and connect there. <i class="n">1</i></div>
+            <div class="v6-here v6-new">ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://127.0.0.1:3000</code> in a browser and connect there. <i class="n">1</i></div>
           </div>
         </div>
         <div class="tabbar"><div>Today</div><div>Library</div></div>
@@ -1078,7 +1078,7 @@
             <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>sam@example.com</span></div><span class="v6-st"><i class="re"></i>Needs reconnecting</span><span class="v6-mw"><span class="ic">⋯</span>
               <div class="v6-menu"><div class="off">Manage usage ↗</div><div class="off">Switch account</div><hr><div class="off">Continue with ChatGPT</div><div class="off">Allow plan usage</div><div class="off">Reconnect</div><div class="off">Check eligibility</div><hr><div class="del">Disconnect</div></div></span></div>
             <div class="v6-ex">ChatGPT no longer accepts this account's session. Reconnect it to build courses.</div>
-            <div class="v6-here">ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://localhost:3000</code> in a browser and connect there.</div>
+            <div class="v6-here">ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://127.0.0.1:3000</code> in a browser and connect there.</div>
           </div>
         </div>
         <div class="tabbar"><div>Today</div><div>Library</div></div>
@@ -1099,7 +1099,7 @@
             <div class="v6-sec">Connections</div>
             <div class="v6-gpt">
               <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>Connect from your computer to build courses with your ChatGPT plan</span></div><span class="v6-st"><i class="no"></i>Not connected</span><span class="ic">⋯</span></div>
-              <div class="v6-here">ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://localhost:3000</code> in a browser and connect there. <i class="n">1</i></div>
+              <div class="v6-here">ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://127.0.0.1:3000</code> in a browser and connect there. <i class="n">1</i></div>
             </div>
           </div>
         </div>
