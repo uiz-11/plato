@@ -944,11 +944,12 @@
   <p class="sub" style="margin-top:12px"><b>The page and the check</b> (this table is the definition).</p>
   <table class="statetbl v6-tbl">
     <tr><th>Case</th><th>What shows</th></tr>
-    <tr><td>Opening from scratch</td><td>The app's launch screen (A1) until Plato answers, then Plato's first page: Today, or the passcode page on the first launch. No answer within 10 s, or an error answer: the page (A2).</td></tr>
-    <tr><td>Switching back</td><td>The page the learner left stays on screen but takes no taps or typing until Plato answers (A5). Under 1 s nothing else shows; from 1 s, the pill “Checking connection…” at the top. No answer within 10 s, or an error answer: the page (A2).</td></tr>
+    <tr><td>Opening from scratch</td><td>The app's launch screen (A1) until Plato answers, then Plato's first page: Today, or the passcode page on the first launch. No answer within the timeout, or an error answer: the page (A2).</td></tr>
+    <tr><td>Switching back</td><td>The page the learner left stays on screen but takes no taps or typing until Plato answers (A5). Under 1 s nothing else shows; from 1 s, the pill “Checking connection…” at the top. No answer within the timeout, or an error answer: the page (A2).</td></tr>
     <tr><td>Lost while in use</td><td>A page or an action that can't reach Plato shows the page (A2) in place of Plato's page. What the learner had already sent stays as Plato saved it (US1 scenario 4).</td></tr>
     <tr><td>The page</td><td>Title “Can't reach Plato”; the line “Plato runs on your computer. Check that it's on and awake, and that this phone is on your private network.”; one button, <b>Try again</b>. Nothing else: no address, no settings, no Plato menus.</td></tr>
-    <tr><td><b>Try again</b></td><td>The button reads “Trying…” with a spinner and takes no taps for up to 10 s (A3). Plato answers: the page from before the loss in this run of the app; after opening from scratch, Today. No answer: the page stays, and under the button “Still can't reach Plato.” (A4), read out by screen readers; the next <b>Try again</b> clears it.</td></tr>
+    <tr><td><b>Try again</b></td><td>The button reads “Trying…” with a spinner and takes no taps until the timeout (A3). Plato answers: the page from before the loss in this run of the app; after opening from scratch, Today. No answer: the page stays, and under the button “Still can't reach Plato.” (A4), read out by screen readers; the next <b>Try again</b> clears it.</td></tr>
+    <tr><td>Timeout</td><td>Short enough that the page shows within SC-002's 10 s; the plan sets it. The 1 s before the pill is fixed here.</td></tr>
     <tr><td>Look</td><td>Full screen, background to the screen's edges, content inside the safe area. The system font and the system's light or dark look, with Plato's ink, muted text and button shapes. The content is one column, 24 pt side margins, centred vertically.</td></tr>
   </table>
 
@@ -1020,7 +1021,7 @@
         <div class="pfoot"><span class="btn off">Done reading</span></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>From 1 s of waiting the page fades to 55 % and the pill shows (system font, ink fill, 8 pt under Plato's header, centred). Plato answers: the page comes back as it was. 10 s: A2. Under 1 s the learner sees nothing.</span></li>
+        <li><i class="n">1</i><span>From 1 s of waiting the page fades to 55 % and the pill shows (system font, ink fill, 8 pt under Plato's header, centred). Plato answers: the page comes back as it was. At the timeout: A2. Under 1 s the learner sees nothing.</span></li>
       </ol>
     </figure>
   </div>
@@ -1115,7 +1116,7 @@
   <h2>C. Last time (FR-009)</h2>
   <p class="sub">FR-009: “When Read resumes at a saved section (v1.3 FR-012) on a later learning day than the learner last worked on that lesson, the line above that section's heading MUST say how many learning days ago they stopped there, in place of “Picking up where you stopped”; <b>Read from the start</b> stays. The heading below already names the section, so the line does not repeat it. Only Read has a saved section; a lesson resumed at Recall or later shows no such line. A learning day is Plato's day, which starts at 04:00 in the learner's time zone. It needs no model call, and shows for as long as the “Picking up” line does today.”</p>
 
-  <p class="sub" style="margin-top:12px"><b>The words</b> (this table is the definition). N is the number of learning days from the one the learner last worked on the lesson to today's.</p>
+  <p class="sub" style="margin-top:12px"><b>The words</b> (this table is the definition). N is the number of learning days from the one the learner last worked on the lesson to today's. A learning day is Plato's day, which starts at 04:00 in the learner's time zone, not at midnight (FR-009).</p>
   <table class="statetbl v6-tbl">
     <tr><th>N</th><th>The line</th></tr>
     <tr><td>0 (same learning day)</td><td>“Picking up where you stopped · <u>Read from the start</u>”, as today</td></tr>
@@ -1167,7 +1168,7 @@
   <h2>D. Failure reasons in plain words (FR-010)</h2>
   <p class="sub">FR-010: “A build step that fails its checks, at Key questions, Scope, Research, Write, Check or Publish, MUST show the learner one plain sentence: which part did not pass, and what they can do (<b>Try again</b>, <b>Rebuild from a step…</b> or edit the request, v1.4 FR-005, v1.5 FR-005). It names no file, internal name or count of problems. The wireframes set the sentences. The full technical reason stays in the build's activity. A request declined at Key questions keeps the model's own reason (Edge Cases).”</p>
 
-  <p class="sub" style="margin-top:12px"><b>The sentences</b> (this table is the definition). The sentence is the first part, then “; ”, then the second part for the kind of build. <i>{Part}</i> is “Lesson 4” or “Checkpoint 1”, as the rest of the app names it.</p>
+  <p class="sub" style="margin-top:12px"><b>The sentences</b> (this table is the definition). The sentence is the first part, then “; ”, then the second part for the kind of build, where that action is offered in that place at that moment; anywhere it isn't, the sentence is the first part and a full stop (rows below the table). <i>{Part}</i> is “Lesson 4” or “Checkpoint 1”, as the rest of the app names it.</p>
   <table class="statetbl v6-tbl">
     <tr><th>Step that failed its checks</th><th>First part</th></tr>
     <tr class="v6-h"><td colspan="2">A course build (a request): second part “you can edit your request or rebuild it from a step.”</td></tr>
@@ -1179,6 +1180,12 @@
     <tr><td>Write</td><td class="v6-say">{Part}'s draft didn't pass Plato's checks</td></tr>
     <tr><td>Check</td><td class="v6-say">{Part} didn't pass Plato's review</td></tr>
     <tr><td>Publish</td><td class="v6-say">{Part} couldn't be added to the course</td></tr>
+  </table>
+  <p class="sub" style="margin-top:12px"><b>When the second part shows</b> (this table is the definition; checked against the code on main).</p>
+  <table class="statetbl v6-tbl">
+    <tr><th>Build</th><th>Second part shown</th><th>First part only</th></tr>
+    <tr><td>Course build</td><td>It is the request's latest build (not counting cancelled ones) and the request hasn't published: <b>Edit request…</b> and <b>Rebuild from a step…</b> are both in ⋯ then, always together</td><td>A later build of the request replaced it, or the request has published: that build's page offers neither</td></tr>
+    <tr><td>Lesson or checkpoint build</td><td>It is the part's latest build and ChatGPT isn't blocking builds: <b>Try again</b> shows beside it (Today's card, Syllabus's row, the build page's card)</td><td>ChatGPT blocks builds (Today's card says it is waiting for ChatGPT instead; Syllabus's ⓘ still shows the reason), or a later build of the part replaced it</td></tr>
   </table>
   <p class="sub" style="margin-top:4px">A course build doesn't run Write or Check (v1.2 D28), and a lesson or checkpoint build starts at Write, so these seven rows are every failure. The longest sentence is 114 characters, under the 120 a one-line reason keeps. <b>Not changed</b>: a request declined at Key questions (the model's own reason), and “Its course can't be opened on this server. The server log says why.” (a build that finished but whose course is missing; not a failed check). The activity keeps today's “Check failed: …” with the technical reason.</p>
   <p class="sub" style="margin-top:4px"><b>Where it shows</b>: the same sentence in each place that shows the reason today, and nowhere new: Today's card (D1), the build page (D2 the failed step's row, D3 the card on a lesson's or checkpoint's build), Syllabus's ⓘ (D4), the request on Today and Library (D5) and the toast when the build ends (D6). Titles such as “Lesson 4 wasn't built” and “Not built · stopped at Research after 3 tries” stay.</p>
@@ -1249,13 +1256,13 @@
           <div class="main" style="padding-bottom:22px">
             <div class="tabs"><span class="on">Syllabus</span><span>Answers</span><span>Sources</span></div>
             <div class="mod">Module 2 · Using the tides</div>
-            <div class="rrow"><span class="tl">4. Reading a tide table</span><span class="lstat"><span class="sd bad">Not built</span>&nbsp;<span class="ic">ⓘ</span></span><span></span><span class="ms"><span class="ic">⋯</span></span></div>
+            <div class="rrow"><span class="tl">4. Reading a tide table</span><span class="lstat"><span class="sd bad">Not built</span>&nbsp;<span class="ic">ⓘ</span></span><span></span><span class="ms"><span class="btn ghost sm">Try again</span></span></div>
             <div style="margin-left:260px; margin-top:-6px" class="v6-pop"><span class="v6-new">Lesson 4 didn't pass Plato's review; you can try again.</span><u>Details</u></div>
           </div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The popover as today: the sentence, then <u>Details</u> to the build page. <b>Try again</b> is in the row's ⋯, as today.</span></li>
+        <li><i class="n">1</i><span>The popover as today: the sentence, then <u>Details</u> to the build page. <b>Try again</b> is in the row's action slot, as today (v1.2 D48). While ChatGPT blocks builds the row has no <b>Try again</b>, so the popover shows the first part only.</span></li>
       </ol>
     </figure>
 
