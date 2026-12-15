@@ -1,11 +1,18 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs"
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import Database from "better-sqlite3"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { lockPath, takeLock } from "./lock"
+import { lockOrExit, lockPath, takeLock } from "./lock"
 
 // Between processes and through the server's start-up: e2e/one-plato.spec.ts.
 describe("takeLock (v1.6 T001)", () => {
@@ -23,6 +30,7 @@ describe("takeLock (v1.6 T001)", () => {
     held = []
   })
   afterEach(() => {
+    vi.restoreAllMocks()
     for (const lock of held) lock.close()
     rmSync(dir, { recursive: true, force: true })
   })
@@ -41,18 +49,25 @@ describe("takeLock (v1.6 T001)", () => {
     expect(lockPath(join(dir, "plato.db"))).toBe(join(dir, "plato.lock"))
   })
 
-  it("is one lock for a database reached through a link", () => {
-    const real = join(dir, "real")
-    const other = join(dir, "other")
-    mkdirSync(real)
-    mkdirSync(other)
-    const path = join(real, "plato.db")
-    new Database(path).exec("CREATE TABLE t (v)").close()
-    symlinkSync(path, join(other, "linked.db"))
-    symlinkSync(real, join(dir, "folder"))
-    take(path)
-    expect(() => take(join(other, "linked.db"))).toThrow(busy)
-    expect(() => take(join(dir, "folder", "plato.db"))).toThrow(busy)
+  it("is one lock for a folder reached through a link", () => {
+    mkdirSync(join(dir, "real"))
+    symlinkSync(join(dir, "real"), join(dir, "linked"))
+    take(join(dir, "real", "plato.db"))
+    expect(() => take(join(dir, "linked", "plato.db"))).toThrow(busy)
+  })
+
+  it("does not start on a lock file it cannot write", () => {
+    const path = join(dir, "plato.db")
+    writeFileSync(lockPath(path), "")
+    chmodSync(lockPath(path), 0o444)
+    const exit = vi.spyOn(process, "exit").mockReturnValue(undefined as never)
+    const log = vi.spyOn(console, "error").mockReturnValue(undefined)
+    lockOrExit(path)
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1)
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      `Could not lock ${path} at start-up:`,
+      expect.objectContaining({ code: "EACCES" })
+    )
   })
 
   it("creates the database's folder on a first start", () => {

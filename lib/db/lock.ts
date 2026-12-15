@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, realpathSync } from "node:fs"
+import { accessSync, constants, mkdirSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 
 import Database from "better-sqlite3"
@@ -8,11 +8,11 @@ const WAIT_MS = 2000
 
 /**
  * The lock file of the database at `dbPath`: `plato.lock` beside `plato.db`
- * (v1.6 D1). Two paths to one file through a link share a lock.
+ * (v1.6 D1). A link to the folder leads to the same lock; a link to the
+ * database file alone does not.
  */
 export function lockPath(dbPath: string): string {
-  const path = existsSync(dbPath) ? realpathSync(dbPath) : resolve(dbPath)
-  return `${path.replace(/\.db$/, "")}.lock`
+  return `${resolve(dbPath).replace(/\.db$/, "")}.lock`
 }
 
 /**
@@ -32,6 +32,9 @@ export function takeLock(
   mkdirSync(dirname(path), { recursive: true })
   const lock = new Database(path, { timeout: waitMs })
   try {
+    // SQLite opens a file it may not write read-only, where `BEGIN EXCLUSIVE`
+    // succeeds without locking anything (D3).
+    accessSync(path, constants.W_OK)
     lock.exec("BEGIN EXCLUSIVE")
   } catch (error) {
     lock.close()
