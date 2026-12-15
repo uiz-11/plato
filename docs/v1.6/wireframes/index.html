@@ -1041,7 +1041,7 @@
     <tr><td>Not eligible</td><td>The account</td><td>As today</td><td><b>Check again</b>, as today: it doesn't go through ChatGPT's sign-in</td></tr>
     <tr><td>Connected</td><td colspan="3">As today</td></tr>
     <tr><td>⋯ menu</td><td colspan="3">The same items in every state, as today; <b>Continue with ChatGPT</b>, <b>Allow plan usage</b> and <b>Reconnect</b> are always greyed here. The others follow today's rules.</td></tr>
-    <tr><td>The computer line</td><td colspan="3">“ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://127.0.0.1:3000</code> in a browser and connect there.” The address is the computer's own address for Plato, as the plan sets it (port 3000 today). It is <code>127.0.0.1</code>, not <code>localhost</code>: ChatGPT returns only to <code>127.0.0.1</code>, and a sign-in at <code>localhost</code> doesn't carry over to it. Not a link, since it opens nothing on the phone.</td></tr>
+    <tr><td>The computer line</td><td colspan="3">“ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://127.0.0.1:3000</code> in a browser and connect there.” The address is the computer's own address for Plato, as the plan sets it (port 3000 today). It is <code>127.0.0.1</code>, the host ChatGPT's sign-in returns to (<code>localhost</code> also works, since Plato then sends the learner back to the address they started from). Not a link, since it opens nothing on the phone.</td></tr>
     <tr><td>Other ways in</td><td colspan="3">The first-run offer (“Build courses with your ChatGPT plan”) opens Settings from <b>Continue with ChatGPT</b> here, as it does for a server today. Nothing else starts a connection.</td></tr>
   </table>
 
