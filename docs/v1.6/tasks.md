@@ -14,7 +14,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 1 — User Story 2 · Plato always running (Priority: P1)
 
-- [ ] T001 [US2] One Plato per database (plan: [One Plato per database](plan.md#one-plato-per-database)). Verify, with the built server:
+- [x] T001 [US2] One Plato per database (plan: [One Plato per database](plan.md#one-plato-per-database)). Verify, with the built server:
   - With one server running, a second on the same database exits with status 1 within 10 s and says why. The second is a copy of the build with one more migration, and a restore is staged: afterwards the restore is still staged, and the schema and every row, read through SQLite, are as before. (A hash of `plato.db` would miss writes still in its WAL.) The first still answers. Started alone, the same second copy does migrate and restore.
   - After `kill -9` of the first, a new server starts and answers within 10 s.
   - Two servers on different databases both run. `db:backup` and `db:restore` work while a server runs.

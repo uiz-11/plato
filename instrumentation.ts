@@ -7,6 +7,10 @@ export async function register() {
   // database path or no content (§8.5, §12.1).
   const { checkEnvOrExit } = await import("./lib/env")
   checkEnvOrExit()
+  // One Plato per database: before anything is written (v1.6 FR-004).
+  const { lockOrExit } = await import("./lib/db/lock")
+  const { dbPath } = await import("./lib/db/client")
+  lockOrExit(dbPath())
   // Swap in a staged restore, then migrate (§12.2).
   const { migrateOrExit } = await import("./lib/db/migrate")
   migrateOrExit()
