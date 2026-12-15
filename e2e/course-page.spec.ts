@@ -205,7 +205,7 @@ for (const colorScheme of ["light", "dark"] as const)
       expect(at.right).toBeCloseTo(8, 0)
       expect(at.above).toBeGreaterThanOrEqual(4)
       expect(at.below).toBeGreaterThanOrEqual(4)
-      // The mark was 4 levels off white before, too faint to see.
+      // The mark was 6 levels off white before, too faint to see.
       expect(at.step).toBeGreaterThanOrEqual(18)
       // The muted text passes on the mark too.
       expect(await axe(page)).toEqual([])
