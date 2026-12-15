@@ -1057,7 +1057,7 @@
     <tr><td>Needs reconnecting</td><td>The account</td><td>Today's line, then the Mac line</td><td>None (today: <b>Reconnect</b>)</td></tr>
     <tr><td>Not eligible</td><td>The account</td><td>Today's line “ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.”, then the Mac line</td><td><b>Check again</b>, as today: it doesn't go through ChatGPT's sign-in</td></tr>
     <tr><td>Connected</td><td colspan="3">As today</td></tr>
-    <tr><td>Card layout on a phone</td><td colspan="3"><b>New, everywhere the card shows on a phone (below md), at any address.</b> Today the status sits beside the name, so the line under the name gets what is left: 109 px at 390 pt and 39 px at 320 pt, one word a line (measured in the app). Now: the first row is the logo, the name with the status under it (the status's look as today), and ⋯ at the right; the line under the name (the account, or “Connect to build courses…”) and Plan usage move below that row, 4 px under it, at the card's full inner width. The rest of the card follows as today. On the computer (md and up) the card is as today (B3).</td></tr>
+    <tr><td>Card layout</td><td colspan="3"><b>New, at every width and every address.</b> Today the status sits beside the name in a column of its own, so the line under the name gets what is left: 109 px at 390 pt and 39 px at 320 pt, one word a line (measured in the app), and on a wide card it still wraps in a narrow column with space left empty beside it. Now: the first row is the logo, the name with the status under it (the status's look as today), and ⋯ at the right; the line under the name (the account, or “Connect to build courses…”) and Plan usage move below that row, 4 px under it, at the card's full inner width. The rest of the card follows as today.</td></tr>
     <tr><td>⋯ menu</td><td colspan="3">The same items in every state, as today; <b>Continue with ChatGPT</b>, <b>Switch account</b>, <b>Allow plan usage</b> and <b>Reconnect</b> are always greyed here, since each goes through ChatGPT's sign-in (Switch account's picker connects the account picked, or a new one). The others follow today's rules.</td></tr>
     <tr><td>The Mac line</td><td colspan="3">“Open the Plato app on your Mac and set up ChatGPT in its Settings.” The same line in every state above; no address. FR-007: the Plato app “MUST open Plato in the browser at the computer's own address, as typing that address does: Today, or the passcode page when the passcode is asked.” (<code>http://127.0.0.1:3000/</code> as the plan leans.) The learner goes to Settings from there, where connecting works as today. <code>127.0.0.1</code> is the host ChatGPT's sign-in returns to (<code>localhost</code> also works, since Plato then sends the learner back to the address they started from).</td></tr>
     <tr><td>Other ways in</td><td colspan="3">The first-run offer (“Build courses with your ChatGPT plan”) opens Settings from <b>Continue with ChatGPT</b> here, as it does for a server today. Nothing else starts a connection.</td></tr>
@@ -1082,7 +1082,7 @@
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>Replaces today's command block and its two paragraphs. No button: SC-002 “the ChatGPT page on the phone has no connect action”. No address on the phone: the learner opens the Plato app on the Mac.</span></li>
-        <li><i class="n">2</i><span>New phone layout (card layout row): the status under the name, the line under it at the card's full width. Today the status sits beside the name and squeezes this line to one word a line.</span></li>
+        <li><i class="n">2</i><span>New layout at every width (card layout row): the status under the name, the line under it at the card's full width. Today the status sits beside the name and squeezes this line to one word a line.</span></li>
       </ol>
     </figure>
 
@@ -1162,14 +1162,15 @@
             <div class="h">Settings</div>
             <div class="v6-sec">Connections</div>
             <div class="v6-gpt">
-              <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span>Connect to build courses with your ChatGPT plan</span></div><span class="v6-st"><i class="no"></i>Not connected</span><span class="ic">⋯</span></div>
+              <div class="v6-top"><span class="v6-logo">◎</span><div class="v6-who"><b>ChatGPT</b><span class="v6-st v6-new"><i class="no"></i>Not connected</span></div><span class="ic">⋯</span></div>
+              <div class="v6-sub v6-new">Connect to build courses with your ChatGPT plan</div>
               <div class="v6-here">Open the Plato app on your Mac and set up ChatGPT in its Settings. <i class="n">1</i></div>
             </div>
           </div>
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The same card as B1: the address decides, not the width. A browser on the Mac at the private-network address can't connect either, so it gets the same line, which points to the Plato app.</span></li>
+        <li><i class="n">1</i><span>The same card as B1, laid out the same way at this width (card layout row): the address decides what it says, not the width. A browser on the Mac at the private-network address can't connect either, so it gets the same line, which points to the Plato app.</span></li>
       </ol>
     </figure>
   </div>
