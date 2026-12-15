@@ -98,7 +98,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 - **FR-001** — Plato MUST run on the learner's computer whenever the learner is logged in: it starts at login, restarts after it stops unexpectedly, and keeps its data across restarts. It uses the learner's existing data on that computer: courses, progress, the passcode and the ChatGPT connection are as before, and nothing is rebuilt or reconnected.
 - **FR-002** — Plato MUST be reachable from other devices only over HTTPS, and only from the learner's own devices in their private network. Other devices, including ones on the same Wi-Fi, cannot reach it. On the computer itself, Plato also answers at the computer's own address (FR-007), which no other device can reach. The passcode still protects it (v1.1 FR-001).
 - **FR-003** — While the computer sleeps, Plato is unreachable and a running build stops with it; after waking, Plato is reachable again and the build resumes as after any interruption, keeping completed steps and repeating at most the interrupted one (v1.1 FR-013). Plato does not keep the computer awake.
-- **FR-004** — Only the always-running Plato writes the learner's data. A second copy of Plato MUST NOT run against it; real builds the team runs for release checks are submitted to the always-running Plato. Tools may read the data, for example for a release report.
+- **FR-004** — Only the always-running Plato writes the learner's data. A second copy of Plato MUST NOT run against it.
 - **FR-005** — Upgrading Plato MUST keep the learner's data and MUST NOT interrupt a running build: an upgrade waits until no build is running.
 
 #### The phone app
@@ -108,7 +108,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
   - Each time the app opens, from scratch or by switching back to it, it MUST check that Plato answers before showing anything the learner can act on. When Plato cannot be reached, then or later, the app MUST say so and offer to try again, instead of a blank or browser error page. That page is drawn by the app itself, since Plato's pages cannot load then.
   - Trying again when Plato is back opens the page the learner was on before the connection was lost in this run of the app; after opening from scratch, it opens Today.
   - Connecting ChatGPT is done from the Plato app on the computer (Edge Cases).
-- **FR-007** — On the computer, a Plato app, in Applications and kept in the Dock, MUST open Plato in the browser at the computer's own address, as typing that address does: Today, or the passcode page when the passcode is asked. It does nothing else; while Plato is not answering, the browser shows its own error, and Plato restarts by itself (FR-001). Plato also opens in a browser at the private-network address; both addresses open the same Plato and the same data.
+- **FR-007** — On the computer, a Plato app, in Applications and kept in the Dock, MUST open Plato in the browser at the computer's own address, as typing that address does: Today, or the passcode page when the passcode is asked. It is only a shortcut, not a Mac version of Plato, and does nothing else; while Plato is not answering, the browser shows its own error, and Plato restarts by itself (FR-001). Plato also opens in a browser at the private-network address; both addresses open the same Plato and the same data.
 
 #### Backups
 
@@ -133,7 +133,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 ### Key Entities
 
 - **Always-running Plato** — The one Plato on the learner's computer that starts at login, holds the learner's data, and is what the phone app, the Plato app on the computer and the computer's browser open (FR-001, FR-004, FR-007).
-- **Plato app** — The app on the computer that opens the always-running Plato in the browser at the computer's own address (FR-007). Not the phone app.
+- **Plato app** — A shortcut on the computer, not a Mac version of Plato, that opens the always-running Plato in the browser at the computer's own address (FR-007). Not the phone app.
 - **Last time** — The resume line saying how long ago the learner stopped, shown when Read resumes on a later learning day (FR-009).
 
 ## Success Criteria
@@ -163,6 +163,4 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 - Plato, with its Plato app, is set up once on the learner's computer by the team; the learner does not install anything on the computer.
 - The phone app is a thin shell: everything the learner sees is Plato's own pages, except the app's own "can't be reached" page (FR-006). A TestFlight build expires after 90 days, as Agora's does, and the team uploads a new one before then. The learner creates the app in App Store Connect once.
 - The learner's computer is a Mac in the same private network as the phone, as for Agora.
-- Out of scope: learning offline on the phone, backups off the computer (iCloud or an external drive), keeping the computer awake, push notifications, a lesson summary, a "key idea so far" in the resume line, which would need a model call or a change to how lessons are built, and a resume line at Recall or later.
-</content>
-</invoke>
+- Out of scope: learning offline on the phone, a Mac app with its own window, backups off the computer (iCloud or an external drive), keeping the computer awake, push notifications, a lesson summary, a "key idea so far" in the resume line, which would need a model call or a change to how lessons are built, and a resume line at Recall or later.
