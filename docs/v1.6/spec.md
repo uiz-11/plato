@@ -83,7 +83,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 ### Edge Cases
 
-- Connecting ChatGPT is done on the computer, at the computer's own address for Plato, because ChatGPT returns the learner there; at the private-network address, which is what the phone app opens, Plato's ChatGPT page says so instead of starting the connection. The wireframes set the words.
+- Connecting ChatGPT is done on the computer, in Plato opened from the Plato app (FR-007), which is at the computer's own address, because ChatGPT returns the learner there. At the private-network address, which is what the phone app opens, Plato's ChatGPT page says to set up ChatGPT from the Plato app on the computer instead of starting the connection, and shows no address. The wireframes set the words.
 - A build that is running when the computer sleeps spends no plan usage while asleep. After waking it carries on by itself, or, after a long outage, is _Paused_ until the learner continues it (v1.1 FR-011, FR-013).
 - An upgrade is not applied while a build is running; it waits until the build ends or the learner pauses it (deployment, Upgrades).
 - A lesson resumed on a later learning day where Read has no saved section (v1.3 FR-012) shows no "Last time" line, as it shows no "Picking up" line today.
@@ -107,8 +107,8 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
   - The passcode is asked once; the app stays signed in as a browser does (one year).
   - Each time the app opens, from scratch or by switching back to it, it MUST check that Plato answers before showing anything the learner can act on. When Plato cannot be reached, then or later, the app MUST say so and offer to try again, instead of a blank or browser error page. That page is drawn by the app itself, since Plato's pages cannot load then.
   - Trying again when Plato is back opens the page the learner was on before the connection was lost in this run of the app; after opening from scratch, it opens Today.
-  - Connecting ChatGPT is done on the computer (Edge Cases).
-- **FR-007** — On the computer, the learner uses Plato in a browser, at the private-network address or at the computer's own address; both open the same Plato and the same data.
+  - Connecting ChatGPT is done from the Plato app on the computer (Edge Cases).
+- **FR-007** — On the computer, a Plato app, in Applications and the Dock, MUST open Plato in the browser at the computer's own address, on Today. Plato also opens in a browser at the private-network address; both addresses open the same Plato and the same data.
 
 #### Backups
 
@@ -132,7 +132,8 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 ### Key Entities
 
-- **Always-running Plato** — The one Plato on the learner's computer that starts at login, holds the learner's data, and is what the phone app and the computer's browser open (FR-001, FR-004).
+- **Always-running Plato** — The one Plato on the learner's computer that starts at login, holds the learner's data, and is what the phone app, the Plato app on the computer and the computer's browser open (FR-001, FR-004, FR-007).
+- **Plato app** — The app on the computer that opens the always-running Plato in the browser at the computer's own address, on Today (FR-007). Not the phone app.
 - **Last time** — The resume line saying how long ago the learner stopped, shown when Read resumes on a later learning day (FR-009).
 
 ## Success Criteria
@@ -143,7 +144,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
   - after the move to the always-running Plato, the database's courses, progress and passcode compare equal to before, and ChatGPT shows _Connected_ without reconnecting;
   - after a log-in, Plato answers within 60 s with no one starting it; after its process is killed, within 30 s;
   - with a fake builder, a build running when the computer sleeps for at least 10 minutes (read from the system's sleep log), longer than v1.1 FR-013's brief outage: after waking it either carries on by itself or shows _Paused_ with **Continue**; either way it finishes, after **Continue** if shown; the fake builder's record shows every completed step once and at most the interrupted step twice;
-  - a phone in the private network gets an answer over HTTPS with no certificate warning, and none over plain HTTP; a phone on the same Wi-Fi but outside the private network, and a public address, get no answer; on the computer, its own address opens Plato and connecting ChatGPT there succeeds, and that address gets no answer from the phone or another device on the Wi-Fi;
+  - a phone in the private network gets an answer over HTTPS with no certificate warning, and none over plain HTTP; a phone on the same Wi-Fi but outside the private network, and a public address, get no answer; on the computer, the Plato app opens Today at the computer's own address and connecting ChatGPT there succeeds, and that address gets no answer from the phone or another device on the Wi-Fi;
   - while Plato idles for 10 minutes, it holds no power assertion keeping the computer awake;
   - a second copy of Plato started against the same data does not start, and the database is unchanged by it;
   - with a fake builder partway through a step, an upgrade does not restart Plato until the build ends or is paused, and no step runs twice.
@@ -152,14 +153,14 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
   - the app shows its "can't be reached" page within 10 s in each of: the computer asleep, the computer off, and the phone's private-network connection off with the computer awake; each both when the app is opened from scratch and when it is switched back to from the background with a lesson step on screen. After the cause is undone, one **Try again** opens that lesson step in the second case and Today in the first;
   - with the connection cut partway through a lesson, after the first step is completed, **Try again** returns to the same step, and the completed step is still completed;
   - a lesson step and a review answered on the phone show as answered on the computer's Plato within 2 s of the answer, on reload;
-  - the ChatGPT page on the phone has no connect action and says to connect on the computer, as the wireframes word it.
+  - the ChatGPT page on the phone has no connect action, shows no address, and says to set up ChatGPT from the Plato app on the computer, as the wireframes word it.
 - **SC-003** — With a fake clock over 3 days and a fake builder running: exactly 3 backups are made; a page requested while a backup runs answers within twice its time without one, measured; the build finishes. A backup dated 30 days back stays and one 31 days back is removed. A backup made to fail leaves the earlier ones and is made the next day. One backup restored on a test copy brings back that day's courses and progress, and ChatGPT shows _Not connected_.
 - **SC-004** — With a fake clock and the learner's time zone set: a lesson left halfway through Read at 03:59 and resumed at 04:01 shows the wireframes' line for 1 day ago above the saved section's heading, with **Read from the start**; resumed 3 learning days later, the line for 3 days; left at 04:01 and resumed at 23:59 the same learning day, it shows "Picking up where you stopped". A lesson with no saved section shows neither. **Read from the start** works from both lines. Showing the line makes no model call.
 - **SC-005** — With a fake builder failing each step's checks in turn: the reason on Syllabus, Today and the build page is the wireframes' sentence for that step, contains no `/`, no slug and no "more problems", and the build's activity still holds the full reason. A request declined at Key questions still shows the model's own reason.
 
 ## Assumptions
 
-- Plato is set up once on the learner's computer by the team; the learner does not install anything on the computer.
+- Plato, with its Plato app, is set up once on the learner's computer by the team; the learner does not install anything on the computer.
 - The phone app is a thin shell: everything the learner sees is Plato's own pages, except the app's own "can't be reached" page (FR-006). A TestFlight build expires after 90 days, as Agora's does, and the team uploads a new one before then. The learner creates the app in App Store Connect once.
 - The learner's computer is a Mac in the same private network as the phone, as for Agora.
 - Out of scope: learning offline on the phone, backups off the computer (iCloud or an external drive), keeping the computer awake, push notifications, a lesson summary, a "key idea so far" in the resume line, which would need a model call or a change to how lessons are built, and a resume line at Recall or later.
