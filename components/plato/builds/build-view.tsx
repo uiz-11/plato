@@ -184,7 +184,13 @@ export function BuildView({ view }: { view: BuildPageView }) {
 
   return (
     <>
-      <Announcer detail={d} reason={reason} />
+      <Announcer
+        detail={d}
+        reason={reason}
+        // A failure is said once, with the second part that the page's own
+        // render decides: the stream can bring `not_built` before it lands.
+        settled={d.state !== "not_built" || view.detail.state === "not_built"}
+      />
       <header className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-2xl font-semibold break-words md:text-3xl">
@@ -325,14 +331,17 @@ function RequestText({ text }: { text: string }) {
 function Announcer({
   detail,
   reason,
+  settled,
 }: {
   detail: BuildDetail
   reason: string | null
+  /** The page has rendered what `detail` says (D68). */
+  settled: boolean
 }) {
   const text = announcement(detail, reason)
   const [prev, setPrev] = useState(text)
   const [said, setSaid] = useState("")
-  if (text !== prev) {
+  if (settled && text !== prev) {
     setPrev(text)
     setSaid(text)
   }

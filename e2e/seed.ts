@@ -363,6 +363,23 @@ export class Seed {
     }[]
   }
 
+  /** A build the runner is running now, as the page showed it. */
+  running(id: string): this {
+    this.db
+      .prepare(
+        `UPDATE build SET state = 'building', pause_reason = NULL,
+           updated_at = ? WHERE id = ?`
+      )
+      .run(Date.now(), id)
+    this.db
+      .prepare(
+        `UPDATE build_stage SET status = 'running'
+           WHERE build_id = ? AND stage = (SELECT stage FROM build WHERE id = ?)`
+      )
+      .run(id, id)
+    return this
+  }
+
   /** A paused build's failed ending while a page is open (v1.6 T009). */
   fail(id: string, stage: string, reason: string): this {
     this.db

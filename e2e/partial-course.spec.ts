@@ -486,6 +486,46 @@ for (const [stage, first] of [
     await expect(tip).toContainText(`${first}; you can try again.`)
   })
 
+test("a lesson build that fails with its page open is said once, with Try again's words (D68)", async ({
+  page,
+}) => {
+  publishCourse([L1], REQUEST)
+  seed
+    .request(REQUEST, "How encryption works")
+    .build("b-lesson-2", REQUEST, {
+      state: "paused",
+      pauseReason: "learner",
+      stage: "check",
+      stageStatus: "paused",
+      attempts: 3,
+      courseId: COURSE,
+    })
+    .asPart("b-lesson-2", COURSE, "lesson", L2.id)
+  seed.running("b-lesson-2").noticesShown()
+  await connect(page)
+  await page.goto("/builds/b-lesson-2")
+  const region = page.locator("p[role=status]")
+  await expect(region).toHaveText("")
+  await page.evaluate(() => {
+    const w = window as unknown as { __said: string[] }
+    w.__said = []
+    const p = document.querySelector("p[role=status]")!
+    new MutationObserver(() => {
+      if (p.textContent) w.__said.push(p.textContent)
+    }).observe(p, { childList: true, characterData: true, subtree: true })
+  })
+  seed.fail("b-lesson-2", "check", "Two claims had no source.")
+  const whole =
+    "Not built: Lesson 2 didn't pass Plato's review; you can try again."
+  await expect(region).toHaveText(whole)
+  await page.waitForTimeout(1500)
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __said: string[] }).__said
+    )
+  ).toEqual([whole])
+})
+
 test("Try again is hidden while ChatGPT can't build (D48)", async ({
   page,
 }) => {

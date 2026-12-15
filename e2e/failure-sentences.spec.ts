@@ -106,12 +106,24 @@ test("the sentence is on its own line from the step name, 10 px above the next r
   expect(at.font).not.toMatch(/mono/i)
 })
 
-test("what a screen reader hears when the build fails is the sentence (D2)", async ({
+/** Every text the live region takes from now on. */
+async function record(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __said: string[] }
+    w.__said = []
+    const p = document.querySelector("p[role=status]")!
+    new MutationObserver(() => {
+      if (p.textContent) w.__said.push(p.textContent)
+    }).observe(p, { childList: true, characterData: true, subtree: true })
+  })
+  return () =>
+    page.evaluate(() => (window as unknown as { __said: string[] }).__said)
+}
+
+test("a running build that fails with the page open is said once, with its whole sentence (D2, D68)", async ({
   page,
 }) => {
-  failed("research")
-  seed.noticesShown()
-  // Running at Research; it fails while the page is open.
+  seed.request("r-tides", "How tides work, for sailing a small boat.", 30)
   seed.build("b-live", "r-tides", {
     state: "paused",
     pauseReason: "learner",
@@ -121,14 +133,16 @@ test("what a screen reader hears when the build fails is the sentence (D2)", asy
     attempts: 3,
     minutesAgo: 1,
   })
-  seed.noticesShown()
+  seed.running("b-live").noticesShown()
   await page.goto("/builds/b-live")
   await expect(page.locator("p[role=status]")).toHaveText("")
+  const said = await record(page)
   seed.fail("b-live", "research", RAW)
-  await expect(page.locator("p[role=status]")).toContainText(
-    "Not built: The sources for this course didn't pass Plato's checks"
-  )
-  await expect(page.locator("p[role=status]")).not.toContainText("69 more")
+  const whole = `Not built: The sources for this course didn't pass Plato's checks${SECOND}`
+  await expect(page.locator("p[role=status]")).toHaveText(whole)
+  // Let a late refresh land, then read everything the region took.
+  await page.waitForTimeout(1500)
+  expect(await said()).toEqual([whole])
 })
 
 test("a request Key questions declined keeps the model's own reason (FR-010)", async ({
