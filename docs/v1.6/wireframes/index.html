@@ -931,6 +931,22 @@
   .phone .v6-alert .a .btn { min-height: 44px; flex: 1 1 auto; }
   table.v6-tbl td.v6-say { font-style: normal; color: var(--ink); }
   table.v6-tbl tr.v6-h td { background: var(--fill); font-weight: 600; }
+  /* E. the sources sheet */
+  .v6-tap { outline: 2px solid #d9a400; outline-offset: 5px; border-radius: 4px; }
+  .v6-under { position: absolute; inset: 0; background: rgba(0,0,0,.2); }
+  .v6-sheet { position: absolute; left: 0; right: 0; top: 24px; bottom: 0; background: var(--paper); border-radius: 22px 22px 0 0; overflow: hidden; display: flex; flex-direction: column; }
+  .v6-shbar { flex: none; height: 56px; display: grid; grid-template-columns: 72px 1fr 72px; align-items: center; padding: 0 12px; font-family: -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  .v6-shbar b { text-align: center; font-size: 15px; font-weight: 600; }
+  .v6-shbar span { justify-self: end; border: 1px solid var(--edge); border-radius: 22px; min-height: 44px; padding: 0 14px; display: flex; align-items: center; font-size: 14px; font-weight: 500; }
+  .v6-srcs { padding: 4px 16px 16px; font-size: 13px; line-height: 1.45; }
+  .v6-srcs .v6-gl { font-size: 11px; font-weight: 500; color: var(--mid); margin: 18px 0 4px; }
+  .v6-srcs .v6-gl:first-child { margin-top: 4px; }
+  .v6-src { display: grid; grid-template-columns: 20px 1fr auto; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--edge); }
+  .v6-src.last { border-bottom: 0; }
+  .v6-src.at { position: relative; z-index: 0; }
+  .v6-src.at::before { content: ""; position: absolute; z-index: -1; left: -8px; right: -8px; top: 4px; bottom: 4px; border-radius: 8px; background: #ebebeb; }
+  .v6-src.at i, .v6-src.at em { color: #525252; }
+  .v6-src i { font-style: normal; font-size: 11px; color: var(--mid); } .v6-src em { font-style: normal; color: var(--mid); }
 </style>
 </head>
 <body>
@@ -944,6 +960,7 @@
     <div>FR-006, FR-007, Edge Cases</div><div>The ChatGPT card at the private-network address: no connect action, and the line that sends the learner to the Plato app on the Mac</div><div><a href="#gpt">B1</a>–B3 (B2b), rules table</div>
     <div>FR-009</div><div>The resume line on a later learning day: “You stopped here …”, <b>Read from the start</b> kept</div><div><a href="#last">C1</a>, C2, words table</div>
     <div>FR-010</div><div>One plain sentence per failed step, the same in every place the reason shows; the technical reason stays in the activity</div><div><a href="#why">D1</a>–D6, sentences table</div>
+    <div>FR-006</div><div>Sources in the phone app: a source number in a lesson opens the course's sources in a sheet over the lesson. With it, a clearer mark on the source tapped, in browsers too</div><div><a href="#sources">E1</a>, E2, rules and mark tables</div>
     <div>No FR</div><div>The maintainer's picks while drawing: on a phone, no space between the items of the ChatGPT card's ⋯ and the build page's ⋯; the failed step's sentence on its own line</div><div><a href="#gpt">B2b</a>, D2, D look table</div>
     <div>FR-001–005, 008</div><div>Nothing on screen. At the computer's own address the ChatGPT card is as today</div><div>—</div>
   </div>
@@ -954,6 +971,7 @@
   <a href="#gpt">B · ChatGPT on the phone</a>
   <a href="#last">C · Last time</a>
   <a href="#why">D · Failure reasons</a>
+  <a href="#sources">E · Sources in the phone app</a>
 </nav>
 
 <!-- ============================================================ -->
@@ -965,7 +983,8 @@
   <table class="statetbl v6-tbl">
     <tr><th>Case</th><th>What shows</th></tr>
     <tr><td>Opening from scratch</td><td>The app's launch screen (A1) until Plato answers, then Plato's first page: Today, or the passcode page on the first launch. Can't reach Plato (row below): the page (A2).</td></tr>
-    <tr><td>Switching back</td><td>The page the learner left stays on screen but takes no taps or typing until Plato answers (A5). Under 1 s nothing else shows; from 1 s, the pill “Checking connection…” at the top. Can't reach Plato (row below): the page (A2).</td></tr>
+    <tr><td>Switching back to a Plato page</td><td>The page the learner left stays on screen but takes no taps or typing until Plato answers (A5). Under 1 s nothing else shows; from 1 s, the pill “Checking connection…” at the top. Can't reach Plato (row below): the page (A2).</td></tr>
+    <tr><td>Switching back to “Can't reach Plato”</td><td>The same as a tap on <b>Try again</b> (its row below), from A2, A3 or A4: A3 while it checks, then the page <b>Try again</b> opens, or A4. The learner has often just turned the private network on.</td></tr>
     <tr><td>Can't reach Plato</td><td>Exactly these: no answer before the timeout; a network error (no route, connection refused, a failed TLS handshake); or a 502, 503 or 504 answer, which what sits in front of Plato gives while Plato is down. Any other answer is Plato's own page and shows as it is: the passcode page, a 404 or Plato's own 500 page are not this page.</td></tr>
     <tr><td>Lost while in use</td><td>A page or an action that can't reach Plato shows the page (A2) in place of Plato's page. What the learner had already sent stays as Plato saved it (US1 scenario 4).</td></tr>
     <tr><td>The page</td><td>Title “Can't reach Plato”; the line “Plato runs on your computer. Check that it's on and awake, and that this phone is on your private network.”; one button, <b>Try again</b>. Nothing else: no address, no settings, no Plato menus.</td></tr>
@@ -1357,6 +1376,73 @@
       </div>
       <ol class="notes">
         <li><i class="n">1</i><span>Title and <b>View build</b> as today; the sentence replaces the reason under the title.</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+<!-- ============================================================ -->
+<section class="flow" id="sources">
+  <h2>E. Sources in the phone app (FR-006)</h2>
+  <p class="sub">In a browser, a source number in a lesson opens the course's Sources page in a new tab, so the lesson is not left. The phone app has no tabs, so there it opens in a sheet over the lesson (plan, <i>The sheet</i>; the maintainer's pick). In a browser it still opens a new tab.</p>
+
+  <p class="sub" style="margin-top:12px"><b>The sheet</b> (this table is the definition).</p>
+  <table class="statetbl v6-tbl">
+    <tr><th>Case</th><th>What shows</th></tr>
+    <tr><td>Opening</td><td>A tap on a source number in a lesson (E1). The system's own sheet comes up from the bottom (E2), with the title “Sources” and <b>Done</b>, in the system's light or dark look.</td></tr>
+    <tr><td>What it holds</td><td>The course's sources, as on its Sources page, and nothing else of Plato's: the phone header, the Today and Library tabs, the build indicator, the course header with its main button, the connection notice and the course tabs are hidden, and so is the space kept for the tabs at the bottom. The same lesson can't be opened a second time from here.</td></tr>
+    <tr><td>Where it opens</td><td>The source tapped is in view and marked (the mark, below). The list scrolls under the sheet's bar.</td></tr>
+    <tr><td>Closing</td><td><b>Done</b>, or swiping the sheet down. The lesson is underneath as it was: the same step at the same scroll position.</td></tr>
+    <tr><td>A source's own link</td><td>Opens in Safari. On switching back, the sheet is still open at the same place.</td></tr>
+    <tr><td>Switching back with the sheet open</td><td>The same check as A5: the sheet takes no taps until Plato answers, <b>Done</b> included, and from 1 s the pill “Checking connection…” shows 8 pt under the sheet's bar. Plato answers: the sheet is as it was.</td></tr>
+    <tr><td>Can't reach Plato</td><td>As A's table defines it, when the sheet opens or on switching back with it open: the sheet closes and the page (A2) shows. <b>Try again</b> opens the lesson, never Sources.</td></tr>
+  </table>
+
+  <p class="sub" style="margin-top:12px"><b>The mark on the source tapped, and the rows</b> (this table is the definition; the maintainer's pick). New on the Sources page itself, so browsers get it too, at every width.</p>
+  <table class="statetbl v6-tbl">
+    <tr><th>Part</th><th>New</th><th>Today</th></tr>
+    <tr><td>The mark's edges</td><td>8 px past the number on the left and past the year on the right; 4 px off the dividers above and below; rounded corners</td><td>Ends at the year, with no space; 17 px left of a one-digit number; touches the dividers</td></tr>
+    <tr><td>The mark's colour</td><td>Light: the text colour at 8 % (#ebebeb on white), and the muted text on it is darker (#525252), so it stays at least 4.5:1. Dark: the muted fill (#262626), its text as today</td><td>The muted fill at 60 %: nearly white in light mode</td></tr>
+    <tr><td>Numbers, every row</td><td>Aligned left, under the group's heading</td><td>Aligned right in a 24 px column</td></tr>
+    <tr><td>Row height on a phone</td><td>The same space above and below the text in every row; each link stays at least 44 px tall</td><td>A one-line title has 16 px more below it than above</td></tr>
+  </table>
+
+  <div class="row">
+    <figure class="m">
+      <figcaption>E1 · In a lesson, before the tap <i class="n">1</i> <span>FR-006</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="hdr"><span class="ic">×</span><span class="grow">Lesson 3 · Spring and neap tides</span><span class="ic">⋯</span></div>
+        <div class="pbody">
+          <div class="prose"><p>Twice a month the Sun and the Moon line up with Earth, and their pulls add together. The tides that follow have the biggest range: the highest highs and the lowest lows. <span class="cite">1</span></p><p>Between them, at half Moon, the Sun pulls at right angles to the Moon, and the range is smallest. These are neap tides. <span class="cite v6-tap">2</span></p></div>
+        </div>
+        <div class="pfoot"><span class="btn">Done reading</span></div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>As today. The yellow ring marks the tap; it is not in the app.</span></li>
+      </ol>
+    </figure>
+
+    <figure class="m">
+      <figcaption>E2 · The sources sheet <i class="n">1</i> <span>FR-006</span></figcaption>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●●</span></div>
+        <div class="v6-under"></div>
+        <div class="v6-sheet">
+          <div class="v6-shbar"><i></i><b>Sources</b><span>Done</span></div>
+          <div class="v6-srcs">
+            <div class="v6-gl">Reference</div>
+            <div class="v6-src"><i>1</i><span><em>National Ocean Service ·</em> What causes tides ↗</span><i>2024</i></div>
+            <div class="v6-src at last"><i>2</i><span><em>Hydrographic Office ·</em> Tides and tidal streams ↗</span><i>2021</i></div>
+            <div class="v6-gl">Textbooks</div>
+            <div class="v6-src"><i>3</i><span><em>Coastal Press ·</em> An introduction to ocean tides ↗</span><i>2018</i></div>
+            <div class="v6-src last"><i>4</i><span><em>Harbour Books ·</em> Reading the sea ↗</span><i>2015</i></div>
+            <div class="v6-gl">Data</div>
+            <div class="v6-src last"><i>5</i><span><em>Tide Gauge Network ·</em> Sea level records by station ↗</span><i>2025</i></div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li><i class="n">1</i><span>The sheet, its bar and <b>Done</b> are the system's; the list is Plato's Sources page. Source 2 was tapped, so it is marked.</span></li>
       </ol>
     </figure>
   </div>
