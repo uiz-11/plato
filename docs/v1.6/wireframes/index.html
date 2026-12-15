@@ -944,12 +944,13 @@
   <p class="sub" style="margin-top:12px"><b>The page and the check</b> (this table is the definition).</p>
   <table class="statetbl v6-tbl">
     <tr><th>Case</th><th>What shows</th></tr>
-    <tr><td>Opening from scratch</td><td>The app's launch screen (A1) until Plato answers, then Plato's first page: Today, or the passcode page on the first launch. No answer within the timeout, or an error answer: the page (A2).</td></tr>
-    <tr><td>Switching back</td><td>The page the learner left stays on screen but takes no taps or typing until Plato answers (A5). Under 1 s nothing else shows; from 1 s, the pill “Checking connection…” at the top. No answer within the timeout, or an error answer: the page (A2).</td></tr>
+    <tr><td>Opening from scratch</td><td>The app's launch screen (A1) until Plato answers, then Plato's first page: Today, or the passcode page on the first launch. Can't reach Plato (row below): the page (A2).</td></tr>
+    <tr><td>Switching back</td><td>The page the learner left stays on screen but takes no taps or typing until Plato answers (A5). Under 1 s nothing else shows; from 1 s, the pill “Checking connection…” at the top. Can't reach Plato (row below): the page (A2).</td></tr>
+    <tr><td>Can't reach Plato</td><td>Exactly these: no answer before the timeout; a network error (no route, connection refused, a failed TLS handshake); or a 502, 503 or 504 answer, which what sits in front of Plato gives while Plato is down. Any other answer is Plato's own page and shows as it is: the passcode page, a 404 or Plato's own 500 page are not this page.</td></tr>
     <tr><td>Lost while in use</td><td>A page or an action that can't reach Plato shows the page (A2) in place of Plato's page. What the learner had already sent stays as Plato saved it (US1 scenario 4).</td></tr>
     <tr><td>The page</td><td>Title “Can't reach Plato”; the line “Plato runs on your computer. Check that it's on and awake, and that this phone is on your private network.”; one button, <b>Try again</b>. Nothing else: no address, no settings, no Plato menus.</td></tr>
     <tr><td><b>Try again</b></td><td>The button reads “Trying…” with a spinner and takes no taps until the timeout (A3). Plato answers: the page from before the loss in this run of the app; after opening from scratch, Today. No answer: the page stays, and under the button “Still can't reach Plato.” (A4), read out by screen readers; the next <b>Try again</b> clears it.</td></tr>
-    <tr><td>Timeout</td><td>Short enough that the page shows within SC-002's 10 s; the plan sets it. The 1 s before the pill is fixed here.</td></tr>
+    <tr><td>Timeout</td><td>At least 5 s, so a slow first answer after the Mac wakes doesn't flash the page; and short enough that the page shows within SC-002's 10 s. The plan sets the number in that range. The 1 s before the pill is fixed here.</td></tr>
     <tr><td>Look</td><td>Full screen, background to the screen's edges, content inside the safe area. The system font and the system's light or dark look, with Plato's ink, muted text and button shapes. The content is one column, 24 pt side margins, centred vertically.</td></tr>
   </table>
 
@@ -1172,7 +1173,7 @@
   <table class="statetbl v6-tbl">
     <tr><th>Step that failed its checks</th><th>First part</th></tr>
     <tr class="v6-h"><td colspan="2">A course build (a request): second part “you can edit your request or rebuild it from a step.”</td></tr>
-    <tr><td>Key questions</td><td class="v6-say">The key questions for this course didn't pass Plato's checks</td></tr>
+    <tr><td>Key questions, after its third try</td><td class="v6-say">The key questions for this course didn't pass Plato's checks</td></tr>
     <tr><td>Scope</td><td class="v6-say">The course outline didn't pass Plato's checks</td></tr>
     <tr><td>Research</td><td class="v6-say">The sources for this course didn't pass Plato's checks</td></tr>
     <tr><td>Publish</td><td class="v6-say">The course couldn't be published</td></tr>
@@ -1187,7 +1188,7 @@
     <tr><td>Course build</td><td>It is the request's latest build (not counting cancelled ones) and the request hasn't published: <b>Edit request…</b> and <b>Rebuild from a step…</b> are both in ⋯ then, always together</td><td>A later build of the request replaced it, or the request has published: that build's page offers neither</td></tr>
     <tr><td>Lesson or checkpoint build</td><td>It is the part's latest build and ChatGPT isn't blocking builds: <b>Try again</b> shows beside it (Today's card, Syllabus's row, the build page's card)</td><td>ChatGPT blocks builds (Today's card says it is waiting for ChatGPT instead; Syllabus's ⓘ still shows the reason), or a later build of the part replaced it</td></tr>
   </table>
-  <p class="sub" style="margin-top:4px">A course build doesn't run Write or Check (v1.2 D28), and a lesson or checkpoint build starts at Write, so these seven rows are every failure. The longest sentence is 114 characters, under the 120 a one-line reason keeps. <b>Not changed</b>: a request declined at Key questions (the model's own reason), and “Its course can't be opened on this server. The server log says why.” (a build that finished but whose course is missing; not a failed check). The activity keeps today's “Check failed: …” with the technical reason.</p>
+  <p class="sub" style="margin-top:4px">A course build doesn't run Write or Check (v1.2 D28), and a lesson or checkpoint build starts at Write, so these seven rows are every failure. Key questions ends <i>Not built</i> by a failed check only after its third try (none of its problems stops it sooner); a request the model declines there is a different outcome and keeps the model's own reason, so a test of this row fails the check three times. The longest sentence is 114 characters, under the 120 a one-line reason keeps. <b>Not changed</b>: a request declined at Key questions (the model's own reason), and “Its course can't be opened on this server. The server log says why.” (a build that finished but whose course is missing; not a failed check). The activity keeps today's “Check failed: …” with the technical reason.</p>
   <p class="sub" style="margin-top:4px"><b>Where it shows</b>: the same sentence in each place that shows the reason today, and nowhere new: Today's card (D1), the build page (D2 the failed step's row, D3 the card on a lesson's or checkpoint's build), Syllabus's ⓘ (D4), the request on Today and Library (D5) and the toast when the build ends (D6). Titles such as “Lesson 4 wasn't built” and “Not built · stopped at Research after 3 tries” stay.</p>
 
   <div class="row">
