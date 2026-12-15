@@ -81,7 +81,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 5 — The icon
 
-- [ ] T010 [P] [US1] [US2] Draw Plato's icon (plan: [The icon](plan.md#the-icon)). Verify: the maintainer picks one of at least 3 drafts, each shown at 16 px and at home-screen size, on light and dark; the 1024 px PNG has no transparent pixel; the `.icns` and `favicon.ico` come from the same design, and the browser tab shows it.
+- [x] T010 [P] [US1] [US2] Draw Plato's icon (plan: [The icon](plan.md#the-icon)). Verify: the maintainer picks one of at least 3 drafts, each shown at 16 px and at home-screen size, on light and dark; the 1024 px PNG has no transparent pixel; the `.icns` and `favicon.ico` come from the same design, and the browser tab shows it.
 
 ## Phase 6 — Release
 
