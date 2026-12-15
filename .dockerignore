@@ -18,3 +18,4 @@ Dockerfile
 .dockerignore
 blob-report
 playwright/.cache
+plato.lock
