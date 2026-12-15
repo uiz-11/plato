@@ -14,14 +14,22 @@ final class CantReachView: UIScrollView {
     backgroundColor = UIColor(named: "Page")
     accessibilityIdentifier = "cant-reach"
     alwaysBounceVertical = false
+    // By itself a scroll view keeps clear of the safe area only when it scrolls, and this one mostly does not: the
+    // column would sit as far above the middle as the status bar is tall.
+    contentInsetAdjustmentBehavior = .always
 
     Self.style(title, size: 20, weight: .bold, color: "Ink")
     title.text = "Can't reach Plato"
     title.accessibilityTraits = .header
     let text = UILabel()
     Self.style(text, size: 14, weight: .regular, color: "Muted")
-    text.text =
-      "Plato runs on your computer. Check that it's on and awake, and that this phone is on your private network."
+    // 14 pt text on 21 pt lines, as the wireframes draw it.
+    let lines = NSMutableParagraphStyle()
+    lines.lineSpacing = UIFontMetrics.default.scaledValue(for: 21 - UIFont.systemFont(ofSize: 14).lineHeight)
+    text.attributedText = NSAttributedString(
+      string:
+        "Plato runs on your computer. Check that it's on and awake, and that this phone is on your private network.",
+      attributes: [.paragraphStyle: lines])
     Self.style(still, size: 13, weight: .regular, color: "Ink")
     still.text = "Still can't reach Plato."
     still.textAlignment = .center

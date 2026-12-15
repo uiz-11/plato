@@ -86,15 +86,20 @@ final class OpeningTests: PlatoTestCase {
     app.launch()
     expect(cantReach)
     XCTAssertFalse(still.exists)
+    let button = tryAgain.frame
     tryAgain.tap()
     expect(app.buttons["Trying…"], within: 3)
     expect(still, within: 12)
     XCTAssertEqual(trace.filter { $0["event"] == "announce" }.map { $0["words"] }, ["Still can't reach Plato."])
     expect(tryAgain)
+    XCTAssertEqual(tryAgain.frame, button, "the button jumped")
+    let middle = (cantReach.frame.minY + still.frame.maxY) / 2
     try comeBack()
     tryAgain.tap()
     expect(page("Today"))
     XCTAssertFalse(cantReach.exists)
+    // Wireframes A: centred vertically inside the safe area, which Plato's page fills (D51).
+    XCTAssertEqual(middle, app.webViews["plato"].frame.midY, accuracy: 1)
   }
 
   /// D47: a link whose page can't be reached does not become the page **Try again** opens.
