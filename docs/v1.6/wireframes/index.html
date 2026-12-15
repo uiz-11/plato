@@ -1038,9 +1038,9 @@
     <tr><td>Not connected</td><td>“Connect from your computer to build courses with your ChatGPT plan” (today's words for a server)</td><td>The computer line</td><td>None</td></tr>
     <tr><td>Plan usage off</td><td>The account</td><td>Today's line “Plan usage is off. Allow it in ChatGPT to build courses.”, then the computer line</td><td>None (today: <b>Allow plan usage</b>)</td></tr>
     <tr><td>Needs reconnecting</td><td>The account</td><td>Today's line, then the computer line</td><td>None (today: <b>Reconnect</b>)</td></tr>
-    <tr><td>Not eligible</td><td>The account</td><td>As today</td><td><b>Check again</b>, as today: it doesn't go through ChatGPT's sign-in</td></tr>
+    <tr><td>Not eligible</td><td>The account</td><td>Today's line “ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.”, then the computer line</td><td><b>Check again</b>, as today: it doesn't go through ChatGPT's sign-in</td></tr>
     <tr><td>Connected</td><td colspan="3">As today</td></tr>
-    <tr><td>⋯ menu</td><td colspan="3">The same items in every state, as today; <b>Continue with ChatGPT</b>, <b>Allow plan usage</b> and <b>Reconnect</b> are always greyed here. The others follow today's rules.</td></tr>
+    <tr><td>⋯ menu</td><td colspan="3">The same items in every state, as today; <b>Continue with ChatGPT</b>, <b>Switch account</b>, <b>Allow plan usage</b> and <b>Reconnect</b> are always greyed here, since each goes through ChatGPT's sign-in (Switch account's picker connects the account picked, or a new one). The others follow today's rules.</td></tr>
     <tr><td>The computer line</td><td colspan="3">“ChatGPT can only send you back to Plato on your computer. On your computer, open <code>http://127.0.0.1:3000</code> in a browser and connect there.” The address is the computer's own address for Plato, as the plan sets it (port 3000 today). It is <code>127.0.0.1</code>, the host ChatGPT's sign-in returns to (<code>localhost</code> also works, since Plato then sends the learner back to the address they started from). Not a link, since it opens nothing on the phone.</td></tr>
     <tr><td>Other ways in</td><td colspan="3">The first-run offer (“Build courses with your ChatGPT plan”) opens Settings from <b>Continue with ChatGPT</b> here, as it does for a server today. Nothing else starts a connection.</td></tr>
   </table>
@@ -1168,7 +1168,7 @@
   <h2>D. Failure reasons in plain words (FR-010)</h2>
   <p class="sub">FR-010: “A build step that fails its checks, at Key questions, Scope, Research, Write, Check or Publish, MUST show the learner one plain sentence: which part did not pass, and what they can do (<b>Try again</b>, <b>Rebuild from a step…</b> or edit the request, v1.4 FR-005, v1.5 FR-005). It names no file, internal name or count of problems. The wireframes set the sentences. The full technical reason stays in the build's activity. A request declined at Key questions keeps the model's own reason (Edge Cases).”</p>
 
-  <p class="sub" style="margin-top:12px"><b>The sentences</b> (this table is the definition). The sentence is the first part, then “; ”, then the second part for the kind of build, where that action is offered in that place at that moment; anywhere it isn't, the sentence is the first part and a full stop (rows below the table). <i>{Part}</i> is “Lesson 4” or “Checkpoint 1”, as the rest of the app names it.</p>
+  <p class="sub" style="margin-top:12px"><b>The sentences</b> (this table is the definition). The sentence is the first part, then “; ”, then the second part for the kind of build, when the build's state offers that action (the second table), in every place the sentence shows, including the request on Today and the toast, which link to the build page; when the state doesn't offer it, the sentence is the first part and a full stop. <i>{Part}</i> is “Lesson 4” or “Checkpoint 1”, as the rest of the app names it.</p>
   <table class="statetbl v6-tbl">
     <tr><th>Step that failed its checks</th><th>First part</th></tr>
     <tr class="v6-h"><td colspan="2">A course build (a request): second part “you can edit your request or rebuild it from a step.”</td></tr>
