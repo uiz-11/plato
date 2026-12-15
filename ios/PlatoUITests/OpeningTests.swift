@@ -171,6 +171,27 @@ final class OpeningTests: PlatoTestCase {
     safari.terminate()
   }
 
+  /// D43: a form is sent once, also when Plato is away: sending it again could do its work twice.
+  func testAFormIsNotSentAgain() throws {
+    plato.on("/", .page("Today", "<form method=post action=/send><button>Send</button></form>"))
+    plato.on("/send", .status(502))
+    app.launch()
+    expect(app.webViews.buttons["Send"])
+    app.webViews.buttons["Send"].tap()
+    expect(cantReach)
+    XCTAssertEqual(plato.requests(to: "/send").map(\.method), ["POST"])
+  }
+
+  /// D52: only a course's sources open in the sheet; any other new tab opens in the page.
+  func testAnotherNewTabOpensInThePage() throws {
+    plato.on("/", .page("Today", "<a target=_blank href='/next'>Next lesson</a>"))
+    app.launch()
+    expect(link("Next lesson"))
+    link("Next lesson").tap()
+    expect(page("Reading a tide table"))
+    XCTAssertFalse(app.navigationBars["Sources"].exists)
+  }
+
   /// D48: at the largest text size the page scrolls, and its button can be used.
   func testLargestTextSize() throws {
     app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]

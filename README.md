@@ -24,6 +24,18 @@ With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no 
 | `npm run build:report -- <build-id> [--db <path>]` | A build's model, timings, retries and token usage, as Markdown. Reads `PLATO_DB_PATH` |
 | `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](docs/deployment.md#8-connect-chatgpt) |
 
+### The phone app
+
+`ios/` holds the iPhone app: Plato's pages in a web view, with its own "Can't reach Plato" page. It needs a Mac with Xcode 27.2 and its iOS 27.2 Simulator.
+
+| Command | What it does |
+|---|---|
+| `ios/test.sh` | The UI tests on the Simulator, against a fake Plato. Takes `xcodebuild` arguments, such as `-only-testing:PlatoUITests/SourcesTests` |
+| `ios/copy-host-test.sh` | A build without a usable address fails and says why |
+| `ios/check-release.sh` | Nothing made for the tests is in a Release build |
+
+The address the app opens is one line in `ios/plato-host.txt`, which git ignores: the computer's private-network name. `ios/test.sh` and `ios/check-release.sh` write a placeholder when the file is missing; a build from Xcode fails without it.
+
 To take a task to a pull request, see [Contributing](docs/contributing.md).
 
 ## Environment
