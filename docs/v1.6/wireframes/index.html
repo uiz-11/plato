@@ -943,7 +943,9 @@
   .v6-srcs .v6-gl:first-child { margin-top: 4px; }
   .v6-src { display: grid; grid-template-columns: 20px 1fr auto; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--edge); }
   .v6-src.last { border-bottom: 0; }
-  .v6-src.at { background: var(--fill); }
+  .v6-src.at { position: relative; z-index: 0; }
+  .v6-src.at::before { content: ""; position: absolute; z-index: -1; left: -8px; right: -8px; top: 4px; bottom: 4px; border-radius: 8px; background: #ebebeb; }
+  .v6-src.at i, .v6-src.at em { color: #525252; }
   .v6-src i { font-style: normal; font-size: 11px; color: var(--mid); } .v6-src em { font-style: normal; color: var(--mid); }
 </style>
 </head>
@@ -958,7 +960,7 @@
     <div>FR-006, FR-007, Edge Cases</div><div>The ChatGPT card at the private-network address: no connect action, and the line that sends the learner to the Plato app on the Mac</div><div><a href="#gpt">B1</a>–B3 (B2b), rules table</div>
     <div>FR-009</div><div>The resume line on a later learning day: “You stopped here …”, <b>Read from the start</b> kept</div><div><a href="#last">C1</a>, C2, words table</div>
     <div>FR-010</div><div>One plain sentence per failed step, the same in every place the reason shows; the technical reason stays in the activity</div><div><a href="#why">D1</a>–D6, sentences table</div>
-    <div>FR-006</div><div>Sources in the phone app: a source number in a lesson opens the course's sources in a sheet over the lesson</div><div><a href="#sources">E1</a>, E2, rules table</div>
+    <div>FR-006</div><div>Sources in the phone app: a source number in a lesson opens the course's sources in a sheet over the lesson. With it, a clearer mark on the source tapped, in browsers too</div><div><a href="#sources">E1</a>, E2, rules and mark tables</div>
     <div>No FR</div><div>The maintainer's picks while drawing: on a phone, no space between the items of the ChatGPT card's ⋯ and the build page's ⋯; the failed step's sentence on its own line</div><div><a href="#gpt">B2b</a>, D2, D look table</div>
     <div>FR-001–005, 008</div><div>Nothing on screen. At the computer's own address the ChatGPT card is as today</div><div>—</div>
   </div>
@@ -1381,18 +1383,27 @@
 <!-- ============================================================ -->
 <section class="flow" id="sources">
   <h2>E. Sources in the phone app (FR-006)</h2>
-  <p class="sub">In a browser, a source number in a lesson opens the course's Sources page in a new tab, so the lesson is not left. The phone app has no tabs, so there it opens in a sheet over the lesson (plan, <i>The sheet</i>; the maintainer's pick). Browsers are as today.</p>
+  <p class="sub">In a browser, a source number in a lesson opens the course's Sources page in a new tab, so the lesson is not left. The phone app has no tabs, so there it opens in a sheet over the lesson (plan, <i>The sheet</i>; the maintainer's pick). In a browser it still opens a new tab.</p>
 
   <p class="sub" style="margin-top:12px"><b>The sheet</b> (this table is the definition).</p>
   <table class="statetbl v6-tbl">
     <tr><th>Case</th><th>What shows</th></tr>
     <tr><td>Opening</td><td>A tap on a source number in a lesson (E1). The system's own sheet comes up from the bottom (E2), with the title “Sources” and <b>Done</b>, in the system's light or dark look.</td></tr>
-    <tr><td>What it holds</td><td>The course's sources, as on its Sources page today, and nothing else of Plato's: the phone header, the Today and Library tabs, the build indicator, the course header with its main button, the connection notice and the course tabs are hidden, and so is the space kept for the tabs at the bottom. The same lesson can't be opened a second time from here.</td></tr>
-    <tr><td>Where it opens</td><td>The source tapped is in view and has the highlight the Sources page gives it. The list scrolls under the sheet's bar.</td></tr>
+    <tr><td>What it holds</td><td>The course's sources, as on its Sources page, and nothing else of Plato's: the phone header, the Today and Library tabs, the build indicator, the course header with its main button, the connection notice and the course tabs are hidden, and so is the space kept for the tabs at the bottom. The same lesson can't be opened a second time from here.</td></tr>
+    <tr><td>Where it opens</td><td>The source tapped is in view and marked (the mark, below). The list scrolls under the sheet's bar.</td></tr>
     <tr><td>Closing</td><td><b>Done</b>, or swiping the sheet down. The lesson is underneath as it was: the same step at the same scroll position.</td></tr>
     <tr><td>A source's own link</td><td>Opens in Safari. On switching back, the sheet is still open at the same place.</td></tr>
     <tr><td>Switching back with the sheet open</td><td>The same check as A5: the sheet takes no taps until Plato answers, <b>Done</b> included, and from 1 s the pill “Checking connection…” shows 8 pt under the sheet's bar. Plato answers: the sheet is as it was.</td></tr>
     <tr><td>Can't reach Plato</td><td>As A's table defines it, when the sheet opens or on switching back with it open: the sheet closes and the page (A2) shows. <b>Try again</b> opens the lesson, never Sources.</td></tr>
+  </table>
+
+  <p class="sub" style="margin-top:12px"><b>The mark on the source tapped, and the rows</b> (this table is the definition; the maintainer's pick). New on the Sources page itself, so browsers get it too, at every width.</p>
+  <table class="statetbl v6-tbl">
+    <tr><th>Part</th><th>New</th><th>Today</th></tr>
+    <tr><td>The mark's edges</td><td>8 px past the number on the left and past the year on the right; 4 px off the dividers above and below; rounded corners</td><td>Ends at the year, with no space; 17 px left of a one-digit number; touches the dividers</td></tr>
+    <tr><td>The mark's colour</td><td>Light: the text colour at 8 % (#ebebeb on white), and the muted text on it is darker (#525252), so it stays at least 4.5:1. Dark: the muted fill (#262626), its text as today</td><td>The muted fill at 60 %: nearly white in light mode</td></tr>
+    <tr><td>Numbers, every row</td><td>Aligned left, under the group's heading</td><td>Aligned right in a 24 px column</td></tr>
+    <tr><td>Row height on a phone</td><td>The same space above and below the text in every row; each link stays at least 44 px tall</td><td>A one-line title has 16 px more below it than above</td></tr>
   </table>
 
   <div class="row">
@@ -1431,7 +1442,7 @@
         </div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>The sheet, its bar and <b>Done</b> are the system's; the list is Plato's Sources page. Source 2 was tapped, so it has the highlight.</span></li>
+        <li><i class="n">1</i><span>The sheet, its bar and <b>Done</b> are the system's; the list is Plato's Sources page. Source 2 was tapped, so it is marked.</span></li>
       </ol>
     </figure>
   </div>
