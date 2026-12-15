@@ -917,7 +917,7 @@
 <body>
 <header class="page">
   <h1>Plato v1.6 wireframes</h1>
-  <p>Spec <code>docs/v1.6/spec.md</code>. Drawn on the screens as they're built today, checked against main; only what changes is drawn. FR-001–FR-005, FR-007 and FR-008 (always running, private network, backups) put nothing new on screen.</p>
+  <p>Spec <code>docs/v1.6/spec.md</code>. Drawn on the screens as they're built today, checked against main; only what changes is drawn. FR-001–FR-005 and FR-008 (always running, private network, backups) put nothing new on Plato's pages; FR-007's Plato app on the Mac opens Plato's own pages and is named in B.</p>
   <p>Example course: <i>How tides work</i>, as in v1.5. Lessons 1–2 completed, Lesson 3 in progress at Read. The build of Lesson 4, <i>Reading a tide table</i>, ended <i>Not built</i> at Check. Another request, <i>Why the sea is salty</i>, ended <i>Not built</i> at Research. Yellow notes are for the team, not the app.</p>
   <div class="scope">
     <div class="hdr2">Spec</div><div class="hdr2">What the frames show</div><div class="hdr2">Frames</div>
@@ -925,7 +925,7 @@
     <div>FR-006, FR-007, Edge Cases</div><div>The ChatGPT card at the private-network address: no connect action, and the line that sends the learner to the Plato app on the Mac</div><div><a href="#gpt">B1</a>–B3, rules table</div>
     <div>FR-009</div><div>The resume line on a later learning day: “You stopped here …”, <b>Read from the start</b> kept</div><div><a href="#last">C1</a>, C2, words table</div>
     <div>FR-010</div><div>One plain sentence per failed step, the same in every place the reason shows; the technical reason stays in the activity</div><div><a href="#why">D1</a>–D6, sentences table</div>
-    <div>FR-001–005, 007, 008</div><div>Nothing on screen. At the computer's own address the ChatGPT card is as today (FR-007)</div><div>—</div>
+    <div>FR-001–005, 008</div><div>Nothing on screen. At the computer's own address the ChatGPT card is as today</div><div>—</div>
   </div>
 </header>
 
@@ -1042,7 +1042,7 @@
     <tr><td>Not eligible</td><td>The account</td><td>Today's line “ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.”, then the Mac line</td><td><b>Check again</b>, as today: it doesn't go through ChatGPT's sign-in</td></tr>
     <tr><td>Connected</td><td colspan="3">As today</td></tr>
     <tr><td>⋯ menu</td><td colspan="3">The same items in every state, as today; <b>Continue with ChatGPT</b>, <b>Switch account</b>, <b>Allow plan usage</b> and <b>Reconnect</b> are always greyed here, since each goes through ChatGPT's sign-in (Switch account's picker connects the account picked, or a new one). The others follow today's rules.</td></tr>
-    <tr><td>The Mac line</td><td colspan="3">“Open the Plato app on your Mac and set up ChatGPT in its Settings.” The same line in every state above; no address. The Plato app on the Mac opens Plato at the computer's own address, on Today (<code>http://127.0.0.1:3000/</code> as the plan leans); the learner goes to Settings from there, where connecting works as today. <code>127.0.0.1</code> is the host ChatGPT's sign-in returns to (<code>localhost</code> also works, since Plato then sends the learner back to the address they started from).</td></tr>
+    <tr><td>The Mac line</td><td colspan="3">“Open the Plato app on your Mac and set up ChatGPT in its Settings.” The same line in every state above; no address. FR-007: the Plato app “MUST open Plato in the browser at the computer's own address, as typing that address does: Today, or the passcode page when the passcode is asked.” (<code>http://127.0.0.1:3000/</code> as the plan leans.) The learner goes to Settings from there, where connecting works as today. <code>127.0.0.1</code> is the host ChatGPT's sign-in returns to (<code>localhost</code> also works, since Plato then sends the learner back to the address they started from).</td></tr>
     <tr><td>Other ways in</td><td colspan="3">The first-run offer (“Build courses with your ChatGPT plan”) opens Settings from <b>Continue with ChatGPT</b> here, as it does for a server today. Nothing else starts a connection.</td></tr>
   </table>
 
