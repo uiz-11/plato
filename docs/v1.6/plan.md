@@ -115,19 +115,21 @@ FR-008. With `PLATO_SERVICE=1`, the server checks at start-up and every 10 minut
 
 ### The phone app
 
-FR-006. One view controller holds a `WKWebView`, with the launch screen and the _Can't reach Plato_ page drawn natively over it, following wireframes A1–A5 and their rules table. Below, _the check_ is one request for a small static file of Plato's. The web view's default data store keeps the session cookie, so the passcode is asked once.
+FR-006. One view controller holds a `WKWebView`, with the launch screen and the _Can't reach Plato_ page drawn natively over it, following wireframes A1–A5 and their rules table. The web view's default data store keeps the session cookie, so the passcode is asked once.
 
 - **Address** — The private-network name is built in from a file that is not committed, as Agora's is. A build without it fails.
-- **Timeout** — 6 s, in the wireframes' range (at least 5 s, and the page within 10 s).
+- **Timeout** — 6 s, in the wireframes' range (at least 5 s, and the page within 10 s). It covers the check and every page load, from its start to its response, because the web view's own limit is 60 s.
+- **An early failure is tried again** — A network error, 502, 503 or 504 before the 6 s are over is not final: the app tries again until they are. The private network may need a moment after the phone wakes, and Plato a few seconds to restart.
+- **The check** — A request for a small static file of Plato's, on a new connection and past every cache, so that only a running Plato answers it. Any answer counts, a redirect to the passcode page included, except 502, 503 and 504.
 - **Can't reach Plato** — The wireframes' rule: no answer before the timeout, a network error, or 502, 503 or 504. Any other answer is Plato's.
 
 | When | What the app does |
 | --- | --- |
 | Opening from scratch | Loads Today under the launch screen. If that load can't reach Plato, _Can't reach Plato_ shows. |
-| Switching back to a Plato page | Blocks taps and typing and makes the check, with the pill from 1 s. On an answer, Plato's page is as it was; otherwise _Can't reach Plato_ shows. |
+| Switching back to a Plato page | Taps are blocked and the keyboard is closed from the moment the app goes to the background, so nothing gets through on return. The app makes the check, with the pill from 1 s. On an answer, Plato's page is as it was; otherwise _Can't reach Plato_ shows. |
 | Switching back to _Can't reach Plato_ | The same as **Try again**: the learner has often just turned the private network on. |
-| In use, loading another page | The app times every page load, not only its own. If it can't reach Plato, _Can't reach Plato_ shows. |
-| In use, an action or a move inside Plato | Plato's pages use `fetch` for these, which the web view does not report. A script the app adds to each page tells it when a `fetch` to Plato fails, gets a 502, 503 or 504, or has had no answer for 3 s. The app then makes the check, with no pill, fade or blocked taps, and shows _Can't reach Plato_ only if the check fails, because a `fetch` also fails when the learner leaves a page. Together that is at most 9 s. |
+| In use, loading another page | If the load can't reach Plato, _Can't reach Plato_ shows. A load stopped by a newer one, or by the app because the link goes to Safari, is not a failure. |
+| In use, an action or a move inside Plato | Plato's pages use `fetch` for these, which the web view does not report. A script the app adds to each page tells it when a `fetch` to Plato fails, gets a 502, 503 or 504, or has had no answer for 3 s, and again every 3 s while it still waits. Each time the app makes the check, with no pill, fade or blocked taps, and shows _Can't reach Plato_ only if the check fails, because a `fetch` also fails when the learner leaves a page. The page shows at most 9 s after the connection is lost. |
 | **Try again** | Makes the check; then loads the last page that was open in this run, or Today after opening from scratch. Loading it again takes the step from what Plato saved, with any unsent text from the page's own storage (v1 SC-002). |
 
 - **Links** — A link to another site opens in Safari. A Plato link that opens a new tab, as a lesson's source numbers do (`citation-chip.tsx`), opens in a sheet over the lesson with a **Done** button; the lesson stays as it was underneath. The web view ignores such a tap unless the app handles it.
