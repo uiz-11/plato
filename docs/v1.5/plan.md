@@ -140,6 +140,28 @@ FR-007. `MasteryMeter`, `MasteryDisclosure` (used only by `syllabus/page.tsx:203
 - One real lesson build with the maintainer's approval, because the review prompt changed and corrections spend plan usage. It passes when the lesson publishes and every correction it publishes cites a source Research kept; finding an error is not required (spec Assumptions). `npm run builder:eval` runs for the `lib/builder/` changes.
 - QA's reserved time is in `tasks.md`; it is not cut.
 
+### Release check results (T008)
+
+Run on `main` at `725e688`, whose push CI run passed.
+
+- `npm run lint` and `npm run typecheck`: clean.
+- `npm test`: 2285 passed, 2 failed (the two known `/dev/shm` cases of `lib/env.test.ts`, which fail on macOS only).
+- `npm run e2e` (built first with `npm run build`): 425 passed, 2 skipped (phone-only tests on the desktop project), 0 failed, desktop and phone projects.
+- `npm run builder:eval`: 45 of 45 scenarios passed (scripted model, no plan usage).
+- Upgrade: a copy of the maintainer's v1.4 database (6 builds, all `app`) migrated to the v1.5 schema with every build row kept (6 before, 6 after); the real database was backed up first and then migrated by starting the app.
+
+**One real build, with the maintainer's approval** (one request, three builds, because a correction can only come from a lesson build that has an earlier lesson of its module to review). The request was the stored text of the earlier tides request, unchanged (299 characters). Submitted at 15:08:24; the last build finished at 15:33:05 (24 min 41 s). No build paused or ended _Not built_, nothing was retried or restarted, and no build was queued beyond these three.
+
+| Build | Target | State | Time | Model requests | Tokens (input / output / total) |
+| --- | --- | --- | --: | --: | --: |
+| 7 | outline (2 lessons: `moon-and-daily-tides`, `sun-and-tidal-range`) | done | 2 min 6 s | 8 | 25,689 / 4,878 / 30,567 |
+| 8 | lesson `moon-and-daily-tides` | done | 13 min 54 s | 62 | 325,822 / 35,255 / 361,077 |
+| 9 | lesson `sun-and-tidal-range` | done | 7 min 46 s | 28 | 238,915 / 20,244 / 259,159 |
+
+- Build 9 ran the editorial review on the second lesson with the first published: its activity log reads "Reviewed the lesson: 1 changes needed", then "Reviewed the lesson: 0 changes needed", "Planned 0 corrections to check" and "Kept 0 corrections". Build 8 had no earlier lesson to review and also kept 0.
+- The corrections step ran in both lesson builds, and the review of the second lesson read the published first lesson; the review found no error, so nothing was planned, checked or published. The course has no `corrections.yaml`, and the rule that each published correction cites a source Research kept had no correction to apply to. This run does not show a correction being written or shown on a real course. Finding an error is not required (spec Assumptions), so the check passes by the plan's rule.
+- The first lesson was entered by a script to queue the second lesson's build; the script answered the four reviews that were due from an earlier course and part of the lesson, and left the lesson unfinished.
+
 ## Open questions
 
 None.
