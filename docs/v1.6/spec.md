@@ -142,7 +142,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 - **SC-001** — On the learner's computer, in one run:
   - after the move to the always-running Plato, the database's courses, progress and passcode compare equal to before, and ChatGPT shows _Connected_ without reconnecting;
   - after a log-in, Plato answers within 60 s with no one starting it; after its process is killed, within 30 s;
-  - with a fake builder, a build running when the computer sleeps for at least 10 minutes (read from the system's sleep log) finishes after waking; the fake builder's record shows every completed step once and at most the interrupted step twice;
+  - with a fake builder, a build running when the computer sleeps for at least 10 minutes (read from the system's sleep log), longer than v1.1 FR-013's brief outage: after waking it either carries on by itself or shows _Paused_ with **Continue**; either way it finishes, after **Continue** if shown; the fake builder's record shows every completed step once and at most the interrupted step twice;
   - a phone in the private network gets an answer over HTTPS with no certificate warning; plain HTTP gets none; a phone on the same Wi-Fi but outside the private network, and a public address, get no answer;
   - while Plato idles for 10 minutes, it holds no power assertion keeping the computer awake;
   - a second copy of Plato started against the same data does not start, and the database is unchanged by it;
