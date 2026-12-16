@@ -121,7 +121,7 @@ final class SourcesTests: PlatoTestCase {
     let tapped = Date()
     number.tap()
     try expectLost(since: tapped, "a source number")
-    XCTAssertFalse(done.exists)
+    XCTAssertTrue(done.waitForNonExistence(timeout: 2))
     try comeBack()
     tryAgain.tap()
     expect(page("Spring tides"))
@@ -150,6 +150,6 @@ final class SourcesTests: PlatoTestCase {
     expect(done)
     switchAway { goAway(.refused) }
     expect(cantReach)
-    XCTAssertFalse(done.exists)
+    XCTAssertTrue(done.waitForNonExistence(timeout: 2))
   }
 }

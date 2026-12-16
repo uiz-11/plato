@@ -142,6 +142,26 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertFalse(events.contains("lost"))
   }
 
+  /// The same between two tries of the page that is replaced, when there is no load for the web view to stop.
+  func testAPageReplacedBetweenTriesIsNoFailure() throws {
+    plato.on("/", .page("Today", "<a href='/down'>Down</a><a href='/lesson'>Lesson 3</a>"))
+    plato.on("/down", .status(502))
+    var late = FakePlato.Answer.page("Spring tides")
+    late.after = 5.2
+    plato.on("/lesson", late)
+    app.launch()
+    expect(link("Down"))
+    link("Down").tap()
+    let end = Date(timeIntervalSinceNow: 4)
+    while plato.requests(to: "/down").count < 2, Date() < end { usleep(20_000) }
+    link("Lesson 3").tap()
+    expect(page("Spring tides"))
+    let asked = try XCTUnwrap(plato.requests(to: "/lesson").first).at
+    XCTAssertEqual(plato.requests(to: "/lesson").count, 1)
+    XCTAssertFalse(plato.requests(to: "/down").contains { $0.at > asked }, "the page left was tried again")
+    XCTAssertFalse(events.contains("lost"))
+  }
+
   /// D43: a page cut off partway is loaded again once Plato answers, and only once.
   func testAPageCutOffIsLoadedAgain() throws {
     let cut = half("Spring tides", cut: true)
@@ -231,22 +251,47 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertEqual(events.filter { $0 == "open" }.count, 1)
   }
 
-  /// The same when the page's own move fails: the check still gets its 6 s.
+  /// The same when what the page sends by itself fails at once, as a form does: the check still gets its 6 s.
   func testAPageThatFailsByItselfWhileTryingAgain() throws {
-    plato.on("/", .page("Today", "<button onclick=\"setTimeout(() => location.href = '/lesson', 9000)\">Later</button>"))
+    plato.on(
+      "/",
+      .page(
+        "Today",
+        "<form method=post action=/send></form><button onclick=\"setTimeout(() => document.forms[0].submit(), 10000)\">Later</button>"
+      ))
+    plato.on("/send", .status(502))
+    app.launch()
+    expect(app.webViews.buttons["Later"])
+    app.webViews.buttons["Later"].tap()
+    plato.first { $0.path == "/send" ? nil : .silent }
+    switchAway()
+    expect(cantReach)
+    XCTAssertEqual(plato.requests(to: "/send").count, 0, "too late: the page has sent it already")
+    tryAgain.tap()
+    expect(still, within: 12)
+    let sent = try XCTUnwrap(plato.requests(to: "/send").first, "the page sent nothing").at.timeIntervalSince1970
+    XCTAssertTrue(try (time(of: "trying")...time(of: "announce")).contains(sent))
+    XCTAssertGreaterThan(try time(of: "announce") - time(of: "trying"), 5.5)
+  }
+
+  /// And under "Still can't reach Plato.", which stays.
+  func testAPageThatFailsByItselfWhenLost() throws {
+    plato.on(
+      "/", .page("Today", "<button onclick=\"setTimeout(() => location.href = '/lesson', 20000)\">Later</button>"))
     app.launch()
     expect(app.webViews.buttons["Later"])
     app.webViews.buttons["Later"].tap()
     plato.first { _ in .silent }
     switchAway()
     expect(cantReach)
-    let end = Date(timeIntervalSinceNow: 8)
-    while plato.requests(to: "/lesson").isEmpty, Date() < end { usleep(50_000) }
-    XCTAssertEqual(plato.requests(to: "/lesson").count, 1, "the page did not move")
-    sleep(3)
     tryAgain.tap()
     expect(still, within: 12)
-    XCTAssertGreaterThan(try time(of: "announce") - time(of: "trying"), 5.5)
+    XCTAssertEqual(plato.requests(to: "/lesson").count, 0, "too late: the page has moved already")
+    let end = Date(timeIntervalSinceNow: 15)
+    while plato.requests(to: "/lesson").isEmpty, Date() < end { usleep(50_000) }
+    XCTAssertEqual(plato.requests(to: "/lesson").count, 1, "the page did not move")
+    sleep(8)  // its 6 s are up
+    XCTAssertTrue(still.exists)
   }
 
   func testTryAgainAfterOpening() throws {

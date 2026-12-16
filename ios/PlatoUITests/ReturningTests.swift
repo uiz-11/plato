@@ -162,11 +162,14 @@ final class ReturningTests: PlatoTestCase {
     XCTAssertEqual(plato.requests(to: "/").count, 2)
   }
 
-  /// What was being loaded when the app was left is forgotten once **Try again** has opened a page.
+  /// What was being loaded when the app was left is forgotten once **Try again** has opened a page, also when the
+  /// learner then moves inside Plato (`pushState`), which loads nothing.
   func testAnOldLoadDoesNotComeBack() throws {
-    plato.on("/", .page("Today", "<a href='/lesson'>Lesson 3</a>"))
+    let today = FakePlato.Answer.page(
+      "Today", "<button onclick=\"history.pushState({}, '', '/lesson'); this.textContent = 'Moved'\">Move</button>")
+    plato.on("/", today)
     app.launch()
-    expect(link("Lesson 3"))
+    expect(app.webViews.buttons["Move"])
     switchAway { goAway(.refused) }
     expect(cantReach)
     try comeBack()
@@ -174,15 +177,15 @@ final class ReturningTests: PlatoTestCase {
     tryAgain.tap()
     let end = Date(timeIntervalSinceNow: 5)
     while plato.requests(to: "/").count < 2, Date() < end { usleep(50_000) }
-    switchAway { plato.on("/", .page("Today", "<a href='/lesson'>Lesson 3</a>")) }
-    expect(link("Lesson 3"))
-    link("Lesson 3").tap()
-    expect(page("Spring tides"))
+    switchAway { plato.on("/", today) }
+    expect(app.webViews.buttons["Move"])
+    app.webViews.buttons["Move"].tap()
+    expect(app.webViews.buttons["Moved"])
     let before = plato.requests(to: "/").count
     switchAway()
-    expect(link("Next lesson"))
+    expect(app.webViews.buttons["Moved"])
     sleep(2)
-    XCTAssertTrue(page("Spring tides").exists)
+    XCTAssertTrue(app.webViews.buttons["Moved"].exists)
     XCTAssertEqual(plato.requests(to: "/").count, before)
   }
 
