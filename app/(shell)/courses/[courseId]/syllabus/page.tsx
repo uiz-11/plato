@@ -104,7 +104,10 @@ function ModuleSection({
           >
             Checkpoint {m.checkpoint.number}
           </RowTitle>
-          <div data-slot="row-status" className={STATUS}>
+          <div
+            data-slot="row-status"
+            className={cn(STATUS, m.checkpoint.build?.reason && TAP)}
+          >
             {m.checkpoint.build ? (
               <PartState
                 build={m.checkpoint.build}
@@ -165,8 +168,10 @@ function LessonRow({
       </RowTitle>
       <div
         data-slot="row-status"
-        // Below the title's tap area, as the mark has its own 44 px.
-        className={cn(STATUS, mark && "max-md:mt-1.5")}
+        className={cn(
+          STATUS,
+          (mark || l.build?.reason) && (l.reread ? TAP_BELOW_LINK : TAP)
+        )}
       >
         {l.build ? (
           <PartState build={l.build} name={`Lesson ${l.number}`} />
@@ -249,6 +254,11 @@ const TITLE = "col-start-1 row-start-1 md:py-1"
 const LINK = "flex items-center focus-ring max-md:-my-3 max-md:py-3 md:min-h-8"
 const STATUS =
   "col-start-1 row-start-2 flex min-w-0 items-center gap-3 md:col-start-2 md:row-start-1"
+// On a phone a status with a control, the mark or why a part wasn't built, is
+// 44 px tall; it reaches over the space around it, so the row looks as the
+// others do. Where the title opens something, it starts below the title's link.
+const TAP = "max-md:-my-3"
+const TAP_BELOW_LINK = "max-md:mt-1.5 max-md:-mb-3"
 const ACTION =
   "col-start-2 row-span-2 row-start-1 flex items-center justify-self-end md:col-start-3 md:row-span-1 md:w-full md:justify-end md:gap-2 md:justify-self-stretch"
 

@@ -363,6 +363,14 @@ for (const long of [false, true])
       .completeLesson(course, L1.id, -1)
       .holdQueue()
       .partBuild("b-l2", REQUEST, course, "lesson", L2.id, "Some claims")
+      .partBuild(
+        "b-c1",
+        REQUEST,
+        course,
+        "checkpoint",
+        "shared-secrets",
+        "Some claims"
+      )
       .partBuild("b-l3", REQUEST, course, "lesson", L3.id)
       .noticesShown()
       .chatgpt({ offerSeen: true })
@@ -407,9 +415,12 @@ for (const long of [false, true])
             }
             const r = row.getBoundingClientRect()
             const title = text(row.firstElementChild!)
-            const status = row
-              .querySelector("[data-slot=row-status]")!
-              .getBoundingClientRect()
+            // The words: a control beside them makes the status's box taller.
+            const status = text(
+              row.querySelector(
+                "[data-slot=status-dot], [data-slot=build-status]"
+              )!
+            )
             return {
               above: title.top - r.top,
               between: status.top - title.bottom,
@@ -417,18 +428,25 @@ for (const long of [false, true])
               under: r.bottom - title.bottom,
               height: r.height,
               twoLines: title.height > 30,
+              mark: !!row.querySelector("[data-slot=corrections-mark]"),
+              name: row.firstElementChild!.textContent!.slice(0, 20),
             }
           })
         )
-      for (const g of gaps)
+      for (const g of gaps) {
+        const at = `${g.name} at ${width}: ${JSON.stringify(g)}`
         if (phone) {
-          expect(g.above).toBeGreaterThanOrEqual(12)
-          expect(g.between).toBeGreaterThanOrEqual(6)
-          expect(g.below).toBeGreaterThanOrEqual(12)
+          expect(g.above, at).toBeGreaterThanOrEqual(12)
+          expect(g.between, at).toBeGreaterThanOrEqual(6)
+          // Only under a title that opens something does a mark stand lower.
+          expect(g.between, at).toBeLessThanOrEqual(g.mark ? 26 : 10)
+          expect(g.below, at).toBeGreaterThanOrEqual(12)
+          expect(g.below, at).toBeLessThanOrEqual(16)
         } else if (g.twoLines) {
           expect(g.above).toBeGreaterThanOrEqual(8)
           expect(g.under).toBeGreaterThanOrEqual(8)
         } else expect(Math.floor(g.height)).toBeLessThanOrEqual(45)
+      }
       if (long && width === (phone ? 390 : 768))
         expect(gaps.some((g) => g.twoLines)).toBe(true)
     }
