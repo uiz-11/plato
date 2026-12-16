@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react"
 import { unstable_rethrow, useRouter } from "next/navigation"
-import { EllipsisIcon } from "lucide-react"
+import { EllipsisIcon, ExternalLinkIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -335,7 +335,14 @@ export function ConnectionSettings({
                   />
                 }
               >
-                Manage usage ↗
+                <span>
+                  Manage usage
+                  <ExternalLinkIcon
+                    aria-hidden
+                    className="ml-1 inline size-3 align-baseline"
+                  />
+                  <span className="sr-only"> (opens ChatGPT)</span>
+                </span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 className={item}
