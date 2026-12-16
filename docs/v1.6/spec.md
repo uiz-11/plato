@@ -124,10 +124,10 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 #### Light and dark
 
-- **FR-011** — Plato MUST have a button next to Settings, on the phone and on the computer, that switches between light and dark in one press. The place and look are the maintainer's pick.
-  - Until it is pressed, Plato follows the device, as today. After that it stays as chosen, also after a reload and when the device changes.
+- **FR-011** — Plato MUST have a button next to Settings, on the phone and on the computer, that switches between light and dark in one press. A screen reader says what the press will do, such as "Switch to dark". The place and look are the maintainer's pick.
+  - Until it is pressed, Plato follows the device, as today, also when the device changes while a page is open. After that it stays as chosen, also after a reload and when the device changes. A page never shows the other look first.
   - When a press brings back what the device shows at that moment, Plato follows the device again.
-  - Each browser, and the phone app, keeps its own choice. It applies to every page of Plato; the player has no button, and the phone app's own "can't be reached" page (FR-006) always follows the device.
+  - Each browser, and the phone app, keeps its own choice, one for each address Plato is opened at (FR-007). It applies to every page of Plato; the player has no button, and the phone app's own "can't be reached" page (FR-006) always follows the device.
 
 ### Changes to the Baseline
 
@@ -165,7 +165,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 - **SC-003** — With a fake clock over 3 days and a fake builder running: exactly 3 backups are made; a page requested while a backup runs answers within twice its time without one, measured; the build finishes. A backup dated 30 days back stays and one 31 days back is removed. A backup made to fail leaves the earlier ones and is made the next day. One backup restored on a test copy brings back that day's courses and progress, and ChatGPT shows _Not connected_.
 - **SC-004** — With a fake clock and the learner's time zone set: a lesson left halfway through Read at 03:59 and resumed at 04:01 shows the wireframes' line for 1 day ago above the saved section's heading, with **Read from the start**; resumed 3 learning days later, the line for 3 days; left at 04:01 and resumed at 23:59 the same learning day, it shows "Picking up where you stopped". A lesson with no saved section shows neither. **Read from the start** works from both lines. Showing the line makes no model call.
 - **SC-005** — With a fake builder failing each step's checks in turn: the reason on Syllabus, Today and the build page is the wireframes' sentence for that step, contains no `/`, no slug and no "more problems", and the build's activity still holds the full reason. A request declined at Key questions still shows the model's own reason.
-- **SC-006** — On the phone's and the computer's layout, with the device set to light: Plato is light; one press makes it dark, and it is still dark after a reload, on a lesson step, and after the device goes dark and back to light. A second press makes it light, and it then follows the device to dark. The same holds with light and dark swapped. A choice in one browser changes nothing in another. The player has no button, and the **D** key changes nothing.
+- **SC-006** — On the phone's and the computer's layout, with the device set to light: Plato is light; one press makes it dark, and it is still dark after a reload, on a lesson step, and after the device goes dark and back to light. A second press makes it light, and it then follows the device to dark. The same holds with light and dark swapped. No page is reloaded for a change of the device, and after each reload the first frame already has the right look. A choice in one browser changes nothing in another. The button is found by the name of what it will do, works by keyboard, and is as large to touch as Settings. The player has no button, and the **D** key changes nothing. On the learner's phone, the app keeps its choice after quitting and reopening, and its "can't be reached" page follows the phone.
 
 ## Assumptions
 
