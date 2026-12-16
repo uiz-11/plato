@@ -33,7 +33,7 @@ final class ReturningTests: PlatoTestCase {
   func testOtherAnswersArePlatosWhenSwitchingBack() throws {
     app.launch()
     expect(app.webViews.buttons["Tap me"])
-    var asked = 0
+    var asked = plato.requests(to: "/favicon.ico").count
     for answer in [.status(404), .status(500), FakePlato.Answer(status: 307, headers: ["Location": "/unlock"])] {
       plato.on("/favicon.ico", answer)
       switchAway()
@@ -160,6 +160,21 @@ final class ReturningTests: PlatoTestCase {
     expect(page("Today"))
     XCTAssertFalse(app.otherElements["launch"].exists)
     XCTAssertEqual(plato.requests(to: "/").count, 2)
+  }
+
+  /// D43: left under the launch screen while the web view starts, the app asks again whether Plato is there.
+  func testCantReachAfterLeavingDuringASlowStart() throws {
+    app.launchEnvironment["PLATO_TEST_LATE_START"] = "40,40"
+    app.launch()
+    expect(app.otherElements["launch"])
+    let end = Date(timeIntervalSinceNow: 5)
+    while plato.requests(to: "/favicon.ico").isEmpty, Date() < end { usleep(50_000) }
+    sleep(1)  // the first check has its answer
+    switchAway { goAway(.refused) }
+    let back = Date(timeIntervalSince1970: try time(of: "foreground"))
+    XCTAssertFalse(events.contains("lost"))
+    try expectLost(since: back, "back to a slow start")
+    XCTAssertEqual(plato.requests(to: "/").count, 0, "the web view had started: this proves nothing")
   }
 
   /// What was being loaded when the app was left is forgotten once **Try again** has opened a page, also when the

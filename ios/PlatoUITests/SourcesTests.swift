@@ -150,6 +150,7 @@ final class SourcesTests: PlatoTestCase {
     expect(done)
     switchAway { goAway(.refused) }
     expect(cantReach)
-    XCTAssertTrue(done.waitForNonExistence(timeout: 2))
+    // A sheet left open is hidden from the tests, but it would still be over the page and take its taps.
+    XCTAssertTrue(tryAgain.wait(for: \.isHittable, toEqual: true, timeout: 2), "the sheet is still there")
   }
 }
