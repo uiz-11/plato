@@ -41,6 +41,7 @@ case "$all" in
   plist "$number" > "$app/Info.plist"
   ;;
 *" -exportArchive "*)
+  [ -d "$(after -archivePath)/Products/Applications/Plato.app" ] || exit 66
   options=$(after -exportOptionsPlist)
   cat "$options"
   cp "$options" "$SENT"
@@ -110,6 +111,7 @@ for value in "$team" app-store-connect upload automatic; do
 done
 [ "$(plutil -extract manageAppVersionAndBuildNumber raw "$SENT")" = false ] || fail "Xcode may change the build number"
 grep '^archive ' "$CALLS" | grep -q 'CODE_SIGNING_ALLOWED=NO' || fail "the archive is signed"
+grep '^archive ' "$CALLS" | grep -q -- ' -scheme Plato -configuration Release ' || fail "the archive is not the app's Release build"
 fresh; export UPLOAD_FAILS=1; run 7; unset UPLOAD_FAILS
 [ "$code" -ne 0 ] && grep -q 'the upload failed' "$dir/said" || fail "a failed upload looks sent"
 echo "upload.sh: passed"
