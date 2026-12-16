@@ -39,7 +39,7 @@ final class PlatoPage: UIView {
   var isLoading: Bool { loading != nil }
 
   /// D47: the last page that was shown, in this run only. The back-forward list moves when a page is committed and
-  /// when a page moves inside Plato; `WKWebView.url` is already the next page's before that one's load starts.
+  /// when a page moves inside Plato; `WKWebView.url` is the next page's from before its load starts until it fails.
   var lastPage: URL? {
     guard let url = web.backForwardList.currentItem?.url, url.isSameOrigin(as: home) else { return nil }
     return url

@@ -124,10 +124,13 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertFalse(events.contains("lost"))
   }
 
-  /// D43: a page on its way that another tap replaces is no failure.
+  /// D43: a page on its way that another tap replaces is no failure, and the new one has its own 6 s.
   func testAPageReplacedByAnotherIsNoFailure() throws {
     plato.on("/", .page("Today", "<a href='/slow'>Slow</a><a href='/lesson'>Lesson 3</a>"))
     plato.on("/slow", .silent)
+    var late = FakePlato.Answer.page("Spring tides")
+    late.after = 5.2
+    plato.on("/lesson", late)
     app.launch()
     expect(link("Slow"))
     link("Slow").tap()
@@ -135,8 +138,6 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertEqual(plato.requests(to: "/slow").count, 1)
     link("Lesson 3").tap()
     expect(page("Spring tides"))
-    sleep(6)  // the replaced page's time would be up
-    XCTAssertTrue(page("Spring tides").exists)
     XCTAssertNotNil(plato.requests(to: "/slow").first?.cutOff)
     XCTAssertFalse(events.contains("lost"))
   }
