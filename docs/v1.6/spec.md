@@ -95,7 +95,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 #### Always running
 
-- **FR-001** — Plato MUST run on the learner's computer whenever the learner is logged in: it starts at login, restarts after it stops unexpectedly, and keeps its data across restarts. It uses the learner's existing data on that computer: courses, progress, the passcode and the ChatGPT connection are as before, and nothing is rebuilt or reconnected.
+- **FR-001** — Plato MUST run on the learner's computer whenever the learner is logged in: it starts at login, restarts after it stops unexpectedly, and keeps its data across restarts. It starts with empty data: when it is set up, the learner chooses a passcode and connects ChatGPT once. The set-up does not use, move, change or delete Plato data already on that computer.
 - **FR-002** — Plato MUST be reachable from other devices only over HTTPS, and only from the learner's own devices in their private network. Other devices, including ones on the same Wi-Fi, cannot reach it. On the computer itself, Plato also answers at the computer's own address (FR-007), which no other device can reach. The passcode still protects it (v1.1 FR-001).
 - **FR-003** — While the computer sleeps, Plato is unreachable and a running build stops with it; after waking, Plato is reachable again and the build resumes as after any interruption, keeping completed steps and repeating at most the interrupted one (v1.1 FR-013). Plato does not keep the computer awake.
 - **FR-004** — Only the always-running Plato writes the learner's data. A second copy of Plato MUST NOT run against it.
@@ -141,7 +141,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 ### Measurable Outcomes
 
 - **SC-001** — On the learner's computer, in one run:
-  - after the move to the always-running Plato, the database's courses, progress and passcode compare equal to before, and ChatGPT shows _Connected_ without reconnecting;
+  - after the set-up, Plato asks for the passcode the learner chose, Today shows no courses, and ChatGPT shows _Connected_ after connecting once; the set-up leaves the Plato data already on the computer unchanged;
   - after a log-in, Plato answers within 60 s with no one starting it; after its process is killed, within 30 s;
   - with a fake builder, a build running when the computer sleeps for at least 10 minutes (read from the system's sleep log), longer than v1.1 FR-013's brief outage: after waking it either carries on by itself or shows _Paused_ with **Continue**; either way it finishes, after **Continue** if shown; the fake builder's record shows every completed step once and at most the interrupted step twice;
   - a phone in the private network gets an answer over HTTPS with no certificate warning, and none over plain HTTP; a phone on the same Wi-Fi but outside the private network, and a public address, get no answer; on the computer, the Plato app is in Applications and kept in the Dock, opens the computer's own address (Today, after the passcode on a new browser), and connecting ChatGPT there succeeds, and that address gets no answer from the phone or another device on the Wi-Fi;
@@ -150,7 +150,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
   - with a fake builder partway through a step, an upgrade does not restart Plato until the build ends or is paused, and no step runs twice.
 - **SC-002** — On a TestFlight build on the learner's phone:
   - the first launch asks for the passcode and shows Today with no browser bar; 5 more launches over 2 days, each after quitting the app, ask for nothing;
-  - the app shows its "can't be reached" page within 10 s in each of: the computer asleep, the computer off, and the phone's private-network connection off with the computer awake; each both when the app is opened from scratch and when it is switched back to from the background with a lesson step on screen. After the cause is undone, one **Try again** opens that lesson step in the second case and Today in the first;
+  - the app shows its "can't be reached" page within 10 s in each of: the computer asleep, the computer off, and the phone's private-network connection off with the computer awake; each both when the app is opened from scratch and when it is switched back to from the background with a lesson step on screen. After the cause is undone, one **Try again** opens that lesson step in the second case and Today in the first. The computer is turned off only once, so for that cause **Try again** is checked after opening from scratch;
   - with the connection cut partway through a lesson, after the first step is completed, **Try again** returns to the same step, and the completed step is still completed;
   - a lesson step and a review answered on the phone show as answered on the computer's Plato within 2 s of the answer, on reload;
   - the ChatGPT page on the phone has no connect action, shows no address, and says to set up ChatGPT from the Plato app on the computer, as the wireframes word it.
