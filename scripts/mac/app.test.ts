@@ -148,7 +148,7 @@ describe("gate-steps.mjs", () => {
 
   it("needs a passcode and an address", () => {
     const r = spawnSync("node", [join(MAC, "gate-steps.mjs")], {
-      env: { PATH: process.env.PATH ?? "" } as NodeJS.ProcessEnv,
+      env: { PATH: process.env.PATH ?? "", NODE_ENV: "test" },
       encoding: "utf8",
     })
     expect(r.status).toBe(2)
