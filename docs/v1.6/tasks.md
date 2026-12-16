@@ -36,11 +36,11 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Killed midway, a backup leaves no folder that counts as one or that `db:restore` is pointed to by the README, and the next start makes that day's. An upgrade staged while a backup runs is applied after the backup is complete.
   - A restart on a day that has a backup makes none. Without `PLATO_SERVICE`, none is made over the same 3 days.
   - One of these backups, restored on a test copy by the README's steps for the service, brings back that day's courses and progress, and ChatGPT shows _Not connected_.
-- [ ] T004 [US2] Set Plato up on the maintainer's computer, with her there (plan: [On the computer](plan.md#on-the-computer), [The Plato app on the computer](plan.md#the-plato-app-on-the-computer)). Includes `Plato.app` and the "On your own computer" part of `docs/deployment.md`. Write the steps, with how to undo each, and have them reviewed before the day. Verify:
+- [ ] T004 [US2] Set Plato up on the maintainer's computer, with her there (plan: [On the computer](plan.md#on-the-computer), [The Plato app on the computer](plan.md#the-plato-app-on-the-computer)). Includes `Plato.app`, the "On your own computer" part of `docs/deployment.md`, and the passcode question in `service.sh install`, which replaces making one up when it runs in a terminal (D18); settle it in `decisions.md` before starting. Write the steps, with how to undo each, and have them reviewed before the day. Verify:
   - Before the set-up, with a test copy of Plato behind the private-network address: a fixture build's progress shows on the phone within 2 s of the computer, so the proxy does not hold the event stream back; and after the computer sleeps for at least 10 minutes during a fixture build, the build finishes as SC-001 says.
   - Before the first start, `data/` is empty. `Plato.app` opens the passcode page, which takes the passcode the maintainer chose; Today shows no courses; and ChatGPT shows _Connected_ after she connects once there. After a restart of the service, her browser is still signed in and ChatGPT still shows _Connected_. No build runs.
-  - The passcode was typed without being shown, and it is not in the plist, the log or the shell's history. A passcode under 20 characters is refused before anything is installed.
-  - In each folder on the computer that already held Plato data, the list of files with their sizes and modification times is the same before and after the set-up.
+  - The passcode question, on the test label with a known passcode: the terminal shows nothing while it is typed; two that differ, or one under 20 characters, are refused with nothing built or written; and the passcode is found in `env` but not in the plist, the log or the shell's history. On the day, nobody sees the maintainer's passcode: the plist and the log have no `PLATO_PASSCODE`, and `env` has mode 600.
+  - The set-up leaves other Plato data alone. Before the day, a search of her home folder for `plato.db` lists the folders that hold it, apart from the team's checkouts. On the day, with no process using those folders (`lsof`), their files, sizes and modification times are the same just before `install` and just after ChatGPT is connected.
   - From her phone with the private network on, Safari opens Plato over HTTPS with no warning, and plain HTTP gets no answer. With the private network off, on the same Wi-Fi, neither the name nor the computer's Wi-Fi address answers.
   - `Plato.app` is in Applications and the Dock and opens `http://127.0.0.1:3000/`, with Plato's icon.
 
@@ -60,9 +60,12 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - A source number in a lesson opens the sheet at that source. The sheet shows no link or button of Plato's except the sources' own links. One of those opens Safari, and on returning the sheet is still open at the same place. **Done** and swiping down each return to the same scroll position of the same step. With Plato off when a source number is tapped, _Can't reach Plato_ shows, and **Try again** returns to the lesson.
   - A build without the address file fails and says so. CI runs these tests when `ios/` changes, and the repository holds no private-network name or team ID.
 - [ ] T007 [US1] TestFlight, and the real Plato on the maintainer's phone (plan: [The phone app](plan.md#the-phone-app)). Verify, on the TestFlight build:
-  - The first launch asks for the passcode and shows Today with no browser bar; a second launch asks for nothing. The home screen shows Plato's icon.
-  - With the phone's private network off, the page shows within 10 s, opening from scratch and switching back. Turned on again, switching back to the app or **Try again** opens Today in the first case and the lesson step in the second.
-  - A lesson step and a review answered on the phone show on the computer within 2 s, on reload.
+  - First, on a test copy with fixture courses, a lesson at Read and a due review, since the maintainer's Plato has none. The app has one address, so `tailscale serve` on 443 points at the test copy for these checks:
+    - With the phone's private network off, _Can't reach Plato_ shows within 10 s when switching back to a lesson step. Turned on again, switching back to the app or **Try again** opens that step.
+    - A lesson step and a review answered on the phone show on the computer within 2 s, on reload.
+  - Then 443 points at `127.0.0.1:3000` again, read back in `tailscale serve status`, and the test copy is stopped. The rest is on the maintainer's Plato, in this order because signing in to the test copy ends the phone's session with hers:
+    - The first launch asks for the passcode and shows Today with no browser bar; a second launch asks for nothing. The home screen shows Plato's icon.
+    - With the phone's private network off, _Can't reach Plato_ shows within 10 s when opening from scratch. Turned on again, switching back to the app or **Try again** opens Today.
 
 ## Phase 3 — User Story 4 · "Last time" when a lesson resumes (Priority: P3)
 
@@ -88,8 +91,10 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 ## Phase 6 — Release
 
 - [ ] T011 Pass CI and the plan's [release checks](plan.md#release-checks): SC-001 on the maintainer's computer and SC-002 on her phone, on the release build. Builds in SC-001 use the fixture builder on a test copy, never her data or her plan. Two of SC-001's checks are done this way:
-  - _After the set-up_ and _connecting ChatGPT succeeds_: T004's results count, since both happen once, on her real Plato. If the code that connects ChatGPT changed between T004's commit and the release, she connects again on an empty test copy of the release at its own `127.0.0.1` address, and the team then deletes that copy with its credentials. Nobody chooses **Disconnect** there: it revokes the session at ChatGPT, and whether that would also end the always-running Plato's is not known. No build runs.
+  - _After the set-up_ and _connecting ChatGPT succeeds_: T004's results count, since both happen once, on her real Plato. If `git diff <T004's commit> <release> -- lib/chatgpt lib/dal/chatgpt.ts components/plato/chatgpt app/auth/callback app/actions/settings.ts` is not empty, she connects again on an empty test copy of the release at its own `127.0.0.1` address, and the team then deletes that copy with its credentials. Nobody chooses **Disconnect** there: it revokes the session at ChatGPT, and whether that would also end the always-running Plato's is not known. No build runs.
   - _A public address gets no answer_: from her phone on cellular with the private network off, the computer's private-network name, and the home's public address on ports 443 and 3000, give no answer; Funnel is off in `tailscale funnel status`.
+
+  SC-002's checks that need a lesson or a review run first, on a test copy of the release, as in T007, installed as a service under the test label so that it starts again after the computer was off; the passcode, the five launches, the ChatGPT page and opening from scratch follow on her own Plato.
 
   Record the results in `plan.md`.
 

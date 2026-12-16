@@ -76,7 +76,7 @@ FR-001, FR-002. Everything is in `~/Library/Application Support/Plato/`, apart f
 - **Node** — Homebrew's `node`, by its full path. `better-sqlite3` 13 ships Node-API binaries, so a Homebrew upgrade of Node does not break a release.
 - **Display check** — The install script downloads the Chromium build that matches the release's `playwright-core`.
 - **Private network** — `tailscale serve` forwards HTTPS on the computer's private-network name to `127.0.0.1:3000`, and keeps doing so after a restart. Only port 443 is served, so plain HTTP gets no answer. Funnel, which would make Plato public, stays off. Plato needs no change: it already reads the forwarded host and protocol (`install.ts:31-33`).
-- **Empty at first** — The service starts with an empty `data/`. At set-up the learner types the passcode, at least 20 characters (`lib/auth/config.ts`), on the computer; it goes to `service.sh install` without being shown. The install script makes the cookie secret. She then connects ChatGPT once, in the app. Plato data already on the computer stays where it is, untouched.
+- **Empty at first** — The service starts with an empty `data/`. At set-up the learner types the passcode on the computer: run in a terminal with no `env` yet, `service.sh install` asks for it twice without showing it, and refuses one under 20 characters (`lib/auth/config.ts`) before it builds or writes anything. The install script makes the cookie secret. She then connects ChatGPT once, in the app. Plato data already on the computer stays where it is, untouched.
 - **Power** — Plato takes no power assertion. Nothing is added to keep the computer awake (FR-003).
 
 ### One Plato per database
@@ -185,7 +185,7 @@ Each is once, and the team says when:
 1. Turn on HTTPS certificates in the Tailscale admin console; they are off today. The certificate puts the computer's private-network name in a public log, as every HTTPS certificate does. The name can be seen, but Plato still cannot be reached.
 2. Create the app in App Store Connect, as for Agora.
 3. Pick the icon (T010). Be there when Plato is set up, to choose the passcode and connect ChatGPT (T004).
-4. During the release checks, log out and in, turn the computer off once, and lend her phone (T011).
+4. During the release checks, log out and in, turn the computer off once, and lend her phone. If the code that connects ChatGPT has changed since T004, connect it once more, on a test copy (T011).
 
 ## Release checks
 

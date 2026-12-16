@@ -95,7 +95,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 #### Always running
 
-- **FR-001** — Plato MUST run on the learner's computer whenever the learner is logged in: it starts at login, restarts after it stops unexpectedly, and keeps its data across restarts. It starts with empty data: when it is set up, the learner chooses a passcode and connects ChatGPT once. Plato data already on that computer is not used, moved, changed or deleted.
+- **FR-001** — Plato MUST run on the learner's computer whenever the learner is logged in: it starts at login, restarts after it stops unexpectedly, and keeps its data across restarts. It starts with empty data: when it is set up, the learner chooses a passcode and connects ChatGPT once. The set-up does not use, move, change or delete Plato data already on that computer.
 - **FR-002** — Plato MUST be reachable from other devices only over HTTPS, and only from the learner's own devices in their private network. Other devices, including ones on the same Wi-Fi, cannot reach it. On the computer itself, Plato also answers at the computer's own address (FR-007), which no other device can reach. The passcode still protects it (v1.1 FR-001).
 - **FR-003** — While the computer sleeps, Plato is unreachable and a running build stops with it; after waking, Plato is reachable again and the build resumes as after any interruption, keeping completed steps and repeating at most the interrupted one (v1.1 FR-013). Plato does not keep the computer awake.
 - **FR-004** — Only the always-running Plato writes the learner's data. A second copy of Plato MUST NOT run against it.
@@ -141,7 +141,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 ### Measurable Outcomes
 
 - **SC-001** — On the learner's computer, in one run:
-  - after the set-up, Plato asks for the passcode the learner chose, Today shows no courses, and ChatGPT shows _Connected_ after connecting once; the Plato data that was on the computer before is unchanged;
+  - after the set-up, Plato asks for the passcode the learner chose, Today shows no courses, and ChatGPT shows _Connected_ after connecting once; the set-up leaves the Plato data already on the computer unchanged;
   - after a log-in, Plato answers within 60 s with no one starting it; after its process is killed, within 30 s;
   - with a fake builder, a build running when the computer sleeps for at least 10 minutes (read from the system's sleep log), longer than v1.1 FR-013's brief outage: after waking it either carries on by itself or shows _Paused_ with **Continue**; either way it finishes, after **Continue** if shown; the fake builder's record shows every completed step once and at most the interrupted step twice;
   - a phone in the private network gets an answer over HTTPS with no certificate warning, and none over plain HTTP; a phone on the same Wi-Fi but outside the private network, and a public address, get no answer; on the computer, the Plato app is in Applications and kept in the Dock, opens the computer's own address (Today, after the passcode on a new browser), and connecting ChatGPT there succeeds, and that address gets no answer from the phone or another device on the Wi-Fi;
