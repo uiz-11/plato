@@ -238,6 +238,38 @@ test("the build page previews a long request and shows a short one in full (#61)
   await expect(more).toHaveCount(0)
 })
 
+test("a long request that fits has no toggle; at a width where it doesn't, it has", async ({
+  page,
+}) => {
+  // Over 480 characters in 6 lines or fewer on a computer, more on a phone.
+  seed
+    .request("r-wide", "How tides work, in plain words. ".repeat(16).trim())
+    .build("b-wide", "r-wide", {
+      state: "not_built",
+      stage: "check",
+      stageStatus: "failed",
+      notBuiltReason: "Some claims still didn't match their sources",
+    })
+    .noticesShown()
+  await page.goto("/builds/b-wide")
+  await page.getByText("Your request", { exact: true }).click()
+  const text = page.locator("p", { hasText: "How tides work, in plain" }).last()
+  const more = page.getByRole("button", { name: "Show full request" })
+  const lines = () =>
+    text.evaluate((p) =>
+      Math.round(p.clientHeight / parseFloat(getComputedStyle(p).lineHeight))
+    )
+  await expect(text).toBeVisible()
+  expect(await lines()).toBeLessThanOrEqual(6)
+  await expect(more).toBeHidden()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(more).toBeVisible()
+  expect(await lines()).toBe(6)
+  await more.click()
+  expect(await lines()).toBeGreaterThan(6)
+})
+
 test("notices show once on the next shell visit, across tabs (FR-014, SC-004)", async ({
   page,
   context,

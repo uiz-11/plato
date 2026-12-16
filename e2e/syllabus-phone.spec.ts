@@ -181,15 +181,39 @@ test("Show more is there in the first frame, and the list never moves @phone", a
   expect(await intro(page).locator("a[inert]").count()).toBeGreaterThan(0)
 })
 
+test("the rule holds for a course opened from the Library, without a new page @phone", async ({
+  page,
+}) => {
+  await open(page, cited(60), NOTE)
+  await page.goto("/library")
+  await page.evaluate(() => void Object.assign(window, { marked: true }))
+  await page.locator(`a[href^="/courses/syllabus-tides-"]`).first().click()
+  await expect(more(page)).toBeVisible()
+  expect((await lines(page)).shown).toBe(3)
+  expect(await intro(page).locator("a[inert]").count()).toBeGreaterThan(0)
+  expect(await page.evaluate(() => "marked" in window)).toBe(true)
+})
+
 test("a source in the hidden lines is reached only once they are shown @phone", async ({
   page,
 }) => {
   await open(page, cited(60), NOTE)
   const chips = intro(page).locator("a")
   const total = await chips.count()
-  for (const width of [320, 333, 347, 360, 375, 390, 402, 412, 430]) {
+  let replaced = 0
+  for (let width = 320; width <= 430; width += 2) {
     await page.setViewportSize({ width, height: 844 })
-    await page.waitForTimeout(100)
+    await page.waitForTimeout(50)
+    // One on the last line shown, hidden because the "…" takes its place.
+    replaced += await chips.evaluateAll(
+      (els) =>
+        els.filter(
+          (el) =>
+            el.hasAttribute("inert") &&
+            el.getBoundingClientRect().top <
+              el.closest("p")!.getBoundingClientRect().bottom - 2
+        ).length
+    )
     // What is drawn is what can be reached: the point in a chip's middle finds
     // it only when it is drawn, once `inert` no longer hides it from that.
     const bad = await chips.evaluateAll((els) =>
@@ -207,6 +231,7 @@ test("a source in the hidden lines is reached only once they are shown @phone", 
     )
     expect(bad, `at ${width}`).toEqual([])
   }
+  expect(replaced).toBeGreaterThan(0)
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForTimeout(100)
