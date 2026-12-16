@@ -20,7 +20,7 @@ exports[`directive snapshots > :cite on the course page 1`] = `"<p class="my-3">
 
 exports[`directive snapshots > :contested 1`] = `"<p class="my-3"><span>How fast approval should have been is debated. <span class="text-xs whitespace-nowrap text-muted-foreground italic">[contested]</span></span></p>"`;
 
-exports[`directive snapshots > :general 1`] = `"<p class="my-3"><span>Cells copy DNA before dividing. <span class="text-xs whitespace-nowrap text-muted-foreground italic">[general knowledge]</span></span></p>"`;
+exports[`directive snapshots > :general 1`] = `"<p class="my-3">Cells copy DNA before dividing.</p>"`;
 
 exports[`directive snapshots > :uncertain 1`] = `"<p class="my-3">Protection <span>seems to last years <span class="text-xs whitespace-nowrap text-muted-foreground italic">[uncertain]</span></span>.</p>"`;
 

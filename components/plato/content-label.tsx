@@ -3,9 +3,15 @@ import type { ReactNode } from "react"
 import type { ContentLabelKind } from "@/lib/content/render"
 import { cn } from "@/lib/utils"
 
-export const CONTENT_LABEL_TEXT: Record<ContentLabelKind, string> = {
+/**
+ * The words of each label the learner sees. A `:general` claim, which no
+ * source in the course confirms, has none: it reads as the text around it.
+ */
+export const CONTENT_LABEL_TEXT: Record<
+  Exclude<ContentLabelKind, "general">,
+  string
+> = {
   uncertain: "uncertain",
-  general: "general knowledge",
   contested: "contested",
 }
 
@@ -22,6 +28,7 @@ export function ContentLabel({
   children?: ReactNode
   className?: string
 }) {
+  if (kind === "general") return children
   return (
     <span className={className}>
       {children}{" "}

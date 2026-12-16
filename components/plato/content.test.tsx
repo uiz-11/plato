@@ -16,6 +16,7 @@ import {
 import { makeLesson } from "@/test/content"
 
 import { Brief, contentId, renderContent, type ContentContext } from "./content"
+import { ContentLabel } from "./content-label"
 
 // A snapshot per directive (§10, T06): HAST from the renderer through the
 // component map to markup.
@@ -112,6 +113,11 @@ const markup = (md: string, ctx: Partial<ContentContext> = {}) => {
     })
   )
 }
+
+// The renderer refuses a label without a claim, so this is the component alone.
+it("draws nothing for a general label without a claim", () => {
+  expect(renderToStaticMarkup(<ContentLabel kind="general" />)).toBe("")
+})
 
 describe("directive snapshots", () => {
   it.each([
