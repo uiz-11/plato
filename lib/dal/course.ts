@@ -5,7 +5,7 @@ import { asc, eq } from "drizzle-orm"
 import { notFound } from "next/navigation"
 import { cache } from "react"
 
-import { ACTIVE_BUILD_STATES } from "@/lib/builder/types"
+import { ACTIVE_BUILD_STATES, type BuildStage } from "@/lib/builder/types"
 import { requireLearner } from "@/lib/auth/learner"
 import {
   getRenderedCourse,
@@ -131,6 +131,8 @@ export interface PartRow {
   buildId: string | null
   /** Why it wasn't built. */
   reason: string | null
+  /** The step that failed, for the reason's sentence (v1.6 FR-010). */
+  stage: BuildStage | null
   /**
    * *Build lesson* or *Build checkpoint* is offered (FR-003, D44(c)): the
    * part is *Planned*, ChatGPT can build, and a checkpoint's lessons are
@@ -240,6 +242,7 @@ function partRow(
     label: word[0].toUpperCase() + word.slice(1),
     buildId: "buildId" in s ? s.buildId : null,
     reason: s.status === "not_built" ? s.reason : null,
+    stage: s.status === "not_built" ? (s.stage ?? null) : null,
     offer: state === "planned" && ready.ok ? { after: ready.after } : null,
     retry: s.status === "not_built" && block === null,
   }

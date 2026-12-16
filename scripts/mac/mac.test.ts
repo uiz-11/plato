@@ -1,0 +1,443 @@
+import { execFileSync, spawnSync } from "node:child_process"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  statSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+
+// The launcher and the release and upgrade scripts (v1.6 T002, D10 to D22),
+// without launchd: `run.sh` runs once per "start", as launchd would restart
+// it, with a stub for node. `service.sh` and launchd run on a Mac (the PR).
+
+const MAC = join(process.cwd(), "scripts/mac")
+let dir: string
+let home: string
+let repo: string
+let bin: string
+
+beforeEach(() => {
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "plato-mac-")))
+  home = join(dir, "Plato")
+  repo = join(dir, "repo")
+  bin = join(dir, "bin")
+  mkdirSync(bin)
+  // A stub node: records where it runs and what it was given, then exits.
+  writeFileSync(
+    join(bin, "node"),
+    `#!/bin/bash
+echo "$(pwd -P) $HOSTNAME $PORT $PLATO_SERVICE $PLATO_DB_PATH $PLAYWRIGHT_BROWSERS_PATH $PLATO_PASSCODE" >> "$PLATO_MAC_HOME/started"
+`
+  )
+  chmodSync(join(bin, "node"), 0o755)
+  // A fixture checkout with what a built release is copied from.
+  mkdirSync(join(repo, ".next/standalone"), { recursive: true })
+  mkdirSync(join(repo, "lib/db"), { recursive: true })
+  mkdirSync(join(repo, "scripts"), { recursive: true })
+  writeFileSync(join(repo, ".next/standalone/server.js"), "// server")
+  for (const f of [
+    "lib/db/files.ts",
+    "scripts/db-backup.ts",
+    "scripts/db-restore.ts",
+  ])
+    writeFileSync(join(repo, f), "// " + f)
+  writeFileSync(join(repo, ".gitignore"), ".next\n")
+  git("init", "-q")
+  git("add", "-A")
+  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "one")
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+const git = (...args: string[]) =>
+  execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim()
+
+function env(extra: Record<string, string> = {}) {
+  return {
+    PATH: `${bin}:${process.env.PATH}`,
+    PLATO_MAC_HOME: home,
+    PLATO_MAC_SOURCE: repo,
+    PLATO_MAC_SKIP_BUILD: "1",
+    PLATO_MAC_SKIP_CHROMIUM: "1",
+    PLATO_MAC_PORT: "3999",
+    PLATO_NODE: join(bin, "node"),
+    HOME: dir,
+    NODE_ENV: "test" as const,
+    ...extra,
+  }
+}
+
+function sh(script: string, extra: Record<string, string> = {}) {
+  return spawnSync("bash", [join(MAC, script)], {
+    env: env(extra),
+    encoding: "utf8",
+  })
+}
+
+/** The Plato folder as `install` leaves it, running release `a`. */
+function installed() {
+  mkdirSync(join(home, "data/credentials"), { recursive: true })
+  mkdirSync(join(home, "data/backups/plato-1"), { recursive: true })
+  mkdirSync(join(home, "releases/a"), { recursive: true })
+  writeFileSync(join(home, "data/plato.db"), "db1")
+  writeFileSync(join(home, "data/plato.db-wal"), "wal1")
+  writeFileSync(join(home, "data/plato.lock"), "lock")
+  writeFileSync(join(home, "data/credentials/x"), "secret")
+  writeFileSync(
+    join(home, "env"),
+    "PLATO_PASSCODE='pass'\nPLATO_COOKIE_SECRET='sec'\nPLATO_TIME_ZONE='UTC'\n"
+  )
+  symlinkSync("releases/a", join(home, "current"))
+  writeFileSync(join(home, "run.sh"), readFileSync(join(MAC, "run.sh")))
+}
+const start = (extra: Record<string, string> = {}) =>
+  spawnSync("bash", [join(home, "run.sh")], {
+    env: env(extra),
+    encoding: "utf8",
+  })
+const started = () =>
+  readFileSync(join(home, "started"), "utf8").trim().split("\n")
+const stage = (name: "next" | "ready", target: string) =>
+  symlinkSync(`releases/${target}`, join(home, name))
+
+describe("run.sh", () => {
+  it("starts the server from current's folder, on 127.0.0.1, with env", () => {
+    installed()
+    expect(start().status).toBe(0)
+    const real = join(readlinkSync(join(home, "current")))
+    expect(started()).toEqual([
+      `${join(home, "releases/a")} 127.0.0.1 3999 1 ${join(home, "data/plato.db")} ${join(home, "browsers")} pass`,
+    ])
+    expect(real).toBe("releases/a")
+  })
+
+  it("applies ready: keeps the data as it was, links the new release, once", () => {
+    installed()
+    mkdirSync(join(home, "releases/b"))
+    stage("ready", "b")
+    start()
+    expect(started()[0]).toContain(join(home, "releases/b "))
+    expect(readlinkSync(join(home, "current"))).toBe("releases/b")
+    expect(readFileSync(join(home, "previous"), "utf8").trim()).toBe("a")
+    expect(existsSync(join(home, "ready"))).toBe(false)
+    const before = join(home, "before-upgrade")
+    expect(readdirSync(before).sort()).toEqual(["plato.db", "plato.db-wal"])
+    expect(readFileSync(join(before, "plato.db-wal"), "utf8")).toBe("wal1")
+    // A restart does not repeat it: the copy is not made again.
+    writeFileSync(join(home, "data/plato.db"), "db2")
+    start()
+    expect(readFileSync(join(before, "plato.db"), "utf8")).toBe("db1")
+    expect(started()).toHaveLength(2)
+  })
+
+  it("replaces an earlier before-upgrade/ and does not nest it", () => {
+    installed()
+    mkdirSync(join(home, "releases/b"))
+    mkdirSync(join(home, "releases/c"))
+    stage("ready", "b")
+    start()
+    writeFileSync(join(home, "data/plato.db"), "db2")
+    stage("ready", "c")
+    start()
+    const before = join(home, "before-upgrade")
+    expect(readdirSync(before).sort()).toEqual(["plato.db", "plato.db-wal"])
+    expect(readFileSync(join(before, "plato.db"), "utf8")).toBe("db2")
+    expect(
+      readdirSync(home).filter((f) => f.startsWith("before-upgrade"))
+    ).toEqual(["before-upgrade"])
+    expect(readFileSync(join(home, "previous"), "utf8").trim()).toBe("b")
+  })
+
+  it("starts the old release and says why when the copy fails", () => {
+    installed()
+    mkdirSync(join(home, "releases/b"))
+    stage("ready", "b")
+    // `cp` fails, as a full disk would make it.
+    writeFileSync(
+      join(bin, "cp"),
+      "#!/bin/bash\necho 'cp: no space left' >&2\nexit 1\n"
+    )
+    chmodSync(join(bin, "cp"), 0o755)
+    const r = start()
+    expect(r.stdout).toMatch(/upgrade failed, starting releases\/a/)
+    expect(readlinkSync(join(home, "current"))).toBe("releases/a")
+    expect(existsSync(join(home, "ready"))).toBe(false)
+    expect(existsSync(join(home, "before-upgrade"))).toBe(false)
+    expect(started()[0]).toContain(join(home, "releases/a "))
+  })
+
+  it("keeps the last complete before-upgrade/ when the copy fails", () => {
+    installed()
+    mkdirSync(join(home, "before-upgrade"))
+    writeFileSync(join(home, "before-upgrade/plato.db"), "old")
+    mkdirSync(join(home, "releases/b"))
+    stage("ready", "b")
+    writeFileSync(join(bin, "cp"), "#!/bin/bash\nexit 1\n")
+    chmodSync(join(bin, "cp"), 0o755)
+    start()
+    expect(readFileSync(join(home, "before-upgrade/plato.db"), "utf8")).toBe(
+      "old"
+    )
+    expect(existsSync(join(home, "before-upgrade.tmp"))).toBe(false)
+  })
+
+  it("puts the old before-upgrade/ back when a stop left it aside", () => {
+    installed()
+    mkdirSync(join(home, "before-upgrade.old"))
+    writeFileSync(join(home, "before-upgrade.old/plato.db"), "old")
+    mkdirSync(join(home, "before-upgrade.tmp"))
+    start()
+    expect(readFileSync(join(home, "before-upgrade/plato.db"), "utf8")).toBe(
+      "old"
+    )
+    expect(
+      readdirSync(home).filter((f) => f.endsWith(".old") || f.endsWith(".tmp"))
+    ).toEqual([])
+  })
+
+  it("skips a ready whose release is missing and says so", () => {
+    installed()
+    stage("ready", "gone")
+    expect(start().stdout).toMatch(/is missing/)
+    expect(readlinkSync(join(home, "current"))).toBe("releases/a")
+    expect(existsSync(join(home, "ready"))).toBe(false)
+  })
+})
+
+describe("make_release and upgrade.sh", () => {
+  const commit = () => git("rev-parse", "--short=12", "HEAD")
+
+  it("copies the release with the backup scripts, as the image has them", () => {
+    installed()
+    const r = sh("upgrade.sh")
+    expect(r.status).toBe(0)
+    const rel = join(home, "releases", commit())
+    expect(readdirSync(rel).sort()).toEqual(["lib", "scripts", "server.js"])
+    expect(readlinkSync(join(home, "next"))).toBe(`releases/${commit()}`)
+  })
+
+  it("refuses a checkout with uncommitted changes and stages nothing", () => {
+    installed()
+    writeFileSync(join(repo, "lib/db/files.ts"), "// changed")
+    const r = sh("upgrade.sh")
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/uncommitted changes/)
+    expect(existsSync(join(home, "next"))).toBe(false)
+    expect(readdirSync(join(home, "releases"))).toEqual(["a"])
+  })
+
+  it("uses a release that is already complete, and replaces a half copy", () => {
+    installed()
+    const rel = join(home, "releases", commit())
+    mkdirSync(rel)
+    writeFileSync(join(rel, "server.js"), "// kept")
+    mkdirSync(`${rel}.tmp`)
+    expect(sh("upgrade.sh").status).toBe(0)
+    // Not replaced, and not nested.
+    expect(readFileSync(join(rel, "server.js"), "utf8")).toBe("// kept")
+    expect(existsSync(join(rel, `${commit()}.tmp`))).toBe(false)
+    expect(readlinkSync(join(home, "next"))).toBe(`releases/${commit()}`)
+  })
+
+  it("starts over from a half copy left by a failed run", () => {
+    installed()
+    const rel = join(home, "releases", commit())
+    mkdirSync(`${rel}.tmp`)
+    writeFileSync(join(`${rel}.tmp`, "junk"), "half")
+    expect(sh("upgrade.sh").status).toBe(0)
+    expect(readdirSync(rel).sort()).toEqual(["lib", "scripts", "server.js"])
+    expect(existsSync(`${rel}.tmp`)).toBe(false)
+  })
+
+  it("keeps current, next, ready and previous, and removes the rest", () => {
+    installed()
+    for (const r of ["old", "prev", "rdy"]) mkdirSync(join(home, "releases", r))
+    writeFileSync(join(home, "previous"), "prev\n")
+    stage("ready", "rdy")
+    expect(sh("upgrade.sh").status).toBe(0)
+    expect(readdirSync(join(home, "releases")).sort()).toEqual(
+      ["a", "prev", "rdy", commit()].sort()
+    )
+  })
+
+  it("says so and stages nothing when that commit is already running", () => {
+    installed()
+    mkdirSync(join(home, "releases", commit()))
+    rmSync(join(home, "current"))
+    symlinkSync(`releases/${commit()}`, join(home, "current"))
+    expect(sh("upgrade.sh").stdout).toMatch(/already running/)
+    expect(existsSync(join(home, "next"))).toBe(false)
+  })
+})
+
+describe("the README's steps for going back", () => {
+  /** The fenced block, with `<checkout>` a folder whose service.sh logs. */
+  function steps() {
+    const md = readFileSync(join(process.cwd(), "README.md"), "utf8")
+    const block = md
+      .split("**Going back**")[1]
+      .match(/```sh\n([\s\S]*?)```/)![1]
+    const checkout = join(dir, "checkout")
+    mkdirSync(join(checkout, "scripts/mac"), { recursive: true })
+    writeFileSync(
+      join(checkout, "scripts/mac/service.sh"),
+      `#!/bin/bash\necho "$1" >> "${dir}/service.log"\n[ -z "$SERVICE_FAILS" ]\n`
+    )
+    return block.replace(/<checkout>/g, checkout)
+  }
+  const run = (extra: Record<string, string> = {}) =>
+    spawnSync("bash", ["-c", steps()], {
+      cwd: home,
+      env: env(extra),
+      encoding: "utf8",
+    })
+
+  function upgraded() {
+    installed()
+    mkdirSync(join(home, "releases/b"))
+    stage("ready", "b")
+    start()
+    writeFileSync(join(home, "data/plato.db"), "db2")
+    mkdirSync(join(home, "data/backups/plato-2"), { recursive: true })
+  }
+
+  it("puts the earlier data and release back, keeping the newer data beside it", () => {
+    upgraded()
+    expect(run().status).toBe(0)
+    expect(readFileSync(join(home, "data/plato.db"), "utf8")).toBe("db1")
+    expect(readFileSync(join(home, "data/plato.db-wal"), "utf8")).toBe("wal1")
+    expect(readlinkSync(join(home, "current"))).toBe("releases/a")
+    // The current credentials and backups moved across.
+    expect(readdirSync(join(home, "data")).sort()).toEqual(
+      ["backups", "credentials", "plato.db", "plato.db-wal"].sort()
+    )
+    expect(existsSync(join(home, "data/backups/plato-2"))).toBe(true)
+    const after = readdirSync(home).filter((f) =>
+      f.startsWith("after-upgrade-")
+    )
+    expect(after).toHaveLength(1)
+    expect(readFileSync(join(home, after[0], "plato.db"), "utf8")).toBe("db2")
+    expect(readFileSync(join(dir, "service.log"), "utf8")).toBe("stop\nstart\n")
+  })
+
+  it("touches nothing when pasted a second time", () => {
+    upgraded()
+    expect(run().status).toBe(0)
+    const before = readdirSync(home).sort()
+    expect(run().status).not.toBe(0)
+    expect(readdirSync(home).sort()).toEqual(before)
+    expect(readFileSync(join(home, "data/plato.db"), "utf8")).toBe("db1")
+    expect(readFileSync(join(dir, "service.log"), "utf8")).toBe("stop\nstart\n")
+  })
+
+  it("stops at once when the service will not stop", () => {
+    upgraded()
+    const before = readdirSync(home).sort()
+    expect(run({ SERVICE_FAILS: "1" }).status).not.toBe(0)
+    expect(readdirSync(home).sort()).toEqual(before)
+    expect(readFileSync(join(home, "data/plato.db"), "utf8")).toBe("db2")
+    expect(readFileSync(join(dir, "service.log"), "utf8")).toBe("stop\n")
+  })
+})
+
+describe("service.sh without launchd", () => {
+  const service = (
+    args: string[],
+    extra: Record<string, string> = {},
+    input = ""
+  ) =>
+    spawnSync("bash", [join(MAC, "service.sh"), ...args], {
+      env: env(extra),
+      input,
+      encoding: "utf8",
+    })
+
+  it("writes a plist that keeps the service alive and holds no secret", () => {
+    const r = service(["plist"], {
+      PLATO_PASSCODE: "a-passcode-in-the-environment",
+      PLATO_COOKIE_SECRET: "a-secret-in-the-environment",
+    })
+    expect(r.status).toBe(0)
+    expect(r.stdout).toMatch(/<key>KeepAlive<\/key><true\/>/)
+    expect(r.stdout).toMatch(/<key>RunAtLoad<\/key><true\/>/)
+    expect(r.stdout).toContain(`<string>${home}/run.sh</string>`)
+    expect(r.stdout).not.toMatch(/PASSCODE|COOKIE|SECRET|environment<\/string>/)
+  })
+
+  it("writes env with mode 600 whatever the umask, from standard input or made up, and never prints it", () => {
+    const r = spawnSync(
+      "bash",
+      ["-c", `umask 022; bash "${join(MAC, "service.sh")}" write-env`],
+      {
+        env: env({ PLATO_TIME_ZONE: "Europe/Berlin" }),
+        input: "PLATO_PASSCODE=given-passcode-of-some-length\n",
+        encoding: "utf8",
+      }
+    )
+    expect(r.status).toBe(0)
+    expect(r.stdout + r.stderr).not.toMatch(/given-passcode|COOKIE/)
+    const file = join(home, "env")
+    expect(statSync(file).mode & 0o777).toBe(0o600)
+    const text = readFileSync(file, "utf8")
+    expect(text).toContain("PLATO_PASSCODE='given-passcode-of-some-length'")
+    expect(text).toMatch(/PLATO_COOKIE_SECRET='[0-9a-f]{64}'/)
+    expect(text).toContain("PLATO_TIME_ZONE='Europe/Berlin'")
+  })
+
+  it("leaves an env that is there as it is", () => {
+    mkdirSync(home, { recursive: true })
+    writeFileSync(join(home, "env"), "PLATO_PASSCODE='mine'\n", { mode: 0o640 })
+    expect(
+      service(["write-env"], {}, "PLATO_PASSCODE=other-passcode-long-enough\n")
+        .status
+    ).toBe(0)
+    expect(readFileSync(join(home, "env"), "utf8")).toBe(
+      "PLATO_PASSCODE='mine'\n"
+    )
+    expect(statSync(join(home, "env")).mode & 0o777).toBe(0o640)
+  })
+})
+
+describe("upgrade.sh, more", () => {
+  it("refuses a checkout with an untracked file", () => {
+    installed()
+    writeFileSync(join(repo, "scratch.txt"), "x")
+    const r = sh("upgrade.sh")
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/uncommitted changes/)
+    expect(existsSync(join(home, "next"))).toBe(false)
+  })
+
+  it("withdraws a staged upgrade when run on the release that is running", () => {
+    installed()
+    expect(sh("upgrade.sh").status).toBe(0)
+    const commit = git("rev-parse", "--short=12", "HEAD")
+    rmSync(join(home, "current"))
+    symlinkSync(`releases/${commit}`, join(home, "current"))
+    expect(existsSync(join(home, "next"))).toBe(true)
+    expect(sh("upgrade.sh").stdout).toMatch(/already running.*withdrawn/)
+    expect(existsSync(join(home, "next"))).toBe(false)
+  })
+})
+
+describe("run.sh, hidden files", () => {
+  it("keeps dotfiles of data/ in before-upgrade/", () => {
+    installed()
+    writeFileSync(join(home, "data/.hidden"), "h")
+    mkdirSync(join(home, "releases/b"))
+    stage("ready", "b")
+    start()
+    expect(readFileSync(join(home, "before-upgrade/.hidden"), "utf8")).toBe("h")
+  })
+})

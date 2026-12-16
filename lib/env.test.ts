@@ -96,6 +96,39 @@ describe("startupProblems", () => {
   })
 })
 
+describe("PLATO_SERVICE", () => {
+  const service = () => ({
+    ...production(),
+    PLATO_SERVICE: "1",
+    HOSTNAME: "127.0.0.1",
+  })
+
+  it("is 1 or unset", () => {
+    expect(startupProblems(service())).toEqual([])
+    expect(startupProblems({ ...service(), PLATO_SERVICE: "true" })).toEqual([
+      expect.stringMatching(/PLATO_SERVICE must be 1 or unset/),
+    ])
+  })
+
+  it("refuses a HOSTNAME other than 127.0.0.1", () => {
+    for (const HOSTNAME of ["0.0.0.0", "localhost", undefined]) {
+      expect(startupProblems({ ...service(), HOSTNAME })).toEqual([
+        expect.stringMatching(/needs HOSTNAME=127.0.0.1/),
+      ])
+    }
+    // Without the service any HOSTNAME is the operator's business.
+    expect(startupProblems({ ...production(), HOSTNAME: "0.0.0.0" })).toEqual(
+      []
+    )
+  })
+
+  it("gives no warning about mounted volumes", () => {
+    mkdirSync(join(dir, "data"))
+    expect(startupWarnings(production())).not.toEqual([])
+    expect(startupWarnings(service())).toEqual([])
+  })
+})
+
 describe("startupWarnings", () => {
   it("warns in production when the database is not on a mounted volume", () => {
     // A temp directory is on the same device as its parent.

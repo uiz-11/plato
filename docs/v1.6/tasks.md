@@ -18,7 +18,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - With one server running, a second on the same database exits with status 1 within 10 s and says why. The second is a copy of the build with one more migration, and a restore is staged: afterwards the restore is still staged, and the schema and every row, read through SQLite, are as before. (A hash of `plato.db` would miss writes still in its WAL.) The first still answers. Started alone, the same second copy does migrate and restore.
   - After `kill -9` of the first, a new server starts and answers within 10 s.
   - Two servers on different databases both run. `db:backup` and `db:restore` work while a server runs.
-- [ ] T002 [US2] The service, its install script and upgrades (plan: [On the computer](plan.md#on-the-computer), [Upgrades](plan.md#upgrades)). Settle in `decisions.md` before starting what the scripts are called with, and how the server exits with an event stream open. Verify, on a Mac with a test label, folder and port:
+- [x] T002 [US2] The service, its install script and upgrades (plan: [On the computer](plan.md#on-the-computer), [Upgrades](plan.md#upgrades)). Settle in `decisions.md` before starting what the scripts are called with, and how the server exits with an event stream open. Verify, on a Mac with a test label, folder and port:
   - After install, Plato answers within 60 s of loading; after `kill -9`, within 30 s, with its data.
   - It listens on `127.0.0.1` only (`lsof`), and the Mac's Wi-Fi address refuses the port. The plist and the log hold no passcode or cookie secret, and `env` has mode 600.
   - With the fixture builder held inside a step, a staged upgrade leaves the process ID unchanged for 60 s. Once the build ends, the new release answers within 60 s, and the fixture model's calls show no step twice. The same when the learner pauses the build instead, and when a second build is queued: the upgrade lands between the two.
@@ -73,7 +73,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 4 — User Story 5 · Failure reasons in plain words (Priority: P3)
 
-- [ ] T009 [P] [US5] The failure sentences and the failed step's row (plan: [Failure sentences](plan.md#failure-sentences); wireframes D). Verify, with the fixture builder failing each step's checks:
+- [x] T009 [P] [US5] The failure sentences and the failed step's row (plan: [Failure sentences](plan.md#failure-sentences); wireframes D). Verify, with the fixture builder failing each step's checks:
   - For each of the seven rows of the wireframes' table, every place the wireframes show that kind of build (D1–D6), and what the build page tells a screen reader, gives that row's exact sentence, with no `/`, slug or "more problem"; the build's activity holds the full technical reason.
   - The second part is missing in each state the wireframes' second table names: for a course build, replaced by a later build and request published; for a lesson or checkpoint build, replaced by a later build and ChatGPT blocking builds. A course build keeps it while ChatGPT blocks builds.
   - A declined request keeps the model's own reason in every place, a course missing on this server keeps its line, and a build that failed before v1.6 (a v1.5 database) shows the sentence.

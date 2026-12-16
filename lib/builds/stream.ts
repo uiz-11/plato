@@ -28,6 +28,8 @@ export interface StreamOptions {
   buildId?: string | null
   /** Whether this tab shows notices: the player defers them (SC-004). */
   notices?: boolean
+  /** ChatGPT can't build now, so a failed part has no Try again. */
+  blocked?: () => boolean
   signal: AbortSignal
   pollMs?: number
   /** A comment line this often keeps proxies from closing the stream. */
@@ -95,7 +97,14 @@ export function buildEventStream(
           if (opts.notices !== false)
             // Claims compare with the process start in wall-clock time,
             // which the test clock never shifts.
-            for (const n of claimNotices(db, streamId, Date.now(), opts.bootAt))
+            for (const n of claimNotices(
+              db,
+              streamId,
+              Date.now(),
+              opts.bootAt,
+              undefined,
+              opts.blocked
+            ))
               controller.enqueue(frame("notice", n))
         } catch {
           close()

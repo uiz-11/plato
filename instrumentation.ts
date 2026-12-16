@@ -11,6 +11,10 @@ export async function register() {
   const { lockOrExit } = await import("./lib/db/lock")
   const { dbPath } = await import("./lib/db/client")
   lockOrExit(dbPath())
+  // The service ends at once on SIGTERM: Next waits for open event streams,
+  // which never end, and launchd would kill it after 20 s (v1.6 D13).
+  if (process.env.PLATO_SERVICE === "1")
+    process.on("SIGTERM", () => process.exit(0))
   // Swap in a staged restore, then migrate (§12.2).
   const { migrateOrExit } = await import("./lib/db/migrate")
   migrateOrExit()

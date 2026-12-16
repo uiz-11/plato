@@ -363,6 +363,40 @@ export class Seed {
     }[]
   }
 
+  /** A build the runner is running now, as the page showed it. */
+  running(id: string): this {
+    this.db
+      .prepare(
+        `UPDATE build SET state = 'building', pause_reason = NULL,
+           updated_at = ? WHERE id = ?`
+      )
+      .run(Date.now(), id)
+    this.db
+      .prepare(
+        `UPDATE build_stage SET status = 'running'
+           WHERE build_id = ? AND stage = (SELECT stage FROM build WHERE id = ?)`
+      )
+      .run(id, id)
+    return this
+  }
+
+  /** A paused build's failed ending while a page is open (v1.6 T009). */
+  fail(id: string, stage: string, reason: string): this {
+    this.db
+      .prepare(
+        `UPDATE build_stage SET status = 'failed'
+           WHERE build_id = ? AND stage = ?`
+      )
+      .run(id, stage)
+    this.db
+      .prepare(
+        `UPDATE build SET state = 'not_built', pause_reason = NULL,
+           not_built_reason = ?, finished_at = ?, updated_at = ? WHERE id = ?`
+      )
+      .run(reason, Date.now(), Date.now(), id)
+    return this
+  }
+
   /** Every build and stage row, to prove an action wrote nothing. */
   buildRows(): string {
     return JSON.stringify(

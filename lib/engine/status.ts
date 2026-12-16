@@ -6,8 +6,10 @@ import type { Course, Module, PublishedEntry } from "@/lib/content/schema"
 
 import {
   isActiveBuildState,
+  MAX_GATE_ATTEMPTS,
   type ActiveBuildState,
   type BuildOrigin,
+  type BuildStage,
   type BuildState,
   type PartKind,
   type TargetKind,
@@ -340,13 +342,43 @@ export interface RequestBuild {
   state: BuildState
   notBuiltReason: string | null
   finishedAt: number | null
+  /** What a failure sentence needs (v1.6 FR-010); absent when unknown. */
+  targetKind?: TargetKind
+  /** The step the build stopped at. */
+  stage?: BuildStage
+  /** The tries the failed step took. */
+  failedAttempts?: number | null
+}
+
+/** A course build's failed step, for its sentence (v1.6 FR-010). */
+export interface CourseFailure {
+  stage: BuildStage
+  /** Key questions failed short of its tries: the model declined it. */
+  declined: boolean
+  /** Edit and Rebuild from a step are offered on its page. */
+  offered: boolean
 }
 
 export type RequestStatusInfo =
   | { status: "published" }
   | { status: "building"; build: ActiveBuildState }
-  | { status: "not_built"; reason: string }
+  | { status: "not_built"; reason: string; failure?: CourseFailure }
   | { status: "not_started" }
+
+/**
+ * A failed course build's step. Edit and Rebuild are offered on the page of
+ * an app outline build; the one shown is the request's latest outcome, so no
+ * later build replaced it, and the request is not published.
+ */
+function courseFailure(b: RequestBuild): CourseFailure | undefined {
+  if (!b.stage || b.failedAttempts == null) return undefined
+  return {
+    stage: b.stage,
+    declined:
+      b.stage === "key_questions" && b.failedAttempts < MAX_GATE_ATTEMPTS,
+    offered: b.origin === "app" && b.targetKind === "outline",
+  }
+}
 
 /**
  * A request's status (§7.9, spec FR-009, FR-010, FR-022):
@@ -376,22 +408,25 @@ export function requestStatus(
   if (active)
     return { status: "building", build: active.state as ActiveBuildState }
 
-  let latest: { at: number; reason: string } | null = null
-  const consider = (at: number, reason: string) => {
-    if (!latest || at >= latest.at) latest = { at, reason }
+  let latest: { at: number; reason: string; failure?: CourseFailure } | null =
+    null
+  const consider = (at: number, reason: string, failure?: CourseFailure) => {
+    if (!latest || at >= latest.at) latest = { at, reason, failure }
   }
   for (const b of own) {
     if (b.state === "not_built" && b.notBuiltReason !== null)
-      consider(b.finishedAt ?? 0, b.notBuiltReason)
+      consider(b.finishedAt ?? 0, b.notBuiltReason, courseFailure(b))
     // Done, but its course is not in the catalog, or step 1 would have
     // returned.
     if (b.state === "done") consider(b.finishedAt ?? 0, COURSE_MISSING)
   }
-  if (latest)
-    return {
-      status: "not_built",
-      reason: (latest as { reason: string }).reason,
+  if (latest) {
+    const { reason, failure } = latest as {
+      reason: string
+      failure?: CourseFailure
     }
+    return { status: "not_built", reason, failure }
+  }
 
   return { status: "not_started" }
 }
@@ -407,13 +442,20 @@ export type PartBuild = {
   targetId: string | null
   state: BuildState
   notBuiltReason: string | null
+  stage?: BuildStage
 }
 
 export type PartStatus =
   | { status: "built" }
   | { status: "planned" }
   | { status: ActiveBuildState; buildId: string }
-  | { status: "not_built"; buildId: string; reason: string }
+  | {
+      status: "not_built"
+      buildId: string
+      reason: string
+      /** The step that failed, for its sentence (v1.6 FR-010). */
+      stage?: BuildStage
+    }
 
 /**
  * A lesson (by id) or checkpoint (by module id): *built* when its course holds
@@ -449,6 +491,7 @@ export function partStatus(
         status: "not_built",
         buildId: latest.id,
         reason: latest.notBuiltReason!,
+        stage: latest.stage,
       }
     : { status: latest.state as ActiveBuildState, buildId: latest.id }
 }

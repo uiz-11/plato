@@ -290,7 +290,11 @@ export function currentActivity(d: BuildDetail): ActivityView | null {
  * What a screen reader hears when the build changes (WF-G): its status and
  * the current stage's, never each log line.
  */
-export function announcement(d: BuildDetail): string {
+export function announcement(
+  d: BuildDetail,
+  /** The reason as the page shows it (`failureSentence`). */
+  reason: string | null = d.notBuiltReason
+): string {
   const stage = d.stages.find((s) => s.stage === d.stage)
   const label = STAGE_LABELS[d.stage]
   switch (d.state) {
@@ -309,7 +313,7 @@ export function announcement(d: BuildDetail): string {
         ? `Build done. ${d.request} is ready`
         : "Build done. The course is ready"
     case "not_built":
-      return d.notBuiltReason ? `Not built: ${d.notBuiltReason}` : "Not built"
+      return reason ? `Not built: ${reason}` : "Not built"
     case "cancelled":
       return "Build cancelled"
   }
@@ -330,6 +334,80 @@ export function isLongRequest(text: string): boolean {
     text.length > REQUEST_PREVIEW.chars ||
     text.split("\n").length > REQUEST_PREVIEW.lines
   )
+}
+
+/**
+ * "Lesson 3: Why leap years exist" and "Lesson 3 from Recall" → "Lesson 3":
+ * how a failure sentence names the part (v1.6 D).
+ */
+export function partLabel(name: string): string {
+  return /^(Lesson|Checkpoint) \d+/.exec(name)?.[0] ?? name
+}
+
+/** The first part of a course build's sentence, by the step that failed. */
+const COURSE_FAILED: Partial<Record<BuildStage, string>> = {
+  key_questions: "The key questions for this course didn't pass Plato's checks",
+  scope: "The course outline didn't pass Plato's checks",
+  research: "The sources for this course didn't pass Plato's checks",
+  publish: "The course couldn't be published",
+}
+
+/** The first part of a lesson's or checkpoint's, by the step that failed. */
+const PART_FAILED: Partial<Record<BuildStage, (part: string) => string>> = {
+  write: (p) => `${p}'s draft didn't pass Plato's checks`,
+  check: (p) => `${p} didn't pass Plato's review`,
+  publish: (p) => `${p} couldn't be added to the course`,
+}
+
+/**
+ * Whether a course build's failure at `stage` is a request Key questions
+ * declined, which keeps the model's own reason: it failed before its last
+ * try (`startOverOpen`, FR-010).
+ */
+export function isDeclined(stage: BuildStage, attempts: number): boolean {
+  return stage === "key_questions" && attempts < MAX_GATE_ATTEMPTS
+}
+
+/**
+ * The one plain sentence for a step that failed its checks (v1.6 FR-010; D):
+ * which part did not pass, then, when the state offers the action, what the
+ * learner can do. A reason that is not a failed check (a declined request, a
+ * missing course) or a step the table has no row for keeps its own words.
+ * The technical reason stays in the build's activity.
+ */
+export function failureSentence(
+  reason: string,
+  f:
+    | {
+        kind: "course"
+        stage: BuildStage
+        /** `isDeclined` of the failed step. */
+        declined: boolean
+        /** Edit and Rebuild from a step are offered. */
+        offered: boolean
+      }
+    | {
+        kind: "part"
+        stage: BuildStage
+        /** "Lesson 4", "Checkpoint 1" (`partLabel`). */
+        part: string
+        /** Try again is offered. */
+        offered: boolean
+      }
+    | null
+    | undefined
+): string {
+  if (!f) return reason
+  if (f.kind === "course") {
+    const first = f.declined ? undefined : COURSE_FAILED[f.stage]
+    if (!first) return reason
+    return f.offered
+      ? `${first}; you can edit your request or rebuild it from a step.`
+      : `${first}.`
+  }
+  const first = PART_FAILED[f.stage]?.(f.part)
+  if (!first) return reason
+  return f.offered ? `${first}; you can try again.` : `${first}.`
 }
 
 /** How many characters a one-line _Not built_ reason keeps (v1.2 D49). */
