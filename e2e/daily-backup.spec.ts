@@ -178,7 +178,13 @@ test("a backup on each of 3 learning days, not 2 or 4, while a build runs, and i
   await until(() => mine().length === 1, 60_000, "day 1")
   // 30 days old stays on the first day; 31 goes.
   expect(list()).toContain(stamp(t0 - 30 * DAY))
-  expect(list()).not.toContain(stamp(t0 - 31 * DAY))
+  // The server removes it after the child has exited, not at the rename.
+  await until(
+    () => !list().includes(stamp(t0 - 31 * DAY)),
+    30_000,
+    "the 31-day-old backup to go"
+  )
+  expect(list()).toContain(stamp(t0 - 30 * DAY))
   expect(list()).toContain("mine")
   await clock(request, t0 + DAY)
   await until(() => mine().length === 2, 60_000, "day 2")
@@ -260,7 +266,11 @@ test("a backup made to fail leaves the earlier ones, is not tried again that day
     "next day"
   )
   // The first success removed the 31-day-old one.
-  expect(done()).not.toContain(stamp(t0 - 31 * DAY))
+  await until(
+    () => !done().includes(stamp(t0 - 31 * DAY)),
+    30_000,
+    "the 31-day-old backup to go"
+  )
 })
 
 test("killed midway, a backup leaves nothing that counts, and the next start makes that day's; a restart on a day with a backup makes none", async ({
