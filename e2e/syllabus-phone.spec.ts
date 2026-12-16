@@ -57,6 +57,14 @@ const cited = (n: number) =>
   Array.from({ length: n }, (_, i) =>
     i % 3 ? "harbour" : "tides:cite[src-shannon]"
   ).join(" ")
+/**
+ * A source after every fourth word: unlike every third, some width puts one
+ * at the end of the last line shown, where the "…" takes its place.
+ */
+const citedSparse = (n: number) =>
+  Array.from({ length: n }, (_, i) =>
+    i % 4 ? "harbour" : "tides:cite[src-shannon]"
+  ).join(" ")
 const NOTE =
   "This course is for study and is not advice on sailing: check the tables and the weather for your own harbour:cite[src-rsa] before you go out, every time, and ask the harbour office when they disagree."
 
@@ -197,7 +205,7 @@ test("the rule holds for a course opened from the Library, without a new page @p
 test("a source in the hidden lines is reached only once they are shown @phone", async ({
   page,
 }) => {
-  await open(page, cited(60), NOTE)
+  await open(page, citedSparse(60), NOTE)
   const chips = intro(page).locator("a")
   const total = await chips.count()
   let replaced = 0
@@ -219,8 +227,12 @@ test("a source in the hidden lines is reached only once they are shown @phone", 
     const bad = await chips.evaluateAll((els) =>
       els.flatMap((el, i) => {
         const inert = el.hasAttribute("inert")
-        el.removeAttribute("inert")
         const r = el.getBoundingClientRect()
+        // On a line shown but inert: the "…" is drawn over it, though the
+        // point still finds it. It is counted above, and not reached.
+        if (inert && r.top < el.closest("p")!.getBoundingClientRect().bottom - 2)
+          return []
+        el.removeAttribute("inert")
         const hit = document.elementFromPoint(
           r.left + r.width / 2,
           r.top + r.height / 2
@@ -267,8 +279,9 @@ test("a source in the hidden lines is reached only once they are shown @phone", 
   expect(few).toBeLessThan(total)
   await expect(links).toHaveCount(few)
   await more(page).click()
-  expect(await reach("Show less")).toBe(total)
+  // `inert` follows the layout on the next frame: wait for it, then Tab.
   await expect(links).toHaveCount(total)
+  expect(await reach("Show less")).toBe(total)
   await less(page).click()
   await expect(links).toHaveCount(few)
 })
