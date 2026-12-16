@@ -26,19 +26,26 @@ function linked(path: string): boolean {
 }
 
 /**
- * If an upgrade is staged and no build is _Building_, turns `next` into
- * `ready` and returns true: the caller must exit with status 0 at once.
+ * A staged upgrade and what the runner does about it (D12, D30):
+ * - `none`: nothing staged, or a build is _Building_ and runs to its end.
+ * - `hold`: staged, no build running, but a backup is: start no more builds.
+ * - `exit`: `next` was renamed to `ready`: the caller exits with status 0.
  * A queued or paused build does not hold the upgrade (FR-005).
  */
-export function applyStagedUpgrade(db: Db, folder: string): boolean {
+export function stagedUpgrade(
+  db: Db,
+  folder: string,
+  backupRunning: () => boolean = () => false
+): "none" | "hold" | "exit" {
   const next = join(folder, "next")
-  if (!linked(next) && !existsSync(next)) return false
+  if (!linked(next) && !existsSync(next)) return "none"
   const building = db
     .select({ id: build.id })
     .from(build)
     .where(eq(build.state, "building"))
     .get()
-  if (building) return false
+  if (building) return "none"
+  if (backupRunning()) return "hold"
   renameSync(next, join(folder, "ready"))
-  return true
+  return "exit"
 }

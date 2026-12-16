@@ -390,7 +390,7 @@ test("not while pausing, nor once the outline published, nor on a lesson build (
   const done = seed.builds().find((x) => x.text === VOLC)!.id
   await page.goto(`/builds/${done}`)
   await expect(
-    page.locator("[data-slot=build-alert]").getByRole("heading")
+    page.locator("main [data-slot=build-alert]").getByRole("heading")
   ).toHaveText(/is ready$/, { timeout: 30_000 })
   await expect(page.getByRole("button", { name: "Build actions" })).toHaveCount(
     0

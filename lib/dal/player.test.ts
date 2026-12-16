@@ -375,6 +375,21 @@ describe("ending and leaving", () => {
     )
   })
 
+  it("takes typed text in the order it comes, whatever its time says (v1.6 D63)", async () => {
+    leapDue()
+    const { id } = await startNewSession({ kind: "reviews_only" })
+    const key = recallDraftKey(ENC, "symmetric-ciphers")
+    const rows = () => db.select().from(draft).all()
+    // A device whose clock is an hour fast, then one whose clock is right.
+    await saveDraftText({ key, text: "first", updatedAt: at + 3_600_000 })
+    await saveDraftText({ key, text: "second", updatedAt: at + 60_000 })
+    expect(rows()).toEqual([{ key, text: "second", updatedAt: at + 60_000 }])
+    // Then, with ×, one whose clock is slow.
+    const drafts = [{ key, text: "third", updatedAt: at - 3_600_000 }]
+    await exitPlayerSession(id, { activeMs: 0, drafts })
+    expect(rows()).toEqual(drafts)
+  })
+
   it("returns a session started on the course page there", async () => {
     const { id } = await startNewSession({
       kind: "standard",
@@ -2581,6 +2596,20 @@ describe("Resume Read (T007)", () => {
     // Nothing reached is a row with the empty text, not a deleted row.
     await saveDraftText({ key, text: "", updatedAt: 6 })
     expect(rows()).toMatchObject([{ key, text: "" }])
+  })
+
+  it("never replaces a place with an older one (v1.6 D63)", async () => {
+    const id = await atRead()
+    await saveDraftText({ key, text: "3", updatedAt: 9 })
+    await saveDraftText({ key, text: "2", updatedAt: 5 })
+    expect(rows()).toMatchObject([{ key, text: "3", updatedAt: 9 }])
+    await saveDraftText({ key, text: "1", updatedAt: 10 })
+    expect(rows()).toMatchObject([{ key, text: "1", updatedAt: 10 }])
+    await exitPlayerSession(id, {
+      activeMs: 0,
+      drafts: [{ key, text: "2", updatedAt: 5 }],
+    })
+    expect(rows()).toMatchObject([{ key, text: "1", updatedAt: 10 }])
   })
 
   it("deletes it with read-done, and drops a later save without an error (D22, D23)", async () => {

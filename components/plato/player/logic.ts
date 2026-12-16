@@ -136,6 +136,15 @@ export function parseReadPlace(
 }
 
 /**
+ * The resume line's words (v1.6 FR-009, wireframe C): `days` is how many
+ * learning days ago the learner stopped.
+ */
+export function resumeWords(days: number): string {
+  if (days < 1) return "Picking up where you stopped"
+  return `You stopped here ${days === 1 ? "yesterday" : `${days} days ago`}`
+}
+
+/**
  * The section reached (D21): the last `##` heading whose top is at or above
  * `line`, or the last section when the page is scrolled to its end.
  * `tops` are the headings' tops in document order; null is none reached.

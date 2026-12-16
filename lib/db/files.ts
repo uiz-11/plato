@@ -201,7 +201,9 @@ export function backup(
   builtDir: string,
   dest: string,
   /** For tests, to publish between the steps of a copy. */
-  onStep?: (step: CopyStep, courseId: string) => void
+  onStep?: (step: CopyStep, courseId: string) => void,
+  /** After `plato.db` is written and checked, before `built/` is copied. */
+  onDb?: () => void
 ): BackupInfo {
   if (existsSync(dest)) throw new Error(`${dest} already exists`)
   mkdirSync(dest, { recursive: true })
@@ -209,6 +211,7 @@ export function backup(
     const db = join(dest, BACKUP_DB)
     backupDb(src, db)
     const done = withoutUnfinishedWork(db)
+    onDb?.()
     const stores = join(dest, BACKUP_SOURCES)
     mkdirSync(stores)
     const courses = copyBuilt(
@@ -787,6 +790,21 @@ function halfMovedPrevious(dbPath: string): string | null {
 /** `plato-<UTC timestamp>.db`, for backups named by time. */
 export function backupFileName(now: Date = new Date()): string {
   return `plato-${now.toISOString().replace(/[:.]/g, "-")}.db`
+}
+
+/** The time in a backup folder's name, `plato-<timestamp>`, or null (v1.6 D25). */
+export function backupTimeOf(name: string): number | null {
+  const m = /^plato-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/.exec(
+    name
+  )
+  if (!m) return null
+  const at = Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`)
+  return Number.isNaN(at) ? null : at
+}
+
+/** The name of a backup made at `at`: `plato-<timestamp>`, as `db:backup` names it. */
+export function backupNameAt(at: number): string {
+  return backupFileName(new Date(at)).replace(/\.db$/, "")
 }
 
 /**

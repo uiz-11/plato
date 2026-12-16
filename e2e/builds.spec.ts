@@ -89,7 +89,7 @@ test("the build page shows the stages, the pause and its recovery", async ({
     "Paused after"
   )
   // The usage limit: the same message, Manage usage first (FR-012, WF-D2).
-  const alert = page.locator("[data-slot=build-alert]")
+  const alert = page.locator("main [data-slot=build-alert]")
   await expect(alert.getByRole("heading")).toHaveText("Usage limit reached")
   await expect(alert).toContainText("Your progress is saved")
   await expect(
@@ -112,13 +112,15 @@ test("the build page shows the stages, the pause and its recovery", async ({
 
   // The queued build: Cancel build confirms, then restores Not started.
   await page.goto("/builds/b-stoic")
-  await expect(page.locator("[data-slot=build-alert]")).toContainText("Queued")
+  await expect(page.locator("main [data-slot=build-alert]")).toContainText(
+    "Queued"
+  )
   await page.getByRole("button", { name: "Build actions" }).click()
   await page.getByRole("menuitem", { name: "Cancel build" }).click()
   const confirm = page.getByRole("alertdialog", { name: "Cancel this build?" })
   await expect(confirm).toContainText("Usage so far still counts")
   await confirm.getByRole("button", { name: "Cancel build" }).click()
-  await expect(page.locator("[data-slot=build-alert]")).toContainText(
+  await expect(page.locator("main [data-slot=build-alert]")).toContainText(
     "Cancelled"
   )
   // The page stays available after the build ends (FR-016).
@@ -158,7 +160,7 @@ test("ended builds: Ready opens the course; a failed course build offers no star
     .noticesShown()
 
   await page.goto("/builds/b-done")
-  const alert = page.locator("[data-slot=build-alert]")
+  const alert = page.locator("main [data-slot=build-alert]")
   await expect(alert.getByRole("heading")).toHaveText(`${LEAP.title} is ready`)
   await alert.getByRole("link", { name: "Open course" }).click()
   await expect(page).toHaveURL(new RegExp(`/courses/${LEAP.id}`))
