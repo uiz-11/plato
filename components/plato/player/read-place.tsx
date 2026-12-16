@@ -168,13 +168,12 @@ export function useReadPlace(
   const settled = useRef(false)
   /** Whether the learner scrolled since Read opened or was last left (v1.6 D60). */
   const scrolled = useRef(false)
-  /** The page's offset and size when it was last at rest (v1.6 D60). */
-  const rest = useRef({ y: 0, height: 0, width: 0 })
+  /** The page's offset and height when it was last at rest (v1.6 D60). */
+  const rest = useRef({ y: 0, height: 0 })
   const atRest = useCallback(() => {
     rest.current = {
       y: window.scrollY,
       height: document.documentElement.scrollHeight,
-      width: window.innerWidth,
     }
   }, [])
   /** A save `done()` cancelled, for `undone()` to put back. */
@@ -285,13 +284,12 @@ export function useReadPlace(
       const was = rest.current
       atRest()
       if (!scrolled.current) {
-        const { y, height, width } = rest.current
+        const { y, height } = rest.current
         // The resume scroll; the browser making up for a late image or a
         // turned phone; a taller window reaching the end of the page.
         if (
           y === was.y ||
           height !== was.height ||
-          width !== was.width ||
           (y < was.y && pageAtEnd())
         )
           return

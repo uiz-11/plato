@@ -143,6 +143,15 @@ async function scrollWithin(page: Page) {
   expect(await page.evaluate(() => window.scrollY)).toBe(before + 30)
 }
 
+/** An image above the place takes its room late. */
+async function lateImage(page: Page) {
+  await page.evaluate(() => {
+    const image = document.createElement("div")
+    image.style.height = "400px"
+    document.querySelector("article h1")!.after(image)
+  })
+}
+
 /** What a browser does when the learner switches to another tab or app. */
 async function switchTo(page: Page, state: "hidden" | "visible") {
   await page.evaluate((value) => {
@@ -299,6 +308,14 @@ test.describe("when the learner last worked (D60, D61)", () => {
       await switchTo(open, "visible")
       await expect(resumeLine(open)).toHaveText(TODAY)
       if (scrollAgain) await scrollWithin(open)
+      else {
+        // The page moving by itself is no scroll on day 2 either.
+        const offset = () => open.evaluate(() => window.scrollY)
+        const before = await offset()
+        await lateImage(open)
+        await expect.poll(offset).toBeGreaterThan(before + 300)
+        await open.waitForTimeout(300)
+      }
       await switchTo(open, "hidden")
       await open.waitForTimeout(500)
       const third = await openAt(context, tokyo(2, "12:00"), session)
@@ -347,12 +364,7 @@ test.describe("when the learner last worked (D60, D61)", () => {
     await page.waitForTimeout(300)
     const offset = () => page.evaluate(() => window.scrollY)
     const before = await offset()
-    // A late image above the place.
-    await page.evaluate(() => {
-      const image = document.createElement("div")
-      image.style.height = "400px"
-      document.querySelector("article h1")!.after(image)
-    })
+    await lateImage(page)
     await expect.poll(offset).toBeGreaterThan(before + 300)
     await expect(heading(page)).toBeInViewport()
     await page.waitForTimeout(300)
