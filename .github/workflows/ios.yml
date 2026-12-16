@@ -27,6 +27,14 @@ jobs:
       - name: Nothing for the tests in a Release build
         run: ios/check-release.sh
 
+      # A simulator just started is busy for minutes, and WebKit then takes longer to open than the app waits.
+      - name: The simulator is up and has opened a page
+        run: |
+          xcrun simctl boot "iPhone 17"
+          xcrun simctl bootstatus "iPhone 17" -b
+          xcrun simctl openurl "iPhone 17" http://127.0.0.1/
+          for i in $(seq 1 30); do uptime; sleep 6; done
+
       - name: UI tests
         run: ios/test.sh
 
