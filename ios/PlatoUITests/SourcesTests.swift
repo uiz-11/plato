@@ -60,7 +60,7 @@ final class SourcesTests: PlatoTestCase {
   private func openSheet() -> CGRect {
     app.launch()
     let number = link("Source 25")
-    expect(number)
+    expect(number, within: first)
     while !number.isHittable { app.swipeUp(velocity: .slow) }
     let frame = settled(number)
     number.tap()
@@ -115,7 +115,7 @@ final class SourcesTests: PlatoTestCase {
   func testPlatoAwayWhenANumberIsTapped() throws {
     app.launch()
     let number = link("Source 25")
-    expect(number)
+    expect(number, within: first)
     while !number.isHittable { app.swipeUp(velocity: .slow) }
     goAway(.refused)
     let tapped = Date()
@@ -126,6 +126,31 @@ final class SourcesTests: PlatoTestCase {
     tryAgain.tap()
     expect(page("Spring tides"))
     XCTAssertEqual(plato.requests(to: "/courses/c/sources").count, 0)
+  }
+
+  /// D43: the sheet's web view starts when it opens: a slow start is no sign that Plato is away, and Plato away is found
+  /// without waiting for it. The app's own web view starts at once here, and the sheet's late.
+  func testASlowStartOfTheSheet() throws {
+    app.launchEnvironment["PLATO_TEST_LATE_START"] = "0,9"
+    _ = openSheet()
+    expect(app.staticTexts["tapped 25"], within: 20)
+    let began = try XCTUnwrap(trace.filter { $0["event"] == "load.began" }.last.flatMap { Double($0["at"] ?? "") })
+    let asked = try XCTUnwrap(plato.requests(to: "/courses/c/sources").first).at.timeIntervalSince1970
+    XCTAssertGreaterThan(asked - began, 8.5, "the start was not slow: this proves nothing")
+    XCTAssertFalse(events.contains("lost"))
+    app.terminate()
+
+    app.launchEnvironment["PLATO_TEST_LATE_START"] = "0,20"
+    app.launch()
+    let number = link("Source 25")
+    expect(number, within: first)
+    while !number.isHittable { app.swipeUp(velocity: .slow) }
+    let before = plato.requests(to: "/courses/c/sources").count
+    goAway(.refused)
+    let tapped = Date()
+    number.tap()
+    try expectLost(since: tapped, "a slow sheet")
+    XCTAssertEqual(plato.requests(to: "/courses/c/sources").count, before, "the sheet had started: this proves nothing")
   }
 
   /// Switching back blocks the sheet too, and its bar, until Plato answers.

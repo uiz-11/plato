@@ -28,7 +28,7 @@ final class PlatoViewController: UIViewController {
 
   init(home: URL) {
     self.home = home
-    page = PlatoPage(home: home, waitsForStart: true)
+    page = PlatoPage(home: home)
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -153,7 +153,7 @@ final class PlatoViewController: UIViewController {
   /// D43: whether Plato is there, asked without the web view, whose own start can take longer than Plato gets.
   private func checkWhileOpening() {
     run { [self] answered in
-      if !answered { showCantReach() }  // else the page is on its way, or has its own 6 s
+      if !answered { showCantReach() }  // else the page is on its way, or has its own time
     }
   }
 
@@ -245,14 +245,17 @@ final class PlatoViewController: UIViewController {
 }
 
 extension PlatoViewController: PlatoPageDelegate {
+  func pageDidAnswer(_ page: PlatoPage) {
+    guard phase == .opening else { return }
+    check?.cancel()  // Plato is there, whatever the check would say later
+    check = nil
+  }
+
   func pageDidShow(_ shown: PlatoPage) {
-    Trace.add("shown", ["path": shown.lastPage?.path() ?? ""])
+    Trace.addShown(shown.lastPage, by: shown.web)
     switch phase {
     case .returning: if check == nil { showPageWhenLoaded() }
-    case .opening:
-      check?.cancel()  // its answer, if it comes late, is not about the page that is here
-      check = nil
-      showPage()
+    case .opening: showPage()
     case .trying: if check == nil { showPage() }  // else the page moved by itself: the check decides
     case .open: paint()
     case .lost: break
@@ -274,5 +277,6 @@ extension PlatoViewController: PlatoPageDelegate {
     sheet.page.delegate = self
     self.sheet = sheet
     present(sheet, animated: true)
+    checkQuietly()  // the sheet's web view starts now, which can take longer than Plato gets (D43)
   }
 }

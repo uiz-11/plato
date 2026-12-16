@@ -15,6 +15,7 @@ final class FakePlato: @unchecked Sendable {
     /// Only so many bytes of the body are sent, and then the connection is held, or cut when [cut] is set.
     var part: Int?
     var cut = false
+    var cutAfter: TimeInterval = 0.5
 
     static func page(_ title: String, _ body: String = "") -> Answer {
       Answer(
@@ -176,7 +177,7 @@ final class FakePlato: @unchecked Sendable {
           content: Data(head.utf8) + body.prefix(part),
           completion: .contentProcessed { [weak self] _ in
             guard answer.cut else { return }
-            self?.queue.asyncAfter(deadline: .now() + 0.5) {
+            self?.queue.asyncAfter(deadline: .now() + answer.cutAfter) {
               connection.forceCancel()
               self?.connections[id] = nil
             }

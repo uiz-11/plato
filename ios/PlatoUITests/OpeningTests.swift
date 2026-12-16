@@ -4,7 +4,7 @@ import XCTest
 final class OpeningTests: PlatoTestCase {
   func testOpensToday() {
     app.launch()
-    expect(page("Today"))
+    expect(page("Today"), within: first)
     XCTAssertFalse(cantReach.exists)
     XCTAssertEqual(events.filter { $0 != "active" }, ["opening", "shown", "open"])
   }
@@ -24,7 +24,7 @@ final class OpeningTests: PlatoTestCase {
   func testCantReachWhenAPageChanges() throws {
     for how in Away.allCases {
       app.launch()
-      expect(link("Lesson 3"))
+      expect(link("Lesson 3"), within: first)
       goAway(how)
       let tapped = Date()
       link("Lesson 3").tap()
@@ -38,14 +38,14 @@ final class OpeningTests: PlatoTestCase {
     for status in [404, 500] {
       plato.on("/", .status(status))
       app.launch()
-      expect(page("Answer \(status)"))
+      expect(page("Answer \(status)"), within: first)
       XCTAssertFalse(events.contains("lost"))
       app.terminate()
     }
     plato.on("/", FakePlato.Answer(status: 307, headers: ["Location": "/unlock"]))
     plato.on("/unlock", .page("Enter your passcode"))
     app.launch()
-    expect(page("Enter your passcode"))
+    expect(page("Enter your passcode"), within: first)
     XCTAssertFalse(events.contains("lost"))
   }
 
@@ -53,7 +53,7 @@ final class OpeningTests: PlatoTestCase {
     for status in [404, 500] {
       plato.on("/lesson", .status(status))
       app.launch()
-      expect(link("Lesson 3"))
+      expect(link("Lesson 3"), within: first)
       link("Lesson 3").tap()
       expect(page("Answer \(status)"))
       XCTAssertFalse(events.contains("lost"))
@@ -62,7 +62,7 @@ final class OpeningTests: PlatoTestCase {
     plato.on("/lesson", FakePlato.Answer(status: 307, headers: ["Location": "/unlock"]))
     plato.on("/unlock", .page("Enter your passcode"))
     app.launch()
-    expect(link("Lesson 3"))
+    expect(link("Lesson 3"), within: first)
     link("Lesson 3").tap()
     expect(page("Enter your passcode"))
     XCTAssertFalse(events.contains("lost"))
@@ -75,7 +75,7 @@ final class OpeningTests: PlatoTestCase {
     plato.on("/", late)
     app.launch()
     expect(app.otherElements["launch"])
-    expect(page("Today"))
+    expect(page("Today"), within: first)
     XCTAssertFalse(app.otherElements["launch"].exists)
     XCTAssertFalse(events.contains("lost"))
     XCTAssertGreaterThan(try time(of: "open") - time(of: "opening"), 4.4)
@@ -87,7 +87,7 @@ final class OpeningTests: PlatoTestCase {
     late.after = 5.2
     plato.on("/", late)
     app.launch()
-    expect(page("Today"))
+    expect(page("Today"), within: first)
     XCTAssertFalse(events.contains("lost"))
     let asked = try XCTUnwrap(plato.requests(to: "/").first).at.timeIntervalSince1970
     XCTAssertGreaterThan(asked - (try time(of: "opening")), 0.8, "the web view was there at once: this proves nothing")
@@ -140,15 +140,98 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertTrue((5.5...7).contains(took), "\(took) s after the request")
   }
 
-  /// D43: once the page is here, what the opening check would have said is not about it.
-  func testThePageEndsTheOpeningCheck() throws {
-    plato.on("/favicon.ico", .silent)
-    app.launch()
-    expect(page("Today"))
-    XCTAssertEqual(plato.requests(to: "/favicon.ico").count, 1)
-    Thread.sleep(until: Date(timeIntervalSince1970: try time(of: "opening") + 7))
-    XCTAssertTrue(page("Today").exists)
+  /// D43: once Plato has answered, what the opening check would have said is not about it, also before the page draws.
+  /// On return the web view has started, so that the answer is here long before the check's 6 s are over.
+  func testTheAnswerEndsTheOpeningCheck() throws {
+    plato.on("/", .silent)
+    launchLateDraw("9")
+    let end = Date(timeIntervalSinceNow: first)
+    while plato.requests(to: "/").isEmpty, Date() < end { usleep(50_000) }
+    switchAway {
+      plato.on("/", .page("Today"))
+      plato.on("/favicon.ico", .silent)
+    }
+    expect(page("Today"), within: 20)
+    XCTAssertEqual(plato.requests(to: "/favicon.ico").count, 2)
+    XCTAssertGreaterThan(try time(of: "open") - time(of: "foreground"), 8.5, "the page was not late: this proves nothing")
     XCTAssertFalse(events.contains("lost"))
+  }
+
+  /// Opens the app with pages that begin to draw late, by one number of seconds for each of Plato's answers.
+  private func launchLateDraw(_ seconds: String) {
+    app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = seconds
+    app.launch()
+  }
+
+  /// When Plato sent its first answer for [path].
+  private func answered(_ path: String) throws -> TimeInterval {
+    try XCTUnwrap(plato.requests(to: path).first?.sent, "no answer for \(path)").timeIntervalSince1970
+  }
+
+  /// D43: Plato has answered, so a web view that is slow to draw is no sign that it is away: not when opening, where the
+  /// launch screen stays until then, and not for a later page, where the page before it stays.
+  func testAPageThatDrawsLateIsNotPlatoAway() throws {
+    launchLateDraw("9,9")
+    let end = Date(timeIntervalSinceNow: first)
+    while plato.requests(to: "/").first?.sent == nil, Date() < end { usleep(50_000) }
+    Thread.sleep(until: Date(timeIntervalSince1970: try answered("/") + 7))
+    XCTAssertTrue(app.otherElements["launch"].exists, "a blank page")
+    expect(link("Lesson 3"))
+    XCTAssertGreaterThan(try time(of: "shown") - answered("/"), 8.5, "the page was not late: this proves nothing")
+    link("Lesson 3").tap()
+    expect(page("Spring tides"), within: 20)
+    XCTAssertGreaterThan(try time(of: "shown") - answered("/lesson"), 8.5, "the page was not late: this proves nothing")
+    XCTAssertFalse(events.contains("lost"))
+  }
+
+  /// D43: a page that never begins to draw is waited for 30 s from Plato's answer, the first one and a later one.
+  func testAPageThatNeverDraws() throws {
+    launchLateDraw("60,0,60")
+    XCTAssertTrue(cantReach.waitForExistence(timeout: 60))
+    var took = try time(of: "lost") - answered("/")
+    XCTAssertTrue((29.5...32).contains(took), "opening: \(took) s")
+    tryAgain.tap()
+    expect(link("Lesson 3"))
+    link("Lesson 3").tap()
+    XCTAssertTrue(cantReach.waitForExistence(timeout: 45))
+    took = try time(of: "lost") - answered("/lesson")
+    XCTAssertTrue((29.5...32).contains(took), "a later page: \(took) s")
+  }
+
+  /// D43: a connection that goes after the answer and before the page is tried again, in the 6 s of the first request.
+  func testAnAnswerCutOffIsTriedAgain() throws {
+    let cut = onlyAnswered("Spring tides", cutAfter: 1)
+    plato.on("/lesson") { $0 == 0 ? cut : .page("Spring tides") }
+    app.launch()
+    expect(link("Lesson 3"), within: first)
+    link("Lesson 3").tap()
+    expect(page("Spring tides"))
+    XCTAssertEqual(plato.requests(to: "/lesson").count, 2)
+    XCTAssertFalse(events.contains("lost"))
+    app.terminate()
+
+    // And Plato gone after it: those 6 s end it, not the 30 of a page that is slow to draw.
+    plato.on("/lesson") { $0 == 2 ? cut : .silent }
+    app.launch()
+    expect(link("Lesson 3"), within: first)
+    link("Lesson 3").tap()
+    XCTAssertTrue(cantReach.waitForExistence(timeout: 45))
+    let asked = plato.requests(to: "/lesson")
+    XCTAssertEqual(asked.count, 4, "it was not tried again: this proves nothing")
+    let took = try time(of: "lost") - asked[2].at.timeIntervalSince1970
+    XCTAssertTrue((5.5...7).contains(took), "\(took) s after the first request")
+  }
+
+  /// D43: and when those 6 s are over by then, it is lost at once.
+  func testAnAnswerCutOffLateIsLostAtOnce() throws {
+    plato.on("/lesson", onlyAnswered("Spring tides", cutAfter: 8))
+    app.launch()
+    expect(link("Lesson 3"), within: first)
+    link("Lesson 3").tap()
+    XCTAssertTrue(cantReach.waitForExistence(timeout: 45))
+    let took = try time(of: "lost") - answered("/lesson")
+    XCTAssertTrue((7.5...9.5).contains(took), "\(took) s after the answer")
+    XCTAssertEqual(plato.requests(to: "/lesson").count, 1)
   }
 
   /// D43: a web view that does not start at all is waited for 30 s. **Try again** then waits for its start too.
@@ -167,7 +250,7 @@ final class OpeningTests: PlatoTestCase {
   func testPlatoThatAnswersAfterTwoSeconds() throws {
     plato.awayAtFirst(for: 2, .status(502))
     app.launch()
-    expect(page("Today"))
+    expect(page("Today"), within: first)
     XCTAssertFalse(events.contains("lost"))
     XCTAssertGreaterThan(try time(of: "open") - time(of: "opening"), 1.9)
     app.terminate()
@@ -186,7 +269,7 @@ final class OpeningTests: PlatoTestCase {
   /// D43: a page change is tried again too, for the page asked for and not the one it leaves.
   func testAPageChangeIsTriedAgain() throws {
     app.launch()
-    expect(link("Lesson 3"))
+    expect(link("Lesson 3"), within: first)
     plato.awayAtFirst(for: 2, .status(502))
     link("Lesson 3").tap()
     expect(page("Spring tides"))
@@ -203,7 +286,7 @@ final class OpeningTests: PlatoTestCase {
     late.after = 5.2
     plato.on("/lesson", late)
     app.launch()
-    expect(link("Slow"))
+    expect(link("Slow"), within: first)
     link("Slow").tap()
     sleep(1)
     XCTAssertEqual(plato.requests(to: "/slow").count, 1)
@@ -221,7 +304,7 @@ final class OpeningTests: PlatoTestCase {
     late.after = 5.2
     plato.on("/lesson", late)
     app.launch()
-    expect(link("Down"))
+    expect(link("Down"), within: first)
     link("Down").tap()
     let end = Date(timeIntervalSinceNow: 4)
     while plato.requests(to: "/down").count < 2, Date() < end { usleep(20_000) }
@@ -239,7 +322,7 @@ final class OpeningTests: PlatoTestCase {
     let whole = FakePlato.Answer.page("Spring tides", "<a href='/next'>Next lesson</a>")
     plato.on("/lesson") { $0 == 0 ? cut : whole }
     app.launch()
-    expect(link("Lesson 3"))
+    expect(link("Lesson 3"), within: first)
     link("Lesson 3").tap()
     expect(link("Next lesson"))
     XCTAssertEqual(plato.requests(to: "/lesson").count, 2)
@@ -248,7 +331,7 @@ final class OpeningTests: PlatoTestCase {
 
     plato.on("/lesson", cut)
     app.launch()
-    expect(link("Lesson 3"))
+    expect(link("Lesson 3"), within: first)
     link("Lesson 3").tap()
     expect(page("Spring tides"))
     sleep(5)
@@ -265,7 +348,7 @@ final class OpeningTests: PlatoTestCase {
     plato.on("/lesson", cut)
     plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 4))
     app.launch()
-    expect(link("Lesson 3"))
+    expect(link("Lesson 3"), within: first)
     let opening = plato.requests(to: "/favicon.ico").count
     link("Lesson 3").tap()
     expect(link("Onwards"))
@@ -286,7 +369,7 @@ final class OpeningTests: PlatoTestCase {
     plato.on("/out", FakePlato.Answer(status: 307, headers: ["Location": elsewhere + "other"]))
     plato.on("/slow", .silent)
     app.launch()
-    expect(link("Out"))
+    expect(link("Out"), within: first)
     link("Slow").tap()
     sleep(1)
     link("Here").tap()
@@ -308,7 +391,7 @@ final class OpeningTests: PlatoTestCase {
   func testAPageThatMovesByItselfWhileTryingAgain() throws {
     plato.on("/", .page("Today", "<button onclick=\"setTimeout(() => location.href = '/lesson', 9000)\">Later</button>"))
     app.launch()
-    expect(app.webViews.buttons["Later"])
+    expect(app.webViews.buttons["Later"], within: first)
     let tapped = Date()
     app.webViews.buttons["Later"].tap()
     plato.first { $0.path == "/lesson" ? nil : .silent }
@@ -333,7 +416,7 @@ final class OpeningTests: PlatoTestCase {
       ))
     plato.on("/send", .status(502))
     app.launch()
-    expect(app.webViews.buttons["Later"])
+    expect(app.webViews.buttons["Later"], within: first)
     app.webViews.buttons["Later"].tap()
     plato.first { $0.path == "/send" ? nil : .silent }
     switchAway()
@@ -351,7 +434,7 @@ final class OpeningTests: PlatoTestCase {
     plato.on(
       "/", .page("Today", "<button onclick=\"setTimeout(() => location.href = '/lesson', 20000)\">Later</button>"))
     app.launch()
-    expect(app.webViews.buttons["Later"])
+    expect(app.webViews.buttons["Later"], within: first)
     app.webViews.buttons["Later"].tap()
     plato.first { _ in .silent }
     switchAway()
@@ -390,7 +473,7 @@ final class OpeningTests: PlatoTestCase {
   /// D47: a link whose page can't be reached does not become the page **Try again** opens.
   func testTryAgainReturnsToThePageBeforeALinkThatFailed() throws {
     app.launch()
-    expect(link("Lesson 3"))
+    expect(link("Lesson 3"), within: first)
     link("Lesson 3").tap()
     expect(link("Next lesson"))
     plato.stop()
@@ -408,7 +491,7 @@ final class OpeningTests: PlatoTestCase {
   func testTryAgainReturnsToAMoveInsidePlato() throws {
     plato.on("/", .page("Today", "<button onclick=\"history.pushState({}, '', '/lesson')\">Move</button>"))
     app.launch()
-    expect(app.webViews.buttons["Move"])
+    expect(app.webViews.buttons["Move"], within: first)
     app.webViews.buttons["Move"].tap()
     switchAway { goAway(.refused) }
     expect(cantReach)
@@ -432,12 +515,12 @@ final class OpeningTests: PlatoTestCase {
       return FakePlato.Answer(status: 307, headers: ["Location": "/unlock"])
     }
     app.launch()
-    expect(app.webViews.buttons["Open"])
+    expect(app.webViews.buttons["Open"], within: first)
     app.webViews.buttons["Open"].tap()
     expect(page("Today"))
     app.terminate()
     app.launch()
-    expect(page("Today"))
+    expect(page("Today"), within: first)
     XCTAssertEqual(plato.requests(to: "/unlock").count, 1)
   }
 
@@ -445,7 +528,7 @@ final class OpeningTests: PlatoTestCase {
     let elsewhere = plato.url.replacingOccurrences(of: "127.0.0.1", with: "localhost")
     plato.on("/", .page("Today", "<a href='\(elsewhere)other'>Elsewhere</a>"))
     app.launch()
-    expect(link("Elsewhere"))
+    expect(link("Elsewhere"), within: first)
     link("Elsewhere").tap()
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
     XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
@@ -461,7 +544,7 @@ final class OpeningTests: PlatoTestCase {
     plato.on("/", .page("Today", "<form method=post action=/send><button>Send</button></form>"))
     plato.on("/send", .status(502))
     app.launch()
-    expect(app.webViews.buttons["Send"])
+    expect(app.webViews.buttons["Send"], within: first)
     app.webViews.buttons["Send"].tap()
     expect(cantReach)
     XCTAssertEqual(plato.requests(to: "/send").map(\.method), ["POST"])
@@ -471,7 +554,7 @@ final class OpeningTests: PlatoTestCase {
   func testAnotherNewTabOpensInThePage() throws {
     plato.on("/", .page("Today", "<a target=_blank href='/next'>Next lesson</a>"))
     app.launch()
-    expect(link("Next lesson"))
+    expect(link("Next lesson"), within: first)
     link("Next lesson").tap()
     expect(page("Reading a tide table"))
     XCTAssertFalse(app.navigationBars["Sources"].exists)

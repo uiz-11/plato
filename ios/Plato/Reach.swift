@@ -2,13 +2,11 @@ import Foundation
 
 /// The numbers of wireframes A and v1.6 D42–D44.
 enum Reach {
-  /// The check and a page's response each get this long, tries included.
+  /// The check and a page's answer each get this long, tries included; a page's from its first request.
   static let timeout: TimeInterval = 6
-  /// A load the app starts, until the page begins to draw.
-  static let loadLimit: TimeInterval = 8
-  /// The web view's own start, before its first request of all (D43). Nothing has been asked of Plato by then, so this
-  /// is no sign that it is away: it only ends a wait for a web view that never starts.
-  static let startLimit: TimeInterval = 30
+  /// The web view's own part of a load (D43): until its first request, and from Plato's answer until the page begins to
+  /// draw. Neither says that Plato is away, so this only ends a wait for a web view that never gets there.
+  static let webViewLimit: TimeInterval = 30
   static let retryAfter: TimeInterval = 0.5
   static let pillAfter: TimeInterval = 1
   /// The answers that what sits in front of Plato gives while Plato is down.

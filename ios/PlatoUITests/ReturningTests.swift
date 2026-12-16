@@ -14,14 +14,14 @@ final class ReturningTests: PlatoTestCase {
 
   private func openAndLate(_ seconds: TimeInterval) {
     app.launch()
-    expect(app.webViews.buttons["Tap me"])
+    expect(app.webViews.buttons["Tap me"], within: first)
     plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: seconds))
   }
 
   func testCantReachWhenSwitchingBack() throws {
     for how in Away.allCases {
       app.launch()
-      expect(page("Today"))
+      expect(page("Today"), within: first)
       switchAway { goAway(how) }
       try expectLost(since: Date(timeIntervalSince1970: try time(of: "foreground")), "switching back, \(how)")
       app.terminate()
@@ -32,7 +32,7 @@ final class ReturningTests: PlatoTestCase {
   /// Any answer but 502, 503 and 504 gives the page back, the way to the passcode page included (D42).
   func testOtherAnswersArePlatosWhenSwitchingBack() throws {
     app.launch()
-    expect(app.webViews.buttons["Tap me"])
+    expect(app.webViews.buttons["Tap me"], within: first)
     var asked = plato.requests(to: "/favicon.ico").count
     for answer in [.status(404), .status(500), FakePlato.Answer(status: 307, headers: ["Location": "/unlock"])] {
       plato.on("/favicon.ico", answer)
@@ -123,7 +123,7 @@ final class ReturningTests: PlatoTestCase {
     today.headers = kept
     plato.on("/", today)
     app.launch()
-    expect(page("Today"))
+    expect(page("Today"), within: first)
     switchAway()  // the check has had its answer once too
     expect(page("Today"))
     switchAway { plato.stop() }
@@ -135,7 +135,7 @@ final class ReturningTests: PlatoTestCase {
     plato.on("/", .page("Today", "<a href='/lesson'>Lesson 3</a>"))
     plato.on("/lesson", half("Spring tides"))
     app.launch()
-    expect(link("Lesson 3"))
+    expect(link("Lesson 3"), within: first)
     link("Lesson 3").tap()
     expect(page("Spring tides"))
     XCTAssertFalse(link("Next lesson").exists)
@@ -184,7 +184,7 @@ final class ReturningTests: PlatoTestCase {
       "Today", "<button onclick=\"history.pushState({}, '', '/lesson'); this.textContent = 'Moved'\">Move</button>")
     plato.on("/", today)
     app.launch()
-    expect(app.webViews.buttons["Move"])
+    expect(app.webViews.buttons["Move"], within: first)
     switchAway { goAway(.refused) }
     expect(cantReach)
     try comeBack()
@@ -206,7 +206,7 @@ final class ReturningTests: PlatoTestCase {
 
   func testSwitchingBackToCantReach() throws {
     app.launch()
-    expect(page("Today"))
+    expect(page("Today"), within: first)
     switchAway { goAway(.s502) }
     expect(cantReach)
     XCTAssertFalse(still.exists)

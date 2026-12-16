@@ -18,7 +18,7 @@ final class InUseTests: PlatoTestCase {
   func testCantReachWhenAnActionGetsNoAnswer() throws {
     for how in Away.allCases {
       app.launch()
-      expect(app.webViews.buttons["Save"])
+      expect(app.webViews.buttons["Save"], within: first)
       goAway(how)
       let tapped = Date()
       app.webViews.buttons["Save"].tap()
@@ -31,7 +31,7 @@ final class InUseTests: PlatoTestCase {
   /// An action that Plato answers with an error is the page's to show: the app does not even check.
   func testOtherAnswersToAnActionArePlatos() throws {
     app.launch()
-    expect(app.webViews.buttons["Save"])
+    expect(app.webViews.buttons["Save"], within: first)
     let opening = plato.requests(to: "/favicon.ico").count
     for (n, status) in [404, 500].enumerated() {
       plato.on("/act", .status(status))
@@ -46,7 +46,7 @@ final class InUseTests: PlatoTestCase {
   func testASlowActionShowsNothing() throws {
     plato.on("/act", FakePlato.Answer(type: "text/plain", body: "ok", after: 8))
     app.launch()
-    expect(app.webViews.buttons["Save"])
+    expect(app.webViews.buttons["Save"], within: first)
     let opening = plato.requests(to: "/favicon.ico").count
     app.webViews.buttons["Save"].tap()
     sleep(4)
@@ -62,7 +62,7 @@ final class InUseTests: PlatoTestCase {
     for how in [Away.silent, .refused] {
       plato.on("/act", FakePlato.Answer(type: "text/plain", body: "ok", after: 30))
       app.launch()
-      expect(app.webViews.buttons["Save"])
+      expect(app.webViews.buttons["Save"], within: first)
       app.webViews.buttons["Save"].tap()
       sleep(5)
       XCTAssertFalse(cantReach.exists)
@@ -83,7 +83,7 @@ final class InUseTests: PlatoTestCase {
     }
     plato.on("/", .page("Today", "<a href='/p0'>Start</a>"))
     app.launch()
-    expect(link("Start"))
+    expect(link("Start"), within: first)
     link("Start").tap()
     for n in 0..<20 {
       expect(link("On \(n)"))
@@ -95,5 +95,40 @@ final class InUseTests: PlatoTestCase {
     for n in 0..<20 {
       XCTAssertNotNil(plato.requests(to: "/slow\(n)").first?.cutOff, "request \(n) was not cut off")
     }
+  }
+
+  /// Ends the process that holds the page, as iOS does when it is short of memory.
+  private func endWebContent() throws {
+    let process = try XCTUnwrap(trace.last { $0["event"] == "shown" }?["process"].flatMap { Int32($0) })
+    XCTAssertGreaterThan(process, 1)
+    XCTAssertEqual(kill(process, SIGKILL), 0, "errno \(errno)")
+  }
+
+  /// D50: a page whose web content iOS closed is loaded again, and the web view's new start, which can be slow, is not
+  /// Plato's time; Plato away meanwhile is found without waiting for it (D43).
+  func testWebContentClosedWhileInUse() throws {
+    app.launchEnvironment["PLATO_TEST_LATE_START"] = "0,9"
+    app.launch()
+    expect(app.webViews.buttons["Tap me"], within: first)
+    let loaded = plato.requests(to: "/").count
+    let closed = Date()
+    try endWebContent()
+    let end = Date(timeIntervalSinceNow: 20)
+    while plato.requests(to: "/").count == loaded, Date() < end { usleep(50_000) }
+    let again = try XCTUnwrap(plato.requests(to: "/").dropFirst(loaded).first, "it was not loaded again").at
+    XCTAssertGreaterThan(again.timeIntervalSince(closed), 8.5, "the start was not slow: this proves nothing")
+    expect(app.webViews.buttons["Tap me"])
+    XCTAssertFalse(events.contains("lost"))
+    app.terminate()
+
+    app.launchEnvironment["PLATO_TEST_LATE_START"] = "0,20"
+    app.launch()
+    expect(app.webViews.buttons["Tap me"], within: first)
+    let before = plato.requests(to: "/").count
+    goAway(.silent)
+    let gone = Date()
+    try endWebContent()
+    try expectLost(since: gone, "web content closed")
+    XCTAssertEqual(plato.requests(to: "/").count, before, "the web view had started: this proves nothing")
   }
 }

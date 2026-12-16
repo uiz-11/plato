@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 
 #if DEBUG
   /// v1.6 D53: makes the web view's start late, for the tests: `PLATO_TEST_LATE_START` holds the seconds for each load
@@ -6,6 +7,15 @@ import UIKit
   @MainActor
   enum LateStart {
     private static var seconds = (ProcessInfo.processInfo.environment["PLATO_TEST_LATE_START"] ?? "")
+      .split(separator: ",").compactMap { TimeInterval($0) }
+    static func next() -> TimeInterval? { seconds.isEmpty ? nil : seconds.removeFirst() }
+  }
+
+  /// v1.6 D53: makes a page begin to draw late, for the tests: `PLATO_TEST_LATE_DRAW` holds the seconds the app waits
+  /// after each answer of Plato's before it lets the page in, as "9" or "0,60".
+  @MainActor
+  enum LateDraw {
+    private static var seconds = (ProcessInfo.processInfo.environment["PLATO_TEST_LATE_DRAW"] ?? "")
       .split(separator: ",").compactMap { TimeInterval($0) }
     static func next() -> TimeInterval? { seconds.isEmpty ? nil : seconds.removeFirst() }
   }
@@ -28,6 +38,14 @@ enum Trace {
       events.append(details.merging(["event": event, "at": String(Date().timeIntervalSince1970)]) { $1 })
       let json = try? JSONSerialization.data(withJSONObject: events)
       element.accessibilityValue = json.flatMap { String(data: $0, encoding: .utf8) }
+    #endif
+  }
+
+  /// The page that begins to draw, and the process that holds it, which a test can end as iOS does.
+  static func addShown(_ page: URL?, by web: WKWebView) {
+    #if DEBUG
+      let process = web.value(forKey: "_webProcessIdentifier") as? NSNumber
+      add("shown", ["path": page?.path() ?? "", "process": process?.stringValue ?? ""])
     #endif
   }
 

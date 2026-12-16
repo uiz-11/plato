@@ -28,6 +28,10 @@ class PlatoTestCase: XCTestCase {
   func page(_ title: String) -> XCUIElement { app.webViews.staticTexts[title] }
   func link(_ title: String) -> XCUIElement { app.webViews.links[title] }
 
+  /// How long a test waits for the first page after a launch. It ends the wait only: no rule is checked by it, and the
+  /// web view of a slow computer takes long to start.
+  let first: TimeInterval = 30
+
   func expect(
     _ element: XCUIElement, within seconds: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line
   ) {
@@ -90,6 +94,15 @@ class PlatoTestCase: XCTestCase {
     var answer = FakePlato.Answer.page(title, "<p>\(String(repeating: "Water. ", count: 1000))</p><a href='/next'>Next lesson</a>")
     answer.part = answer.body.utf8.count - 200
     answer.cut = cut
+    return answer
+  }
+
+  /// Plato's answer for [title] without any of the page, and [seconds] later the connection goes.
+  func onlyAnswered(_ title: String, cutAfter seconds: TimeInterval) -> FakePlato.Answer {
+    var answer = FakePlato.Answer.page(title)
+    answer.part = 0
+    answer.cut = true
+    answer.cutAfter = seconds
     return answer
   }
 
