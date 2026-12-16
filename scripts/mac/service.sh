@@ -35,30 +35,64 @@ job_pid() {
   launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk '$1 == "pid" && $2 == "=" { print $3 }'
 }
 
-write_env() {
+# The shortest passcode Plato accepts; a test compares it with
+# MIN_PASSCODE_LENGTH in lib/auth/config.ts (D31).
+MIN_PASSCODE_LENGTH=20
+
+# What write_env needs, found before anything is built, downloaded or written
+# (D31). With no env there: the passcode is typed twice in a terminal, nothing
+# showing, or comes from a PLATO_PASSCODE= line on standard input; with
+# neither, or with two that differ or one that is too short, this stops with
+# status 1 and never makes one up. It never prints the passcode.
+ask_for_env() {
+  # ${#PASSCODE} counts characters in the locale in use; in the C locale it
+  # counts bytes, and the server (lib/auth/config.ts) counts characters.
+  local LC_ALL=en_US.UTF-8
   [ -e "$HOME_DIR/env" ] && return 0 # never read or changed (D18)
-  local passcode="" secret="" zone line
-  if [ ! -t 0 ]; then
+  PASSCODE="" SECRET="" ZONE=""
+  local again line
+  if [ -t 0 ]; then
+    printf 'Choose a passcode for Plato, at least %d characters.\nNothing shows while you type it.\nPasscode: ' \
+      "$MIN_PASSCODE_LENGTH" >&2
+    IFS= read -rs PASSCODE
+    printf '\nAgain: ' >&2
+    IFS= read -rs again
+    printf '\n' >&2
+    [ "$PASSCODE" = "$again" ] || die "the two passcodes are not the same; run install again"
+  else
     while IFS= read -r line; do
       case "$line" in
-        PLATO_PASSCODE=*) passcode=${line#*=} ;;
-        PLATO_COOKIE_SECRET=*) secret=${line#*=} ;;
+        PLATO_PASSCODE=*) PASSCODE=${line#*=} ;;
+        PLATO_COOKIE_SECRET=*) SECRET=${line#*=} ;;
       esac
     done
   fi
-  [ -n "$passcode" ] || passcode=$(openssl rand -hex 24)
-  [ -n "$secret" ] || secret=$(openssl rand -hex 32)
-  zone=${PLATO_TIME_ZONE:-$(readlink /etc/localtime | sed 's#.*/zoneinfo/##')}
-  [ -n "$zone" ] || die "no time zone: set PLATO_TIME_ZONE"
-  case "$passcode$secret$zone" in *\'*) die "a value has a quote in it" ;; esac
+  [ -n "$PASSCODE" ] ||
+    die "no passcode: run install in a terminal and type one, or give a PLATO_PASSCODE= line on standard input"
+  [ "${#PASSCODE}" -ge "$MIN_PASSCODE_LENGTH" ] ||
+    die "the passcode has ${#PASSCODE} characters; it needs at least $MIN_PASSCODE_LENGTH"
+  [ -n "$SECRET" ] || SECRET=$(openssl rand -hex 32)
+  ZONE=${PLATO_TIME_ZONE:-$(readlink /etc/localtime | sed 's#.*/zoneinfo/##')}
+  [ -n "$ZONE" ] || die "no time zone: set PLATO_TIME_ZONE"
+}
+
+# A value for env, which the launcher reads as shell: an apostrophe becomes '\''.
+quoted() {
+  local sq="'\\''"
+  printf "'%s'" "${1//\'/$sq}"
+}
+
+write_env() {
+  [ -e "$HOME_DIR/env" ] && return 0 # never read or changed (D18)
   (
     umask 077
-    printf "PLATO_PASSCODE='%s'\nPLATO_COOKIE_SECRET='%s'\nPLATO_TIME_ZONE='%s'\n" \
-      "$passcode" "$secret" "$zone" >"$HOME_DIR/env.tmp"
+    printf "PLATO_PASSCODE=%s\nPLATO_COOKIE_SECRET=%s\nPLATO_TIME_ZONE=%s\n" \
+      "$(quoted "$PASSCODE")" "$(quoted "$SECRET")" "$(quoted "$ZONE")" >"$HOME_DIR/env.tmp"
   ) && mv "$HOME_DIR/env.tmp" "$HOME_DIR/env" && chmod 600 "$HOME_DIR/env"
 }
 
 install() {
+  ask_for_env # before anything is built, downloaded or written (D31)
   mkdir -p "$HOME_DIR/data" "$(dirname "$PLIST")"
   write_env || die "could not write env"
   cp "$(dirname "${BASH_SOURCE[0]}")/run.sh" "$HOME_DIR/run.sh" && chmod 755 "$HOME_DIR/run.sh"
@@ -100,7 +134,7 @@ case "${1:-}" in
   stop) stop ;;
   uninstall) stop && rm -f "$PLIST" ;;
   plist) plist ;;
-  write-env) mkdir -p "$HOME_DIR" && write_env ;; # what install does first
+  write-env) ask_for_env && mkdir -p "$HOME_DIR" && write_env ;; # what install does first
   status)
     echo "label $LABEL, folder $HOME_DIR, port $PORT"
     pid=$(job_pid); echo "process: ${pid:-none}"

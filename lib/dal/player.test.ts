@@ -2612,6 +2612,13 @@ describe("Resume Read (T007)", () => {
     expect(rows()).toMatchObject([{ key, text: "1", updatedAt: 10 }])
   })
 
+  it("takes the later of two saves with the same time (v1.6 D63)", async () => {
+    await atRead()
+    await saveDraftText({ key, text: "2", updatedAt: 9 })
+    await saveDraftText({ key, text: "3", updatedAt: 9 })
+    expect(rows()).toMatchObject([{ key, text: "3", updatedAt: 9 }])
+  })
+
   it("deletes it with read-done, and drops a later save without an error (D22, D23)", async () => {
     const id = await atRead()
     await saveDraftText({ key, text: "2", updatedAt: 5 })
