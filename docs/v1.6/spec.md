@@ -8,7 +8,7 @@
 
 **Baseline:** [Plato v1.5 specification](../v1.5/spec.md)
 
-**Input** — v1.6 makes Plato something the learner can use every day from their phone. Plato runs on the learner's own computer all the time, starting by itself, and a phone app installed from TestFlight opens it. Only the learner's own devices on their private network can reach it. Plato backs up its data every day. Two small player changes come along: a lesson that resumes on a later day says where the learner left off, and a build that fails says why in plain words. A button next to Settings switches between light and dark.
+**Input** — v1.6 makes Plato something the learner can use every day from their phone. Plato runs on the learner's own computer all the time, starting by itself, and a phone app installed from TestFlight opens it. Only the learner's own devices on their private network can reach it. Plato backs up its data every day. Two small player changes come along: a lesson that resumes on a later day says where the learner left off, and a build that fails says why in plain words. A button next to Settings switches between light and dark, and on the phone a long note on what a course leaves out starts short.
 
 ## User Scenarios & Testing
 
@@ -129,9 +129,14 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
   - When a press brings back what the device shows at that moment, Plato follows the device again.
   - Each browser, and the phone app, keeps its own choice, one for each address Plato is opened at (FR-007). It applies to every page of Plato; the player has no button, and the phone app's own "can't be reached" page (FR-006) always follows the device.
 
+#### What a course leaves out
+
+- **FR-012** — On the phone's _Syllabus_, a note on what the course leaves out that takes 5 lines or more MUST show its first 3 lines and **Show more**, which shows all of it until the learner leaves the page. A shorter note, and every note on the computer, shows whole. A policy note is a paragraph of its own below it and always shows whole.
+
 ### Changes to the Baseline
 
 - v1 Assumptions: Plato is still desktop-first in a browser, and also has a phone app (FR-006).
+- v1 FR-025: on the phone, the scope exclusions on _Syllabus_ may start short; the policy note never does (FR-012).
 - v1.1 FR-001: the passcode still protects Plato, now reached only from the learner's private network (FR-002).
 - v1.2 FR-009 and v1.4 FR-005: the reason a part was not built is a plain sentence; the technical one moves to the build's activity (FR-010).
 - v1.3 FR-012: on a later learning day, the resume line says how long ago the learner stopped (FR-009).
@@ -166,6 +171,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 - **SC-004** — With a fake clock and the learner's time zone set: a lesson left halfway through Read at 03:59 and resumed at 04:01 shows the wireframes' line for 1 day ago above the saved section's heading, with **Read from the start**; resumed 3 learning days later, the line for 3 days; left at 04:01 and resumed at 23:59 the same learning day, it shows "Picking up where you stopped". A lesson with no saved section shows neither. **Read from the start** works from both lines. Showing the line makes no model call.
 - **SC-005** — With a fake builder failing each step's checks in turn: the reason on Syllabus, Today and the build page is the wireframes' sentence for that step, contains no `/`, no slug and no "more problems", and the build's activity still holds the full reason. A request declined at Key questions still shows the model's own reason.
 - **SC-006** — On the phone's and the computer's layout, with the device set to light: Plato is light; one press makes it dark, and it is still dark after a reload, on a lesson step, and after the device goes dark and back to light. A second press makes it light, and it then follows the device to dark. The same holds with light and dark swapped. No page is reloaded for a change of the device, and after each reload the first frame already has the right look. A choice in one browser changes nothing in another. The button is found by the name of what it will do, works by keyboard, and is as large to touch as Settings. The player has no button, and the **D** key changes nothing. On the learner's phone, the app keeps its choice after quitting and reopening, and its "can't be reached" page follows the phone.
+- **SC-007** — On the phone's layout, with a policy note in each case: a note of 4 lines shows whole with no button; one of 5 lines and one of 9 show 3 lines and **Show more**, and one press shows every line. On the computer's layout the 9-line note's text shows whole with no button. In every case the policy note shows whole, with nothing pressed.
 
 ## Assumptions
 
