@@ -56,7 +56,7 @@ test.beforeEach(() => {
 test.afterEach(() => {
   child?.kill("SIGKILL")
   child = null
-  spawnSync("pkill", ["-9", "-f", `${data}/plato.db`])
+  killBackupChild()
   rmSync(folder, { recursive: true, force: true })
 })
 
@@ -104,6 +104,9 @@ async function start({
   }
   throw new Error(`the server did not start:\n${out}`)
 }
+/** Kills this test's backup child only: its argument is under this test's folder. */
+const killBackupChild = () =>
+  spawnSync("pkill", ["-9", "-f", `db-backup.ts ${data}/backups/`])
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 async function until(f: () => boolean, ms: number, what: string) {
   const t0 = Date.now()
@@ -202,13 +205,30 @@ test("the day turns at 04:00 in the learner's time zone", async ({
   await start({ zone: "Europe/Berlin" })
   // Winter: Berlin is UTC+1, so 03:50 local is 02:50 UTC.
   const day = Date.UTC(2027, 0, 20)
+  // The server also made one for the real today when it started: wait for
+  // the one made at 03:50 itself, by its name, and compare names, not counts.
+  const at = (h: number, m: number) =>
+    `plato-2027-01-20T${String(h).padStart(2, "0")}-${String(m).padStart(2, "0")}-`
   await clock(request, day + (2 * 60 + 50) * 60_000)
-  await until(() => done().length === 1, 60_000, "that day's backup")
+  await until(
+    () =>
+      done().some((n) => n.startsWith(at(2, 50)) || n.startsWith(at(2, 51))),
+    60_000,
+    "the backup of 03:50"
+  )
   await clock(request, day + (2 * 60 + 59) * 60_000) // 03:59 local
   await sleep(3000)
-  expect(done()).toHaveLength(1)
+  const names = done()
+  await clock(request, day + (2 * 60 + 59.5) * 60_000)
+  await sleep(2000)
+  expect(done()).toEqual(names)
+  expect(names.some((n) => n.startsWith(at(2, 59)))).toBe(false)
   await clock(request, day + (3 * 60 + 11) * 60_000) // 04:11 local
-  await until(() => done().length === 2, 60_000, "the next day's backup")
+  await until(
+    () => done().some((n) => n.startsWith(at(3, 11))),
+    60_000,
+    "the next day's backup"
+  )
 })
 
 test("a backup made to fail leaves the earlier ones, is not tried again that day, and is made the next day", async ({
@@ -253,7 +273,7 @@ test("killed midway, a backup leaves nothing that counts, and the next start mak
   expect(existsSync(join(backups(), tmps()[0], "plato.db"))).toBe(true)
   expect(existsSync(join(backups(), tmps()[0], "built"))).toBe(false)
   child!.kill("SIGKILL")
-  spawnSync("pkill", ["-9", "-f", "db-backup.ts"])
+  killBackupChild()
   await exited
   expect(done()).toEqual([])
   expect(list().filter((n) => !n.endsWith(".tmp"))).toEqual([])

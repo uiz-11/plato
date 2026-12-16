@@ -84,7 +84,7 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
     bash <checkout>/scripts/mac/service.sh start
   ```
 
-  Starting applies it, as [Restore](#restore) says. The upgrade copy `before-upgrade/` is not a backup: it has no courses.
+  Starting applies it, as [Restore](#restore) says. The upgrade copy `before-upgrade/` is not a backup: it belongs to the previous release, is replaced at each upgrade, and is for going back.
 
 ## Deployment
 
