@@ -287,11 +287,7 @@ export function useReadPlace(
         const { y, height } = rest.current
         // The resume scroll; the browser making up for a late image or a
         // turned phone; a taller window reaching the end of the page.
-        if (
-          y === was.y ||
-          height !== was.height ||
-          (y < was.y && pageAtEnd())
-        )
+        if (y === was.y || height !== was.height || (y < was.y && pageAtEnd()))
           return
         scrolled.current = true
       }
