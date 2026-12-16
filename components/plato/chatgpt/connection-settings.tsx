@@ -275,8 +275,10 @@ export function ConnectionSettings({
         Connections
       </h2>
       <div className="flex flex-col gap-4 rounded-xl border p-4">
+        {/* Under 390 px "Needs reconnecting" has no room beside the title, so
+            every status goes on a line of its own below it. */}
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-start gap-x-3">
-          <span className="row-span-3 flex size-10 shrink-0 items-center justify-center rounded-lg border">
+          <span className="row-span-3 flex size-10 shrink-0 items-center justify-center rounded-lg border max-[390px]:row-span-4">
             <ChatGPTLogo />
           </span>
           <h3
@@ -288,7 +290,7 @@ export function ConnectionSettings({
           </h3>
           <span
             data-slot="connection-status"
-            className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
+            className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground max-[390px]:col-span-2 max-[390px]:col-start-2 max-[390px]:row-start-2"
           >
             <i
               aria-hidden
@@ -304,7 +306,7 @@ export function ConnectionSettings({
                   size="icon"
                   disabled={busy}
                   aria-label="ChatGPT actions"
-                  className="-my-1 size-11 shrink-0 md:size-8"
+                  className="-my-1 size-11 shrink-0 max-[390px]:col-start-4 max-[390px]:row-span-2 max-[390px]:row-start-1 md:size-8"
                 />
               }
             >
@@ -384,7 +386,7 @@ export function ConnectionSettings({
             </DropdownMenuContent>
           </DropdownMenu>
           {/* Under the status, up to the ⋯, so an address has the room. */}
-          <p className="col-span-2 col-start-2 -mt-2 text-sm wrap-anywhere text-muted-foreground md:mt-1">
+          <p className="col-span-2 col-start-2 -mt-2 text-sm wrap-anywhere text-muted-foreground max-[390px]:mt-1 md:mt-1">
             {active
               ? accountName(active)
                   .split("@")

@@ -375,6 +375,16 @@ async function textLines(el: Locator): Promise<string[]> {
   })
 }
 
+/** The box of an element's text itself: its own box can be wider, or narrower. */
+async function textBox(el: Locator) {
+  return el.evaluate((root) => {
+    const range = document.createRange()
+    range.selectNodeContents(root)
+    const { left, right, top, bottom } = range.getBoundingClientRect()
+    return { left, right, top, bottom }
+  })
+}
+
 /**
  * Whether anything is drawn from `from` to `to` px left of an element, at its
  * height: a pseudo-element that is clipped still has its styles, so only the
@@ -443,9 +453,8 @@ for (const { name, account, at390 } of [
       const lines = await textLines(address)
       expect(lines.join("")).toBe(at390.join(""))
       if (width === 390) expect(lines).toEqual(at390)
-      const text = (await address.boundingBox())!
       const menu = (await dots.boundingBox())!
-      expect(text.x + text.width).toBeLessThanOrEqual(menu.x)
+      expect((await textBox(address)).right).toBeLessThanOrEqual(menu.x)
 
       // On one line with a dot between, or the link on a second line with none.
       const label = (await planLabel(card).boundingBox())!
@@ -474,6 +483,48 @@ for (const { name, account, at390 } of [
   })
 }
 
+test("the ChatGPT card's status is never on its title, and goes under it below 390 px", async ({
+  page,
+}) => {
+  seed.chatgpt({ offerSeen: true })
+  await connect(page)
+  const card = connections(page)
+  const title = page.getByRole("heading", { name: "ChatGPT", exact: true })
+  const states = [
+    ["Connected", () => {}],
+    ["Plan usage off", () => seed.chatgptState("ready", false)],
+    ["Needs reconnecting", () => seed.chatgptState("needs_reconnecting")],
+    ["Not eligible", () => seed.chatgptState("not_eligible")],
+    ["Not connected", () => seed.chatgpt({ offerSeen: true })],
+  ] as const
+  for (const [label, set] of states) {
+    set()
+    for (const width of [320, 360, 389, 390, 430, 767]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto("/settings")
+      await expect(status(page)).toHaveText(label)
+      const at = `${label} at ${width}`
+      const name = await textBox(title)
+      const light = (await status(page).boundingBox())!
+      const menu = (await page
+        .getByRole("button", { name: "ChatGPT actions" })
+        .boundingBox())!
+      const text = await textBox(card.locator("p").first())
+      expect(light.x + light.width, at).toBeLessThanOrEqual(menu.x)
+      expect(await textLines(status(page)), at).toEqual([label])
+      if (width < 390) {
+        expect(light.x, at).toBe(name.left)
+        expect(light.y, at).toBeGreaterThanOrEqual(name.bottom)
+      } else {
+        expect(light.x, at).toBeGreaterThanOrEqual(name.right + 4)
+        expect(light.y, at).toBeLessThan(name.bottom)
+      }
+      expect(text.top, at).toBeGreaterThanOrEqual(light.y + light.height)
+      expect([menu.width, menu.height], at).toEqual([44, 44])
+    }
+  }
+})
+
 test("a request's ⋯ shows no dot before Manage usage on its second line", async ({
   page,
 }) => {
@@ -485,6 +536,14 @@ test("a request's ⋯ shows no dot before Manage usage on its second line", asyn
     await page.getByRole("button", { name: "Request actions" }).click()
     const menu = page.getByRole("menu")
     await expect(usageLink(menu)).toBeVisible()
+    // It grows as it opens, so its edge passes where the dot would be.
+    await menu.evaluate((el) =>
+      Promise.all(
+        [el, el.parentElement!]
+          .flatMap((e) => e.getAnimations({ subtree: true }))
+          .map((a) => a.finished)
+      )
+    )
     const label = (await planLabel(menu).boundingBox())!
     const link = (await usageLink(menu).boundingBox())!
     expect(link.x).toBeLessThan(label.x + label.width)

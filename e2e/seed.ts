@@ -126,6 +126,17 @@ export class Seed {
     return this
   }
 
+  /** Puts the saved ChatGPT accounts in a state, as ChatGPT's answers do. */
+  chatgptState(
+    state: "ready" | "needs_reconnecting" | "not_eligible",
+    planUsage = true
+  ): this {
+    this.db
+      .prepare("UPDATE chatgpt_registration SET state = ?, plan_usage = ?")
+      .run(state, planUsage ? 1 : 0)
+    return this
+  }
+
   shownUp(offset: number): this {
     this.db
       .prepare("INSERT OR IGNORE INTO shown_up_day (day) VALUES (?)")
