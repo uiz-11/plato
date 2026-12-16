@@ -45,7 +45,9 @@ import {
   formatAgo,
   formatDuration,
   isLongRequest,
-  oneLineReason,
+  failureSentence,
+  isDeclined,
+  partLabel,
   pageStatusLine,
   pausingStageText,
   shownStageStatus,
@@ -114,6 +116,35 @@ function continueRefused(r: ContinueResult) {
 /** 44px tall on phone (WF-I); the standard button size from md up (#64). */
 const TAP = "min-h-11 md:min-h-0"
 
+/**
+ * A failed build's reason as the page words it (v1.6 FR-010; D): one plain
+ * sentence, with its second part where the page offers the action; a
+ * declined request and a missing course keep their own words.
+ */
+function failureReasonOf(
+  d: BuildDetail,
+  view: Pick<BuildPageView, "canRebuild" | "part">
+): string | null {
+  if (d.state !== "not_built" || d.notBuiltReason === null) return null
+  const attempts = d.stages.find((s) => s.stage === d.stage)?.attempts ?? 0
+  return failureSentence(
+    d.notBuiltReason,
+    d.part
+      ? {
+          kind: "part",
+          stage: d.stage,
+          part: view.part?.label ?? partLabel(d.request),
+          offered: !!view.part?.canTryAgain,
+        }
+      : {
+          kind: "course",
+          stage: d.stage,
+          declined: isDeclined(d.stage, attempts),
+          offered: view.canRebuild,
+        }
+  )
+}
+
 export function BuildView({ view }: { view: BuildPageView }) {
   const live = useBuildEvents().detail
   // The stream's copy once it arrives; the server's until then. The
@@ -143,15 +174,23 @@ export function BuildView({ view }: { view: BuildPageView }) {
   const actions = buildActions(d, !!edit).filter(
     (a) => SHOWN.has(a) && (a !== "rebuild" || view.canRebuild)
   )
+  // The reason as one plain sentence, in the card, the failed step's row and
+  // what a screen reader hears (v1.6 FR-010; D). A rebuild or Try again that
+  // the state offers ends it.
+  const reason = failureReasonOf(d, view)
   // A failed outline step says why when the page has no card (B4; D63).
   const failedReason =
-    d.state === "not_built" && !d.part && view.canRebuild
-      ? d.notBuiltReason && oneLineReason(d.notBuiltReason)
-      : null
+    d.state === "not_built" && !d.part && view.canRebuild ? reason : null
 
   return (
     <>
-      <Announcer detail={d} />
+      <Announcer
+        detail={d}
+        reason={reason}
+        // A failure is said once, with the second part that the page's own
+        // render decides: the stream can bring `not_built` before it lands.
+        settled={d.state !== "not_built" || view.detail.state === "not_built"}
+      />
       <header className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-2xl font-semibold break-words md:text-3xl">
@@ -289,11 +328,20 @@ function RequestText({ text }: { text: string }) {
  * Status and stage changes, read politely (WF-G). Not each log line or the
  * time since progress. Silent on first render.
  */
-function Announcer({ detail }: { detail: BuildDetail }) {
-  const text = announcement(detail)
+function Announcer({
+  detail,
+  reason,
+  settled,
+}: {
+  detail: BuildDetail
+  reason: string | null
+  /** The page has rendered what `detail` says (D68). */
+  settled: boolean
+}) {
+  const text = announcement(detail, reason)
   const [prev, setPrev] = useState(text)
   const [said, setSaid] = useState("")
-  if (text !== prev) {
+  if (settled && text !== prev) {
     setPrev(text)
     setSaid(text)
   }
@@ -381,9 +429,7 @@ function Stage({
     stage.status === "passed" ? stageSummary(stage.stage, stage.result) : null
   const status = pausing
     ? pausingText
-    : shown === "failed" && failedReason
-      ? `${stageStatusText({ ...stage, status: shown })} · ${failedReason}`
-      : stageStatusText({ ...stage, status: shown })
+    : stageStatusText({ ...stage, status: shown })
   const head = (
     <>
       {pausing ? (
@@ -394,7 +440,7 @@ function Stage({
           aria-hidden
           className={cn(
             "size-4 shrink-0",
-            // A status or a failed step's reason can wrap at phone width: the icon stays on its first line.
+            // A status can wrap at phone width: the icon stays on its first line.
             !passed && "mt-0.5",
             (shown === "running" || shown === "fixing") &&
               "animate-spin motion-reduce:animate-none",
@@ -449,6 +495,16 @@ function Stage({
       >
         {head}
       </div>
+      {shown === "failed" && failedReason && (
+        // On its own line from the step name's left edge, 10 px above the
+        // next row (D2).
+        <p
+          data-slot="failed-reason"
+          className="-mt-1 pb-1.5 pl-6 font-sans text-sm text-muted-foreground"
+        >
+          {failedReason}
+        </p>
+      )}
       {stage.status !== "waiting" && <Log entries={log} indent />}
     </li>
   )
@@ -501,6 +557,7 @@ function BuildAlert({
   detail: BuildDetail
 }) {
   const { pending, run } = useAction()
+  const reason = failureReasonOf(d, view)
 
   const proceed = () => run(() => continueBuild(d.id), continueRefused)
   const continueButton = (
@@ -609,7 +666,7 @@ function BuildAlert({
         title = `${part.label} wasn't built`
         text = part.retriedAs ? (
           <>
-            {d.notBuiltReason} It was{" "}
+            {reason} It was{" "}
             <Link
               href={`/builds/${part.retriedAs}`}
               className="rounded-sm underline underline-offset-4 focus-ring"
@@ -619,7 +676,7 @@ function BuildAlert({
             .
           </>
         ) : (
-          d.notBuiltReason
+          reason
         )
         actions = (
           <>
@@ -649,7 +706,7 @@ function BuildAlert({
         title = "Not built"
         text = (
           <>
-            {d.notBuiltReason} This request was{" "}
+            {reason} This request was{" "}
             <Link
               href={`/builds/${view.laterBuild}`}
               className="rounded-sm underline underline-offset-4 focus-ring"
@@ -663,7 +720,7 @@ function BuildAlert({
         title = "Not built"
         text = (
           <>
-            {d.notBuiltReason} Try rephrasing it as a{" "}
+            {reason} Try rephrasing it as a{" "}
             <Link
               href="/new"
               className="rounded-sm underline underline-offset-4 focus-ring"

@@ -7,6 +7,7 @@ import {
   readFileSync,
   readdirSync,
   readlinkSync,
+  statSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -347,5 +348,96 @@ describe("the README's steps for going back", () => {
     expect(readdirSync(home).sort()).toEqual(before)
     expect(readFileSync(join(home, "data/plato.db"), "utf8")).toBe("db2")
     expect(readFileSync(join(dir, "service.log"), "utf8")).toBe("stop\n")
+  })
+})
+
+describe("service.sh without launchd", () => {
+  const service = (
+    args: string[],
+    extra: Record<string, string> = {},
+    input = ""
+  ) =>
+    spawnSync("bash", [join(MAC, "service.sh"), ...args], {
+      env: env(extra),
+      input,
+      encoding: "utf8",
+    })
+
+  it("writes a plist that keeps the service alive and holds no secret", () => {
+    const r = service(["plist"], {
+      PLATO_PASSCODE: "a-passcode-in-the-environment",
+      PLATO_COOKIE_SECRET: "a-secret-in-the-environment",
+    })
+    expect(r.status).toBe(0)
+    expect(r.stdout).toMatch(/<key>KeepAlive<\/key><true\/>/)
+    expect(r.stdout).toMatch(/<key>RunAtLoad<\/key><true\/>/)
+    expect(r.stdout).toContain(`<string>${home}/run.sh</string>`)
+    expect(r.stdout).not.toMatch(/PASSCODE|COOKIE|SECRET|environment<\/string>/)
+  })
+
+  it("writes env with mode 600 whatever the umask, from standard input or made up, and never prints it", () => {
+    const r = spawnSync(
+      "bash",
+      ["-c", `umask 022; bash "${join(MAC, "service.sh")}" write-env`],
+      {
+        env: env({ PLATO_TIME_ZONE: "Europe/Berlin" }),
+        input: "PLATO_PASSCODE=given-passcode-of-some-length\n",
+        encoding: "utf8",
+      }
+    )
+    expect(r.status).toBe(0)
+    expect(r.stdout + r.stderr).not.toMatch(/given-passcode|COOKIE/)
+    const file = join(home, "env")
+    expect(statSync(file).mode & 0o777).toBe(0o600)
+    const text = readFileSync(file, "utf8")
+    expect(text).toContain("PLATO_PASSCODE='given-passcode-of-some-length'")
+    expect(text).toMatch(/PLATO_COOKIE_SECRET='[0-9a-f]{64}'/)
+    expect(text).toContain("PLATO_TIME_ZONE='Europe/Berlin'")
+  })
+
+  it("leaves an env that is there as it is", () => {
+    mkdirSync(home, { recursive: true })
+    writeFileSync(join(home, "env"), "PLATO_PASSCODE='mine'\n", { mode: 0o640 })
+    expect(
+      service(["write-env"], {}, "PLATO_PASSCODE=other-passcode-long-enough\n")
+        .status
+    ).toBe(0)
+    expect(readFileSync(join(home, "env"), "utf8")).toBe(
+      "PLATO_PASSCODE='mine'\n"
+    )
+    expect(statSync(join(home, "env")).mode & 0o777).toBe(0o640)
+  })
+})
+
+describe("upgrade.sh, more", () => {
+  it("refuses a checkout with an untracked file", () => {
+    installed()
+    writeFileSync(join(repo, "scratch.txt"), "x")
+    const r = sh("upgrade.sh")
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/uncommitted changes/)
+    expect(existsSync(join(home, "next"))).toBe(false)
+  })
+
+  it("withdraws a staged upgrade when run on the release that is running", () => {
+    installed()
+    expect(sh("upgrade.sh").status).toBe(0)
+    const commit = git("rev-parse", "--short=12", "HEAD")
+    rmSync(join(home, "current"))
+    symlinkSync(`releases/${commit}`, join(home, "current"))
+    expect(existsSync(join(home, "next"))).toBe(true)
+    expect(sh("upgrade.sh").stdout).toMatch(/already running.*withdrawn/)
+    expect(existsSync(join(home, "next"))).toBe(false)
+  })
+})
+
+describe("run.sh, hidden files", () => {
+  it("keeps dotfiles of data/ in before-upgrade/", () => {
+    installed()
+    writeFileSync(join(home, "data/.hidden"), "h")
+    mkdirSync(join(home, "releases/b"))
+    stage("ready", "b")
+    start()
+    expect(readFileSync(join(home, "before-upgrade/.hidden"), "utf8")).toBe("h")
   })
 })

@@ -158,7 +158,12 @@ describe("the build status of a lesson", () => {
     applyEvent(t.db, failed, { type: "continue" }, 5)
     for (let i = 0; i < 3; i++)
       applyEvent(t.db, failed, { type: "gate_failed", reason: "Bad" }, 6 + i)
-    const notBuilt = { status: "not_built", buildId: failed, reason: "Bad" }
+    const notBuilt = {
+      status: "not_built",
+      buildId: failed,
+      reason: "Bad",
+      stage: "write",
+    }
     expect(status()).toEqual(notBuilt)
 
     // Cancelling a retry restores the earlier reason (FR-007).

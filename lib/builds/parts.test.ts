@@ -344,6 +344,7 @@ describe("cancelling a lesson build (FR-007)", () => {
       status: "not_built",
       buildId: expect.any(String),
       reason,
+      stage: expect.any(String),
     })
   }, 60_000)
 })
