@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  Fragment,
   useEffect,
   useRef,
   useState,
@@ -274,27 +275,17 @@ export function ConnectionSettings({
         Connections
       </h2>
       <div className="flex flex-col gap-4 rounded-xl border p-4">
-        <div className="flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-start gap-x-3">
+          <span className="row-span-3 flex size-10 shrink-0 items-center justify-center rounded-lg border">
             <ChatGPTLogo />
           </span>
-          <div className="flex min-w-0 grow flex-col gap-1">
-            <h3
-              ref={heading}
-              tabIndex={-1}
-              className="rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              ChatGPT
-            </h3>
-            <p className="text-sm break-words text-muted-foreground">
-              {active
-                ? accountName(active)
-                : local || atServiceAddress
-                  ? "Connect to build courses with your ChatGPT plan"
-                  : "Connect from your computer to build courses with your ChatGPT plan"}
-            </p>
-            {state === "connected" && <PlanUsage />}
-          </div>
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            className="rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            ChatGPT
+          </h3>
           <span
             data-slot="connection-status"
             className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
@@ -392,6 +383,28 @@ export function ConnectionSettings({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {/* Under the status, up to the ⋯, so an address has the room. */}
+          <p className="col-span-2 col-start-2 -mt-2 text-sm wrap-anywhere text-muted-foreground md:mt-1">
+            {active
+              ? accountName(active)
+                  .split("@")
+                  .map((part, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && (
+                        <>
+                          <wbr />@
+                        </>
+                      )}
+                      {part}
+                    </Fragment>
+                  ))
+              : local || atServiceAddress
+                ? "Connect to build courses with your ChatGPT plan"
+                : "Connect from your computer to build courses with your ChatGPT plan"}
+          </p>
+          {state === "connected" && (
+            <PlanUsage className="col-span-3 col-start-2 md:mt-1" />
+          )}
         </div>
 
         {state !== "connected" &&
