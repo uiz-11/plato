@@ -175,7 +175,7 @@ const WAYS = {
     await switchTo(page, "hidden")
     await expect
       .poll(() => seed.draftAt(KEY), { timeout: 3000 })
-      .toBe(await page.evaluate(() => Date.now()))
+      .toBe((await localCopy(page))?.updatedAt)
     // Closed in the background: no event runs.
     await page.close()
   },
@@ -254,14 +254,14 @@ test.describe("when the learner last worked (D60, D61)", () => {
       const second = await openAt(context, tokyo(1, "12:00"), session)
       await expectLine(second, YESTERDAY)
       await scrollWithin(second)
-      // Left later than the scroll: it is the time of leaving that is kept.
+      // Left later than the scroll: it is the time of the scroll that is kept.
       await second.clock.setFixedTime(tokyo(1, "12:30"))
       await leave(second)
       const third = await openAt(context, tokyo(2, "12:00"), session)
       await expectLine(third, YESTERDAY)
       expect(await localCopy(third)).toEqual({
         text: "2",
-        updatedAt: tokyo(1, "12:30"),
+        updatedAt: tokyo(1, "12:00"),
       })
     })
 
@@ -303,6 +303,39 @@ test.describe("when the learner last worked (D60, D61)", () => {
       await open.waitForTimeout(500)
       const third = await openAt(context, tokyo(2, "12:00"), session)
       await expectLine(third, scrollAgain ? YESTERDAY : daysAgo(2))
+    })
+
+  for (const way of ["by switching away", "by ×"])
+    test(`a page left open, then left ${way}, keeps a later page's place`, async ({
+      context,
+    }) => {
+      const session = stoppedAt(tokyo(0, "10:00"))
+      const open = await openAt(context, tokyo(0, "12:00"), session)
+      await expectLine(open, TODAY)
+      await scrollWithin(open)
+      // Saved without leaving, so it also stands when no leaving is seen.
+      await expect
+        .poll(() => seed.draftAt(KEY), { timeout: 3000 })
+        .toBe(tokyo(0, "12:00"))
+
+      const later = await openAt(context, tokyo(1, "12:00"), session)
+      await expectLine(later, YESTERDAY)
+      await later.evaluate(() => window.scrollTo(0, 0))
+      await expect.poll(() => seed.draft(KEY), { timeout: 3000 }).toBe("")
+      await later.close()
+
+      await open.clock.setFixedTime(tokyo(2, "12:00"))
+      if (way === "by ×") {
+        await open
+          .getByRole("button", { name: "Exit session, progress saved" })
+          .click()
+        await expect(open).toHaveURL(`${url}/`)
+      } else await switchTo(open, "hidden")
+      await open.waitForTimeout(500)
+      const kept = { text: "", updatedAt: tokyo(1, "12:00") }
+      expect(await localCopy(open)).toEqual(kept)
+      expect(seed.draft(KEY)).toBe(kept.text)
+      expect(seed.draftAt(KEY)).toBe(kept.updatedAt)
     })
 
   test("what moves the page without the learner does not count @phone", async ({

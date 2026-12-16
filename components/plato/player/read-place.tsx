@@ -191,35 +191,38 @@ export function useReadPlace(
       })
   }, [])
 
-  /** Keeps the place, reached or left now, for `flush()` to send. */
-  const keep = useCallback(
+  /**
+   * Keeps the place with the time of this scroll (v1.6 D61). The server gets
+   * it 1 s after the section last changed, and at most once a second while
+   * the learner scrolls within it.
+   */
+  const record = useCallback(
     (text: string) => {
+      if (stopped.current) return
+      const moved = text !== last.current?.text
       const copy = { key, text, updatedAt: Date.now() }
       last.current = copy
       runtime.current.setDraft(copy)
       writeLocalDraft(copy)
       pending.current = copy
-    },
-    [key]
-  )
-
-  const record = useCallback(
-    (text: string) => {
-      if (stopped.current || text === last.current?.text) return
-      keep(text)
-      if (timer.current !== null) window.clearTimeout(timer.current)
+      if (timer.current !== null) {
+        if (!moved) return
+        window.clearTimeout(timer.current)
+      }
       timer.current = window.setTimeout(flush, READ_PLACE_DEBOUNCE_MS)
     },
-    [keep, flush]
+    [key, flush]
   )
 
-  /** Leaving Read: the time it was left, if the learner scrolled (v1.6 D61). */
+  /**
+   * Leaving Read sends what is not sent yet, with the time of its scroll: a
+   * page left open must not pass for the latest place (v1.6 D61).
+   */
   const leave = useCallback(() => {
     if (stopped.current) return
-    if (scrolled.current && last.current) keep(last.current.text)
     scrolled.current = false
     flush()
-  }, [keep, flush])
+  }, [flush])
 
   // Where to open: the newer of the local and the server copy (D22, D24).
   useLayoutEffect(() => {

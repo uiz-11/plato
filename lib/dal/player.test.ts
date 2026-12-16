@@ -375,6 +375,23 @@ describe("ending and leaving", () => {
     )
   })
 
+  it("an older copy of a draft never replaces a newer one (v1.6 D63)", async () => {
+    leapDue()
+    const { id } = await startNewSession({ kind: "reviews_only" })
+    const key = recallDraftKey(ENC, "symmetric-ciphers")
+    const rows = () => db.select().from(draft).all()
+    await saveDraftText({ key, text: "newer", updatedAt: 9 })
+    await saveDraftText({ key, text: "older", updatedAt: 5 })
+    expect(rows()).toEqual([{ key, text: "newer", updatedAt: 9 }])
+    await saveDraftText({ key, text: "newest", updatedAt: 10 })
+    expect(rows()).toEqual([{ key, text: "newest", updatedAt: 10 }])
+    await exitPlayerSession(id, {
+      activeMs: 0,
+      drafts: [{ key, text: "older", updatedAt: 5 }],
+    })
+    expect(rows()).toEqual([{ key, text: "newest", updatedAt: 10 }])
+  })
+
   it("returns a session started on the course page there", async () => {
     const { id } = await startNewSession({
       kind: "standard",

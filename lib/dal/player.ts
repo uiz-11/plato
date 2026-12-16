@@ -8,7 +8,7 @@ import "server-only"
 import { randomUUID } from "node:crypto"
 
 import type { Root as HastRoot } from "hast"
-import { and, asc, count, desc, eq, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, lte, sql } from "drizzle-orm"
 import { notFound, redirect } from "next/navigation"
 
 import { requireLearner } from "@/lib/auth/learner"
@@ -2153,6 +2153,9 @@ function upsertDrafts(tx: Tx, drafts: readonly DraftView[]): void {
       .onConflictDoUpdate({
         target: draft.key,
         set: { text: d.text, updatedAt: d.updatedAt },
+        // × on a page left open sends what it opened with: an older copy
+        // never replaces a newer one (v1.6 D63).
+        setWhere: lte(draft.updatedAt, d.updatedAt),
       })
       .run()
   }
