@@ -12,20 +12,24 @@ The steps are in five parts, so that her time is as short as it can be:
 4. **Set-up** — with her.
 5. **After** — the engineer alone.
 
+Her time in all: about 23 minutes in one visit (part 2's 8 and part 4's 15), 1 minute on the evening of the sleep test, and what she does beforehand (see "To read on the day": 0 to 7 minutes, read when the day is booked). Every number below is a step's own, and this is the one total.
+
 In time the order is 1, 3, then 2 and 4 as one visit, then 5: the sleep test is done on an evening before the day, and parts 2 and 4 are the same meeting.
 
 `<name>` is the computer's private-network name, `<new>` is `~/Library/Application Support/Plato`. The repository holds no private-network name, so the real one is typed on the day.
 
 ## To read on the day
 
+Read when the day is booked, not after she has sat down: the two needs that only she can meet (HTTPS certificates, the private network's app on her phone) can stop the visit, so what she must do beforehand is told to her then, with its minutes (0 to 7 in all). The rest is read again just before the visit.
+
 Read only: the private network's `status`, `serve status` and `funnel status`, `lsof` on port 3000, `pmset -g`. Nothing is changed to look.
 
 | Need | Read | If it is not so |
 | --- | --- | --- |
-| HTTPS certificates on for her private network | `status --json` lists a certificate name | She turns them on in the private network's admin page: **DNS**, then **HTTPS Certificates**. The engineer does not. |
+| HTTPS certificates on for her private network | `status --json` lists a certificate name | She turns them on in the private network's admin page: **DNS**, then **HTTPS Certificates** (about 2 minutes). The engineer does not. |
 | Serve and Funnel | `serve status` and `funnel status` | The first `serve` may print an approval link: she opens it (step N1). Anything already served stops the day: it is not ours to replace. |
 | Port 3000 | `lsof -iTCP:3000 -sTCP:LISTEN` | Anything listening stops the day. |
-| Her phone on the private network | Listed online, with the private network's app installed | Part 2 and S7 need it. |
+| Her phone on the private network | Listed online, with the private network's app installed | Part 2 and S7 need it, and only she can install it and sign in (about 5 minutes). |
 | Her browser | The computer's default browser | Every step on the computer uses it, not Safari: some browsers drop the login cookie on a local `http` address (`docs/deployment.md`), and hers is the one that is her own. `Plato.app` opens it. The phone steps use Safari on the phone. |
 | Node | `/opt/homebrew/bin/node` exists | The install script says so and stops. |
 
@@ -37,7 +41,7 @@ The LaunchAgent passes only three variables, so the test copy's own `env`, in `/
 
 ### P1 — The passcode question (10 min)
 
-On the test label, in a terminal: `service.sh install` asks twice and shows nothing while it is typed; two that differ, and one under 20 characters, are each refused with no release built, no download and no file written; a good one gives a service that answers. A passcode with an apostrophe, such as a sentence with "don't" in it, is accepted and signs in. The passcode is in `env` (mode 600), not in the plist, the log or the shell's history. D31.
+On the test label, in a separate Terminal window opened as S1's is (below), not in the engineer's session, which has no terminal anyone can type into: `service.sh install` asks twice and shows nothing while it is typed; two that differ, and one under 20 characters, are each refused with no release built, no download and no file written; a good one gives a service that answers. A passcode with an apostrophe, such as a sentence with "don't" in it, is accepted and signs in. The passcode is in `env` (mode 600), not in the plist, the log or the shell's history. D31. The script refuses to make a passcode up when it finds no terminal to ask in.
 
 ### P2 — The release and Chromium, ready before she sits down (about 10 min, timed)
 
@@ -65,7 +69,7 @@ A test copy (label, folder and port of part 1) is forwarded on a second HTTPS po
 | --- | --- | --- | --- |
 | N1 | Computer | 0–1 | The engineer runs `tailscale serve --bg --https=8443 http://127.0.0.1:3187`. If it prints an approval link (the first use of Serve), she opens it and approves. |
 | N2 | Computer | — | First check, by the engineer, and the one that carries the 2 s: a small script reads `https://<name>:8443/api/builds/events` (signed in with the test passcode) and stamps each event with the computer's clock when it arrives, and stamps each gate release with the same clock. Each event of a released step arrives within 2 s of its release. It is another path than the phone's, so it is recorded as indirect. |
-| N3 | Phone | 2 | What the phone adds, judged by her: she opens `https://<name>:8443/` in Safari, signs in with the test passcode and watches the fixture build's page. The engineer releases 5 or more steps, at least 3 s apart, and calls each release aloud; before the next she says whether that step shows. Each shows before the next release. The seconds on her phone are not measured; the 2 s rest on N2. |
+| N3 | Phone | 3 | What the phone adds, judged by her: she opens `https://<name>:8443/` in Safari and signs in with the test passcode, 20 of the same letter, which is quick to type on a phone (the step is timed on its first run, and the minutes here are changed to what it took). She watches the fixture build's page. In a Terminal window a small script releases one gate step when she presses Return, prints the step's number, and asks "does the phone show it? y/n" before it will release the next; no one calls anything aloud. At least 5 steps pass, each answered y. The seconds on her phone are not measured; the 2 s rest on N2. |
 | N4 | Computer | — | Away again: `tailscale serve --https=8443 off`, then the test label is uninstalled and its folder deleted. `serve status` shows no config, nothing listens on 3187 or 8443. |
 
 Undo: N4 is the undo. If Serve was approved, that stays approved; it changes nothing by itself.
@@ -90,7 +94,7 @@ She is at the computer with her phone. The engineer runs every command except wh
 | Step | Where | Minutes | What |
 | --- | --- | --- | --- |
 | S0 | — | — | Just before: `lsof` on the folders P0 listed shows no process using them, and each folder's files with their sizes and modification times are listed. The team submits no build until S5. |
-| S1 | Computer, Terminal | 2 | The engineer types `service.sh install`; it asks for the passcode and she types it twice. She chooses it, at least 20 characters; nothing shows, and nobody else sees it. The service starts. |
+| S1 | Computer, Terminal | 2 | The engineer opens a separate Terminal window with `service.sh install` typed and ready, and does not run it from the engineer's own session, which has no terminal she can type into. She presses Return in that window. It asks "Passcode:" and, after she types it, "Again:"; nothing shows while she types, not even dots. She chooses it, at least 20 characters, and types it only there, never in a chat, where it would be kept. The service starts. |
 | S2 | Computer | 1 | The engineer opens `Plato.app`; her browser shows the passcode page; she types her passcode. Today shows no courses. |
 | S3 | Computer | 3 | In Settings, **Continue with ChatGPT**, and she signs in. If "You're using your ChatGPT plan" shows, **Got it**. ChatGPT shows _Connected_. This is done on the computer, before the phone. |
 | S4 | Computer | 1 | The engineer stops and starts the service once. She reloads: still signed in, still _Connected_. |
@@ -99,7 +103,7 @@ She is at the computer with her phone. The engineer runs every command except wh
 | S7 | Phone | 3 | With the private network on, Safari opens `https://<name>/`: the passcode page, with no warning; she signs in. Then the private network off, on the same Wi-Fi: `https://<name>/` does not open, nor does `http://<the computer's Wi-Fi address>:3000/`. Then the private network back on. Plain HTTP is checked from the computer: `curl http://<name>/` gets no answer; on the phone only that the address shown is never `http://`, since Safari may turn it into `https://` by itself. |
 | S8 | Computer | 1 | `Plato.app` is put in Applications and the Dock by the engineer. She clicks it once: Plato opens in her browser, with Plato's icon. |
 
-Her time: S1 to S4 and S8 on the computer, S7 on the phone, about 15 minutes with P2 done ahead; part 2's 8 come before it if it is the same visit.
+Her time: S1 to S4 and S8 on the computer, S7 on the phone, about 15 minutes with P2 done ahead; part 2's 8 come before it in the same visit, so about 23 in all (the total at the top).
 
 ### Undo, in the reverse order
 
