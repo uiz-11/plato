@@ -107,3 +107,13 @@ Her time: S1 to S4 and S8 on the computer, S7 on the phone, 11 to 12 minutes wit
 - The next day, after 04:00 in her time zone, `<new>/data/backups/` holds one backup.
 - `docs/deployment.md`'s "On your own computer" part says the same as S1 to S8.
 - SC-001's "after a log-in Plato answers within 60 s" is T011's, which logs out and in on its first day; here only the kill is checked.
+
+## Result of the day
+
+Set up on the maintainer's computer from commit 4757564; every step went as written except N3, which needed a second run.
+
+- **P0–P3**: `plato.db` was found twice, both in the team's data folder. The release and Chromium were made in 14 s, so `install` took under 1 s. `Plato.app` was checked as a script, icon and signature. The passcode question was run through a pseudo-terminal on the test label: two that differ, and one under 20 characters, were refused with nothing written; a sentence with an apostrophe was accepted and signed in, and appeared in no output, plist or log.
+- **N1–N4**: Serve needed no approval link. N2 over the private network: the next event came 709, 579, 488, 393 and 296 ms after the five releases (indirect). N3 failed the first time (no answer within 30 s: she did not know what to look at on the phone); the second time all five steps were answered y. The test copy was removed and `serve status` was empty.
+- **S1–S8**: the passcode was typed only by her, in a Terminal window. `env` has mode 600 and three lines; the plist and the log hold no `PLATO_PASSCODE`. After the restart she was still signed in and ChatGPT was still _Connected_. The 181 files of the team's data folder were the same before and after, line by line. Serve showed only 443 and Funnel was off. On the phone `https://<name>/` opened the passcode page with no warning; with the private network off, it and the Wi-Fi address did not open. `Plato.app` is in Applications and the Dock.
+- **Part 4**: the service listens on `127.0.0.1:3000` only and the Wi-Fi address refuses the port. The `kill -9` check and the 04:00 backup are still to do.
+
