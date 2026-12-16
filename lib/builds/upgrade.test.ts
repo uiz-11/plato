@@ -8,14 +8,14 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { eq } from "drizzle-orm"
 import { loadBuild } from "@/lib/builder/store"
 import { build } from "@/lib/db/schema"
 import { createHarness, type Harness } from "@/test/runner"
 
-import { applyStagedUpgrade, platoFolderOf } from "./upgrade"
+import { platoFolderOf, stagedUpgrade } from "./upgrade"
 
 // A staged upgrade is applied between builds (v1.6 T002, D12, FR-005).
 
@@ -43,7 +43,7 @@ it("finds the Plato folder two levels above the database", () => {
 
 it("does nothing when no upgrade is staged", async () => {
   const a = h.submit("leap-years")
-  expect(applyStagedUpgrade(h.db, folder)).toBe(false)
+  expect(stagedUpgrade(h.db, folder)).toBe("none")
   expect(await h.runner.tick()).toBe(true)
   expect(loadBuild(h.db, a.buildId).state).toBe("building")
   expect(exit).not.toHaveBeenCalled()
@@ -85,6 +85,42 @@ it("is not held by a paused build", async () => {
     .where(eq(build.id, a.buildId))
     .run()
   stage()
-  expect(applyStagedUpgrade(h.db, folder)).toBe(true)
+  expect(stagedUpgrade(h.db, folder)).toBe("exit")
   expect(staged("ready")).toBe(true)
+})
+
+describe("while a backup is running (D30)", () => {
+  it("starts no more builds and keeps next, then lands once the backup has ended", async () => {
+    let backup = true
+    h.close()
+    h = createHarness({
+      upgrade: { folder, exit, backupRunning: () => backup },
+    })
+    const a = h.submit("leap-years")
+    stage()
+    // Nothing starts: the queued build waits behind the backup.
+    expect(await h.runner.tick()).toBe(false)
+    expect(loadBuild(h.db, a.buildId).state).toBe("queued")
+    expect(h.calls).toEqual([])
+    expect(staged("next")).toBe(true)
+    expect(exit).not.toHaveBeenCalled()
+    backup = false
+    expect(await h.runner.tick()).toBe(false)
+    expect(exit).toHaveBeenCalledExactlyOnceWith(0)
+    expect(staged("ready")).toBe(true)
+    expect(loadBuild(h.db, a.buildId).state).toBe("queued")
+  })
+
+  it("does not cut a build that is Building", async () => {
+    h.close()
+    h = createHarness({
+      upgrade: { folder, exit, backupRunning: () => true },
+    })
+    const a = h.submit("leap-years")
+    expect(await h.runner.tick()).toBe(true) // starts
+    stage()
+    await h.drain()
+    expect(loadBuild(h.db, a.buildId).state).toBe("done")
+    expect(exit).not.toHaveBeenCalled()
+  })
 })
