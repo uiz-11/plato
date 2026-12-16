@@ -63,7 +63,7 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
   A="after-upgrade-$(date +%Y%m%d-%H%M%S)"
   mv data "$A"
   mv before-upgrade data
-  mv "$A/credentials" "$A/backups" data/
+  for d in credentials backups; do [ -e "$A/$d" ] && mv "$A/$d" data/; done
   ln -sfn "releases/$(cat previous)" current
   bash <checkout>/scripts/mac/service.sh start
   ```
