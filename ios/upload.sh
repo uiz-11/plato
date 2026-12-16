@@ -53,6 +53,7 @@ if [ -z "$upload" ]; then
   exit 0
 fi
 
+# Without the last key, Xcode may change the build number as it uploads.
 cat > "$out/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -61,6 +62,7 @@ cat > "$out/ExportOptions.plist" <<PLIST
 <key>destination</key><string>upload</string>
 <key>teamID</key><string>$team</string>
 <key>signingStyle</key><string>automatic</string>
+<key>manageAppVersionAndBuildNumber</key><false/>
 </dict></plist>
 PLIST
 xcodebuild -exportArchive -archivePath "$out/Plato.xcarchive" -exportOptionsPlist "$out/ExportOptions.plist" \

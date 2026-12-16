@@ -108,6 +108,7 @@ grep -q 'build 7 sent' "$dir/said" || fail "does not say what was sent"
 for value in "$team" app-store-connect upload automatic; do
   grep -q "<string>$value</string>" "$SENT" || fail "the upload has no $value"
 done
+[ "$(plutil -extract manageAppVersionAndBuildNumber raw "$SENT")" = false ] || fail "Xcode may change the build number"
 grep '^archive ' "$CALLS" | grep -q 'CODE_SIGNING_ALLOWED=NO' || fail "the archive is signed"
 fresh; export UPLOAD_FAILS=1; run 7; unset UPLOAD_FAILS
 [ "$code" -ne 0 ] && grep -q 'the upload failed' "$dir/said" || fail "a failed upload looks sent"
