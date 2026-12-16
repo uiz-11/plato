@@ -386,46 +386,60 @@ final class OpeningTests: PlatoTestCase {
     safari.terminate()
   }
 
-  /// A page can move by itself under _Can't reach Plato_: only the check that **Try again** makes decides.
-  func testAPageThatMovesByItselfWhileTryingAgain() throws {
-    plato.on("/", .page("Today", "<button onclick=\"setTimeout(() => location.href = '/lesson', 13000)\">Later</button>"))
+  /// Opens a page that does [move] by itself, a request for [path], as soon as Plato has got the check of **Try again**,
+  /// and goes as far as **Try again**. The page asks for its sign with `XMLHttpRequest`, which the app does not watch.
+  private func tryAgainWhileThePageMoves(_ move: String, to path: String, _ form: String = "") throws {
+    plato.on("/go", .status(404))
+    plato.on(
+      "/",
+      .page(
+        "Today",
+        """
+        \(form)<script>
+        const timer = setInterval(() => {
+          const sign = new XMLHttpRequest()
+          sign.onload = () => {
+            if (sign.status !== 200 || window.moved) return
+            window.moved = true
+            clearInterval(timer)
+            \(move)
+          }
+          sign.open('GET', '/go')
+          sign.send()
+        }, 500)
+        </script>
+        """))
     app.launch()
-    expect(app.webViews.buttons["Later"], within: first)
-    let tapped = Date()
-    app.webViews.buttons["Later"].tap()
-    plato.first { $0.path == "/lesson" ? nil : .silent }
+    expect(page("Today"), within: first)
+    var checks = 0
+    plato.first { request in
+      if request.path == "/favicon.ico" { checks += 1 }  // the first is for coming back
+      if request.path == "/go" { return .status(checks < 2 ? 404 : 200) }
+      return request.path == path ? nil : .silent
+    }
     switchAway()
     expect(cantReach)
-    XCTAssertLessThan(Date().timeIntervalSince(tapped), 13, "too late: the page has moved already")
+    XCTAssertEqual(plato.requests(to: path).count, 0, "the page has moved already")
     tryAgain.tap()
-    let end = Date(timeIntervalSinceNow: 6)
-    while plato.requests(to: "/lesson").isEmpty, Date() < end { usleep(50_000) }
-    XCTAssertEqual(plato.requests(to: "/lesson").count, 1, "the page did not move while the check ran")
     expect(still, within: 12)
+    let moved = try XCTUnwrap(plato.requests(to: path).first, "the page did not move").at.timeIntervalSince1970
+    let into = moved - (try time(of: "trying"))
+    XCTAssertTrue((0...3).contains(into), "the test's own set-up, not the app: the page moved \(into) s into the check, not early in it")
+    XCTAssertGreaterThan(try time(of: "announce") - time(of: "trying"), 5.5)
+  }
+
+  /// A page can move by itself under _Can't reach Plato_: only the check that **Try again** makes decides.
+  func testAPageThatMovesByItselfWhileTryingAgain() throws {
+    try tryAgainWhileThePageMoves("location.href = '/lesson'", to: "/lesson")
+    XCTAssertEqual(plato.requests(to: "/lesson").count, 1)
     XCTAssertEqual(events.filter { $0 == "open" }.count, 1)
   }
 
   /// The same when what the page sends by itself fails at once, as a form does: the check still gets its 6 s.
   func testAPageThatFailsByItselfWhileTryingAgain() throws {
-    plato.on(
-      "/",
-      .page(
-        "Today",
-        "<form method=post action=/send></form><button onclick=\"setTimeout(() => document.forms[0].submit(), 13000)\">Later</button>"
-      ))
     plato.on("/send", .status(502))
-    app.launch()
-    expect(app.webViews.buttons["Later"], within: first)
-    app.webViews.buttons["Later"].tap()
-    plato.first { $0.path == "/send" ? nil : .silent }
-    switchAway()
-    expect(cantReach)
-    XCTAssertEqual(plato.requests(to: "/send").count, 0, "too late: the page has sent it already")
-    tryAgain.tap()
-    expect(still, within: 12)
-    let sent = try XCTUnwrap(plato.requests(to: "/send").first, "the page sent nothing").at.timeIntervalSince1970
-    XCTAssertTrue(try (time(of: "trying")...time(of: "announce")).contains(sent))
-    XCTAssertGreaterThan(try time(of: "announce") - time(of: "trying"), 5.5)
+    try tryAgainWhileThePageMoves(
+      "document.forms[0].submit()", to: "/send", "<form method=post action=/send></form>")
   }
 
   /// And under "Still can't reach Plato.", which stays.
