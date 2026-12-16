@@ -16,7 +16,8 @@ export async function axe(page: Page) {
 
 /**
  * Phone tap targets (WF-I, §9.4): every control is at least 44 px each way,
- * and in the player the answer and action buttons are 8 px apart. A radio
+ * and in the player the answer and action buttons are 8 px apart, and the rows of
+ * one menu touch. A radio
  * or checkbox is tapped through its label, so the label is measured. Links
  * inside running text (the brief, citation chips) are exempt, as in WCAG
  * 2.5.8. While a menu or dialog is open, only its controls count. Returns
@@ -109,6 +110,16 @@ export async function tapTargets(page: Page): Promise<string[]> {
     for (let i = 0; i < spaced.length; i++) {
       for (let j = i + 1; j < spaced.length; j++) {
         if (layer(spaced[i]) !== layer(spaced[j])) continue
+        // The rows of one menu touch: the maintainer's pick for the ChatGPT
+        // card's ⋯ and the build page's ⋯ (v1.6 B2b), each 44 px tall.
+        const menu = spaced[i].closest('[role="menu"]')
+        if (
+          menu &&
+          spaced[i].matches('[role="menuitem"]') &&
+          spaced[j].matches('[role="menuitem"]') &&
+          menu === spaced[j].closest('[role="menu"]')
+        )
+          continue
         const a = spaced[i].getBoundingClientRect()
         const b = spaced[j].getBoundingClientRect()
         const dx = Math.max(0, b.left - a.right, a.left - b.right)

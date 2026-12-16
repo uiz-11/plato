@@ -18,6 +18,8 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
+import { MIN_PASSCODE_LENGTH } from "@/lib/auth/config"
+
 // The launcher and the release and upgrade scripts (v1.6 T002, D10 to D22),
 // without launchd: `run.sh` runs once per "start", as launchd would restart
 // it, with a stub for node. `service.sh` and launchd run on a Mac (the PR).
@@ -71,6 +73,9 @@ function env(extra: Record<string, string> = {}) {
     PLATO_MAC_SKIP_BUILD: "1",
     PLATO_MAC_SKIP_CHROMIUM: "1",
     PLATO_MAC_PORT: "3999",
+    // Never the real label: a test that reached `launchctl` would load a job
+    // in the real user's session.
+    PLATO_MAC_LABEL: "local.plato.mactest",
     PLATO_NODE: join(bin, "node"),
     HOME: dir,
     NODE_ENV: "test" as const,
@@ -375,24 +380,192 @@ describe("service.sh without launchd", () => {
     expect(r.stdout).not.toMatch(/PASSCODE|COOKIE|SECRET|environment<\/string>/)
   })
 
-  it("writes env with mode 600 whatever the umask, from standard input or made up, and never prints it", () => {
+  const GOOD = "a-passcode-of-more-than-twenty"
+
+  it("writes env with mode 600 whatever the umask, from standard input, and never prints it", () => {
     const r = spawnSync(
       "bash",
       ["-c", `umask 022; bash "${join(MAC, "service.sh")}" write-env`],
       {
         env: env({ PLATO_TIME_ZONE: "Europe/Berlin" }),
-        input: "PLATO_PASSCODE=given-passcode-of-some-length\n",
+        input: `PLATO_PASSCODE=${GOOD}\n`,
         encoding: "utf8",
       }
     )
     expect(r.status).toBe(0)
-    expect(r.stdout + r.stderr).not.toMatch(/given-passcode|COOKIE/)
+    expect(r.stdout + r.stderr).not.toMatch(/a-passcode-of|COOKIE/)
     const file = join(home, "env")
     expect(statSync(file).mode & 0o777).toBe(0o600)
     const text = readFileSync(file, "utf8")
-    expect(text).toContain("PLATO_PASSCODE='given-passcode-of-some-length'")
+    expect(text).toContain(`PLATO_PASSCODE='${GOOD}'`)
     expect(text).toMatch(/PLATO_COOKIE_SECRET='[0-9a-f]{64}'/)
     expect(text).toContain("PLATO_TIME_ZONE='Europe/Berlin'")
+  })
+
+  it("never makes a passcode up: none obtained is refused with nothing written (D31)", () => {
+    for (const input of [
+      "",
+      "PLATO_COOKIE_SECRET=only-a-secret\n",
+      "PLATO_PASSCODE=\n",
+    ]) {
+      const r = service(["write-env"], {}, input)
+      expect(r.status).toBe(1)
+      expect(r.stderr).toMatch(/no passcode/)
+    }
+    expect(existsSync(home)).toBe(false)
+  })
+
+  it("takes the cookie secret from standard input when one is given", () => {
+    const secret = "f".repeat(64)
+    const r = service(
+      ["write-env"],
+      {},
+      `PLATO_PASSCODE=${GOOD}\nPLATO_COOKIE_SECRET=${secret}\n`
+    )
+    expect(r.status).toBe(0)
+    expect(readFileSync(join(home, "env"), "utf8")).toContain(
+      `PLATO_COOKIE_SECRET='${secret}'`
+    )
+  })
+
+  it("counts characters, not bytes, whatever the locale it is started in", () => {
+    // 12 characters, 24 bytes: too short for the server (D31).
+    const r = service(
+      ["write-env"],
+      { LC_ALL: "C", LANG: "C" },
+      `PLATO_PASSCODE=${"é".repeat(12)}\n`
+    )
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/has 12 characters/)
+    expect(existsSync(home)).toBe(false)
+  })
+
+  it("refuses a passcode under 20 characters, with nothing written, and never prints it (D31)", () => {
+    const short = "x".repeat(MIN_PASSCODE_LENGTH - 1)
+    const r = service(["write-env"], {}, `PLATO_PASSCODE=${short}\n`)
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/at least 20/)
+    expect(r.stdout + r.stderr).not.toContain(short)
+    expect(existsSync(home)).toBe(false)
+    const just = "y".repeat(MIN_PASSCODE_LENGTH)
+    expect(service(["write-env"], {}, `PLATO_PASSCODE=${just}\n`).status).toBe(
+      0
+    )
+  })
+
+  it("compares with the length the server needs", () => {
+    const script = readFileSync(join(MAC, "service.sh"), "utf8")
+    expect(script).toContain(`MIN_PASSCODE_LENGTH=${MIN_PASSCODE_LENGTH}\n`)
+  })
+
+  it("install refuses before it builds, downloads or writes anything (D31)", () => {
+    const r = service(["install"], {}, "PLATO_PASSCODE=short\n")
+    expect(r.status).toBe(1)
+    expect(existsSync(home)).toBe(false)
+    expect(existsSync(join(dir, "service.log"))).toBe(false)
+  })
+
+  it("keeps an apostrophe in the passcode, as the launcher reads env as shell (D31)", () => {
+    const sentence = "don't forget the passcode, it's long"
+    installed()
+    rmSync(join(home, "env"))
+    expect(
+      service(["write-env"], {}, `PLATO_PASSCODE=${sentence}\n`).status
+    ).toBe(0)
+    expect(readFileSync(join(home, "env"), "utf8")).toContain(
+      "PLATO_PASSCODE='don'\\''t forget the passcode, it'\\''s long'"
+    )
+    // The launcher starts the server with the same text.
+    expect(start().status).toBe(0)
+    expect(started()[0]).toContain(sentence)
+  })
+
+  describe("in a terminal (D31)", () => {
+    // A real terminal for the script's standard input, as Python's pty gives
+    // it: the answers are typed after each question, as a person would.
+    const PTY = `
+import os, pty, sys, json, select, time, termios
+answers = json.loads(sys.argv[1]); args = sys.argv[2:]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("bash", ["bash"] + args)
+out = b""
+def until(marker):
+    global out
+    while marker not in out:
+        r, _, _ = select.select([fd], [], [], 15)
+        if not r: break
+        try: chunk = os.read(fd, 4096)
+        except OSError: break
+        if not chunk: break
+        out += chunk
+for marker in [b"Passcode: ", b"Again: "]:
+    if not answers: break
+    until(marker)
+    # Type only once the script has switched the terminal's echo off, as a
+    # person who sees the prompt would; a slow machine is waited for.
+    for _ in range(300):
+        if not termios.tcgetattr(fd)[3] & termios.ECHO: break
+        time.sleep(0.05)
+    os.write(fd, answers.pop(0).encode() + b"\\n")
+while True:
+    r, _, _ = select.select([fd], [], [], 15)
+    if not r:  # still waiting for an answer nobody gives
+        os.kill(pid, 9)
+        out += b"[no more output in 15 s]"
+        break
+    try: chunk = os.read(fd, 4096)
+    except OSError: break
+    if not chunk: break
+    out += chunk
+_, status = os.waitpid(pid, 0)
+print(json.dumps({"out": out.decode(errors="replace"), "status": os.waitstatus_to_exitcode(status)}))
+`
+    const typed = (answers: string[], args = ["write-env"]) => {
+      const r = spawnSync(
+        "python3",
+        ["-c", PTY, JSON.stringify(answers), join(MAC, "service.sh"), ...args],
+        { env: env({ PLATO_TIME_ZONE: "UTC" }), encoding: "utf8" }
+      )
+      expect(r.status).toBe(0)
+      return JSON.parse(r.stdout) as { out: string; status: number }
+    }
+
+    it("asks twice, shows nothing while it is typed, and keeps it only in env", () => {
+      const r = typed([GOOD, GOOD])
+      expect(r.status).toBe(0)
+      expect(r.out).toContain("Passcode: ")
+      expect(r.out).toContain("Again: ")
+      expect(r.out).not.toContain(GOOD)
+      expect(readFileSync(join(home, "env"), "utf8")).toContain(
+        `PLATO_PASSCODE='${GOOD}'`
+      )
+    })
+
+    it("refuses two that differ, with nothing written", () => {
+      const r = typed([GOOD, GOOD + "x"])
+      expect(r.status).toBe(1)
+      expect(r.out).toMatch(/not the same/)
+      expect(existsSync(home)).toBe(false)
+    })
+
+    it("refuses one under 20 characters, with nothing written", () => {
+      const r = typed(["short-one", "short-one"])
+      expect(r.status).toBe(1)
+      expect(r.out).toMatch(/at least 20/)
+      expect(r.out).not.toContain("short-one")
+      expect(existsSync(home)).toBe(false)
+    })
+
+    it("asks nothing when there is an env", () => {
+      mkdirSync(home, { recursive: true })
+      writeFileSync(join(home, "env"), "PLATO_PASSCODE='mine'\n")
+      const r = typed([], ["write-env"])
+      expect(r.out).not.toContain("Passcode: ")
+      expect(readFileSync(join(home, "env"), "utf8")).toBe(
+        "PLATO_PASSCODE='mine'\n"
+      )
+    })
   })
 
   it("leaves an env that is there as it is", () => {
