@@ -185,7 +185,7 @@ Each is once, and the team says when:
 1. Turn on HTTPS certificates in the Tailscale admin console; they are off today. The certificate puts the computer's private-network name in a public log, as every HTTPS certificate does. The name can be seen, but Plato still cannot be reached.
 2. Create the app in App Store Connect, as for Agora.
 3. Pick the icon (T010). Be there when Plato is set up, to choose the passcode and connect ChatGPT (T004).
-4. During the release checks, log out and in, turn the computer off once, and lend her phone. If the code that connects ChatGPT has changed since T004, connect it once more, on a test copy (T011).
+4. During the release checks, lend her phone; on the first day be at the computer to wake it from two sleeps, one of at least 10 minutes, to log out and in, and to turn it off and on again once; and open the app five times over the next two days. If the code that connects ChatGPT has changed since T004, connect it once more, on a test copy (T011).
 
 ## Release checks
 

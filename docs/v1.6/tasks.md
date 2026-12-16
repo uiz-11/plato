@@ -95,12 +95,12 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - _A public address gets no answer_: from her phone on cellular with the private network off, the computer's private-network name, and the home's public address on ports 443 and 3000, give no answer; Funnel is off in `tailscale funnel status`.
 
   SC-002 runs in two parts, as T007 does:
-  - _On a test copy of the release_, installed as a service under the test label so that it starts again after the computer was off: every check that needs a lesson or a review, and every check with the computer asleep or off. The computer sleeps twice, once for each case. It is turned off once, with a lesson step on screen: _Can't reach Plato_ shows on switching back, then again after quitting the app and opening it; with the computer back on, **Try again** opens Today.
+  - _On a test copy of the release_, installed as a service under the test label so that it starts again after the computer was off: every check that needs a lesson or a review, and every check with the computer asleep or off. The computer sleeps twice, once for each case; one of the two is also SC-001's sleep, at least 10 minutes by the system's sleep log, with a fixture build on the test copy partway through a step. It is turned off once, with a lesson step on screen: _Can't reach Plato_ shows on switching back, then again after quitting the app and opening it; with the computer back on, **Try again** opens Today.
   - _On her own Plato_, after that, with the address pointed back and the app installed again: the passcode, the five launches, the ChatGPT page, and opening from scratch with the phone's private network off.
 
   Record the results in `plan.md`.
 
-**Time reserved** — 3 days for QA after T001–T010 merge, not cut. Day 1 is for the test copy's part of SC-002 and ends with logging out and in and turning the computer off. The five launches then run over days 2 and 3, beside the rest of SC-001; a new phone build starts those 2 days again. The maintainer is needed for one block with her phone, and for logging out and in and turning the computer off. Those last two end every session on the computer, so the team saves its work first.
+**Time reserved** — 3 days for QA after T001–T010 merge, not cut. Day 1 is for the test copy's part of SC-002 and ends with logging out and in and turning the computer off. The five launches then run over days 2 and 3, beside the rest of SC-001; a new phone build starts those 2 days again. The maintainer is needed on day 1, at the computer with her phone: to wake the computer from each of the two sleeps, to log out and in, and to turn the computer off, then on again and log in. On days 2 and 3 she opens the app five times. Sleep stops every session on the computer while it lasts, and logging out and turning it off end them, so the team saves its work first.
 
 ## Dependencies & Execution Order
 
