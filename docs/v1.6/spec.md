@@ -8,7 +8,7 @@
 
 **Baseline:** [Plato v1.5 specification](../v1.5/spec.md)
 
-**Input** — v1.6 makes Plato something the learner can use every day from their phone. Plato runs on the learner's own computer all the time, starting by itself, and a phone app installed from TestFlight opens it. Only the learner's own devices on their private network can reach it. Plato backs up its data every day. Two small player changes come along: a lesson that resumes on a later day says where the learner left off, and a build that fails says why in plain words.
+**Input** — v1.6 makes Plato something the learner can use every day from their phone. Plato runs on the learner's own computer all the time, starting by itself, and a phone app installed from TestFlight opens it. Only the learner's own devices on their private network can reach it. Plato backs up its data every day. Two small player changes come along: a lesson that resumes on a later day says where the learner left off, and a build that fails says why in plain words. A button next to Settings switches between light and dark.
 
 ## User Scenarios & Testing
 
@@ -122,12 +122,20 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 - **FR-010** — A build step that fails its checks, at Key questions, Scope, Research, Write, Check or Publish, MUST show the learner one plain sentence: which part did not pass, and what they can do (**Try again**, **Rebuild from a step…** or edit the request, v1.4 FR-005, v1.5 FR-005). It names no file, internal name or count of problems. The wireframes set the sentences. The full technical reason stays in the build's activity. A request declined at Key questions keeps the model's own reason (Edge Cases).
 
+#### Light and dark
+
+- **FR-011** — Plato MUST have a button next to Settings, on the phone and on the computer, that switches between light and dark in one press. The place and look are the maintainer's pick.
+  - Until it is pressed, Plato follows the device, as today. After that it stays as chosen, also after a reload and when the device changes.
+  - When a press brings back what the device shows at that moment, Plato follows the device again.
+  - Each browser, and the phone app, keeps its own choice. It applies to every page of Plato; the player has no button, and the phone app's own "can't be reached" page (FR-006) always follows the device.
+
 ### Changes to the Baseline
 
 - v1 Assumptions: Plato is still desktop-first in a browser, and also has a phone app (FR-006).
 - v1.1 FR-001: the passcode still protects Plato, now reached only from the learner's private network (FR-002).
 - v1.2 FR-009 and v1.4 FR-005: the reason a part was not built is a plain sentence; the technical one moves to the build's activity (FR-010).
 - v1.3 FR-012: on a later learning day, the resume line says how long ago the learner stopped (FR-009).
+- The **D** key, which switched light and dark and was shown nowhere, no longer does anything (FR-011).
 - Deployment: the documented way to run Plato on the learner's computer is the always-running service; the Docker deployment stays for servers.
 
 ### Key Entities
@@ -157,6 +165,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 - **SC-003** — With a fake clock over 3 days and a fake builder running: exactly 3 backups are made; a page requested while a backup runs answers within twice its time without one, measured; the build finishes. A backup dated 30 days back stays and one 31 days back is removed. A backup made to fail leaves the earlier ones and is made the next day. One backup restored on a test copy brings back that day's courses and progress, and ChatGPT shows _Not connected_.
 - **SC-004** — With a fake clock and the learner's time zone set: a lesson left halfway through Read at 03:59 and resumed at 04:01 shows the wireframes' line for 1 day ago above the saved section's heading, with **Read from the start**; resumed 3 learning days later, the line for 3 days; left at 04:01 and resumed at 23:59 the same learning day, it shows "Picking up where you stopped". A lesson with no saved section shows neither. **Read from the start** works from both lines. Showing the line makes no model call.
 - **SC-005** — With a fake builder failing each step's checks in turn: the reason on Syllabus, Today and the build page is the wireframes' sentence for that step, contains no `/`, no slug and no "more problems", and the build's activity still holds the full reason. A request declined at Key questions still shows the model's own reason.
+- **SC-006** — On the phone's and the computer's layout, with the device set to light: Plato is light; one press makes it dark, and it is still dark after a reload, on a lesson step, and after the device goes dark and back to light. A second press makes it light, and it then follows the device to dark. The same holds with light and dark swapped. A choice in one browser changes nothing in another. The player has no button, and the **D** key changes nothing.
 
 ## Assumptions
 
