@@ -112,6 +112,35 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertFalse(events.contains("lost"))
   }
 
+  /// D43: a page change is tried again too, for the page asked for and not the one it leaves.
+  func testAPageChangeIsTriedAgain() throws {
+    app.launch()
+    expect(link("Lesson 3"))
+    plato.awayAtFirst(for: 2, .status(502))
+    link("Lesson 3").tap()
+    expect(page("Spring tides"))
+    XCTAssertGreaterThan(plato.requests(to: "/lesson").count, 2)
+    XCTAssertEqual(plato.requests(to: "/").count, 1)
+    XCTAssertFalse(events.contains("lost"))
+  }
+
+  /// D43: a page on its way that another tap replaces is no failure.
+  func testAPageReplacedByAnotherIsNoFailure() throws {
+    plato.on("/", .page("Today", "<a href='/slow'>Slow</a><a href='/lesson'>Lesson 3</a>"))
+    plato.on("/slow", .silent)
+    app.launch()
+    expect(link("Slow"))
+    link("Slow").tap()
+    sleep(1)
+    XCTAssertEqual(plato.requests(to: "/slow").count, 1)
+    link("Lesson 3").tap()
+    expect(page("Spring tides"))
+    sleep(6)  // the replaced page's time would be up
+    XCTAssertTrue(page("Spring tides").exists)
+    XCTAssertNotNil(plato.requests(to: "/slow").first?.cutOff)
+    XCTAssertFalse(events.contains("lost"))
+  }
+
   func testTryAgainAfterOpening() throws {
     goAway(.s502)
     app.launch()
