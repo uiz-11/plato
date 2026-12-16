@@ -147,6 +147,7 @@ final class PlatoPage: UIView {
 
   /// A page opened again at its own address is reloaded: loading an address with a `#` again would only move in it.
   private func loadNow(_ request: URLRequest) {
+    Trace.add("load.began")
     loading = request
     navigation = nil  // the try before this one, if it is still ending, is not this load's
     let isStart = waitsForStart && !hasStarted
@@ -232,6 +233,7 @@ extension PlatoPage: WKNavigationDelegate {
       loadOnReturn = nil  // the learner has moved on from what was left
     }
     navigation = started
+    Trace.add("load.asked")
     guard !isAsked else { return }
     isAsked = true
     // The start is over, however long it took: Plato gets its whole 6 s from here.
@@ -245,6 +247,7 @@ extension PlatoPage: WKNavigationDelegate {
     decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void
   ) {
     guard response.isForMainFrame else { return decisionHandler(.allow) }
+    Trace.add("load.answered")
     if let status = (response.response as? HTTPURLResponse)?.statusCode, Reach.isDown(status) {
       decisionHandler(.cancel)
       tryFailed()
