@@ -68,3 +68,8 @@ next-env.d.ts
 /.pipeline/
 # ChatGPT credentials beside a development database (lib/chatgpt/credentials.ts)
 /credentials/
+
+# the phone app (v1.6 D41): the computer's private-network name, and Xcode's output
+/ios/plato-host.txt
+/ios/build/
+xcuserdata/
