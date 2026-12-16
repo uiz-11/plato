@@ -137,6 +137,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 - v1 Assumptions: Plato is still desktop-first in a browser, and also has a phone app (FR-006).
 - v1 FR-025: on the phone, the scope exclusions on _Syllabus_ may start short; the policy note never does (FR-012).
+- v1 FR-028: the _general knowledge_ label is no longer shown to the learner, on text already built too; the check before publication stays the same, and _uncertain_ and _contested_ still show.
 - v1.1 FR-001: the passcode still protects Plato, now reached only from the learner's private network (FR-002).
 - v1.2 FR-009 and v1.4 FR-005: the reason a part was not built is a plain sentence; the technical one moves to the build's activity (FR-010).
 - v1.3 FR-012: on a later learning day, the resume line says how long ago the learner stopped (FR-009).
