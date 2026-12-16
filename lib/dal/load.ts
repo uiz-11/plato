@@ -12,6 +12,7 @@ import type { Db } from "@/lib/db/client"
 import {
   attempt,
   build,
+  buildStage,
   conceptSchedule,
   courseRequest,
   lessonProgress,
@@ -276,6 +277,20 @@ export function readRequests(db: Conn) {
  * status of lessons and checkpoints (v1.2 D17, D31).
  */
 export function readRequestBuilds(db: Conn): Array<RequestBuild & PartBuild> {
+  // The tries each failed step took: a request Key questions declined failed
+  // before its last (v1.6 FR-010).
+  const failed = new Map(
+    db
+      .select({
+        buildId: buildStage.buildId,
+        stage: buildStage.stage,
+        attempts: buildStage.attempts,
+      })
+      .from(buildStage)
+      .where(eq(buildStage.status, "failed"))
+      .all()
+      .map((f) => [`${f.buildId}/${f.stage}`, f.attempts])
+  )
   return db
     .select({
       id: build.id,
@@ -288,9 +303,17 @@ export function readRequestBuilds(db: Conn): Array<RequestBuild & PartBuild> {
       courseId: build.courseId,
       targetKind: build.targetKind,
       targetId: build.targetId,
+      stage: build.stage,
     })
     .from(build)
     .all()
+    .map((b) => ({
+      ...b,
+      failedAttempts:
+        b.state === "not_built"
+          ? (failed.get(`${b.id}/${b.stage}`) ?? null)
+          : null,
+    }))
 }
 
 export interface LessonRef {

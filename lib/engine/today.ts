@@ -1,7 +1,7 @@
 // Today (§7.8, spec F8, WF-A1, WF-A2): the session line, the card and the
 // rows below it. Everything here is derived on read.
 
-import { oneLineReason } from "@/lib/builds/present"
+import { failureSentence, oneLineReason, partLabel } from "@/lib/builds/present"
 import { isActiveBuildState, type ActiveBuildState } from "@/lib/builder/types"
 import type { BuildBlock } from "@/lib/chatgpt/state"
 import type { PublishedEntry } from "@/lib/content/schema"
@@ -376,7 +376,19 @@ function unbuiltNext(
     detail: block
       ? `${name} can't be built until then. Built lessons still work.`
       : status.status === "not_built"
-        ? oneLineReason(status.reason)
+        ? oneLineReason(
+            failureSentence(
+              status.reason,
+              status.stage
+                ? {
+                    kind: "part",
+                    stage: status.stage,
+                    part: partLabel(name),
+                    offered: !input.buildBlock,
+                  }
+                : null
+            )
+          )
         : status.status === "planned"
           ? // Nothing is queued, so it will not show up on its own.
             "Build it from the course's Syllabus."
@@ -480,6 +492,15 @@ export function todayRows(
           text: r.text,
           buildId: rowBuild(r.id, s, builds),
           ...s,
+          // The reason as one plain sentence (v1.6 FR-010).
+          ...(s.status === "not_built"
+            ? {
+                reason: failureSentence(
+                  s.reason,
+                  s.failure && { kind: "course", ...s.failure }
+                ),
+              }
+            : {}),
         },
       ]
     })

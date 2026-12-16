@@ -73,7 +73,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 4 — User Story 5 · Failure reasons in plain words (Priority: P3)
 
-- [ ] T009 [P] [US5] The failure sentences and the failed step's row (plan: [Failure sentences](plan.md#failure-sentences); wireframes D). Verify, with the fixture builder failing each step's checks:
+- [x] T009 [P] [US5] The failure sentences and the failed step's row (plan: [Failure sentences](plan.md#failure-sentences); wireframes D). Verify, with the fixture builder failing each step's checks:
   - For each of the seven rows of the wireframes' table, every place the wireframes show that kind of build (D1–D6), and what the build page tells a screen reader, gives that row's exact sentence, with no `/`, slug or "more problem"; the build's activity holds the full technical reason.
   - The second part is missing in each state the wireframes' second table names: for a course build, replaced by a later build and request published; for a lesson or checkpoint build, replaced by a later build and ChatGPT blocking builds. A course build keeps it while ChatGPT blocks builds.
   - A declined request keeps the model's own reason in every place, a course missing on this server keeps its line, and a build that failed before v1.6 (a v1.5 database) shows the sentence.

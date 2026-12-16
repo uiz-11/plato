@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  failureSentence,
+  isDeclined,
+  partLabel,
   oneLineReason,
   activityByStage,
   announcement,
@@ -649,5 +652,110 @@ describe("the sidebar's Pause all / Resume all button (v1.4 B9; D55)", () => {
       pause: "Pause all builds",
       resume: "Resume all builds",
     })
+  })
+})
+
+// v1.6 FR-010; wireframes D: one plain sentence per failed step.
+describe("failure sentences", () => {
+  const RAW = "passages/a.md: unsupported claim (and 69 more problems)"
+  const course = (
+    stage: Parameters<typeof failureSentence>[1] extends infer F
+      ? F extends { kind: "course"; stage: infer S }
+        ? S
+        : never
+      : never,
+    offered: boolean
+  ) => failureSentence(RAW, { kind: "course", stage, declined: false, offered })
+  const part = (stage: "write" | "check" | "publish", offered: boolean) =>
+    failureSentence(RAW, { kind: "part", stage, part: "Lesson 4", offered })
+
+  it("words the four course rows, with and without the second part", () => {
+    const second = "; you can edit your request or rebuild it from a step."
+    expect(course("key_questions", true)).toBe(
+      `The key questions for this course didn't pass Plato's checks${second}`
+    )
+    expect(course("scope", true)).toBe(
+      `The course outline didn't pass Plato's checks${second}`
+    )
+    expect(course("research", true)).toBe(
+      `The sources for this course didn't pass Plato's checks${second}`
+    )
+    expect(course("publish", true)).toBe(
+      `The course couldn't be published${second}`
+    )
+    expect(course("research", false)).toBe(
+      "The sources for this course didn't pass Plato's checks."
+    )
+  })
+
+  it("words the three part rows", () => {
+    expect(part("write", true)).toBe(
+      "Lesson 4's draft didn't pass Plato's checks; you can try again."
+    )
+    expect(part("check", true)).toBe(
+      "Lesson 4 didn't pass Plato's review; you can try again."
+    )
+    expect(part("publish", true)).toBe(
+      "Lesson 4 couldn't be added to the course; you can try again."
+    )
+    expect(part("check", false)).toBe("Lesson 4 didn't pass Plato's review.")
+  })
+
+  it("names no file, slug or count of problems, and fits one line", () => {
+    for (const offered of [true, false])
+      for (const s of [
+        course("key_questions", offered),
+        course("scope", offered),
+        course("research", offered),
+        course("publish", offered),
+        part("write", offered),
+        part("check", offered),
+        part("publish", offered),
+      ]) {
+        expect(s).not.toMatch(/\/|more problem|\.md/)
+        expect(s.length).toBeLessThanOrEqual(120)
+      }
+  })
+
+  it("keeps the model's own reason for a declined request", () => {
+    expect(isDeclined("key_questions", 1)).toBe(true)
+    expect(isDeclined("key_questions", 3)).toBe(false)
+    expect(isDeclined("scope", 1)).toBe(false)
+    expect(
+      failureSentence("Too broad.", {
+        kind: "course",
+        stage: "key_questions",
+        declined: true,
+        offered: false,
+      })
+    ).toBe("Too broad.")
+  })
+
+  it("keeps a reason with no failure to word", () => {
+    expect(failureSentence("Its course can't be opened.", null)).toBe(
+      "Its course can't be opened."
+    )
+    expect(failureSentence(RAW, undefined)).toBe(RAW)
+  })
+
+  it("names a part by its label", () => {
+    expect(partLabel("Lesson 3: Why leap years exist")).toBe("Lesson 3")
+    expect(partLabel("Checkpoint 1")).toBe("Checkpoint 1")
+    expect(partLabel("Lesson 4 from Recall")).toBe("Lesson 4")
+  })
+
+  it("says the sentence to a screen reader", () => {
+    const d: BuildDetail = {
+      ...summary(),
+      state: "not_built",
+      notBuiltReason: RAW,
+      requestText: "x",
+      stages: [],
+      activity: [],
+      runningStep: null,
+    }
+    expect(announcement(d, "Lesson 4 didn't pass Plato's review.")).toBe(
+      "Not built: Lesson 4 didn't pass Plato's review."
+    )
   })
 })

@@ -5,6 +5,7 @@ import { bootAt } from "@/lib/builds/app"
 import { acknowledgeNotices } from "@/lib/builds/notices"
 import { buildEventStream } from "@/lib/builds/stream"
 import { now } from "@/lib/clock"
+import { readBuildBlock } from "@/lib/dal/chatgpt"
 import { getDb } from "@/lib/db/client"
 
 // The shell's build event stream (spec FR-014, FR-016; plan: Live progress
@@ -31,6 +32,7 @@ export async function GET(request: Request) {
     bootAt,
     buildId: url.searchParams.get("build"),
     notices: url.searchParams.get("notices") !== "0",
+    blocked: () => readBuildBlock() !== null,
     signal: request.signal,
   })
   return new Response(stream, {
