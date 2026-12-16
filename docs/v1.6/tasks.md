@@ -36,9 +36,11 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Killed midway, a backup leaves no folder that counts as one or that `db:restore` is pointed to by the README, and the next start makes that day's. An upgrade staged while a backup runs is applied after the backup is complete.
   - A restart on a day that has a backup makes none. Without `PLATO_SERVICE`, none is made over the same 3 days.
   - One of these backups, restored on a test copy by the README's steps for the service, brings back that day's courses and progress, and ChatGPT shows _Not connected_.
-- [ ] T004 [US2] Set Plato up on the maintainer's computer, with her there (plan: [On the computer](plan.md#on-the-computer), [The Plato app on the computer](plan.md#the-plato-app-on-the-computer)). Includes `Plato.app`, the "On your own computer" part of `docs/deployment.md`, and the line in `docs/contributing.md` on where real builds are submitted. Write the steps, with how to undo each, and have them reviewed before the day. Verify:
-  - Before the move, with a test copy of Plato behind the private-network address: a fixture build's progress shows on the phone within 2 s of the computer, so the proxy does not hold the event stream back; and after the computer sleeps for at least 10 minutes during a fixture build, the build finishes as SC-001 says.
-  - The database's courses, progress and passcode compare equal before and after the move, and ChatGPT shows _Connected_ without reconnecting.
+- [ ] T004 [US2] Set Plato up on the maintainer's computer, with her there (plan: [On the computer](plan.md#on-the-computer), [The Plato app on the computer](plan.md#the-plato-app-on-the-computer)). Includes `Plato.app` and the "On your own computer" part of `docs/deployment.md`. Write the steps, with how to undo each, and have them reviewed before the day. Verify:
+  - Before the set-up, with a test copy of Plato behind the private-network address: a fixture build's progress shows on the phone within 2 s of the computer, so the proxy does not hold the event stream back; and after the computer sleeps for at least 10 minutes during a fixture build, the build finishes as SC-001 says.
+  - Before the first start, `data/` is empty. `Plato.app` opens the passcode page, which takes the passcode the maintainer chose; Today shows no courses; and ChatGPT shows _Connected_ after she connects once there. After a restart of the service, her browser is still signed in and ChatGPT still shows _Connected_. No build runs.
+  - The passcode was typed without being shown, and it is not in the plist, the log or the shell's history. A passcode under 20 characters is refused before anything is installed.
+  - In each folder on the computer that already held Plato data, the list of files with their sizes and modification times is the same before and after the set-up.
   - From her phone with the private network on, Safari opens Plato over HTTPS with no warning, and plain HTTP gets no answer. With the private network off, on the same Wi-Fi, neither the name nor the computer's Wi-Fi address answers.
   - `Plato.app` is in Applications and the Dock and opens `http://127.0.0.1:3000/`, with Plato's icon.
 
@@ -86,12 +88,12 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 ## Phase 6 — Release
 
 - [ ] T011 Pass CI and the plan's [release checks](plan.md#release-checks): SC-001 on the maintainer's computer and SC-002 on her phone, on the release build. Builds in SC-001 use the fixture builder on a test copy, never her data or her plan. Two of SC-001's checks are done this way:
-  - _Connecting ChatGPT succeeds_: the maintainer connects for real on an empty test copy of the release at its own `127.0.0.1` address, then the team deletes that copy with its credentials. Nobody chooses **Disconnect** there: it revokes the session at ChatGPT, and whether that would also end the always-running Plato's is not known. No build runs.
+  - _After the set-up_ and _connecting ChatGPT succeeds_: T004's results count, since both happen once, on her real Plato. If the code that connects ChatGPT changed between T004's commit and the release, she connects again on an empty test copy of the release at its own `127.0.0.1` address, and the team then deletes that copy with its credentials. Nobody chooses **Disconnect** there: it revokes the session at ChatGPT, and whether that would also end the always-running Plato's is not known. No build runs.
   - _A public address gets no answer_: from her phone on cellular with the private network off, the computer's private-network name, and the home's public address on ports 443 and 3000, give no answer; Funnel is off in `tailscale funnel status`.
 
   Record the results in `plan.md`.
 
-**Time reserved** — 3 days for QA after T001–T010 merge, not cut. SC-002's five launches start on day 1 and run over 2 of them, beside the sleep, shutdown and upgrade checks of SC-001; a new phone build starts those 2 days again. The maintainer is needed for one block with her phone, for connecting ChatGPT on the test copy, and for logging out and in and turning the computer off. Those last two end every session on the computer, so the team saves its work first and they come last in the day.
+**Time reserved** — 3 days for QA after T001–T010 merge, not cut. SC-002's five launches start on day 1 and run over 2 of them, beside the sleep, shutdown and upgrade checks of SC-001; a new phone build starts those 2 days again. The maintainer is needed for one block with her phone, and for logging out and in and turning the computer off. Those last two end every session on the computer, so the team saves its work first and they come last in the day.
 
 ## Dependencies & Execution Order
 
@@ -114,5 +116,5 @@ Two engineers: one takes T001 → T002 → T003 → T004, the other T006 → T00
 ## Notes
 
 - T005 and T009 both change `build-view.tsx`; whichever merges later merges `main`, reruns the full suite and asks for review on the new head.
-- Until T004, the maintainer's Plato is started as today, from `main` at v1.5 or later, and the old data folder stays where it is.
+- Plato data already on the maintainer's computer stays where it is, before and after T004.
 - Test data uses made-up course and source names.
