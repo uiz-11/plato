@@ -22,8 +22,11 @@ final class PlatoPage: UIView {
   private let pill = PillView()
   private var pillTop: NSLayoutConstraint!
 
-  /// The main frame's load from its start to its response.
+  /// The main frame's load from its start until its page begins to draw.
   private var loading: URLRequest?
+  /// That load's navigation, and whether the page started it rather than the app.
+  private var navigation: WKNavigation?
+  private var isPages = false
   /// The request the web view last asked about, which a load that starts now is for.
   private var candidate: URLRequest?
   private var deadline: Date?
@@ -31,10 +34,12 @@ final class PlatoPage: UIView {
   private var isAsked = false
   private var loadTimer: Timer?
   private var retryTimer: Timer?
-  /// What to load when the app is back: a load that the background stopped, or the last page when iOS closed the
-  /// web content (D50).
+  /// What to load once Plato answers: a load that the background stopped, or the last page when it was cut off
+  /// partway or iOS closed the web content (D50).
   private var loadOnReturn: URL?
   private var isPaused = false
+  /// The page on screen was cut off, and has been loaded again once.
+  private var wasCutOff = false
 
   var isLoading: Bool { loading != nil }
 
@@ -110,11 +115,15 @@ final class PlatoPage: UIView {
   /// The app is in the background: a page on its way is loaded again on return.
   func pause() {
     isPaused = true
-    if let unfinished = loading, unfinished.isGet { loadOnReturn = unfinished.url }
+    if let unfinished = loading {
+      if unfinished.isGet { loadOnReturn = unfinished.url }
+    } else if web.isLoading {
+      loadOnReturn = lastPage  // only part of it is here
+    }
     stop()
   }
 
-  /// Plato is there again: loads what [pause] left.
+  /// Plato is there: loads what [pause], or a connection that went, left unfinished.
   func resume() {
     isPaused = false
     guard let url = loadOnReturn else { return }
@@ -131,6 +140,7 @@ final class PlatoPage: UIView {
   /// A page opened again at its own address is reloaded: loading an address with a `#` again would only move in it.
   private func loadNow(_ request: URLRequest) {
     loading = request
+    navigation = nil  // the try before this one, if it is still ending, is not this load's
     if deadline == nil { startClock(Reach.loadLimit) }
     if let url = request.url, url == lastPage { web.reload() } else { web.load(request) }
   }
@@ -150,12 +160,15 @@ final class PlatoPage: UIView {
     retryTimer?.invalidate()
     deadline = nil
     isAsked = false
+    isPages = false
+    navigation = nil
     loading = nil
   }
 
   /// One try failed: another after 0.5 s while the 6 s last, unless it would send a form again.
   private func tryFailed() {
     guard let request = loading, let deadline else { return }
+    navigation = nil
     guard request.isGet, deadline.timeIntervalSinceNow > Reach.retryAfter else { return loadFailed() }
     retryTimer?.invalidate()
     retryTimer = Timer.scheduledTimer(withTimeInterval: Reach.retryAfter, repeats: false) { [weak self] _ in
@@ -190,12 +203,15 @@ extension PlatoPage: WKNavigationDelegate {
     decisionHandler(.allow)
   }
 
-  func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+  func webView(_ webView: WKWebView, didStartProvisionalNavigation started: WKNavigation!) {
     // The app's own load, a retry included, keeps its clock. Any other is the page's: a link, a form, a script's.
     if loading?.url != candidate?.url || loading == nil {
       endLoad()
       loading = candidate
+      isPages = true
+      loadOnReturn = nil  // the learner has moved on from what was left
     }
+    navigation = started
     guard !isAsked else { return }
     isAsked = true
     startClock(Reach.timeout)
@@ -211,24 +227,32 @@ extension PlatoPage: WKNavigationDelegate {
       tryFailed()
       return
     }
-    endLoad()
     decisionHandler(.allow)
   }
 
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-    endLoad()  // a page from the web view's own memory has no response to end it
+    endLoad()
     delegate?.pageDidShow(self)
   }
 
   func webView(
-    _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error
+    _ webView: WKWebView, didFailProvisionalNavigation failed: WKNavigation!, withError error: Error
   ) {
-    if !error.isStop { tryFailed() }
+    guard error.isStop else { return tryFailed() }
+    // The page gave its own load up, with none in its place: it stays as it is. The app's own load always ends in
+    // a page or in a failure, so it keeps its clock.
+    if isPages, failed === navigation { endLoad() }
   }
 
-  /// The connection went in the middle of a page that had begun: ask whether Plato is still there.
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { wasCutOff = false }
+
+  /// The connection went in the middle of a page that had begun: ask whether Plato is still there, and load the page
+  /// again if so. Once only: a page that is cut off each time stays as far as it came.
   func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-    if !error.isStop { delegate?.pageAsksForCheck(self) }
+    guard !error.isStop else { return }
+    if !wasCutOff { loadOnReturn = lastPage }
+    wasCutOff = true
+    delegate?.pageAsksForCheck(self)
   }
 
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

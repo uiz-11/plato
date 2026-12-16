@@ -23,13 +23,18 @@ final class SourcesTests: PlatoTestCase {
         <style>b{display:none}li:target b{display:inline}main{padding-bottom:57px}</style>
         <a href="#main">Skip to content</a>
         <div data-slot="phone-header"><a href="/settings">Settings</a></div>
-        <div data-slot="build-indicator"><a href="/build">Building</a></div>
+        <div data-slot="build-line"><a data-slot="build-indicator" href="/build">Building</a>
+          <button>Pause all builds</button></div>
         <div data-slot="course-header"><button>Course menu</button></div>
         <div data-slot="course-tabs"><a href="/courses/c">Syllabus</a></div>
         <div data-slot="connection-notice"><button>Got it</button></div>
         <div data-slot="phone-tabs"><a href="/">Today tab</a></div>
         <div id="late" hidden><ul>\(rows)</ul></div>
-        <script>setTimeout(() => {
+        <script>
+        if (typeof EventSource !== "undefined") {
+          document.querySelector("main").insertAdjacentHTML("afterbegin", "<button>Open course</button>")
+        }
+        setTimeout(() => {
           const late = document.getElementById("late")
           document.querySelector("main").append(...late.childNodes)
         }, 400)</script>

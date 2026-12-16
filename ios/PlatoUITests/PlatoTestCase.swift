@@ -70,6 +70,14 @@ class PlatoTestCase: XCTestCase {
     app.activate()
   }
 
+  /// The page [title], of which only the top arrives: the link at its end does not.
+  func half(_ title: String, cut: Bool = false) -> FakePlato.Answer {
+    var answer = FakePlato.Answer.page(title, "<p>\(String(repeating: "Water. ", count: 1000))</p><a href='/next'>Next lesson</a>")
+    answer.part = answer.body.utf8.count - 200
+    answer.cut = cut
+    return answer
+  }
+
   /// When the app wrote down the last [event].
   func time(of event: String) throws -> TimeInterval {
     try XCTUnwrap(trace.last { $0["event"] == event }.flatMap { Double($0["at"] ?? "") }, "no \(event) in \(events)")

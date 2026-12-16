@@ -130,6 +130,62 @@ final class ReturningTests: PlatoTestCase {
     expect(cantReach)
   }
 
+  /// Leaving stops a page that is still arriving: it is loaded again on return, not given back in part (D50).
+  func testLeavingWhileAPageArrives() throws {
+    plato.on("/", .page("Today", "<a href='/lesson'>Lesson 3</a>"))
+    plato.on("/lesson", half("Spring tides"))
+    app.launch()
+    expect(link("Lesson 3"))
+    link("Lesson 3").tap()
+    expect(page("Spring tides"))
+    XCTAssertFalse(link("Next lesson").exists)
+    switchAway { plato.on("/lesson", .page("Spring tides", "<a href='/next'>Next lesson</a>")) }
+    expect(link("Next lesson"))
+    XCTAssertEqual(plato.requests(to: "/lesson").count, 2)
+    XCTAssertFalse(events.contains("lost"))
+  }
+
+  /// The same before anything of the first page has come: the launch screen does not stay for good.
+  func testLeavingWhileTheFirstPageArrives() throws {
+    var head = FakePlato.Answer.page("Today")
+    head.part = 0
+    plato.on("/", head)
+    app.launch()
+    expect(app.otherElements["launch"])
+    let end = Date(timeIntervalSinceNow: 4)
+    while plato.requests(to: "/").isEmpty, Date() < end { usleep(50_000) }
+    usleep(500_000)  // its answer has come
+    XCTAssertFalse(events.contains("shown"))
+    switchAway { plato.on("/", .page("Today")) }
+    expect(page("Today"))
+    XCTAssertFalse(app.otherElements["launch"].exists)
+    XCTAssertEqual(plato.requests(to: "/").count, 2)
+  }
+
+  /// What was being loaded when the app was left is forgotten once **Try again** has opened a page.
+  func testAnOldLoadDoesNotComeBack() throws {
+    plato.on("/", .page("Today", "<a href='/lesson'>Lesson 3</a>"))
+    app.launch()
+    expect(link("Lesson 3"))
+    switchAway { goAway(.refused) }
+    expect(cantReach)
+    try comeBack()
+    plato.on("/", .silent)
+    tryAgain.tap()
+    let end = Date(timeIntervalSinceNow: 5)
+    while plato.requests(to: "/").count < 2, Date() < end { usleep(50_000) }
+    switchAway { plato.on("/", .page("Today", "<a href='/lesson'>Lesson 3</a>")) }
+    expect(link("Lesson 3"))
+    link("Lesson 3").tap()
+    expect(page("Spring tides"))
+    let before = plato.requests(to: "/").count
+    switchAway()
+    expect(link("Next lesson"))
+    sleep(2)
+    XCTAssertTrue(page("Spring tides").exists)
+    XCTAssertEqual(plato.requests(to: "/").count, before)
+  }
+
   func testSwitchingBackToCantReach() throws {
     app.launch()
     expect(page("Today"))

@@ -125,6 +125,7 @@ final class PlatoViewController: UIViewController {
 
   private func tryAgain() {
     stopEverything()
+    page.forgetPause()
     phase = .trying
     cantReach.show(.trying)
     run { [self] answered in
@@ -141,7 +142,10 @@ final class PlatoViewController: UIViewController {
     }
     reportedMeanwhile = false
     run { [self] answered in
-      if !answered { showCantReach() } else if reportedMeanwhile { checkQuietly() }
+      guard answered else { return showCantReach() }
+      if reportedMeanwhile { return checkQuietly() }
+      page.resume()
+      sheet?.page.resume()
     }
   }
 
@@ -235,13 +239,18 @@ extension PlatoViewController: PlatoPageDelegate {
     Trace.add("shown", ["path": shown.lastPage?.path() ?? ""])
     switch phase {
     case .returning: if check == nil { showPageWhenLoaded() }
-    case .opening, .trying: showPage()
+    case .opening: showPage()
+    case .trying: if check == nil { showPage() }  // else the page moved by itself: the check decides
     case .open: paint()
     case .lost: break
     }
   }
 
-  func pageDidFail(_ failed: PlatoPage) { showCantReach(still: phase == .trying) }
+  func pageDidFail(_ failed: PlatoPage) {
+    // A page can still move by itself under "Can't reach Plato"; only the app's own try counts there.
+    if phase == .lost || phase == .trying && check != nil { return }
+    showCantReach(still: phase == .trying)
+  }
 
   func pageAsksForCheck(_ page: PlatoPage) { checkQuietly() }
 

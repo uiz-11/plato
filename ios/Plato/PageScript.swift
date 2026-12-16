@@ -47,11 +47,13 @@ enum PageScript {
     """
 
   /// D52, in the sheet: only the sources show, and the page moves to the one tapped once its row is drawn, as the
-  /// row comes after the page has looked for its `#`.
+  /// row comes after the page has looked for its `#`. Without `EventSource`, Plato opens no event stream, so a build's
+  /// notice waits for a page of the main web view and is not taken as seen here.
   static let onlySources = """
     (() => {
+      window.EventSource = undefined
       const style = document.createElement("style")
-      const hidden = ["phone-header", "phone-tabs", "build-indicator", "course-header", "course-tabs",
+      const hidden = ["phone-header", "phone-tabs", "build-line", "course-header", "course-tabs",
         "connection-notice"].map((slot) => `[data-slot="${slot}"]`)
       hidden.push('a[href="#main"]')
       style.textContent = hidden.join() + "{display:none!important} main{padding-bottom:0!important}"

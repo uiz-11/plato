@@ -12,6 +12,9 @@ final class FakePlato: @unchecked Sendable {
     var after: TimeInterval = 0
     /// The request is taken and never answered.
     var never = false
+    /// Only so many bytes of the body are sent, and then the connection is held, or cut when [cut] is set.
+    var part: Int?
+    var cut = false
 
     static func page(_ title: String, _ body: String = "") -> Answer {
       Answer(
@@ -164,6 +167,18 @@ final class FakePlato: @unchecked Sendable {
       var head = "HTTP/1.1 \(answer.status) Fake\r\nContent-Type: \(answer.type)\r\nContent-Length: \(body.count)\r\n"
       for (name, value) in answer.headers { head += "\(name): \(value)\r\n" }
       head += "Connection: close\r\n\r\n"
+      if let part = answer.part {
+        sent = answer.cut
+        return connection.send(
+          content: Data(head.utf8) + body.prefix(part),
+          completion: .contentProcessed { [weak self] _ in
+            guard answer.cut else { return }
+            self?.queue.asyncAfter(deadline: .now() + 0.5) {
+              connection.forceCancel()
+              self?.connections[id] = nil
+            }
+          })
+      }
       connection.send(
         content: Data(head.utf8) + body, isComplete: true,
         completion: .contentProcessed { [weak self] _ in
