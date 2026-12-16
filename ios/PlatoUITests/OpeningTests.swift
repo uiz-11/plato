@@ -49,6 +49,25 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertFalse(events.contains("lost"))
   }
 
+  func testOtherAnswersArePlatosWhenAPageChanges() throws {
+    for status in [404, 500] {
+      plato.on("/lesson", .status(status))
+      app.launch()
+      expect(link("Lesson 3"))
+      link("Lesson 3").tap()
+      expect(page("Answer \(status)"))
+      XCTAssertFalse(events.contains("lost"))
+      app.terminate()
+    }
+    plato.on("/lesson", FakePlato.Answer(status: 307, headers: ["Location": "/unlock"]))
+    plato.on("/unlock", .page("Enter your passcode"))
+    app.launch()
+    expect(link("Lesson 3"))
+    link("Lesson 3").tap()
+    expect(page("Enter your passcode"))
+    XCTAssertFalse(events.contains("lost"))
+  }
+
   /// The launch screen stays until the page is here: never a blank page.
   func testLateAnswerWhenOpening() throws {
     var late = FakePlato.Answer.page("Today")
@@ -60,6 +79,18 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertFalse(app.otherElements["launch"].exists)
     XCTAssertFalse(events.contains("lost"))
     XCTAssertGreaterThan(try time(of: "open") - time(of: "opening"), 4.4)
+  }
+
+  /// D43: the web view's own start, a second or more, is not taken from Plato's 6 s.
+  func testTheWebViewsStartIsNotPlatos() throws {
+    var late = FakePlato.Answer.page("Today")
+    late.after = 5.2
+    plato.on("/", late)
+    app.launch()
+    expect(page("Today"))
+    XCTAssertFalse(events.contains("lost"))
+    let asked = try XCTUnwrap(plato.requests(to: "/").first).at.timeIntervalSince1970
+    XCTAssertGreaterThan(asked - (try time(of: "opening")), 0.8, "the web view was there at once: this proves nothing")
   }
 
   func testPlatoThatAnswersAfterTwoSeconds() throws {

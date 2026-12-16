@@ -27,6 +27,8 @@ final class PlatoPage: UIView {
   /// The request the web view last asked about, which a load that starts now is for.
   private var candidate: URLRequest?
   private var deadline: Date?
+  /// Whether the load's first request has left, which starts its 6 s (D43).
+  private var isAsked = false
   private var loadTimer: Timer?
   private var retryTimer: Timer?
   /// What to load when the app is back: a load that the background stopped, or the last page when iOS closed the
@@ -129,13 +131,16 @@ final class PlatoPage: UIView {
   /// A page opened again at its own address is reloaded: loading an address with a `#` again would only move in it.
   private func loadNow(_ request: URLRequest) {
     loading = request
-    if deadline == nil { startClock() }
+    if deadline == nil { startClock(Reach.loadLimit) }
     if let url = request.url, url == lastPage { web.reload() } else { web.load(request) }
   }
 
-  private func startClock() {
-    deadline = Date(timeIntervalSinceNow: Reach.timeout)
-    loadTimer = Timer.scheduledTimer(withTimeInterval: Reach.timeout, repeats: false) { [weak self] _ in
+  /// Gives the load [seconds] from now, or what is left of the time it has when that is less.
+  private func startClock(_ seconds: TimeInterval) {
+    let end = min(Date(timeIntervalSinceNow: seconds), deadline ?? .distantFuture)
+    deadline = end
+    loadTimer?.invalidate()
+    loadTimer = Timer.scheduledTimer(withTimeInterval: end.timeIntervalSinceNow, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated { self?.loadFailed() }
     }
   }
@@ -144,6 +149,7 @@ final class PlatoPage: UIView {
     loadTimer?.invalidate()
     retryTimer?.invalidate()
     deadline = nil
+    isAsked = false
     loading = nil
   }
 
@@ -186,10 +192,13 @@ extension PlatoPage: WKNavigationDelegate {
 
   func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
     // The app's own load, a retry included, keeps its clock. Any other is the page's: a link, a form, a script's.
-    guard loading?.url != candidate?.url || loading == nil else { return }
-    endLoad()
-    loading = candidate
-    startClock()
+    if loading?.url != candidate?.url || loading == nil {
+      endLoad()
+      loading = candidate
+    }
+    guard !isAsked else { return }
+    isAsked = true
+    startClock(Reach.timeout)
   }
 
   func webView(

@@ -39,12 +39,25 @@ final class SourcesTests: PlatoTestCase {
   private var done: XCUIElement { app.navigationBars["Sources"].buttons["Done"] }
   private var sources: XCUIElement { app.webViews["sources"] }
 
+  /// Where [element] is once the page has stopped scrolling: its last point can come after the app is idle.
+  private func settled(_ element: XCUIElement) -> CGRect {
+    var frame = element.frame
+    var same = 0
+    for _ in 0..<50 where same < 5 {
+      usleep(100_000)
+      same = element.frame == frame ? same + 1 : 0
+      frame = element.frame
+    }
+    XCTAssertEqual(same, 5, "the page never stopped")
+    return frame
+  }
+
   private func openSheet() -> CGRect {
     app.launch()
     let number = link("Source 25")
     expect(number)
     while !number.isHittable { app.swipeUp(velocity: .slow) }
-    let frame = number.frame
+    let frame = settled(number)
     number.tap()
     expect(done)
     return frame

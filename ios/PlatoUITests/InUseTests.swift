@@ -28,6 +28,20 @@ final class InUseTests: PlatoTestCase {
     }
   }
 
+  /// An action that Plato answers with an error is the page's to show: the app does not even check.
+  func testOtherAnswersToAnActionArePlatos() throws {
+    app.launch()
+    expect(app.webViews.buttons["Save"])
+    for (n, status) in [404, 500].enumerated() {
+      plato.on("/act", .status(status))
+      app.webViews.buttons["Save"].tap()
+      sleep(1)
+      XCTAssertEqual(plato.requests(to: "/act").count, n + 1)
+    }
+    XCTAssertEqual(plato.requests(to: "/favicon.ico").count, 0)
+    XCTAssertFalse(events.contains("lost"))
+  }
+
   func testASlowActionShowsNothing() throws {
     plato.on("/act", FakePlato.Answer(type: "text/plain", body: "ok", after: 8))
     app.launch()

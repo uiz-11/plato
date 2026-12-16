@@ -29,6 +29,22 @@ final class ReturningTests: PlatoTestCase {
     }
   }
 
+  /// Any answer but 502, 503 and 504 gives the page back, the way to the passcode page included (D42).
+  func testOtherAnswersArePlatosWhenSwitchingBack() throws {
+    app.launch()
+    expect(app.webViews.buttons["Tap me"])
+    var asked = 0
+    for answer in [.status(404), .status(500), FakePlato.Answer(status: 307, headers: ["Location": "/unlock"])] {
+      plato.on("/favicon.ico", answer)
+      switchAway()
+      expect(app.webViews.buttons["Tap me"])
+      asked += 1
+      XCTAssertEqual(plato.requests(to: "/favicon.ico").count, asked)
+      XCTAssertFalse(events.contains("lost"))
+    }
+    XCTAssertEqual(plato.requests(to: "/unlock").count, 0)
+  }
+
   func testAnswerAtHalfASecondShowsNothing() throws {
     openAndLate(0.5)
     let before = plato.requests(to: "/favicon.ico").count
