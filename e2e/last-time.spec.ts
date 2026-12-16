@@ -227,32 +227,40 @@ test.describe("the words (SC-004)", () => {
     }
   })
 
-  test("the 40-day line fits one line at 320 px @phone", async ({
-    context,
-  }) => {
-    const page = await openAt(
+  test.describe("on a 2x screen, as every phone this narrow has", () => {
+    // At 1x, Chromium on Linux rounds each letter's width to whole pixels,
+    // which makes the line wider than on any phone.
+    test.use({ deviceScaleFactor: 2 })
+
+    test("the 40-day line fits one line at 320 px @phone", async ({
       context,
-      tokyo(40, "12:00"),
-      stoppedAt(tokyo(0, "12:00"))
-    )
-    await page.setViewportSize({ width: 320, height: 640 })
-    await expect(resumeLine(page)).toHaveText(daysAgo(40))
-    const { words, link, right } = await resumeLine(page).evaluate((p) => {
-      const range = document.createRange()
-      range.setStartBefore(p.firstChild!)
-      range.setEndBefore(p.querySelector("button")!)
-      const tops = [...range.getClientRects()].map((r) => Math.round(r.top))
-      const button = p.querySelector("button")!.getBoundingClientRect()
-      const text = range.getBoundingClientRect()
-      return {
-        words: new Set(tops).size,
-        link: button.top < text.bottom && button.bottom > text.top,
-        right: button.right,
-      }
+    }) => {
+      const page = await openAt(
+        context,
+        tokyo(40, "12:00"),
+        stoppedAt(tokyo(0, "12:00"))
+      )
+      await page.setViewportSize({ width: 320, height: 640 })
+      await expect(resumeLine(page)).toHaveText(daysAgo(40))
+      const { lines, link, widths } = await resumeLine(page).evaluate((p) => {
+        const range = document.createRange()
+        range.setStartBefore(p.firstChild!)
+        range.setEndBefore(p.querySelector("button")!)
+        const tops = [...range.getClientRects()].map((r) => Math.round(r.top))
+        const button = p.querySelector("button")!.getBoundingClientRect()
+        const text = range.getBoundingClientRect()
+        return {
+          lines: new Set(tops).size,
+          link: {
+            sameLine: button.top < text.bottom && button.bottom > text.top,
+            inside: button.right <= 320,
+          },
+          widths: `line ${p.clientWidth}, words ${text.width}, link ${button.width}`,
+        }
+      })
+      expect(lines, widths).toBe(1)
+      expect(link, widths).toEqual({ sameLine: true, inside: true })
     })
-    expect(words).toBe(1)
-    expect(link).toBe(true)
-    expect(right).toBeLessThanOrEqual(320)
   })
 })
 
