@@ -36,6 +36,8 @@ export function startupProblems(env: Env = process.env): string[] {
   if (provider) problems.push(provider)
   const fixture = builderFixtureProblem(env)
   if (fixture) problems.push(fixture)
+  const service = serviceProblem(env)
+  if (service) problems.push(service)
   const content = contentRoot(env)
   if (!existsSync(join(content, "published.json")))
     problems.push(
@@ -46,12 +48,28 @@ export function startupProblems(env: Env = process.env): string[] {
 }
 
 /**
+ * `PLATO_SERVICE` is `1` or unset. With `1` the server runs as the always-on
+ * service on the maintainer's own computer, which listens on 127.0.0.1 only.
+ */
+export function serviceProblem(env: Env = process.env): string | null {
+  const value = env.PLATO_SERVICE
+  if (value === undefined || value === "") return null
+  if (value !== "1") return `PLATO_SERVICE must be 1 or unset, got "${value}".`
+  if (env.HOSTNAME !== "127.0.0.1")
+    return `PLATO_SERVICE=1 needs HOSTNAME=127.0.0.1, so the service is not reachable on the network (got ${env.HOSTNAME ? `"${env.HOSTNAME}"` : "nothing"}).`
+  return null
+}
+
+/**
  * Settings that work but are probably a mistake in production. The database
  * on a path that is not a mounted volume is lost when the container is
  * replaced (§12.2).
  */
 export function startupWarnings(env: Env = process.env): string[] {
   if (env.NODE_ENV !== "production") return []
+  // The service runs on the maintainer's own disk: nothing is lost when a
+  // container is replaced, so these warnings would be false.
+  if (env.PLATO_SERVICE === "1") return []
   let path: string
   let built: string
   try {

@@ -16,6 +16,7 @@
     "e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:backup": "node scripts/db-backup.ts",
+    "mac:upgrade": "bash scripts/mac/upgrade.sh",
     "db:restore": "node scripts/db-restore.ts",
     "course:validate": "tsx scripts/course-validate.ts",
     "content:check": "tsx scripts/content-check.ts",
