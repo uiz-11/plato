@@ -118,9 +118,8 @@ final class SourcesTests: PlatoTestCase {
     expect(number, within: first)
     while !number.isHittable { app.swipeUp(velocity: .slow) }
     goAway(.refused)
-    let tapped = Date()
-    number.tap()
-    try expectLost(since: tapped, "a source number")
+    let opened = try firstTime(of: "load.began") { number.tap() }
+    try expectLost(since: opened, "a source number")
     XCTAssertTrue(done.waitForNonExistence(timeout: 2))
     try comeBack()
     tryAgain.tap()
@@ -147,9 +146,8 @@ final class SourcesTests: PlatoTestCase {
     while !number.isHittable { app.swipeUp(velocity: .slow) }
     let before = plato.requests(to: "/courses/c/sources").count
     goAway(.refused)
-    let tapped = Date()
-    number.tap()
-    try expectLost(since: tapped, "a slow sheet")
+    let opened = try firstTime(of: "load.began") { number.tap() }
+    try expectLost(since: opened, "a slow sheet")
     XCTAssertEqual(plato.requests(to: "/courses/c/sources").count, before, "the sheet had started: this proves nothing")
   }
 

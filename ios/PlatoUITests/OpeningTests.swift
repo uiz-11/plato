@@ -26,9 +26,8 @@ final class OpeningTests: PlatoTestCase {
       app.launch()
       expect(link("Lesson 3"), within: first)
       goAway(how)
-      let tapped = Date()
-      link("Lesson 3").tap()
-      try expectLost(since: tapped, "page change, \(how)")
+      let asked = try firstTime(of: "load.asked") { link("Lesson 3").tap() }
+      try expectLost(since: asked, "page change, \(how)")
       app.terminate()
       try comeBack()
     }
