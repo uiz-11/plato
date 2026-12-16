@@ -15,6 +15,12 @@ class PlatoTestCase: XCTestCase {
   }
 
   override func tearDown() {
+    if app.state == .runningForeground, app.otherElements["plato-test-trace"].exists {
+      let start = Double(trace.first?["at"] ?? "") ?? 0
+      let steps = trace.map { "\($0["event"] ?? "?")+\(String(format: "%.2f", (Double($0["at"] ?? "") ?? 0) - start))" }
+      let asked = plato.requests(to: "/").map { String(format: "%.2f", $0.at.timeIntervalSince1970 - start) }
+      print("TRACE \(name) \(steps.joined(separator: " ")) | asked / at \(asked.joined(separator: " "))")
+    }
     app.terminate()
     plato.stop()
   }
