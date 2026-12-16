@@ -170,6 +170,14 @@ Open the address it prints and sign in with ChatGPT. The command reads the serve
 
 ChatGPT can't show usage or revoke access for the server separately. To remove access, disconnect in Settings, then remove Plato in ChatGPT settings.
 
+## On your own computer, always running (a Mac)
+
+Instead of Docker, a Mac can keep Plato running from a LaunchAgent, which starts again after a restart or a crash. The steps, the folder, upgrading and going back are in the README under [Always-on service on a Mac](../README.md#always-on-service-on-a-mac). Three things matter here:
+
+- **The passcode.** `bash scripts/mac/service.sh install` asks for it in the terminal, twice, and shows nothing as you type. It needs at least 20 characters, and the script never makes one up: with no terminal and no `PLATO_PASSCODE=` line on its standard input it stops before it builds or writes anything. It is kept only in `env` (mode 600), never in the plist, the log or the shell's history.
+- **`Plato.app`.** `bash scripts/mac/make-app.sh /Applications` compiles a small app that opens `http://127.0.0.1:3000/` in your default browser, with Plato's icon. Drag it to the Dock. Use `127.0.0.1`, which is the address ChatGPT returns to; some browsers drop the login cookie on `localhost`.
+- **Other data is left alone.** The install writes only into `~/Library/Application Support/Plato/` and the plist. To undo it, run `service.sh uninstall` and delete that folder and `Plato.app`.
+
 ## Upgrades
 
 New code and the courses in `content/` ship in the image. To upgrade, pull `main` when its CI is green, rebuild, and replace the container. The volume keeps the data, and the server migrates the database at start-up.
