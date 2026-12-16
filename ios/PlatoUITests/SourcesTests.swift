@@ -253,6 +253,8 @@ final class SourcesTests: PlatoTestCase {
     XCTAssertFalse(pill.exists)
     let since = events.suffix(from: try XCTUnwrap(events.lastIndex(of: "returning"))).filter { $0 != "active" }
     XCTAssertEqual(since, ["returning", "pill", "shown", "open"])
+    XCTAssertEqual(trace.last { $0["event"] == "leaving" }?["pill"], "true", "it was not left with the pill: this proves nothing")
+    XCTAssertEqual(trace.last { $0["event"] == "foreground" }?["pill"], "false", "the sheet's own pill was still there")
     let shown = try time(of: "pill") - time(of: "foreground")
     XCTAssertTrue((0.9...1.6).contains(shown), "the pill came at \(shown) s")
     sleep(2)

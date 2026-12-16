@@ -49,15 +49,17 @@ enum Trace {
     #endif
   }
 
-  /// What [web] takes from the learner now, read from the views themselves: touches, VoiceOver, typing.
-  static func addState(of web: UIView, _ event: String) {
+  /// What [page]'s web view takes from the learner now, read from the views themselves: touches, VoiceOver, typing; and
+  /// whether the pill is on it.
+  static func addState(of page: PlatoPage, _ event: String) {
     #if DEBUG
+      let web = page.web
       func typing(_ view: UIView) -> Bool { view.isFirstResponder || view.subviews.contains(where: typing) }
       add(
         event,
         [
           "touch": String(web.isUserInteractionEnabled), "hidden": String(web.accessibilityElementsHidden),
-          "typing": String(typing(web)),
+          "typing": String(typing(web)), "pill": String(page.hasPill),
         ])
     #endif
   }

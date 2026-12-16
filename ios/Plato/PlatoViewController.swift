@@ -202,7 +202,7 @@ final class PlatoViewController: UIViewController {
 
   func becomeActive() { traceBlocked("active") }
 
-  private func traceBlocked(_ event: String) { Trace.addState(of: (sheet?.page ?? page).web, event) }
+  private func traceBlocked(_ event: String) { Trace.addState(of: sheet?.page ?? page, event) }
 
   private func comeBack() {
     phase = .returning
