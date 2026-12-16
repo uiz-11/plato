@@ -12,7 +12,7 @@ The steps are in five parts, so that her time is as short as it can be:
 4. **Set-up** — with her.
 5. **After** — the engineer alone.
 
-Her time in all: about 23 minutes in one visit (part 2's 8 and part 4's 15), 1 minute on the evening of the sleep test, and what she does beforehand (see "To read on the day": 0 to 7 minutes, read when the day is booked). Every number below is a step's own, and this is the one total.
+Her time in all: about 15 minutes in one visit, the sum of the steps (part 2's 3 to 4 and part 4's 11 to 12), to be booked as 20 so that a sign-in that goes wrong does not end the visit, 1 minute on the evening of the sleep test, and what she does beforehand (see "To read on the day": 0 to 7 minutes, read when the day is booked). Every number below is a step's own, and this is the one total.
 
 In time the order is 1, 3, then 2 and 4 as one visit, then 5: the sleep test is done on an evening before the day, and parts 2 and 4 are the same meeting.
 
@@ -41,7 +41,7 @@ The LaunchAgent passes only three variables, so the test copy's own `env`, in `/
 
 ### P1 — The passcode question (10 min)
 
-On the test label, in a separate Terminal window opened as S1's is (below), not in the engineer's session, which has no terminal anyone can type into: `service.sh install` asks twice and shows nothing while it is typed; two that differ, and one under 20 characters, are each refused with no release built, no download and no file written; a good one gives a service that answers. A passcode with an apostrophe, such as a sentence with "don't" in it, is accepted and signs in. The passcode is in `env` (mode 600), not in the plist, the log or the shell's history. D31. The script refuses to make a passcode up when it finds no terminal to ask in.
+On the test label, in a separate Terminal window opened as S1's is (below), not in the engineer's session, which has no terminal anyone can type into: `service.sh install` asks twice and shows nothing while it is typed; two that differ, and one under 20 characters, are each refused with no release built, no download and no file written; a good one gives a service that answers. A passcode with an apostrophe, such as a sentence with "don't" in it, is accepted and signs in. The passcode is in `env` (mode 600), not in the plist, the log or the shell's history. D31. The script never makes a passcode up: when none was obtained (standard input at `/dev/null`, or a pipe with no `PLATO_PASSCODE=` line, and no terminal) it is refused like the other two.
 
 ### P2 — The release and Chromium, ready before she sits down (about 10 min, timed)
 
@@ -61,7 +61,7 @@ Compiled with `osacompile` from the one line in the plan, given `scripts/mac/Pla
 
 A search of her home folder for `plato.db` lists the folders that hold Plato data; all but the team's checkouts, so the team's own data folder is on the list. It is read-only. It is not run before she has agreed, which the PM asks when the day is booked.
 
-## Part 2 — The private network, with her and her phone (about 8 min of hers; the same visit as part 4)
+## Part 2 — The private network, with her and her phone (3 to 4 min of hers; the same visit as part 4)
 
 A test copy (label, folder and port of part 1) is forwarded on a second HTTPS port, so the real port 443 stays unused until S6. A fixture build is held inside a step with the builder gate (`/api/test/builder-gate`, as T002's tests do) and released one step at a time, at least 3 s apart; fixture builds alone end in under a second and would show nothing.
 
@@ -69,7 +69,7 @@ A test copy (label, folder and port of part 1) is forwarded on a second HTTPS po
 | --- | --- | --- | --- |
 | N1 | Computer | 0–1 | The engineer runs `tailscale serve --bg --https=8443 http://127.0.0.1:3187`. If it prints an approval link (the first use of Serve), she opens it and approves. |
 | N2 | Computer | — | First check, by the engineer, and the one that carries the 2 s: a small script reads `https://<name>:8443/api/builds/events` (signed in with the test passcode) and stamps each event with the computer's clock when it arrives, and stamps each gate release with the same clock. Each event of a released step arrives within 2 s of its release. It is another path than the phone's, so it is recorded as indirect. |
-| N3 | Phone | 3 | What the phone adds, judged by her: she opens `https://<name>:8443/` in Safari and signs in with the test passcode, 20 of the same letter, which is quick to type on a phone (the step is timed on its first run, and the minutes here are changed to what it took). She watches the fixture build's page. In a Terminal window a small script releases one gate step when she presses Return, prints the step's number, and asks "does the phone show it? y/n" before it will release the next; no one calls anything aloud. At least 5 steps pass, each answered y. The seconds on her phone are not measured; the 2 s rest on N2. |
+| N3 | Phone | 3 | What the phone adds, judged by her: she opens `https://<name>:8443/` in Safari and signs in with the test passcode, 20 of the same letter, which is quick to type on a phone (the step is timed on its first run, and the minutes here are changed to what it took). She watches the fixture build's page. In a Terminal window a small script releases one gate step when she presses Return, prints the step's number, and asks "does the phone show it? y/n" before it will release the next; no one calls anything aloud. At least 5 steps pass, each answered y. An answer of n, or none within 30 seconds, fails N3: the script writes the step number and the time and stops, and does not ask again. The seconds on her phone are not measured; the 2 s rest on N2. |
 | N4 | Computer | — | Away again: `tailscale serve --https=8443 off`, then the test label is uninstalled and its folder deleted. `serve status` shows no config, nothing listens on 3187 or 8443. |
 
 Undo: N4 is the undo. If Serve was approved, that stays approved; it changes nothing by itself.
@@ -87,7 +87,7 @@ Its own part: it puts her whole computer to sleep, which stops every program on 
 
 Her part: 1 minute, a key at the end. Undo: nothing to undo; the test label is removed in step 6.
 
-## Part 4 — Set-up, with her (about 15 minutes of hers)
+## Part 4 — Set-up, with her (11 to 12 minutes of hers)
 
 She is at the computer with her phone. The engineer runs every command except where marked. Plato's own data folders are untouched throughout.
 
@@ -103,7 +103,7 @@ She is at the computer with her phone. The engineer runs every command except wh
 | S7 | Phone | 3 | With the private network on, Safari opens `https://<name>/`: the passcode page, with no warning; she signs in. Then the private network off, on the same Wi-Fi: `https://<name>/` does not open, nor does `http://<the computer's Wi-Fi address>:3000/`. Then the private network back on. Plain HTTP is checked from the computer: `curl http://<name>/` gets no answer; on the phone only that the address shown is never `http://`, since Safari may turn it into `https://` by itself. |
 | S8 | Computer | 1 | `Plato.app` is put in Applications and the Dock by the engineer. She clicks it once: Plato opens in her browser, with Plato's icon. |
 
-Her time: S1 to S4 and S8 on the computer, S7 on the phone, about 15 minutes with P2 done ahead; part 2's 8 come before it in the same visit, so about 23 in all (the total at the top).
+Her time: S1 to S4 and S8 on the computer, S7 on the phone, 11 to 12 minutes with P2 done ahead; part 2's 3 to 4 come before it in the same visit, so 15 in all (the total at the top).
 
 ### Undo, in the reverse order
 
