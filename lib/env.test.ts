@@ -117,9 +117,9 @@ describe("PLATO_SERVICE", () => {
       ])
     }
     // Without the service any HOSTNAME is the operator's business.
-    expect(
-      startupProblems({ ...production(), HOSTNAME: "0.0.0.0" })
-    ).toEqual([])
+    expect(startupProblems({ ...production(), HOSTNAME: "0.0.0.0" })).toEqual(
+      []
+    )
   })
 
   it("gives no warning about mounted volumes", () => {

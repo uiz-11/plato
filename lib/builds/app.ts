@@ -25,6 +25,7 @@ import { builderFixture } from "./fixture-hook"
 import type { EditDeps } from "./edit"
 import type { ActionDeps } from "./requests"
 import { BuildRunner, type RunnerDeps } from "./runner"
+import { platoFolderOf } from "./upgrade"
 
 // The app's one build runner (plan: Queue, checkpoints, and recovery), kept on
 // globalThis so dev reloads and separately bundled routes and actions share
@@ -53,9 +54,18 @@ export function getRunner(): BuildRunner {
     sources: sourcesDirOf(dbPath()),
     now,
     displayCheck: appDisplayCheck(),
+    ...serviceUpgrade(),
     ...fixtureBuilder(),
   })
   return g.__platoRunner
+}
+
+/** In the always-on service, a staged upgrade ends the process (D12). */
+function serviceUpgrade(): Partial<RunnerDeps> {
+  if (process.env.PLATO_SERVICE !== "1") return {}
+  return {
+    upgrade: { folder: platoFolderOf(dbPath()), exit: (c) => process.exit(c) },
+  }
 }
 
 /** Test hooks only: build from an e2e fixture instead of ChatGPT. */

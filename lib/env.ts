@@ -54,8 +54,7 @@ export function startupProblems(env: Env = process.env): string[] {
 export function serviceProblem(env: Env = process.env): string | null {
   const value = env.PLATO_SERVICE
   if (value === undefined || value === "") return null
-  if (value !== "1")
-    return `PLATO_SERVICE must be 1 or unset, got "${value}".`
+  if (value !== "1") return `PLATO_SERVICE must be 1 or unset, got "${value}".`
   if (env.HOSTNAME !== "127.0.0.1")
     return `PLATO_SERVICE=1 needs HOSTNAME=127.0.0.1, so the service is not reachable on the network (got ${env.HOSTNAME ? `"${env.HOSTNAME}"` : "nothing"}).`
   return null
