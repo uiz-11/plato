@@ -40,7 +40,7 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 | `PLATO_CHROMIUM_PATH` | no (the image sets it) | The browser the display check of in-app builds runs. Defaults to Playwright's Chromium. |
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
 | `PLATO_BUILDER_FIXTURE` | tests only | Builds every request from this e2e fixture course in place of ChatGPT. Refused at start-up without `PLATO_TEST_HOOKS=1`. |
-| `PLATO_BUILDER_CALL_LOG` | tests only | With the fixture builder, appends `<build id> <task>` to this file at each model call. |
+| `PLATO_BUILDER_CALL_LOG` | tests only | With the fixture builder, appends `<release> <build id> <task>` to this file at each model call, the release being the folder the server runs in. |
 | `PLATO_CHATGPT_FAKE_URL` | tests only | Points ChatGPT sign-in and Responses at the fake provider. Must be an `http://127.0.0.1` or `http://localhost` address; ignored, and refused at start-up, otherwise or without `PLATO_TEST_HOOKS=1`. |
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.

@@ -96,12 +96,17 @@ function fixtureBuilder(): Partial<RunnerDeps> {
 
 /**
  * Test hooks only: with `PLATO_BUILDER_CALL_LOG` set, each fixture call is
- * appended to that file as `<build id> <task>`, so a test can read the calls
- * across a restart, which clears the server's memory (v1.6 D23).
+ * appended to that file as `<release> <build id> <task>`, the release being the
+ * folder the server runs in, so a test can read the calls across a restart,
+ * which clears the server's memory, and which release made each (v1.6 D23).
  */
 function logCall(workspaceRoot: string, task: string) {
   const file = process.env.PLATO_BUILDER_CALL_LOG
-  if (file) appendFileSync(file, `${basename(workspaceRoot)} ${task}\n`)
+  if (file)
+    appendFileSync(
+      file,
+      `${basename(process.cwd())} ${basename(workspaceRoot)} ${task}\n`
+    )
 }
 
 /** A lesson or checkpoint build plays its part of the fixture (v1.2 T006). */
