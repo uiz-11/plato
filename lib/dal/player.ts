@@ -2153,9 +2153,12 @@ function upsertDrafts(tx: Tx, drafts: readonly DraftView[]): void {
       .onConflictDoUpdate({
         target: draft.key,
         set: { text: d.text, updatedAt: d.updatedAt },
-        // × on a page left open sends what it opened with: an older copy
-        // never replaces a newer one (v1.6 D63).
-        setWhere: lte(draft.updatedAt, d.updatedAt),
+        // × on a page left open sends the place it opened with: an older Read
+        // place never replaces a newer one. Typed text is always taken, so a
+        // device whose clock is wrong loses none (v1.6 D63).
+        setWhere: d.key.startsWith("read:")
+          ? lte(draft.updatedAt, d.updatedAt)
+          : undefined,
       })
       .run()
   }
