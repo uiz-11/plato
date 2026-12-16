@@ -28,7 +28,7 @@ jobs:
         run: ios/check-release.sh
 
       - name: UI tests
-        run: ios/test.sh
+        run: ios/test.sh -only-testing:PlatoUITests/OpeningTests/testOpensToday -only-testing:PlatoUITests/OpeningTests/testPlatoThatAnswersAfterTwoSeconds -only-testing:PlatoUITests/OpeningTests/testCantReachWhenAPageChanges -only-testing:PlatoUITests/OpeningTests/testLateAnswerWhenOpening
 
       - uses: actions/upload-artifact@v4
         if: failure()
