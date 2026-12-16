@@ -46,7 +46,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 2 — User Story 1 · Use Plato from a phone app (Priority: P1)
 
-- [ ] T005 [P] [US1] The ChatGPT card at the private-network address, and the two ⋯ menus (plan: [The ChatGPT card](plan.md#the-chatgpt-card); wireframes B). Verify:
+- [x] T005 [P] [US1] The ChatGPT card at the private-network address, and the two ⋯ menus (plan: [The ChatGPT card](plan.md#the-chatgpt-card); wireframes B). Verify:
   - With `PLATO_SERVICE=1` and a private-network host over HTTPS, each state of the wireframes' B table shows its line, the Mac line and its button or none, and no address, on desktop and phone. In ⋯ the four sign-in items are greyed in every state, **Check again** on the card and **Check eligibility** in ⋯ still work in _Not eligible_, and the connect action called directly starts no ChatGPT sign-in. **Continue with ChatGPT** in the first-visit offer opens Settings.
   - At `http://127.0.0.1` the card is as today, and connecting works against the fake provider. Without `PLATO_SERVICE`, a server's address shows the command as today.
   - On a phone, the items of both ⋯ menus are 44 px tall with 0 px between them.

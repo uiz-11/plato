@@ -13,16 +13,24 @@ export interface ConnectionView extends ConnectionStatus {
   local: boolean
   /** The address the learner opened Plato at, for the server command. */
   hostname: string
+  /**
+   * The always-on service (`PLATO_SERVICE=1`) reached at an address other than
+   * the computer's own: the card sends the learner to the Plato app on the
+   * computer instead of starting or explaining a connection (FR-006).
+   */
+  atServiceAddress: boolean
 }
 
 /** The ChatGPT connection, for Settings and the shell's prompts (FR-001–FR-005). */
 export async function getConnection(): Promise<ConnectionView> {
   await requireLearner()
   const origin = appOrigin(await headers())
+  const local = origin?.local ?? false
   return {
     ...getChatGPT().status(),
-    local: origin?.local ?? false,
+    local,
     hostname: origin?.hostname ?? "",
+    atServiceAddress: !local && process.env.PLATO_SERVICE === "1",
   }
 }
 

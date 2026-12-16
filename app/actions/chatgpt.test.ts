@@ -216,6 +216,29 @@ describe("a server install", () => {
   )
 })
 
+describe("the service at its private-network address (v1.6 T005)", () => {
+  it.each<[string, Parameters<typeof connectChatGPT>[0]]>([
+    ["new", { kind: "new" }],
+    ["allow", { kind: "allow" }],
+    ["reconnect", { kind: "reconnect" }],
+  ])("starts no ChatGPT sign-in, called directly (%s)", async (_, req) => {
+    // An account is there, as `allow` and `reconnect` need one.
+    await connect({ kind: "new" })
+    const before = fake.requestsTo("/api/accounts/authorize").length
+    vi.stubEnv("PLATO_SERVICE", "1")
+    try {
+      at("127.0.0.1:3000", {
+        "x-forwarded-host": "mac.tail1234.ts.net",
+        "x-forwarded-proto": "https",
+      })
+      expect(await connectChatGPT(req)).toEqual({ status: "server" })
+      expect(fake.requestsTo("/api/accounts/authorize")).toHaveLength(before)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+})
+
 describe("eligibility", () => {
   it("checks a not-eligible account again", async () => {
     await connect({ kind: "new" })

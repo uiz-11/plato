@@ -102,6 +102,10 @@ const RETURNED: Record<CallbackResult, string> = {
   failed: "Couldn't connect to ChatGPT. Try again.",
 }
 
+/** At the service's private-network address: where to connect instead. */
+const MAC_LINE =
+  "Open the Plato app on your Mac and set up ChatGPT in its Settings."
+
 function SettingsLink() {
   return (
     <a
@@ -146,7 +150,8 @@ export function ConnectionSettings({
   /** `?chatgpt=` after the callback. */
   returned: CallbackResult | null
 }) {
-  const { state, active, registrations, local, hostname } = connection
+  const { state, active, registrations, local, hostname, atServiceAddress } =
+    connection
   const router = useRouter()
   const heading = useRef<HTMLHeadingElement>(null)
   const [message, setMessage] = useState<Message | null>(
@@ -183,10 +188,13 @@ export function ConnectionSettings({
   const others = registrations.filter((r) => choosing || !r.active)
   const can = {
     manage: state === "connected",
-    switch: state === "connected" || state === "not_eligible",
-    connect: state === "not_connected",
-    allow: state === "plan_usage_off",
-    reconnect: state === "needs_reconnecting",
+    // Each of these four goes through ChatGPT's sign-in, which cannot start
+    // at the service's private-network address (FR-006, wireframes B).
+    switch:
+      !atServiceAddress && (state === "connected" || state === "not_eligible"),
+    connect: !atServiceAddress && state === "not_connected",
+    allow: !atServiceAddress && state === "plan_usage_off",
+    reconnect: !atServiceAddress && state === "needs_reconnecting",
     check: state === "not_eligible",
     disconnect: linked,
   }
@@ -238,12 +246,12 @@ export function ConnectionSettings({
     not_connected: local ? (
       <ContinueWithChatGPT onClick={continueWithChatGPT} disabled={busy} />
     ) : null,
-    plan_usage_off: (
+    plan_usage_off: atServiceAddress ? null : (
       <Button onClick={() => connect({ kind: "allow" })} disabled={busy}>
         Allow plan usage
       </Button>
     ),
-    needs_reconnecting: (
+    needs_reconnecting: atServiceAddress ? null : (
       <Button onClick={() => connect({ kind: "reconnect" })} disabled={busy}>
         Reconnect
       </Button>
@@ -281,7 +289,7 @@ export function ConnectionSettings({
             <p className="text-sm break-words text-muted-foreground">
               {active
                 ? accountName(active)
-                : local
+                : local || atServiceAddress
                   ? "Connect to build courses with your ChatGPT plan"
                   : "Connect from your computer to build courses with your ChatGPT plan"}
             </p>
@@ -313,8 +321,8 @@ export function ConnectionSettings({
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              // 8px between 44px items on phone (WF-I).
-              className="flex w-56 flex-col gap-2 md:gap-0"
+              // No space between the 44px items, on a phone or not (B2b).
+              className="flex w-56 flex-col"
             >
               <DropdownMenuItem
                 className={item}
@@ -379,10 +387,17 @@ export function ConnectionSettings({
           </DropdownMenu>
         </div>
 
-        {state !== "connected" && (local || state !== "not_connected") && (
-          <p className="text-sm text-muted-foreground">{EXPLAIN[state]}</p>
+        {state !== "connected" &&
+          (local || state !== "not_connected") &&
+          !(atServiceAddress && state === "not_connected") && (
+            <p className="text-sm text-muted-foreground">{EXPLAIN[state]}</p>
+          )}
+        {atServiceAddress && state !== "connected" && (
+          <p data-slot="mac-line" className="text-sm text-muted-foreground">
+            {MAC_LINE}
+          </p>
         )}
-        {!local && state === "not_connected" && (
+        {!local && !atServiceAddress && state === "not_connected" && (
           <ServerConnect hostname={hostname} />
         )}
         {remedy && <div>{remedy}</div>}
