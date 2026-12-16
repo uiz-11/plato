@@ -56,7 +56,7 @@ async function shot(page: Page, info: TestInfo, name: string) {
 
 const status = (page: Page) =>
   page.locator("[data-slot=build-status] > span").first()
-const alert = (page: Page) => page.locator("[data-slot=build-alert]")
+const alert = (page: Page) => page.locator("main [data-slot=build-alert]")
 const stage = (page: Page, s: string) =>
   page.locator(`[data-slot=build-stages] > li[data-stage=${s}]`)
 const dialog = (page: Page) =>

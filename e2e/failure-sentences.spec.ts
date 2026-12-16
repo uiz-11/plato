@@ -111,7 +111,7 @@ async function record(page: Page): Promise<() => Promise<string[]>> {
   await page.evaluate(() => {
     const w = window as unknown as { __said: string[] }
     w.__said = []
-    const p = document.querySelector("p[role=status]")!
+    const p = document.querySelector("main p[role=status]")!
     new MutationObserver(() => {
       if (p.textContent) w.__said.push(p.textContent)
     }).observe(p, { childList: true, characterData: true, subtree: true })
@@ -135,11 +135,11 @@ test("a running build that fails with the page open is said once, with its whole
   })
   seed.running("b-live").noticesShown()
   await page.goto("/builds/b-live")
-  await expect(page.locator("p[role=status]")).toHaveText("")
+  await expect(page.locator("main p[role=status]")).toHaveText("")
   const said = await record(page)
   seed.fail("b-live", "research", RAW)
   const whole = `Not built: The sources for this course didn't pass Plato's checks${SECOND}`
-  await expect(page.locator("p[role=status]")).toHaveText(whole)
+  await expect(page.locator("main p[role=status]")).toHaveText(whole)
   // Let a late refresh land, then read everything the region took.
   await page.waitForTimeout(1500)
   expect(await said()).toEqual([whole])
@@ -155,7 +155,7 @@ test("a request Key questions declined keeps the model's own reason (FR-010)", a
   )
   seed.noticesShown()
   await page.goto("/builds/b-tides")
-  await expect(page.locator("[data-slot=build-alert]")).toContainText(
+  await expect(page.locator("main [data-slot=build-alert]")).toContainText(
     "This asks for medical advice, which Plato can't teach."
   )
   await expect(page.getByText("didn't pass Plato's checks")).toHaveCount(0)
@@ -180,7 +180,7 @@ test("a build a later one replaced has the first part only (D table)", async ({
   })
   seed.noticesShown()
   await page.goto("/builds/b-tides")
-  const card = page.locator("[data-slot=build-alert]")
+  const card = page.locator("main [data-slot=build-alert]")
   await expect(card).toContainText(
     "The sources for this course didn't pass Plato's checks. This request was built again"
   )
