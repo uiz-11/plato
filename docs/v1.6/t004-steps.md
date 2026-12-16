@@ -2,19 +2,18 @@
 
 Steps for [T004](tasks.md), to be reviewed before the day. Her Plato starts empty: she chooses a passcode and connects ChatGPT once, and Plato data already on the computer is not used, moved, changed or deleted (FR-001).
 
-Nothing here is run until the day is booked. Until then no script touches her data, port 3000 or the private network's settings (tasks.md, Tests), and the service is tried only under a test label, folder and port. Two steps wait for her agreement, asked when the day is booked: the search for `plato.db` (P0) and the sleep test (part 3).
+Nothing here is run until the day is booked. Until then no script touches her data, port 3000 or the private network's settings (tasks.md, Tests), and the service is tried only under a test label, folder and port. The search for `plato.db` (P0) is agreed, by file name only, in her home folder, without opening any file. The sleep test is not part of this day: it is done in T011, on a test copy beside her running Plato.
 
-The steps are in five parts, so that her time is as short as it can be:
+The steps are in four parts, so that her time is as short as it can be:
 
 1. **Before** — the engineer alone, on a test copy.
 2. **The private network** — with her and her phone, first thing on the day.
-3. **Sleep** — a part of its own, after work.
-4. **Set-up** — with her.
-5. **After** — the engineer alone.
+3. **Set-up** — with her.
+4. **After** — the engineer alone.
 
-Her time in all: about 15 minutes in one visit, the sum of the steps (part 2's 3 to 4 and part 4's 11 to 12), to be booked as 20 so that a sign-in that goes wrong does not end the visit, 1 minute on the evening of the sleep test, and what she does beforehand (see "To read on the day": 0 to 7 minutes, read when the day is booked). Every number below is a step's own, and this is the one total.
+Her time in all: about 15 minutes in one visit, the sum of the steps (part 2's 3 to 4 and part 3's 11 to 12), to be booked as 20 so that a sign-in that goes wrong does not end the visit, and what she does beforehand (see "To read on the day": 0 to 7 minutes, read when the day is booked). Every number below is a step's own, and this is the one total.
 
-In time the order is 1, 3, then 2 and 4 as one visit, then 5: the sleep test is done on an evening before the day, and parts 2 and 4 are the same meeting.
+In time the order is 1, then 2 and 3 as one visit, then 4: parts 2 and 3 are the same meeting.
 
 `<name>` is the computer's private-network name, `<new>` is `~/Library/Application Support/Plato`. The repository holds no private-network name, so the real one is typed on the day.
 
@@ -61,7 +60,7 @@ Compiled with `osacompile` from the one line in the plan, given `scripts/mac/Pla
 
 A search of her home folder for `plato.db` lists the folders that hold Plato data; all but the team's checkouts, so the team's own data folder is on the list. It is read-only. It is not run before she has agreed, which the PM asks when the day is booked.
 
-## Part 2 — The private network, with her and her phone (3 to 4 min of hers; the same visit as part 4)
+## Part 2 — The private network, with her and her phone (3 to 4 min of hers; the same visit as part 3)
 
 A test copy (label, folder and port of part 1) is forwarded on a second HTTPS port, so the real port 443 stays unused until S6. A fixture build is held inside a step with the builder gate (`/api/test/builder-gate`, as T002's tests do) and released one step at a time, at least 3 s apart; fixture builds alone end in under a second and would show nothing.
 
@@ -74,20 +73,7 @@ A test copy (label, folder and port of part 1) is forwarded on a second HTTPS po
 
 Undo: N4 is the undo. If Serve was approved, that stays approved; it changes nothing by itself.
 
-## Part 3 — Sleep, after work, with her agreement
-
-Its own part: it puts her whole computer to sleep, which stops every program on it, the colleagues' sessions included, and it needs a key pressed to wake it. It is run only on a day the PM and the maintainer have agreed, after work, with the team told first and **no CI job running** on this computer.
-
-1. The test copy is installed again (label, folder, port of part 1) and a fixture build is held inside a step.
-2. `pmset sleepnow`. The time of the sleep is written down.
-3. After at least 10 minutes she presses a key. Waking on a timer needs an administrator password, which these steps do not ask for. She does not need to be there during the sleep.
-4. The 10 minutes are read from `pmset -g log`, as SC-001 asks, not from a clock: from the first `Entering Sleep` line to the `Wake from` line she caused by the key. The computer wakes by itself in between, a `DarkWake` every 5 to 8 minutes for 10 to 30 seconds, as the log of this computer shows; those lines are written down and are not a wake. If the first `Wake from` comes less than 10 minutes after the first `Entering Sleep`, it is done again.
-5. After waking, the engineer releases the gate; a build held inside a step goes no further without it. The build is then _Building_ and carries on, or _Paused_ with **Continue** after 2 minutes; **Continue** is pressed once if shown, and the build ends _Done_. The fixture model's call log shows every step once and the one that was cut off at most twice.
-6. The test copy is removed as in N4.
-
-Her part: 1 minute, a key at the end. Undo: nothing to undo; the test label is removed in step 6.
-
-## Part 4 — Set-up, with her (11 to 12 minutes of hers)
+## Part 3 — Set-up, with her (11 to 12 minutes of hers)
 
 She is at the computer with her phone. The engineer runs every command except where marked. Plato's own data folders are untouched throughout.
 
@@ -114,7 +100,7 @@ Her time: S1 to S4 and S8 on the computer, S7 on the phone, 11 to 12 minutes wit
 - **S1** — `service.sh stop`, then `service.sh uninstall`; then `<new>` is **renamed**, `mv <new> <new>.undone-<date>`, not deleted: it may already hold her passcode, her ChatGPT connection and what she built. She decides later whether to delete it.
 - **P2, P3** — `<new>` is renamed by S1's undo, so they are deleted in the renamed folder (`<new>.undone-<date>/releases` and `browsers`), or left there with it for her to decide. Before S1 they are deleted in `<new>`.
 
-## Part 5 — After, the engineer alone
+## Part 4 — After, the engineer alone
 
 - `lsof` shows the service on `127.0.0.1:3000` only; the computer's Wi-Fi address refuses the port.
 - `kill -9` of the service: back and answering within 30 s, her browser still signed in, ChatGPT still _Connected_.
