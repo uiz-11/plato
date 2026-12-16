@@ -12,6 +12,8 @@ The steps are in five parts, so that her time is as short as it can be:
 4. **Set-up** — with her.
 5. **After** — the engineer alone.
 
+In time the order is 1, 3, then 2 and 4 as one visit, then 5: the sleep test is done on an evening before the day, and parts 2 and 4 are the same meeting.
+
 `<name>` is the computer's private-network name, `<new>` is `~/Library/Application Support/Plato`. The repository holds no private-network name, so the real one is typed on the day.
 
 ## To read on the day
@@ -24,7 +26,7 @@ Read only: the private network's `status`, `serve status` and `funnel status`, `
 | Serve and Funnel | `serve status` and `funnel status` | The first `serve` may print an approval link: she opens it (step N1). Anything already served stops the day: it is not ours to replace. |
 | Port 3000 | `lsof -iTCP:3000 -sTCP:LISTEN` | Anything listening stops the day. |
 | Her phone on the private network | Listed online, with the private network's app installed | Part 2 and S7 need it. |
-| Her browser | The computer's default browser | `Plato.app` opens the default browser, and signing in to ChatGPT works in Safari (plan): if it is another, she opens the address in Safari at S2. |
+| Her browser | The computer's default browser | Every step on the computer uses it, not Safari: some browsers drop the login cookie on a local `http` address (`docs/deployment.md`), and hers is the one that is her own. `Plato.app` opens it. The phone steps use Safari on the phone. |
 | Node | `/opt/homebrew/bin/node` exists | The install script says so and stops. |
 
 ## Part 1 — Before, the engineer alone
@@ -35,11 +37,11 @@ The LaunchAgent passes only three variables, so the test copy's own `env`, in `/
 
 ### P1 — The passcode question (10 min)
 
-On the test label, in a terminal: `service.sh install` asks twice and shows nothing while it is typed; two that differ, and one under 20 characters, are each refused with no release built, no download and no file written; a good one gives a service that answers. The passcode is in `env` (mode 600), not in the plist, the log or the shell's history. D31.
+On the test label, in a terminal: `service.sh install` asks twice and shows nothing while it is typed; two that differ, and one under 20 characters, are each refused with no release built, no download and no file written; a good one gives a service that answers. A passcode with an apostrophe, such as a sentence with "don't" in it, is accepted and signs in. The passcode is in `env` (mode 600), not in the plist, the log or the shell's history. D31.
 
 ### P2 — The release and Chromium, ready before she sits down (about 10 min, timed)
 
-The first install builds Plato and downloads Chromium, which she should not wait for. With the day booked, make both in `<new>`, with the same functions `install` uses (`make_release`, `download_chromium` in `scripts/mac/lib.sh`), from the commit to release:
+The first install builds Plato and downloads Chromium, which she should not wait for. With the day booked, make both in `<new>`, with the same functions `install` uses (`make_release`, `download_chromium` in `scripts/mac/lib.sh`), from the commit to release, in the clean checkout `install` will be run from, after `npm ci` there. `install` then finds a release of the same commit; from another checkout, or another commit, it would build again while she waits:
 
 ```bash
 PLATO_MAC_HOME="$HOME/Library/Application Support/Plato" bash -c '. scripts/mac/lib.sh; make_release && download_chromium'
@@ -55,7 +57,7 @@ Compiled with `osacompile` from the one line in the plan, given `scripts/mac/Pla
 
 A search of her home folder for `plato.db` lists the folders that hold Plato data; all but the team's checkouts, so the team's own data folder is on the list. It is read-only. It is not run before she has agreed, which the PM asks when the day is booked.
 
-## Part 2 — The private network, with her and her phone (about 8 min of hers)
+## Part 2 — The private network, with her and her phone (about 8 min of hers; the same visit as part 4)
 
 A test copy (label, folder and port of part 1) is forwarded on a second HTTPS port, so the real port 443 stays unused until S6. A fixture build is held inside a step with the builder gate (`/api/test/builder-gate`, as T002's tests do) and released one step at a time, at least 3 s apart; fixture builds alone end in under a second and would show nothing.
 
@@ -75,8 +77,8 @@ Its own part: it puts her whole computer to sleep, which stops every program on 
 1. The test copy is installed again (label, folder, port of part 1) and a fixture build is held inside a step.
 2. `pmset sleepnow`. The time of the sleep is written down.
 3. After at least 10 minutes she presses a key. Waking on a timer needs an administrator password, which these steps do not ask for. She does not need to be there during the sleep.
-4. The 10 minutes are read from `pmset -g log` (sleep and wake lines), as SC-001 asks, not from a clock: Power Nap may wake it briefly, and the log shows that too. A sleep with a wake inside it under 10 minutes does not count; it is done again.
-5. After waking the build is _Building_ and carries on, or _Paused_ with **Continue** after 2 minutes; **Continue** is pressed once if shown, and the build ends _Done_. The fixture model's call log shows every step once and the one that was cut off at most twice.
+4. The 10 minutes are read from `pmset -g log`, as SC-001 asks, not from a clock: from the first `Entering Sleep` line to the `Wake from` line she caused by the key. The computer wakes by itself in between, a `DarkWake` every 5 to 8 minutes for 10 to 30 seconds, as the log of this computer shows; those lines are written down and are not a wake. If the first `Wake from` comes less than 10 minutes after the first `Entering Sleep`, it is done again.
+5. After waking, the engineer releases the gate; a build held inside a step goes no further without it. The build is then _Building_ and carries on, or _Paused_ with **Continue** after 2 minutes; **Continue** is pressed once if shown, and the build ends _Done_. The fixture model's call log shows every step once and the one that was cut off at most twice.
 6. The test copy is removed as in N4.
 
 Her part: 1 minute, a key at the end. Undo: nothing to undo; the test label is removed in step 6.
