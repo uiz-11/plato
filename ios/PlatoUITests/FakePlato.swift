@@ -17,8 +17,10 @@ final class FakePlato: @unchecked Sendable {
     var cut = false
     var cutAfter: TimeInterval = 0.5
 
+    /// A page of Plato's, with the header Next sends for them, or a page loaded again could come from a cache.
     static func page(_ title: String, _ body: String = "") -> Answer {
       Answer(
+        headers: ["Cache-Control": "private, no-cache, no-store, max-age=0, must-revalidate"],
         body: """
           <!doctype html><html><head><meta charset="utf-8"><title>\(title)</title>
           <meta name="viewport" content="width=device-width, initial-scale=1">

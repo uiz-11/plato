@@ -97,13 +97,6 @@ final class InUseTests: PlatoTestCase {
     }
   }
 
-  /// Ends the process that holds the page, as iOS does when it is short of memory.
-  private func endWebContent() throws {
-    let process = try XCTUnwrap(trace.last { $0["event"] == "shown" }?["process"].flatMap { Int32($0) })
-    XCTAssertGreaterThan(process, 1)
-    XCTAssertEqual(kill(process, SIGKILL), 0, "errno \(errno)")
-  }
-
   /// D50: a page whose web content iOS closed is loaded again, with the pill over the empty page from 1 s. The web view's
   /// new start, which can be slow, is not Plato's time (D43); Plato away meanwhile is found without waiting for it.
   func testWebContentClosedWhileInUse() throws {

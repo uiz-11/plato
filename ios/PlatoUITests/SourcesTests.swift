@@ -153,6 +153,26 @@ final class SourcesTests: PlatoTestCase {
     XCTAssertEqual(plato.requests(to: "/courses/c/sources").count, before, "the sheet had started: this proves nothing")
   }
 
+  /// D50: the sheet's web content closed by iOS: the sheet is blocked, with the pill on it, until its page is back.
+  func testWebContentClosedInTheSheet() throws {
+    let lesson = openSheet()
+    expect(app.staticTexts["tapped 25"])
+    let spot = app.coordinate(withNormalizedOffset: .zero).withOffset(
+      CGVector(dx: done.frame.midX, dy: done.frame.midY))
+    plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 4))
+    try endWebContent()
+    expect(pill, within: 3)
+    spot.tap()
+    XCTAssertNotEqual(events.last, "open", "the tap came after the answer")
+    expect(app.staticTexts["tapped 25"])
+    XCTAssertTrue(done.exists)
+    XCTAssertEqual(plato.requests(to: "/courses/c/sources").count, 2)
+    XCTAssertEqual(plato.requests(to: "/").count, 1)
+    spot.tap()
+    XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+    XCTAssertEqual(link("Source 25").frame, lesson, "the lesson under the sheet moved")
+  }
+
   /// Switching back blocks the sheet too, and its bar, until Plato answers.
   func testSwitchingBackWithTheSheetOpen() throws {
     _ = openSheet()

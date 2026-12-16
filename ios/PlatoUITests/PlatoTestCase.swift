@@ -106,6 +106,13 @@ class PlatoTestCase: XCTestCase {
     return answer
   }
 
+  /// Ends the process that holds the page shown last, as iOS does when it is short of memory.
+  func endWebContent() throws {
+    let process = try XCTUnwrap(trace.last { $0["event"] == "shown" }?["process"].flatMap { Int32($0) })
+    XCTAssertGreaterThan(process, 1)
+    XCTAssertEqual(kill(process, SIGKILL), 0, "errno \(errno)")
+  }
+
   /// When the app wrote down the last [event].
   func time(of event: String) throws -> TimeInterval {
     try XCTUnwrap(trace.last { $0["event"] == event }.flatMap { Double($0["at"] ?? "") }, "no \(event) in \(events)")
