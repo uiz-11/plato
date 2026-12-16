@@ -294,9 +294,9 @@ extension PlatoViewController: PlatoPageDelegate {
     self.sheet = sheet
     present(sheet, animated: true)
     checkQuietly()  // the sheet's web view starts now, which can take longer than Plato gets (D43)
-    // The sheet is empty until its first page begins to draw: the pill says why, by the same 1 s (D52).
+    // The sheet is empty until its first page begins to draw: the pill says why (D52).
     pillTimer?.invalidate()
-    pillTimer = Timer.scheduledTimer(withTimeInterval: Reach.pillAfter, repeats: false) { [weak self] _ in
+    pillTimer = Timer.scheduledTimer(withTimeInterval: Reach.sheetPillAfter, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated {
         guard let self, self.phase == .open, !self.inBackground, let sheet = self.sheet else { return }
         sheet.showPill()

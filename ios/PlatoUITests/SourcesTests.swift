@@ -156,16 +156,16 @@ final class SourcesTests: PlatoTestCase {
     try XCTUnwrap(trace.last { $0["event"] == "load.began" }.flatMap { Double($0["at"] ?? "") })
   }
 
-  /// D52: the sheet has nothing to show until its page draws: the pill is on it from 1 s on, also once the check made on
+  /// D52: the sheet has nothing to show until its page draws: the pill is on it from 2 s on, also once the check made on
   /// opening has passed, and goes as the page comes.
   func testThePillWhileTheSheetIsEmpty() throws {
     app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,5"
     _ = openSheet()
     let bar = app.navigationBars["Sources"].frame
-    expect(pill, within: 3)
+    expect(pill, within: 5)
     XCTAssertEqual(pill.frame.minY - 6, bar.maxY + 8, accuracy: 0.5)
     let shown = try time(of: "pill") - began()
-    XCTAssertTrue((0.9...1.6).contains(shown), "the pill came at \(shown) s")
+    XCTAssertTrue((1.9...2.6).contains(shown), "the pill came at \(shown) s")
     sleep(1)
     XCTAssertNotNil(plato.requests(to: "/favicon.ico").last?.sent, "the check had no answer: this proves nothing")
     XCTAssertTrue(pill.exists, "the check took the pill away")
@@ -176,11 +176,44 @@ final class SourcesTests: PlatoTestCase {
     XCTAssertFalse(events.contains("returning"))
   }
 
+  /// The colour on screen at [point], as red, green and blue.
+  private func colour(at point: CGPoint) throws -> [Int] {
+    let image = XCUIScreen.main.screenshot().image
+    let cg = try XCTUnwrap(image.cgImage)
+    let context = try XCTUnwrap(
+      CGContext(
+        data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let scale = CGFloat(cg.width) / app.frame.width
+    let size = CGSize(width: cg.width, height: cg.height)
+    context.draw(cg, in: CGRect(origin: CGPoint(x: -point.x * scale, y: point.y * scale - size.height + 1), size: size))
+    let pixel = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+    return (0..<3).map { Int(pixel[$0]) }
+  }
+
+  /// D52: in the dark the empty sheet has the colour of Plato's page, bar included, before the pill and under it. The
+  /// web view's own colour there is lighter.
+  func testTheEmptySheetIsDark() throws {
+    XCUIDevice.shared.appearance = .dark
+    defer { XCUIDevice.shared.appearance = .light }
+    app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20"
+    _ = openSheet()
+    let bar = app.navigationBars["Sources"].frame
+    let spots = [CGPoint(x: 30, y: bar.midY), CGPoint(x: 30, y: app.frame.midY), CGPoint(x: 30, y: app.frame.maxY - 80)]
+    let before = try spots.map(colour)
+    expect(pill, within: 5)
+    let under = try spots.map(colour)
+    for colour in before + under {
+      for part in colour { XCTAssertEqual(part, 10, accuracy: 1, "before the pill \(before), under it \(under)") }
+    }
+    XCTAssertFalse(app.staticTexts["tapped 25"].exists, "the page was not late: this proves nothing")
+  }
+
   /// The pill only tells: **Done** and swiping down close the sheet under it, and nothing of it stays on the lesson.
   func testClosingTheSheetWhileItIsEmpty() throws {
     app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20,20"
     _ = openSheet()
-    expect(pill, within: 3)
+    expect(pill, within: 5)
     done.tap()
     XCTAssertTrue(done.waitForNonExistence(timeout: 5))
     XCTAssertFalse(pill.exists)
@@ -199,7 +232,7 @@ final class SourcesTests: PlatoTestCase {
   func testSwitchingBackWhileTheSheetIsEmpty() throws {
     app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20,4"
     _ = openSheet()
-    expect(pill, within: 3)
+    expect(pill, within: 5)
     switchAway()
     expect(app.staticTexts["tapped 25"])
     XCTAssertFalse(pill.exists)
@@ -211,15 +244,15 @@ final class SourcesTests: PlatoTestCase {
     XCTAssertEqual(events.last, "open", "the pill came back")
   }
 
-  /// A page that draws within the second has no pill. On a slow computer it can take longer, and the pill is right:
+  /// A page that draws within the 2 s has no pill. On a slow computer it can take longer, and the pill is right:
   /// the sheet is opened again, until one is quick.
   func testNoPillOnAQuickSheet() throws {
     _ = openSheet()
     for _ in 0..<5 {
       expect(app.staticTexts["tapped 25"])
       let drawn = try time(of: "shown") - began()
-      sleep(1)
-      if drawn < 0.9 {
+      Thread.sleep(until: Date(timeIntervalSince1970: try began() + 2.7))  // the pill would be here by now
+      if drawn < 1.9 {
         let since = trace.suffix(from: try XCTUnwrap(trace.lastIndex { $0["event"] == "load.began" }))
         XCTAssertFalse(since.contains { $0["event"] == "pill" }, "drawn at \(drawn) s")
         return
