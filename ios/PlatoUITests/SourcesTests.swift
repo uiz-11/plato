@@ -159,7 +159,7 @@ final class SourcesTests: PlatoTestCase {
     expect(app.staticTexts["tapped 25"])
     let spot = app.coordinate(withNormalizedOffset: .zero).withOffset(
       CGVector(dx: done.frame.midX, dy: done.frame.midY))
-    plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 4))
+    plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 4.5))
     try endWebContent()
     expect(pill, within: 3)
     spot.tap()
@@ -177,7 +177,7 @@ final class SourcesTests: PlatoTestCase {
   func testSwitchingBackWithTheSheetOpen() throws {
     _ = openSheet()
     expect(app.staticTexts["tapped 25"])
-    plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 3))
+    plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 4.5))
     let bar = app.navigationBars["Sources"].frame
     let spot = app.coordinate(withNormalizedOffset: .zero).withOffset(
       CGVector(dx: done.frame.midX, dy: done.frame.midY))

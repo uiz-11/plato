@@ -389,7 +389,7 @@ final class OpeningTests: PlatoTestCase {
 
   /// A page can move by itself under _Can't reach Plato_: only the check that **Try again** makes decides.
   func testAPageThatMovesByItselfWhileTryingAgain() throws {
-    plato.on("/", .page("Today", "<button onclick=\"setTimeout(() => location.href = '/lesson', 9000)\">Later</button>"))
+    plato.on("/", .page("Today", "<button onclick=\"setTimeout(() => location.href = '/lesson', 13000)\">Later</button>"))
     app.launch()
     expect(app.webViews.buttons["Later"], within: first)
     let tapped = Date()
@@ -397,7 +397,7 @@ final class OpeningTests: PlatoTestCase {
     plato.first { $0.path == "/lesson" ? nil : .silent }
     switchAway()
     expect(cantReach)
-    XCTAssertLessThan(Date().timeIntervalSince(tapped), 9, "too late: the page has moved already")
+    XCTAssertLessThan(Date().timeIntervalSince(tapped), 13, "too late: the page has moved already")
     tryAgain.tap()
     let end = Date(timeIntervalSinceNow: 6)
     while plato.requests(to: "/lesson").isEmpty, Date() < end { usleep(50_000) }
@@ -412,7 +412,7 @@ final class OpeningTests: PlatoTestCase {
       "/",
       .page(
         "Today",
-        "<form method=post action=/send></form><button onclick=\"setTimeout(() => document.forms[0].submit(), 10000)\">Later</button>"
+        "<form method=post action=/send></form><button onclick=\"setTimeout(() => document.forms[0].submit(), 13000)\">Later</button>"
       ))
     plato.on("/send", .status(502))
     app.launch()

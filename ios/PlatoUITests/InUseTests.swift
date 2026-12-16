@@ -15,14 +15,21 @@ final class InUseTests: PlatoTestCase {
     plato.on("/act", FakePlato.Answer(type: "text/plain", body: "ok"))
   }
 
+  /// The time runs from the request, as the fake got it: on a slow computer the test's tap alone takes 2 s. A refused
+  /// connection leaves no record, so there it runs from before the tap.
   func testCantReachWhenAnActionGetsNoAnswer() throws {
     for how in Away.allCases {
       app.launch()
       expect(app.webViews.buttons["Save"], within: first)
       goAway(how)
-      let tapped = Date()
+      let before = plato.requests(to: "/act").count
+      var asked = Date()
       app.webViews.buttons["Save"].tap()
-      try expectLost(since: tapped, "action, \(how)")
+      expect(cantReach, within: 15)
+      if how != .refused {
+        asked = try XCTUnwrap(plato.requests(to: "/act").dropFirst(before).first, "\(how): not sent").at
+      }
+      try expectLost(since: asked, "action, \(how)")
       app.terminate()
       try comeBack()
     }
