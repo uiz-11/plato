@@ -343,6 +343,7 @@ test("on a phone the ChatGPT ⋯ items are 44 px tall with no space between them
   page,
 }, info) => {
   test.skip(!info.project.name.includes("phone"), "a phone's menu")
+  seed.chatgpt({ offerSeen: true })
   await connect(page)
   await page.getByRole("button", { name: "ChatGPT actions" }).click()
   await expect(page.getByRole("menuitem").first()).toBeVisible()
