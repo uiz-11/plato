@@ -118,6 +118,21 @@ class PlatoTestCase: XCTestCase {
     try XCTUnwrap(trace.last { $0["event"] == event }.flatMap { Double($0["at"] ?? "") }, "no \(event) in \(events)")
   }
 
+  /// Does [act], a tap, and gives the time of the first [event] the app wrote down after it. A rule's time starts there:
+  /// on a slow computer the test's own tap and the web view's start take seconds before it, which are not Plato's (D43).
+  func firstTime(of event: String, after act: () -> Void) throws -> Date {
+    let before = trace.filter { $0["event"] == event }.count
+    act()
+    let end = Date(timeIntervalSinceNow: first)
+    while Date() < end {
+      if let at = trace.filter({ $0["event"] == event }).dropFirst(before).first.flatMap({ Double($0["at"] ?? "") }) {
+        return Date(timeIntervalSince1970: at)
+      }
+      usleep(50_000)
+    }
+    return try XCTUnwrap(nil, "no \(event) after the tap")
+  }
+
   /// _Can't reach Plato_ shows, and the app showed it within 10 s of [start], by the computer's clock.
   func expectLost(since start: Date, _ what: String, file: StaticString = #filePath, line: UInt = #line) throws {
     XCTAssertTrue(cantReach.waitForExistence(timeout: 15), "\(what): no page", file: file, line: line)
