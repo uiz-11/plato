@@ -525,6 +525,35 @@ test("the ChatGPT card's status is never on its title, and goes under it below 3
   }
 })
 
+test("the ChatGPT card's own button is 44 px tall on a phone in each state, 32 px on a computer", async ({
+  page,
+}) => {
+  seed.chatgpt({ offerSeen: true })
+  await connect(page)
+  const states = [
+    ["Allow plan usage", () => seed.chatgptState("ready", false)],
+    ["Reconnect", () => seed.chatgptState("needs_reconnecting")],
+    ["Check again", () => seed.chatgptState("not_eligible")],
+  ] as const
+  for (const [name, set] of states) {
+    set()
+    for (const [width, height] of [
+      [320, 44],
+      [390, 44],
+      [767, 44],
+      [768, 32],
+      [1280, 32],
+    ]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto("/settings")
+      const button = connections(page).getByRole("button", { name })
+      await expect(button).toBeVisible()
+      const at = `${name} at ${width}`
+      expect((await button.boundingBox())!.height, at).toBe(height)
+    }
+  }
+})
+
 test("a request's ⋯ shows no dot before Manage usage on its second line", async ({
   page,
 }) => {

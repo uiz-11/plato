@@ -242,23 +242,37 @@ export function ConnectionSettings({
     })
   }
 
+  const button = "min-h-11 md:min-h-8"
   const remedy: ReactNode = {
     connected: null,
     not_connected: local ? (
       <ContinueWithChatGPT onClick={continueWithChatGPT} disabled={busy} />
     ) : null,
     plan_usage_off: atServiceAddress ? null : (
-      <Button onClick={() => connect({ kind: "allow" })} disabled={busy}>
+      <Button
+        className={button}
+        onClick={() => connect({ kind: "allow" })}
+        disabled={busy}
+      >
         Allow plan usage
       </Button>
     ),
     needs_reconnecting: atServiceAddress ? null : (
-      <Button onClick={() => connect({ kind: "reconnect" })} disabled={busy}>
+      <Button
+        className={button}
+        onClick={() => connect({ kind: "reconnect" })}
+        disabled={busy}
+      >
         Reconnect
       </Button>
     ),
     not_eligible: (
-      <Button variant="outline" onClick={check} disabled={busy}>
+      <Button
+        className={button}
+        variant="outline"
+        onClick={check}
+        disabled={busy}
+      >
         Check again
       </Button>
     ),
