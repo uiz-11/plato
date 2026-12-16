@@ -486,6 +486,27 @@ for (const [stage, first] of [
     await expect(tip).toContainText(`${first}; you can try again.`)
   })
 
+test("the toast of a failed lesson build has the first part only while ChatGPT can't build, and Try again's words once it can (FR-010, D48)", async ({
+  page,
+}) => {
+  const first = "Lesson 2's draft didn't pass Plato's checks"
+  const toast = page.locator("[data-sonner-toast]").filter({ hasText: first })
+
+  // Not connected: the ending's notice is still pending when the shell loads.
+  lesson2NotBuilt(seed)
+  await page.goto("/")
+  await expect(toast).toBeVisible()
+  await expect(toast).toContainText(`${first}.`)
+  await expect(toast).not.toContainText("you can try again")
+
+  // Connected, with a fresh ending's notice: the whole sentence.
+  seed.reset()
+  await connect(page)
+  lesson2NotBuilt(seed)
+  await page.goto("/")
+  await expect(toast).toContainText(`${first}; you can try again.`)
+})
+
 test("a lesson build that fails with its page open is said once, with Try again's words (D68)", async ({
   page,
 }) => {
