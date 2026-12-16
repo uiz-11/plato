@@ -72,6 +72,7 @@ function env(extra: Record<string, string> = {}) {
     PLATO_MAC_PORT: "3999",
     PLATO_NODE: join(bin, "node"),
     HOME: dir,
+    NODE_ENV: "test" as const,
     ...extra,
   }
 }
