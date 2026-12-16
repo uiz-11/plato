@@ -427,7 +427,7 @@ test("a lesson that wasn't built offers Try again, which asks first and rebuilds
   lesson2NotBuilt(seed)
   await connect(page)
   await page.goto("/builds/b-lesson-2")
-  const alert = page.locator("[data-slot=build-alert]")
+  const alert = page.locator("main [data-slot=build-alert]")
   await expect(alert.getByRole("heading")).toHaveText("Lesson 2 wasn't built")
   await expect(alert).toContainText(
     "Lesson 2's draft didn't pass Plato's checks; you can try again."
@@ -464,7 +464,7 @@ for (const [stage, first] of [
     lesson2NotBuilt(seed, stage)
     seed.noticesShown().completeLesson(COURSE, L1.id, -1)
     const raw = "didn't back up two of the lesson's claims"
-    const alert = page.locator("[data-slot=build-alert]")
+    const alert = page.locator("main [data-slot=build-alert]")
     const why = page.getByRole("button", { name: "Why Lesson 2 wasn't built" })
     const tip = page.getByRole("dialog", { name: "Why Lesson 2 wasn't built" })
 
@@ -525,12 +525,12 @@ test("a lesson build that fails with its page open is said once, with Try again'
   seed.running("b-lesson-2").noticesShown()
   await connect(page)
   await page.goto("/builds/b-lesson-2")
-  const region = page.locator("p[role=status]")
+  const region = page.locator("main p[role=status]")
   await expect(region).toHaveText("")
   await page.evaluate(() => {
     const w = window as unknown as { __said: string[] }
     w.__said = []
-    const p = document.querySelector("p[role=status]")!
+    const p = document.querySelector("main p[role=status]")!
     new MutationObserver(() => {
       if (p.textContent) w.__said.push(p.textContent)
     }).observe(p, { childList: true, characterData: true, subtree: true })
@@ -552,7 +552,7 @@ test("Try again is hidden while ChatGPT can't build (D48)", async ({
 }) => {
   lesson2NotBuilt(seed)
   await page.goto("/builds/b-lesson-2")
-  const alert = page.locator("[data-slot=build-alert]")
+  const alert = page.locator("main [data-slot=build-alert]")
   await expect(alert.getByRole("heading")).toHaveText("Lesson 2 wasn't built")
   await expect(
     alert.getByRole("button", { name: /Try again to build/ })
