@@ -28,7 +28,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The README's steps for going back, followed as written after an upgrade with one build queued and one paused, bring back the previous release and both builds; the paused one continues and repeats no completed step. The schema and every row, read through SQLite before the first start, are as they were before the upgrade, also when the new release was killed with writes still in its WAL.
   - Killed midway, the copy before an upgrade leaves the last complete `before-upgrade/` as it was.
   - `PLATO_SERVICE` has its start-up check, its test and its README row, and the service logs no warning about mounted volumes.
-- [ ] T003 [US3] The daily backup (plan: [Daily backup](plan.md#daily-backup)). Settle in `decisions.md` before starting how a test shortens the 10 minutes. Verify:
+- [x] T003 [US3] The daily backup (plan: [Daily backup](plan.md#daily-backup)). Settle in `decisions.md` before starting how a test shortens the 10 minutes. Verify:
   - SC-003, with the fixture builder running and the clock moved over 3 learning days: 3 backups, not 2 or 4, and the build finishes. A page requested while a backup runs answers within twice its time without one: the median of 20 requests each, on a database of at least 15 MB, with the numbers in the PR. Each request counted starts and ends while a backup is running.
   - The day turns at 04:00 in the learner's time zone: a server running from 03:50 with that day's backup made makes none at 03:59 and one by 04:11.
   - A backup 30 days old stays, one 31 days old goes, and a folder with another name stays whatever its age.
