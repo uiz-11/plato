@@ -20,6 +20,8 @@ export async function register() {
   migrateOrExit()
   // Recover interrupted builds and publications, then work the build queue
   // in the background (plan: Queue, checkpoints, and recovery).
-  const { startRunner } = await import("./lib/builds/app")
+  const { startDailyBackup, startRunner } = await import("./lib/builds/app")
   startRunner()
+  // The service backs itself up once a day (v1.6 FR-008).
+  startDailyBackup()
 }

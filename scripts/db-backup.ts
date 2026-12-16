@@ -10,6 +10,7 @@
 // name it writes `backups/plato-<timestamp>/` beside the database. The image
 // ships this script, so on the host run it inside the container.
 
+import { existsSync, renameSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 
 import { backup, backupFileName, builtDirOf } from "../lib/db/files.ts"
@@ -25,8 +26,27 @@ const dest = resolve(
     join(dirname(src), "backups", backupFileName().replace(/\.db$/, ""))
 )
 
+// Written under `<name>.tmp` and renamed when complete, so a backup that was
+// killed midway is never taken for one (v1.6 D26).
+const tmp = `${dest}.tmp`
+
+/**
+ * Test hooks only (v1.6 D29): between the database and the courses, wait while
+ * `backup-hold` is beside the database, or fail while `backup-fail` is.
+ */
+function testHook() {
+  if (process.env.PLATO_TEST_HOOKS !== "1") return
+  const hold = join(dirname(src), "backup-hold")
+  const wait = new Int32Array(new SharedArrayBuffer(4))
+  while (existsSync(hold)) Atomics.wait(wait, 0, 0, 100)
+  if (existsSync(join(dirname(src), "backup-fail")))
+    throw new Error("backup-fail is there")
+}
+
 try {
-  const info = backup(src, builtDirOf(), dest)
+  if (existsSync(dest)) throw new Error(`${dest} already exists`)
+  const info = backup(src, builtDirOf(), tmp, undefined, testHook)
+  renameSync(tmp, dest)
   console.log(`Backed up ${src} to ${dest}`)
   console.log(
     `${info.migrations} migrations, ${info.requests} requests, ${info.attempts} attempts, ${info.courses} built courses, ${info.stores} source stores.`
