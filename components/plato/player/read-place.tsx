@@ -16,12 +16,14 @@ import {
 } from "react"
 
 import { saveDraft } from "@/app/actions/player"
+import { daysBetween, learningDay } from "@/lib/engine/day"
 import { cn } from "@/lib/utils"
 
 import {
   chooseDraft,
   parseReadPlace,
   readSectionReached,
+  resumeWords,
   type DraftCopy,
 } from "./logic"
 import {
@@ -42,6 +44,8 @@ const SECTION = '[data-slot="brief-section"]'
 interface ReadPlace {
   /** The heading Read resumed at, which gets the picking-up line (D24). */
   resumeAt: HTMLElement | null
+  /** How many learning days ago the learner stopped there (v1.6 FR-009). */
+  daysAgo: number
   fromStart: () => void
 }
 
@@ -58,7 +62,9 @@ export function SectionHeading({ className, ...p }: ComponentProps<"h2">) {
   const here = place !== null && el !== null && place.resumeAt === el
   return (
     <>
-      {here ? <ResumeLine fromStart={place.fromStart} /> : null}
+      {here ? (
+        <ResumeLine daysAgo={place.daysAgo} fromStart={place.fromStart} />
+      ) : null}
       <h2
         ref={setEl}
         tabIndex={-1}
@@ -73,14 +79,23 @@ export function SectionHeading({ className, ...p }: ComponentProps<"h2">) {
   )
 }
 
-/** "Picking up where you stopped · Read from the start" (L4, D24–D25). */
-function ResumeLine({ fromStart }: { fromStart: () => void }) {
+/**
+ * "Picking up where you stopped · Read from the start" (L4, D24–D25), or how
+ * many days ago that was (v1.6 FR-009).
+ */
+function ResumeLine({
+  daysAgo,
+  fromStart,
+}: {
+  daysAgo: number
+  fromStart: () => void
+}) {
   return (
     <p
       data-slot="read-resume"
       className="mt-8 -mb-6 text-xs text-muted-foreground"
     >
-      Picking up where you stopped ·{" "}
+      {resumeWords(daysAgo)} ·{" "}
       <button
         type="button"
         onClick={fromStart}
@@ -129,6 +144,7 @@ function reachedNow(
 export function useReadPlace(
   key: string,
   server: DraftCopy | null,
+  timeZone: string,
   article: RefObject<HTMLElement | null>
 ) {
   const player = usePlayer()
@@ -139,6 +155,7 @@ export function useReadPlace(
     runtime.current = player
   }, [player])
   const [resumeAt, setResumeAt] = useState<HTMLElement | null>(null)
+  const [daysAgo, setDaysAgo] = useState(0)
   const last = useRef<DraftCopy | null>(null)
   const pending = useRef<DraftCopy | null>(null)
   const timer = useRef<number | null>(null)
@@ -149,6 +166,16 @@ export function useReadPlace(
    * not a place the learner chose (D24).
    */
   const settled = useRef(false)
+  /** Whether the learner scrolled since Read opened or was last left (v1.6 D60). */
+  const scrolled = useRef(false)
+  /** The page's offset and height when it was last at rest (v1.6 D60). */
+  const rest = useRef({ y: 0, height: 0 })
+  const atRest = useCallback(() => {
+    rest.current = {
+      y: window.scrollY,
+      height: document.documentElement.scrollHeight,
+    }
+  }, [])
   /** A save `done()` cancelled, for `undone()` to put back. */
   const cancelled = useRef<DraftCopy | null>(null)
 
@@ -163,19 +190,38 @@ export function useReadPlace(
       })
   }, [])
 
+  /**
+   * Keeps the place with the time of this scroll (v1.6 D61). The server gets
+   * it 1 s after the section last changed, and at most once a second while
+   * the learner scrolls within it.
+   */
   const record = useCallback(
     (text: string) => {
-      if (stopped.current || text === last.current?.text) return
+      if (stopped.current) return
+      const moved = text !== last.current?.text
       const copy = { key, text, updatedAt: Date.now() }
       last.current = copy
       runtime.current.setDraft(copy)
       writeLocalDraft(copy)
       pending.current = copy
-      if (timer.current !== null) window.clearTimeout(timer.current)
+      if (timer.current !== null) {
+        if (!moved) return
+        window.clearTimeout(timer.current)
+      }
       timer.current = window.setTimeout(flush, READ_PLACE_DEBOUNCE_MS)
     },
     [key, flush]
   )
+
+  /**
+   * Leaving Read sends what is not sent yet, with the time of its scroll: a
+   * page left open must not pass for the latest place (v1.6 D61).
+   */
+  const leave = useCallback(() => {
+    if (stopped.current) return
+    scrolled.current = false
+    flush()
+  }, [flush])
 
   // Where to open: the newer of the local and the server copy (D22, D24).
   useLayoutEffect(() => {
@@ -185,10 +231,18 @@ export function useReadPlace(
     runtime.current.setDraft(best)
     const all = sections(article.current)
     const n = parseReadPlace(best.text, all.length)
+    if (n === null) return
     // Restoring the saved place after hydration: localStorage is not
     // readable during the server render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (n !== null) setResumeAt(all[n])
+    setResumeAt(all[n])
+    // Chosen once, so the line keeps its words while it shows (v1.6 D62).
+    setDaysAgo(
+      daysBetween(
+        learningDay(best.updatedAt, timeZone),
+        learningDay(Date.now(), timeZone)
+      )
+    )
     // Only on mount: later server props are this place coming back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
@@ -218,6 +272,7 @@ export function useReadPlace(
         RESUME_GAP_PX,
     })
     settled.current = pageAtEnd()
+    atRest()
     if (runtime.current.arrived()) resumeAt.focus({ preventScroll: true })
     // Only when the resume heading is found.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -225,28 +280,38 @@ export function useReadPlace(
 
   useEffect(() => {
     const onScroll = () => {
+      if (runtime.current.isLookingBack()) return
+      const was = rest.current
+      atRest()
+      if (!scrolled.current) {
+        const { y, height } = rest.current
+        // The resume scroll; the browser making up for a late image or a
+        // turned phone; a taller window reaching the end of the page.
+        if (y === was.y || height !== was.height || (y < was.y && pageAtEnd()))
+          return
+        scrolled.current = true
+      }
       if (settled.current && !pageAtEnd()) settled.current = false
       const n = reachedNow(article.current, !settled.current)
       record(n === null ? "" : String(n))
     }
     const onHidden = () => {
-      if (document.visibilityState === "hidden") flush()
+      if (document.visibilityState === "hidden") leave()
     }
+    atRest()
+    const sizes = new ResizeObserver(atRest)
+    sizes.observe(document.body)
     window.addEventListener("scroll", onScroll, { passive: true })
     document.addEventListener("visibilitychange", onHidden)
     return () => {
+      sizes.disconnect()
       window.removeEventListener("scroll", onScroll)
       document.removeEventListener("visibilitychange", onHidden)
     }
-  }, [article, record, flush])
+  }, [article, record, leave, atRest])
 
-  // Leaving Read another way (⋯ Mark as skipped) keeps the place (D23).
-  useEffect(
-    () => () => {
-      if (!stopped.current) flush()
-    },
-    [flush]
-  )
+  // Leaving Read another way (×, ⋯ Mark as skipped) keeps the place (D23).
+  useEffect(() => leave, [leave])
 
   /** **Done reading**: nothing more is saved (D23). */
   const done = useCallback(() => {
@@ -277,5 +342,5 @@ export function useReadPlace(
       ?.focus({ preventScroll: true })
   }, [article])
 
-  return { resumeAt, fromStart, done, undone, forget }
+  return { resumeAt, daysAgo, fromStart, done, undone, forget }
 }

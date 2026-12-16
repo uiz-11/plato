@@ -153,6 +153,7 @@ export function ReadUnit({
   minutes,
   placeKey,
   place,
+  timeZone,
   children,
 }: {
   lessonId: string
@@ -163,6 +164,8 @@ export function ReadUnit({
   /** The section reached, saved as a draft (D22). */
   placeKey: string
   place: DraftCopy | null
+  /** The learner's time zone, for the resume line's days (v1.6 D62). */
+  timeZone: string
   /** The brief and Beyond, rendered on the server. */
   children: React.ReactNode
 }) {
@@ -173,8 +176,8 @@ export function ReadUnit({
   const lesson: LessonPosition = { step: "read" }
   useReportPosition({ session, lesson })
   const article = useRef<HTMLElement>(null)
-  const readPlace = useReadPlace(placeKey, place, article)
-  const { resumeAt, fromStart, forget } = readPlace
+  const readPlace = useReadPlace(placeKey, place, timeZone, article)
+  const { resumeAt, daysAgo, fromStart, forget } = readPlace
 
   const done = (recall?: RecallAnswer) =>
     startTransition(async () => {
@@ -218,7 +221,7 @@ export function ReadUnit({
       {/* Resuming at a section, the line sits above it instead (D24). */}
       {pickingUp && !resumeAt ? <PickingUp /> : null}
       <p className="text-xs text-muted-foreground">~{readMinutes} min read</p>
-      <ReadPlaceProvider value={{ resumeAt, fromStart }}>
+      <ReadPlaceProvider value={{ resumeAt, daysAgo, fromStart }}>
         <article ref={article} className="min-w-0">
           {children}
         </article>

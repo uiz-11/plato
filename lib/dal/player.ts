@@ -8,7 +8,7 @@ import "server-only"
 import { randomUUID } from "node:crypto"
 
 import type { Root as HastRoot } from "hast"
-import { and, asc, count, desc, eq, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, lte, sql } from "drizzle-orm"
 import { notFound, redirect } from "next/navigation"
 
 import { requireLearner } from "@/lib/auth/learner"
@@ -2153,6 +2153,12 @@ function upsertDrafts(tx: Tx, drafts: readonly DraftView[]): void {
       .onConflictDoUpdate({
         target: draft.key,
         set: { text: d.text, updatedAt: d.updatedAt },
+        // × on a page left open sends the place it opened with: an older Read
+        // place never replaces a newer one. Typed text is always taken, so a
+        // device whose clock is wrong loses none (v1.6 D63).
+        setWhere: d.key.startsWith("read:")
+          ? lte(draft.updatedAt, d.updatedAt)
+          : undefined,
       })
       .run()
   }

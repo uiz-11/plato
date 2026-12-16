@@ -534,10 +534,10 @@ export class Seed {
   }
 
   /** Unsent text saved under `key` (§8.4 Typed text). */
-  saveDraft(key: string, text: string): this {
+  saveDraft(key: string, text: string, at = Date.now()): this {
     this.db
       .prepare("INSERT INTO draft (key, text, updated_at) VALUES (?, ?, ?)")
-      .run(key, text, Date.now())
+      .run(key, text, at)
     return this
   }
 
@@ -786,6 +786,14 @@ export class Seed {
       .prepare("SELECT text FROM draft WHERE key = ?")
       .pluck()
       .get(key) as string | undefined
+  }
+
+  /** When the draft was saved, by the client's clock. */
+  draftAt(key: string): number | undefined {
+    return this.db
+      .prepare("SELECT updated_at FROM draft WHERE key = ?")
+      .pluck()
+      .get(key) as number | undefined
   }
 
   /** The drafts whose keys start with `prefix`, by key. */

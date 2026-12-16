@@ -5,6 +5,7 @@ import {
   exclusiveRunner,
   parseReadPlace,
   readSectionReached,
+  resumeWords,
 } from "./logic"
 
 describe("chooseDraft", () => {
@@ -67,6 +68,18 @@ describe("parseReadPlace (v1.3 D24)", () => {
       expect(parseReadPlace(text, 5)).toBeNull()
     }
   )
+})
+
+describe("resumeWords (v1.6 FR-009)", () => {
+  it.each([
+    [-1, "Picking up where you stopped"],
+    [0, "Picking up where you stopped"],
+    [1, "You stopped here yesterday"],
+    [2, "You stopped here 2 days ago"],
+    [40, "You stopped here 40 days ago"],
+  ])("%i days", (days, words) => {
+    expect(resumeWords(days)).toBe(words)
+  })
 })
 
 describe("readSectionReached (v1.3 D21)", () => {

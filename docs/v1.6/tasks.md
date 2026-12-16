@@ -69,7 +69,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 3 — User Story 4 · "Last time" when a lesson resumes (Priority: P3)
 
-- [ ] T008 [P] [US4] The resume line (plan: [Last time](plan.md#last-time); wireframes C). Settle in `decisions.md` before starting how leaving after a scroll is told from the app's own scroll on resume. Verify, in the session page with the learner's time zone set to one that is not UTC:
+- [x] T008 [P] [US4] The resume line (plan: [Last time](plan.md#last-time); wireframes C). Settle in `decisions.md` before starting how leaving after a scroll is told from the app's own scroll on resume. Verify, in the session page with the learner's time zone set to one that is not UTC:
   - SC-004, each case with its exact words: 03:59 then 04:01, 3 days later, and 04:01 then 23:59. Also 2 and 40 days. **Read from the start** works from both lines, and the fixture model gets no call.
   - Stopped on day 1, resumed on day 2 and scrolled without reaching another section: on day 3 the line says yesterday. Resumed on day 2 and left without scrolling: on day 3 it says 2 days ago.
   - With the page left open: scrolled and switched away on day 1, switched back on day 2 and away again without scrolling, then opened afresh on day 3, the line says 2 days ago. The same with a scroll on day 2 says yesterday.
