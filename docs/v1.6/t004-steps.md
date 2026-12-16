@@ -10,24 +10,24 @@ The steps are in three parts, so that her part is as short as it can be:
 
 `<name>` is the computer's private-network name, `<old>` the folder her Plato uses today, `<new>` is `~/Library/Application Support/Plato`. The repository holds no private-network name, so the real one is typed on the day.
 
-## What was checked, read-only
+## To read the morning of the day
 
-Read with the private network's own command line, which only reads (`status`), on the day this was written. Re-read the morning of the day.
+Read only: the private network's `status` and `serve status`, `lsof` on port 3000, `pmset -g`. Nothing is changed to look.
 
-| Need | Today | If it is not so on the day |
+| Need | Read | If it is not so |
 | --- | --- | --- |
-| HTTPS certificates on for her private network | On: the computer has a certificate name | She turns them on in the private network's admin page: **DNS**, then **HTTPS Certificates**. Ask her; the engineer does not. |
-| Private-network Serve and Funnel in use | Neither has a setting yet | If Serve asks for approval the first time, she follows the link it prints (part 2, step W4). |
-| Port 3000 | Nothing listens on it today | A Plato that is running today is stopped by her in W1. |
-| Her phone on the private network | One phone is online | Part 2 needs it with the private network app installed. |
-| Node | `/opt/homebrew/bin/node` | The install script says so and stops. |
-| Computer sleep | The setting is "never"; other programs keep it awake | The sleep test (B3) puts it to sleep by hand and needs her at the end. |
+| HTTPS certificates on for her private network | `status --json` lists a certificate name | She turns them on in the private network's admin page: **DNS**, then **HTTPS Certificates**. The engineer does not. |
+| Serve and Funnel settings | `serve status` and `funnel status` | If Serve asks for approval the first time, she follows the link it prints (W4). Anything already served stops the day: it is not ours to replace. |
+| Port 3000 | `lsof -iTCP:3000 -sTCP:LISTEN` | A Plato that runs is stopped by her in W1. Anything else listening stops the day. |
+| Her phone on the private network | The phone is listed online | Part 2 needs it with the private network app installed and on. |
+| Node | `/opt/homebrew/bin/node` exists | The install script says so and stops. |
+| Computer sleep | `pmset -g` | B3 sleeps the computer by hand whatever the setting, and needs her at the end. |
 
-To ask her before the day, because the repository cannot say:
+To settle before the day, because the repository cannot say:
 
-- Where does her Plato keep its data now (`<old>`), and how does she start it?
-- Is the phone that is on the private network the one to test with?
-- Which day and time. B3 sleeps the computer for 10 minutes or more, and every program running on it stops meanwhile.
+- Which folder her Plato uses today (`<old>`), and how it is started. Two ChatGPT connections exist on this computer, so which is hers is confirmed before anything moves, by looking at the folders only.
+- Which phone to test with.
+- The day and time. B3 sleeps the computer for 10 minutes or more, and every program running on it stops meanwhile.
 
 ## Part 1 — Before, no one there
 
