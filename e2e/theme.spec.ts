@@ -197,13 +197,15 @@ test("the button works by keyboard, and the D key changes nothing @phone", async
       keys.push(`${e.key} on ${(e.target as Element).tagName}`)
     )
   })
-  await page.keyboard.press("d")
-  await page.keyboard.press("Shift+D")
-  await page.waitForTimeout(200)
+  // Looked at after each press: two would switch there and back.
+  for (const key of ["d", "Shift+D"]) {
+    await page.keyboard.press(key)
+    await page.waitForTimeout(200)
+    expect(await look(page)).toBe("light")
+  }
   expect(
     await page.evaluate(() => (window as unknown as { keys: string[] }).keys)
   ).toEqual(["d on BODY", "Shift on BODY", "D on BODY"])
-  await expectLook(page, "light")
 })
 
 test("the button stands next to Settings, as large to touch, in both looks @phone", async ({
