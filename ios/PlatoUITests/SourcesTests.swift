@@ -153,6 +153,86 @@ final class SourcesTests: PlatoTestCase {
     XCTAssertEqual(plato.requests(to: "/courses/c/sources").count, before, "the sheet had started: this proves nothing")
   }
 
+  /// When the sheet's last load began.
+  private func began() throws -> TimeInterval {
+    try XCTUnwrap(trace.last { $0["event"] == "load.began" }.flatMap { Double($0["at"] ?? "") })
+  }
+
+  /// D52: the sheet has nothing to show until its page draws: the pill is on it from 1 s on, also once the check made on
+  /// opening has passed, and goes as the page comes.
+  func testThePillWhileTheSheetIsEmpty() throws {
+    app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,5"
+    _ = openSheet()
+    let bar = app.navigationBars["Sources"].frame
+    expect(pill, within: 3)
+    XCTAssertEqual(pill.frame.minY - 6, bar.maxY + 8, accuracy: 0.5)
+    let shown = try time(of: "pill") - began()
+    XCTAssertTrue((0.9...1.6).contains(shown), "the pill came at \(shown) s")
+    sleep(1)
+    XCTAssertNotNil(plato.requests(to: "/favicon.ico").last?.sent, "the check had no answer: this proves nothing")
+    XCTAssertTrue(pill.exists, "the check took the pill away")
+    XCTAssertFalse(app.staticTexts["tapped 25"].exists, "the page was not late: this proves nothing")
+    expect(app.staticTexts["tapped 25"])
+    XCTAssertFalse(pill.exists, "the pill is over the page")
+    XCTAssertEqual(events.filter { $0 == "pill" }.count, 1)
+    XCTAssertFalse(events.contains("returning"))
+  }
+
+  /// The pill only tells: **Done** and swiping down close the sheet under it, and nothing of it stays on the lesson.
+  func testClosingTheSheetWhileItIsEmpty() throws {
+    app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20,20"
+    _ = openSheet()
+    expect(pill, within: 3)
+    done.tap()
+    XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+    XCTAssertFalse(pill.exists)
+
+    link("Source 25").tap()
+    expect(pill, within: 5)
+    let bar = app.navigationBars["Sources"].coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+    bar.press(forDuration: 0.1, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: 600)))
+    XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+    XCTAssertFalse(pill.exists)
+    XCTAssertTrue(link("Source 25").isHittable)
+    XCTAssertFalse(events.contains("lost"))
+  }
+
+  /// Left while it is empty: on return the pill is the return's, once, until the page is there.
+  func testSwitchingBackWhileTheSheetIsEmpty() throws {
+    app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20,4"
+    _ = openSheet()
+    expect(pill, within: 3)
+    switchAway()
+    expect(app.staticTexts["tapped 25"])
+    XCTAssertFalse(pill.exists)
+    let since = events.suffix(from: try XCTUnwrap(events.lastIndex(of: "returning"))).filter { $0 != "active" }
+    XCTAssertEqual(since, ["returning", "pill", "shown", "open"])
+    let shown = try time(of: "pill") - time(of: "foreground")
+    XCTAssertTrue((0.9...1.6).contains(shown), "the pill came at \(shown) s")
+    sleep(2)
+    XCTAssertEqual(events.last, "open", "the pill came back")
+  }
+
+  /// A page that draws within the second has no pill. On a slow computer it can take longer, and the pill is right:
+  /// the sheet is opened again, until one is quick.
+  func testNoPillOnAQuickSheet() throws {
+    _ = openSheet()
+    for _ in 0..<5 {
+      expect(app.staticTexts["tapped 25"])
+      let drawn = try time(of: "shown") - began()
+      sleep(1)
+      if drawn < 0.9 {
+        let since = trace.suffix(from: try XCTUnwrap(trace.lastIndex { $0["event"] == "load.began" }))
+        XCTAssertFalse(since.contains { $0["event"] == "pill" }, "drawn at \(drawn) s")
+        return
+      }
+      done.tap()
+      XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+      link("Source 25").tap()
+    }
+    XCTFail("no sheet was quick: this proves nothing")
+  }
+
   /// D50: the sheet's web content closed by iOS: the sheet is blocked, with the pill on it, until its page is back.
   func testWebContentClosedInTheSheet() throws {
     let lesson = openSheet()
