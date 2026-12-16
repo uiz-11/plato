@@ -9,31 +9,36 @@ final class InUseTests: PlatoTestCase {
       .page(
         "Today",
         """
-        <button onclick="fetch('/act', { method: 'POST' }).then((r) => r.ok && (this.textContent = 'Saved'))">Save</button>
+        <button onclick="sessionStorage.clicked = Date.now(); fetch('/act', { method: 'POST' }).then((r) => r.ok && (this.textContent = 'Saved'))">Save</button>
         <button onclick="this.textContent = 'Tapped ' + (window.n = (window.n || 0) + 1)">Tap me</button>
+        <p id=clicked></p>
+        <script>if (sessionStorage.clicked) clicked.textContent = 'Clicked ' + sessionStorage.clicked</script>
         """))
     plato.on("/act", FakePlato.Answer(type: "text/plain", body: "ok"))
   }
 
-  /// The time runs from the request, as the fake got it: on a slow computer the test's tap alone takes 2 s. A refused
-  /// connection leaves no record, so there it runs from before the tap.
+  /// The time runs from the click, as the page got it before it sent anything: on a slow computer the test's tap alone
+  /// takes 2 s. The page is covered by then, so it keeps the time and shows it once **Try again** has loaded it again.
   func testCantReachWhenAnActionGetsNoAnswer() throws {
     for how in Away.allCases {
       app.launch()
       expect(app.webViews.buttons["Save"], within: first)
       goAway(how)
       let before = plato.requests(to: "/act").count
-      var asked = Date()
       app.webViews.buttons["Save"].tap()
       expect(cantReach, within: 15)
-      if how != .refused {
-        let request = try XCTUnwrap(plato.requests(to: "/act").dropFirst(before).first, "\(how): not sent").at
-        print("TAP \(how): the request came \(String(format: "%.2f", request.timeIntervalSince(asked))) s after the tap began")
-        asked = request
-      }
-      try expectLost(since: asked, "action, \(how)")
-      app.terminate()
+      let lost = try time(of: "lost")
+      // A refused connection leaves no record.
+      if how != .refused { XCTAssertGreaterThan(plato.requests(to: "/act").count, before, "\(how): not sent") }
       try comeBack()
+      tryAgain.tap()
+      let shown = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Clicked '")).firstMatch
+      expect(shown)
+      let clicked = try XCTUnwrap(Double(shown.label.dropFirst("Clicked ".count)), "\(how): \(shown.label)") / 1000
+      let took = lost - clicked
+      print("CLICK \(how): lost \(String(format: "%.2f", took)) s after it")
+      XCTAssertTrue((0...10).contains(took), "action, \(how): \(took) s")
+      app.terminate()
     }
   }
 
