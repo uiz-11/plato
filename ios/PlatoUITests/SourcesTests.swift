@@ -176,10 +176,13 @@ final class SourcesTests: PlatoTestCase {
     XCTAssertFalse(events.contains("returning"))
   }
 
-  /// The colour on screen at [point], as red, green and blue.
-  private func colour(at point: CGPoint) throws -> [Int] {
-    let image = XCUIScreen.main.screenshot().image
-    let cg = try XCTUnwrap(image.cgImage)
+  /// The colours on screen at [points], from one picture, each as red, green and blue.
+  private func colours(at points: [CGPoint]) throws -> [[Int]] {
+    let cg = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+    return try points.map { try colour(of: cg, at: $0) }
+  }
+
+  private func colour(of cg: CGImage, at point: CGPoint) throws -> [Int] {
     let context = try XCTUnwrap(
       CGContext(
         data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -196,17 +199,29 @@ final class SourcesTests: PlatoTestCase {
   func testTheEmptySheetIsDark() throws {
     XCUIDevice.shared.appearance = .dark
     defer { XCUIDevice.shared.appearance = .light }
-    app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20"
+    app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20,20,20,20,20,20"
     _ = openSheet()
     let bar = app.navigationBars["Sources"].frame
     let spots = [CGPoint(x: 30, y: bar.midY), CGPoint(x: 30, y: app.frame.midY), CGPoint(x: 30, y: app.frame.maxY - 80)]
-    let before = try spots.map(colour)
-    expect(pill, within: 5)
-    let under = try spots.map(colour)
-    for colour in before + under {
-      for part in colour { XCTAssertEqual(part, 10, accuracy: 1, "before the pill \(before), under it \(under)") }
+    func expectDark(_ colours: [[Int]], _ when: String) {
+      for part in colours.joined() { XCTAssertEqual(part, 10, accuracy: 1, "\(when): \(colours)") }
+      XCTAssertFalse(app.staticTexts["tapped 25"].exists, "the page was not late: this proves nothing")
     }
-    XCTAssertFalse(app.staticTexts["tapped 25"].exists, "the page was not late: this proves nothing")
+    expect(pill, within: 5)
+    expectDark(try colours(at: spots), "under the pill")
+
+    // Before the pill: on a slow computer the picture can come too late, so the sheet is opened again until one is not.
+    for _ in 0..<5 {
+      done.tap()
+      XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+      link("Source 25").tap()
+      Thread.sleep(until: Date(timeIntervalSince1970: try began() + 1))  // the sheet has come up by then
+      let before = try colours(at: spots)
+      let taken = Date().timeIntervalSince1970
+      expect(pill, within: 5)
+      if taken < (try time(of: "pill")) { return expectDark(before, "before the pill") }
+    }
+    XCTFail("no picture was taken before the pill: this proves nothing")
   }
 
   /// The pill only tells: **Done** and swiping down close the sheet under it, and nothing of it stays on the lesson.
