@@ -104,8 +104,8 @@ final class InUseTests: PlatoTestCase {
     XCTAssertEqual(kill(process, SIGKILL), 0, "errno \(errno)")
   }
 
-  /// D50: a page whose web content iOS closed is loaded again, and the web view's new start, which can be slow, is not
-  /// Plato's time; Plato away meanwhile is found without waiting for it (D43).
+  /// D50: a page whose web content iOS closed is loaded again, with the pill over the empty page from 1 s. The web view's
+  /// new start, which can be slow, is not Plato's time (D43); Plato away meanwhile is found without waiting for it.
   func testWebContentClosedWhileInUse() throws {
     app.launchEnvironment["PLATO_TEST_LATE_START"] = "0,9"
     app.launch()
@@ -113,12 +113,18 @@ final class InUseTests: PlatoTestCase {
     let loaded = plato.requests(to: "/").count
     let closed = Date()
     try endWebContent()
+    expect(pill, within: 3)
     let end = Date(timeIntervalSinceNow: 20)
     while plato.requests(to: "/").count == loaded, Date() < end { usleep(50_000) }
     let again = try XCTUnwrap(plato.requests(to: "/").dropFirst(loaded).first, "it was not loaded again").at
     XCTAssertGreaterThan(again.timeIntervalSince(closed), 8.5, "the start was not slow: this proves nothing")
     expect(app.webViews.buttons["Tap me"])
-    XCTAssertFalse(events.contains("lost"))
+    XCTAssertEqual(events.filter { $0 != "active" }, ["opening", "shown", "open", "returning", "pill", "shown", "open"])
+    let shown = try time(of: "pill") - time(of: "returning")
+    XCTAssertTrue((0.9...1.6).contains(shown), "\(shown) s")
+    XCTAssertFalse(pill.exists)
+    app.webViews.buttons["Tap me"].tap()
+    expect(app.webViews.buttons["Tapped 1"])
     app.terminate()
 
     app.launchEnvironment["PLATO_TEST_LATE_START"] = "0,20"

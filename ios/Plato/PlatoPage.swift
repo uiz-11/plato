@@ -11,6 +11,8 @@ protocol PlatoPageDelegate: AnyObject {
   func pageDidFail(_ page: PlatoPage)
   /// Something on the page may have lost Plato (D44).
   func pageAsksForCheck(_ page: PlatoPage)
+  /// iOS closed the page's web content, so nothing is on screen: the page waits for [resume] (D50).
+  func pageLostItsContent(_ page: PlatoPage)
   /// A link of Plato's that opens a new tab.
   func page(_ page: PlatoPage, opensNewTab url: URL)
 }
@@ -294,12 +296,12 @@ extension PlatoPage: WKNavigationDelegate {
 
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
     guard let page = lastPage else { return }
-    guard !isPaused else { return loadOnReturn = page }
     #if DEBUG
       hasStarted = false
     #endif
-    open(page)
-    delegate?.pageAsksForCheck(self)  // the web view starts again, which can take longer than Plato gets
+    if !isPaused { stop() }
+    loadOnReturn = page
+    if !isPaused { delegate?.pageLostItsContent(self) }
   }
 }
 

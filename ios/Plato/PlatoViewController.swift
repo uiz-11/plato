@@ -206,6 +206,7 @@ final class PlatoViewController: UIViewController {
 
   private func comeBack() {
     phase = .returning
+    pillTimer?.invalidate()
     pillTimer = Timer.scheduledTimer(withTimeInterval: Reach.pillAfter, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated { self?.showPill() }
     }
@@ -269,6 +270,19 @@ extension PlatoViewController: PlatoPageDelegate {
   }
 
   func pageAsksForCheck(_ page: PlatoPage) { checkQuietly() }
+
+  /// D50: as switching back, since there is no page to see or touch until it is loaded again.
+  func pageLostItsContent(_ lost: PlatoPage) {
+    switch phase {
+    case .open, .returning:
+      check?.cancel()
+      reportedMeanwhile = false
+      block(true)
+      comeBack()
+    case .trying: if check == nil { lost.resume() }  // else the check decides
+    case .opening, .lost: break
+    }
+  }
 
   func page(_ source: PlatoPage, opensNewTab url: URL) {
     guard SourcesSheet.opens(url) else { return source.open(url) }
