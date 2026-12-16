@@ -183,8 +183,8 @@ function HeaderLink({ href, label, icon: Icon }: NavItem) {
 
 /**
  * Phone header: the wordmark, the light and dark button (v1.6 FR-011),
- * Settings, and "+" for New request (WF-I1, v1.1 WF-F1). It keeps the wordmark rather than the page title; pages carry
- * their own heading (§9.4).
+ * Settings, and "+" for New request (WF-I1, v1.1 WF-F1). It keeps the
+ * wordmark rather than the page title; pages carry their own heading (§9.4).
  */
 export function PhoneHeader() {
   return (
