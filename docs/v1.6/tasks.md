@@ -94,11 +94,13 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - _After the set-up_ and _connecting ChatGPT succeeds_: T004's results count, since both happen once, on her real Plato. If `git diff <T004's commit> <release> -- lib/chatgpt lib/dal/chatgpt.ts components/plato/chatgpt app/auth/callback app/actions/settings.ts lib/auth proxy.ts` is not empty, she connects again on an empty test copy of the release at its own `127.0.0.1` address, and the team then deletes that copy with its credentials. Nobody chooses **Disconnect** there: it revokes the session at ChatGPT, and whether that would also end the always-running Plato's is not known. No build runs.
   - _A public address gets no answer_: from her phone on cellular with the private network off, the computer's private-network name, and the home's public address on ports 443 and 3000, give no answer; Funnel is off in `tailscale funnel status`.
 
-  SC-002's checks that need a lesson or a review run first, on a test copy of the release, as in T007, installed as a service under the test label so that it starts again after the computer was off. Then the address points back, the app is installed again, and the passcode, the five launches, the ChatGPT page and opening from scratch follow on her own Plato.
+  SC-002 runs in two parts, as T007 does:
+  - _On a test copy of the release_, installed as a service under the test label so that it starts again after the computer was off: every check that needs a lesson or a review, and every check with the computer asleep or off. The computer sleeps twice, once for each case. It is turned off once, with a lesson step on screen: _Can't reach Plato_ shows on switching back, then again after quitting the app and opening it; with the computer back on, **Try again** opens Today.
+  - _On her own Plato_, after that, with the address pointed back and the app installed again: the passcode, the five launches, the ChatGPT page, and opening from scratch with the phone's private network off.
 
   Record the results in `plan.md`.
 
-**Time reserved** — 3 days for QA after T001–T010 merge, not cut. SC-002's five launches start on day 1 and run over 2 of them, beside the sleep, shutdown and upgrade checks of SC-001; a new phone build starts those 2 days again. The maintainer is needed for one block with her phone, and for logging out and in and turning the computer off. Those last two end every session on the computer, so the team saves its work first and they come last in the day.
+**Time reserved** — 3 days for QA after T001–T010 merge, not cut. Day 1 is for the test copy's part of SC-002 and ends with logging out and in and turning the computer off. The five launches then run over days 2 and 3, beside the rest of SC-001; a new phone build starts those 2 days again. The maintainer is needed for one block with her phone, and for logging out and in and turning the computer off. Those last two end every session on the computer, so the team saves its work first.
 
 ## Dependencies & Execution Order
 
