@@ -36,11 +36,11 @@ Read only: the private network's `status`, `serve status` and `funnel status`, `
 
 On a test copy: label `local.plato.t004test`, folder `/tmp/plato-t004-test`, port 3187, the fake ChatGPT on its own port. Nothing here reads or lists her folders.
 
-The LaunchAgent passes only three variables, so the test copy's own `env`, in `/tmp/plato-t004-test/env`, gets the extra lines the fixture needs: `PLATO_TEST_HOOKS='1'`, `PLATO_BUILDER_FIXTURE='leap-years'`, `PLATO_CHATGPT_FAKE_URL='http://127.0.0.1:<fake port>'`, and `PLATO_BUILDER_CALL_LOG`. They go in after `install` and the service is restarted. They are never written to `<new>/env`: her `env` is made once by `install`, by S1, and holds three lines. Parts 2 and 3 use this test copy.
+The LaunchAgent passes only three variables, so the test copy's own `env`, in `/tmp/plato-t004-test/env`, gets the extra lines the fixture needs: `PLATO_TEST_HOOKS='1'`, `PLATO_BUILDER_FIXTURE='leap-years'`, `PLATO_CHATGPT_FAKE_URL='http://127.0.0.1:<fake port>'`, and `PLATO_BUILDER_CALL_LOG`. They go in after `install` and the service is restarted. They are never written to `<new>/env`: her `env` is made once by `install`, by S1, and holds three lines. Only part 2 uses this test copy, and N4 removes it before part 3; part 3 never uses it.
 
 ### P1 — The passcode question (10 min)
 
-On the test label, in a separate Terminal window opened as S1's is (below), not in the engineer's session, which has no terminal anyone can type into: `service.sh install` asks twice and shows nothing while it is typed; two that differ, and one under 20 characters, are each refused with no release built, no download and no file written; a good one gives a service that answers. A passcode with an apostrophe, such as a sentence with "don't" in it, is accepted and signs in. The passcode is in `env` (mode 600), not in the plist, the log or the shell's history. D31. The script never makes a passcode up: when none was obtained (standard input at `/dev/null`, or a pipe with no `PLATO_PASSCODE=` line, and no terminal) it is refused like the other two.
+On the test label, through a pseudo-terminal, since the engineer's session has no terminal anyone can type into; the first real Terminal is S1. The whole `service.sh install` is run, not `write-env`: it asks twice and shows nothing while it is typed; two that differ, and one under 20 characters, are each refused with no release built, no download and no file written; a good one gives a service that answers. A passcode with an apostrophe, such as a sentence with "don't" in it, is accepted, the service starts, and the passcode signs in; it is in no screen output, plist or `plato.log`. The passcode is in `env` (mode 600), not in the plist, the log or the shell's history. D31. The script never makes a passcode up: when none was obtained (standard input at `/dev/null`, or a pipe with no `PLATO_PASSCODE=` line, and no terminal) it is refused like the other two.
 
 ### P2 — The release and Chromium, ready before she sits down (about 10 min, timed)
 
@@ -54,11 +54,11 @@ PLATO_MAC_HOME="$HOME/Library/Application Support/Plato" bash -c '. scripts/mac/
 
 ### P3 — `Plato.app` (5 min)
 
-Compiled with `osacompile` from the one line in the plan, given `scripts/mac/Plato.icns`, in a test folder, not in Applications. Opened once: the default browser goes to `http://127.0.0.1:3000/` and, with nothing there yet, shows no page; the address is what is checked. Undo: delete it.
+Compiled by `scripts/mac/make-app.sh` in a test folder, not in Applications; only the script, the icon and the signature are checked (`osadecompile` of its script, the icon file against `scripts/mac/Plato.icns`, `codesign --verify`). It is not opened: with nothing on port 3000 it would only open a browser on her screen. It is first opened in S2. If nothing opens, `http://127.0.0.1:3000/` is typed by hand. Undo: delete it.
 
-### P0 — The search for other Plato data (after she agrees)
+### P0 — The search for other Plato data
 
-A search of her home folder for `plato.db` lists the folders that hold Plato data; all but the team's checkouts, so the team's own data folder is on the list. It is read-only. It is not run before she has agreed, which the PM asks when the day is booked.
+A search of her home folder for `plato.db` lists the folders that hold Plato data; all but the team's checkouts, so the team's own data folder is on the list. It is read-only: it looks at file names, sizes and modification times, and opens no file. She has agreed to it. Result: two files, both in the team's own data folder (`plato-t014-data`, and its `t012-backup`); nothing else. That folder is not deleted between S0 and S5, or the before-and-after comparison would not match.
 
 ## Part 2 — The private network, with her and her phone (3 to 4 min of hers; the same visit as part 3)
 
