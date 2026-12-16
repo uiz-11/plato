@@ -15,6 +15,7 @@ How Plato takes a task to a pull request.
 - **`plan.md`, `tasks.md`**: edit only to fix a mistake, or to follow a confirmed spec change.
 - **Anything else**: add it to `docs/<version>/decisions.md` (create it if missing), one line each: `- **D<n>** (T<id>) <decision>. Why: <reason>.`
 - Edits to `spec.md`, `plan.md` and `tasks.md` are reviewed and merged as [Commits and pull requests](#commits-and-pull-requests) says, before the task they change is implemented.
+- The decisions a task needs are reviewed by the engineer who implements it and QA, until both approve, before its code is written; they can land in the task's PR.
 
 ## Code
 
