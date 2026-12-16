@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useEffect, useId, useRef, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import Link from "next/link"
 import {
   CheckIcon,
@@ -50,6 +50,7 @@ import {
   partLabel,
   pageStatusLine,
   pausingStageText,
+  REQUEST_PREVIEW,
   shownStageStatus,
   STAGE_LABELS,
   stageStatusText,
@@ -70,6 +71,7 @@ import type { RequestDeletion } from "@/lib/courses/delete-copy"
 
 import { TryAgainButton } from "./try-again"
 import { RequestDeleteDialog } from "../request-delete-dialog"
+import { ShowMore } from "../show-more"
 import { useAction } from "./use-action"
 
 // The build page (spec FR-015, FR-016; WF-D1–D4): the only place with stages
@@ -280,47 +282,19 @@ export function BuildView({ view }: { view: BuildPageView }) {
  * (#61). Display only; long unbroken strings wrap.
  */
 function RequestText({ text }: { text: string }) {
-  const [full, setFull] = useState(false)
-  const long = isLongRequest(text)
-  // Whether the clamp hides anything at this width: a long request that
-  // still fits gets no toggle.
-  const [clipped, setClipped] = useState(long)
-  const ref = useRef<HTMLParagraphElement>(null)
-  const id = useId()
-  useEffect(() => {
-    const el = ref.current
-    if (!el || !long || full) return
-    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1)
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [long, full])
+  const wrap = "[overflow-wrap:anywhere] whitespace-pre-wrap"
+  if (!isLongRequest(text)) return <p className={cn("mt-2", wrap)}>{text}</p>
   return (
-    <div className="mt-2 flex flex-col items-start gap-1">
-      <p
-        ref={ref}
-        id={id}
-        className={cn(
-          "w-full [overflow-wrap:anywhere] whitespace-pre-wrap",
-          // REQUEST_PREVIEW.lines
-          long && !full && "line-clamp-6"
-        )}
-      >
-        {text}
-      </p>
-      {long && (clipped || full) && (
-        <Button
-          variant="link"
-          aria-expanded={full}
-          aria-controls={id}
-          onClick={() => setFull(!full)}
-          className="h-auto min-h-11 px-0 md:min-h-0"
-        >
-          {full ? "Show less" : "Show full request"}
-        </Button>
-      )}
-    </div>
+    <ShowMore
+      lines={REQUEST_PREVIEW.lines}
+      from={REQUEST_PREVIEW.lines + 1}
+      more="Show full request"
+      className="mt-2 gap-1"
+      textClassName={wrap}
+      buttonClassName="h-auto min-h-11 md:min-h-0"
+    >
+      {text}
+    </ShowMore>
   )
 }
 
