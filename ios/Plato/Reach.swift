@@ -4,8 +4,11 @@ import Foundation
 enum Reach {
   /// The check and a page's response each get this long, tries included.
   static let timeout: TimeInterval = 6
-  /// A load the app starts, the web view's own start included: opening from scratch, that alone takes a second or two.
+  /// A load the app starts, until the page begins to draw.
   static let loadLimit: TimeInterval = 8
+  /// The web view's own start, before its first request of all (D43). Nothing has been asked of Plato by then, so this
+  /// is no sign that it is away: it only ends a wait for a web view that never starts.
+  static let startLimit: TimeInterval = 30
   static let retryAfter: TimeInterval = 0.5
   static let pillAfter: TimeInterval = 1
   /// The answers that what sits in front of Plato gives while Plato is down.

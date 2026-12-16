@@ -1,5 +1,16 @@
 import UIKit
 
+#if DEBUG
+  /// v1.6 D53: makes the web view's start late, for the tests: `PLATO_TEST_LATE_START` holds the seconds for each load
+  /// made before its first request, as "9" or "40,9".
+  @MainActor
+  enum LateStart {
+    private static var seconds = (ProcessInfo.processInfo.environment["PLATO_TEST_LATE_START"] ?? "")
+      .split(separator: ",").compactMap { TimeInterval($0) }
+    static func next() -> TimeInterval? { seconds.isEmpty ? nil : seconds.removeFirst() }
+  }
+#endif
+
 /// v1.6 D53: what the app did and when, for the tests, which cannot look at an app in the background. Only a Debug
 /// build started with `PLATO_TEST_ADDRESS` keeps it, as the value of a hidden element; anywhere else this does nothing.
 @MainActor

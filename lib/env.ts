@@ -10,6 +10,7 @@ import { providerProblem } from "./chatgpt/provider"
 import { timeZone } from "./clock"
 import { builtContentRoot, contentRoot } from "./content/load"
 import { dbPath } from "./db/client"
+import { checkMs } from "./db/daily-backup"
 
 type Env = Record<string, string | undefined>
 
@@ -38,6 +39,7 @@ export function startupProblems(env: Env = process.env): string[] {
   if (fixture) problems.push(fixture)
   const service = serviceProblem(env)
   if (service) problems.push(service)
+  check(() => checkMs(env))
   const content = contentRoot(env)
   if (!existsSync(join(content, "published.json")))
     problems.push(

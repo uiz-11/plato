@@ -19,6 +19,8 @@ final class PlatoPage: UIView {
   weak var delegate: PlatoPageDelegate?
   let web: WKWebView
   private let home: URL
+  /// Whether the web view's own start gets [Reach.startLimit] (D43): the app's page, not the sheet's.
+  private let waitsForStart: Bool
   private let pill = PillView()
   private var pillTop: NSLayoutConstraint!
 
@@ -32,12 +34,17 @@ final class PlatoPage: UIView {
   private var deadline: Date?
   /// Whether the load's first request has left, which starts its 6 s (D43).
   private var isAsked = false
+  /// Whether this web view has sent a request yet: before that, it may still be starting.
+  private var hasStarted = false
   private var loadTimer: Timer?
   private var retryTimer: Timer?
   /// What to load once Plato answers: a load that the background stopped, or the last page when it was cut off
   /// partway or iOS closed the web content (D50).
   private var loadOnReturn: URL?
   private var isPaused = false
+  #if DEBUG
+    private var lateStart: Timer?
+  #endif
   /// The page on screen was cut off, and has been loaded again once.
   private var wasCutOff = false
 
@@ -50,8 +57,9 @@ final class PlatoPage: UIView {
     return url
   }
 
-  init(home: URL, scripts: [WKUserScript] = []) {
+  init(home: URL, scripts: [WKUserScript] = [], waitsForStart: Bool = false) {
     self.home = home
+    self.waitsForStart = waitsForStart
     let configuration = WKWebViewConfiguration()
     let content = configuration.userContentController
     content.addUserScript(
@@ -139,9 +147,19 @@ final class PlatoPage: UIView {
 
   /// A page opened again at its own address is reloaded: loading an address with a `#` again would only move in it.
   private func loadNow(_ request: URLRequest) {
+    Trace.add("load.began")
     loading = request
     navigation = nil  // the try before this one, if it is still ending, is not this load's
-    if deadline == nil { startClock(Reach.loadLimit) }
+    let isStart = waitsForStart && !hasStarted
+    if deadline == nil { startClock(isStart ? Reach.startLimit : Reach.loadLimit) }
+    #if DEBUG
+      if isStart, let late = LateStart.next() {
+        lateStart = Timer.scheduledTimer(withTimeInterval: late, repeats: false) { [weak self] _ in
+          MainActor.assumeIsolated { _ = self?.web.load(request) }
+        }
+        return
+      }
+    #endif
     if let url = request.url, url == lastPage { web.reload() } else { web.load(request) }
   }
 
@@ -156,6 +174,9 @@ final class PlatoPage: UIView {
   }
 
   private func endLoad() {
+    #if DEBUG
+      lateStart?.invalidate()
+    #endif
     loadTimer?.invalidate()
     retryTimer?.invalidate()
     deadline = nil
@@ -212,8 +233,12 @@ extension PlatoPage: WKNavigationDelegate {
       loadOnReturn = nil  // the learner has moved on from what was left
     }
     navigation = started
+    Trace.add("load.asked")
     guard !isAsked else { return }
     isAsked = true
+    // The start is over, however long it took: Plato gets its whole 6 s from here.
+    if waitsForStart && !hasStarted { deadline = nil }
+    hasStarted = true
     startClock(Reach.timeout)
   }
 
@@ -222,6 +247,7 @@ extension PlatoPage: WKNavigationDelegate {
     decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void
   ) {
     guard response.isForMainFrame else { return decisionHandler(.allow) }
+    Trace.add("load.answered")
     if let status = (response.response as? HTTPURLResponse)?.statusCode, Reach.isDown(status) {
       decisionHandler(.cancel)
       tryFailed()

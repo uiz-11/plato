@@ -42,6 +42,8 @@ final class FakePlato: @unchecked Sendable {
     let at: Date
     /// When the app closed the connection before the answer was sent.
     var cutOff: Date?
+    /// When the fake began to send its answer.
+    var sent: Date?
   }
 
   private let queue = DispatchQueue(label: "fake-plato")
@@ -163,6 +165,7 @@ final class FakePlato: @unchecked Sendable {
     queue.asyncAfter(deadline: .now() + answer.after) { [weak self] in
       guard let self, connections[id] != nil else { return }
       sent = true
+      log[index].sent = Date()
       let body = Data(answer.body.utf8)
       var head = "HTTP/1.1 \(answer.status) Fake\r\nContent-Type: \(answer.type)\r\nContent-Length: \(body.count)\r\n"
       for (name, value) in answer.headers { head += "\(name): \(value)\r\n" }

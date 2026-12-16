@@ -15,12 +15,7 @@ class PlatoTestCase: XCTestCase {
   }
 
   override func tearDown() {
-    if app.state == .runningForeground, app.otherElements["plato-test-trace"].exists {
-      let start = Double(trace.first?["at"] ?? "") ?? 0
-      let steps = trace.map { "\($0["event"] ?? "?")+\(String(format: "%.2f", (Double($0["at"] ?? "") ?? 0) - start))" }
-      let asked = plato.requests(to: "/").map { String(format: "%.2f", $0.at.timeIntervalSince1970 - start) }
-      print("TRACE \(name) \(steps.joined(separator: " ")) | asked / at \(asked.joined(separator: " "))")
-    }
+    printTimes()
     app.terminate()
     plato.stop()
   }
@@ -44,7 +39,21 @@ class PlatoTestCase: XCTestCase {
     let value = app.otherElements["plato-test-trace"].value as? String ?? "[]"
     return (try? JSONSerialization.jsonObject(with: Data(value.utf8))) as? [[String: String]] ?? []
   }
-  var events: [String] { trace.compactMap { $0["event"] } }
+  /// The steps of a load are left out: they are there for [printTimes].
+  var events: [String] { trace.compactMap { $0["event"] }.filter { !$0.hasPrefix("load.") } }
+
+  /// Puts the last launch's times in the log, in seconds from its start, so that a slow computer can be told from a
+  /// wrong app: what the app did, and when the fake got each request and sent its answer.
+  private func printTimes() {
+    guard app.state == .runningForeground, let start = trace.first.flatMap({ Double($0["at"] ?? "") }) else { return }
+    func after(_ time: TimeInterval) -> String { String(format: "%.2f", time - start) }
+    let steps = trace.map { "\($0["event"] ?? "") \(after(Double($0["at"] ?? "") ?? 0))" }
+    let requests = plato.requests.filter { $0.at.timeIntervalSince1970 >= start }.map { request in
+      "\(request.path) \(after(request.at.timeIntervalSince1970))"
+        + (request.sent.map { ">\(after($0.timeIntervalSince1970))" } ?? "")
+    }
+    print("TIMES \(name) \(steps.joined(separator: ", ")) | fake: \(requests.joined(separator: ", "))")
+  }
 
   /// The ways Plato can be away (the wireframes' rule).
   enum Away: String, CaseIterable {

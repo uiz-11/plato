@@ -28,7 +28,7 @@ final class PlatoViewController: UIViewController {
 
   init(home: URL) {
     self.home = home
-    page = PlatoPage(home: home)
+    page = PlatoPage(home: home, waitsForStart: true)
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -59,6 +59,7 @@ final class PlatoViewController: UIViewController {
     Trace.add(phase.rawValue)
     block(true)
     page.open(home)
+    checkWhileOpening()
   }
 
   private func place(_ child: UIView, in anchors: [AnyObject]) {
@@ -149,6 +150,13 @@ final class PlatoViewController: UIViewController {
     }
   }
 
+  /// D43: whether Plato is there, asked without the web view, whose own start can take longer than Plato gets.
+  private func checkWhileOpening() {
+    run { [self] answered in
+      if !answered { showCantReach() }  // else the page is on its way, or has its own 6 s
+    }
+  }
+
   private func run(_ then: @escaping (Bool) -> Void) {
     check = Check(home: home) { [weak self] answered in
       self?.check = nil
@@ -184,7 +192,9 @@ final class PlatoViewController: UIViewController {
     inBackground = false
     traceBlocked("foreground")
     switch phase {
-    case .opening: page.resume()
+    case .opening:
+      page.resume()
+      checkWhileOpening()
     case .lost, .trying: tryAgain()
     case .open, .returning: comeBack()
     }
@@ -239,7 +249,10 @@ extension PlatoViewController: PlatoPageDelegate {
     Trace.add("shown", ["path": shown.lastPage?.path() ?? ""])
     switch phase {
     case .returning: if check == nil { showPageWhenLoaded() }
-    case .opening: showPage()
+    case .opening:
+      check?.cancel()  // its answer, if it comes late, is not about the page that is here
+      check = nil
+      showPage()
     case .trying: if check == nil { showPage() }  // else the page moved by itself: the check decides
     case .open: paint()
     case .lost: break

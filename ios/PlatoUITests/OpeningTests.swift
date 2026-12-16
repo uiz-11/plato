@@ -93,6 +93,77 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertGreaterThan(asked - (try time(of: "opening")), 0.8, "the web view was there at once: this proves nothing")
   }
 
+  /// Opens the app with a web view that takes [seconds] to start, one number for each load before its first request.
+  private func launchLate(_ seconds: String) throws -> TimeInterval {
+    app.launchEnvironment["PLATO_TEST_LATE_START"] = seconds
+    app.launch()
+    return try time(of: "opening")
+  }
+
+  /// When the web view first asked for Today, by the same clock.
+  private func firstAsked() throws -> TimeInterval {
+    try XCTUnwrap(plato.requests(to: "/").first, "the web view never asked").at.timeIntervalSince1970
+  }
+
+  /// D43: a web view that is slow to start, as on a phone just restarted, is no sign that Plato is away.
+  func testASlowStartIsNotPlatoAway() throws {
+    let opening = try launchLate("9")
+    expect(page("Today"), within: 30)
+    XCTAssertGreaterThan(try firstAsked() - opening, 8.5, "the start was not slow: this proves nothing")
+    XCTAssertEqual(events.filter { $0 != "active" }, ["opening", "shown", "open"])
+  }
+
+  /// D43: and Plato away is found without waiting for the web view.
+  func testCantReachDuringASlowStart() throws {
+    for how in [Away.silent, .refused] {
+      goAway(how)
+      try expectLost(since: Date(timeIntervalSince1970: try launchLate("20")), "a slow start, \(how)")
+      XCTAssertEqual(plato.requests(to: "/").count, 0, "the web view had started: this proves nothing")
+      app.terminate()
+      try comeBack()
+    }
+  }
+
+  /// D43: Plato answers the check and goes before the web view's first request: that request has its own 6 s, also
+  /// when the start took almost all of its 30.
+  func testPlatoGoesAwayDuringASlowStart() throws {
+    let opening = try launchLate("27")
+    let end = Date(timeIntervalSinceNow: 5)
+    while plato.requests(to: "/favicon.ico").isEmpty, Date() < end { usleep(50_000) }
+    XCTAssertEqual(plato.requests(to: "/favicon.ico").count, 1)
+    sleep(1)  // the check has its answer
+    goAway(.silent)
+    XCTAssertTrue(cantReach.waitForExistence(timeout: 45))
+    let asked = try firstAsked()
+    XCTAssertGreaterThan(asked - opening, 26.5, "the start was not slow: this proves nothing")
+    let took = try time(of: "lost") - asked
+    XCTAssertTrue((5.5...7).contains(took), "\(took) s after the request")
+  }
+
+  /// D43: once the page is here, what the opening check would have said is not about it.
+  func testThePageEndsTheOpeningCheck() throws {
+    plato.on("/favicon.ico", .silent)
+    app.launch()
+    expect(page("Today"))
+    XCTAssertEqual(plato.requests(to: "/favicon.ico").count, 1)
+    Thread.sleep(until: Date(timeIntervalSince1970: try time(of: "opening") + 7))
+    XCTAssertTrue(page("Today").exists)
+    XCTAssertFalse(events.contains("lost"))
+  }
+
+  /// D43: a web view that does not start at all is waited for 30 s. **Try again** then waits for its start too.
+  func testAWebViewThatDoesNotStart() throws {
+    let opening = try launchLate("60,9")
+    XCTAssertTrue(cantReach.waitForExistence(timeout: 45))
+    let took = try time(of: "lost") - opening
+    XCTAssertTrue((29.5...32).contains(took), "\(took) s")
+    XCTAssertEqual(plato.requests(to: "/").count, 0, "the web view had started: this proves nothing")
+    tryAgain.tap()
+    expect(page("Today"), within: 30)
+    XCTAssertGreaterThan(try firstAsked() - time(of: "trying"), 8.5, "the start was not slow: this proves nothing")
+    XCTAssertEqual(events.filter { $0 != "active" }, ["opening", "lost", "trying", "shown", "open"])
+  }
+
   func testPlatoThatAnswersAfterTwoSeconds() throws {
     plato.awayAtFirst(for: 2, .status(502))
     app.launch()
@@ -195,13 +266,14 @@ final class OpeningTests: PlatoTestCase {
     plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 4))
     app.launch()
     expect(link("Lesson 3"))
+    let opening = plato.requests(to: "/favicon.ico").count
     link("Lesson 3").tap()
     expect(link("Onwards"))
     let end = Date(timeIntervalSinceNow: 4)
-    while plato.requests(to: "/favicon.ico").isEmpty, Date() < end { usleep(50_000) }
+    while plato.requests(to: "/favicon.ico").count == opening, Date() < end { usleep(50_000) }
     link("Onwards").tap()
     expect(page("Reading a tide table"))
-    XCTAssertEqual(plato.requests(to: "/favicon.ico").count, 1)  // it was asked for, and answers after this
+    XCTAssertEqual(plato.requests(to: "/favicon.ico").count, opening + 1)  // it was asked for, and answers after this
     sleep(5)
     XCTAssertTrue(page("Reading a tide table").exists)
     XCTAssertEqual(plato.requests(to: "/lesson").count, 1)

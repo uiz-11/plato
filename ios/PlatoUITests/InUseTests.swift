@@ -32,13 +32,14 @@ final class InUseTests: PlatoTestCase {
   func testOtherAnswersToAnActionArePlatos() throws {
     app.launch()
     expect(app.webViews.buttons["Save"])
+    let opening = plato.requests(to: "/favicon.ico").count
     for (n, status) in [404, 500].enumerated() {
       plato.on("/act", .status(status))
       app.webViews.buttons["Save"].tap()
       sleep(1)
       XCTAssertEqual(plato.requests(to: "/act").count, n + 1)
     }
-    XCTAssertEqual(plato.requests(to: "/favicon.ico").count, 0)
+    XCTAssertEqual(plato.requests(to: "/favicon.ico").count, opening)
     XCTAssertFalse(events.contains("lost"))
   }
 
@@ -46,13 +47,14 @@ final class InUseTests: PlatoTestCase {
     plato.on("/act", FakePlato.Answer(type: "text/plain", body: "ok", after: 8))
     app.launch()
     expect(app.webViews.buttons["Save"])
+    let opening = plato.requests(to: "/favicon.ico").count
     app.webViews.buttons["Save"].tap()
     sleep(4)
     app.webViews.buttons["Tap me"].tap()
     expect(app.webViews.buttons["Tapped 1"], within: 2)
     XCTAssertFalse(app.webViews.buttons["Saved"].exists)
     expect(app.webViews.buttons["Saved"])
-    XCTAssertGreaterThanOrEqual(plato.requests(to: "/favicon.ico").count, 2)  // asked at 3 and 6 s
+    XCTAssertGreaterThanOrEqual(plato.requests(to: "/favicon.ico").count, opening + 2)  // asked at 3 and 6 s
     XCTAssertTrue(Set(events).isDisjoint(with: ["lost", "pill"]))
   }
 

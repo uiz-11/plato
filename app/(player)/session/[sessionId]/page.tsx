@@ -34,6 +34,7 @@ import { LiveUnit, LookBackLayer } from "@/components/plato/player/look-back"
 // their client components in this page's client manifest.
 import "@/components/plato/player/look-back-screens"
 import { answeredAt } from "@/components/plato/player/logic"
+import { timeZone } from "@/lib/clock"
 import { summarizeLookBack } from "@/lib/dal/lookback"
 import { getPlayerUnit, type PlayerView } from "@/lib/dal/player"
 
@@ -167,6 +168,7 @@ function Unit({ view }: { view: PlayerView }) {
           minutes={view.minutes}
           placeKey={unit.placeKey}
           place={unit.place}
+          timeZone={timeZone()}
         >
           <LessonBrief brief={unit.brief} sections />
           <BeyondLesson beyond={unit.beyond} courseId={unit.courseId} />

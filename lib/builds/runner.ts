@@ -64,7 +64,7 @@ import {
 } from "./publication"
 import { followPublication } from "./follow"
 import { frontOfQueue } from "./queue"
-import { applyStagedUpgrade } from "./upgrade"
+import { stagedUpgrade } from "./upgrade"
 import { seedPart } from "./sources"
 import { keepsStartOverFiles } from "./requests"
 
@@ -116,7 +116,12 @@ export interface RunnerDeps {
    * The always-on service's Plato folder (`PLATO_SERVICE=1`): a staged
    * upgrade is applied between builds by exiting with status 0 (D12).
    */
-  upgrade?: { folder: string; exit: (code: number) => void }
+  upgrade?: {
+    folder: string
+    exit: (code: number) => void
+    /** A daily backup is running: an upgrade waits for it (D30). */
+    backupRunning?: () => boolean
+  }
   log?: Pick<Console, "error">
 }
 
@@ -534,9 +539,13 @@ export class BuildRunner {
     if (this.halted) return false
     const { db } = this.deps
     const upgrade = this.deps.upgrade
-    if (upgrade && applyStagedUpgrade(db, upgrade.folder)) {
+    const staged = upgrade
+      ? stagedUpgrade(db, upgrade.folder, upgrade.backupRunning)
+      : "none"
+    if (staged === "hold") return false
+    if (staged === "exit") {
       this.halted = true
-      upgrade.exit(0)
+      upgrade!.exit(0)
       return false
     }
     const front = frontOfQueue(db)
