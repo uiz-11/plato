@@ -48,9 +48,11 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 | `PLATO_CONTENT_DIR` | no (default `<app root>/content`) | The content root |
 | `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where the app publishes the courses it builds. Keep it on the database's volume. |
 | `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | ChatGPT credential files, one per saved account, readable only by the server's user. Backups never include them. |
+| `PLATO_SERVICE` | no (`1` or unset) | Set only by the always-on service on the maintainer's own computer. Needs `HOSTNAME=127.0.0.1`, and turns off the warnings about mounted volumes. |
 | `PLATO_CHROMIUM_PATH` | no (the image sets it) | The browser the display check of in-app builds runs. Defaults to Playwright's Chromium. |
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
 | `PLATO_BUILDER_FIXTURE` | tests only | Builds every request from this e2e fixture course in place of ChatGPT. Refused at start-up without `PLATO_TEST_HOOKS=1`. |
+| `PLATO_BUILDER_CALL_LOG` | tests only | With the fixture builder, appends `<release> <build id> <task>` to this file at each model call, the release being the folder the server runs in. |
 | `PLATO_CHATGPT_FAKE_URL` | tests only | Points ChatGPT sign-in and Responses at the fake provider. Must be an `http://127.0.0.1` or `http://localhost` address; ignored, and refused at start-up, otherwise or without `PLATO_TEST_HOOKS=1`. |
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.
@@ -58,6 +60,32 @@ The server checks the environment at start-up. If something is wrong, it lists e
 Only one server can use a database. It holds a lock, `plato.lock` beside `plato.db`, until it exits; a second server on the same database says so and exits with status 1, having changed nothing. Leave the file in place: the lock ends with the process, even when it is killed. `db:backup` and `db:restore` do not need it.
 
 After migrations, the server starts the build runner. It recovers interrupted builds and publications, then builds queued requests one at a time in the background. Each build works in `builds/<build id>/` beside `PLATO_DB_PATH`, which is removed when the build ends. Backups never need that folder. Before an upgrade, finish or cancel every build that has started: a new version may not be able to resume it. Queued builds are kept.
+
+## Always-on service on a Mac
+
+Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/Library/Application Support/Plato/` (`PLATO_MAC_HOME` for the scripts), apart from the plist: `data/` (the database, built courses, sources, credentials, backups), `env`, `releases/<commit>/`, `current`, `before-upgrade/`, `run.sh` and `plato.log`. The service listens on `127.0.0.1` only. The scripts also read `PLATO_MAC_LABEL` (default `local.plato.service`) and `PLATO_MAC_PORT` (default 3000); a test sets all three.
+
+- **Install**, from a clean checkout, after `npm ci` (a checkout that was only pulled has an old `node_modules`): `bash scripts/mac/service.sh install`. It builds Plato, copies it to `releases/<commit>/`, downloads the matching Chromium, writes the plist and starts the service. It writes `env` (mode 600) only if there is none. With none, it takes `PLATO_PASSCODE=` and `PLATO_COOKIE_SECRET=` lines from its standard input or makes them up, and the time zone from `PLATO_TIME_ZONE` or the Mac's own; read the passcode from `env`. Nothing secret is in the plist or the log.
+- **Stop, start, status**: `service.sh stop` returns when the old process has really exited; `service.sh start`; `service.sh status`. `service.sh uninstall` stops it and removes the plist, and keeps the folder.
+- **Upgrade**: in a clean checkout of the commit to release, after `npm ci`, `npm run mac:upgrade`. The new release starts when no build is running, with queued and paused builds kept. A checkout with uncommitted changes is refused. If copying fails, run it again.
+- **Going back** after an upgrade, which stops the service, to the data and the release as they were before it. What was learned since stays in the renamed folder and is not merged. From the Plato folder:
+
+  ```sh
+  [ -d before-upgrade ] && [ -f previous ] &&
+    bash <checkout>/scripts/mac/service.sh stop &&
+    A="after-upgrade-$(date +%Y%m%d-%H%M%S)" &&
+    mv data "$A" &&
+    mv before-upgrade data &&
+    (for d in credentials backups; do
+      if [ -e "$A/$d" ]; then mv "$A/$d" data/ || exit 1; fi
+    done) &&
+    ln -sfn "releases/$(cat previous)" current &&
+    bash <checkout>/scripts/mac/service.sh start
+  ```
+
+  Each step runs only if the one before it worked. With no `before-upgrade/` or no `previous` (say the steps were pasted twice), nothing is touched. If a step fails, stop there and look at the folder before anything else.
+
+  Whole folders change places, so a `plato.db-wal` of the newer database never lands beside the older one. `before-upgrade/` has no credentials and no backups: the current ones stay valid.
 
 ## Deployment
 

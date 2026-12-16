@@ -1,6 +1,6 @@
 import "server-only"
 
-import { existsSync, readFileSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 
 import { eq } from "drizzle-orm"
@@ -25,6 +25,7 @@ import { builderFixture } from "./fixture-hook"
 import type { EditDeps } from "./edit"
 import type { ActionDeps } from "./requests"
 import { BuildRunner, type RunnerDeps } from "./runner"
+import { platoFolderOf } from "./upgrade"
 
 // The app's one build runner (plan: Queue, checkpoints, and recovery), kept on
 // globalThis so dev reloads and separately bundled routes and actions share
@@ -53,9 +54,18 @@ export function getRunner(): BuildRunner {
     sources: sourcesDirOf(dbPath()),
     now,
     displayCheck: appDisplayCheck(),
+    ...serviceUpgrade(),
     ...fixtureBuilder(),
   })
   return g.__platoRunner
+}
+
+/** In the always-on service, a staged upgrade ends the process (D12). */
+function serviceUpgrade(): Partial<RunnerDeps> {
+  if (process.env.PLATO_SERVICE !== "1") return {}
+  return {
+    upgrade: { folder: platoFolderOf(dbPath()), exit: (c) => process.exit(c) },
+  }
 }
 
 /** Test hooks only: build from an e2e fixture instead of ChatGPT. */
@@ -75,12 +85,28 @@ function fixtureBuilder(): Partial<RunnerDeps> {
         webSearch: m.webSearch,
         respond: async (task, req, opts) => {
           await passGate(task, opts?.signal)
+          logCall(b.workspace.root, task)
           return m.respond(task, req)
         },
       }
     },
     fetchPage: async (url) => fixturePage(url),
   }
+}
+
+/**
+ * Test hooks only: with `PLATO_BUILDER_CALL_LOG` set, each fixture call is
+ * appended to that file as `<release> <build id> <task>`, the release being the
+ * folder the server runs in, so a test can read the calls across a restart,
+ * which clears the server's memory, and which release made each (v1.6 D23).
+ */
+function logCall(workspaceRoot: string, task: string) {
+  const file = process.env.PLATO_BUILDER_CALL_LOG
+  if (file)
+    appendFileSync(
+      file,
+      `${basename(process.cwd())} ${basename(workspaceRoot)} ${task}\n`
+    )
 }
 
 /** A lesson or checkpoint build plays its part of the fixture (v1.2 T006). */

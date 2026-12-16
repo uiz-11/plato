@@ -6,11 +6,12 @@
 // acknowledges a notice once it is shown, and a stream that closes first
 // releases what it claimed for the next visit.
 
-import { and, asc, eq, inArray, isNull, lt, or } from "drizzle-orm"
+import { and, asc, eq, gt, inArray, isNull, lt, ne, or } from "drizzle-orm"
 
 import { STAGE_LABELS } from "@/lib/builder/machine"
 import {
   isPartKind,
+  MAX_GATE_ATTEMPTS,
   type BuildStage,
   type PauseReason,
 } from "@/lib/builder/types"
@@ -18,10 +19,12 @@ import type { Db } from "@/lib/db/client"
 import {
   build,
   buildNotice,
+  buildStage,
   courseRequest,
   type NoticeKind,
 } from "@/lib/db/schema"
 
+import { failureSentence, isDeclined, partLabel } from "./present"
 import { catalogPartName, type PartNamer } from "./part-label"
 
 export interface BuildNoticeView {
@@ -87,7 +90,9 @@ export function claimNotices(
   streamId: string,
   at: number,
   staleBefore: number,
-  name: PartNamer = catalogPartName
+  name: PartNamer = catalogPartName,
+  /** ChatGPT can't build now: **Try again** is not offered (v1.6 FR-010). */
+  blocked: () => boolean = () => false
 ): BuildNoticeView[] {
   return db.transaction((tx) => {
     const rows = tx
@@ -100,6 +105,9 @@ export function claimNotices(
         state: build.state,
         buildReason: build.pauseReason,
         notBuiltReason: build.notBuiltReason,
+        origin: build.origin,
+        requestId: build.requestId,
+        seq: build.seq,
         courseId: build.courseId,
         targetKind: build.targetKind,
         targetId: build.targetId,
@@ -158,12 +166,80 @@ export function claimNotices(
         pauseReason: r.pauseReason,
         request: part ?? shortRequest(r.text),
         message: message(r.kind, r.pauseReason, r.stage, part),
-        reason: r.kind === "not_built" ? r.notBuiltReason : null,
+        reason:
+          r.kind === "not_built" && r.notBuiltReason !== null
+            ? failureText(tx, r, part, blocked)
+            : null,
         courseId: r.kind === "done" ? r.courseId : null,
         stage: r.stage,
         createdAt: r.createdAt,
       }
     })
+  })
+}
+
+/**
+ * A failed build's reason as one plain sentence (v1.6 FR-010), with its
+ * second part when the page of the build offers the action: a course build
+ * not replaced by a later one, a lesson or checkpoint that is its target's
+ * latest build while ChatGPT can build.
+ */
+function failureText(
+  tx: Pick<Db, "select">,
+  r: {
+    id: number
+    buildId: string
+    notBuiltReason: string | null
+    origin: string
+    requestId: string
+    seq: number
+    courseId: string | null
+    targetKind: string
+    targetId: string | null
+    stage: BuildStage
+  },
+  part: string | null,
+  blocked: () => boolean
+): string {
+  const reason = r.notBuiltReason!
+  const replaced =
+    tx
+      .select({ id: build.id })
+      .from(build)
+      .where(
+        and(
+          eq(build.requestId, r.requestId),
+          ne(build.state, "cancelled"),
+          gt(build.seq, r.seq),
+          ...(part
+            ? [
+                eq(build.targetKind, r.targetKind as "lesson"),
+                eq(build.targetId, r.targetId!),
+              ]
+            : [])
+        )
+      )
+      .get() !== undefined
+  if (part)
+    return failureSentence(reason, {
+      kind: "part",
+      stage: r.stage,
+      part: partLabel(part),
+      offered: !replaced && !blocked(),
+    })
+  const attempts =
+    tx
+      .select({ attempts: buildStage.attempts })
+      .from(buildStage)
+      .where(
+        and(eq(buildStage.buildId, r.buildId), eq(buildStage.stage, r.stage))
+      )
+      .get()?.attempts ?? MAX_GATE_ATTEMPTS
+  return failureSentence(reason, {
+    kind: "course",
+    stage: r.stage,
+    declined: isDeclined(r.stage, attempts),
+    offered: !replaced && r.origin === "app" && r.targetKind === "outline",
   })
 }
 

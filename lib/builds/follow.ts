@@ -34,6 +34,7 @@ function partBuilds(tx: Conn, courseId: string): PartBuild[] {
       targetId: build.targetId,
       state: build.state,
       notBuiltReason: build.notBuiltReason,
+      stage: build.stage,
     })
     .from(build)
     .where(

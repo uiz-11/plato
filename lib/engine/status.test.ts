@@ -436,3 +436,47 @@ describe("a partial course", () => {
     })
   })
 })
+
+describe("a request's failed step (v1.6 FR-010)", () => {
+  const failed = (over: object) => ({
+    requestId: "r",
+    state: "not_built" as const,
+    notBuiltReason: "raw",
+    finishedAt: 1,
+    origin: "app" as const,
+    targetKind: "outline" as const,
+    stage: "research" as const,
+    failedAttempts: 3,
+    ...over,
+  })
+  const failure = (over: object) => {
+    const s = requestStatus({ id: "r" }, [], [failed(over)])
+    return s.status === "not_built" ? s.failure : "not built"
+  }
+
+  it("is the step it stopped at, with Edit and Rebuild offered on an app outline build", () => {
+    expect(failure({})).toEqual({
+      stage: "research",
+      declined: false,
+      offered: true,
+    })
+    expect(failure({ origin: "cli" })).toMatchObject({ offered: false })
+    expect(failure({ targetKind: "course" })).toMatchObject({ offered: false })
+  })
+
+  it("is declined when Key questions failed before its last try", () => {
+    expect(
+      failure({ stage: "key_questions", failedAttempts: 1 })
+    ).toMatchObject({ declined: true })
+    expect(
+      failure({ stage: "key_questions", failedAttempts: 3 })
+    ).toMatchObject({ declined: false })
+    expect(failure({ stage: "scope", failedAttempts: 1 })).toMatchObject({
+      declined: false,
+    })
+  })
+
+  it("is unknown for a build read without its step", () => {
+    expect(failure({ stage: undefined })).toBeUndefined()
+  })
+})

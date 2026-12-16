@@ -527,7 +527,7 @@ describe("starting over (FR-010, US3 scenario 4)", () => {
     })
 
     await cancelAppBuild(deps, again.buildId)
-    expect(statusOf(r.requestId)).toEqual({
+    expect(statusOf(r.requestId)).toMatchObject({
       status: "not_built",
       reason: failed.notBuiltReason,
     })

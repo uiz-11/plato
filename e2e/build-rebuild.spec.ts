@@ -139,9 +139,12 @@ test("a failed outline build has no card and no Try again; ⋯ opens the dialog 
   await expect(status(page)).toHaveText(
     "Not built · stopped at Research after 3 tries"
   )
+  await expect(stage(page, "research")).toContainText("Failed · try 3 of 3")
   await expect(stage(page, "research")).toContainText(
-    "Failed · try 3 of 3 · 3 claims didn't match their sources"
+    "The sources for this course didn't pass Plato's checks; you can edit your request or rebuild it from a step."
   )
+  // The technical reason is not on the page (FR-010).
+  await expect(page.getByText("3 claims didn't match")).toHaveCount(0)
   await expect(alert(page)).toHaveCount(0)
   for (const name of ["Start over", "Try again"])
     await expect(page.getByRole("button", { name })).toHaveCount(0)

@@ -16,7 +16,7 @@ As in [v1.5](../v1.5/plan.md#technical-context). Changes:
 
 - **Language** — Swift for the phone app, shell for the service scripts. The server stays TypeScript on Node ≥ 24.
 - **Dependencies** — No new npm package and no Swift package. The computer needs Homebrew's `node` and the Tailscale app, both installed there; building the phone app needs Xcode and the maintainer's Apple developer account, as Agora's does.
-- **Storage** — The database is unchanged. The learner's data moves to one folder ([On the computer](#on-the-computer)).
+- **Storage** — The database is unchanged. The always-running Plato keeps its data in one new folder ([On the computer](#on-the-computer)).
 - **Testing** — Vitest and Playwright as today. The phone app has XCUITests on the iOS Simulator against a fake Plato.
 - **Environment** — One new variable, `PLATO_SERVICE=1`, set only by the service. It turns on what belongs to the always-running Plato: the daily backup, applying a staged upgrade, and the ChatGPT card's line for the private network.
 
@@ -76,7 +76,7 @@ FR-001, FR-002. Everything is in `~/Library/Application Support/Plato/`, apart f
 - **Node** — Homebrew's `node`, by its full path. `better-sqlite3` 13 ships Node-API binaries, so a Homebrew upgrade of Node does not break a release.
 - **Display check** — The install script downloads the Chromium build that matches the release's `playwright-core`.
 - **Private network** — `tailscale serve` forwards HTTPS on the computer's private-network name to `127.0.0.1:3000`, and keeps doing so after a restart. Only port 443 is served, so plain HTTP gets no answer. Funnel, which would make Plato public, stays off. Plato needs no change: it already reads the forwarded host and protocol (`install.ts:31-33`).
-- **Moving the data** — Done once, with no Plato running and after a backup. The data folders move rather than being copied, so there is one set of ChatGPT credentials and no old copy to start by mistake. Passcode, cookie secret and time zone keep their values, so signed-in browsers stay signed in.
+- **Empty at first** — The service starts with an empty `data/`. At set-up the learner types the passcode on the computer: run in a terminal with no `env` yet, `service.sh install` asks for it twice without showing it, and refuses one under 20 characters (`lib/auth/config.ts`) before it builds or writes anything. The install script makes the cookie secret. She then connects ChatGPT once, in the app. Plato data already on the computer stays where it is, untouched.
 - **Power** — Plato takes no power assertion. Nothing is added to keep the computer awake (FR-003).
 
 ### One Plato per database
@@ -85,8 +85,8 @@ FR-004. At start-up, before a staged restore and before migrations, the server o
 
 - Tried on this computer: a second process is refused, and after `kill -9` of the first a new one gets the lock at once. A PID file would be left behind by a kill.
 - It applies to every server, `next dev` and Docker included. Scripts that read the database or stage a restore do not take it.
-- A Plato older than v1.6 does not know the lock. Moving the data covers that: no old checkout or script points at the new folder.
-- Real builds for release checks are submitted in the always-running Plato, and `build:report` reads its database. `docs/contributing.md` says so.
+- A Plato older than v1.6 does not know the lock. It does not open this data by itself: a server opens only the database its `PLATO_DB_PATH` names, and the folder is new, so no old checkout or script names it.
+- Real builds for release checks stay in the team's own data folder, with its own ChatGPT connection, as today. No test course appears in the learner's Library.
 
 ### Upgrades
 
@@ -184,8 +184,8 @@ Each is once, and the team says when:
 
 1. Turn on HTTPS certificates in the Tailscale admin console; they are off today. The certificate puts the computer's private-network name in a public log, as every HTTPS certificate does. The name can be seen, but Plato still cannot be reached.
 2. Create the app in App Store Connect, as for Agora.
-3. Pick the icon (T010), and be there for the move to the always-running Plato (T004).
-4. During the release checks, connect ChatGPT once on a test copy, log out and in, turn the computer off once, and lend her phone (T011).
+3. Pick the icon (T010). Be there when Plato is set up, to choose the passcode and connect ChatGPT (T004).
+4. During the release checks, lend her phone; on the first day be at the computer to wake it from two sleeps, one of at least 10 minutes, to log out and in, and to turn it off and on again once; and open the app five times over the next two days. If the code that connects ChatGPT has changed since T004, connect it once more, on a test copy (T011).
 
 ## Release checks
 

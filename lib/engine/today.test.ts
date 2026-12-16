@@ -383,7 +383,12 @@ describe("rows below the card", () => {
 
 // v1.2 FR-011, D31: Today's next activity when it is not built.
 describe("Today's card with an unbuilt next activity", () => {
-  const l2 = (state: PartBuild["state"], reason: string | null = null) => ({
+  const l2 = (
+    state: PartBuild["state"],
+    reason: string | null = null,
+    stage?: PartBuild["stage"]
+  ) => ({
+    stage,
     id: "b1",
     seq: 1,
     courseId: "a",
@@ -439,6 +444,33 @@ describe("Today's card with an unbuilt next activity", () => {
         input({ courses: [waiting], parts, buildBlock: "not_connected" })
       )
     ).toMatchObject({ kind: "unbuilt", next: { retry: null } })
+  })
+
+  it("says the failed step as one plain sentence, with Try again's words while ChatGPT can build (v1.6 FR-010; D1)", () => {
+    const raw = "passages/a.md: unsupported claim (and 69 more problems)"
+    const detail = (stage: PartBuild["stage"], buildBlock?: "not_connected") =>
+      (
+        todayCard(
+          input({
+            courses: [waiting],
+            parts: [l2("not_built", raw, stage)],
+            buildBlock,
+          })
+        ) as { next: { detail: string } }
+      ).next.detail
+    expect(detail("write")).toBe(
+      "Lesson 2's draft didn't pass Plato's checks; you can try again."
+    )
+    expect(detail("check")).toBe(
+      "Lesson 2 didn't pass Plato's review; you can try again."
+    )
+    expect(detail("publish")).toBe(
+      "Lesson 2 couldn't be added to the course; you can try again."
+    )
+    // ChatGPT can't build: no Try again, so the first part only.
+    expect(detail("check", "not_connected")).toBe(
+      "Lesson 2 didn't pass Plato's review."
+    )
   })
 
   it("shows the connection action when ChatGPT cannot build (FR-003)", () => {
