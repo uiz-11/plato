@@ -248,6 +248,16 @@ describe("make_release and upgrade.sh", () => {
     expect(readlinkSync(join(home, "next"))).toBe(`releases/${commit()}`)
   })
 
+  it("starts over from a half copy left by a failed run", () => {
+    installed()
+    const rel = join(home, "releases", commit())
+    mkdirSync(`${rel}.tmp`)
+    writeFileSync(join(`${rel}.tmp`, "junk"), "half")
+    expect(sh("upgrade.sh").status).toBe(0)
+    expect(readdirSync(rel).sort()).toEqual(["lib", "scripts", "server.js"])
+    expect(existsSync(`${rel}.tmp`)).toBe(false)
+  })
+
   it("keeps current, next, ready and previous, and removes the rest", () => {
     installed()
     for (const r of ["old", "prev", "rdy"]) mkdirSync(join(home, "releases", r))
