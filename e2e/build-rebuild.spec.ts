@@ -71,6 +71,20 @@ async function menu(page: Page): Promise<string[]> {
   return (await items.allInnerTexts()).map((t) => t.trim())
 }
 
+/** The menu's items: each one's height and the space to the next (layout px, not the opening animation's). */
+async function itemBoxes(page: Page) {
+  return page.getByRole("menuitem").evaluateAll((els) => {
+    const r = els.map((e) => ({
+      top: (e as HTMLElement).offsetTop,
+      height: (e as HTMLElement).offsetHeight,
+    }))
+    return r.map((b, i) => ({
+      height: b.height,
+      below: i + 1 < r.length ? r[i + 1].top - (b.top + b.height) : null,
+    }))
+  })
+}
+
 async function openRebuild(page: Page) {
   await page.getByRole("button", { name: "Build actions" }).click()
   await page.getByRole("menuitem", { name: "Rebuild from a step…" }).click()
@@ -411,4 +425,20 @@ test("cancelling a rebuild of a build that rebuilt a Not built one goes back to 
   await expect(
     alert(page).getByRole("link", { name: "earlier Not built result" })
   ).toHaveAttribute("href", "/builds/b-tides")
+})
+
+test("on a phone the build page's ⋯ items are 44 px tall with no space between them (v1.6 B2b) @phone", async ({
+  page,
+}, info) => {
+  test.skip(!info.project.name.includes("phone"), "a phone's menu")
+  failedTides()
+  await page.goto("/builds/b-tides")
+  await page.getByRole("button", { name: "Build actions" }).click()
+  await expect(page.getByRole("menuitem").first()).toBeVisible()
+  const boxes = await itemBoxes(page)
+  expect(boxes.length).toBeGreaterThan(2)
+  // The only space is a separator's, between groups (B2b).
+  const separators = await page.getByRole("separator").count()
+  expect(boxes.filter((b) => b.below).length).toBe(separators)
+  for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(44)
 })
