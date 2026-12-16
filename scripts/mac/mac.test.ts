@@ -279,3 +279,73 @@ describe("make_release and upgrade.sh", () => {
     expect(existsSync(join(home, "next"))).toBe(false)
   })
 })
+
+describe("the README's steps for going back", () => {
+  /** The fenced block, with `<checkout>` a folder whose service.sh logs. */
+  function steps() {
+    const md = readFileSync(join(process.cwd(), "README.md"), "utf8")
+    const block = md
+      .split("**Going back**")[1]
+      .match(/```sh\n([\s\S]*?)```/)![1]
+    const checkout = join(dir, "checkout")
+    mkdirSync(join(checkout, "scripts/mac"), { recursive: true })
+    writeFileSync(
+      join(checkout, "scripts/mac/service.sh"),
+      `#!/bin/bash\necho "$1" >> "${dir}/service.log"\n[ -z "$SERVICE_FAILS" ]\n`
+    )
+    return block.replace(/<checkout>/g, checkout)
+  }
+  const run = (extra: Record<string, string> = {}) =>
+    spawnSync("bash", ["-c", steps()], {
+      cwd: home,
+      env: env(extra),
+      encoding: "utf8",
+    })
+
+  function upgraded() {
+    installed()
+    mkdirSync(join(home, "releases/b"))
+    stage("ready", "b")
+    start()
+    writeFileSync(join(home, "data/plato.db"), "db2")
+    mkdirSync(join(home, "data/backups/plato-2"), { recursive: true })
+  }
+
+  it("puts the earlier data and release back, keeping the newer data beside it", () => {
+    upgraded()
+    expect(run().status).toBe(0)
+    expect(readFileSync(join(home, "data/plato.db"), "utf8")).toBe("db1")
+    expect(readFileSync(join(home, "data/plato.db-wal"), "utf8")).toBe("wal1")
+    expect(readlinkSync(join(home, "current"))).toBe("releases/a")
+    // The current credentials and backups moved across.
+    expect(readdirSync(join(home, "data")).sort()).toEqual(
+      ["backups", "credentials", "plato.db", "plato.db-wal"].sort()
+    )
+    expect(existsSync(join(home, "data/backups/plato-2"))).toBe(true)
+    const after = readdirSync(home).filter((f) =>
+      f.startsWith("after-upgrade-")
+    )
+    expect(after).toHaveLength(1)
+    expect(readFileSync(join(home, after[0], "plato.db"), "utf8")).toBe("db2")
+    expect(readFileSync(join(dir, "service.log"), "utf8")).toBe("stop\nstart\n")
+  })
+
+  it("touches nothing when pasted a second time", () => {
+    upgraded()
+    expect(run().status).toBe(0)
+    const before = readdirSync(home).sort()
+    expect(run().status).not.toBe(0)
+    expect(readdirSync(home).sort()).toEqual(before)
+    expect(readFileSync(join(home, "data/plato.db"), "utf8")).toBe("db1")
+    expect(readFileSync(join(dir, "service.log"), "utf8")).toBe("stop\nstart\n")
+  })
+
+  it("stops at once when the service will not stop", () => {
+    upgraded()
+    const before = readdirSync(home).sort()
+    expect(run({ SERVICE_FAILS: "1" }).status).not.toBe(0)
+    expect(readdirSync(home).sort()).toEqual(before)
+    expect(readFileSync(join(home, "data/plato.db"), "utf8")).toBe("db2")
+    expect(readFileSync(join(dir, "service.log"), "utf8")).toBe("stop\n")
+  })
+})

@@ -53,20 +53,25 @@ After migrations, the server starts the build runner. It recovers interrupted bu
 
 Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/Library/Application Support/Plato/` (`PLATO_MAC_HOME` for the scripts), apart from the plist: `data/` (the database, built courses, sources, credentials, backups), `env`, `releases/<commit>/`, `current`, `before-upgrade/`, `run.sh` and `plato.log`. The service listens on `127.0.0.1` only. The scripts also read `PLATO_MAC_LABEL` (default `local.plato.service`) and `PLATO_MAC_PORT` (default 3000); a test sets all three.
 
-- **Install**, from a clean checkout: `bash scripts/mac/service.sh install`. It builds Plato, copies it to `releases/<commit>/`, downloads the matching Chromium, writes the plist and starts the service. It writes `env` (mode 600) only if there is none. With none, it takes `PLATO_PASSCODE=` and `PLATO_COOKIE_SECRET=` lines from its standard input or makes them up, and the time zone from `PLATO_TIME_ZONE` or the Mac's own; read the passcode from `env`. Nothing secret is in the plist or the log.
+- **Install**, from a clean checkout, after `npm ci` (a checkout that was only pulled has an old `node_modules`): `bash scripts/mac/service.sh install`. It builds Plato, copies it to `releases/<commit>/`, downloads the matching Chromium, writes the plist and starts the service. It writes `env` (mode 600) only if there is none. With none, it takes `PLATO_PASSCODE=` and `PLATO_COOKIE_SECRET=` lines from its standard input or makes them up, and the time zone from `PLATO_TIME_ZONE` or the Mac's own; read the passcode from `env`. Nothing secret is in the plist or the log.
 - **Stop, start, status**: `service.sh stop` returns when the old process has really exited; `service.sh start`; `service.sh status`. `service.sh uninstall` stops it and removes the plist, and keeps the folder.
-- **Upgrade**: in a clean checkout of the commit to release, `npm run mac:upgrade`. The new release starts when no build is running, with queued and paused builds kept. A checkout with uncommitted changes is refused. If copying fails, run it again.
-- **Going back** after an upgrade, with the service stopped, to the data and the release as they were before it. What was learned since stays in the renamed folder and is not merged. From the Plato folder:
+- **Upgrade**: in a clean checkout of the commit to release, after `npm ci`, `npm run mac:upgrade`. The new release starts when no build is running, with queued and paused builds kept. A checkout with uncommitted changes is refused. If copying fails, run it again.
+- **Going back** after an upgrade, which stops the service, to the data and the release as they were before it. What was learned since stays in the renamed folder and is not merged. From the Plato folder:
 
   ```sh
-  bash <checkout>/scripts/mac/service.sh stop
-  A="after-upgrade-$(date +%Y%m%d-%H%M%S)"
-  mv data "$A"
-  mv before-upgrade data
-  for d in credentials backups; do [ -e "$A/$d" ] && mv "$A/$d" data/; done
-  ln -sfn "releases/$(cat previous)" current
-  bash <checkout>/scripts/mac/service.sh start
+  [ -d before-upgrade ] && [ -f previous ] &&
+    bash <checkout>/scripts/mac/service.sh stop &&
+    A="after-upgrade-$(date +%Y%m%d-%H%M%S)" &&
+    mv data "$A" &&
+    mv before-upgrade data &&
+    (for d in credentials backups; do
+      if [ -e "$A/$d" ]; then mv "$A/$d" data/ || exit 1; fi
+    done) &&
+    ln -sfn "releases/$(cat previous)" current &&
+    bash <checkout>/scripts/mac/service.sh start
   ```
+
+  Each step runs only if the one before it worked. With no `before-upgrade/` or no `previous` (say the steps were pasted twice), nothing is touched. If a step fails, stop there and look at the folder before anything else.
 
   Whole folders change places, so a `plato.db-wal` of the newer database never lands beside the older one. `before-upgrade/` has no credentials and no backups: the current ones stay valid.
 
