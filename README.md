@@ -36,6 +36,7 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 | `PLATO_CONTENT_DIR` | no (default `<app root>/content`) | The content root |
 | `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where the app publishes the courses it builds. Keep it on the database's volume. |
 | `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | ChatGPT credential files, one per saved account, readable only by the server's user. Backups never include them. |
+| `PLATO_BACKUP_CHECK_MS` | tests only | With the service and `PLATO_TEST_HOOKS=1`, how often it looks for a day without a backup, in ms (default 600000). Refused without test hooks. |
 | `PLATO_SERVICE` | no (`1` or unset) | Set only by the always-on service on the maintainer's own computer. Needs `HOSTNAME=127.0.0.1`, and turns off the warnings about mounted volumes. |
 | `PLATO_CHROMIUM_PATH` | no (the image sets it) | The browser the display check of in-app builds runs. Defaults to Playwright's Chromium. |
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
@@ -74,6 +75,16 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
   Each step runs only if the one before it worked. With no `before-upgrade/` or no `previous` (say the steps were pasted twice), nothing is touched. If a step fails, stop there and look at the folder before anything else.
 
   Whole folders change places, so a `plato.db-wal` of the newer database never lands beside the older one. `before-upgrade/` has no credentials and no backups: the current ones stay valid.
+
+- **Backups.** The service backs itself up once a learning day (04:00 to 04:00 in `PLATO_TIME_ZONE`), at start-up and then every 10 minutes it looks for a day without one, into `data/backups/plato-<timestamp>/`, the same as `npm run db:backup`, and keeps 30 learning days; other names in `backups/` stay. The server keeps answering while a backup is made. A backup that fails is logged in `plato.log` and tried again the next day, or when the service restarts. A backup is complete only when its folder has no `.tmp` ending. To restore one on the Mac (ChatGPT then shows _Not connected_, as after any restore), from the Plato folder:
+
+  ```sh
+  bash <checkout>/scripts/mac/service.sh stop &&
+    PLATO_DB_PATH="$PWD/data/plato.db" node current/scripts/db-restore.ts data/backups/plato-<timestamp> &&
+    bash <checkout>/scripts/mac/service.sh start
+  ```
+
+  Starting applies it, as [Restore](#restore) says. The upgrade copy `before-upgrade/` is not a backup: it has no courses.
 
 ## Deployment
 
