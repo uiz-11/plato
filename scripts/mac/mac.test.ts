@@ -415,6 +415,31 @@ describe("service.sh without launchd", () => {
     expect(existsSync(home)).toBe(false)
   })
 
+  it("takes the cookie secret from standard input when one is given", () => {
+    const secret = "f".repeat(64)
+    const r = service(
+      ["write-env"],
+      {},
+      `PLATO_PASSCODE=${GOOD}\nPLATO_COOKIE_SECRET=${secret}\n`
+    )
+    expect(r.status).toBe(0)
+    expect(readFileSync(join(home, "env"), "utf8")).toContain(
+      `PLATO_COOKIE_SECRET='${secret}'`
+    )
+  })
+
+  it("counts characters, not bytes, whatever the locale it is started in", () => {
+    // 12 characters, 24 bytes: too short for the server (D31).
+    const r = service(
+      ["write-env"],
+      { LC_ALL: "C", LANG: "C" },
+      `PLATO_PASSCODE=${"é".repeat(12)}\n`
+    )
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/has 12 characters/)
+    expect(existsSync(home)).toBe(false)
+  })
+
   it("refuses a passcode under 20 characters, with nothing written, and never prints it (D31)", () => {
     const short = "x".repeat(MIN_PASSCODE_LENGTH - 1)
     const r = service(["write-env"], {}, `PLATO_PASSCODE=${short}\n`)
@@ -459,7 +484,7 @@ describe("service.sh without launchd", () => {
     // A real terminal for the script's standard input, as Python's pty gives
     // it: the answers are typed after each question, as a person would.
     const PTY = `
-import os, pty, sys, json, select, time
+import os, pty, sys, json, select, time, termios
 answers = json.loads(sys.argv[1]); args = sys.argv[2:]
 pid, fd = pty.fork()
 if pid == 0:
@@ -477,7 +502,11 @@ def until(marker):
 for marker in [b"Passcode: ", b"Again: "]:
     if not answers: break
     until(marker)
-    time.sleep(0.3)  # a person is slower than the prompt switching echo off
+    # Type only once the script has switched the terminal's echo off, as a
+    # person who sees the prompt would; a slow machine is waited for.
+    for _ in range(300):
+        if not termios.tcgetattr(fd)[3] & termios.ECHO: break
+        time.sleep(0.05)
     os.write(fd, answers.pop(0).encode() + b"\\n")
 while True:
     r, _, _ = select.select([fd], [], [], 15)

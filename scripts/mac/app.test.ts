@@ -63,12 +63,30 @@ describe("gate-steps.mjs", () => {
   let server: Server
   let url: string
   let calls: unknown[]
+  // What the builder gate reports: a call is held once the fake build has
+  // started its next step, `heldAfter` ms after the start and each release.
+  let held = 0
+  let heldAfter = 30
+  let never = false
   beforeEach(async () => {
     calls = []
+    held = 0
+    heldAfter = 30
+    never = false
+    setTimeout(() => (held = never ? 0 : 1), heldAfter)
     server = createServer((req, res) => {
+      if (req.method === "GET") {
+        calls.push({ get: true })
+        res.setHeader("content-type", "application/json")
+        return res.end(JSON.stringify({ held }))
+      }
       let body = ""
       req.on("data", (c) => (body += c))
       req.on("end", () => {
+        if (JSON.parse(body).release) {
+          held = 0
+          setTimeout(() => (held = never ? 0 : 1), heldAfter)
+        }
         calls.push({
           path: req.url,
           auth: req.headers.authorization,
@@ -109,19 +127,20 @@ describe("gate-steps.mjs", () => {
       setTimeout(feed, 100)
     })
 
+  const posts = () => calls.filter((c) => !(c as { get?: boolean }).get)
   const releases = () =>
-    calls.filter((c) => (c as { body: { release?: boolean } }).body.release)
+    posts().filter((c) => (c as { body: { release?: boolean } }).body.release)
 
   it("releases one step at a time and passes when every answer is y", async () => {
     const r = await run(["", "y", "", "y", "", "y"])
     expect(r.status).toBe(0)
     expect(r.out).toContain("N3 passed: 3 steps")
     // The hold, three releases, and the last call that lets everything go.
-    expect(calls).toHaveLength(5)
-    expect(calls[0]).toMatchObject({
+    expect(posts()).toHaveLength(5)
+    expect(posts()[0]).toMatchObject({
       path: "/api/test/builder-gate",
       auth: "Bearer a-test-passcode-of-20-ch",
-      body: { hold: "find sources" },
+      body: { hold: "*" },
     })
     expect(releases()).toHaveLength(4)
     expect(r.out).not.toContain("a-test-passcode")
@@ -144,6 +163,39 @@ describe("gate-steps.mjs", () => {
     const t = Date.now()
     await run(["", "y", "", "y", "", "y"], { GATE_GAP_MS: "500" })
     expect(Date.now() - t).toBeGreaterThanOrEqual(900)
+  })
+
+  it("releases a step only when a call is held, and fails when none comes", async () => {
+    heldAfter = 300
+    held = 0
+    const r = await run(["", "y", "", "y", "", "y"], {
+      GATE_WAIT_MS: "2000",
+    })
+    expect(r.status).toBe(0)
+    // Every release came after a look that found a held call.
+    const seen: boolean[] = []
+    let heldNow = false
+    for (const c of calls as {
+      get?: boolean
+      body?: { release?: boolean }
+    }[]) {
+      if (c.get) heldNow = true
+      if (c.body?.release) {
+        seen.push(heldNow)
+        heldNow = false
+      }
+    }
+    expect(seen.slice(0, 3)).toEqual([true, true, true])
+  })
+
+  it("fails when no call is ever held, and releases nothing", async () => {
+    never = true
+    held = 0
+    const none = await run([""], { GATE_WAIT_MS: "500" })
+    expect(none.status).toBe(1)
+    expect(none.out).toMatch(/N3 failed at step 1, .*no call was held/)
+    // Only the closing call, which lets everything go.
+    expect(releases()).toHaveLength(1)
   })
 
   it("needs a passcode and an address", () => {

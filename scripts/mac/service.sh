@@ -45,6 +45,9 @@ MIN_PASSCODE_LENGTH=20
 # neither, or with two that differ or one that is too short, this stops with
 # status 1 and never makes one up. It never prints the passcode.
 ask_for_env() {
+  # ${#PASSCODE} counts characters in the locale in use; in the C locale it
+  # counts bytes, and the server (lib/auth/config.ts) counts characters.
+  local LC_ALL=en_US.UTF-8
   [ -e "$HOME_DIR/env" ] && return 0 # never read or changed (D18)
   PASSCODE="" SECRET="" ZONE=""
   local again line
