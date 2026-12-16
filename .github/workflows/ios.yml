@@ -1,0 +1,45 @@
+name: iOS
+
+# The phone app's tests (v1.6 D54). They need a Mac, so they run only when the app changes.
+on:
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: The address is checked
+        run: ios/copy-host-test.sh
+
+      - name: Nothing for the tests in a Release build
+        run: ios/check-release.sh
+
+      # A Simulator just started is busy for minutes, and pages are then slow to open (D54).
+      - name: The Simulator is up and has opened a page
+        run: |
+          xcrun simctl boot "iPhone 17"
+          xcrun simctl bootstatus "iPhone 17" -b
+          xcrun simctl openurl "iPhone 17" http://127.0.0.1/
+          for i in $(seq 1 30); do uptime; sleep 6; done
+
+      - name: UI tests
+        run: ios/test.sh
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: Plato.xcresult
+          path: ios/build/Plato.xcresult
