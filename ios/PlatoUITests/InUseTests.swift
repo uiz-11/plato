@@ -27,7 +27,9 @@ final class InUseTests: PlatoTestCase {
       app.webViews.buttons["Save"].tap()
       expect(cantReach, within: 15)
       if how != .refused {
-        asked = try XCTUnwrap(plato.requests(to: "/act").dropFirst(before).first, "\(how): not sent").at
+        let request = try XCTUnwrap(plato.requests(to: "/act").dropFirst(before).first, "\(how): not sent").at
+        print("TAP \(how): the request came \(String(format: "%.2f", request.timeIntervalSince(asked))) s after the tap began")
+        asked = request
       }
       try expectLost(since: asked, "action, \(how)")
       app.terminate()

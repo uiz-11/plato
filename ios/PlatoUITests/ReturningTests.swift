@@ -45,14 +45,24 @@ final class ReturningTests: PlatoTestCase {
     XCTAssertEqual(plato.requests(to: "/unlock").count, 0)
   }
 
+  /// The fake answers 0.5 s after it gets the check, which on a slow computer can itself be 0.5 s after the return. Then
+  /// the pill is right to show, and that return says nothing: another is made, until one has its answer in time.
   func testAnswerAtHalfASecondShowsNothing() throws {
     openAndLate(0.5)
-    let before = plato.requests(to: "/favicon.ico").count
-    switchAway()
-    expect(app.webViews.buttons["Tap me"])
-    XCTAssertEqual(plato.requests(to: "/favicon.ico").count, before + 1)  // it did ask
-    XCTAssertEqual(events.suffix(2), ["active", "open"])
-    XCTAssertFalse(events.contains("pill"))
+    for _ in 0..<5 {
+      let before = plato.requests(to: "/favicon.ico").count
+      switchAway()
+      expect(app.webViews.buttons["Tap me"])
+      let checks = plato.requests(to: "/favicon.ico")
+      XCTAssertEqual(checks.count, before + 1)  // it did ask
+      let sent = try XCTUnwrap(checks.last?.sent).timeIntervalSince1970 - time(of: "returning")
+      XCTAssertGreaterThan(sent, 0.45)
+      guard sent < 0.9 else { continue }
+      let since = events.suffix(from: try XCTUnwrap(events.lastIndex(of: "returning")))
+      XCTAssertEqual(since.filter { $0 != "active" }, ["returning", "open"])
+      return
+    }
+    XCTFail("no answer came in time: this proves nothing")
   }
 
   func testPillFromOneSecondAndTapsBlocked() throws {
