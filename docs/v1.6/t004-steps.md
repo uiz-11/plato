@@ -1,109 +1,115 @@
 # T004 steps: Plato on the maintainer's computer
 
-Steps for [T004](tasks.md), written to be reviewed before the day. Nothing here is run until the day is booked with the maintainer: until then no script touches her data, port 3000 or the private network's settings (tasks.md, Tests).
+Steps for [T004](tasks.md), to be reviewed before the day. Her Plato starts empty: she chooses a passcode and connects ChatGPT once, and Plato data already on the computer is not used, moved, changed or deleted (FR-001).
 
-The steps are in three parts, so that her part is as short as it can be:
+Nothing here is run until the day is booked. Until then no script touches her data, port 3000 or the private network's settings (tasks.md, Tests), and the service is tried only under a test label, folder and port. Two steps wait for her agreement, asked when the day is booked: the search for `plato.db` (P0) and the sleep test (part 3).
 
-1. **Before** — done by the engineer, with no one there. Its tests use a test label, folder and port.
-2. **With her** — about 10 minutes of hers, each step with its minutes and where she does it.
-3. **After** — read back by the engineer, with no one there.
+The steps are in five parts, so that her time is as short as it can be:
 
-`<name>` is the computer's private-network name, `<old>` the folder her Plato uses today, `<new>` is `~/Library/Application Support/Plato`. The repository holds no private-network name, so the real one is typed on the day.
+1. **Before** — the engineer alone, on a test copy.
+2. **The private network** — with her and her phone, first thing on the day.
+3. **Sleep** — a part of its own, after work.
+4. **Set-up** — with her.
+5. **After** — the engineer alone.
 
-## To read the morning of the day
+`<name>` is the computer's private-network name, `<new>` is `~/Library/Application Support/Plato`. The repository holds no private-network name, so the real one is typed on the day.
 
-Read only: the private network's `status` and `serve status`, `lsof` on port 3000, `pmset -g`. Nothing is changed to look.
+## To read on the day
+
+Read only: the private network's `status`, `serve status` and `funnel status`, `lsof` on port 3000, `pmset -g`. Nothing is changed to look.
 
 | Need | Read | If it is not so |
 | --- | --- | --- |
 | HTTPS certificates on for her private network | `status --json` lists a certificate name | She turns them on in the private network's admin page: **DNS**, then **HTTPS Certificates**. The engineer does not. |
-| Serve and Funnel settings | `serve status` and `funnel status` | If Serve asks for approval the first time, she follows the link it prints (W4). Anything already served stops the day: it is not ours to replace. |
-| Port 3000 | `lsof -iTCP:3000 -sTCP:LISTEN` | A Plato that runs is stopped by her in W1. Anything else listening stops the day. |
-| Her phone on the private network | The phone is listed online | Part 2 needs it with the private network app installed and on. |
+| Serve and Funnel | `serve status` and `funnel status` | The first `serve` may print an approval link: she opens it (step N1). Anything already served stops the day: it is not ours to replace. |
+| Port 3000 | `lsof -iTCP:3000 -sTCP:LISTEN` | Anything listening stops the day. |
+| Her phone on the private network | Listed online, with the private network's app installed | Part 2 and S7 need it. |
+| Her browser | The computer's default browser | `Plato.app` opens the default browser, and signing in to ChatGPT works in Safari (plan): if it is another, she opens the address in Safari at S2. |
 | Node | `/opt/homebrew/bin/node` exists | The install script says so and stops. |
-| Computer sleep | `pmset -g` | B3 sleeps the computer by hand whatever the setting, and needs her at the end. |
 
-To settle before the day, because the repository cannot say:
+## Part 1 — Before, the engineer alone
 
-- Which folder her Plato uses today (`<old>`), and how it is started. Two ChatGPT connections exist on this computer, so which is hers is confirmed before anything moves, by looking at the folders only.
-- Which phone to test with.
-- The day and time. B3 sleeps the computer for 10 minutes or more, and every program running on it stops meanwhile.
+On a test copy: label `local.plato.t004test`, folder `/tmp/plato-t004-test`, port 3187, the fake ChatGPT on its own port. Nothing here reads or lists her folders.
 
-## Part 1 — Before, no one there
+### P1 — The passcode question (10 min)
 
-All of it on the test copy: label `local.plato.t004test`, folder `/tmp/plato-t004-test` (not under Application Support), port 3187, the fake ChatGPT server on its own port. None of it reads `<old>`.
+On the test label, in a terminal: `service.sh install` asks twice and shows nothing while it is typed; two that differ, and one under 20 characters, are each refused with no release built, no download and no file written; a good one gives a service that answers. The passcode is in `env` (mode 600), not in the plist, the log or the shell's history. D31.
 
-### B1 — Install the service on the test label (10 min)
+### P2 — The release and Chromium, ready before she sits down (about 10 min, timed)
 
-```bash
-PLATO_MAC_HOME=/tmp/plato-t004-test PLATO_MAC_LABEL=local.plato.t004test PLATO_MAC_PORT=3187 bash scripts/mac/service.sh install
-```
-
-T002 checks the 60 s; here it only has to come up. Undo: `service.sh uninstall` with the same three variables, then delete the folder.
-
-### B2 — The progress reaches another device within 2 s (10 min)
-
-The private network forwards the test copy on a second HTTPS port, so the real port 443 stays unused:
+The first install builds Plato and downloads Chromium, which she should not wait for. With the day booked, make both in `<new>`, with the same functions `install` uses (`make_release`, `download_chromium` in `scripts/mac/lib.sh`), from the commit to release:
 
 ```bash
-tailscale serve --bg --https=8443 http://127.0.0.1:3187
+PLATO_MAC_HOME="$HOME/Library/Application Support/Plato" bash -c '. scripts/mac/lib.sh; make_release && download_chromium'
 ```
 
-A fixture build runs. From this computer, through the private-network name (the same forwarding a phone goes through), `curl -N https://<name>:8443/api/builds/events` (signed in with the test passcode) on the build event stream records when each event arrives. The first event for a step must arrive within 2 s of the server writing it, read from the server's log. The forwarding holding events back would show as events arriving together, late.
+`<new>` then holds `releases/` and `browsers/` and no `data/`, no `env`, no link. `install` finds the release complete, links it and starts. The time of `install` after this is measured on the test label first; if it is more than 1 minute, S1 says so. Undo: `rm -r <new>/releases <new>/browsers`, which holds nothing of hers.
 
-This does not need her or her phone. It changes the private network's Serve setting for the time of the test. Undo: `tailscale serve --https=8443 off`; `tailscale serve status` says "No serve config".
+### P3 — `Plato.app` (5 min)
 
-### B3 — A build survives 10 minutes of sleep (20 min, the computer sleeps)
+Compiled with `osacompile` from the one line in the plan, given `scripts/mac/Plato.icns`, in a test folder, not in Applications. Opened once: the default browser goes to `http://127.0.0.1:3000/` and, with nothing there yet, shows no page; the address is what is checked. Undo: delete it.
 
-A fixture build is started, then the computer is put to sleep with `pmset sleepnow` for at least 10 minutes, then woken. After waking the build must be _Building_ or finish, and end _Done_, or _Paused_ with **Continue** after 2 minutes, as SC-001 says; **Continue** is pressed once if needed, and the fixture model's call log shows no step twice but the one cut off.
+### P0 — The search for other Plato data (after she agrees)
 
-This one puts **her whole computer** to sleep, so every program on it stops, including the colleagues' sessions. It needs a quiet time of her choosing (after work is best) and a key pressed by her to wake it: waking on a timer needs an administrator password, which these steps do not ask for. She does not need to be there during the 10 minutes. Undo: nothing to undo; nothing is left running but the test label, removed in B4.
+A search of her home folder for `plato.db` lists the folders that hold Plato data; all but the team's checkouts, so the team's own data folder is on the list. It is read-only. It is not run before she has agreed, which the PM asks when the day is booked.
 
-### B4 — Take the test copy away (2 min)
+## Part 2 — The private network, with her and her phone (about 8 min of hers)
 
-`tailscale serve --https=8443 off`, `service.sh uninstall` with the test variables, delete `/tmp/plato-t004-test`. Check: `tailscale serve status` empty, nothing on 3187 and 8443, `launchctl list` has no `t004test`.
-
-### B5 — Plato.app, built and looked at (5 min)
-
-Compiled with `osacompile` from the one line in the plan, given `scripts/mac/Plato.icns`, in a test folder (not Applications). Open it: a browser opens `http://127.0.0.1:3000/` (it will not answer, since nothing is there yet; the address is what is checked). Undo: delete it.
-
-## Part 2 — With her, about 10 minutes of hers
-
-She is at the computer, with her phone. The engineer runs every command; she is asked for the clicks and the looking.
+A test copy (label, folder and port of part 1) is forwarded on a second HTTPS port, so the real port 443 stays unused until S6. A fixture build is held inside a step with the builder gate (`/api/test/builder-gate`, as T002's tests do) and released one step at a time, at least 3 s apart; fixture builds alone end in under a second and would show nothing.
 
 | Step | Where | Minutes | What |
 | --- | --- | --- | --- |
-| W1 | Computer | 1 | She closes her Plato (the way she opened it), and confirms no build is running. The engineer reads the database, read-only, to see that no build is _Building_. |
-| W2 | — (engineer) | 3 | A backup of `<old>` with `db:backup`; counts of courses, progress rows and the passcode's hash are written down; `<old>`'s folders are moved to `<new>/data/` (a rename on the same disk, so nothing is copied and nothing left to start by mistake); the passcode, cookie secret and time zone are read from her current settings and piped into `service.sh install`, without being printed; the service starts. |
-| W3 | Computer | 1 | She opens `http://127.0.0.1:3000/` in Safari. It must show Plato with her courses, with no passcode page if her browser was signed in, and ChatGPT as _Connected_ (Settings). If it says _Not connected_, see "If something is wrong". |
-| W4 | Computer | 0–1 | The engineer runs `tailscale serve --bg --https=443 http://127.0.0.1:3000`. If it prints an approval link, she opens it and approves. Funnel stays off: `tailscale funnel status` is read after. |
-| W5 | Phone | 3 | With the private network on, Safari at `https://<name>/`: the passcode page, with the padlock and no warning. Then `http://<name>/`: no answer. Then the private network turned off, on the same Wi-Fi: `https://<name>/` does not open, and neither does `http://<the computer's Wi-Fi address>:3000/`. Then the private network back on. The engineer reads each result off her screen. |
-| W6 | Computer | 1 | `Plato.app` is put in Applications and the Dock by the engineer. She clicks it once: Safari opens Plato at `127.0.0.1:3000` and the icon is Plato's. |
+| N1 | Computer | 0–1 | The engineer runs `tailscale serve --bg --https=8443 http://127.0.0.1:3187`. If it prints an approval link (the first use of Serve), she opens it and approves. |
+| N2 | Computer | — | First check, by the engineer: `curl -N` through `https://<name>:8443/api/builds/events` (signed in with the test passcode) while the gate is released step by step; the time between each release and its event arriving is under 2 s. This is another path than the phone's, so it is only a first look. |
+| N3 | Phone | 2 | With the private network on, she opens `https://<name>:8443/` in Safari, signs in with the test passcode, and watches the fixture build's page while the engineer releases a step every 3 s or more. The engineer reads, on the computer, how long each step takes to show on her phone: within 2 s. |
+| N4 | Computer | — | Away again: `tailscale serve --https=8443 off`, then the test label is uninstalled and its folder deleted. `serve status` shows no config, nothing listens on 3187 or 8443. |
 
-Undo, in the reverse order:
+Undo: N4 is the undo. If Serve was approved, that stays approved; it changes nothing by itself.
 
-- **W6** — Drag `Plato.app` out of the Dock and delete it from Applications.
-- **W5** — Nothing was changed.
-- **W4** — `tailscale serve --https=443 off`; `tailscale serve status` says "No serve config".
-- **W3** — Nothing was changed.
-- **W2** — Going back to the old way, in this order: `service.sh stop`, `service.sh uninstall`, move the folders from `<new>/data/` back to `<old>`, delete `<new>`. The backup made in W2 is the last resort and is kept until part 3 is done. Her own folders are moved, never copied, so there is one set of ChatGPT credentials all along.
-- **W1** — She starts her Plato as before.
+## Part 3 — Sleep, after work, with her agreement
 
-### If something is wrong
+Its own part: it puts her whole computer to sleep, which stops every program on it, the colleagues' sessions included, and it needs a key pressed to wake it. It is run only on a day the PM and the maintainer have agreed, after work, with the team told first and **no CI job running** on this computer.
 
-- **_Not connected_ in W3** — The credentials are moved with the data, so this means they did not move. The engineer stops, checks `<new>/data/credentials/` against the backup's list, and only if they are really gone does she sign in again with **Continue with ChatGPT** (3 minutes, Safari at `127.0.0.1:3000`). The numbers are not compared again until it is Connected.
-- **The passcode page asks, and hers does not work** — The passcode was not carried over; the engineer stops and undoes W2.
-- **A warning in W5** — Not accepted. The certificate is not hers to accept; the engineer undoes W4 and looks.
+1. The test copy is installed again (label, folder, port of part 1) and a fixture build is held inside a step.
+2. `pmset sleepnow`. The time of the sleep is written down.
+3. After at least 10 minutes she presses a key. Waking on a timer needs an administrator password, which these steps do not ask for. She does not need to be there during the sleep.
+4. The 10 minutes are read from `pmset -g log` (sleep and wake lines), as SC-001 asks, not from a clock: Power Nap may wake it briefly, and the log shows that too. A sleep with a wake inside it under 10 minutes does not count; it is done again.
+5. After waking the build is _Building_ and carries on, or _Paused_ with **Continue** after 2 minutes; **Continue** is pressed once if shown, and the build ends _Done_. The fixture model's call log shows every step once and the one that was cut off at most twice.
+6. The test copy is removed as in N4.
 
-## Part 3 — After, no one there
+Her part: 1 minute, a key at the end. Undo: nothing to undo; the test label is removed in step 6.
 
-Read back by the engineer (T004's Verify):
+## Part 4 — Set-up, with her (about 15 minutes of hers)
 
-- The database's courses, progress and passcode compare equal to the numbers written down in W2, read through SQLite with the service stopped for the moment of reading.
-- ChatGPT is _Connected_ without being connected again (checked in W3, once more the next day).
-- `lsof` shows the service on `127.0.0.1:3000` only; the computer's Wi-Fi address refuses the port; `tailscale serve status` shows port 443 only; `tailscale funnel status` shows nothing.
-- `kill -9` of the service: back and answering within 30 s, with its data.
-- The next day, after 04:00 in her time zone, `data/backups/` holds one backup, and none from the day before the move is lost.
-- `docs/deployment.md`'s "On your own computer" part and `docs/contributing.md`'s line on where real builds are submitted are in the PR, and say the same as W2 to W6. Her old checkout's way of starting Plato is not used again.
+She is at the computer with her phone. The engineer runs every command except where marked. Plato's own data folders are untouched throughout.
 
-The W2 backup is deleted by her, when she is sure, not before part 3 is done.
+| Step | Where | Minutes | What |
+| --- | --- | --- | --- |
+| S0 | — | — | Just before: `lsof` on the folders P0 listed shows no process using them, and each folder's files with their sizes and modification times are listed. The team submits no build until S5. |
+| S1 | Computer, Terminal | 2 | The engineer types `service.sh install`; it asks for the passcode and she types it twice. She chooses it, at least 20 characters; nothing shows, and nobody else sees it. The service starts. |
+| S2 | Computer | 1 | The engineer opens `Plato.app`; her browser shows the passcode page; she types her passcode. Today shows no courses. |
+| S3 | Computer | 3 | In Settings, **Continue with ChatGPT**, and she signs in. If "You're using your ChatGPT plan" shows, **Got it**. ChatGPT shows _Connected_. This is done on the computer, before the phone. |
+| S4 | Computer | 1 | The engineer stops and starts the service once. She reloads: still signed in, still _Connected_. |
+| S5 | — | — | `lsof` and the file lists of S0 again: the same. The team may submit builds again. |
+| S6 | Computer | 0–1 | The engineer runs `tailscale serve --bg --https=443 http://127.0.0.1:3000` (the approval link of N1, if it was not needed then). `serve status` shows only 443; `funnel status` shows nothing. |
+| S7 | Phone | 3 | With the private network on, Safari opens `https://<name>/`: the passcode page, with no warning; she signs in. Then the private network off, on the same Wi-Fi: `https://<name>/` does not open, nor does `http://<the computer's Wi-Fi address>:3000/`. Then the private network back on. Plain HTTP is checked from the computer: `curl http://<name>/` gets no answer; on the phone only that the address shown is never `http://`, since Safari may turn it into `https://` by itself. |
+| S8 | Computer | 1 | `Plato.app` is put in Applications and the Dock by the engineer. She clicks it once: Plato opens in her browser, with Plato's icon. |
+
+Her time: S1 to S4 and S8 on the computer, S7 on the phone, about 15 minutes with P2 done ahead; part 2's 8 come before it if it is the same visit.
+
+### Undo, in the reverse order
+
+- **S8** — Drag `Plato.app` out of the Dock and delete it from Applications.
+- **S7, S5, S4, S2** — Nothing was changed.
+- **S6** — First: `tailscale serve --https=443 off`, so the phone cannot reach a half-removed Plato; `serve status` says no config.
+- **S3** — Not undone by **Disconnect**: it revokes the session at ChatGPT. Removing the service leaves the connection where it is, in `<new>/data/credentials/`.
+- **S1** — `service.sh stop`, then `service.sh uninstall`; then `<new>` is **renamed**, `mv <new> <new>.undone-<date>`, not deleted: it may already hold her passcode, her ChatGPT connection and what she built. She decides later whether to delete it.
+- **P2, P3** — As above.
+
+## Part 5 — After, the engineer alone
+
+- `lsof` shows the service on `127.0.0.1:3000` only; the computer's Wi-Fi address refuses the port.
+- `kill -9` of the service: back and answering within 30 s, her browser still signed in, ChatGPT still _Connected_.
+- The next day, after 04:00 in her time zone, `<new>/data/backups/` holds one backup.
+- `docs/deployment.md`'s "On your own computer" part says the same as S1 to S8.
+- SC-001's "after a log-in Plato answers within 60 s" is T011's, which logs out and in on its first day; here only the kill is checked.
