@@ -7,7 +7,13 @@ set -u
 commit=$(make_release) || exit 1
 download_chromium
 if [ "$(readlink "$HOME_DIR/current")" = "releases/$commit" ]; then
-  echo "releases/$commit is already running"
+  # A release staged before is not wanted any more.
+  if [ -L "$HOME_DIR/next" ]; then
+    rm -f "$HOME_DIR/next"
+    echo "releases/$commit is already running; the staged upgrade is withdrawn"
+  else
+    echo "releases/$commit is already running"
+  fi
   exit 0
 fi
 relink "releases/$commit" "$HOME_DIR/next" || die "could not link next"

@@ -100,6 +100,7 @@ case "${1:-}" in
   stop) stop ;;
   uninstall) stop && rm -f "$PLIST" ;;
   plist) plist ;;
+  write-env) mkdir -p "$HOME_DIR" && write_env ;; # what install does first
   status)
     echo "label $LABEL, folder $HOME_DIR, port $PORT"
     pid=$(job_pid); echo "process: ${pid:-none}"
