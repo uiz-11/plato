@@ -120,7 +120,8 @@ describe("once a learning day", () => {
     const b = make()
     const first = b.check()
     expect(b.running).toBe(true)
-    t += 60_000
+    // Even when the day has turned while it runs.
+    t += DAY
     await b.check()
     expect(runs).toHaveLength(1)
     release()
@@ -222,5 +223,3 @@ describe("PLATO_BACKUP_CHECK_MS (D24)", () => {
     ).toThrow(/at least 100/)
   })
 })
-
-void DAY
