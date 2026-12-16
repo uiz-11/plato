@@ -31,6 +31,8 @@ Read only: the private network's `status`, `serve status` and `funnel status`, `
 
 On a test copy: label `local.plato.t004test`, folder `/tmp/plato-t004-test`, port 3187, the fake ChatGPT on its own port. Nothing here reads or lists her folders.
 
+The LaunchAgent passes only three variables, so the test copy's own `env`, in `/tmp/plato-t004-test/env`, gets the extra lines the fixture needs: `PLATO_TEST_HOOKS='1'`, `PLATO_BUILDER_FIXTURE='leap-years'`, `PLATO_CHATGPT_FAKE_URL='http://127.0.0.1:<fake port>'`, and `PLATO_BUILDER_CALL_LOG`. They go in after `install` and the service is restarted. They are never written to `<new>/env`: her `env` is made once by `install`, by S1, and holds three lines. Parts 2 and 3 use this test copy.
+
 ### P1 — The passcode question (10 min)
 
 On the test label, in a terminal: `service.sh install` asks twice and shows nothing while it is typed; two that differ, and one under 20 characters, are each refused with no release built, no download and no file written; a good one gives a service that answers. The passcode is in `env` (mode 600), not in the plist, the log or the shell's history. D31.
@@ -43,7 +45,7 @@ The first install builds Plato and downloads Chromium, which she should not wait
 PLATO_MAC_HOME="$HOME/Library/Application Support/Plato" bash -c '. scripts/mac/lib.sh; make_release && download_chromium'
 ```
 
-`<new>` then holds `releases/` and `browsers/` and no `data/`, no `env`, no link. `install` finds the release complete, links it and starts. The time of `install` after this is measured on the test label first; if it is more than 1 minute, S1 says so. Undo: `rm -r <new>/releases <new>/browsers`, which holds nothing of hers.
+`<new>` then holds `releases/` and `browsers/` and no `data/`, no `env`, no link. `install` finds the release complete, links it and starts. The time of `install` after this is measured on the test label first; if it is more than 1 minute, S1 says so. Undo: `rm -r <new>/releases <new>/browsers` (after S1's undo, the same two folders in the renamed one), which hold nothing of hers.
 
 ### P3 — `Plato.app` (5 min)
 
@@ -60,8 +62,8 @@ A test copy (label, folder and port of part 1) is forwarded on a second HTTPS po
 | Step | Where | Minutes | What |
 | --- | --- | --- | --- |
 | N1 | Computer | 0–1 | The engineer runs `tailscale serve --bg --https=8443 http://127.0.0.1:3187`. If it prints an approval link (the first use of Serve), she opens it and approves. |
-| N2 | Computer | — | First check, by the engineer: `curl -N` through `https://<name>:8443/api/builds/events` (signed in with the test passcode) while the gate is released step by step; the time between each release and its event arriving is under 2 s. This is another path than the phone's, so it is only a first look. |
-| N3 | Phone | 2 | With the private network on, she opens `https://<name>:8443/` in Safari, signs in with the test passcode, and watches the fixture build's page while the engineer releases a step every 3 s or more. The engineer reads, on the computer, how long each step takes to show on her phone: within 2 s. |
+| N2 | Computer | — | First check, by the engineer, and the one that carries the 2 s: a small script reads `https://<name>:8443/api/builds/events` (signed in with the test passcode) and stamps each event with the computer's clock when it arrives, and stamps each gate release with the same clock. Each event of a released step arrives within 2 s of its release. It is another path than the phone's, so it is recorded as indirect. |
+| N3 | Phone | 2 | What the phone adds, judged by her: she opens `https://<name>:8443/` in Safari, signs in with the test passcode and watches the fixture build's page. The engineer releases 5 or more steps, at least 3 s apart, and calls each release aloud; before the next she says whether that step shows. Each shows before the next release. The seconds on her phone are not measured; the 2 s rest on N2. |
 | N4 | Computer | — | Away again: `tailscale serve --https=8443 off`, then the test label is uninstalled and its folder deleted. `serve status` shows no config, nothing listens on 3187 or 8443. |
 
 Undo: N4 is the undo. If Serve was approved, that stays approved; it changes nothing by itself.
@@ -104,7 +106,7 @@ Her time: S1 to S4 and S8 on the computer, S7 on the phone, about 15 minutes wit
 - **S6** — First: `tailscale serve --https=443 off`, so the phone cannot reach a half-removed Plato; `serve status` says no config.
 - **S3** — Not undone by **Disconnect**: it revokes the session at ChatGPT. Removing the service leaves the connection where it is, in `<new>/data/credentials/`.
 - **S1** — `service.sh stop`, then `service.sh uninstall`; then `<new>` is **renamed**, `mv <new> <new>.undone-<date>`, not deleted: it may already hold her passcode, her ChatGPT connection and what she built. She decides later whether to delete it.
-- **P2, P3** — As above.
+- **P2, P3** — `<new>` is renamed by S1's undo, so they are deleted in the renamed folder (`<new>.undone-<date>/releases` and `browsers`), or left there with it for her to decide. Before S1 they are deleted in `<new>`.
 
 ## Part 5 — After, the engineer alone
 
