@@ -1,6 +1,6 @@
 import "server-only"
 
-import { existsSync, readFileSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 
 import { eq } from "drizzle-orm"
@@ -85,12 +85,23 @@ function fixtureBuilder(): Partial<RunnerDeps> {
         webSearch: m.webSearch,
         respond: async (task, req, opts) => {
           await passGate(task, opts?.signal)
+          logCall(b.workspace.root, task)
           return m.respond(task, req)
         },
       }
     },
     fetchPage: async (url) => fixturePage(url),
   }
+}
+
+/**
+ * Test hooks only: with `PLATO_BUILDER_CALL_LOG` set, each fixture call is
+ * appended to that file as `<build id> <task>`, so a test can read the calls
+ * across a restart, which clears the server's memory (v1.6 D23).
+ */
+function logCall(workspaceRoot: string, task: string) {
+  const file = process.env.PLATO_BUILDER_CALL_LOG
+  if (file) appendFileSync(file, `${basename(workspaceRoot)} ${task}\n`)
 }
 
 /** A lesson or checkpoint build plays its part of the fixture (v1.2 T006). */
