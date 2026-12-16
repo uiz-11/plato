@@ -459,7 +459,7 @@ describe("service.sh without launchd", () => {
     // A real terminal for the script's standard input, as Python's pty gives
     // it: the answers are typed after each question, as a person would.
     const PTY = `
-import os, pty, sys, json, select
+import os, pty, sys, json, select, time
 answers = json.loads(sys.argv[1]); args = sys.argv[2:]
 pid, fd = pty.fork()
 if pid == 0:
@@ -477,8 +477,14 @@ def until(marker):
 for marker in [b"Passcode: ", b"Again: "]:
     if not answers: break
     until(marker)
+    time.sleep(0.3)  # a person is slower than the prompt switching echo off
     os.write(fd, answers.pop(0).encode() + b"\\n")
 while True:
+    r, _, _ = select.select([fd], [], [], 15)
+    if not r:  # still waiting for an answer nobody gives
+        os.kill(pid, 9)
+        out += b"[no more output in 15 s]"
+        break
     try: chunk = os.read(fd, 4096)
     except OSError: break
     if not chunk: break
