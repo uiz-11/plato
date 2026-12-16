@@ -55,6 +55,7 @@ next-env.d.ts
 *.db
 *.db-shm
 *.db-wal
+/plato.lock
 *.db.restore
 *.db.pre-restore-*
 /backups/

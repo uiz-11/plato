@@ -55,6 +55,8 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.
 
+Only one server can use a database. It holds a lock, `plato.lock` beside `plato.db`, until it exits; a second server on the same database says so and exits with status 1, having changed nothing. Leave the file in place: the lock ends with the process, even when it is killed. `db:backup` and `db:restore` do not need it.
+
 After migrations, the server starts the build runner. It recovers interrupted builds and publications, then builds queued requests one at a time in the background. Each build works in `builds/<build id>/` beside `PLATO_DB_PATH`, which is removed when the build ends. Backups never need that folder. Before an upgrade, finish or cancel every build that has started: a new version may not be able to resume it. Queued builds are kept.
 
 ## Deployment
