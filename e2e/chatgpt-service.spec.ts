@@ -19,8 +19,8 @@ const PORTS: Record<string, number> = { desktop: BASE + 7, phone: BASE + 8 }
 let PORT = 0
 const FAKE = `http://127.0.0.1:${BASE + 2}`
 const test = base.extend({
-  baseURL: async ({}, use, info) =>
-    use(`http://plato.test:${PORTS[info.project.name]}`),
+  baseURL: async ({}, provide, info) =>
+    provide(`http://plato.test:${PORTS[info.project.name]}`),
 })
 test.describe.configure({ mode: "serial" })
 const MAC_LINE =
