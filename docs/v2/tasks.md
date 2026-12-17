@@ -14,7 +14,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 1 — User Story 2 · Take a lesson (Priority: P1)
 
-- [ ] T001 [US2] A turn, with the scripted tutor (plan: [Data](plan.md#data), [A turn](plan.md#a-turn-fr-003-fr-004), [Failures](plan.md#failures-fr-004-edge-cases)). Includes the new tables, the lesson's addresses, and for the tests a seed of v2 rows and a hook that runs the worker's once-a-minute look now. The clock hook takes parts of a day already, so it moves by minutes. Settle in `decisions.md` before starting the event stream's format and the rule that checks a piece. Verify, through the addresses, with a lesson made by the test:
+- [ ] T001 [US2] A turn, with the scripted tutor (plan: [Data](plan.md#data), [A turn](plan.md#a-turn-fr-003-fr-004), [Failures](plan.md#failures-fr-004-edge-cases)). Includes the new tables, the lesson's addresses, and for the tests a seed of v2 rows and a hook that runs the worker's once-a-minute look now. The clock hook takes parts of a day already; it now gives whole milliseconds and can stand still, so that 14:59 and 15:00 are exact. Settle in `decisions.md` before starting the event stream's format and the rule that checks a piece. Verify, through the addresses, with a lesson made by the test:
   - SC-002: a piece held for 1 s shows before the next is ready; a script that changes or removes the learner's words; the four kinds of answer; **Stop**, and the answer after it.
   - SC-005: the call that sends nothing for 90 s; the limit reached, ChatGPT disconnected and another failure, each in a lesson, with no call in 5 minutes and one after **Try again**; a message sent twice with the same id is on the page once.
   - Once the fake has reported a limit and then works again, sending a message makes a call.
@@ -89,6 +89,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The README and `docs/deployment.md` say how to upgrade to v2, how to check that it worked, and how to go back.
 - [ ] T012 Remove the courses' code (plan: [What stays of the courses' code](plan.md#what-stays-of-the-courses-code)). Verify:
   - No file is left that nothing imports, apart from entry points and tests. The packages, scripts, CI steps and Chromium that only courses used are gone, and the Docker image and the Mac release start without them.
+  - A test reads every migration newer than v1.6's and finds none that drops a course table.
   - T010's and T011's tests pass unchanged, and no test of a kept part was dropped: the PR lists each removed test file with what it tested.
 
 ## Phase 6 — Release
