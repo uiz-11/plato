@@ -29,23 +29,11 @@ import {
   saveTutorPiece,
   setFailure,
 } from "./lessons"
+import { silenceMs } from "./silence"
 import { checkPiece, PieceScanner } from "./pieces"
-
-/** A call that has sent nothing for this long has failed (D8). */
-export const SILENCE_MS = 90_000
 
 /** How many times Plato asks the tutor to go on in one turn (D7). */
 export const MAX_FOLLOW_UPS = 2
-
-/** The silence limit; under test hooks `PLATO_TUTOR_SILENCE_MS` replaces it (D8). */
-export function silenceMs(
-  env: Record<string, string | undefined> = process.env
-): number {
-  const v = Number(env.PLATO_TUTOR_SILENCE_MS)
-  return env.PLATO_TEST_HOOKS === "1" && Number.isSafeInteger(v) && v > 0
-    ? v
-    : SILENCE_MS
-}
 
 export interface CallDeps {
   db: Db

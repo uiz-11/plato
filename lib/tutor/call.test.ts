@@ -16,7 +16,8 @@ import { chatgptRegistration, entry, lesson, turn } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 
 import { here, retry, say, start, stop } from "./actions"
-import { idle, silenceMs, SILENCE_MS, type CallDeps } from "./call"
+import { idle, type CallDeps } from "./call"
+import { silenceMs, silenceProblem, SILENCE_MS } from "./silence"
 import { readState } from "./lessons"
 import { dump, seedV2 } from "./seed"
 import { tick } from "./worker"
@@ -468,6 +469,23 @@ describe("a call that sends nothing (D8)", () => {
     expect(
       silenceMs({ PLATO_TEST_HOOKS: "1", PLATO_TUTOR_SILENCE_MS: "x" })
     ).toBe(90_000)
+  })
+
+  it("is refused at start-up without test hooks, and when it is not a number", () => {
+    expect(silenceProblem({})).toBeNull()
+    expect(silenceProblem({ PLATO_TUTOR_SILENCE_MS: "300" })).toMatch(
+      /PLATO_TEST_HOOKS/
+    )
+    expect(
+      silenceProblem({ PLATO_TEST_HOOKS: "0", PLATO_TUTOR_SILENCE_MS: "300" })
+    ).toMatch(/PLATO_TEST_HOOKS/)
+    expect(
+      silenceProblem({ PLATO_TEST_HOOKS: "1", PLATO_TUTOR_SILENCE_MS: "300" })
+    ).toBeNull()
+    for (const bad of ["0", "-5", "1.5", "x", "1e3"])
+      expect(
+        silenceProblem({ PLATO_TEST_HOOKS: "1", PLATO_TUTOR_SILENCE_MS: bad })
+      ).toMatch(/whole number/)
   })
 
   it("fails after the limit with its line, but goes on at 90% of it", async () => {
