@@ -301,6 +301,18 @@ describe("saying twice (D9)", () => {
     expect(calls()).toBe(1)
   })
 
+  it("answers a message sent again after the lesson ended as a duplicate, not 409", async () => {
+    fake.respondWith(tutor({ pieces: [question("q?")] }))
+    const a = say1("m-0000001", "once")
+    await idle()
+    db.update(lesson).set({ endedAt: 1 }).where(eq(lesson.id, "l1")).run()
+    expect(say1("m-0000001", "once")).toMatchObject({
+      status: 200,
+      body: { duplicate: true, id: a.body.id },
+    })
+    expect(say1("m-0000002", "new").status).toBe(409)
+  })
+
   it("refuses a different message while the tutor writes, and sent again once it is over it is new", async () => {
     fake.respondWith(
       tutor({ pieces: [question("q?")], holdMs: 100 }),
