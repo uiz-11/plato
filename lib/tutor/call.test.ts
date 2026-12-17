@@ -404,14 +404,15 @@ describe("the arguments of one response (plan: A turn)", () => {
   })
 
   it("does not read the response's call again when the arguments came by stream, whatever its place", async () => {
-    const full = page({ pieces: [text("one"), question("two?")] })
+    // No question, so a second reading would save the pieces again (D7).
+    const full = page({ pieces: [text("one"), text("bye")], close: true })
     feed(
       [created, args(full, 1)],
       [{ type: "function_call", name: "page", arguments: full }]
     )
     say1("m-0000001")
     await idle()
-    expect(tutorTexts()).toEqual(["one", "two?"])
+    expect(tutorTexts()).toEqual(["one", "bye"])
   })
 
   it("fails the turn when the request is sent again after a piece was saved, and Try again goes on", async () => {
