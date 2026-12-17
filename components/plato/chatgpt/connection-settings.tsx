@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  Fragment,
   useEffect,
   useRef,
   useState,
@@ -8,7 +9,7 @@ import {
   type ReactNode,
 } from "react"
 import { unstable_rethrow, useRouter } from "next/navigation"
-import { EllipsisIcon } from "lucide-react"
+import { EllipsisIcon, ExternalLinkIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -241,23 +242,37 @@ export function ConnectionSettings({
     })
   }
 
+  const button = "min-h-11 md:min-h-8"
   const remedy: ReactNode = {
     connected: null,
     not_connected: local ? (
       <ContinueWithChatGPT onClick={continueWithChatGPT} disabled={busy} />
     ) : null,
     plan_usage_off: atServiceAddress ? null : (
-      <Button onClick={() => connect({ kind: "allow" })} disabled={busy}>
+      <Button
+        className={button}
+        onClick={() => connect({ kind: "allow" })}
+        disabled={busy}
+      >
         Allow plan usage
       </Button>
     ),
     needs_reconnecting: atServiceAddress ? null : (
-      <Button onClick={() => connect({ kind: "reconnect" })} disabled={busy}>
+      <Button
+        className={button}
+        onClick={() => connect({ kind: "reconnect" })}
+        disabled={busy}
+      >
         Reconnect
       </Button>
     ),
     not_eligible: (
-      <Button variant="outline" onClick={check} disabled={busy}>
+      <Button
+        className={button}
+        variant="outline"
+        onClick={check}
+        disabled={busy}
+      >
         Check again
       </Button>
     ),
@@ -274,30 +289,22 @@ export function ConnectionSettings({
         Connections
       </h2>
       <div className="flex flex-col gap-4 rounded-xl border p-4">
-        <div className="flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border">
+        {/* Under 390 px "Needs reconnecting" has no room beside the title, so
+            every status goes on a line of its own below it. */}
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-start gap-x-3">
+          <span className="row-span-3 flex size-10 shrink-0 items-center justify-center rounded-lg border max-[390px]:row-span-4">
             <ChatGPTLogo />
           </span>
-          <div className="flex min-w-0 grow flex-col gap-1">
-            <h3
-              ref={heading}
-              tabIndex={-1}
-              className="rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              ChatGPT
-            </h3>
-            <p className="text-sm break-words text-muted-foreground">
-              {active
-                ? accountName(active)
-                : local || atServiceAddress
-                  ? "Connect to build courses with your ChatGPT plan"
-                  : "Connect from your computer to build courses with your ChatGPT plan"}
-            </p>
-            {state === "connected" && <PlanUsage />}
-          </div>
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            className="rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            ChatGPT
+          </h3>
           <span
             data-slot="connection-status"
-            className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
+            className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground max-[390px]:col-span-2 max-[390px]:col-start-2 max-[390px]:row-start-2"
           >
             <i
               aria-hidden
@@ -313,7 +320,7 @@ export function ConnectionSettings({
                   size="icon"
                   disabled={busy}
                   aria-label="ChatGPT actions"
-                  className="-my-1 size-11 shrink-0 md:size-8"
+                  className="-my-1 size-11 shrink-0 max-[390px]:col-start-4 max-[390px]:row-span-2 max-[390px]:row-start-1 md:size-8"
                 />
               }
             >
@@ -335,7 +342,14 @@ export function ConnectionSettings({
                   />
                 }
               >
-                Manage usage ↗
+                <span>
+                  Manage usage
+                  <ExternalLinkIcon
+                    aria-hidden
+                    className="ml-1 inline size-3 align-baseline"
+                  />
+                  <span className="sr-only"> (opens ChatGPT)</span>
+                </span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 className={item}
@@ -385,6 +399,28 @@ export function ConnectionSettings({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {/* Under the status, up to the ⋯, so an address has the room. */}
+          <p className="col-span-2 col-start-2 -mt-2 text-sm wrap-anywhere text-muted-foreground max-[390px]:mt-1 md:mt-1">
+            {active
+              ? accountName(active)
+                  .split("@")
+                  .map((part, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && (
+                        <>
+                          <wbr />@
+                        </>
+                      )}
+                      {part}
+                    </Fragment>
+                  ))
+              : local || atServiceAddress
+                ? "Connect to build courses with your ChatGPT plan"
+                : "Connect from your computer to build courses with your ChatGPT plan"}
+          </p>
+          {state === "connected" && (
+            <PlanUsage className="col-span-3 col-start-2 md:mt-1" />
+          )}
         </div>
 
         {state !== "connected" &&

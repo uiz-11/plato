@@ -5,7 +5,6 @@ import { startSession } from "@/app/actions/sessions"
 import { Badge } from "@/components/ui/badge"
 import type { CourseHeaderView } from "@/lib/dal/course"
 
-import { TryAgainButton } from "./builds/try-again"
 import { BuildStatus } from "./builds/build-status"
 import { CoverTile } from "./course-card"
 import { CourseMenu } from "./course-menu"
@@ -57,25 +56,18 @@ export function CourseHeader({ header }: { header: CourseHeaderView }) {
         // nothing moves when the part is ready (WF-I1).
         <div
           data-slot="course-build-status"
-          className="flex min-h-11 w-full items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-muted px-3.5 text-sm md:min-h-9 md:w-auto md:justify-start md:self-start md:rounded-none md:bg-transparent md:px-0 lg:justify-end lg:self-auto"
+          className="flex min-h-11 w-full items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-muted px-3.5 py-2.5 text-sm font-medium md:min-h-9 md:w-auto md:justify-start md:gap-x-4 md:self-start md:rounded-none md:bg-transparent md:px-0 md:py-0 lg:justify-end lg:self-auto"
         >
           <BuildStatus
             state={header.unbuilt.state}
-            className="font-medium text-foreground"
+            className="text-sm font-medium text-foreground"
           >
             {header.unbuilt.line}
           </BuildStatus>
-          {header.unbuilt.retry && (
-            <TryAgainButton
-              courseId={header.courseId}
-              {...header.unbuilt.retry}
-              className="min-h-11 md:min-h-9"
-            />
-          )}
           {header.unbuilt.buildId && (
             <Link
               href={`/builds/${header.unbuilt.buildId}`}
-              className="inline-flex min-h-11 items-center underline underline-offset-4 focus-ring md:min-h-0"
+              className="inline-flex min-h-11 items-center text-sm font-medium whitespace-nowrap underline underline-offset-4 focus-ring max-md:-my-2.5 md:min-h-0"
             >
               View build
             </Link>

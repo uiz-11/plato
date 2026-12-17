@@ -562,7 +562,7 @@ test("Try again is hidden while ChatGPT can't build (D48)", async ({
   ).toBeVisible()
 })
 
-test("Try again sits on the Syllabus row and in the course header, and hides when ChatGPT can't build (D48) @phone", async ({
+test("Try again sits on the Syllabus row and not in the course header, and hides when ChatGPT can't build (D48, D78) @phone", async ({
   page,
 }) => {
   lesson2NotBuilt(seed)
@@ -581,19 +581,15 @@ test("Try again sits on the Syllabus row and in the course header, and hides whe
 
   await connect(page)
   await page.goto(`/courses/${COURSE}/syllabus`)
-  await expect(retry).toHaveCount(2)
+  await expect(retry).toHaveCount(1)
+  // The header has the status and View build only; the row has Try again.
   await expect(
     header.getByRole("button", { name: /Try again to build/ })
+  ).toHaveCount(0)
+  await expect(header.getByRole("link", { name: "View build" })).toBeVisible()
+  await expect(
+    row.getByRole("button", { name: /Try again to build/ })
   ).toBeVisible()
-  // The row's Try again is an outline button and the header's is solid
-  // (WF-A, B2, I2): the two differ in fill.
-  const fill = (l: typeof retry) =>
-    l.evaluate((el) => getComputedStyle(el).backgroundColor)
-  expect(
-    await fill(row.getByRole("button", { name: /Try again to build/ }))
-  ).not.toBe(
-    await fill(header.getByRole("button", { name: /Try again to build/ }))
-  )
   if (isPhone(test.info().project.name)) {
     expect(await tapTargets(page)).toEqual([])
     // WF-I2: the status sits under the name, and Try again to the right of
@@ -615,7 +611,16 @@ test("Try again sits on the Syllabus row and in the course header, and hides whe
     const block = await box(header.locator("[data-slot=course-build-status]"))
     const outer = await box(header)
     expect(block.width).toBeGreaterThanOrEqual(outer.width - 1)
-    expect(block.height).toBeGreaterThanOrEqual(44)
+    expect(block.height).toBeCloseTo(44, 0)
+    const view = header.getByRole("link", { name: "View build" })
+    expect((await box(view)).height).toBeGreaterThanOrEqual(44)
+    for (const el of [view, header.locator("[data-slot=build-status]")])
+      expect(
+        await el.evaluate((e) => {
+          const c = getComputedStyle(e)
+          return `${c.fontSize} ${c.fontWeight}`
+        })
+      ).toBe("14px 500")
     // A block, not a plain line: it has a fill.
     expect(
       await header

@@ -8,6 +8,7 @@ import { NotBuiltReason } from "@/components/plato/builds/not-built-reason"
 import { Content, type ContentContext } from "@/components/plato/content"
 import { LessonBrief } from "@/components/plato/lesson-brief"
 import { CorrectionsMark, RereadTitle } from "@/components/plato/reread-title"
+import { ShowMore } from "@/components/plato/show-more"
 import { StatusDot } from "@/components/plato/status-dot"
 import { SyllabusMenu } from "@/components/plato/syllabus-menu"
 import {
@@ -38,17 +39,28 @@ export default async function SyllabusPage(
             Plato builds each lesson when you get close to it.
           </p>
         )}
-        {/* What the course leaves out, and any policy note, in one line
-            (WF-C1.2). */}
-        <p data-slot="out-of-scope" className="text-sm text-muted-foreground">
-          <Content tree={view.outOfScope} ctx={ctx} />
-          {view.policyNote && (
-            <>
-              {" "}
-              <Content tree={view.policyNote} ctx={ctx} />
-            </>
-          )}
-        </p>
+        {/* What the course leaves out (WF-C1.2). On a phone, 5 lines or more
+            show as 3. The button looks 32 px tall and is 44 px to tap: the
+            rest is below it, as a link can be in the line above. */}
+        <div data-slot="out-of-scope">
+          <ShowMore
+            lines={3}
+            from={5}
+            phoneOnly
+            more="Show more"
+            className="text-sm"
+            textClassName="text-muted-foreground"
+            buttonClassName="relative mt-1.5 h-8 text-foreground underline after:absolute after:inset-x-0 after:top-0 after:-bottom-3"
+          >
+            <Content tree={view.outOfScope} ctx={ctx} />
+          </ShowMore>
+        </div>
+        {/* The policy note is always there in full (v1 FR-025). */}
+        {view.policyNote && (
+          <p data-slot="policy-note" className="text-sm max-md:mt-1">
+            <Content tree={view.policyNote} ctx={ctx} />
+          </p>
+        )}
       </div>
       {view.modules.map((m, i) => (
         <ModuleSection
@@ -92,7 +104,10 @@ function ModuleSection({
           >
             Checkpoint {m.checkpoint.number}
           </RowTitle>
-          <div data-slot="row-status" className={STATUS}>
+          <div
+            data-slot="row-status"
+            className={cn(STATUS, m.checkpoint.build?.reason && TAP)}
+          >
             {m.checkpoint.build ? (
               <PartState
                 build={m.checkpoint.build}
@@ -151,7 +166,16 @@ function LessonRow({
       >
         {l.number}. {l.title}
       </RowTitle>
-      <div data-slot="row-status" className={STATUS}>
+      <div
+        data-slot="row-status"
+        className={cn(
+          STATUS,
+          (mark || l.build?.reason) && TAP,
+          // The row's status takes no tap of its own over the title's link:
+          // only the mark does, where it stands.
+          mark && "max-md:pointer-events-none"
+        )}
+      >
         {l.build ? (
           <PartState build={l.build} name={`Lesson ${l.number}`} />
         ) : (
@@ -165,7 +189,7 @@ function LessonRow({
             lessonId={l.lessonId}
             lessonNumber={l.number}
             count={l.corrections}
-            className={cn(markClass, "md:hidden")}
+            className={cn(markClass, "max-md:pointer-events-auto md:hidden")}
           />
         )}
       </div>
@@ -224,10 +248,21 @@ function LessonRow({
  * the title, then the status and the mark, with a 44 px column for ⋯.
  */
 const ROW =
-  "grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(2.75rem,auto)] items-center gap-x-3 py-1 md:grid-cols-[minmax(0,1fr)_200px_112px]"
-const TITLE = "col-start-1 row-start-1"
+  "grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(2.75rem,auto)] items-center gap-x-3 gap-y-1.5 py-3 md:gap-y-0 md:py-1 md:grid-cols-[minmax(0,1fr)_200px_112px]"
+// Two lines of a title keep 8 px from the row's edge on a computer; one line
+// leaves the row at 44 px.
+const TITLE = "col-start-1 row-start-1 md:py-1"
+// 44 px to tap on a phone: the link reaches over the row's padding and 12 px
+// down, so one-line titles are spaced as the others are.
+const LINK = "flex items-center focus-ring max-md:-my-3 max-md:py-3 md:min-h-8"
 const STATUS =
   "col-start-1 row-start-2 flex min-w-0 items-center gap-3 md:col-start-2 md:row-start-1"
+// On a phone a status with a control, the mark or why a part wasn't built, is
+// 44 px tall; it reaches over the space around it, so the row looks as the
+// others do. Where the title opens something and the mark is over it, the
+// status takes no tap but the mark's own, so the title's link stays 44 px on
+// either side of the mark.
+const TAP = "max-md:-my-3"
 const ACTION =
   "col-start-2 row-span-2 row-start-1 flex items-center justify-self-end md:col-start-3 md:row-span-1 md:w-full md:justify-end md:gap-2 md:justify-self-stretch"
 
@@ -290,17 +325,15 @@ function RowTitle({
         brief={reread.brief}
         className={cn(
           all,
-          "flex min-h-11 cursor-pointer items-center text-left focus-ring hover:underline hover:underline-offset-4 md:min-h-8"
+          LINK,
+          "cursor-pointer text-left hover:underline hover:underline-offset-4"
         )}
       >
         <span>{children}</span>
       </RereadTitle>
     )
   return build && isActive(build) ? (
-    <Link
-      href={`/builds/${build.buildId}`}
-      className={cn(all, "flex min-h-11 items-center focus-ring md:min-h-8")}
-    >
+    <Link href={`/builds/${build.buildId}`} className={cn(all, LINK)}>
       <span>{children}</span>
     </Link>
   ) : (

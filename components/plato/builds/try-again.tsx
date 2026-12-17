@@ -37,7 +37,7 @@ export function TryAgainButton({
   /** "Lesson 3" or "Checkpoint 1". */
   label: string
   size?: "sm" | "default"
-  /** A Syllabus row's is an outline button; the header's is solid (WF-A, B2, I2). */
+  /** A Syllabus row's is an outline button; Today's and the build page's are solid (WF-A, B2). */
   variant?: "default" | "outline"
   className?: string
 }) {

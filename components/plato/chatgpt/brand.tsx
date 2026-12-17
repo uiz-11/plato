@@ -109,21 +109,27 @@ export function ManageUsageLink({
   )
 }
 
-/** *Using ChatGPT plan · Manage usage*, at each connected AI entry point (FR-005). */
+/**
+ * *Using ChatGPT plan · Manage usage*, at each connected AI entry point
+ * (FR-005). The dot, 2.4 px wide, hangs left of the link, 6 px from each part.
+ * When the link wraps to a line of its own, the dot falls outside the inner box
+ * and is clipped; 4 px are left for the link's focus ring.
+ */
 export function PlanUsage({ className }: { className?: string }) {
   return (
     <span
       data-slot="plan-usage"
-      className={cn(
-        "inline-flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground",
-        className
-      )}
+      className={cn("inline-flex text-xs text-muted-foreground", className)}
     >
-      <ChatGPTLogo className="size-3.5" />
-      <span>Using ChatGPT plan</span>
-      <span aria-hidden>·</span>
-      {/* 44 px to tap on a phone; a sentence's link keeps its size (#189). */}
-      <ManageUsageLink className="inline-flex min-h-11 items-center text-foreground md:min-h-0" />
+      <span className="flex min-w-0 flex-wrap items-center gap-x-[14.4px] [clip-path:inset(-4px)]">
+        <span className="inline-flex items-center gap-1.5">
+          <ChatGPTLogo className="size-3.5" />
+          Using ChatGPT plan
+        </span>
+        {/* 44 px to tap on a phone; a sentence's link keeps its size (#189).
+            The dot has no words for a screen reader. */}
+        <ManageUsageLink className="relative inline-flex min-h-11 items-center text-foreground before:pointer-events-none before:absolute before:-left-[8.4px] before:text-muted-foreground before:content-['·'/''] md:min-h-0" />
+      </span>
     </span>
   )
 }

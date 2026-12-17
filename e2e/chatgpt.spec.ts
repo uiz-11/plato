@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 import { fakeChatGPTURL } from "./auth"
 import { ratingsReady } from "./rating"
@@ -353,4 +353,229 @@ test("on a phone the ChatGPT ⋯ items are 44 px tall with no space between them
   const separators = await page.getByRole("separator").count()
   expect(boxes.filter((b) => b.below).length).toBe(separators)
   for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(44)
+})
+
+/** The lines an element's text is drawn on, from top to bottom. */
+async function textLines(el: Locator): Promise<string[]> {
+  return el.evaluate((root) => {
+    const lines: { top: number; text: string }[] = []
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      for (let i = 0; i < n.textContent!.length; i++) {
+        const range = document.createRange()
+        range.setStart(n, i)
+        range.setEnd(n, i + 1)
+        const { top } = range.getBoundingClientRect()
+        const last = lines.at(-1)
+        if (last && Math.abs(last.top - top) < 4) last.text += n.textContent![i]
+        else lines.push({ top, text: n.textContent![i] })
+      }
+    }
+    return lines.map((l) => l.text)
+  })
+}
+
+/** The box of an element's text itself: its own box can be wider, or narrower. */
+async function textBox(el: Locator) {
+  return el.evaluate((root) => {
+    const range = document.createRange()
+    range.selectNodeContents(root)
+    const { left, right, top, bottom } = range.getBoundingClientRect()
+    return { left, right, top, bottom }
+  })
+}
+
+/**
+ * Whether anything is drawn from `from` to `to` px left of an element, at its
+ * height: a pseudo-element that is clipped still has its styles, so only the
+ * picture tells.
+ */
+async function drawnLeftOf(el: Locator, from: number, to: number) {
+  const page = el.page()
+  const box = (await el.boundingBox())!
+  const png = await page.screenshot({
+    clip: { x: box.x - to, y: box.y, width: to - from, height: box.height },
+    animations: "disabled",
+  })
+  const blank = await page.context().newPage()
+  try {
+    return await blank.evaluate(
+      async (src) => {
+        const img = new Image()
+        img.src = src
+        await img.decode()
+        const canvas = new OffscreenCanvas(img.width, img.height)
+        const ctx = canvas.getContext("2d")!
+        ctx.drawImage(img, 0, 0)
+        const { data } = ctx.getImageData(0, 0, img.width, img.height)
+        return data.some((v, i) => Math.abs(v - data[i % 4]) > 30)
+      },
+      `data:image/png;base64,${png.toString("base64")}`
+    )
+  } finally {
+    await blank.close()
+  }
+}
+
+const planLabel = (within: Locator) =>
+  within.locator("[data-slot=plan-usage]").getByText("Using ChatGPT plan")
+// The exact name: the dot before it is not read out.
+const usageLink = (within: Locator) =>
+  within
+    .locator("[data-slot=plan-usage]")
+    .getByRole("link", { name: "Manage usage (opens ChatGPT)", exact: true })
+
+const LONG_EMAIL = "a.rather.long.learner.name@mail.example-university.edu"
+for (const { name, account, at390 } of [
+  { name: "a short", account: undefined, at390: ["learner@example.com"] },
+  {
+    name: "a long",
+    account: { sub: "long-address", email: LONG_EMAIL },
+    at390: ["a.rather.long.learner.name", "@mail.example-university.edu"],
+  },
+]) {
+  test(`the ChatGPT card has room for ${name} address on a phone`, async ({
+    page,
+  }) => {
+    seed.chatgpt({ offerSeen: true })
+    await onChatGPT({ account })
+    await connect(page)
+    const card = connections(page)
+    const address = card.locator("p").first()
+    const dots = page.getByRole("button", { name: "ChatGPT actions" })
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto("/settings")
+      await expect(status(page)).toHaveText("Connected")
+      await expect(usageLink(card)).toBeVisible()
+
+      const lines = await textLines(address)
+      expect(lines.join("")).toBe(at390.join(""))
+      if (width === 390) expect(lines).toEqual(at390)
+      const menu = (await dots.boundingBox())!
+      expect((await textBox(address)).right).toBeLessThanOrEqual(menu.x)
+
+      // On one line with a dot between, or the link on a second line with none.
+      const label = (await planLabel(card).boundingBox())!
+      const link = (await usageLink(card).boundingBox())!
+      const wrapped = link.x < label.x + label.width
+      expect(wrapped).toBe(width === 320)
+      expect(await drawnLeftOf(usageLink(card), 5, 10)).toBe(!wrapped)
+
+      expect(link.height).toBeGreaterThanOrEqual(44)
+      expect(menu.height).toBeGreaterThanOrEqual(44)
+      const sideways = await page.evaluate(() => {
+        window.scrollTo(100, 0)
+        const root = document.documentElement
+        return [window.scrollX, root.scrollWidth - root.clientWidth]
+      })
+      expect(sideways).toEqual([0, 0])
+    }
+
+    // At the line's start the link's focus ring is whole: what clips the dot
+    // leaves it.
+    expect(await drawnLeftOf(usageLink(card), 1, 3)).toBe(false)
+    await dots.focus()
+    await page.keyboard.press("Tab")
+    await expect(usageLink(card)).toBeFocused()
+    expect(await drawnLeftOf(usageLink(card), 1, 3)).toBe(true)
+  })
+}
+
+test("the ChatGPT card's status is never on its title, and goes under it below 390 px", async ({
+  page,
+}) => {
+  seed.chatgpt({ offerSeen: true })
+  await connect(page)
+  const card = connections(page)
+  const title = page.getByRole("heading", { name: "ChatGPT", exact: true })
+  const states = [
+    ["Connected", () => {}],
+    ["Plan usage off", () => seed.chatgptState("ready", false)],
+    ["Needs reconnecting", () => seed.chatgptState("needs_reconnecting")],
+    ["Not eligible", () => seed.chatgptState("not_eligible")],
+    ["Not connected", () => seed.chatgpt({ offerSeen: true })],
+  ] as const
+  for (const [label, set] of states) {
+    set()
+    for (const width of [320, 360, 389, 390, 430, 767]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto("/settings")
+      await expect(status(page)).toHaveText(label)
+      const at = `${label} at ${width}`
+      const name = await textBox(title)
+      const light = (await status(page).boundingBox())!
+      const menu = (await page
+        .getByRole("button", { name: "ChatGPT actions" })
+        .boundingBox())!
+      const text = await textBox(card.locator("p").first())
+      expect(light.x + light.width, at).toBeLessThanOrEqual(menu.x)
+      expect(await textLines(status(page)), at).toEqual([label])
+      if (width < 390) {
+        expect(light.x, at).toBe(name.left)
+        expect(light.y, at).toBeGreaterThanOrEqual(name.bottom)
+      } else {
+        expect(light.x, at).toBeGreaterThanOrEqual(name.right + 4)
+        expect(light.y, at).toBeLessThan(name.bottom)
+      }
+      expect(text.top, at).toBeGreaterThanOrEqual(light.y + light.height)
+      expect([menu.width, menu.height], at).toEqual([44, 44])
+    }
+  }
+})
+
+test("the ChatGPT card's own button is 44 px tall on a phone in each state, 32 px on a computer", async ({
+  page,
+}) => {
+  seed.chatgpt({ offerSeen: true })
+  await connect(page)
+  const states = [
+    ["Allow plan usage", () => seed.chatgptState("ready", false)],
+    ["Reconnect", () => seed.chatgptState("needs_reconnecting")],
+    ["Check again", () => seed.chatgptState("not_eligible")],
+  ] as const
+  for (const [name, set] of states) {
+    set()
+    for (const [width, height] of [
+      [320, 44],
+      [390, 44],
+      [767, 44],
+      [768, 32],
+      [1280, 32],
+    ]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto("/settings")
+      const button = connections(page).getByRole("button", { name })
+      await expect(button).toBeVisible()
+      const at = `${name} at ${width}`
+      expect((await button.boundingBox())!.height, at).toBe(height)
+    }
+  }
+})
+
+test("a request's ⋯ shows no dot before Manage usage on its second line", async ({
+  page,
+}) => {
+  seed.chatgpt({ offerSeen: true }).request("r-open", "How tides work")
+  await connect(page)
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto("/")
+    await page.getByRole("button", { name: "Request actions" }).click()
+    const menu = page.getByRole("menu")
+    await expect(usageLink(menu)).toBeVisible()
+    // It grows as it opens, so its edge passes where the dot would be.
+    await menu.evaluate((el) =>
+      Promise.all(
+        [el, el.parentElement!]
+          .flatMap((e) => e.getAnimations({ subtree: true }))
+          .map((a) => a.finished)
+      )
+    )
+    const label = (await planLabel(menu).boundingBox())!
+    const link = (await usageLink(menu).boundingBox())!
+    expect(link.x).toBeLessThan(label.x + label.width)
+    expect(await drawnLeftOf(usageLink(menu), 5, 10)).toBe(false)
+  }
 })

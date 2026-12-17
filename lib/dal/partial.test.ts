@@ -220,7 +220,6 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
       line: "Lesson 2 is queued",
       state: "queued",
       buildId,
-      retry: null,
     })
     expect(header.connection).toBeNull()
     // leap-years is Ready and can start, so Today offers it first (D31).
@@ -273,14 +272,17 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
       line: "Lesson 2 wasn't built",
       state: "not_built",
       buildId,
-      // Reconnecting is what a retry needs first (D48).
-      retry: null,
     })
+    // The row offers Try again once ChatGPT can build (D48); the header never
+    // does (D78).
+    expect(
+      (await getSyllabusView(ENC)).modules[0].lessons[1].build?.retry
+    ).toBe(false)
     connection("connected")
-    expect((await getCourseHeader(ENC)).unbuilt?.retry).toEqual({
-      kind: "lesson",
-      id: L2.id,
-      label: "Lesson 2",
+    expect((await getCourseHeader(ENC)).unbuilt).toEqual({
+      line: "Lesson 2 wasn't built",
+      state: "not_built",
+      buildId,
     })
     expect(
       (await getSyllabusView(ENC)).modules[0].lessons[1].build?.retry
@@ -337,6 +339,22 @@ describe("the course page and Today with an unbuilt next lesson (D31)", () => {
     })
     // Module 2 still has unbuilt lessons.
     expect((await view())[1].checkpoint.build!.offer).toBeNull()
+  })
+
+  it("a checkpoint that wasn't built has Try again on its row and not in the header (D78)", async () => {
+    useCourse(LESSONS)
+    for (const l of LESSONS)
+      putLesson(db, ENC, l.id, { at: at - 864e5, day: "2026-11-23" })
+    const buildId = putBuild("shared-secrets", "not_built", "checkpoint")
+    connection("connected")
+    expect((await getCourseHeader(ENC)).unbuilt).toEqual({
+      line: "Checkpoint 1 wasn't built",
+      state: "not_built",
+      buildId,
+    })
+    expect(
+      (await getSyllabusView(ENC)).modules[0].checkpoint.build
+    ).toMatchObject({ state: "not_built", retry: true })
   })
 
   it("offers nothing while ChatGPT cannot build", async () => {

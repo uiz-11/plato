@@ -25,6 +25,7 @@ import {
 import { cn } from "@/lib/utils"
 
 import { BuildIndicator } from "./builds/build-indicator"
+import { ThemeButton } from "./theme-button"
 
 // The shell's navigation (§8.1, §9.4, WF-I): a sidebar on desktop, and on
 // phone a header with "+" for New request and bottom tabs for Today and
@@ -106,7 +107,8 @@ function SidebarLink({ item }: { item: NavItem }) {
 
 /**
  * Desktop sidebar: Today and Library, then "+ New request" (WF-A1), and
- * Settings at the bottom (v1.1 WF-A).
+ * Settings at the bottom (v1.1 WF-A), with the light and dark button beside it
+ * (v1.6 FR-011).
  */
 export function AppSidebar() {
   const newCurrent = useCurrent(NEW_REQUEST_HREF)
@@ -150,9 +152,12 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <SidebarMenu>
-          <SidebarLink item={SETTINGS} />
-        </SidebarMenu>
+        <div className="flex items-center gap-1">
+          <SidebarMenu className="min-w-0 flex-1">
+            <SidebarLink item={SETTINGS} />
+          </SidebarMenu>
+          <ThemeButton />
+        </div>
       </SidebarFooter>
     </Sidebar>
   )
@@ -177,9 +182,9 @@ function HeaderLink({ href, label, icon: Icon }: NavItem) {
 }
 
 /**
- * Phone header: the wordmark, Settings, and "+" for New request (WF-I1, v1.1
- * WF-F1). It keeps the wordmark rather than the page title; pages carry
- * their own heading (§9.4).
+ * Phone header: the wordmark, the light and dark button (v1.6 FR-011),
+ * Settings, and "+" for New request (WF-I1, v1.1 WF-F1). It keeps the
+ * wordmark rather than the page title; pages carry their own heading (§9.4).
  */
 export function PhoneHeader() {
   return (
@@ -189,6 +194,7 @@ export function PhoneHeader() {
     >
       <Wordmark />
       <div className="flex items-center">
+        <ThemeButton />
         <HeaderLink {...SETTINGS} />
         <HeaderLink
           href={NEW_REQUEST_HREF}

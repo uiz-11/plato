@@ -847,6 +847,12 @@ describe("structure checks: each mutation of the fixture fails", () => {
     ])
   })
 
+  it("accepts a paragraph with only a :general claim, and still refuses one with nothing", () => {
+    const root = copyFixtures()
+    editor(root, MAIN).text(symMd, (s) => `${s}\n:general[Cells copy DNA.]\n`)
+    expect(errors(validateCourse(MAIN, { root }).findings)).toEqual([])
+  })
+
   it("reports every file that fails the schema in one run", () => {
     const root = copyFixtures()
     const e = editor(root, MAIN)
