@@ -208,24 +208,29 @@ final class SourcesTests: PlatoTestCase {
     app.launchEnvironment["PLATO_TEST_LOOK"] = "dark"
     app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20,20,20,20,20,20"
     openLesson()
-    XCTAssertTrue(try lessonIsDark(), "the app is not dark: this proves nothing about the sheet")
+    XCTAssertTrue(isDark(try lessonColour()), "the app is not dark: this proves nothing about the sheet")
     try expectTheEmptySheetDark()
   }
 
   /// The same with the phone set to dark, as the learner has it. On CI the Simulator once stayed light after being set,
-  /// for a reason not known: then this says that it tested nothing.
+  /// for a reason not known: only when the lesson is light too is this skipped, and says that it tested nothing.
   func testTheEmptySheetIsDarkAsThePhone() throws {
     XCUIDevice.shared.appearance = .dark
     defer { XCUIDevice.shared.appearance = .light }
     app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20,20,20,20,20,20"
     openLesson()
-    try XCTSkipUnless(try lessonIsDark(), "the Simulator did not turn dark")
+    let lesson = try lessonColour()
+    try XCTSkipIf(lesson.allSatisfy { $0 > 200 }, "the Simulator did not turn dark: the lesson is \(lesson)")
+    XCTAssertTrue(isDark(lesson), "the lesson is neither light nor dark: \(lesson)")
     try expectTheEmptySheetDark()
   }
 
-  private func lessonIsDark() throws -> Bool {
-    try colours(at: [CGPoint(x: 4, y: app.frame.midY)]).joined().allSatisfy { $0 < 60 }
+  /// The lesson's own colour, at its edge, where it has no text.
+  private func lessonColour() throws -> [Int] {
+    try colours(at: [CGPoint(x: 4, y: app.frame.midY)])[0]
   }
+
+  private func isDark(_ colour: [Int]) -> Bool { colour.allSatisfy { $0 < 60 } }
 
   private func expectTheEmptySheetDark() throws {
     _ = tapSource()
