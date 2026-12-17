@@ -564,12 +564,34 @@ describe("failures (SC-005)", () => {
     expect(tutorTexts()).toEqual(["ok?"])
   })
 
-  it("not connected: Plato says it cannot use ChatGPT and makes no call", async () => {
+  it("not connected: Plato says it cannot use ChatGPT, makes no call in 5 minutes, and Try again goes on once it is connected", async () => {
+    let at = 1_000_000
+    deps = { ...deps, now: () => at }
     await chatgpt.disconnect()
     say1("m-0000001")
     await idle()
-    expect(readState(db, "l1")).toMatchObject({ failure: "cannot_use" })
+    const s = readState(db, "l1")!
+    expect(s).toMatchObject({ writing: false, failure: "cannot_use" })
     expect(calls()).toBe(0)
+    for (let i = 0; i < 6; i++) {
+      at += 60_000
+      tick(deps)
+    }
+    await sleep(50)
+    expect(calls()).toBe(0)
+    // Connected again, as in `beforeEach`.
+    const { url } = chatgpt.beginAuthorization({
+      redirectUri: callbackUri(1455),
+    })
+    const r = await chatgpt.completeAuthorization(
+      new URL(await fake.authorize(url)).searchParams
+    )
+    expect(r.outcome).toBe("connected")
+    fake.respondWith(tutor({ pieces: [question("back?")] }))
+    retry(deps, "l1", s.callId)
+    await idle()
+    expect(calls()).toBe(1)
+    expect(tutorTexts()).toEqual(["back?"])
   })
 })
 

@@ -1,5 +1,5 @@
 // What a call is given (v2 plan: What the tutor is given). T001 builds the
-// history from the page; the instruction files and the other parts are T005's.
+// history from the page; the instruction files and the other parts are T004's.
 
 import { asc, eq } from "drizzle-orm"
 
@@ -29,7 +29,7 @@ export const PAGE_TOOL: Tool = {
   },
 }
 
-// Replaced by the instruction files at T005.
+// Replaced by the instruction files at T004.
 export const PLACEHOLDER_INSTRUCTIONS =
   "You are a tutor. Answer only through the page tool, one explanation at a time, and end each turn with a question."
 

@@ -132,7 +132,7 @@ export function start(deps: CallDeps, lessonId: string): Answer {
   return answer(deps, lessonId)
 }
 
-/** The page says the learner is there (plan: Time and the limit; T004 counts it). */
+/** The page says the learner is there (plan: Time and the limit; T005 counts it). */
 export function here(deps: CallDeps, lessonId: string): Answer {
   const l = getLesson(deps.db, lessonId)
   if (!l) return refuse(404, "No such lesson")
@@ -151,7 +151,7 @@ export function here(deps: CallDeps, lessonId: string): Answer {
   return answer(deps, lessonId)
 }
 
-/** Leaving another page of Plato (plan: How a lesson ends; T004 ends it). */
+/** Leaving another page of Plato (plan: How a lesson ends; T005 ends it). */
 export function leave(deps: CallDeps, lessonId: string): Answer {
   if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
   return answer(deps, lessonId)

@@ -125,6 +125,8 @@ interface Sse {
   event: string
   id: string | null
   data: Record<string, unknown>
+  /** When this side read it. */
+  at: number
 }
 
 /** Reads the lesson's stream until `done(events)`, then closes it. */
@@ -154,7 +156,7 @@ async function readStream(
       while ((at = buf.indexOf("\n\n")) >= 0) {
         const block = buf.slice(0, at)
         buf = buf.slice(at + 2)
-        const e: Sse = { event: "message", id: null, data: {} }
+        const e: Sse = { event: "message", id: null, data: {}, at: Date.now() }
         for (const line of block.split("\n")) {
           if (line.startsWith("event: ")) e.event = line.slice(7)
           else if (line.startsWith("id: ")) e.id = line.slice(4)
@@ -267,6 +269,64 @@ test("a turn through the addresses, and a stream that resumes from the last id",
   // The stream needs the passcode.
   expect((await fetch(`${BASE}/api/lessons/l1/events`)).status).toBe(401)
   expect(calls()).toBe(1)
+})
+
+test("a piece reaches the stream while the tutor writes, and Stop ends the call and keeps what was written", async ({
+  page,
+}) => {
+  await start()
+  await connect(page)
+  await seed(lessonSeed())
+  // Each piece takes 2 x 500 ms, so the second is 1 s behind the first.
+  fake.respondWith(
+    tutor({
+      pieces: [text("first"), text("second"), question("third?")],
+      holdMs: 500,
+    })
+  )
+  await post("/api/lessons/l1/say", { id: "m-0000001", text: "hello" })
+  const seen = await readStream(
+    "",
+    {},
+    (e) => e.filter((x) => x.event === "entry").length >= 3
+  )
+  const first = seen.findIndex((e) => e.data.text === "first")
+  const second = seen.findIndex((e) => e.data.text === "second")
+  expect(first).toBeGreaterThan(0)
+  // The first piece came while the tutor was writing, and well before the next.
+  const before = seen.slice(0, first).filter((e) => e.event === "state")
+  expect(before.at(-1)?.data.writing).toBe(true)
+  expect(seen[second].at - seen[first].at).toBeGreaterThan(700)
+
+  // Stop, named by its call, as the third piece is being written.
+  const callId = seen.filter((e) => e.event === "state").at(-1)!.data.callId
+  expect(typeof callId).toBe("string")
+  const stopped = await post("/api/lessons/l1/stop", { callId })
+  expect(stopped.status).toBe(200)
+  const at = Date.now()
+  await expect
+    .poll(async () => (rows().turn as { state: string }[])[0].state, {
+      timeout: 5_000,
+    })
+    .toBe("stopped")
+  expect(Date.now() - at).toBeLessThan(1_500)
+  await sleep(1_500)
+  expect(
+    (rows().entry as { who: string; body: string }[]).map(
+      (e) => JSON.parse(e.body).text
+    )
+  ).toEqual(["hello", "first", "second"])
+  // The answer after Stop: the box is free, and a message makes a call.
+  fake.respondWith(tutor({ pieces: [question("next?")] }))
+  const again = await post("/api/lessons/l1/say", {
+    id: "m-0000002",
+    text: "go on",
+  })
+  expect(again.status).toBe(200)
+  await expect.poll(calls, { timeout: 10_000 }).toBe(2)
+  await expect
+    .poll(async () => (rows().entry as unknown[]).length, { timeout: 10_000 })
+    .toBe(5)
 })
 
 test("a killed server starts again with the finished pieces, calls nothing by itself, and goes on after Try again", async ({
