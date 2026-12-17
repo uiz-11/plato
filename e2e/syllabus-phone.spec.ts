@@ -599,9 +599,9 @@ test("the corrections mark stands over the title's link, which keeps 44 px on ei
         if (x < l.x || x > l.x + l.width) continue
         beside++
         const px = await page.evaluate(
-          ([x, top]) => {
+          ([x, top, h]) => {
             let n = 0
-            for (let y = top - 20; y < top + 80; y += 0.5)
+            for (let y = top - 20; y < top + h + 20; y += 0.5)
               if (
                 document
                   .elementFromPoint(x, y)
@@ -612,9 +612,12 @@ test("the corrections mark stands over the title's link, which keeps 44 px on ei
                 n += 0.5
             return n
           },
-          [x, l.y]
+          [x, l.y, l.height]
         )
-        expect(Math.abs(px - 44), `${width} at ${x}`).toBeLessThanOrEqual(1)
+        // Beside the mark the link keeps all of its own height: 44 for a
+        // one-line title, more for a longer one.
+        expect(l.height).toBeGreaterThanOrEqual(44)
+        expect(Math.abs(px - l.height), `${width} at ${x}`).toBeLessThanOrEqual(1)
       }
       if (long) expect(beside).toBeGreaterThan(0)
     }
