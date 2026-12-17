@@ -170,10 +170,6 @@ async function readStream(
   return events
 }
 
-const idle = (e: Sse[]) =>
-  e.some((x) => x.event === "state" && x.data.writing === false) &&
-  !e.some((x) => x.event === "state" && x.data.writing === true && false)
-
 const tutor = (s: TutorScript) => ({ tutor: s })
 const text = (t: string) => ({ type: "text", text: t })
 const question = (t: string) => ({ type: "question", text: t })
