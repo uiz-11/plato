@@ -119,6 +119,21 @@ it("draws nothing for a general label without a claim", () => {
   expect(renderToStaticMarkup(<ContentLabel kind="general" />)).toBe("")
 })
 
+describe("the general knowledge label", () => {
+  const md =
+    ":general[Cells copy DNA.] :uncertain[It may last.] :contested[It is debated.]"
+  it.each(["course", "player"] as const)(
+    "reads as the text around it on the %s surface; the other labels stay",
+    (surface) => {
+      const out = markup(md, { surface })
+      expect(out).toContain("Cells copy DNA.")
+      expect(out).not.toMatch(/general knowledge/i)
+      expect(out).toMatch(/uncertain/i)
+      expect(out).toMatch(/contested/i)
+    }
+  )
+})
+
 describe("directive snapshots", () => {
   it.each([
     [":cite on the course page", "A claim. :cite[src-b,src-a]", {}],
