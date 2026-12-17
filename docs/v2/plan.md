@@ -60,7 +60,7 @@ components/plato/tutor/       The page, the box, Today's blocks
 | --- | --- |
 | `subject` | Name, agreed lesson length, what is left out, when last worked on |
 | `point` | Subject, position, text, the day it was taught, the last grade if any, and its review schedule (the columns of `concept_schedule`, without the version cursor) |
-| `lesson` | Subject, number, when its outline was agreed, material, the three times below, the time the learner was there, why its last call failed, when its note was saved, the note |
+| `lesson` | Subject, number, title, when its outline was agreed, material, the three times below, the time the learner was there, why its last call failed, when its note was saved, the note |
 | `entry` | One thing on the page, in order: the tutor's piece or the learner's words. Rows are only added, except that a lesson with nothing said starts over empty |
 | `turn` | One model call of a lesson: its output items, the points it completed, tokens, time from Send to the first piece, how it ended |
 | `source` | Subject, address, title, fetched text, and the passages used |
@@ -84,6 +84,7 @@ components/plato/tutor/       The page, the box, Today's blocks
 | `pieces` | Text, diagram, question or outline. A piece names the point it is about, if any |
 | `taught` | The points whose explanation this turn completes |
 | `agreed` | The learner's exact words that agreed to the outline |
+| `name` | The subject's name |
 | `close` | The lesson is over |
 
 - **Taught** — A point can take several explanations and more than one lesson. It counts as taught only once the tutor says its explanation is complete, and Plato accepts that only for a point some piece of the subject is about. A point cut off by the end of a lesson is therefore taught further in the next one.
@@ -94,10 +95,12 @@ components/plato/tutor/       The page, the box, Today's blocks
 
 ### The meeting and the outline (FR-001, FR-002)
 
-- The meeting uses `meeting.md`, which asks for the four things of FR-001 one at a time, and calls the points of the outline points, not lessons: in the trial the tutor spoke of four points as "four lessons". An outline piece carries the name of the subject, the points, what is left out, and the lesson's length.
+- The meeting uses `meeting.md`, which asks for the four things of FR-001 one at a time, and calls the points of the outline points, not lessons: in the trial the tutor spoke of four points as "four lessons". An outline piece carries the points, what is left out, and the lesson's length.
+- **The subject's name** — `meeting.md` asks for `name` in the first turn after the learner says what they want to learn, so a meeting left before its outline has one on Today. Until it comes the header and Today say "New subject". A later turn can change it.
 - **Agreement** — Plato accepts `agreed` only if an outline was shown before the learner's last message, and the quoted words are in that message. Otherwise the tutor is told why and asks again. Whether the words mean yes is the tutor's judgement; it was right for 10 of 10 answers in [the trial](#the-trial-of-preparing).
 - **Then** Plato saves the points, queues the material, and makes a second call with `lesson.md`. The lesson cannot begin inside the call that claims agreement, so a refused agreement never leaves lesson pieces on the page.
 - **In a later lesson** an outline piece changes the outline at once, because the learner asked for it. A point already taught cannot be removed.
+- **A lesson's title** is the text of the first point not yet taught when the lesson is made: at the agreement for one that begins with a meeting, when its preparing begins for any other. It is kept with the lesson, so a note keeps its title when the outline changes. A lesson that goes on with a point cut off in the one before has that point's title again. Before the agreement the wireframes' C table says what shows.
 - **When every point is taught**, the next lesson starts with a meeting about what to learn next. Both meetings go on from the same place however long the learner was away.
 
 ### What the tutor is given (FR-005, FR-006, FR-010)
@@ -146,7 +149,7 @@ The first row that fits holds.
 
 One worker does one job at a time. It finds its work in the tables at start-up, when a lesson ends, and once a minute, so there is no queue to lose.
 
-1. **Note** — One call with `after.md` returns the note, the question to think about, grades, and changes to the two memory texts. Plato checks them and saves all of it in one transaction, together with the mark on each point taught in this lesson. Killed before that, nothing was saved; after it, the step is never done again.
+1. **Note** — One call with `after.md` returns the parts of the note (wireframes D), grades, and changes to the two memory texts. The parts are separate fields: the diagram, **Your explanation**, **Where you got stuck** and the question to think about; all but the question may be missing. The diagram and the learner's words behind **What you said** are named by their entries in the lesson and shown from there, so the words stay exactly as sent. An entry that is not in the lesson, or not the learner's, is left out. Plato checks them and saves all of it in one transaction, together with the mark on each point taught in this lesson. Killed before that, nothing was saved; after it, the step is never done again.
 2. **Prepare** — Only when the outline is agreed, a point is left to teach, and no lesson is waiting.
 
 - **Taught and remembered are separate.** The mark comes from `taught`, with or without an answer from the learner, and shows in the outline only once the note is saved. The grade comes from what the learner said.

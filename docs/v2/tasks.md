@@ -34,6 +34,8 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 - [ ] T004 [US1] The meeting, and what the tutor is given (plan: [The meeting and the outline](plan.md#the-meeting-and-the-outline-fr-001-fr-002), [What the tutor is given](plan.md#what-the-tutor-is-given-fr-005-fr-006-fr-010)). Includes `meeting.md` and `lesson.md`, which start from the trial's instructions. Verify:
   - SC-001, except what needs Today (T011) or real preparing (T007): the material comes from the test.
+  - The meeting about what to learn next: SC-009's case of every point taught, up to the lesson beginning, also left before anything is agreed and gone on with a day later. Beside it, the same subject with one point left starts a lesson and no meeting.
+  - A meeting left after its first turn, before any outline, has the subject's name. A lesson keeps its title when the outline changes after it.
   - SC-008: the changed instruction, the second scripted tutor with the learner's words and **Stop**, and the table's rows for the meeting and for every turn of a lesson but the time left, no sources and closing.
   - SC-006: the two memory texts are given, and nothing of another subject is in any request.
 - [ ] T005 [US2] Time, the limit and the end of a lesson (plan: [Time and the limit](plan.md#time-and-the-limit-fr-006), [How a lesson ends](plan.md#how-a-lesson-ends-fr-007)). Verify:
@@ -45,12 +47,14 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 - [ ] T006 [US3] The note, the records and the memory (plan: [After the lesson](plan.md#after-the-lesson-fr-007-fr-008)). Includes `after.md` and the worker. Settle in `decisions.md` before starting how the tutor's lines are told from the learner's. Verify, with preparing made by the test:
   - SC-004: the note, the records, the marks and the grades; killed while the note is written, after a sleep, and the third failure.
+  - The parts of a note (wireframes D), each stored apart: what the learner said is shown as sent, a part with nothing in it is missing, and an entry that is not the learner's is refused.
   - SC-005: usage running out after the lesson, and the work completed once.
   - SC-006: a correction during a lesson and one during the tutor's update; a point due and one not due.
   - With a memory text at 2,000 characters, an update that adds a line takes the place of the tutor's oldest lines, and every line the learner wrote is as it was. With all of it the learner's, nothing in it changes, and the note and the records are saved.
   - With no v2 lesson in the database, the worker makes no call in a day.
 - [ ] T007 [US3] Preparing a lesson (plan: [Preparing](plan.md#preparing-fr-008-fr-009); wireframes E). Includes `prepare.md`. Verify:
   - All of SC-007, SC-008's row for a lesson without sources and for correcting, and SC-001's material held for 3 minutes.
+  - SC-009: with every point taught, no call in a day. Beside it, the same subject with one point left has its next lesson prepared.
   - SC-004: one prepared lesson and no second after a day; killed while it is prepared; only the preparing done again.
   - A fact whose quote is not on its page is dropped. A page at a private address is not fetched.
   - A source number opens its panel, and closing it returns to the same place with focus on the number, on desktop and phone.
@@ -60,7 +64,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 - [ ] T008 [P] [US3] Today, the subject's page and its notes (plan: [Today, the subject and Settings](plan.md#today-the-subject-and-settings-fr-010-fr-012); wireframes C and D). Today's new blocks are at an unlinked address until T011. Verify, on desktop and phone:
   - Each row of the wireframes' two C tables shows its title, words and button, on Today and on the subject's page.
-  - SC-009: two subjects, a lesson not prepared yet, and every point taught.
+  - SC-009: two subjects, and a lesson not prepared yet. A meeting left before its outline shows the subject's name.
   - SC-004: Start pressed on two pages at once.
   - SC-002: code and formulas in the note and on the whole page. SC-004: the whole page opens from the note, and an ended lesson has no way to start it.
 - [ ] T009 [P] [US3] Settings (plan: [Today, the subject and Settings](plan.md#today-the-subject-and-settings-fr-010-fr-012); wireframes F and S1–S7). Preferences is not linked until T011. Verify:
@@ -78,7 +82,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-001: the first visit, not connected and connected. SC-006: the plan line on the lesson's page, and none on Today.
   - SC-009 through the installed service on a test label: the upgrade from v1.6, the pages asked for from each restart on, and a staged upgrade held by a turn, by the work after a lesson and by the learner.
   - The unsent answers and reading places that the player kept in the browser are gone after the first v2 page.
-  - Every string of the wireframes' G shows where its table says. No page, message or menu says course, build or Library. No address of a course answers with anything but Plato's not-found page.
+  - Every string of the wireframes' G shows where its table says. Nothing Plato shows says course, build or Library. A script reads every string the app can show, from the source of each route, component, action and error message and of `ios/Plato`, and a browser test reads each page, menu and dialog in each of its states; the list of exceptions is in the test. Putting "course" back into one error message and into one dialog turns it red. No address of a course answers with anything but Plato's not-found page.
   - The README and `docs/deployment.md` say how to upgrade to v2, how to check that it worked, and how to go back.
 - [ ] T012 Remove the courses' code (plan: [What stays of the courses' code](plan.md#what-stays-of-the-courses-code)). Verify:
   - No file is left that nothing imports, apart from entry points and tests. The packages, scripts, CI steps and Chromium that only courses used are gone, and the Docker image and the Mac release start without them.
@@ -87,13 +91,14 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 ## Phase 6 — Release
 
 - [ ] T013 Release checks.
-  - CI passes, and QA runs every case of SC-001 to SC-009 on the release build, on desktop and phone.
-  - SC-010, on a test copy of the release beside the maintainer's own Plato, which she opens from her phone on another port of the private network. Two lessons, at least a day apart. The one who runs it asks her first, with T007's numbers as the cost; a line that fails is brought to her and not run again.
-  - In the phone app on the Simulator, against that copy: a lesson with the keyboard open, locked and unlocked while the tutor writes, and a source's link, which opens Safari.
-  - After SC-010 passes and she agrees to the day, and before she starts a subject on her own Plato: free space for two copies of her data is checked, her own Plato is upgraded, and whoever runs it checks which release answers, that the `before-v2-` copy is complete, and that ChatGPT is still connected. The subject she learned on the test copy is brought across, with its lessons, notes and reviews and what the tutor knows about her: both run the same release, and her v2 tables are still empty, so a script for this one time copies their rows while both are stopped, after a backup. It is tried first between two made-up copies. Her passcode, settings, ChatGPT connection and the `before-v2-` copy are as before. She opens both lessons there, and the next lesson is ready. Only then is the test copy deleted with its credentials. Nobody chooses **Disconnect** there: whether that would also end her own Plato's login is not known (v1.6 T011).
+  - CI passes, with a test for every case of SC-001 to SC-009; QA lists which test covers which case. On a test copy of the release, with the clock hook turned on in its own `env` as in v1.6's T011, QA goes by hand through the three user stories and the Edge Cases, on desktop and phone. No case waits 30 minutes for real.
+  - SC-010, on a second test copy, without test hooks, beside the maintainer's own Plato. It starts on T011's build, since T012 only removes code. She opens it in Safari on her phone, on another port of the private network: the phone app has one address, her own Plato's. Two lessons, at least a day apart. The one who runs it asks her first, with T007's numbers as the cost; a line that fails is brought to her and not run again.
+  - In the phone app on the Simulator, a Debug build pointed at QA's test copy with `PLATO_TEST_ADDRESS`: a lesson with the keyboard open, locked and unlocked while the tutor writes; the pinyin keyboard, where Return picks a word and sends nothing; no zoom when the box is pressed; and a source's link, which opens Safari.
+  - A bug found here is fixed in its own PR, and QA runs again only the cases the fix touches. SC-010 is run again only if the fix changes the lesson or the work after it, and she agrees.
+  - After SC-010 passes and she agrees to the day, and before she starts a subject on her own Plato: free space for two copies of her data is checked, her own Plato is upgraded, and whoever runs it checks which release answers, that the `before-v2-` copy is complete, and that ChatGPT is still connected. The subject she learned on the test copy is brought across, with its lessons, notes and reviews and what the tutor knows about her: the test copy is first upgraded to the same release, and her v2 tables are still empty, so a script for this one time copies their rows while both are stopped, after a backup. It is tried first between two made-up copies. Her passcode, settings, ChatGPT connection and the `before-v2-` copy are as before. She opens both lessons there, and the next lesson is ready. Only then is the test copy deleted with its credentials. Nobody chooses **Disconnect** there: whether that would also end her own Plato's login is not known (v1.6 T011).
   - Record the results in `plan.md`.
 
-  **Time reserved** — 3 days for QA after T012 merges, not cut: SC-010 alone needs two of them.
+  **Time reserved** — 3 days for QA after T012 merges, not cut, and a fourth for fixes. SC-010's two days begin when T011 merges, beside T012, and her own Plato is upgraded after both.
 
 ## Dependencies & Execution Order
 
