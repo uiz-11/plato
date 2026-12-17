@@ -6,6 +6,7 @@ import {
   type BoxInput,
   type EntryView,
   type PageState,
+  type StateView,
 } from "./page-state"
 
 const e = (id: number, who: "tutor" | "learner" = "tutor"): EntryView => ({
@@ -45,13 +46,14 @@ describe("the page's state (D16, D17)", () => {
   })
 })
 
-const input = (o: Partial<BoxInput> & { state?: Partial<BoxInput["state"]> }) =>
-  ({
-    state: { ...quiet, ...o.state },
-    lost: o.lost ?? false,
-    draft: o.draft ?? "",
-    sending: o.sending ?? false,
-  }) satisfies BoxInput
+const input = (
+  o: Partial<Omit<BoxInput, "state">> & { state?: Partial<StateView> }
+): BoxInput => ({
+  state: { ...quiet, ...o.state },
+  lost: o.lost ?? false,
+  draft: o.draft ?? "",
+  sending: o.sending ?? false,
+})
 
 describe("the box (wireframes A)", () => {
   it("walks every row of the table", () => {
