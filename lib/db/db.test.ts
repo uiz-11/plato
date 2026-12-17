@@ -36,11 +36,18 @@ describe("database", () => {
       "concept_schedule",
       "course_request",
       "draft",
+      "entry",
       "guess_answer",
+      "lesson",
       "lesson_progress",
+      "point",
       "session",
       "settings",
       "shown_up_day",
+      "source",
+      "subject",
+      "turn",
+      "tutor_memory",
     ])
   })
 

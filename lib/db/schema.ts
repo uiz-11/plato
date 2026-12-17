@@ -539,3 +539,183 @@ export const buildNotice = sqliteTable(
     ),
   ]
 )
+
+// ---------------------------------------------------------------------------
+// v2: a subject, its lessons and the tutor's pages (plan: Data). Nothing here
+// refers to the course tables, which go at T011/T012.
+
+export const LESSON_FAILURES = [
+  "usage_limit",
+  "cannot_use",
+  "could_not_finish",
+] as const
+export type LessonFailure = (typeof LESSON_FAILURES)[number]
+
+export const ENTRY_KINDS = ["text", "question", "diagram", "outline"] as const
+export type EntryKind = (typeof ENTRY_KINDS)[number]
+
+export const TURN_STATES = ["running", "done", "failed", "stopped"] as const
+export type TurnState = (typeof TURN_STATES)[number]
+
+export const subject = sqliteTable("subject", {
+  id: text("id").primaryKey(), // UUID
+  // Null until the tutor names it: Today says "New subject".
+  name: text("name"),
+  lessonMinutes: integer("lesson_minutes"),
+  leftOut: text("left_out").notNull().default(""),
+  createdAt: ms("created_at").notNull(),
+  lastWorkedAt: ms("last_worked_at").notNull(),
+})
+
+/** A point of the outline, with the review schedule of `concept_schedule`. */
+export const point = sqliteTable(
+  "point",
+  {
+    id: text("id").primaryKey(), // UUID
+    subjectId: text("subject_id")
+      .notNull()
+      .references(() => subject.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    text: text("text").notNull(),
+    // The learning day the note was saved with the mark; null if not taught.
+    taughtDay: text("taught_day"),
+    lessonDay: text("lesson_day"),
+    dueDay: text("due_day"),
+    intervalDays: integer("interval_days"),
+    ease: real("ease"),
+    lastEventDay: text("last_event_day"),
+    laterDayReviews: integer("later_day_reviews").notNull().default(0),
+    lastGrade: text("last_grade").$type<Grade>(),
+  },
+  (t) => [
+    uniqueIndex("point_position").on(t.subjectId, t.position),
+    index("point_due_day").on(t.dueDay),
+  ]
+)
+
+export const lesson = sqliteTable(
+  "lesson",
+  {
+    id: text("id").primaryKey(), // UUID
+    subjectId: text("subject_id")
+      .notNull()
+      .references(() => subject.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    title: text("title"),
+    // Null while the lesson is in its meeting.
+    agreedAt: ms("agreed_at"),
+    // The facts and cautions the tutor is given (JSON), null if none.
+    material: text("material"),
+    // The three times that give ready, open and ended.
+    startedAt: ms("started_at"),
+    closedAt: ms("closed_at"),
+    endedAt: ms("ended_at"),
+    // Time the learner was there, in ms, and when they last were.
+    hereMs: integer("here_ms").notNull().default(0),
+    lastHereAt: ms("last_here_at"),
+    // Why the last call failed; null when it did not.
+    failure: text("failure").$type<LessonFailure>(),
+    noteSavedAt: ms("note_saved_at"),
+    note: text("note"), // JSON
+    createdAt: ms("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("lesson_number").on(t.subjectId, t.number),
+    // One lesson per subject that has not ended (FR-008).
+    uniqueIndex("lesson_one_unended")
+      .on(t.subjectId)
+      .where(sql`${t.endedAt} IS NULL`),
+    check(
+      "lesson_failure",
+      sql`${t.failure} IS NULL OR ${t.failure} IN ('usage_limit', 'cannot_use', 'could_not_finish')`
+    ),
+  ]
+)
+
+/** One call to the model. Its id is what Stop and Try again name. */
+export const turn = sqliteTable(
+  "turn",
+  {
+    id: text("id").primaryKey(), // UUID
+    lessonId: text("lesson_id")
+      .notNull()
+      .references(() => lesson.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    state: text("state").$type<TurnState>().notNull().default("running"),
+    // Output items as they finished (JSON), what the next call is given.
+    output: text("output"),
+    // The points the turn completed (JSON array of point ids).
+    taught: text("taught"),
+    // Pieces refused, with why (JSON).
+    refused: text("refused"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    firstPieceMs: integer("first_piece_ms"),
+    failure: text("failure").$type<LessonFailure>(),
+    reason: text("reason"),
+    startedAt: ms("started_at").notNull(),
+    endedAt: ms("ended_at"),
+  },
+  (t) => [
+    uniqueIndex("turn_seq").on(t.lessonId, t.seq),
+    // A lesson has one call at a time.
+    uniqueIndex("turn_one_running")
+      .on(t.lessonId)
+      .where(sql`${t.state} = 'running'`),
+    check("turn_state", oneOf(t.state, TURN_STATES)),
+  ]
+)
+
+/** One thing on the page, in order. Rows are only added (plan: Data). */
+export const entry = sqliteTable(
+  "entry",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    lessonId: text("lesson_id")
+      .notNull()
+      .references(() => lesson.id, { onDelete: "cascade" }),
+    who: text("who").$type<"tutor" | "learner">().notNull(),
+    kind: text("kind").$type<EntryKind>().notNull(),
+    body: text("body").notNull(), // JSON of the checked piece, or the words
+    pointId: text("point_id"),
+    // The page's id for the learner's message; the same one saves nothing twice.
+    clientId: text("client_id"),
+    turnId: text("turn_id").references(() => turn.id, { onDelete: "cascade" }),
+    createdAt: ms("created_at").notNull(),
+  },
+  (t) => [
+    index("entry_lesson").on(t.lessonId, t.id),
+    uniqueIndex("entry_client").on(t.lessonId, t.clientId),
+    check("entry_who", sql`${t.who} IN ('tutor', 'learner')`),
+    check("entry_kind", oneOf(t.kind, ENTRY_KINDS)),
+  ]
+)
+
+export const source = sqliteTable(
+  "source",
+  {
+    id: text("id").primaryKey(), // UUID
+    subjectId: text("subject_id")
+      .notNull()
+      .references(() => subject.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+    passages: text("passages"), // JSON, the passages used
+    fetchedAt: ms("fetched_at").notNull(),
+  },
+  (t) => [uniqueIndex("source_url").on(t.subjectId, t.url)]
+)
+
+/** Two rows: what is known about the learner, and the tutor's own notes. */
+export const tutorMemory = sqliteTable(
+  "tutor_memory",
+  {
+    kind: text("kind").$type<"learner" | "notes">().primaryKey(),
+    text: text("text").notNull().default(""),
+    // The lines the tutor wrote (JSON array of strings); it may replace only these.
+    tutorLines: text("tutor_lines").notNull().default("[]"),
+    updatedAt: ms("updated_at").notNull(),
+  },
+  (t) => [check("tutor_memory_kind", sql`${t.kind} IN ('learner', 'notes')`)]
+)
