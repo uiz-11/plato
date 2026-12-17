@@ -24,10 +24,12 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Each row of the wireframes' A table shows its box, button and line, and the box does not move between any two of them (0 px), also at 320 px.
   - SC-002: code and formulas in the lesson, a formula with a mistake, the amounts of money, 320 px, Enter in a Chinese keyboard, no zoom on a phone.
   - SC-004 and SC-005, the cases with two pages open that do not end a lesson, and text not sent after a reload and after a failed save.
+  - The stream's address answers 502 for 10 s while the tutor writes, and, apart from that, a stream goes silent: "Can't reach Plato" shows and goes, the text stays in the box, and the pieces written meanwhile are on the page once each, without a reload.
+  - A diagram from the scripted tutor is drawn in the lesson; whichever of T002 and T003 merges second checks this.
   - Raw HTML, a picture and a link written by the tutor show as words, and the page makes no request to another host.
 - [ ] T003 [P] [US2] Diagrams (plan: [Diagrams](plan.md#diagrams)). Settle in `decisions.md` before starting how a word's width is measured, and the lowest share of the made-up diagrams that must be drawn. Verify, measured on the drawn page at 390 px and 320 px:
   - The diagrams of the storyboard's F5, F10, F11, F14 and F15 are drawn, with F15's words on an arrow and the blue and grey boxes, and so are the four of the trial lesson with their words, given with small boxes. Each passes every check of the plan.
-  - Every chain, and every star around one box, of 2 to 6 boxes is drawn, with and without small boxes. There and back between two boxes is drawn as two arrows.
+  - Every chain, and every star around one box, of 2 to 6 boxes is drawn, in Chinese and in English: with words 16 wide and no small boxes, and with words 8 wide and small boxes 5 wide. There and back between two boxes is drawn as two arrows.
   - Of 1,000 made-up diagrams of 2 to 6 boxes, with and without words on the arrows, each one is drawn and passes the checks, or shows its description. The share drawn is printed and is at least the one set.
   - For each check, a layout that breaks only that one is refused.
   - Blue, grey and white boxes, large and small, each have the wireframes' colour and border for them, read from the drawn page, light and dark.
@@ -61,7 +63,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-009: with every point taught, no call in a day. Beside it, the same subject with one point left has its next lesson prepared.
   - SC-004: one prepared lesson and no second after a day; killed while it is prepared; only the preparing done again.
   - A fact whose quote is not on its page is dropped. A page at a private address is not fetched.
-  - A source number opens its panel, and closing it returns to the same place with focus on the number, on desktop and phone.
+  - A source number opens its panel, and closing it returns to the same place with focus on the number, on desktop and phone. Whichever of T007 and T008 merges second checks the same in the note and on the whole page.
   - One real search and preparation for a subject with no passages, run once, after the maintainer agrees to it in answer to the one who runs it. The plan gets its tokens in and out for the search and for the rest, and the cap on one preparation, set from it; a fake that goes past the cap is stopped. If it fails, stop and ask her; it is not run again.
 
 ## Phase 4 — Getting around
@@ -70,10 +72,10 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Each row of the wireframes' two C tables shows its title, words and button, on Today and on the subject's page.
   - SC-009: two subjects, and a lesson not prepared yet. A meeting left before its outline shows the subject's name.
   - SC-004: Start pressed on two pages at once.
-  - SC-002: code and formulas in the note and on the whole page. SC-004: the whole page opens from the note, and an ended lesson has no way to start it.
+  - SC-002: code and formulas in the note and on the whole page. SC-004: the whole page opens from the note, and an ended lesson has no way to start it. The note draws the diagram it names.
 - [ ] T009 [P] [US3] Settings (plan: [Today, the subject and Settings](plan.md#today-the-subject-and-settings-fr-010-fr-012); wireframes F and S1–S8). Preferences is not linked until T011. Verify:
   - Each row of the wireframes' F table. A text too long: 2,000 characters are saved and 2,001 are not, typed, pasted and entered with a Chinese keyboard; the line, its number while the learner shortens the text, and both boxes keeping their text are as F says. A text changed and not saved is still there after changing tabs.
-  - SC-006: the texts saved here are given in the next lesson, and the tutor's update does not change a box being edited.
+  - SC-006: the texts saved here are given in the next lesson, and an update by the tutor, made by the test, does not change a box being edited.
   - Connections shows the five states and the menu as today, without the plan line, and the return from ChatGPT lands there with its message.
 
 ## Phase 5 — The switch

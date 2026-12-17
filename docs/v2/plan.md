@@ -90,6 +90,7 @@ components/plato/tutor/       The page, the box, Today's blocks
 - **Taught** — A point can take several explanations and more than one lesson. It counts as taught only once the tutor says its explanation is complete, and Plato accepts that only for a point some piece of the subject is about. A point cut off by the end of a lesson is therefore taught further in the next one.
 - **Two pages open** — Both listen to the same stream, so both show everything. A message sent while the tutor is writing is refused and stays in the box. Stop and Try again name the call they are about, and Start and leaving can be repeated without effect, so pressing on both counts once.
 - **Events** — The page listens on one event stream per lesson. On connecting it gets everything after the last entry it has, then each new one as it is saved. The writer wakes the stream directly; the build stream's 1 s polling would be too slow here.
+- **Connection lost** — A browser's event stream closes for good on an answer such as 502, which is what comes while Plato is down, and the phone app does not reload a finished page. So the page opens a new stream itself, every 3 s while it has none and at once when it comes back into view. The server sends a sign of life every 10 s; a stream silent for 25 s counts as lost. The line "Can't reach Plato" (wireframes A2) shows from the moment a stream is lost or the first try fails until one is open again.
 - **Stop** names the call it stops, so a late press cannot stop the next one. The finished pieces stay, and the next call tells the tutor which those were.
 - **A server that dies while the tutor writes** leaves a call marked running. At start-up it is marked failed, and the learner sees Try again. Nothing is repeated by itself.
 
@@ -187,11 +188,13 @@ The tutor says what is in a diagram, and Plato does the layout. A diagram piece 
 
 | Field | Meaning |
 | --- | --- |
-| `boxes` | 1 to 6, each with an id and words at most 24 wide. A box can have one **small box** attached to its side, with its own words, at most 24 wide (F10). `look` on a box or a small box is `focus` (blue), `quiet` (grey) or, when left out, plain (white). What each is for and its colours are in the wireframes. `lesson.md` asks the tutor to use them that way, and to name the blue box in its text; a wrong choice does not stop the diagram from being drawn |
+| `boxes` | 1 to 6, each with an id and words at most 16 wide. A box can have one **small box** attached to its side, with its own words, at most 8 wide (F10). `look` on a box or a small box is `focus` (blue), `quiet` (grey) or, when left out, plain (white). What each is for and its colours are in the wireframes. `lesson.md` asks the tutor to use them that way, and to name the blue box in its text; a wrong choice does not stop the diagram from being drawn |
 | `arrows` | From one box to another, with words at most 16 wide, if any. At a box with a small one, the arrow starts or ends at the small one, as in F10 |
 | `description` | The same in words, for a screen reader and for when the diagram cannot be drawn. For a screen reader Plato adds which boxes are `focus`, from the field, so it does not depend on the tutor |
 
-Width is counted before anything is drawn: a Chinese character is 2, a Latin letter, digit, space or punctuation mark 1. So 24 is 12 Chinese characters or 24 letters.
+Width is counted before anything is drawn: a Chinese character is 2, a Latin letter, digit, space or punctuation mark 1. So 16 is 8 Chinese characters or 16 letters. Words are not broken into lines. Words over a limit make the description show.
+
+In the prototype, every chain and every star of 2 to 6 boxes fits with words 16 wide and no small boxes, or with words 8 wide and small boxes 5 wide, without words on the arrows. `lesson.md` gives the tutor these widths as the ones sure to fit; others may end as the description.
 
 A pure function tries left to right, then top to bottom, in 340 px, and takes the first layout that passes every check:
 
