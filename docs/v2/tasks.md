@@ -1,0 +1,120 @@
+# Tasks: Plato v2
+
+**Input** — [v2 design documents](plan.md#documentation-this-feature)
+
+**Prerequisites** — [Specification](spec.md), [implementation plan](plan.md), wireframes ([storyboard](wireframes/index.html), [details](wireframes/details.html))
+
+**Tests** — The cases are in the plan's [Cases to run](plan.md#cases-to-run); a task names the ones it makes pass. Each new test fails when the behaviour it covers is removed, including its call site. Changed screens are checked with keyboard and axe on desktop and phone. Only T007 and T013 spend the learner's ChatGPT usage, and whoever runs them asks the maintainer first; until T013 no test touches her data or her Plato.
+
+**Organization** — A turn and the page come first, then the meeting, the end of a lesson and the work after it. Everything up to T010 is at addresses nothing links to. T011 switches Plato over, T012 clears up, T013 releases.
+
+## Format
+
+Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. Story labels map to the specification. Choices a task leaves open are settled in `decisions.md` before its code.
+
+## Phase 1 — User Story 2 · Take a lesson (Priority: P1)
+
+- [ ] T001 [US2] A turn, with the scripted tutor (plan: [Data](plan.md#data), [A turn](plan.md#a-turn-fr-003-fr-004), [Failures](plan.md#failures-fr-004-edge-cases)). Includes the new tables and the lesson's addresses. Settle in `decisions.md` before starting the event stream's format and the rule that checks a piece. Verify, through the addresses, with a lesson made by the test:
+  - SC-002: a piece held for 1 s shows before the next is ready; a script that changes or removes the learner's words; the four kinds of answer; **Stop**, and the answer after it.
+  - SC-005: the call that sends nothing for 90 s; the limit reached, ChatGPT disconnected and another failure, each in a lesson, with no call in 5 minutes and one after **Try again**; a message sent twice with the same id is on the page once.
+  - Once the fake has reported a limit and then works again, sending a message makes a call.
+  - The server killed while the tutor writes starts again with the finished pieces, makes no call by itself, and the lesson goes on after **Try again**.
+  - An upgrade from a v1.6 database keeps every row of every older table, and v1.6's suite passes.
+- [ ] T002 [US2] The lesson's page (plan: [A turn](plan.md#a-turn-fr-003-fr-004), [Text, code and formulas](plan.md#text-code-and-formulas-fr-003); wireframes A and B). Verify, on desktop and phone:
+  - Each row of the wireframes' A table shows its box, button and line, and the box does not move between any two of them (0 px), also at 320 px.
+  - SC-002: code and formulas in the lesson, a formula with a mistake, the amounts of money, 320 px, Enter in a Chinese keyboard, no zoom on a phone.
+  - SC-004 and SC-005, the cases with two pages open that do not end a lesson, and text not sent after a reload and after a failed save.
+  - Raw HTML, a picture and a link written by the tutor show as words, and the page makes no request to another host.
+- [ ] T003 [P] [US2] Diagrams (plan: [Diagrams](plan.md#diagrams)). Settle in `decisions.md` before starting how a word's width is measured. Verify:
+  - The wireframes' F11 and the four diagrams of the trial lesson are drawn with no overlap, no line through a box it does not belong to, and no word outside its box, measured on the drawn page at 390 px and 320 px.
+  - Every chain, and every star around one box, of 2 to 4 boxes is drawn. Over 1,000 made-up diagrams of 2 to 6 boxes, each one is either drawn and passes the same measures, or shows its description.
+  - The broken layout of the trial, a line behind a box, is refused by the check. A screen reader gets the description.
+
+## Phase 2 — User Story 1 · Meet the tutor (Priority: P1)
+
+- [ ] T004 [US1] The meeting, and what the tutor is given (plan: [The meeting and the outline](plan.md#the-meeting-and-the-outline-fr-001-fr-002), [What the tutor is given](plan.md#what-the-tutor-is-given-fr-005-fr-006-fr-010)). Includes `meeting.md` and `lesson.md`, which start from the trial's instructions. Verify:
+  - SC-001, except what needs Today (T011) or real preparing (T007): the material comes from the test.
+  - SC-008: the changed instruction, the second scripted tutor with the learner's words and **Stop**, and the table's rows for the meeting and for every turn of a lesson but the time left, no sources and closing.
+  - SC-006: the two memory texts are given, and nothing of another subject is in any request.
+- [ ] T005 [US2] Time, the limit and the end of a lesson (plan: [Time and the limit](plan.md#time-and-the-limit-fr-006), [How a lesson ends](plan.md#how-a-lesson-ends-fr-007)). Verify:
+  - All of SC-003, and SC-008's rows for the time left and for closing, with the second scripted tutor held to the limit.
+  - SC-004: 29 and 31 minutes, 34 and 37 minutes, leaving, two pages, text not sent in an ended lesson, a lesson with nothing said.
+  - SC-005: a lesson out of usage goes on after more than 30 minutes; one that failed for another reason has ended.
+
+## Phase 3 — User Story 3 · Come back to a tutor who remembers (Priority: P1)
+
+- [ ] T006 [US3] The note, the records and the memory (plan: [After the lesson](plan.md#after-the-lesson-fr-007-fr-008)). Includes `after.md` and the worker. Settle in `decisions.md` before starting what happens when a memory text is full. Verify, with preparing made by the test:
+  - SC-004: the note, the records, the marks and the grades; killed while the note is written, after a sleep, and the third failure.
+  - SC-005: usage running out after the lesson, and the work completed once.
+  - SC-006: a correction during a lesson and one during the tutor's update; a point due and one not due.
+  - With no v2 lesson in the database, the worker makes no call in a day.
+- [ ] T007 [US3] Preparing a lesson (plan: [Preparing](plan.md#preparing-fr-008-fr-009); wireframes E). Includes `prepare.md`. Verify:
+  - All of SC-007, SC-008's row for a lesson without sources and for correcting, and SC-001's material held for 3 minutes.
+  - SC-004: one prepared lesson and no second after a day; killed while it is prepared; only the preparing done again.
+  - A fact whose quote is not on its page is dropped. A page at a private address is not fetched.
+  - A source number opens its panel, and closing it returns to the same place with focus on the number, on desktop and phone.
+  - One real search and preparation for a subject with no passages, run once, after the maintainer agrees to it in answer to the one who runs it. The plan gets its tokens in and out for the search and for the rest, and the cap on one preparation, set from it; a fake that goes past the cap is stopped. If it fails, stop and ask her; it is not run again.
+
+## Phase 4 — Getting around
+
+- [ ] T008 [P] [US3] Today, the subject's page and its notes (plan: [Today, the subject and Settings](plan.md#today-the-subject-and-settings-fr-010-fr-012); wireframes C and D). Today's new blocks are at an unlinked address until T011. Verify, on desktop and phone:
+  - Each row of the wireframes' two C tables shows its title, words and button, on Today and on the subject's page.
+  - SC-009: two subjects, a lesson not prepared yet, and every point taught.
+  - SC-004: Start pressed on two pages at once.
+  - SC-002: code and formulas in the note and on the whole page. SC-004: the whole page opens from the note, and an ended lesson has no way to start it.
+- [ ] T009 [P] [US3] Settings (plan: [Today, the subject and Settings](plan.md#today-the-subject-and-settings-fr-010-fr-012); wireframes F and S1–S7). Preferences is not linked until T011. Verify:
+  - Each row of the wireframes' F table. A text changed and not saved is still there after changing tabs.
+  - SC-006: the texts saved here are given in the next lesson, and the tutor's update does not change a box being edited.
+  - Connections shows the five states and the menu as today, without the plan line, and the return from ChatGPT lands there with its message.
+
+## Phase 5 — The switch
+
+- [ ] T010 [P] The copy and the removal (plan: [Upgrade](plan.md#upgrade-fr-013)), run by a test and not yet at start-up. Settle in `decisions.md` before starting how a test stops it at each point. Verify, on v1.6 data made by the v1.6 release:
+  - SC-009: the upgrade of the four kinds of course, the backup made to fail, each point where it is killed, and the 30 and 31 days after another upgrade.
+  - The README's new steps, followed as written in a temporary folder, bring v1.6 back with all four, and the paused build goes on with the fixture builder.
+  - A daily backup of a v2 database succeeds and restores into v2. A v1.6 backup restores into v2 and is copied before its courses go.
+- [ ] T011 [US1] [US3] Switch Plato over (plan: [Building it without breaking `main`](plan.md#building-it-without-breaking-main), [Upgrade](plan.md#upgrade-fr-013); wireframes C3, C5 and G). Verify:
+  - SC-001: the first visit, not connected and connected. SC-006: the plan line on the lesson's page, and none on Today.
+  - SC-009 through the installed service on a test label: the upgrade from v1.6, the pages asked for from each restart on, and a staged upgrade held by a turn, by the work after a lesson and by the learner.
+  - The unsent answers and reading places that the player kept in the browser are gone after the first v2 page.
+  - Every string of the wireframes' G shows where its table says. No page, message or menu says course, build or Library. No address of a course answers with anything but Plato's not-found page.
+  - The README and `docs/deployment.md` say how to upgrade to v2, how to check that it worked, and how to go back.
+- [ ] T012 Remove the courses' code (plan: [What stays of the courses' code](plan.md#what-stays-of-the-courses-code)). Verify:
+  - No file is left that nothing imports, apart from entry points and tests. The packages, scripts, CI steps and Chromium that only courses used are gone, and the Docker image and the Mac release start without them.
+  - T010's and T011's tests pass unchanged, and no test of a kept part was dropped: the PR lists each removed test file with what it tested.
+
+## Phase 6 — Release
+
+- [ ] T013 Release checks.
+  - CI passes, and QA runs every case of SC-001 to SC-009 on the release build, on desktop and phone.
+  - SC-010, on a test copy of the release beside the maintainer's own Plato, which she opens from her phone on another port of the private network. Two lessons, at least a day apart. The one who runs it asks her first, with T007's numbers as the cost; a line that fails is brought to her and not run again.
+  - In the phone app on the Simulator, against that copy: a lesson with the keyboard open, locked and unlocked while the tutor writes, and a source's link, which opens Safari.
+  - After SC-010 passes and she agrees to the day: free space for two copies of her data is checked, her own Plato is upgraded, and whoever runs it checks which release answers, that the `before-v2-` copy is complete, and that ChatGPT is still connected. The test copy is then deleted with its credentials. Nobody chooses **Disconnect** there: whether that would also end her own Plato's login is not known (v1.6 T011).
+  - Record the results in `plan.md`.
+
+  **Time reserved** — 3 days for QA after T012 merges, not cut: SC-010 alone needs two of them.
+
+## Dependencies & Execution Order
+
+| Task | Prerequisites |
+| --- | --- |
+| T001 | — |
+| T002 | T001 |
+| T003 | — |
+| T004 | T001, T002 |
+| T005 | T002, T004 |
+| T006 | T005 |
+| T007 | T006 |
+| T008 | T006 |
+| T009 | T004 |
+| T010 | T001 |
+| T011 | T003, T007–T010, and v1.6 released |
+| T012 | T011 |
+| T013 | T012 |
+
+Two engineers: one takes T001, T004, T005, T006, T007, the other T003, T002, T010, T008, T009. T011 waits for v1.6's release, since `main` is v1.6 until then. The critical path is T001 → T002 → T004 → T005 → T006 → T007 → T011 → T012 → T013.
+
+## Notes
+
+- Nobody removes anything of the maintainer's courses before her own Plato is upgraded in T013.
+- Test data uses made-up subjects and source names.
