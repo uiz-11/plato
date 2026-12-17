@@ -80,6 +80,9 @@ ol.out li i{font-style:normal;width:16px;flex:none}
 .wide .page .go{width:auto;min-width:200px}#s6 figure+figure{margin-top:44px}.wide .nobar .view,.wide.nobar .view{bottom:0}
 .pu{width:100%;height:18px;display:flex;align-items:center;font-size:12px;line-height:18px;color:#666;padding-left:2px}.pu i{font-style:normal;margin:0 6px}.pu u{color:#111;text-underline-offset:3px}
 .pu.st{color:#111}.pu.st .gpt{fill:#111}.pu{white-space:nowrap}
+.conn{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) auto 24px;column-gap:12px;align-items:start;border:1px solid #bbb;border-radius:12px;padding:16px}.conn .lg{width:40px;height:40px;border:1px solid #bbb;border-radius:10px;display:grid;place-items:center}.conn .lg .gpt{width:20px;height:20px;fill:#111;margin:0}.conn b{line-height:24px}
+.conn .cs{font-size:12px;line-height:24px;color:#666;white-space:nowrap}.conn .cs i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#111;margin-right:6px}.conn .cs .o{background:#fff;border:1.5px solid #666}.conn .lg{grid-row:span 2}.conn .sub{grid-column:2/4;line-height:20px;margin-top:2px}.conn .cm{grid-column:1/-1;margin-top:16px;font-size:14px;line-height:20px;color:#666}.conn .cm span{display:flex;width:max-content;align-items:center;height:44px;margin-top:16px;padding:0 12px;border:1.5px solid #111;border-radius:10px;color:#111;font-weight:500}.conn .cm .k{background:#111;color:#fff}.conn .cm .c{padding:0 24px;gap:12px}.conn .cm .gpt{width:18px;height:18px;margin:0;fill:#fff}
+.conn .dots{font-size:10px;line-height:24px;letter-spacing:1px;text-align:right}
 .gpt{width:14px;height:14px;margin-right:6px;fill:#666;flex:none}
 .phone:has(.pu) .bar{height:102px;flex-wrap:wrap;align-content:flex-start;padding-top:14px}.phone:has(.pu) .view{bottom:102px}.phone.kb:has(.pu) .view{bottom:338px}
 </style></head><body><main>
@@ -163,7 +166,7 @@ const C={
 18:['The Istio page','You pressed Notes.','The outline is at the top, with the points already taught ticked. Each lesson’s note is below it. The next lesson is at the bottom.'],
 19:['A lesson becomes a note','You press the first note, lesson 2.','The long page is now short. The teacher tidied what you explained; your own words are in What you said.'],
 20:['What the teacher knows about you','You press the gear and add a sentence to the second text.','Settings has tabs. Preferences is two texts you edit directly. Press Save, and the next lesson uses them.'],
-21:['Connections have their own tab','You press Connections.','Only the ChatGPT connection is here.'],
+21:['Connections have their own tab','You press Connections.','As in the app today: which account, and whether it is connected. Usage, switching accounts and disconnecting are behind ⋯ at the right.'],
 22:['Learn something else too','You press + on Today and say you want to read music.','A new page, and the teacher starts from the first question. Nothing changes in Istio.'],
 23:['Two subjects on Today','You finish the first music lesson. Once the note is written and the next lesson is ready, you look at Today.','Each subject has its own next lesson and Start. The one you just worked on is first.'],
 24:['Leave partway','You start Istio, and press ✕ halfway.','Istio now says Continue. Within half an hour you go on from the same place. After that the lesson has ended, and the teacher writes the note.'],
@@ -196,8 +199,9 @@ const note=`<div><h3>${P[1]}</h3></div>`+T(F4)+`<div><h4 class="two">Your explan
 const tabs=n=>`<div><h2>Settings</h2></div><div class="tabs">${['Preferences','Connections'].map((t,i)=>`<span class="${i==n?'on':''}">${t}</span>`).join('')}</div>`;
 const set1=tabs(0)+`<div><h4>What your teacher knows about you</h4><div class="area">Writes front-end code, new to back-end. Wants to follow Istio talk at work, not run it. Fifteen minutes a lesson.</div></div>
  <div><h4>How your teacher teaches you</h4><div class="area on">Start from the problem it solves. When something doesn’t land, use people and everyday things. Draw more.${car}</div></div>
- <div style="display:flex;align-items:center;gap:12px"><span class="btn">Save</span><span class="sub">Used from your next lesson</span></div>`;
-const set2=tabs(1)+`<div style="display:flex;align-items:center"><b>ChatGPT</b><span class="sub" style="margin-left:auto">Connected</span></div>`;
+ <div style="display:flex;align-items:center;gap:12px"><span class="btn">Save</span></div>`;
+const conn=(state,dot,sub,more='')=>tabs(1)+`<div class="conn"><span class="lg">${gpt}</span><b>ChatGPT</b><span class="cs"><i class="${dot}"></i>${state}</span><span class="dots">•••</span><span class="sub">${sub}</span>${more?`<div class="cm">${more}</div>`:''}</div>`;
+const set2=conn('Connected','','sam@example.com');
 let n=0;
 const cap=()=>{const c=C[n];return `<figcaption><b>${n}. ${c[0]}</b><p><span>You</span>${c[1]}</p><p><span>Screen</span>${c[2]}</p></figcaption>`};
 function fig(root,cls){n++;const f=document.createElement('figure');f.id='f'+n;f.className=cls||'';root.append(f);return f}

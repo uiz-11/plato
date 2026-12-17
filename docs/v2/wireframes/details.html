@@ -80,6 +80,9 @@ ol.out li i{font-style:normal;width:16px;flex:none}
 .wide .page .go{width:auto;min-width:200px}#s6 figure+figure{margin-top:44px}.wide .nobar .view,.wide.nobar .view{bottom:0}
 .pu{width:100%;height:18px;display:flex;align-items:center;font-size:12px;line-height:18px;color:#666;padding-left:2px}.pu i{font-style:normal;margin:0 6px}.pu u{color:#111;text-underline-offset:3px}
 .pu.st{color:#111}.pu.st .gpt{fill:#111}.pu{white-space:nowrap}
+.conn{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) auto 24px;column-gap:12px;align-items:start;border:1px solid #bbb;border-radius:12px;padding:16px}.conn .lg{width:40px;height:40px;border:1px solid #bbb;border-radius:10px;display:grid;place-items:center}.conn .lg .gpt{width:20px;height:20px;fill:#111;margin:0}.conn b{line-height:24px}
+.conn .cs{font-size:12px;line-height:24px;color:#666;white-space:nowrap}.conn .cs i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#111;margin-right:6px}.conn .cs .o{background:#fff;border:1.5px solid #666}.conn .lg{grid-row:span 2}.conn .sub{grid-column:2/4;line-height:20px;margin-top:2px}.conn .cm{grid-column:1/-1;margin-top:16px;font-size:14px;line-height:20px;color:#666}.conn .cm span{display:flex;width:max-content;align-items:center;height:44px;margin-top:16px;padding:0 12px;border:1.5px solid #111;border-radius:10px;color:#111;font-weight:500}.conn .cm .k{background:#111;color:#fff}.conn .cm .c{padding:0 24px;gap:12px}.conn .cm .gpt{width:18px;height:18px;margin:0;fill:#fff}
+.conn .dots{font-size:10px;line-height:24px;letter-spacing:1px;text-align:right}
 .gpt{width:14px;height:14px;margin-right:6px;fill:#666;flex:none}
 .phone:has(.pu) .bar{height:102px;flex-wrap:wrap;align-content:flex-start;padding-top:14px}.phone:has(.pu) .view{bottom:102px}.phone.kb:has(.pu) .view{bottom:338px}
 
@@ -100,6 +103,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 .ci{font:13.6px/1.4 "Geist Mono",ui-monospace,Menlo,monospace;background:#f2f2f2;border-radius:4px;padding:2px 4px}
 .cb{font:12px/1.625 "Geist Mono",ui-monospace,Menlo,monospace;background:#f2f2f2;border-radius:6px;padding:12px;margin:0;overflow-x:auto}
 .fb{overflow-x:auto;overflow-y:hidden;padding:4px 0}math{font-family:"STIX Two Math","Cambria Math",math}.fb math{font-size:19.4px;min-width:max-content}
+.mn{position:absolute;top:56px;right:15px;width:224px;border:1px solid #bbb;border-radius:10px;background:#fff;z-index:5;font-size:14px;color:#111}.mn span{display:flex;align-items:center;gap:6px;height:44px;padding:0 12px}.mn .no{color:#999}.mn .no .gpt{fill:#999;margin:0;width:16px;height:16px;flex:none}.mn .ls{border-top:1px solid #bbb}
 .dlg{position:absolute;left:33px;width:320px;top:50%;transform:translateY(-50%);border:1px solid #bbb;border-radius:12px;background:#fff;z-index:5;padding:16px;text-align:center;font-size:14px;line-height:20px;color:#666}
 .dlg b{display:block;font-size:16px;line-height:24px;color:#111;margin-bottom:6px}.dlg div{margin:16px -16px -16px;border-top:1px solid #bbb;padding:16px;background:#f7f7f7;border-radius:0 0 12px 12px;display:grid;gap:8px}
 .dlg span{height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:14px;color:#111;background:#fff;border:1.5px solid #111}.dlg .k{background:#111;color:#fff}.dlg .gpt{width:16px;height:16px;fill:#fff}
@@ -119,7 +123,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <tr><td>FR-007 After the lesson</td><td>F11, F12, F14, F19, F24</td><td>C, D</td></tr>
 <tr><td>FR-008 Prepare one lesson</td><td>F12, F13</td><td>B, C</td></tr>
 <tr><td>FR-009 Sources</td><td>F15</td><td>E</td></tr>
-<tr><td>FR-010 What the teacher knows</td><td>F20, F21</td><td>F</td></tr>
+<tr><td>FR-010 What the teacher knows</td><td>F20, F21</td><td>F, S1 to S7</td></tr>
 <tr><td>FR-011 Teaching instructions</td><td>No screen</td><td>No screen</td></tr>
 <tr><td>FR-012 Today and the subject’s page</td><td>F13, F17, F18, F22 to F27, F29</td><td>C, D</td></tr>
 <tr><td>FR-013 Moving to v2</td><td>–</td><td>C3, G</td></tr>
@@ -238,19 +242,20 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 </ul>
 
 <h2>F. Settings (FR-010)</h2>
+<div class="row" id="rS"></div>
 <table>
 <tr><th>Preferences</th><th>What shows</th></tr>
 <tr><td>Nothing written yet</td><td>In each box, in grey: “Your teacher writes this after your first lesson. You can write here too.”</td></tr>
-<tr><td>Nothing changed</td><td>Save, off. “Used from your next lesson” next to it.</td></tr>
+<tr><td>Nothing changed</td><td>Save, off.</td></tr>
 <tr><td>Changed (F20)</td><td>Save, on. One Save for both boxes.</td></tr>
-<tr><td>Saved</td><td>Save, off. “Saved. Used from your next lesson”.</td></tr>
+<tr><td>Saved</td><td>Save, off. “Saved” next to it, until the next change.</td></tr>
 <tr><td>Couldn’t save</td><td>Save stays on, the text stays in the box. “Couldn’t save. Try again.” next to it.</td></tr>
 </table>
 <ul>
 <li>Preferences is the first tab. A link to Settings about the connection opens Connections. Each tab has its own address, so a reload stays on it.</li>
 <li>The teacher’s update after a lesson never replaces what the learner saved meanwhile, and never changes a box while the learner is editing it. Save keeps what is in the box.</li>
 <li>Changing tabs keeps text that isn’t saved. The boxes grow with their text.</li>
-<li>Connections has everything today’s Settings page has: the account, plan usage, Disconnect and every message (v1.6). F21 draws only its first line. Only the words in G change.</li>
+<li>Connections has everything today’s Settings page has: the account, its status, the ⋯ menu and every message (v1.6), in the same five states: connected (F21) and S3 to S6. New: the line Using ChatGPT plan is gone from the card; Manage usage is in the ⋯ menu. The tab takes the place of the small heading Connections. Apart from that, only the words in G change. The light is the app’s own: green when connected, hollow when not, amber in S4 and S6, red in S5. Usage running out does not change it: the card still says Connected. On the phone S3, S4 and S5 have no button but the line about the Mac (S7), S3 without its text on what Plato gets; S6 has both. The menu keeps the same items in every state; those that don’t apply are grey (S1).</li>
 </ul>
 
 <h2>G. Words that change because courses are gone (FR-013)</h2>
@@ -259,11 +264,11 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <tr><td>The offer on the first visit</td><td>Build courses with your ChatGPT plan</td><td>Learn with your ChatGPT plan</td></tr>
 <tr><td>Settings, not connected</td><td>Connect to build courses with your ChatGPT plan</td><td>Connect to learn with your ChatGPT plan</td></tr>
 <tr><td>Settings, not connected, on a server</td><td>Connect from your computer to build courses with your ChatGPT plan</td><td>Connect from your computer to learn with your ChatGPT plan</td></tr>
-<tr><td>Settings, plan usage off</td><td>Plan usage is off. Allow it in ChatGPT to build courses.</td><td>Plan usage is off. Allow it in ChatGPT to have lessons.</td></tr>
-<tr><td>Settings, session not accepted</td><td>ChatGPT no longer accepts this account’s session. Reconnect it to build courses.</td><td>ChatGPT no longer accepts this account’s session. Reconnect it to have lessons.</td></tr>
+<tr><td>Settings, plan usage off</td><td>Plan usage is off. Allow it in ChatGPT to build courses.</td><td>Plan usage is off. Allow it in ChatGPT to continue.</td></tr>
+<tr><td>Settings, session not accepted</td><td>ChatGPT no longer accepts this account’s session. Reconnect it to build courses.</td><td>ChatGPT no longer accepts this account’s session. Reconnect to continue.</td></tr>
 <tr><td>After disconnecting</td><td>Disconnected. Your courses stay available.</td><td>Disconnected. Your notes stay available.</td></tr>
-<tr><td>The disconnect dialog</td><td>A running build pauses and your courses stay.</td><td>Lessons stop and your notes stay.</td></tr>
-<tr><td>Fix your ChatGPT connection</td><td>Your request is saved. …</td><td>Your teacher needs it for lessons.</td></tr>
+<tr><td>The disconnect dialog</td><td>A running build pauses and your courses stay.</td><td>Your notes stay.</td></tr>
+<tr><td>Fix your ChatGPT connection</td><td>Your request is saved. …</td><td>Plato needs it to continue.</td></tr>
 </table>
 
 <h2>H. Sizes and access</h2>
@@ -344,7 +349,7 @@ const C={
 18:['The Istio page','You pressed Notes.','The outline is at the top, with the points already taught ticked. Each lesson’s note is below it. The next lesson is at the bottom.'],
 19:['A lesson becomes a note','You press the first note, lesson 2.','The long page is now short. The teacher tidied what you explained; your own words are in What you said.'],
 20:['What the teacher knows about you','You press the gear and add a sentence to the second text.','Settings has tabs. Preferences is two texts you edit directly. Press Save, and the next lesson uses them.'],
-21:['Connections have their own tab','You press Connections.','Only the ChatGPT connection is here.'],
+21:['Connections have their own tab','You press Connections.','As in the app today: which account, and whether it is connected. Usage, switching accounts and disconnecting are behind ⋯ at the right.'],
 22:['Learn something else too','You press + on Today and say you want to read music.','A new page, and the teacher starts from the first question. Nothing changes in Istio.'],
 23:['Two subjects on Today','You finish the first music lesson. Once the note is written and the next lesson is ready, you look at Today.','Each subject has its own next lesson and Start. The one you just worked on is first.'],
 24:['Leave partway','You start Istio, and press ✕ halfway.','Istio now says Continue. Within half an hour you go on from the same place. After that the lesson has ended, and the teacher writes the note.'],
@@ -377,8 +382,9 @@ const note=`<div><h3>${P[1]}</h3></div>`+T(F4)+`<div><h4 class="two">Your explan
 const tabs=n=>`<div><h2>Settings</h2></div><div class="tabs">${['Preferences','Connections'].map((t,i)=>`<span class="${i==n?'on':''}">${t}</span>`).join('')}</div>`;
 const set1=tabs(0)+`<div><h4>What your teacher knows about you</h4><div class="area">Writes front-end code, new to back-end. Wants to follow Istio talk at work, not run it. Fifteen minutes a lesson.</div></div>
  <div><h4>How your teacher teaches you</h4><div class="area on">Start from the problem it solves. When something doesn’t land, use people and everyday things. Draw more.${car}</div></div>
- <div style="display:flex;align-items:center;gap:12px"><span class="btn">Save</span><span class="sub">Used from your next lesson</span></div>`;
-const set2=tabs(1)+`<div style="display:flex;align-items:center"><b>ChatGPT</b><span class="sub" style="margin-left:auto">Connected</span></div>`;
+ <div style="display:flex;align-items:center;gap:12px"><span class="btn">Save</span></div>`;
+const conn=(state,dot,sub,more='')=>tabs(1)+`<div class="conn"><span class="lg">${gpt}</span><b>ChatGPT</b><span class="cs"><i class="${dot}"></i>${state}</span><span class="dots">•••</span><span class="sub">${sub}</span>${more?`<div class="cm">${more}</div>`:''}</div>`;
+const set2=conn('Connected','','sam@example.com');
 
 const flat=l=>{const d=document.createElement('div');d.innerHTML=l.join('');return [...d.children].map(e=>e.outerHTML)};
 // one frame: d(root, id, title, text, {hd, body, bar, kb, se, desk, over, cls, from})
@@ -416,4 +422,19 @@ const l2=[...flat(L2[0][1]),...flat(L2[1][1])].join('');
 d(rE,'E1','On a phone','Pressed the 1. The panel is as tall as its text, at most 70% of the screen, then it scrolls inside.',{hd:less('Istio · Lesson 2'),body:l2,bar:say,over:`<div class="dim"></div><div class="sheet">${src()}</div>`});
 d(rW,'E2','On a computer','The panel opens under the number, 360 px wide. The page is not dimmed.',{hd:less('Istio · Lesson 2'),body:flat(L2[1][1]).slice(0,2).join(''),bar:say,desk:1,over:`<div class="pop" style="left:0;top:0">${src()}</div>`});
 {const s=document.querySelector('#E2 sup').getBoundingClientRect(),h=document.querySelector('#E2 .phone').getBoundingClientRect(),p=document.querySelector('#E2 .pop');p.style.left=s.left-h.left-20+'px';p.style.top=s.bottom-h.top+6+'px'}
+const rS=document.getElementById('rS');
+d(rS,'S1','The ⋯ menu, connected','As in the app today. What doesn’t apply is grey.',{hd:home,cls:'page',body:set2.replace('•••</span>',`•••</span><div class="mn"><span>Manage usage ↗</span><span>Switch account</span><span class="no ls">${gpt}Continue with ChatGPT</span><span class="no">Allow plan usage</span><span class="no">Reconnect</span><span class="no">Check eligibility</span><span class="ls">Disconnect</span></div>`)});
+d(rS,'S2','Disconnect asks first','The app’s own dialog, with the words of G.',{hd:home,cls:'page',body:set2,over:`<div class="dim" style="background:rgba(0,0,0,.1)"></div><div class="dlg"><b>Disconnect ChatGPT?</b>Your notes stay. To fully revoke access, also remove Plato in <u>ChatGPT settings</u>.<div><span>Disconnect</span><span>Keep connected</span></div></div>`});
+const SM='sam@example.com', MAC='Open the Plato app on your Mac and set up ChatGPT in its Settings.', CW=`<span class="k c">${gpt}Continue with ChatGPT</span>`;
+const OFF='Plan usage is off. Allow it in ChatGPT to continue.', REC='ChatGPT no longer accepts this account’s session. Reconnect to continue.', NEL='ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.', LEARN='Connect to learn with your ChatGPT plan';
+const cNot=conn('Not connected','o',LEARN,'Plato gets your basic account details, such as email and profile, and can ask to use your plan. It can’t see your ChatGPT conversations.'+CW);
+const cOff=conn('Plan usage off','',SM,OFF+'<span class="k">Allow plan usage</span>');
+const cRec=conn('Needs reconnecting','',SM,REC+'<span class="k">Reconnect</span>');
+const cNel=conn('Not eligible','',SM,NEL+'<span>Check again</span>');
+const cPhone=conn('Needs reconnecting','',SM,REC+'<p style="margin:16px 0 0">'+MAC+'</p>');
+d(rS,'S3','Not connected','A hollow light.',{hd:home,cls:'page',body:cNot});
+d(rS,'S4','Plan usage off','Signed in, but ChatGPT was not allowed to use the plan.',{hd:home,cls:'page',body:cOff});
+d(rS,'S5','Needs reconnecting','ChatGPT ended the sign-in.',{hd:home,cls:'page',body:cRec});
+d(rS,'S6','Not eligible','ChatGPT refused this account.',{hd:home,cls:'page',body:cNel});
+d(rS,'S7','S5, opened on the phone','Signing in can’t start on the phone. The line about the Mac takes the place of the button.',{hd:home,cls:'page',body:cPhone});
 </script></body></html>
