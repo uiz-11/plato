@@ -169,7 +169,7 @@ export function LessonPage({
   }
 
   return (
-    <div className="flex h-svh flex-col">
+    <div className="flex h-svh flex-col overflow-hidden">
       <header className="flex h-[54px] shrink-0 items-center gap-3 border-b px-4">
         <button
           type="button"

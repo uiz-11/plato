@@ -55,7 +55,7 @@ function TryAgain({ onClick }: { onClick: () => void }) {
 
 function Dot() {
   return (
-    <span aria-hidden className="px-1 text-muted-foreground">
+    <span aria-hidden className="px-[3px] text-muted-foreground">
       ·
     </span>
   )
@@ -170,7 +170,7 @@ export function LessonBox({
             <button
               type="button"
               onClick={onStop}
-              className="h-11 shrink-0 rounded-lg border px-4 text-base font-medium"
+              className="h-11 min-w-[72px] shrink-0 rounded-lg border px-4 text-base font-medium"
             >
               {words.stop}
             </button>
@@ -179,7 +179,7 @@ export function LessonBox({
               type="button"
               disabled={view.button === "send-off"}
               onClick={onSend}
-              className="h-11 shrink-0 rounded-lg bg-foreground px-4 text-base font-medium text-background disabled:bg-muted disabled:text-muted-foreground"
+              className="h-11 min-w-[72px] shrink-0 rounded-lg bg-foreground px-4 text-base font-medium text-background disabled:bg-muted disabled:text-muted-foreground"
             >
               {words.send}
             </button>
