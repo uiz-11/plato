@@ -118,14 +118,14 @@ FR-008. With `PLATO_SERVICE=1`, the server checks at start-up and every 10 minut
 FR-006. One view controller holds a `WKWebView`, with the launch screen and the _Can't reach Plato_ page drawn natively over it, following wireframes A1–A5 and their rules table. The web view's default data store keeps the session cookie, so the passcode is asked once.
 
 - **Address** — The private-network name is built in from a file that is not committed, as Agora's is. A build without it fails.
-- **Timeout** — 6 s, in the wireframes' range (at least 5 s, and the page within 10 s). It covers the check and every page load, from its start to its response, because the web view's own limit is 60 s.
+- **Timeout** — 6 s, in the wireframes' range (at least 5 s, and the page within 10 s). It covers the check and every page load, from its first request to its response, because the web view's own limit is 60 s. The web view's own time, before that request and from the response until the page begins to draw, is not counted: it says nothing about Plato. It has 30 s each time, after which _Can't reach Plato_ shows too.
 - **An early failure is tried again** — A network error, 502, 503 or 504 before the 6 s are over is not final: the app tries again until they are. The private network may need a moment after the phone wakes, and Plato a few seconds to restart.
 - **The check** — A request for a small static file of Plato's, on a new connection and past every cache, so that only a running Plato answers it. Any answer counts, a redirect to the passcode page included, except 502, 503 and 504.
 - **Can't reach Plato** — The wireframes' rule: no answer before the timeout, a network error, or 502, 503 or 504. Any other answer is Plato's.
 
 | When | What the app does |
 | --- | --- |
-| Opening from scratch | Loads Today under the launch screen. If that load can't reach Plato, _Can't reach Plato_ shows. |
+| Opening from scratch | Loads Today under the launch screen and makes the check at the same time, with no pill. If either can't reach Plato, _Can't reach Plato_ shows; Plato's answer for the page ends the check. |
 | Switching back to a Plato page | Taps are blocked and the keyboard is closed from the moment the app goes to the background, so nothing gets through on return. The app makes the check, with the pill from 1 s. On an answer, Plato's page is as it was; otherwise _Can't reach Plato_ shows. |
 | Switching back to _Can't reach Plato_ | The same as **Try again**: the learner has often just turned the private network on. |
 | In use, loading another page | If the load can't reach Plato, _Can't reach Plato_ shows. A load stopped by a newer one, or by the app because the link goes to Safari, is not a failure. |
