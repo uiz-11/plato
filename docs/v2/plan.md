@@ -187,9 +187,11 @@ The tutor says what is in a diagram, and Plato does the layout. A diagram piece 
 
 | Field | Meaning |
 | --- | --- |
-| `boxes` | 1 to 6, each with an id and at most 12 characters. A box can have one **small box** attached to its side, with its own words of at most 12 characters (F10). `new` on a box or a small box draws it grey |
-| `arrows` | From one box to another, with at most 8 characters of words if any. At a box with a small one, the arrow starts or ends at the small one, as in F10 |
+| `boxes` | 1 to 6, each with an id and words at most 24 wide. A box can have one **small box** attached to its side, with its own words, at most 24 wide (F10). `new` on a box or a small box marks it as new in the picture |
+| `arrows` | From one box to another, with words at most 16 wide, if any. At a box with a small one, the arrow starts or ends at the small one, as in F10 |
 | `description` | The same in words, for a screen reader and for when the diagram cannot be drawn |
+
+Width is counted before anything is drawn: a Chinese character is 2, a Latin letter, digit, space or punctuation mark 1. So 24 is 12 Chinese characters or 24 letters.
 
 A pure function tries left to right, then top to bottom, in 340 px, and takes the first layout that passes every check:
 

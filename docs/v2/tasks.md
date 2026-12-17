@@ -26,7 +26,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-004 and SC-005, the cases with two pages open that do not end a lesson, and text not sent after a reload and after a failed save.
   - Raw HTML, a picture and a link written by the tutor show as words, and the page makes no request to another host.
 - [ ] T003 [P] [US2] Diagrams (plan: [Diagrams](plan.md#diagrams)). Settle in `decisions.md` before starting how a word's width is measured, and the lowest share of the made-up diagrams that must be drawn. Verify, measured on the drawn page at 390 px and 320 px:
-  - The diagrams of the storyboard's F5, F10, F11, F14 and F15 are drawn, with F15's words on an arrow and the grey boxes, and so are the four of the trial lesson with their words, given with small boxes. Each passes every check of the plan.
+  - The diagrams of the storyboard's F5, F10, F11, F14 and F15 are drawn, with F15's words on an arrow and the boxes marked as new, and so are the four of the trial lesson with their words, given with small boxes. Each passes every check of the plan.
   - Every chain, and every star around one box, of 2 to 6 boxes is drawn, with and without small boxes. There and back between two boxes is drawn as two arrows.
   - Of 1,000 made-up diagrams of 2 to 6 boxes, with and without words on the arrows, each one is drawn and passes the checks, or shows its description. The share drawn is printed and is at least the one set.
   - For each check, a layout that breaks only that one is refused.
