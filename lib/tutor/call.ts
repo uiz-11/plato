@@ -6,7 +6,11 @@ import { randomUUID } from "node:crypto"
 
 import { and, eq, isNull, max } from "drizzle-orm"
 
-import { ConnectionUnavailable, pauseReasonOf } from "@/lib/chatgpt/connection"
+import {
+  ConnectionUnavailable,
+  isConnectionUnavailable,
+  pauseReasonOf,
+} from "@/lib/chatgpt/connection"
 import type { ChatGPTConnection } from "@/lib/chatgpt/connection"
 import { ProviderError } from "@/lib/chatgpt/errors"
 import type { StreamEvent } from "@/lib/chatgpt/responses"
@@ -152,7 +156,7 @@ const FAILURE_LINE: Record<string, LessonFailure> = {
 export function failureOf(error: unknown): LessonFailure {
   const pause = pauseReasonOf(error)
   if (pause) return FAILURE_LINE[pause] ?? "cannot_use"
-  if (error instanceof ConnectionUnavailable) return "cannot_use"
+  if (isConnectionUnavailable(error)) return "cannot_use"
   return "could_not_finish"
 }
 

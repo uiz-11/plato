@@ -69,12 +69,31 @@ export class ConnectionUnavailable extends Error {
 }
 
 /**
+ * By name, not `instanceof`: Next bundles this file once for each entry (a
+ * route, the start-up code), and an error made by one copy is not an instance
+ * of another copy's class, though the connection that threw it is shared.
+ */
+export const isProviderError = (e: unknown): e is ProviderError =>
+  e instanceof ProviderError ||
+  (e instanceof Error &&
+    e.name === "ProviderError" &&
+    typeof (e as ProviderError).kind === "string")
+
+export const isConnectionUnavailable = (
+  e: unknown
+): e is ConnectionUnavailable =>
+  e instanceof ConnectionUnavailable ||
+  (e instanceof Error &&
+    e.name === "ConnectionUnavailable" &&
+    typeof (e as ConnectionUnavailable).reason === "string")
+
+/**
  * The FR-011 pause for a failure, or null when the failure is not a pause:
  * temporary failures are retried by the runner, and the rest are builder
  * failures.
  */
 export function pauseReasonOf(error: unknown): PauseReason | null {
-  if (error instanceof ConnectionUnavailable)
+  if (isConnectionUnavailable(error))
     switch (error.reason) {
       case "usage_limit":
         return "usage_limit"
@@ -85,7 +104,7 @@ export function pauseReasonOf(error: unknown): PauseReason | null {
       default:
         return "access_lost"
     }
-  if (error instanceof ProviderError)
+  if (isProviderError(error))
     switch (error.kind) {
       case "usage_limit":
         return "usage_limit"

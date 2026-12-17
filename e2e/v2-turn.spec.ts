@@ -371,6 +371,40 @@ test("a killed server starts again with the finished pieces, calls nothing by it
     .toBe(3)
 })
 
+for (const [name, code, failure] of [
+  ["the limit", "subscription_sharing_usage_limit_exceeded", "usage_limit"],
+  ["ChatGPT refusing", "subscription_sharing_user_not_eligible", "cannot_use"],
+  ["another failure", "something_else", "could_not_finish"],
+] as const)
+  test(`${name} in a lesson is reported as ${failure}, through the built server`, async ({
+    page,
+  }) => {
+    await start()
+    await connect(page)
+    await seed(lessonSeed())
+    fake.respondWith(
+      tutor({
+        pieces: [text("kept"), text("lost")],
+        failAfter: { pieces: 1, code },
+      })
+    )
+    await post("/api/lessons/l1/say", { id: "m-0000001", text: "teach me" })
+    await expect
+      .poll(
+        async () =>
+          ((rows().lesson as { failure: string | null }[])[0] ?? {}).failure,
+        { timeout: 10_000 }
+      )
+      .toBe(failure)
+    const state = await readStream("", {}, (e) =>
+      e.some((x) => x.event === "state")
+    )
+    expect(state.find((e) => e.event === "state")!.data).toMatchObject({
+      writing: false,
+      failure,
+    })
+  })
+
 test("a message sent twice with one id is on the page once", async ({
   page,
 }) => {
