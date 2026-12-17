@@ -342,12 +342,19 @@ describe("the arguments of one response (plan: A turn)", () => {
       args(
         page({ pieces: [text("a proxy", { point: "p1" })], taught: ["p1"] })
       ),
-      args(page({ pieces: [text("bye")], close: true }), 1),
+      args(
+        page({
+          pieces: [text("bye", { point: "p2" })],
+          taught: ["p2"],
+          close: true,
+        }),
+        1
+      ),
     ])
     say1("m-0000001")
     await idle()
     expect(tutorTexts()).toEqual(["a proxy", "bye"])
-    expect(JSON.parse(turns()[0].taught!)).toEqual(["p1"])
+    expect(JSON.parse(turns()[0].taught!)).toEqual(["p1", "p2"])
     expect(lessonRow().closedAt).not.toBeNull()
     expect(turns()).toHaveLength(1)
   })
@@ -364,6 +371,47 @@ describe("the arguments of one response (plan: A turn)", () => {
     expect(tutorTexts()).toEqual(["one", "two?"])
     expect(turns().map((r) => r.state)).toEqual(["done"])
     expect(calls()).toBe(0)
+  })
+
+  it("forgets what the first stream refused when the request starts over", async () => {
+    feed([
+      created,
+      args('{"pieces":[{"type":"nope"},{"type":"te'),
+      created,
+      args(page({ pieces: [question("two?")] })),
+    ])
+    say1("m-0000001")
+    await idle()
+    expect(tutorTexts()).toEqual(["two?"])
+    expect(JSON.parse(turns()[0].refused!)).toEqual([])
+  })
+
+  it("reads the whole call from the response when no argument came, whatever comes before it", async () => {
+    feed(
+      [created],
+      [
+        { type: "reasoning" },
+        {
+          type: "function_call",
+          name: "page",
+          arguments: page({ pieces: [text("one"), question("two?")] }),
+        },
+      ]
+    )
+    say1("m-0000001")
+    await idle()
+    expect(tutorTexts()).toEqual(["one", "two?"])
+  })
+
+  it("does not read the response's call again when the arguments came by stream, whatever its place", async () => {
+    const full = page({ pieces: [text("one"), question("two?")] })
+    feed(
+      [created, args(full, 1)],
+      [{ type: "function_call", name: "page", arguments: full }]
+    )
+    say1("m-0000001")
+    await idle()
+    expect(tutorTexts()).toEqual(["one", "two?"])
   })
 
   it("fails the turn when the request is sent again after a piece was saved, and Try again goes on", async () => {

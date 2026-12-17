@@ -252,12 +252,14 @@ async function run(
     if (restartedAfterPiece)
       throw new Error("The stream started again after a piece was saved")
     // A provider that sent no argument deltas still gave the whole call.
-    done.output.forEach((o, i) => {
-      if (o.type !== "function_call" || o.name !== PAGE_TOOL_NAME) return
-      const s = scannerOf(i)
-      if (!s.all() && typeof o.arguments === "string")
-        for (const p of s.push(o.arguments)) handle(p)
-    })
+    // Only when no argument came by stream: the stream's `output_index` and
+    // this list's places need not agree.
+    if ([...scanners.values()].every((s) => !s.all()))
+      done.output.forEach((o, i) => {
+        if (o.type !== "function_call" || o.name !== PAGE_TOOL_NAME) return
+        if (typeof o.arguments === "string")
+          for (const p of scannerOf(i).push(o.arguments)) handle(p)
+      })
     const rests = [...scanners.values()].map((s) => readRest(s.all()))
     const rest = { taught: rests.flatMap((r) => r.taught) }
     const closes = rests.some((r) => r.close)
