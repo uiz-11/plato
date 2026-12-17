@@ -113,7 +113,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | T012 | T011 |
 | T013 | T012 |
 
-Two engineers: one takes T001, T004, T005, T006, T007, the other T003, T002, T010, T008, T009. T011 waits for v1.6's release, since `main` is v1.6 until then. The critical path is T001 → T002 → T004 → T005 → T006 → T007 → T011 → T012 → T013.
+Two engineers: one takes T001, then T010 while T002 is under way, then T004 to T007; the other starts T003, turns to T002 as soon as T001 merges, then takes T008 and T009. T011 waits for v1.6's release, since `main` is v1.6 until then. The critical path is T001 → T002 → T004 → T005 → T006 → T007 → T011 → T012 → T013.
 
 ## Notes
 
