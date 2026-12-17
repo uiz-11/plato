@@ -24,6 +24,9 @@ jobs:
       - name: The address is checked
         run: ios/copy-host-test.sh
 
+      - name: The upload script stops when something is wrong
+        run: ios/upload-test.sh
+
       - name: Nothing for the tests in a Release build
         run: ios/check-release.sh
 
