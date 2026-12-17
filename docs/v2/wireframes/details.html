@@ -123,7 +123,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <tr><td>FR-007 After the lesson</td><td>F11, F12, F14, F19, F24</td><td>C, D</td></tr>
 <tr><td>FR-008 Prepare one lesson</td><td>F12, F13</td><td>B, C</td></tr>
 <tr><td>FR-009 Sources</td><td>F15</td><td>E</td></tr>
-<tr><td>FR-010 What the tutor knows</td><td>F20, F21</td><td>F, S1 to S7</td></tr>
+<tr><td>FR-010 What the tutor knows</td><td>F20, F21</td><td>F, S1 to S8</td></tr>
 <tr><td>FR-011 Teaching instructions</td><td>No screen</td><td>No screen</td></tr>
 <tr><td>FR-012 Today and the subject’s page</td><td>F13, F17, F18, F22 to F27, F29</td><td>C, D</td></tr>
 <tr><td>FR-013 Moving to v2</td><td>–</td><td>C3, G</td></tr>
@@ -250,11 +250,13 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <tr><td>Changed (F20)</td><td>Save, on. One Save for both boxes.</td></tr>
 <tr><td>Saved</td><td>Save, off. “Saved” next to it, until the next change.</td></tr>
 <tr><td>Couldn’t save</td><td>Save stays on, the text stays in the box. “Couldn’t save. Try again.” next to it.</td></tr>
+<tr><td>Too long (S8)</td><td>Save stays on, the text stays in the box. Under the box that is too long: “Too long by 143 characters. Shorten it to save.”</td></tr>
 </table>
 <ul>
 <li>Preferences is the first tab. A link to Settings about the connection opens Connections. Each tab has its own address, so a reload stays on it.</li>
 <li>The tutor’s update after a lesson never replaces what the learner saved meanwhile, and never changes a box while the learner is editing it. Save keeps what is in the box.</li>
 <li>Changing tabs keeps text that isn’t saved. The boxes grow with their text.</li>
+<li><b>Too long.</b> Each box saves at most 2,000 characters; a Chinese character counts as one, and so does a new line. Typing is never stopped. Only Save checks it: with one box too long neither is saved, the line shows under that box, 14 px and 6 px below it, and the cursor goes to that box. With both too long each has its line, and the cursor goes to the first. The number changes while the learner types (“by 1 character” for one), and the line goes once the text fits. Then Save saves both.</li>
 <li>Connections has everything today’s Settings page has: the account, its status, the ⋯ menu and every message (v1.6), in the same five states: connected (F21) and S3 to S6. New: the line Using ChatGPT plan is gone from the card; Manage usage is in the ⋯ menu. The tab takes the place of the small heading Connections. Apart from that, only the words in G change. The light is the app’s own: green when connected, hollow when not, amber in S4 and S6, red in S5. Usage running out does not change it: the card still says Connected. On the phone S3, S4 and S5 have no button but the line about the Mac (S7), S3 without its text on what Plato gets; S6 has both. The menu keeps the same items in every state; those that don’t apply are grey (S1).</li>
 </ul>
 
@@ -437,4 +439,6 @@ d(rS,'S4','Plan usage off','Signed in, but ChatGPT was not allowed to use the pl
 d(rS,'S5','Needs reconnecting','ChatGPT ended the sign-in.',{hd:home,cls:'page',body:cRec});
 d(rS,'S6','Not eligible','ChatGPT refused this account.',{hd:home,cls:'page',body:cNel});
 d(rS,'S7','S5, opened on the phone','Signing in can’t start on the phone. The line about the Mac takes the place of the button.',{hd:home,cls:'page',body:cPhone});
+const much='Start with the problem it solves. When I don’t get it, compare it with people and everyday things. Draw a lot. One thing at a time, then stop. '.repeat(4);
+d(rS,'S8','A text that is too long','After Save. Nothing is saved and no text is lost. Drawn shorter than 2,143 characters really are.',{hd:home,cls:'page',body:tabs(0)+`<div><h4>What your tutor knows about you</h4><div class="area">Front-end, not much back-end. Wants to follow colleagues about Istio, not run it. Lessons of fifteen minutes.</div></div><div><h4>How your tutor teaches you</h4><div class="area on"><div style="height:225px;overflow:hidden;display:flex;align-items:flex-end"><div>${much}${car}</div></div></div><div style="font-size:14px;line-height:20px;color:#111;margin-top:6px">Too long by 143 characters. Shorten it to save.</div></div><div><span class="btn">Save</span></div>`});
 </script></body></html>
