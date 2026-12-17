@@ -24,7 +24,6 @@ final class SourcesSheet: UINavigationController {
     page.web.scrollView.backgroundColor = .clear
     let content = UIViewController()
     content.title = "Sources"
-    content.view.backgroundColor = UIColor(named: "Page")
     content.view.addSubview(page)
     page.translatesAutoresizingMaskIntoConstraints = false
     // Up to the top of the sheet: the rows go under the bar.
@@ -51,6 +50,17 @@ final class SourcesSheet: UINavigationController {
     view.isUserInteractionEnabled = !on
     navigationBar.accessibilityElementsHidden = on
     isModalInPresentation = on
+  }
+
+  /// Plato's light or dark look for what the app draws here: the bar, the empty sheet and the pill, but not the page,
+  /// which has its own (D52).
+  var look = UIUserInterfaceStyle.unspecified {
+    didSet {
+      navigationBar.overrideUserInterfaceStyle = look
+      viewControllers.first?.view.backgroundColor =
+        UIColor(named: "Page")?.resolvedColor(with: UITraitCollection(userInterfaceStyle: look))
+      page.look = look
+    }
   }
 
   func showPill() { page.showPill(under: page.safeAreaInsets.top) }

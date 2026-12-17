@@ -23,7 +23,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     let plato = PlatoViewController(home: PlatoAddress.home)
     let window = UIWindow(windowScene: scene)
     #if DEBUG
-      if Look.isDark { window.overrideUserInterfaceStyle = .dark }
+      Look.give(to: window)
     #endif
     window.rootViewController = plato
     window.makeKeyAndVisible()

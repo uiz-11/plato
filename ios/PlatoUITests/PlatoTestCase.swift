@@ -113,6 +113,24 @@ class PlatoTestCase: XCTestCase {
     XCTAssertEqual(kill(process, SIGKILL), 0, "errno \(errno)")
   }
 
+  /// The colours on screen at [points], from one picture, each as red, green and blue.
+  func colours(at points: [CGPoint]) throws -> [[Int]] {
+    let cg = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+    return try points.map { try colour(of: cg, at: $0) }
+  }
+
+  private func colour(of cg: CGImage, at point: CGPoint) throws -> [Int] {
+    let context = try XCTUnwrap(
+      CGContext(
+        data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let scale = CGFloat(cg.width) / app.frame.width
+    let size = CGSize(width: cg.width, height: cg.height)
+    context.draw(cg, in: CGRect(origin: CGPoint(x: -point.x * scale, y: point.y * scale - size.height + 1), size: size))
+    let pixel = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+    return (0..<3).map { Int(pixel[$0]) }
+  }
+
   /// When the app wrote down the last [event].
   func time(of event: String) throws -> TimeInterval {
     try XCTUnwrap(trace.last { $0["event"] == event }.flatMap { Double($0["at"] ?? "") }, "no \(event) in \(events)")

@@ -55,6 +55,7 @@ final class PlatoViewController: UIViewController {
 
     observations = [
       page.web.observe(\.underPageBackgroundColor) { [weak self] _, _ in MainActor.assumeIsolated { self?.paint() } },
+      page.web.observe(\.isLoading) { [weak self] _, _ in MainActor.assumeIsolated { self?.loadingChanged() } },
     ]
     Trace.add(phase.rawValue)
     block(true)
@@ -73,8 +74,46 @@ final class PlatoViewController: UIViewController {
     ])
   }
 
+  /// Plato's light or dark look, read from the page: it can differ from the phone's (D51). None before the first page.
+  private var look = UIUserInterfaceStyle.unspecified {
+    didSet {
+      if look != oldValue { Trace.add("load.look", ["look": look == .dark ? "dark" : "light"]) }
+      page.look = look
+      sheet?.look = look
+    }
+  }
+
+  /// From a load's start until 1 s after its end. A new page has the phone's own ground until it draws, which can be
+  /// after the load has ended, so that ground says nothing about Plato meanwhile.
+  private var isNew = false
+  private var newTimer: Timer?
+
+  private func loadingChanged() {
+    newTimer?.invalidate()
+    isNew = true
+    guard !page.web.isLoading else { return }
+    newTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.isNew = false
+        self?.paint()
+      }
+    }
+  }
+
+  private func readLook() {
+    func white(_ colour: UIColor) -> CGFloat {
+      var white: CGFloat = 1
+      colour.resolvedColor(with: traitCollection).getWhite(&white, alpha: nil)
+      return white
+    }
+    let ground = white(page.web.underPageBackgroundColor)
+    if isNew && abs(ground - white(.systemBackground)) < 0.001 { return }
+    look = ground < 0.5 ? .dark : .light
+  }
+
   /// D51: the bands around the page take the page's own colour, and the status bar's text the one that reads on it.
   private func paint() {
+    readLook()
     let showsPage = phase == .open || phase == .returning
     view.backgroundColor = showsPage ? page.web.underPageBackgroundColor : UIColor(named: "Page")
     setNeedsStatusBarAppearanceUpdate()
@@ -82,9 +121,11 @@ final class PlatoViewController: UIViewController {
 
   override var preferredStatusBarStyle: UIStatusBarStyle {
     guard phase == .open || phase == .returning else { return .default }
-    var white: CGFloat = 1
-    page.web.underPageBackgroundColor.resolvedColor(with: traitCollection).getWhite(&white, alpha: nil)
-    return white < 0.5 ? .lightContent : .darkContent
+    return switch look {
+    case .dark: .lightContent
+    case .light: .darkContent
+    default: .default
+    }
   }
 
   private func block(_ on: Bool) {
@@ -292,6 +333,7 @@ extension PlatoViewController: PlatoPageDelegate {
     let sheet = SourcesSheet(home: home, url: url)
     sheet.page.delegate = self
     self.sheet = sheet
+    sheet.look = look
     present(sheet, animated: true)
     checkQuietly()  // the sheet's web view starts now, which can take longer than Plato gets (D43)
     // The sheet is empty until its first page begins to draw: the pill says why (D52).

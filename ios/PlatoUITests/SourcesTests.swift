@@ -184,24 +184,6 @@ final class SourcesTests: PlatoTestCase {
     XCTAssertFalse(events.contains("returning"))
   }
 
-  /// The colours on screen at [points], from one picture, each as red, green and blue.
-  private func colours(at points: [CGPoint]) throws -> [[Int]] {
-    let cg = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
-    return try points.map { try colour(of: cg, at: $0) }
-  }
-
-  private func colour(of cg: CGImage, at point: CGPoint) throws -> [Int] {
-    let context = try XCTUnwrap(
-      CGContext(
-        data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-    let scale = CGFloat(cg.width) / app.frame.width
-    let size = CGSize(width: cg.width, height: cg.height)
-    context.draw(cg, in: CGRect(origin: CGPoint(x: -point.x * scale, y: point.y * scale - size.height + 1), size: size))
-    let pixel = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
-    return (0..<3).map { Int(pixel[$0]) }
-  }
-
   /// D52: in the dark the empty sheet has the colour of Plato's page, bar included, before the pill and under it. The
   /// web view's own colour there is lighter.
   func testTheEmptySheetIsDark() throws {
