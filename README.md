@@ -91,6 +91,31 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
 
   Whole folders change places, so a `plato.db-wal` of the newer database never lands beside the older one. `before-upgrade/` has no credentials and no backups: the current ones stay valid.
 
+- **Going back to v1.6 from the copy v2's first start made.** v2 makes `data/backups/before-v2-<time>/` (the database, `built/`, `course-sources/` and `builds/` as v1.6 left them, and `release.txt` with the v1.6 release's name) before it removes the courses, and keeps it 30 learning days. Use it when `before-upgrade/` is gone, or has already been replaced. The newer data stays in the renamed folder and is not merged. From the Plato folder, with `<checkout>` as above:
+
+  <!-- going-back-v2:begin -->
+  ```sh
+  C="$(ls -d data/backups/before-v2-????????-?????? 2>/dev/null | sort | tail -1)" &&
+    [ -n "$C" ] && [ -f "$C/plato.db" ] && [ -f "$C/release.txt" ] &&
+    R="$(cat "$C/release.txt")" && [ -d "releases/$R" ] &&
+    A="after-upgrade-$(date +%Y%m%d-%H%M%S)" && [ ! -e "$A" ] &&
+    bash <checkout>/scripts/mac/service.sh stop &&
+    S="$PWD/$A/backups/$(basename "$C")" &&
+    mv data "$A" &&
+    mkdir data &&
+    (for f in plato.db built course-sources builds; do
+      if [ -e "$S/$f" ]; then cp -R "$S/$f" data/ || exit 1; fi
+    done) &&
+    (for d in credentials backups; do
+      if [ -e "$A/$d" ]; then mv "$A/$d" data/ || exit 1; fi
+    done) &&
+    ln -sfn "releases/$R" current &&
+    bash <checkout>/scripts/mac/service.sh start
+  ```
+  <!-- going-back-v2:end -->
+
+  Each step runs only if the one before it worked. With no `before-v2-` copy, a copy with no `release.txt` (made from a restored backup, which names no release) or a release folder that is gone, nothing is touched: go back by hand, or restore a backup. If a step fails, stop there and look at the folder before anything else. The copy was made from the database before v2's migrations, so only a release that reads the same data (v1.6) can open it.
+
 - **Backups.** The service backs itself up once a learning day (04:00 to 04:00 in `PLATO_TIME_ZONE`), at start-up and then every 10 minutes it looks for a day without one, into `data/backups/plato-<timestamp>/`, the same as `npm run db:backup`, and keeps 30 learning days; other names in `backups/` stay. The server keeps answering while a backup is made. A backup that fails is logged in `plato.log` and tried again the next day, or when the service restarts. A backup is complete only when its folder has no `.tmp` ending. To restore one on the Mac (ChatGPT then shows _Not connected_, as after any restore), from the Plato folder:
 
   ```sh
