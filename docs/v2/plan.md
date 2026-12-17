@@ -203,6 +203,8 @@ A pure function tries left to right, then top to bottom, in 340 px, and takes th
 - The words on an arrow touch no other word, box or arrow.
 - An arrow is at least 20 px long, before a narrower page shrinks the diagram.
 
+Boxes without any arrow, as in F16, stand in one column in the order given.
+
 If neither layout passes, the description is shown as text. In the trial a line ran behind a box and gave a wrong meaning, which is why this is checked and not left to the eye. A prototype drew the storyboard's and the trial's diagrams at this size without crowding; it did not yet keep the words on arrows apart.
 
 ### Failures (FR-004, Edge Cases)
