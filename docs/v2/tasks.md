@@ -43,10 +43,11 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 3 — User Story 3 · Come back to a tutor who remembers (Priority: P1)
 
-- [ ] T006 [US3] The note, the records and the memory (plan: [After the lesson](plan.md#after-the-lesson-fr-007-fr-008)). Includes `after.md` and the worker. Settle in `decisions.md` before starting what happens when a memory text is full. Verify, with preparing made by the test:
+- [ ] T006 [US3] The note, the records and the memory (plan: [After the lesson](plan.md#after-the-lesson-fr-007-fr-008)). Includes `after.md` and the worker. Settle in `decisions.md` before starting how the tutor's lines are told from the learner's. Verify, with preparing made by the test:
   - SC-004: the note, the records, the marks and the grades; killed while the note is written, after a sleep, and the third failure.
   - SC-005: usage running out after the lesson, and the work completed once.
   - SC-006: a correction during a lesson and one during the tutor's update; a point due and one not due.
+  - With a memory text at 2,000 characters, an update that adds a line takes the place of the tutor's oldest lines, and every line the learner wrote is as it was. With all of it the learner's, nothing in it changes, and the note and the records are saved.
   - With no v2 lesson in the database, the worker makes no call in a day.
 - [ ] T007 [US3] Preparing a lesson (plan: [Preparing](plan.md#preparing-fr-008-fr-009); wireframes E). Includes `prepare.md`. Verify:
   - All of SC-007, SC-008's row for a lesson without sources and for correcting, and SC-001's material held for 3 minutes.
@@ -63,7 +64,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-004: Start pressed on two pages at once.
   - SC-002: code and formulas in the note and on the whole page. SC-004: the whole page opens from the note, and an ended lesson has no way to start it.
 - [ ] T009 [P] [US3] Settings (plan: [Today, the subject and Settings](plan.md#today-the-subject-and-settings-fr-010-fr-012); wireframes F and S1–S7). Preferences is not linked until T011. Verify:
-  - Each row of the wireframes' F table. A text changed and not saved is still there after changing tabs.
+  - Each row of the wireframes' F table, with 2,000 characters saved and 2,001 not, typed, pasted and entered with a Chinese keyboard. A text changed and not saved is still there after changing tabs.
   - SC-006: the texts saved here are given in the next lesson, and the tutor's update does not change a box being edited.
   - Connections shows the five states and the menu as today, without the plan line, and the return from ChatGPT lands there with its message.
 
@@ -89,7 +90,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - CI passes, and QA runs every case of SC-001 to SC-009 on the release build, on desktop and phone.
   - SC-010, on a test copy of the release beside the maintainer's own Plato, which she opens from her phone on another port of the private network. Two lessons, at least a day apart. The one who runs it asks her first, with T007's numbers as the cost; a line that fails is brought to her and not run again.
   - In the phone app on the Simulator, against that copy: a lesson with the keyboard open, locked and unlocked while the tutor writes, and a source's link, which opens Safari.
-  - After SC-010 passes and she agrees to the day: free space for two copies of her data is checked, her own Plato is upgraded, and whoever runs it checks which release answers, that the `before-v2-` copy is complete, and that ChatGPT is still connected. The test copy is then deleted with its credentials. Nobody chooses **Disconnect** there: whether that would also end her own Plato's login is not known (v1.6 T011).
+  - After SC-010 passes and she agrees to the day, and before she starts a subject on her own Plato: free space for two copies of her data is checked, her own Plato is upgraded, and whoever runs it checks which release answers, that the `before-v2-` copy is complete, and that ChatGPT is still connected. The subject she learned on the test copy is brought across, with its lessons, notes and reviews and what the tutor knows about her: both run the same release, and her v2 tables are still empty, so a script for this one time copies their rows while both are stopped, after a backup. It is tried first between two made-up copies. Her passcode, settings, ChatGPT connection and the `before-v2-` copy are as before. She opens both lessons there, and the next lesson is ready. Only then is the test copy deleted with its credentials. Nobody chooses **Disconnect** there: whether that would also end her own Plato's login is not known (v1.6 T011).
   - Record the results in `plan.md`.
 
   **Time reserved** — 3 days for QA after T012 merges, not cut: SC-010 alone needs two of them.

@@ -64,7 +64,7 @@ components/plato/tutor/       The page, the box, Today's blocks
 | `entry` | One thing on the page, in order: the tutor's piece or the learner's words. Rows are only added, except that a lesson with nothing said starts over empty |
 | `turn` | One model call of a lesson: its output items, the points it completed, tokens, time from Send to the first piece, how it ended |
 | `source` | Subject, address, title, fetched text, and the passages used |
-| `tutor_memory` | Two rows: what is known about the learner, and the tutor's own notes |
+| `tutor_memory` | Two rows: what is known about the learner, and the tutor's own notes; each with which of its lines the tutor wrote |
 
 - A lesson is **ready**, **open** or **ended**, read from its three times: started, closed by the tutor, ended. A unique index allows one lesson per subject that has not ended. This is what keeps a second lesson from being prepared or started (FR-008).
 - A lesson whose outline is not agreed is in its **meeting**: lesson 1 of a new subject, and the lesson started when every point is taught. The meeting is on the lesson's page and needs no table of its own. A prepared lesson is agreed from the start.
@@ -107,7 +107,7 @@ In this order, so that what never changes comes first. All of it goes in develop
 | Part | Limit |
 | --- | --- |
 | The instructions file | About 2,300 tokens |
-| What is known about the learner, and the tutor's notes, as copied when the lesson started | 2,000 characters each, which is also the most a box in Settings takes |
+| What is known about the learner, and the tutor's notes, as copied when the lesson started | 2,000 characters each |
 | The outline: each point with taught or not, the last grade, and due for review or not | 40 points |
 | The last lesson's note | |
 | The material: facts with ids, and what to be careful about | 3,000 tokens |
@@ -153,6 +153,8 @@ One worker does one job at a time. It finds its work in the tables at start-up, 
 - **Grades** — A grade is kept only if the point is taught, in this lesson or an earlier one, and the quoted words are in something the learner said after a piece about it. Plain matching is used, not `quoteFound`, which refuses anything under 12 characters ("懂了"). The rest are dropped.
 - **Schedule** — A point taught for the first time gets `initialSchedule`, an earlier one `applyReview`. Both exist and are unchanged. A point taught but never answered comes back the next day, with no grade.
 - **Memory** — The tutor returns lines to add and lines to replace, not a whole new text. The changes are applied to the text as it is when they are saved, not as it was when the call began. A line to replace that is no longer there is skipped, so a change the learner saved meanwhile stays.
+- **Whose line** — The tutor can replace only lines it wrote. A line the learner wrote or changed in Settings is the learner's from then on, and no update drops or shortens it.
+- **A full text** — Each text holds 2,000 characters. `after.md` is told how much room is left. When an update does not fit, the tutor's own oldest lines go until it does; when the learner's lines leave no room, the addition is dropped and the rest of the update is saved.
 - **Failure** — The job stops and its reason is kept for Today. It runs again when the learner presses Try again or opens the subject. 
 - **Cut off by a restart or by sleep** — It runs again by itself. A restart leaves the job marked running. Sleep shows as a 10 s timer that comes more than a minute late while the job runs; a call that fails then is run again. After 3 such runs the job counts as failed, so a crash cannot repeat a paid call for ever.
 
@@ -197,7 +199,7 @@ The tutor gives boxes, arrows, which box is inside which, and a description in w
 
 - One function gives a subject's state, following the wireframes' table from the top. Today and the subject's page both use it, so they cannot disagree.
 - **The last point taught, its note not saved yet** — `taught` is saved with its turn, so this function counts a point as taught if it is marked, or if a turn of an ended lesson without a saved note completed it. With none left, Today says Finished and that only the note is being written, also when that work has stopped. The tick in the outline reads the saved mark alone. Nothing more is stored.
-- Settings gets two tabs, each with its own address. Connections keeps today's `ConnectionSettings` with its five states and its menu; only the plan line on the card goes, and the words in the wireframes' G change. Preferences is the first tab, so the return from ChatGPT and the `router.replace("/settings")` after it must go to the Connections address, or its message is lost. In Preferences, saving replaces the text: what the learner wrote wins.
+- Settings gets two tabs, each with its own address. Connections keeps today's `ConnectionSettings` with its five states and its menu; only the plan line on the card goes, and the words in the wireframes' G change. Preferences is the first tab, so the return from ChatGPT and the `router.replace("/settings")` after it must go to the Connections address, or its message is lost. In Preferences, saving replaces the text: what the learner wrote wins. A box takes more than 2,000 characters while typing, since cutting text off breaks a Chinese keyboard and a paste; **Save** then saves nothing, says the text is too long, and keeps it in the box.
 
 ### Upgrade (FR-013)
 
@@ -237,6 +239,8 @@ The upgrade check, the daily backup's start and the type `PauseReason` move out 
 ### Building it without breaking `main`
 
 v2 is built beside v1 at addresses nothing links to, and its worker does nothing unless a v2 lesson exists. T011 switches over: Today, the navigation, the words of the wireframes' G, the upgrade steps above, and every page, action and start-up call of the courses goes. T012 then removes the code nothing calls any more. Until T011 `main` can still be installed as v1.6, and the learner's courses are not touched.
+
+The words v2 shows are kept in one file, `components/plato/tutor/words.ts`, as plain strings. Nothing more is built for another language now.
 
 The phone app does not change. A source is a panel in the page and no longer opens the app's sheet, which stays unused.
 
