@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plato v2 Wireframes: details</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.6 -apple-system,sans-serif;color:#111;background:#fff;padding:40px 32px 80px}
+main{width:1260px;margin:0 auto}
+h1{font-size:26px;line-height:1.35}
+.lead{margin-top:8px;max-width:760px}
+.key{margin-top:14px;display:flex;gap:28px;font-size:14px;color:#444}
+.key i{display:inline-block;vertical-align:middle;margin-right:8px}
+.key .k1{width:4px;height:18px;background:#111}.key .k2{width:22px;height:14px;border:2px solid #111}
+h2{font-size:20px;margin:48px 0 18px;padding-top:18px;border-top:1.5px solid #111}
+.row{display:grid;grid-template-columns:repeat(3,400px);gap:44px 30px}
+figure{width:400px}
+figure.wide{width:1260px}
+.stage{display:flex;gap:10px;align-items:flex-start;height:562px}
+.pbox{width:312px;height:562px;margin-left:12px;flex:none}
+.phone{width:390px;height:702px;transform:scale(.8);transform-origin:0 0;border:2px solid #111;border-radius:28px;position:relative;background:#fff}
+.hd{height:54px;border-bottom:1px solid #bbb;display:flex;align-items:center;padding:0 18px;gap:14px;font-size:16px;font-weight:600;position:relative;z-index:3;background:#fff;border-radius:26px 26px 0 0}
+.hd span:last-child{margin-left:auto;letter-spacing:1px}
+.view{position:absolute;left:0;right:0;top:54px;bottom:78px;overflow:hidden}
+.paper{position:absolute;left:0;right:0;top:0;padding:22px 22px 26px;font:16px/1.5 -apple-system,sans-serif}
+.paper>div{margin-bottom:16px}
+.paper>div:last-child{margin-bottom:0}
+.you{border-left:3px solid #111;padding-left:12px}
+.you small{display:block;font-size:12px;color:#666;line-height:1.5}
+.q{font-weight:600}
+sup{border:1px solid #999;border-radius:5px;font-size:10px;padding:0 4px;margin-left:3px;color:#555;line-height:1;vertical-align:3px}
+.paper svg{display:block;width:100%;max-width:340px;margin:0 auto}
+svg text{font:14px -apple-system,sans-serif;fill:#111;text-anchor:middle}
+svg .b{fill:#fff;stroke:#111;stroke-width:1.5}svg .n{fill:#ddd;stroke:#111;stroke-width:1.5}
+svg .l{stroke:#111;stroke-width:2;fill:none}svg .t{stroke:#111;stroke-width:1.5;fill:none}
+.doubt{border-bottom:2px dashed #111}
+.pick{display:flex;gap:10px;margin-top:10px}
+.btn{border:1.5px solid #111;border-radius:10px;height:44px;padding:0 16px;display:inline-flex;align-items:center;font-size:15px;white-space:nowrap;background:#fff}
+.btn.k{background:#111;color:#fff}.btn.off{border-color:#ccc;color:#aaa}
+.tabs{display:flex;gap:22px;border-bottom:1px solid #bbb}.tabs span{padding:6px 0 8px;color:#666;font-size:15px}.tabs .on{color:#111;font-weight:600;border-bottom:2px solid #111;margin-bottom:-1px}
+.caret{display:inline-block;width:2px;height:17px;background:#111;vertical-align:-3px;margin-left:2px}
+ol.out{list-style:none;padding:0;border-top:1px solid #bbb}
+ol.out li{border-bottom:1px solid #bbb;padding:8px 0;display:flex;gap:10px;align-items:baseline}
+ol.out li span{margin-left:auto;color:#666;font-size:14px;white-space:nowrap}
+.paper h3{font-size:20px;line-height:1.3}
+.paper h4{font-size:13px;color:#666;font-weight:600;margin-bottom:3px}
+.paper h4.two{display:flex;justify-content:space-between}.paper h4.two span{font-weight:400;display:flex;align-items:center;gap:3px}.paper h4.two svg{width:12px;height:12px;margin:0;fill:none;stroke:#666;stroke-width:1.5}
+.paper u{text-underline-offset:3px}
+.bar{position:absolute;left:0;right:0;bottom:0;height:78px;border-top:1px solid #bbb;background:#fff;border-radius:0 0 26px 26px;display:flex;gap:8px;align-items:center;padding:0 14px;z-index:3}
+.type{flex:1;min-width:0;height:44px;border:1.5px solid #999;border-radius:10px;padding:0 12px;display:flex;align-items:center;color:#777;font-size:16px;white-space:nowrap}
+.type.on{border-color:#111;color:#111}
+.rec{flex:1;font-size:15px}.rec b{display:inline-block;width:10px;height:10px;border-radius:50%;background:#111;margin-right:8px}
+.new{position:absolute;left:-12px;width:4px;background:#111;z-index:4}
+.mini{width:58px;flex:none;position:relative}
+.mini .m{width:58px;position:relative;border:1px solid #999;overflow:hidden;background:#fff}
+.mini .m .paper{width:390px;right:auto;transform:scale(.1487);transform-origin:0 0}
+.mini .w{position:absolute;left:-4px;width:66px;border:2px solid #111}
+.mini p{font-size:11px;color:#666;line-height:1.3;margin-bottom:8px;white-space:nowrap}
+figcaption{margin-top:14px;padding-left:12px;width:388px}
+figcaption b{display:block;font-size:17px;margin-bottom:4px}
+figcaption p{font-size:15px;line-height:1.55;display:flex;gap:10px}
+figcaption p span{flex:none;color:#666;width:48px}
+.wide .phone{width:1200px;height:760px;transform:none;border-radius:10px;margin-left:12px}
+.wide .hd{border-radius:8px 8px 0 0}.wide .paper{width:640px;left:278px;right:auto}
+.wide .bar{border-radius:0 0 8px 8px;padding:0 300px}
+.wide figcaption{width:800px}
+
+.hd .r{margin-left:auto;display:flex;gap:18px;align-items:center}.hd span:last-child{letter-spacing:0;margin-left:0}.hd span.r:last-child{margin-left:auto}
+.hd svg{width:20px;height:20px;fill:none;stroke:#111;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;display:block}
+.nobar .view{bottom:0}.kb .bar{bottom:236px;border-radius:0}.kb .view{bottom:314px}
+.keys{position:absolute;left:0;right:0;bottom:0;height:236px;border-top:1px solid #bbb;background:#f2f2f2;border-radius:0 0 26px 26px;z-index:3;color:#666;font-size:14px;display:flex;align-items:center;justify-content:center}
+.keys i{position:absolute;right:22px;bottom:18px;width:44px;height:44px;border:2px solid #111;border-radius:50%;background:#fff;display:grid;place-items:center}
+.keys svg{width:20px;height:20px;fill:none;stroke:#111;stroke-width:1.7;stroke-linecap:round}
+.page h2,.page h3{border:0;margin:0;padding:0}.page h2{font-size:26px;line-height:1.25}
+.sub{color:#666;font-size:14px}.ent{margin-left:auto;display:flex;align-items:center;font-weight:400;font-size:15px;position:relative}.ring::after{content:'';position:absolute;inset:-9px -13px;border:2px dashed #111;border-radius:22px}.sbj+.sbj{border-top:1px solid #bbb;padding-top:18px}.page .go{width:100%;justify-content:center;margin-top:14px;font-size:16px}
+.top{display:flex;align-items:center;font-weight:600}.li{display:flex;align-items:center;gap:10px;border-top:1px solid #bbb;padding:10px 0}.li:last-child{border-bottom:1px solid #bbb}.li b{font-weight:600}
+.chev{margin-left:auto;width:9px;height:14px;flex:none}.top .chev{margin-left:8px}.chev path{fill:none;stroke:#111;stroke-width:1.6}
+.paper svg.chev{width:9px;margin:0 0 0 auto}.paper .top svg.chev{margin:1px 0 0 8px}
+ol.out li i{font-style:normal;width:16px;flex:none}
+.area{border:1.5px solid #999;border-radius:10px;padding:10px 12px;font-size:15px;line-height:1.5;margin-top:4px}.area.on{border-color:#111}
+.wide .page .go{width:auto;min-width:200px}#s6 figure+figure{margin-top:44px}.wide .nobar .view,.wide.nobar .view{bottom:0}
+
+/* details.html */
+main{width:1260px}h2{font-size:22px;margin-top:56px}h3.t{font-size:16px;margin:28px 0 8px}
+main>p{max-width:820px;margin:8px 0}main>ul{max-width:820px;padding-left:20px}main>ul li{margin:6px 0}
+table{border-collapse:collapse;margin:14px 0 22px;font-size:14.5px;line-height:1.5;width:100%}
+th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}th{background:#f2f2f2;font-weight:600}td:first-child{white-space:nowrap}table.w td:first-child{white-space:normal}
+.row{margin:26px 0 10px}.dp{display:flex;flex-direction:column;transform:none!important;zoom:.8}.dp .view{position:relative;top:0;bottom:auto;flex:1;min-height:0}
+.dp .bar,.dp.kb .bar{position:static;height:auto;min-height:78px;flex-wrap:wrap;padding:16px 14px;align-items:flex-end;bottom:auto}.dp.kb .keys{position:relative;flex:none}.dp.nobar .view{border-radius:0 0 26px 26px}
+.ln{width:100%;font-size:14px;line-height:1.45;color:#444;padding:0 2px}.ln:has(u){padding-bottom:4px}.ln u{display:inline-block;margin-right:18px;color:#111;text-underline-offset:3px;padding-top:4px;white-space:nowrap}
+.type.grow{height:auto;min-height:44px;white-space:normal;display:block;padding:9px 12px;line-height:24px}
+.se{width:320px;height:568px}.dcap{padding-left:0;margin-top:12px}.dcap p{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;border-top:1.5px solid #111;border-radius:16px 16px 26px 26px;background:#fff;padding:18px 22px 26px;z-index:5;font-size:16px;line-height:1.5}.dim{position:absolute;inset:0;background:rgba(0,0,0,.35);border-radius:26px;z-index:4}
+.sheet .x,.pop .x{float:right;font-size:16px}.pq{border-left:1px solid #999;padding-left:12px;margin:12px 0;color:#333}
+.pop{position:absolute;width:360px;border:1.5px solid #111;border-radius:10px;background:#fff;padding:14px 16px;z-index:6;font-size:15px;line-height:1.5}
+.desk{width:1200px!important;height:560px!important;zoom:1!important;border-radius:10px!important}.desk .hd{border-radius:8px 8px 0 0}.desk .paper{width:640px;left:278px;right:auto}.desk .bar{padding:16px 300px;border-radius:0 0 8px 8px}
+</style></head><body><main>
+<h1>Plato v2 wireframes: details</h1>
+<p class="lead">The states, rules and sizes behind the <a href="index.html">storyboard</a>. Where the two differ, this page holds. FR and Edge Cases are those of <code>spec.md</code>; F1 to F29 are the storyboard’s frames. Everything is drawn in black lines: colours, type, dark mode and focus rings are the app’s own.</p>
+
+<h2>Where each requirement is drawn</h2>
+<table>
+<tr><th>Requirement</th><th>Storyboard</th><th>Here</th></tr>
+<tr><td>FR-001 Start a subject</td><td>F1, F22</td><td>A, C3</td></tr>
+<tr><td>FR-002 Agree on the outline</td><td>F2 to F5</td><td>No extra screen: when the teacher isn’t sure, it asks again on the page</td></tr>
+<tr><td>FR-003 One page, piece by piece</td><td>F5 to F11, F14 to F16, F28</td><td>B</td></tr>
+<tr><td>FR-004 The learner writes, or stops the teacher</td><td>F6 to F9, F16</td><td>A, A4, B</td></tr>
+<tr><td>FR-005 Stop after each point</td><td>F5, F10, F15</td><td>–</td></tr>
+<tr><td>FR-006 Time</td><td>F11</td><td>A6, B</td></tr>
+<tr><td>FR-007 After the lesson</td><td>F11, F12, F14, F19, F24</td><td>C, D</td></tr>
+<tr><td>FR-008 Prepare one lesson</td><td>F12, F13</td><td>B, C</td></tr>
+<tr><td>FR-009 Sources</td><td>F15</td><td>E</td></tr>
+<tr><td>FR-010 What the teacher knows</td><td>F20, F21</td><td>F</td></tr>
+<tr><td>FR-011 Teaching instructions</td><td>No screen</td><td>No screen</td></tr>
+<tr><td>FR-012 Today and the subject’s page</td><td>F13, F17, F18, F22 to F27, F29</td><td>C, D</td></tr>
+<tr><td>FR-013 Moving to v2</td><td>–</td><td>C3, G</td></tr>
+<tr><td>Edge Cases</td><td>F12, F24</td><td>A2, A3, A5, A6, and C</td></tr>
+</table>
+
+<h2>A. The box at the bottom (FR-001, FR-004)</h2>
+<p>The same in the first meeting, in every lesson and when an outline is finished: one box and one button. Find the state from the top; the first row that fits holds.</p>
+<table>
+<tr><th>State</th><th>Box</th><th>Button</th><th>Line above the box</th></tr>
+<tr><td>The lesson ended while its page was open: at its limit, or after 30 minutes (A6)</td><td>Its text stays, can’t be edited</td><td>Send, off</td><td>This lesson has ended.</td></tr>
+<tr><td>Can’t reach Plato (A2)</td><td>Its text stays and can be edited</td><td>Send, off</td><td>Can’t reach Plato. What you write is kept.</td></tr>
+<tr><td>The teacher is writing (F9)</td><td>“Writing…”, or its text if it has any; can’t be edited</td><td>Stop</td><td>None</td></tr>
+<tr><td>Usage ran out (A3)</td><td>As in the last two rows</td><td>As in the last two rows</td><td>ChatGPT usage limit reached. This page is saved. <u>Manage usage</u> <u>Try again</u></td></tr>
+<tr><td>ChatGPT is not connected, or refuses (A5)</td><td>As in the last two rows</td><td>As in the last two rows</td><td>Plato can’t use your ChatGPT account. This page is saved. <u>Open Settings</u> <u>Try again</u></td></tr>
+<tr><td>The teacher’s turn failed for another reason</td><td>As in the last two rows</td><td>As in the last two rows</td><td>Your teacher couldn’t finish. This page is saved. <u>Try again</u></td></tr>
+<tr><td>There is text (F8)</td><td>The text</td><td>Send, black</td><td>None</td></tr>
+<tr><td>Empty (F1)</td><td>“Say it or type it…”</td><td>Send, off</td><td>None</td></tr>
+</table>
+<div class="row" id="rA"></div>
+<h3 class="t">Rules</h3>
+<ul>
+<li><b>Size.</b> The box is 44 px high and grows with its text to five lines, then scrolls inside. Its text is 16 px: an iPhone zooms the page for anything smaller. Spaces alone don’t count as text.</li>
+<li><b>Keyboard.</b> When the phone’s keyboard opens or the box grows, the page moves up so that the end of the teacher’s last question stays above the box. The keyboard closes on Send.</li>
+<li><b>Enter.</b> On a computer Enter sends and Shift+Enter starts a new line. On a phone the return key starts a new line. Enter that picks a word while typing Chinese or Japanese never sends.</li>
+<li><b>Sending.</b> What the learner sent leaves the box and shows on the page once Plato has saved it. If it could not be saved, it stays in the box. It is never on the page twice.</li>
+<li><b>Text not sent</b> is kept on the device for that lesson, also after a reload, until it is sent or the lesson ends. If the page is open when the lesson ends, the text stays in the box until the learner leaves the page (A6).</li>
+<li><b>Back online.</b> The line goes away by itself and the page shows what the teacher wrote meanwhile. Nothing is sent by itself.</li>
+<li><b>Try again</b> has the teacher go on from the last thing on the page. Sending something does the same, and so does Continue on Today when the teacher’s last turn is missing. The line stays until the teacher writes again, or shows again if it still can’t; nothing is tried by itself.</li>
+<li><b>Line above the box.</b> 14 px. It sits 13 px above the box, measured from the bottom of its words, or from the underline when its last row is links. The 44 px to tap on a link reach up from the box, never into it.</li>
+<li><b>Stop.</b> A piece that isn’t finished is not shown. On a computer the cursor goes back to the box after Stop and after each turn, unless the learner is elsewhere on the page; on a phone the keyboard stays closed.</li>
+</ul>
+
+<h2>B. The page (FR-003, FR-006)</h2>
+<table>
+<tr><th>On the page</th><th>How it looks</th></tr>
+<tr><td>Text</td><td>16 px, lines 24 px, 16 px between pieces. <b>Bold</b> for a new term.</td></tr>
+<tr><td>A question to the learner</td><td>The same size, in bold. At most one waits for an answer at a time.</td></tr>
+<tr><td>What the learner said</td><td>“You” in 12 px above it, a 3 px line at its left, exactly as sent, line breaks included.</td></tr>
+<tr><td>Diagram</td><td>Boxes and arrows, 340 px wide at most, in the middle. On a narrower page it shrinks to fit and is never cut; on a 320 px phone its 14 px words are 11 px.</td></tr>
+<tr><td>Outline</td><td>One row a point, with a number. “Leaving out:” below it.</td></tr>
+<tr><td>Source number</td><td>After its sentence, at least 44 × 44 px to tap on a phone. The first lesson has none until its material is ready. A number that is not among the subject’s sources is not shown.</td></tr>
+</table>
+<ul>
+<li><b>Scrolling.</b> The page follows the writing, but never past the learner’s last message: a long answer is read from its start. If the learner scrolls up, it stops following until their next message.</li>
+<li><b>Coming back</b> to a lesson opens it at the teacher’s last question.</li>
+<li><b>✕</b> leaves at once, with no question asked. If the teacher was writing, it finishes that turn. What leaving does to the lesson is in C.</li>
+<li><b>Title.</b> “New subject” until the teacher has named the subject, then its name, and “· Lesson 1” once the lesson starts. A long name is cut with “…”, the lesson number never.</li>
+<li><b>Time.</b> No clock is shown. When time is up, or Plato ends a lesson that runs far over it, the last piece closes the lesson as in F11. When Plato ended it, the box is then as in A6.</li>
+</ul>
+
+<h2>C. Today (FR-007, FR-008, FR-012)</h2>
+<p>One block a subject, the one last worked on first. The first block’s Start or Continue is black, the others are outlined. What is below the title is always 14 px, grey. Find the state from the top; the first row that fits holds.</p>
+<table>
+<tr><th>State of the subject</th><th>Title</th><th>Below it</th><th>Button</th></tr>
+<tr><td>A talk that isn’t finished: the first meeting (C1), or what to learn next once every point is taught</td><td>First meeting, or What’s next</td><td>You left partway, or ChatGPT usage limit reached</td><td>Continue, however long it has been</td></tr>
+<tr><td>Usage ran out in the lesson (C1)</td><td>This lesson</td><td>ChatGPT usage limit reached</td><td>Continue, however long it has been</td></tr>
+<tr><td>The lesson is waiting (F24; see Leaving)</td><td>This lesson</td><td>You left partway</td><td>Continue</td></tr>
+<tr><td>The work after the lesson stopped (C2, C4)</td><td>Next lesson, or Outline finished</td><td>The words in the next table</td><td>Try again, outlined</td></tr>
+<tr><td>That work is going on (F12, C4)</td><td>Next lesson, or Outline finished</td><td>The words in the next table</td><td>None</td></tr>
+<tr><td>Every point is taught (F26)</td><td>Outline finished</td><td>Start to choose what’s next</td><td>Start</td></tr>
+<tr><td>Ready (F13)</td><td>Next lesson</td><td>About 15 min, the length agreed with the teacher</td><td>Start</td></tr>
+</table>
+<p>The words say only what is left to do. With every point taught there is no next lesson to prepare, so only the note is left.</p>
+<table class="w">
+<tr><th>The work</th><th>The note and the next lesson are left</th><th>Only the next lesson is left</th><th>Only the note is left, every point is taught</th></tr>
+<tr><td>Going on</td><td>Your teacher is writing your note and preparing this lesson. You can close Plato.</td><td>Your teacher is preparing this lesson. You can close Plato.</td><td>Your teacher is writing your note. You can close Plato.</td></tr>
+<tr><td>Stopped, usage ran out</td><td>ChatGPT usage limit reached before your teacher finished your note and this lesson. <u>Manage usage</u></td><td>ChatGPT usage limit reached before your teacher finished preparing this lesson. <u>Manage usage</u></td><td>ChatGPT usage limit reached before your teacher finished your note. <u>Manage usage</u></td></tr>
+<tr><td>Stopped, ChatGPT is not connected or refuses</td><td>Plato can’t use your ChatGPT account, so your note and this lesson aren’t finished. <u>Open Settings</u></td><td>Plato can’t use your ChatGPT account, so this lesson isn’t prepared. <u>Open Settings</u></td><td>Plato can’t use your ChatGPT account, so your note isn’t finished. <u>Open Settings</u></td></tr>
+<tr><td>Stopped for another reason</td><td>Your teacher couldn’t finish your note and this lesson.</td><td>Your teacher couldn’t prepare this lesson.</td><td>Your teacher couldn’t finish your note.</td></tr>
+</table>
+<div class="row" id="rC"></div>
+<h3 class="t">Rules</h3>
+<ul>
+<li><b>Leaving.</b> Once the teacher has closed the lesson, ✕ ends it: the block goes straight to F12. In every other case the lesson waits and the block says Continue: ✕ before that, and closing Plato, locking the phone or losing the connection at any time. Unless usage ran out, it ends 30 minutes after the learner was last there, and the block changes to F12, also while Today is open.</li>
+<li><b>Nothing said.</b> After ✕ the block is Ready at once, with the same lesson. After closing Plato, locking the phone or losing the connection it says Continue, and is Ready again after the 30 minutes. A first meeting left without a word adds no subject.</li>
+<li><b>Continue</b> opens the page. If the teacher’s last turn is missing, because usage ran out, ChatGPT was not connected or it failed, the teacher goes on at once. If it still can’t, the page shows why, as in A.</li>
+<li><b>Try again</b> finishes the work that is left, and so does opening the subject’s page. The block says the work is going on, then changes by itself when it is done. If it stops again, the block is as before.</li>
+<li><b>Notes ›</b> shows once the outline is agreed. It opens the subject’s page (D).</li>
+<li><b>ChatGPT not connected.</b> Start, Continue and + open the app’s dialog “Fix your ChatGPT connection” (Not now, Go to Settings), and nothing starts.</li>
+<li><b>First visit.</b> The very first time, Plato opens straight to F1. Left without a word, and every other time there is no subject, such as after moving to v2, Today is C3.</li>
+</ul>
+
+<h2>D. The subject’s page and its notes (FR-007, FR-012)</h2>
+<div class="row" id="rD"></div>
+<ul>
+<li>The bar at the bottom of the subject’s page has the button and state of the subject’s block on Today, so the two never differ. It has no title, so it says “lesson 3” for “this lesson” (D3).</li>
+<li>A point is ticked once the note of the lesson that taught it is saved, not before. The tick means taught, not remembered: a point the learner wasn’t asked about has it too. The outline changes when the teacher and the learner change it, in a lesson.</li>
+<li>Notes are newest first. Before the first lesson has ended, the list says “No notes yet.”</li>
+<li>Until its note is saved, a lesson’s row says “Your teacher is writing this note” (D3), or “Note not finished” if that work stopped, and opens the whole page.</li>
+<li>A note has the diagram, Your explanation, Where you got stuck and Think about it until next time. A part with nothing in it is left out; the question is always there.</li>
+<li>What you said opens and closes in place. See the whole page opens D2, and ‹ goes back to the note.</li>
+<li>An ended lesson has no Start anywhere.</li>
+</ul>
+
+<h2>E. A source (FR-009)</h2>
+<div class="row" id="rE"></div>
+<div id="rW"></div>
+<ul>
+<li>The panel has the source’s number, its title, the passage used and a link named after the site. The link opens in a new tab; in the phone app it opens as in v1.6 wireframes E.</li>
+<li>✕, Esc or a press outside closes it, the page has not moved, and focus is back on the number.</li>
+<li>When preparing finds no material, the lesson is Ready on Today like any other. It has no numbers, and the teacher says so at its start.</li>
+<li>Numbers start at 1 in each lesson. They work the same in a lesson, in a note and on the whole page.</li>
+</ul>
+
+<h2>F. Settings (FR-010)</h2>
+<table>
+<tr><th>Preferences</th><th>What shows</th></tr>
+<tr><td>Nothing written yet</td><td>In each box, in grey: “Your teacher writes this after your first lesson. You can write here too.”</td></tr>
+<tr><td>Nothing changed</td><td>Save, off. “Used from your next lesson” next to it.</td></tr>
+<tr><td>Changed (F20)</td><td>Save, on. One Save for both boxes.</td></tr>
+<tr><td>Saved</td><td>Save, off. “Saved. Used from your next lesson”.</td></tr>
+<tr><td>Couldn’t save</td><td>Save stays on, the text stays in the box. “Couldn’t save. Try again.” next to it.</td></tr>
+</table>
+<ul>
+<li>Preferences is the first tab. A link to Settings about the connection opens Connections. Each tab has its own address, so a reload stays on it.</li>
+<li>The teacher’s update after a lesson never replaces what the learner saved meanwhile, and never changes a box while the learner is editing it. Save keeps what is in the box.</li>
+<li>Changing tabs keeps text that isn’t saved. The boxes grow with their text.</li>
+<li>Connections has everything today’s Settings page has: the account, plan usage, Disconnect and every message (v1.6). F21 draws only its first line. Only the words in G change.</li>
+</ul>
+
+<h2>G. Words that change because courses are gone (FR-013)</h2>
+<table class="w">
+<tr><th>Where</th><th>Today</th><th>v2</th></tr>
+<tr><td>The offer on the first visit</td><td>Build courses with your ChatGPT plan</td><td>Learn with your ChatGPT plan</td></tr>
+<tr><td>Settings, not connected</td><td>Connect to build courses with your ChatGPT plan</td><td>Connect to learn with your ChatGPT plan</td></tr>
+<tr><td>Settings, not connected, on a server</td><td>Connect from your computer to build courses with your ChatGPT plan</td><td>Connect from your computer to learn with your ChatGPT plan</td></tr>
+<tr><td>Settings, plan usage off</td><td>Plan usage is off. Allow it in ChatGPT to build courses.</td><td>Plan usage is off. Allow it in ChatGPT to have lessons.</td></tr>
+<tr><td>Settings, session not accepted</td><td>ChatGPT no longer accepts this account’s session. Reconnect it to build courses.</td><td>ChatGPT no longer accepts this account’s session. Reconnect it to have lessons.</td></tr>
+<tr><td>After disconnecting</td><td>Disconnected. Your courses stay available.</td><td>Disconnected. Your notes stay available.</td></tr>
+<tr><td>The disconnect dialog</td><td>A running build pauses and your courses stay.</td><td>Lessons stop and your notes stay.</td></tr>
+<tr><td>Fix your ChatGPT connection</td><td>Your request is saved. …</td><td>Your teacher needs it for lessons.</td></tr>
+</table>
+
+<h2>H. Sizes and access</h2>
+<ul>
+<li>The header is 54 px high and the bottom bar 78 px, more when its box grows or a line shows. The phone’s safe area is added to both.</li>
+<li>On a computer the page and the box share one column, 640 px wide with 22 px inside it each side. From 768 px up the widths are as in F28 and F29; below that, as on the phone.</li>
+<li>Every button, tab, link in a line above the box, Notes ›, row and ✕ is at least 44 px high to tap on a phone.</li>
+<li>A screen reader hears each finished piece once, as it arrives, and each line above the box when it shows. A diagram has a description in words, written by the teacher.</li>
+<li>Tab goes in this order: ✕, the page’s source numbers, the links above the box, the box, the button. The button that is off is skipped.</li>
+</ul>
+</main><script>
+
+const box=(x,y,w,t,c='b')=>`<rect class="${c}" x="${x}" y="${y}" width="${w}" height="40" rx="8"/><text x="${x+w/2}" y="${y+25}">${t}</text>`;
+const arr=(x1,y1,x2,y2)=>{const a=Math.atan2(y2-y1,x2-x1),c=Math.cos(a),s=Math.sin(a),bx=x2-9*c,by=y2-9*s;
+ return `<path class="l" d="M${x1} ${y1}L${bx} ${by}"/><path d="M${x2} ${y2}L${bx-5*s} ${by+5*c}L${bx+5*s} ${by-5*c}Z"/>`};
+const svg=(h,b)=>`<svg viewBox="0 0 340 ${h}">${b}</svg>`;
+const F1=svg(164,box(4,4,84,'Orders')+box(4,62,84,'Riders')+box(4,120,84,'Tracking')+box(252,62,84,'Maps')+arr(93,24,247,72)+arr(93,82,247,82)+arr(93,140,247,92));
+const F2=svg(164,[['Orders',4],['Riders',62],['Tracking',120]].map(([t,y],i)=>box(4,y,78,t)+box(86,y,52,'proxy','n')+arr(143,y+20,197,72+i*10)).join('')+box(202,62,52,'proxy','n')+box(258,62,78,'Maps'));
+const line=(y,p,c)=>box(4,y,78,'Orders')+box(86,y,52,p,c)+arr(143,y+20,197,y+20)+box(202,y,52,p,c)+box(258,y,78,'Maps');
+const F3=svg(48,line(4,'?','n'));
+const F4=svg(156,box(130,4,80,'istiod','n')+arr(152,48,117,107)+arr(188,48,223,107)+`<text x="104" y="76">rules</text>`+line(112,'proxy','b'));
+const man=(x,d='')=>`<g ${d}><circle class="t" cx="${x}" cy="24" r="10"/><path class="t" d="M${x} 34V66M${x} 66l-10 22M${x} 66l10 22M${x} 46l-12 10M${x} 46l12 4"/></g>`;
+const sheet=x=>`<rect class="n" x="${x}" y="38" width="18" height="24"/><path class="t" d="M${x+4} 45h10M${x+4} 50h10M${x+4} 55h6"/>`;
+const boss=`<rect x="110" y="4" width="120" height="40" rx="8" fill="#fff" stroke="#111" stroke-width="1.5" stroke-dasharray="5 4"/><text x="170" y="29">Boss, at lunch</text>`;
+const F5=svg(52+64,boss+[2,117,232].map(x=>box(x,72,58,'Worker')+box(x+59,72,47,'rules','n')).join(''));
+const T=h=>`<div>${h}</div>`, Y=h=>`<div class="you"><small>You</small>${h}</div>`, Q=h=>`<div class="q">${h}</div>`;
+const car='<span class="caret"></span>', chev='<svg class="chev" viewBox="0 0 9 14"><path d="M1.5 1.5L7.5 7l-6 5.5"/></svg>';
+const say='<span class="type">Say it or type it…</span><span class="btn off">Send</span>', send=s=>`<span class="type on">${s}${car}</span><span class="btn k">Send</span>`,
+ writing='<span class="type">Writing…</span><span class="btn">Stop</span>';
+const ANY=t=>Q('Is it clear '+t+'?');
+const out=(l,leave)=>T(`<ol class="out">${l.map((x,i)=>`<li>${i+1}. ${x}</li>`).join('')}</ol>`)+`<div class="sub">Leaving out: ${leave}</div>`;
+const STOPQ='If istiod stops for a minute, can Orders still reach Maps?';
+const P=['Why each program gets a helper','Who gives the helpers their rules','How programs prove who they are','Trying a new version on a few people','Finding out where it went wrong'];
+// the page: each step is [drops the last block?, new blocks, bar, title]
+const L1=[
+ [0,[Q('What do you want to learn?'),Y('I want to learn Istio'),Q('Good. Did it come up at work, or are you just curious?')],say,'New subject'],
+ [0,[Y('People at work keep mentioning it. I don’t know what it does.'),Q('How far do you want to go: enough to follow them, or enough to run it yourself?'),Y('Just follow them.'),
+  Q('Do you write programs yourself?'),Y('Front-end, yes. Not much back-end.'),Q('How long should a lesson be?')],say,'Istio'],
+ [0,[Y('Fifteen minutes.'),T('Then this is what I’d teach you:'),out([P[0],P[1],P[2],P[3]],'installing it, writing its settings'),Q('Does this look right?')],say,'Istio'],
+ [0,[Y('Skip number 4. I’d like to know how to find out what went wrong.'),T('Sure. Changed:'),out([P[0],P[1],P[2],P[4]],'installing it, writing its settings, trying new versions'),Q('Does this look right?')],say,'Istio'],
+ [0,[Y('Yes'),T('Let’s start with the problem it solves. A food delivery app isn’t one program but many. Three of them keep asking Maps for directions.'),T(F1),
+  T('Sometimes Maps is too busy to answer. So each of the three teams wrote its own code to try again.'),ANY('why all three teams wrote the same code')],say,'Istio · Lesson 1'],
+ [0,[Y('Yes, clear'),Q('The same code, written three times. How would you avoid that?')],say],
+ [0,[Y('Wait, why would Maps be busy?'),T('Too many programs asked at the same moment. A second later it may be free, so asking again often works.'),
+  Q('Back to mine: how would you avoid writing the same code three times?')],say],
+ [0,[],send('Write it once and sha'),0,1],
+ [0,[Y('Write it once and share it?'),T('That works, and many companies do it. But every team still has to add it, and write it again in its own language.')],writing],
+ [0,[T('Istio keeps it outside the programs. Each one gets a small helper that passes its messages on, and tries again when there’s no answer. The helper is called a <b>proxy</b>.'),T(F2),ANY('what the proxy does for a program')],say],
+ [0,[Y('Clear'),Q('So what does the Orders team no longer have to write?'),Y('The code that tries again. The proxy next to it does that.'),
+  T('Exactly. That’s our fifteen minutes. Next time: who gives the helpers their rules.')],say]];
+const L2=[
+ [0,[T('Last time, every program got a helper. Here are two of them, with the name rubbed out.'),T(F3),Q('When Maps doesn’t answer, what does the helper next to Orders do?')],say,'Istio · Lesson 2'],
+ [0,[Y('That’s the proxy. It tries again for Orders.'),T('Right. How does it know how many times? You write the rule once, and a program called <b>istiod</b> sends it to every proxy.<sup>1</sup>'),T(F4),ANY('how the rules get to every proxy')],say],
+ [0,[Y('Clear'),Q(STOPQ),Y('I don’t get it'),T('Let’s try it with people. A boss writes down the rules, gives every worker a copy, then goes out for lunch.'),T(F5),
+  Q('With the boss away, can the workers still follow the rules?')],say]];
+const C={
+1:['The teacher speaks first','You open Plato for the first time and say you want to learn Istio.','The teacher asks why, in the language you wrote in. To learn something else later, press + at the top of Today.'],
+2:['One question at a time','You answer them one by one.','The teacher asks how far you want to go, what you know, and last how long a lesson should be.'],
+3:['See the outline first','You say fifteen minutes.','The teacher lists the four points to teach, with what is left out below, and asks if it looks right.'],
+4:['Say what to change','You ask for another number 4.','The teacher writes it again. The point you dropped is now in what is left out.'],
+5:['You agree, the lesson starts','You say yes.','Same page, further down: the teacher starts. After one point it stops, and only asks if that point is clear.'],
+6:['Clear, so go on','You say it’s clear.','The teacher asks you a question.'],
+7:['Ask your own first','You don’t answer, and ask something else.','The teacher answers you, then goes back to its question.'],
+8:['Speak with the keyboard’s microphone','You tap the box, tap the keyboard’s microphone and talk.','Your words appear in the box, with the teacher’s question still in view. Once there is text, Send turns black. Typing works too.'],
+9:['The teacher is writing','You press Send.','Your words stay on the page. The teacher writes on, piece by piece. Stop takes the place of Send; it stops the writing and keeps what is there.'],
+10:['One more point, one more stop','You don’t press Stop and wait.','Every program in the picture now has a grey proxy. The teacher stops again and asks if that is clear.'],
+11:['Time’s up','You say it’s clear and answer one more question.','Fifteen minutes are over. The teacher says what comes next time and stops. You can still ask.'],
+12:['The teacher does the rest','You press ✕ at the top left and are back on Today.','The teacher is writing the note and preparing the next lesson, so there is no Start yet. You can close Plato.'],
+13:['Open it to the next lesson','You open Plato the next day.','The next lesson is ready, and Start is there.'],
+14:['Last time’s lesson first','You press Start.','A new page. The teacher starts with what you learned: the same picture, with the name missing.'],
+15:['On to the next point','You get it right.','The picture now has istiod. The small 1 after a sentence is its source; press it to read the passage. Then the teacher stops again.'],
+16:['Didn’t get it? Another way','The teacher asks you a question, and you say you don’t get it.','It doesn’t repeat itself. It asks again with a boss and workers.'],
+17:['What you learned is in Notes','After lesson 2, back on Today, you press Notes next to Istio (ringed).','Start is for the next lesson, Notes for the past ones.'],
+18:['The Istio page','You pressed Notes.','The outline is at the top, with the points already taught ticked. Each lesson’s note is below it. The next lesson is at the bottom.'],
+19:['A lesson becomes a note','You press the first note, lesson 2.','The long page is now short. The teacher tidied what you explained; your own words are in What you said.'],
+20:['What the teacher knows about you','You press the gear and add a sentence to the second text.','Settings has tabs. Preferences is two texts you edit directly. Press Save, and the next lesson uses them.'],
+21:['Connections have their own tab','You press Connections.','Only the ChatGPT connection is here.'],
+22:['Learn something else too','You press + on Today and say you want to read music.','A new page, and the teacher starts from the first question. Nothing changes in Istio.'],
+23:['Two subjects on Today','You finish the first music lesson and are back on Today.','Each subject has its own next lesson and Start. The one you just worked on is first.'],
+24:['Leave partway','You start Istio, and press ✕ halfway.','Istio now says Continue. Within half an hour you go on from the same place. After that the lesson has ended, and the teacher writes the note.'],
+25:['Take the other one','You press Start under the music lesson.','Music has its own page and goes on from its own last lesson.'],
+26:['All four points done','You finish the last point. Once your teacher has written the note, you look at Today.','Istio stays, and so do its Notes. Until you press Start, nothing happens.'],
+27:['Want more? Talk again','A few days later you press Start.','The teacher asks what you want to learn next, as in the first meeting, and adds it to the outline.'],
+28:['A lesson on a computer, only wider','You type your answer on a computer.','Still one page in the middle, with the same box below it.'],
+29:['Today on a computer','You open Plato on a computer.','The same page as on the phone, with no sidebar.'],
+};
+const ic={sun:'<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 010 14z" fill="#111"/></svg>',
+ gear:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.0 10.1L21.5 10.4L21.5 13.6L19.0 13.9L18.2 15.6L19.8 17.5L17.5 19.8L15.6 18.2L13.9 19.0L13.6 21.5L10.4 21.5L10.1 19.0L8.4 18.2L6.5 19.8L4.2 17.5L5.8 15.6L5.0 13.9L2.5 13.6L2.5 10.4L5.0 10.1L5.8 8.4L4.2 6.5L6.5 4.2L8.4 5.8L10.1 5.0L10.4 2.5L13.6 2.5L13.9 5.0L15.6 5.8L17.5 4.2L19.8 6.5L18.2 8.4Z"/></svg>',
+ plus:'<svg viewBox="0 0 20 20"><path d="M10 3v14M3 10h14"/></svg>',back:'<svg viewBox="0 0 20 20"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg>',
+ mic:'<svg viewBox="0 0 20 20"><rect x="7" y="2" width="6" height="10" rx="3"/><path d="M4 9.5a6 6 0 0012 0M10 15.5V18"/></svg>'};
+const home=`<div class="hd"><span>Plato</span><span class="r">${ic.sun}${ic.gear}${ic.plus}</span></div>`, less=t=>`<div class="hd"><span>✕</span><span>${t}</span></div>`, sub=t=>`<div class="hd"><span>${ic.back}</span><span>${t}</span></div>`;
+const row=(a,b)=>`<div class="li"><div><b>${a}</b><div class="sub">${b}</div></div>${chev}</div>`;
+const head=(name,o)=>`<div class="top">${name}<span class="ent${o?' ring':''}">Notes${chev}</span></div>`;
+const sbj=(name,title,sub,btn,k,o)=>`<div class="sbj">${head(name,o)}<h3 style="margin-top:6px">${title}</h3><div class="sub">${sub}</div><span class="btn${k?' k':''} go">${btn}</span></div>`;
+const M='What the notes on the lines are called', today=n=>`<div><h2>Today</h2></div>`+[
+ `<div>${head('Istio')}<h3 style="margin-top:6px">${P[1]}</h3><div class="sub">Your teacher is writing your note and preparing this lesson. You can close Plato.</div></div>`,
+ sbj('Istio',P[1],'About 15 min','Start',1),
+ sbj('Reading music',M,'About 15 min','Start',1)+sbj('Istio',P[2],'About 15 min','Start'),
+ sbj('Istio',P[2],'You left partway','Continue',1)+sbj('Reading music',M,'About 15 min','Start'),
+ sbj('Istio',P[2],'About 15 min','Start',1,1),
+ sbj('Istio','Outline finished','Start to choose what’s next','Start',1)+sbj('Reading music',M,'About 15 min','Start')][n];
+const subject=`<div><h4>Outline</h4><ol class="out">${[P[0],P[1],P[2],P[4]].map((x,i)=>`<li><i>${i<2?'✓':''}</i>${i+1}. ${x}</li>`).join('')}</ol><div class="sub" style="margin-top:8px">Leaving out: installing it, writing its settings, trying new versions</div></div>
+ <div><h4>Notes</h4>${row(P[1],'Lesson 2 · Today')}${row(P[0],'Lesson 1 · Yesterday')}</div>`;
+const note=`<div><h3>${P[1]}</h3></div>`+T(F4)+`<div><h4 class="two">Your explanation<span>What you said<svg viewBox="0 0 12 12"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></span></h4>Each program has a proxy that passes its messages on and tries again when there’s no answer. The rules are written once, and istiod sends them to every proxy. If istiod stops, messages still get through; only new rules don’t.</div>
+ <div><h4>Where you got stuck</h4>istiod stops, but messages still get through. Think of the boss at lunch: every worker has a copy of the rules.</div>
+ <div><h4>Think about it until next time</h4><span class="q">How does Maps know it’s really Orders asking?</span></div><div><u>See the whole page</u></div>`;
+const tabs=n=>`<div><h2>Settings</h2></div><div class="tabs">${['Preferences','Connections'].map((t,i)=>`<span class="${i==n?'on':''}">${t}</span>`).join('')}</div>`;
+const set1=tabs(0)+`<div><h4>What your teacher knows about you</h4><div class="area">Writes front-end code, new to back-end. Wants to follow Istio talk at work, not run it. Fifteen minutes a lesson.</div></div>
+ <div><h4>How your teacher teaches you</h4><div class="area on">Start from the problem it solves. When something doesn’t land, use people and everyday things. Draw more.${car}</div></div>
+ <div style="display:flex;align-items:center;gap:12px"><span class="btn">Save</span><span class="sub">Used from your next lesson</span></div>`;
+const set2=tabs(1)+`<div style="display:flex;align-items:center"><b>ChatGPT</b><span class="sub" style="margin-left:auto">Connected</span></div>`;
+
+const flat=l=>{const d=document.createElement('div');d.innerHTML=l.join('');return [...d.children].map(e=>e.outerHTML)};
+// one frame: d(root, id, title, text, {hd, body, bar, kb, se, desk, over, cls, from})
+function d(root,id,title,text,o){const f=document.createElement('figure');f.id=id;if(o.desk)f.className='wide';root.append(f);
+ f.innerHTML=`<div class="phone dp${o.kb?' kb':''}${o.se?' se':''}${o.desk?' desk':''}${o.bar?'':' nobar'}">${o.hd}<div class="view"><div class="paper${o.cls?' '+o.cls:''}">${o.body}</div></div>${o.bar?`<div class="bar">${o.bar}</div>`:''}${o.kb?`<div class="keys">The phone’s own keyboard</div>`:''}${o.over||''}</div><figcaption class="dcap"><b>${id}. ${title}</b><p>${text}</p></figcaption>`;
+ const v=f.querySelector('.view'),p=v.firstChild;if(o.cls!=='page')p.style.top=-Math.max(0,p.offsetHeight-v.offsetHeight)+'px';f.dataset.cut=o.cls==='page'?Math.min(0,v.offsetHeight-p.offsetHeight):0}
+const L='Istio · Lesson 1', base=[T('Sometimes Maps is too busy to answer. So each of the three teams wrote its own code to try again.'),ANY('why all three teams wrote the same code'),Y('Yes, clear'),Q('The same code, written three times. How would you avoid that?')].join('');
+const ans=base+Y('Write it once and share it?');
+const ln=(t,...l)=>`<div class="ln">${t}<br>${l.map(x=>`<u>${x}</u>`).join('')}</div>`, off=t=>`<span class="type on">${t}</span><span class="btn off">Send</span>`;
+const long='One team could write it once and give it to the other two. Then when Maps is busy they all try again the same way, and nobody has to fix it in three places';
+d(rA,'A1','Long answer, keyboard open','The box has grown to five lines, its largest. Send stays level with the last line. The teacher’s question is still in view.',{hd:less(L),body:base,bar:`<span class="type on grow">${long}${car}</span><span class="btn k">Send</span>`,kb:1});
+d(rA,'A2','Can’t reach Plato','The text stays in the box and can still be edited. Send is off until Plato is back.',{hd:less(L),body:base,bar:`<div class="ln">Can’t reach Plato. What you write is kept.</div>`+off('Write it once and share it?')});
+d(rA,'A3','Usage runs out','What the learner sent is on the page. The teacher’s answer is missing, and the line says why.',{hd:less(L),body:ans,bar:ln('ChatGPT usage limit reached. This page is saved.','Manage usage','Try again')+say});
+d(rA,'A4','Just stopped','Pressed while the teacher wrote: the finished piece stays, the box is back. “Go on” would be one way to continue.',{hd:less(L),body:ans+T('That works, and many companies do it. But every team still has to add it, and write it again in its own language.'),bar:say});
+d(rA,'A5','320 px wide, the longest line','The line wraps to two lines, its links stay on one.',{hd:less(L),body:ans,bar:ln('Plato can’t use your ChatGPT account. This page is saved.','Open Settings','Try again')+say,se:1});
+d(rA,'A6','The lesson ended with text in the box','The phone was locked for 31 minutes. The text can be read and copied, not sent. It is gone once the learner leaves the page.',{hd:less(L),body:base,bar:`<div class="ln">This lesson has ended.</div>`+off('Write it once and share it?')});
+const blk=(name,title,sub,btn,k,notes)=>`<div class="sbj"><div class="top">${name}${notes?`<span class="ent">Notes${chev}</span>`:''}</div><h3 style="margin-top:6px">${title}</h3>${sub}${btn?`<span class="btn${k?' k':''} go">${btn}</span>`:''}</div>`, sm=t=>`<div class="sub">${t}</div>`, bd=sm;
+const H='<div><h2>Today</h2></div>';
+d(rC,'C1','A meeting left halfway, a lesson out of usage','Reading music has no outline yet, so it has no Notes. Istio waits for as long as usage is out.',{hd:home,cls:'page',body:H+blk('Reading music','First meeting',sm('You left partway'),'Continue',1)+blk('Istio',P[2],sm('ChatGPT usage limit reached'),'Continue',0,1)});
+d(rC,'C2','Usage runs out after the lesson','The lesson is over, but its note and the next lesson are not done.',{hd:home,cls:'page',body:H+blk('Istio',P[1],bd('ChatGPT usage limit reached before your teacher finished your note and this lesson. <u>Manage usage</u>'),'Try again',0,1)});
+d(rC,'C3','No subject yet','After the first visit, or after moving to v2. Start does the same as +.',{hd:home,cls:'page',body:H+`<div><h3>What do you want to learn?</h3>${sm('A teacher starts with a few questions')}<span class="btn k go">Start</span></div>`});
+d(rC,'C4','Only part of the work is left','Istio: every point is taught, so there is no lesson to prepare. Reading music: the note is saved, preparing failed.',{hd:home,cls:'page',body:H+blk('Istio','Outline finished',bd('Your teacher is writing your note. You can close Plato.'),'',0,1)+blk('Reading music',M,bd('Your teacher couldn’t prepare this lesson.'),'Try again',0,1)});
+const said=note.replace('<path d="M2.5 4.5L6 8l3.5-3.5"/>','<path d="M2.5 8L6 4.5 9.5 8"/>').replace('only new rules don’t.</div>','only new rules don’t.<div class="you" style="margin-top:12px"><small>You</small>So there’s a proxy next to each one, it passes stuff on and tries again. And the rules, you write them once and istiod gives them to all of them.</div><div class="you" style="margin-top:12px"><small>You</small>Oh, they have a copy. So it still works.</div></div>');
+d(rD,'D1','What you said, open','The learner’s own words, not tidied, under the teacher’s version. The page scrolls.',{hd:sub('Istio'),cls:'page',body:said});
+const whole=`<div><h3>${P[1]}</h3><div class="sub">Lesson 2 · Today</div></div>`+[...flat(L2[0][1]),...flat(L2[1][1])].join('');
+d(rD,'D2','The whole page','The lesson as it was, from the top. It has no box: nothing can be added.',{hd:sub('Note'),cls:'page',body:whole});
+d(rD,'D3','Lesson 2 has just ended','Its row is there at once and opens the whole page until the note is saved. Only then is point 2 ticked.',{hd:sub('Istio'),cls:'page',body:subject.replace(`<i>✓</i>2.`,'<i></i>2.').replace('Lesson 2 · Today','Lesson 2 · Your teacher is writing this note'),bar:'<span class="rec" style="align-self:center">Your teacher is writing your note and preparing lesson 3. You can close Plato.</span>'});
+const src=x=>`<span class="x">✕</span><div class="sub">Source 1</div><b>Istio / Architecture</b><div class="pq">The passage the teacher used, word for word, in the language of the source.</div><u>Open istio.io</u>`;
+const l2=[...flat(L2[0][1]),...flat(L2[1][1])].join('');
+d(rE,'E1','On a phone','Pressed the 1. The panel is as tall as its text, at most 70% of the screen, then it scrolls inside.',{hd:less('Istio · Lesson 2'),body:l2,bar:say,over:`<div class="dim"></div><div class="sheet">${src()}</div>`});
+d(rW,'E2','On a computer','The panel opens under the number, 360 px wide. The page is not dimmed.',{hd:less('Istio · Lesson 2'),body:flat(L2[1][1]).slice(0,2).join(''),bar:say,desk:1,over:`<div class="pop" style="left:0;top:0">${src()}</div>`});
+{const s=document.querySelector('#E2 sup').getBoundingClientRect(),h=document.querySelector('#E2 .phone').getBoundingClientRect(),p=document.querySelector('#E2 .pop');p.style.left=s.left-h.left-20+'px';p.style.top=s.bottom-h.top+6+'px'}
+</script></body></html>
