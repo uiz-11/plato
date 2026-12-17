@@ -230,8 +230,9 @@ test("a source in the hidden lines is reached only once they are shown @phone", 
         const r = el.getBoundingClientRect()
         // On a line shown but inert: the "…" is drawn over it, though the
         // point still finds it. It is counted above, and not reached.
-        if (inert && r.top < el.closest("p")!.getBoundingClientRect().bottom - 2)
-          return []
+        const p = el.closest("p")!.getBoundingClientRect()
+        if (inert && r.top < p.bottom - 2)
+          return r.right > p.right - 16 ? [] : [`${i}: inert, not at the end`]
         el.removeAttribute("inert")
         const hit = document.elementFromPoint(
           r.left + r.width / 2,
@@ -386,7 +387,15 @@ const controls = (page: Page) =>
           .map((el) => {
             const { left, right, top, bottom } = el.getBoundingClientRect()
             const name = el.getAttribute("aria-label") ?? el.textContent ?? ""
-            return { name, left, right, top, bottom }
+            return {
+              name,
+              left,
+              right,
+              top,
+              bottom,
+              mark: el.matches("[data-slot=corrections-mark]"),
+              reread: name.startsWith("Reread Lesson"),
+            }
           })
       )
     )
@@ -428,6 +437,9 @@ for (const long of [false, true])
             `${a.name} at ${width}`
           ).toBeGreaterThanOrEqual(44)
         for (const b of all.slice(i + 1)) {
+          // The one pair that overlaps, on purpose: the mark stands over the
+          // title's link, which keeps 44 px on either side of it (below).
+          if (phone && a.reread !== b.reread && a.mark !== b.mark) continue
           const apart =
             Math.max(a.left - b.right, b.left - a.right) >= 0 ||
             Math.max(a.top - b.bottom, b.top - a.bottom) >= 0
@@ -476,8 +488,8 @@ for (const long of [false, true])
         if (phone) {
           expect(g.above, at).toBeGreaterThanOrEqual(12)
           expect(g.between, at).toBeGreaterThanOrEqual(6)
-          // Only under a title that opens something does a mark stand lower.
-          expect(g.between, at).toBeLessThanOrEqual(g.mark ? 26 : 10)
+          // As close under a title that opens something as under any other.
+          expect(g.between, at).toBeLessThanOrEqual(10)
           expect(g.below, at).toBeGreaterThanOrEqual(12)
           expect(g.below, at).toBeLessThanOrEqual(16)
         } else if (g.twoLines) {
@@ -489,3 +501,122 @@ for (const long of [false, true])
         expect(gaps.some((g) => g.twoLines)).toBe(true)
     }
   })
+
+const LONG_NOTE =
+  "This course is for study and is not advice on sailing, and it is not advice on anything else a harbour could ask of you either: check the tables, the weather and the state of your own boat before you go out, every time, ask the harbour office when they disagree, and keep a paper chart on board for the day the screen goes dark. " +
+  "If anything here seems to disagree with what you see at the quay, believe the quay."
+
+test("a policy note of five lines or more is still shown whole, and not by Show more @phone", async ({
+  page,
+}) => {
+  test.skip(!isPhone(test.info().project.name))
+  await open(page, citedSparse(60), LONG_NOTE)
+  await expect(more(page)).toBeVisible()
+  const p = await note(page).evaluate((el) => ({
+    lines: Math.round(
+      el.getBoundingClientRect().height /
+        parseFloat(getComputedStyle(el).lineHeight)
+    ),
+    whole: el.scrollHeight <= el.clientHeight + 1,
+    text: el.textContent,
+  }))
+  expect(p.lines).toBeGreaterThanOrEqual(5)
+  expect(p.whole).toBe(true)
+  expect(p.text).toContain("believe the quay.")
+  await expect(more(page)).toBeVisible() // its own lines did not make a button
+  await more(page).click()
+  await expect(note(page)).toContainText("believe the quay.")
+})
+
+test("collapsed, a screen reader reads all of the introduction, and a source in view opens @phone", async ({
+  page,
+}) => {
+  test.skip(!isPhone(test.info().project.name))
+  await open(page, citedSparse(60), NOTE)
+  await expect(more(page)).toBeVisible()
+  expect((await lines(page)).shown).toBe(3)
+  // Every word, those on the hidden lines too: only the clamp hides them.
+  const spoken = await intro(page).ariaSnapshot()
+  expect(spoken.match(/harbour/g)).toHaveLength(45)
+  expect(
+    await intro(page)
+      .locator("p")
+      .evaluate((el) => el.scrollHeight > el.clientHeight + 1)
+  ).toBe(true)
+
+  // The first source is on the first line, in view and not inert.
+  const first = intro(page).locator("a").first()
+  await expect(first).not.toHaveAttribute("inert", "")
+  const box = (await first.boundingBox())!
+  expect(
+    await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest("a") !== null,
+      [box.x + box.width / 2, box.y + box.height / 2]
+    )
+  ).toBe(true)
+  await first.click()
+  await expect(page).toHaveURL(/\/sources/)
+})
+
+test("the corrections mark stands over the title's link, which keeps 44 px on either side of it @phone", async ({
+  page,
+}) => {
+  test.skip(!isPhone(test.info().project.name))
+  for (const long of [false, true]) {
+    const course = courseId()
+    publishRows(course, long)
+    seed.completeLesson(course, L1.id, -1)
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 1400 })
+      await page.goto(`/courses/${course}/syllabus`)
+      const mark = page.getByRole("button", {
+        name: "1 correction to Lesson 1",
+      })
+      await expect(mark).toBeVisible()
+      const m = (await mark.boundingBox())!
+      expect(m.height).toBeGreaterThanOrEqual(44)
+      const link = page.getByRole("button", { name: /^Reread Lesson 1,/ })
+      const l = (await link.boundingBox())!
+      // The whole mark is the mark's.
+      const hits = await page.evaluate(
+        ([x0, x1, y0, y1]) => {
+          const out: boolean[] = []
+          for (const x of [x0 + 2, (x0 + x1) / 2, x1 - 2])
+            for (const y of [y0 + 2, (y0 + y1) / 2, y1 - 2])
+              out.push(
+                !!document
+                  .elementFromPoint(x, y)
+                  ?.closest("[data-slot=corrections-mark]")
+              )
+          return out
+        },
+        [m.x, m.x + m.width, m.y, m.y + m.height]
+      )
+      expect(hits, `${width}`).toEqual(hits.map(() => true))
+      // Beside it, the title's link has its 44 in one run.
+      let beside = 0
+      for (const x of [m.x - 4, m.x + m.width + 4]) {
+        if (x < l.x || x > l.x + l.width) continue
+        beside++
+        const px = await page.evaluate(
+          ([x, top]) => {
+            let n = 0
+            for (let y = top - 20; y < top + 80; y += 0.5)
+              if (
+                document
+                  .elementFromPoint(x, y)
+                  ?.closest("[data-slot=reread-title], button, a")
+                  ?.getAttribute("aria-label")
+                  ?.startsWith("Reread Lesson 1")
+              )
+                n += 0.5
+            return n
+          },
+          [x, l.y]
+        )
+        expect(Math.abs(px - 44), `${width} at ${x}`).toBeLessThanOrEqual(1)
+      }
+      if (long) expect(beside).toBeGreaterThan(0)
+    }
+  }
+})

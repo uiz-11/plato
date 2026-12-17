@@ -170,7 +170,10 @@ function LessonRow({
         data-slot="row-status"
         className={cn(
           STATUS,
-          (mark || l.build?.reason) && (l.reread ? TAP_BELOW_LINK : TAP)
+          (mark || l.build?.reason) && TAP,
+          // The row's status takes no tap of its own over the title's link:
+          // only the mark does, where it stands.
+          mark && "max-md:pointer-events-none"
         )}
       >
         {l.build ? (
@@ -186,7 +189,7 @@ function LessonRow({
             lessonId={l.lessonId}
             lessonNumber={l.number}
             count={l.corrections}
-            className={cn(markClass, "md:hidden")}
+            className={cn(markClass, "max-md:pointer-events-auto md:hidden")}
           />
         )}
       </div>
@@ -256,9 +259,10 @@ const STATUS =
   "col-start-1 row-start-2 flex min-w-0 items-center gap-3 md:col-start-2 md:row-start-1"
 // On a phone a status with a control, the mark or why a part wasn't built, is
 // 44 px tall; it reaches over the space around it, so the row looks as the
-// others do. Where the title opens something, it starts below the title's link.
+// others do. Where the title opens something and the mark is over it, the
+// status takes no tap but the mark's own, so the title's link stays 44 px on
+// either side of the mark.
 const TAP = "max-md:-my-3"
-const TAP_BELOW_LINK = "max-md:mt-1.5 max-md:-mb-3"
 const ACTION =
   "col-start-2 row-span-2 row-start-1 flex items-center justify-self-end md:col-start-3 md:row-span-1 md:w-full md:justify-end md:gap-2 md:justify-self-stretch"
 
