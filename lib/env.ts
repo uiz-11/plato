@@ -7,6 +7,7 @@ import { readAuthConfig } from "./auth/config"
 import { builderFixtureProblem } from "./builds/fixture-hook"
 import { credentialsDir } from "./chatgpt/credentials"
 import { providerProblem } from "./chatgpt/provider"
+import { silenceProblem } from "./tutor/silence"
 import { timeZone } from "./clock"
 import { builtContentRoot, contentRoot } from "./content/load"
 import { dbPath } from "./db/client"
@@ -37,6 +38,8 @@ export function startupProblems(env: Env = process.env): string[] {
   if (provider) problems.push(provider)
   const fixture = builderFixtureProblem(env)
   if (fixture) problems.push(fixture)
+  const silence = silenceProblem(env)
+  if (silence) problems.push(silence)
   const service = serviceProblem(env)
   if (service) problems.push(service)
   check(() => checkMs(env))

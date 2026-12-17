@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
+  clockFrozenAt,
   clockOffsetDays,
+  freezeClock,
   DAY_MS,
   now,
   setClockOffsetDays,
+  setClockOffsetMs,
   timeZone,
   today,
 } from "./clock"
@@ -12,7 +15,12 @@ import {
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.useRealTimers()
-  delete (globalThis as { __platoClockOffsetMs?: number }).__platoClockOffsetMs
+  const g = globalThis as {
+    __platoClockOffsetMs?: number
+    __platoClockFrozenAt?: number | null
+  }
+  delete g.__platoClockOffsetMs
+  delete g.__platoClockFrozenAt
 })
 
 describe("clock", () => {
@@ -58,5 +66,35 @@ describe("today", () => {
   it("rejects an unknown time zone", () => {
     vi.stubEnv("PLATO_TIME_ZONE", "Mars/Olympus")
     expect(() => timeZone()).toThrow(/PLATO_TIME_ZONE/)
+  })
+})
+
+describe("clock, v2 D11", () => {
+  it("shifts by whole milliseconds and can stand still", () => {
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    vi.useFakeTimers({ now: 1_000_000 })
+    setClockOffsetMs(250)
+    expect(now()).toBe(1_000_250)
+    freezeClock(5_000)
+    vi.advanceTimersByTime(60_000)
+    expect(now()).toBe(5_000)
+    expect(clockFrozenAt()).toBe(5_000)
+    freezeClock(null)
+    expect(now()).toBe(1_060_250)
+    // An offset, like a day count, ends a freeze.
+    freezeClock(7)
+    setClockOffsetMs(0)
+    expect(now()).toBe(1_060_000)
+  })
+
+  it("ignores a freeze once test hooks are off and refuses to set one", () => {
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    vi.useFakeTimers({ now: 1_000_000 })
+    freezeClock(5_000)
+    vi.stubEnv("PLATO_TEST_HOOKS", "")
+    expect(now()).toBe(1_000_000)
+    expect(clockFrozenAt()).toBeNull()
+    expect(() => freezeClock(1)).toThrow(/Test hooks/)
+    expect(() => setClockOffsetMs(1)).toThrow(/Test hooks/)
   })
 })

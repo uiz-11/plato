@@ -41,6 +41,14 @@ export const TABLES: Record<string, "course" | "build" | "none"> = {
   chatgpt_registration: "none",
   chatgpt_connection: "none",
   __drizzle_migrations: "none",
+  // v2's tables name no course (deleting a course leaves them as they were).
+  subject: "none",
+  point: "none",
+  lesson: "none",
+  turn: "none",
+  entry: "none",
+  source: "none",
+  tutor_memory: "none",
 }
 
 export function tables(db: Db): string[] {

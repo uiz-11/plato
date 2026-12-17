@@ -85,6 +85,13 @@
       "when": 1797149637363,
       "tag": "0011_v1_5_retire_operator",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797540988943,
+      "tag": "0012_v2_tutor",
+      "breakpoints": true
     }
   ]
 }
