@@ -222,7 +222,7 @@ If neither layout passes, the description is shown as text. In the trial a line 
 
 - One function gives a subject's state, following the wireframes' table from the top. Today and the subject's page both use it, so they cannot disagree.
 - **The last point taught, its note not saved yet** — `taught` is saved with its turn, so this function counts a point as taught if it is marked, or if a turn of an ended lesson without a saved note completed it. With none left, Today says Finished and that only the note is being written, also when that work has stopped. The tick in the outline reads the saved mark alone. Nothing more is stored.
-- Settings gets two tabs, each with its own address. Connections keeps today's `ConnectionSettings` with its five states and its menu; only the plan line on the card goes, and the words in the wireframes' G change. Preferences is the first tab, so the return from ChatGPT and the `router.replace("/settings")` after it must go to the Connections address, or its message is lost. In Preferences, saving replaces the text: what the learner wrote wins. A box takes more than 2,000 characters while typing, since cutting text off breaks a Chinese keyboard and a paste. What **Save** then does is in the wireframes' F. The page, the server and the worker count with one function: a Chinese character is one, and so is a line break, which a form would send as two.
+- Settings gets two tabs, each with its own address. Connections keeps today's `ConnectionSettings` with its five states and its menu; only the plan line on the card goes, and the words in the wireframes' G change. Preferences is the first tab, so the return from ChatGPT and the `router.replace("/settings")` after it must go to the Connections address, or its message is lost. In Preferences, saving replaces the text: what the learner wrote wins. A box takes more than 2,000 characters while typing, since cutting text off breaks a Chinese keyboard and a paste. What **Save** then does is in the wireframes' F. The page, the server and the worker count with one function: it counts Unicode code points, after making each line break one character. So 懂 and 𠮷 are one each, and an emoji made of several code points counts as several. `after.md`'s room left is the same count.
 
 ### Upgrade (FR-013)
 
@@ -230,15 +230,24 @@ v2 makes its own copy of the data the first time it starts on a v1.6 database, c
 
 At every start, after the lock and a staged restore, and before Plato answers. One rule decides everything: **nothing of the courses is removed unless a complete copy holds it**. A copy holds the courses when every row of every course table is in it with the same values, and every file of `built/`, `course-sources/` and `builds/` with the same content. Only a `before-v2-` folder counts as a copy, never a daily backup. No marker is kept, so a start after a kill works out again what is left to do.
 
+| In a v1.6 database | Tables |
+| --- | --- |
+| The course tables, which go | `course_request`, `build`, `build_stage`, `build_step`, `build_activity`, `build_notice`, `lesson_progress`, `guess_answer`, `attempt`, `concept_schedule`, `answer_note`, `draft`, `session`, `shown_up_day` |
+| Kept | `settings`, `chatgpt_registration`, `chatgpt_connection`, `__drizzle_migrations`, and SQLite's own |
+
+The code has both lists, and a table in neither is never dropped.
+
+**Compared at the same migration** — Migrations may change course rows; the older ones do, when an old backup is restored. If the copy has fewer migrations than the database, a temporary duplicate of the copy is migrated to the same point and compared, and then deleted. The copy itself is never migrated, so v1.6 can still read it.
+
 1. **Copy** — If there is a course row or a course file that no complete copy holds, write `backups/before-v2-<time>.tmp`: the database with `backupDb`, which keeps every build, and the three folders. No credentials. It is compared with the originals by the rule above, and only then loses its `.tmp`.
 2. **If that fails**, Plato logs why and exits, as it does for a failed migration. Nothing has been migrated or removed. On the Mac `current` already names v2 by then, so launchd keeps starting it and Plato does not open until someone frees the cause, such as a full disk, or goes back by hand. Each try first clears a left-over `.tmp`.
 3. **Migrate**, as at every start.
 4. **Drop the course tables** in one transaction, those that refer to `build` first, if a complete copy holds all their rows or they have none.
 5. **Remove the folders** once the tables are gone, if a complete copy holds all their files or they have none.
 
-- **A new database**, or a v1.6 one that never had a course, has nothing to copy: the older migrations create the course tables, and step 4 drops them empty.
+- **A new database**, or a v1.6 one with no row in the course tables and no course file, has nothing to copy: the older migrations create the course tables, and step 4 drops them empty.
 - **A v1.6 backup restored into v2** has course rows that no copy holds, or holds with other values, such as later progress in the same course. So it is copied too, also when an earlier copy is still there.
-- **Migrations** — When T012 takes the course tables out of `schema.ts`, the migration drizzle generates would drop them whether or not there is a copy. It is emptied by hand.
+- **Migrations** — When T012 takes the course tables out of `schema.ts`, the migration drizzle generates would drop them whether or not there is a copy. It is emptied by hand. No v2 migration drops a course table or changes its rows.
 - **The release to go back to** — The copy made by the upgrade itself names the v1.6 release it came from, which is the one in `previous`. A copy made from a restored backup names none, since `previous` can be v2 by then: going back to it needs v1.6 built again from its tag. FR-013's 30 days for the program are about the upgrade's copy.
 - `checkDbFile` refuses a database without `course_request`, so once that table is gone every daily backup would fail, with only a line in the log. The check must accept both a v1.6 database and a v2 one: v2's own backups must pass, and a v1.6 backup must still restore into v2. Both are tested, with the daily backup and with `db:restore`. The backup and the restore name course tables too.
 - `settings.session_minutes` and `hide_timer` stay as unused columns. SQLite cannot drop the first without rebuilding the table, and nothing is gained by it.
