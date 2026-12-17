@@ -57,10 +57,18 @@ final class SourcesTests: PlatoTestCase {
     return frame
   }
 
-  private func openSheet() -> CGRect {
+  private func openLesson() {
     app.launch()
+    expect(link("Source 25"), within: first)
+  }
+
+  private func openSheet() -> CGRect {
+    openLesson()
+    return tapSource()
+  }
+
+  private func tapSource() -> CGRect {
     let number = link("Source 25")
-    expect(number, within: first)
     while !number.isHittable { app.swipeUp(velocity: .slow) }
     let frame = settled(number)
     number.tap()
@@ -197,10 +205,30 @@ final class SourcesTests: PlatoTestCase {
   /// D52: in the dark the empty sheet has the colour of Plato's page, bar included, before the pill and under it. The
   /// web view's own colour there is lighter.
   func testTheEmptySheetIsDark() throws {
+    app.launchEnvironment["PLATO_TEST_LOOK"] = "dark"
+    app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20,20,20,20,20,20"
+    openLesson()
+    XCTAssertTrue(try lessonIsDark(), "the app is not dark: this proves nothing about the sheet")
+    try expectTheEmptySheetDark()
+  }
+
+  /// The same with the phone set to dark, as the learner has it. On CI the Simulator once stayed light after being set,
+  /// for a reason not known: then this says that it tested nothing.
+  func testTheEmptySheetIsDarkAsThePhone() throws {
     XCUIDevice.shared.appearance = .dark
     defer { XCUIDevice.shared.appearance = .light }
     app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20,20,20,20,20,20"
-    _ = openSheet()
+    openLesson()
+    try XCTSkipUnless(try lessonIsDark(), "the Simulator did not turn dark")
+    try expectTheEmptySheetDark()
+  }
+
+  private func lessonIsDark() throws -> Bool {
+    try colours(at: [CGPoint(x: 4, y: app.frame.midY)]).joined().allSatisfy { $0 < 60 }
+  }
+
+  private func expectTheEmptySheetDark() throws {
+    _ = tapSource()
     let bar = app.navigationBars["Sources"].frame
     let spots = [CGPoint(x: 30, y: bar.midY), CGPoint(x: 30, y: app.frame.midY), CGPoint(x: 30, y: app.frame.maxY - 80)]
     func expectDark(_ colours: [[Int]], _ when: String) {
@@ -248,6 +276,9 @@ final class SourcesTests: PlatoTestCase {
     app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,20,4"
     _ = openSheet()
     expect(pill, within: 5)
+    // The 20 s are the first answer's: left before it, they would be those of the load made on return.
+    expect(2, of: "load.answered", within: first)
+    XCTAssertEqual(events.filter { $0 == "shown" }.count, 1, "the sheet was not empty: this proves nothing")
     switchAway()
     expect(app.staticTexts["tapped 25"])
     XCTAssertFalse(pill.exists)
@@ -261,24 +292,26 @@ final class SourcesTests: PlatoTestCase {
     XCTAssertEqual(events.last, "open", "the pill came back")
   }
 
-  /// A page that draws within the 2 s has no pill. On a slow computer it can take longer, and the pill is right:
-  /// the sheet is opened again, until one is quick.
+  /// A page that draws before the pill's time has no pill, then or later. The time is 12 s here: a slow computer takes
+  /// more than the real 2 s for every sheet. That the 12 s count is seen on a second sheet, whose page is held back.
   func testNoPillOnAQuickSheet() throws {
+    app.launchEnvironment["PLATO_TEST_SHEET_PILL"] = "12"
+    app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,0,25"
     _ = openSheet()
-    for _ in 0..<5 {
-      expect(app.staticTexts["tapped 25"])
-      let drawn = try time(of: "shown") - began()
-      Thread.sleep(until: Date(timeIntervalSince1970: try began() + 2.7))  // the pill would be here by now
-      if drawn < 1.9 {
-        let since = trace.suffix(from: try XCTUnwrap(trace.lastIndex { $0["event"] == "load.began" }))
-        XCTAssertFalse(since.contains { $0["event"] == "pill" }, "drawn at \(drawn) s")
-        return
-      }
-      done.tap()
-      XCTAssertTrue(done.waitForNonExistence(timeout: 5))
-      link("Source 25").tap()
-    }
-    XCTFail("no sheet was quick: this proves nothing")
+    expect(app.staticTexts["tapped 25"], within: 20)
+    let drawn = try time(of: "shown") - began()
+    XCTAssertLessThan(drawn, 11.5, "the page came after the pill's time: this proves nothing")
+    Thread.sleep(until: Date(timeIntervalSince1970: try began() + 12.7))  // the pill would be here by now
+    XCTAssertGreaterThan(Date().timeIntervalSince1970 - (try began()), 12.6)
+    XCTAssertFalse(events.contains("pill"), "drawn at \(drawn) s")
+    XCTAssertFalse(pill.exists)
+
+    done.tap()
+    XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+    link("Source 25").tap()
+    expect(pill, within: 20)
+    let shown = try time(of: "pill") - began()
+    XCTAssertTrue((11.9...12.6).contains(shown), "the pill came at \(shown) s")
   }
 
   /// D50: the sheet's web content closed by iOS: the sheet is blocked, with the pill on it, until its page is back.

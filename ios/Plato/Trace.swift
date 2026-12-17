@@ -19,6 +19,17 @@ import WebKit
       .split(separator: ",").compactMap { TimeInterval($0) }
     static func next() -> TimeInterval? { seconds.isEmpty ? nil : seconds.removeFirst() }
   }
+
+  /// v1.6 D53: `PLATO_TEST_SHEET_PILL` is the seconds until the pill of an empty Sources sheet, in place of
+  /// [Reach.sheetPillAfter]: on a slow computer no sheet has its page before that.
+  enum SheetPill {
+    static let after = ProcessInfo.processInfo.environment["PLATO_TEST_SHEET_PILL"].flatMap { TimeInterval($0) }
+  }
+
+  /// v1.6 D53: `PLATO_TEST_LOOK=dark` gives the app's window the dark look, whatever the Simulator has.
+  enum Look {
+    static let isDark = ProcessInfo.processInfo.environment["PLATO_TEST_LOOK"] == "dark"
+  }
 #endif
 
 /// v1.6 D53: what the app did and when, for the tests, which cannot look at an app in the background. Only a Debug

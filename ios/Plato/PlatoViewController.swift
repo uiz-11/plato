@@ -295,8 +295,12 @@ extension PlatoViewController: PlatoPageDelegate {
     present(sheet, animated: true)
     checkQuietly()  // the sheet's web view starts now, which can take longer than Plato gets (D43)
     // The sheet is empty until its first page begins to draw: the pill says why (D52).
+    var pillAfter = Reach.sheetPillAfter
+    #if DEBUG
+      pillAfter = SheetPill.after ?? pillAfter
+    #endif
     pillTimer?.invalidate()
-    pillTimer = Timer.scheduledTimer(withTimeInterval: Reach.sheetPillAfter, repeats: false) { [weak self] _ in
+    pillTimer = Timer.scheduledTimer(withTimeInterval: pillAfter, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated {
         guard let self, self.phase == .open, !self.inBackground, let sheet = self.sheet else { return }
         sheet.showPill()
