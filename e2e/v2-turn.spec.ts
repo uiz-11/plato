@@ -458,6 +458,16 @@ for (const value of [undefined, "0", "1"])
         const res = await post("/api/test/clock", body)
         expect(res.status, JSON.stringify(body)).toBe(400)
       }
+      // The largest offset is ten years; one more either way is refused.
+      const MAX_MS = 3650 * 24 * 60 * 60 * 1000
+      for (const ms of [MAX_MS + 1, -MAX_MS - 1])
+        expect((await post("/api/test/clock", { ms })).status, String(ms)).toBe(
+          400
+        )
+      for (const ms of [MAX_MS, -MAX_MS, 0])
+        expect((await post("/api/test/clock", { ms })).status, String(ms)).toBe(
+          200
+        )
       expect(
         (
           (await (

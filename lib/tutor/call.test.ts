@@ -683,8 +683,17 @@ describe("the worker and a restart (D13)", () => {
         },
       ],
     })
+    deps = { ...deps, now: () => 5_000_000 }
     expect(tick(deps)).toEqual({ repaired: 1 })
     expect(tick(deps)).toEqual({ repaired: 0 })
+    expect(
+      db.select().from(turn).where(eq(turn.id, "t-dead")).get()
+    ).toMatchObject({
+      state: "failed",
+      failure: "could_not_finish",
+      reason: "restart",
+      endedAt: 5_000_000,
+    })
     expect(readState(db, "l2")).toMatchObject({
       writing: false,
       failure: "could_not_finish",
