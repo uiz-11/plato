@@ -187,7 +187,7 @@ const M='What the notes on the lines are called', today=n=>`<div><h2>Today</h2><
  sbj('Reading music',M,'About 15 min','Start',1)+sbj('Istio',P[2],'About 15 min','Start'),
  sbj('Istio',P[2],'You left partway','Continue',1)+sbj('Reading music',M,'About 15 min','Start'),
  sbj('Istio',P[2],'About 15 min','Start',1,1),
- sbj('Istio','Outline finished','Start to choose what’s next','Start',1)+sbj('Reading music',M,'About 15 min','Start')][n];
+ sbj('Istio','Finished','Start to choose what’s next','Start',1)+sbj('Reading music',M,'About 15 min','Start')][n];
 const subject=`<div><h4>Outline</h4><ol class="out">${[P[0],P[1],P[2],P[4]].map((x,i)=>`<li><i>${i<2?'✓':''}</i>${i+1}. ${x}</li>`).join('')}</ol><div class="sub" style="margin-top:8px">Leaving out: installing it, writing its settings, trying new versions</div></div>
  <div><h4>Notes</h4>${row(P[1],'Lesson 2 · Today')}${row(P[0],'Lesson 1 · Yesterday')}</div>`;
 const note=`<div><h3>${P[1]}</h3></div>`+T(F4)+`<div><h4 class="two">Your explanation<span>What you said<svg viewBox="0 0 12 12"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></span></h4>Each program has a proxy that passes its messages on and tries again when there’s no answer. The rules are written once, and istiod sends them to every proxy. If istiod stops, messages still get through; only new rules don’t.</div>
