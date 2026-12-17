@@ -19,4 +19,5 @@ export const words = {
   cannotUse: "Can’t use ChatGPT",
   couldNotFinish: "Your tutor couldn’t finish",
   box: "Your message",
+  usingPlan: "Using ChatGPT plan",
 } as const

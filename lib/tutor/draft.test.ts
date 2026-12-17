@@ -22,7 +22,7 @@ describe("the id of a send (D18)", () => {
   it("meets the server's rule, by either way of making it", () => {
     expect(
       makeId({
-        getRandomValues: (b) => b,
+        getRandomValues: (b: Uint8Array) => b,
         randomUUID: () => crypto.randomUUID(),
       })
     ).toMatch(ID_PATTERN)
