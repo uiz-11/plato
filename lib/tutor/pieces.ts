@@ -47,9 +47,7 @@ export type Checked = { ok: true; piece: Piece } | { ok: false; reason: string }
  * (`\r\n`, `\r` or `\n`) as one.
  */
 export function countChars(text: string): number {
-  let n = 0
-  for (const _ of text.replace(/\r\n|\r/g, "\n")) n++
-  return n
+  return [...text.replace(/\r\n|\r/g, "\n")].length
 }
 
 /** A Chinese character is 2, a Latin letter, digit, space or mark 1 (plan: Diagrams). */

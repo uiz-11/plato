@@ -1,0 +1,244 @@
+// Reads and writes of a lesson's page (v2 plan: Data, A turn). Everything
+// takes the database, so tests use their own.
+
+import { and, asc, desc, eq, gt, isNull, max } from "drizzle-orm"
+
+import type { Db } from "@/lib/db/client"
+import {
+  entry,
+  lesson,
+  point,
+  subject,
+  turn,
+  type EntryKind,
+  type LessonFailure,
+} from "@/lib/db/schema"
+
+import { wakeLesson } from "./events"
+import type { Piece } from "./pieces"
+
+export interface LessonState {
+  writing: boolean
+  /** The running call, or, with a failure, the call that failed. */
+  callId: string | null
+  failure: LessonFailure | null
+  ended: boolean
+}
+
+export interface EntryEvent {
+  id: number
+  who: "tutor" | "learner"
+  kind: EntryKind
+  clientId: string | null
+  [field: string]: unknown
+}
+
+export function getLesson(db: Db, id: string) {
+  return db.select().from(lesson).where(eq(lesson.id, id)).get() ?? null
+}
+
+export function readState(db: Db, lessonId: string): LessonState | null {
+  const row = getLesson(db, lessonId)
+  if (!row) return null
+  const running = db
+    .select({ id: turn.id })
+    .from(turn)
+    .where(and(eq(turn.lessonId, lessonId), eq(turn.state, "running")))
+    .get()
+  let callId = running?.id ?? null
+  if (!callId && row.failure) callId = lastFailedTurn(db, lessonId)
+  return {
+    writing: running !== undefined,
+    callId,
+    failure: row.failure,
+    ended: row.endedAt !== null,
+  }
+}
+
+/** The id of the lesson's latest call, when that call failed. */
+export function lastFailedTurn(db: Db, lessonId: string): string | null {
+  const last = db
+    .select({ id: turn.id, state: turn.state })
+    .from(turn)
+    .where(eq(turn.lessonId, lessonId))
+    .orderBy(desc(turn.seq))
+    .get()
+  return last?.state === "failed" ? last.id : null
+}
+
+function toEvent(row: typeof entry.$inferSelect): EntryEvent {
+  const body = JSON.parse(row.body) as Record<string, unknown>
+  return {
+    ...body,
+    id: row.id,
+    who: row.who,
+    kind: row.kind,
+    clientId: row.clientId,
+  }
+}
+
+/** The lesson's entries with an id above `after`, oldest first (D3). */
+export function entriesAfter(
+  db: Db,
+  lessonId: string,
+  after: number
+): EntryEvent[] {
+  return db
+    .select()
+    .from(entry)
+    .where(and(eq(entry.lessonId, lessonId), gt(entry.id, after)))
+    .orderBy(asc(entry.id))
+    .all()
+    .map(toEvent)
+}
+
+export function pointIdsOf(db: Db, subjectId: string): Set<string> {
+  return new Set(
+    db
+      .select({ id: point.id })
+      .from(point)
+      .where(eq(point.subjectId, subjectId))
+      .all()
+      .map((p) => p.id)
+  )
+}
+
+/** Saves one checked piece of the tutor's, then wakes the streams (D3). */
+export function saveTutorPiece(
+  db: Db,
+  lessonId: string,
+  turnId: string,
+  piece: Piece,
+  at: number
+): number {
+  const { type, point: pointId, ...rest } = piece
+  const id = db.transaction((tx) =>
+    tx
+      .insert(entry)
+      .values({
+        lessonId,
+        who: "tutor",
+        kind: type,
+        body: JSON.stringify(rest),
+        pointId: pointId ?? null,
+        turnId,
+        createdAt: at,
+      })
+      .returning({ id: entry.id })
+      .get()
+  ).id
+  wakeLesson(lessonId)
+  return id
+}
+
+export function lastEntryId(db: Db, lessonId: string): number {
+  return (
+    db
+      .select({ m: max(entry.id) })
+      .from(entry)
+      .where(eq(entry.lessonId, lessonId))
+      .get()?.m ?? 0
+  )
+}
+
+/** The learner's entry with this page id, if it was saved. */
+export function entryByClientId(db: Db, lessonId: string, clientId: string) {
+  return (
+    db
+      .select()
+      .from(entry)
+      .where(and(eq(entry.lessonId, lessonId), eq(entry.clientId, clientId)))
+      .get() ?? null
+  )
+}
+
+export function saveLearnerWords(
+  db: Db,
+  lessonId: string,
+  clientId: string,
+  text: string,
+  at: number
+): number {
+  const id = db.transaction((tx) => {
+    const row = tx
+      .insert(entry)
+      .values({
+        lessonId,
+        who: "learner",
+        kind: "text",
+        body: JSON.stringify({ text }),
+        clientId,
+        createdAt: at,
+      })
+      .returning({ id: entry.id })
+      .get()
+    const l = tx.select().from(lesson).where(eq(lesson.id, lessonId)).get()
+    if (l)
+      tx.update(subject)
+        .set({ lastWorkedAt: at })
+        .where(eq(subject.id, l.subjectId))
+        .run()
+    return row.id
+  })
+  wakeLesson(lessonId)
+  return id
+}
+
+export function setFailure(
+  db: Db,
+  lessonId: string,
+  failure: LessonFailure | null
+): void {
+  db.update(lesson).set({ failure }).where(eq(lesson.id, lessonId)).run()
+}
+
+/** Marks every call left `running` by a dead process (D13). Returns how many. */
+export function failOrphans(
+  db: Db,
+  alive: ReadonlySet<string>,
+  at: number
+): number {
+  const rows = db
+    .select({ id: turn.id, lessonId: turn.lessonId })
+    .from(turn)
+    .where(eq(turn.state, "running"))
+    .all()
+    .filter((r) => !alive.has(r.id))
+  for (const r of rows) {
+    db.transaction((tx) => {
+      tx.update(turn)
+        .set({
+          state: "failed",
+          failure: "could_not_finish",
+          reason: "restart",
+          endedAt: at,
+        })
+        .where(and(eq(turn.id, r.id), eq(turn.state, "running")))
+        .run()
+      tx.update(lesson)
+        .set({ failure: "could_not_finish" })
+        .where(eq(lesson.id, r.lessonId))
+        .run()
+    })
+    wakeLesson(r.lessonId)
+  }
+  return rows.length
+}
+
+/** An unended lesson of this id exists. */
+export function isUnended(db: Db, lessonId: string): boolean {
+  return (
+    db
+      .select({ id: lesson.id })
+      .from(lesson)
+      .where(and(eq(lesson.id, lessonId), isNull(lesson.endedAt)))
+      .get() !== undefined
+  )
+}
+
+export const countRows = (db: Db, table: "entry" | "turn" | "lesson") =>
+  (
+    db.$client.prepare(`SELECT count(*) AS n FROM ${table}`).get() as {
+      n: number
+    }
+  ).n

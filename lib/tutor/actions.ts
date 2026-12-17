@@ -1,0 +1,158 @@
+// What the lesson page can do (v2 plan: A turn, Two pages open; decisions
+// D9, D10, D14). Each action answers with the lesson's state, and none of the
+// repeatable ones does anything twice.
+
+import { and, eq, isNull } from "drizzle-orm"
+
+import { lesson } from "@/lib/db/schema"
+
+import { startCall, stopCall, type CallDeps } from "./call"
+import {
+  entryByClientId,
+  getLesson,
+  readState,
+  saveLearnerWords,
+  type LessonState,
+} from "./lessons"
+import { countChars } from "./pieces"
+
+export const MAX_SAY = 10_000
+
+export interface Answer {
+  status: number
+  body: {
+    error?: string
+    id?: number
+    duplicate?: boolean
+    state?: LessonState
+  }
+}
+
+const stateOf = (deps: CallDeps, lessonId: string) =>
+  readState(deps.db, lessonId) ?? undefined
+
+const answer = (
+  deps: CallDeps,
+  lessonId: string,
+  status = 200,
+  extra: Partial<Answer["body"]> = {}
+): Answer => ({ status, body: { ...extra, state: stateOf(deps, lessonId) } })
+
+const refuse = (status: number, error: string): Answer => ({
+  status,
+  body: { error },
+})
+
+/** The learner's message. The page's id comes first (D9), then the running call. */
+export function say(
+  deps: CallDeps,
+  lessonId: string,
+  input: { id?: unknown; text?: unknown }
+): Answer {
+  const l = getLesson(deps.db, lessonId)
+  if (!l) return refuse(404, "No such lesson")
+  const { id, text } = input
+  if (typeof id !== "string" || !/^[\w-]{8,64}$/.test(id))
+    return refuse(400, "Send { id, text } with an id the page made")
+  if (
+    typeof text !== "string" ||
+    !/\S/.test(text) ||
+    countChars(text) > MAX_SAY
+  )
+    return refuse(400, "Send { id, text } with some words")
+  const hit = entryByClientId(deps.db, lessonId, id)
+  if (hit) return answer(deps, lessonId, 200, { id: hit.id, duplicate: true })
+  if (l.endedAt !== null) return refuse(409, "The lesson has ended")
+  if (l.agreedAt !== null && l.startedAt === null)
+    return refuse(409, "The lesson has not been started")
+  if (readState(deps.db, lessonId)?.writing)
+    return refuse(409, "The tutor is writing")
+  let entryId: number
+  try {
+    entryId = saveLearnerWords(deps.db, lessonId, id, text, deps.now())
+  } catch (error) {
+    if (!/UNIQUE/.test(String(error))) throw error
+    const first = entryByClientId(deps.db, lessonId, id)
+    if (!first) throw error
+    return answer(deps, lessonId, 200, { id: first.id, duplicate: true })
+  }
+  startCall(deps, lessonId, { byLearner: true })
+  return answer(deps, lessonId, 200, { id: entryId })
+}
+
+/** Stop names the call it is about (D10). */
+export function stop(
+  deps: CallDeps,
+  lessonId: string,
+  callId: unknown
+): Answer {
+  if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
+  if (typeof callId === "string") stopCall(callId)
+  return answer(deps, lessonId)
+}
+
+/** Try again names the failed call it is about (D10). */
+export function retry(
+  deps: CallDeps,
+  lessonId: string,
+  callId: unknown
+): Answer {
+  if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
+  const s = readState(deps.db, lessonId)!
+  if (
+    typeof callId === "string" &&
+    !s.ended &&
+    !s.writing &&
+    s.failure !== null &&
+    s.callId === callId
+  )
+    startCall(deps, lessonId, {
+      byLearner: true,
+      notes: ["Go on from the last thing on the page."],
+    })
+  return answer(deps, lessonId)
+}
+
+/** Start on a prepared lesson; pressed again, or on two pages, it counts once. */
+export function start(deps: CallDeps, lessonId: string): Answer {
+  const l = getLesson(deps.db, lessonId)
+  if (!l) return refuse(404, "No such lesson")
+  if (l.agreedAt !== null && l.startedAt === null && l.endedAt === null) {
+    const changed = deps.db
+      .update(lesson)
+      .set({ startedAt: deps.now(), lastHereAt: deps.now() })
+      .where(and(eq(lesson.id, lessonId), isNull(lesson.startedAt)))
+      .run().changes
+    if (changed)
+      startCall(deps, lessonId, {
+        byLearner: true,
+        notes: ["The lesson begins now."],
+      })
+  }
+  return answer(deps, lessonId)
+}
+
+/** The page says the learner is there (plan: Time and the limit; T004 counts it). */
+export function here(deps: CallDeps, lessonId: string): Answer {
+  const l = getLesson(deps.db, lessonId)
+  if (!l) return refuse(404, "No such lesson")
+  if (l.endedAt === null) {
+    const at = deps.now()
+    const gap = l.lastHereAt === null ? 0 : at - l.lastHereAt
+    deps.db
+      .update(lesson)
+      .set({
+        lastHereAt: at,
+        hereMs: l.hereMs + (gap > 0 && gap <= 40_000 ? gap : 0),
+      })
+      .where(eq(lesson.id, lessonId))
+      .run()
+  }
+  return answer(deps, lessonId)
+}
+
+/** Leaving another page of Plato (plan: How a lesson ends; T004 ends it). */
+export function leave(deps: CallDeps, lessonId: string): Answer {
+  if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
+  return answer(deps, lessonId)
+}

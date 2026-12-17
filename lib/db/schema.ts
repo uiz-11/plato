@@ -641,6 +641,9 @@ export const turn = sqliteTable(
       .notNull()
       .references(() => lesson.id, { onDelete: "cascade" }),
     seq: integer("seq").notNull(),
+    // The last entry on the page when the call began, so a later read puts
+    // the call's items after the learner's words that it answers.
+    afterEntryId: integer("after_entry_id").notNull().default(0),
     state: text("state").$type<TurnState>().notNull().default("running"),
     // Output items as they finished (JSON), what the next call is given.
     output: text("output"),

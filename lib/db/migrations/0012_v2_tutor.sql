@@ -81,6 +81,7 @@ CREATE TABLE `turn` (
 	`id` text PRIMARY KEY NOT NULL,
 	`lesson_id` text NOT NULL,
 	`seq` integer NOT NULL,
+	`after_entry_id` integer DEFAULT 0 NOT NULL,
 	`state` text DEFAULT 'running' NOT NULL,
 	`output` text,
 	`taught` text,

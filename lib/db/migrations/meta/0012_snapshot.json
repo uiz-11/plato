@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "623d7567-8491-46ed-9782-36dddd24a0e2",
+  "id": "d676fc8b-24f1-45e7-9541-8dbb1038b370",
   "prevId": "553915d3-306b-416f-a88e-0b3d707945c6",
   "tables": {
     "answer_note": {
@@ -2143,6 +2143,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "after_entry_id": {
+          "name": "after_entry_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         },
         "state": {
           "name": "state",
