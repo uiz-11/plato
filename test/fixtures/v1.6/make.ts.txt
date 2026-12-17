@@ -1,0 +1,51 @@
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+
+import { ENC, LEAP, Seed } from "./e2e/seed"
+
+const T = process.env.FIX_DIR!
+const data = join(T, "data")
+rmSync(T, { recursive: true, force: true })
+mkdirSync(data, { recursive: true })
+process.env.PLATO_DB_PATH = join(data, "plato.db")
+const { migrate } = await import("@/lib/db/migrate")
+migrate()
+const { getDb } = await import("@/lib/db/client")
+getDb().$client.pragma("wal_checkpoint(TRUNCATE)")
+getDb().$client.close()
+
+const s = new Seed(join(data, "plato.db"))
+// A finished course, with answers, notes, a draft and a review due.
+s.request("r-done", "Made-up request: how locks and keys keep secrets", 3000)
+s.build("b-done", "r-done", { state: "done", courseId: ENC.id, stage: "publish", targetKind: "course" })
+for (const l of ENC.lessons) s.completeLesson(ENC.id, l, -3)
+s.guess(ENC.id, "symmetric-ciphers", "g-1", "o-a")
+s.note(ENC.id, "kq-1", "Made-up note: one key both ways", "symmetric-ciphers")
+s.saveDraft(`answer:${ENC.id}:symmetric-ciphers`, "A made-up draft answer")
+s.attempt("review", ENC.id, { offset: -2, conceptId: "c-shared-key", exerciseId: "x-secrets-key" })
+s.schedule(ENC.id, "c-shared-key", { due: -1, last: -5 })
+s.schedule(ENC.id, "c-kerckhoffs", { due: -1, last: -4 })
+const sid = s.session(ENC.id, { unit: "end" })
+s.shownUp(-3).shownUp(-2)
+// A half-built one, with its workspace.
+s.request("r-half", "Made-up request: why leap years exist", 200)
+s.build("b-half", "r-half", { state: "queued", stage: "write", stageStatus: "running", targetKind: "outline", activity: ["Made-up activity: writing lesson 1"] })
+// A paused build.
+s.request("r-pause", "Made-up request: how vaccines are tested", 100)
+s.build("b-pause", "r-pause", { state: "paused", pauseReason: "usage_limit", stage: "research", stageStatus: "running", targetKind: "outline", activity: ["Found 9 made-up sources", "Paused: the usage limit was reached"] })
+s.close()
+const Database = (await import("better-sqlite3")).default
+const raw = new Database(join(data, "plato.db"))
+raw.prepare("INSERT INTO build_step (build_id, seq, stage, attempt, kind, name, status, tries, state, result, started_at, committed_at) VALUES (?, 1, 'research', 1, 'model', 'made-up step', 'committed', 1, NULL, '{}', ?, ?)").run("b-pause", Date.now() - 5000, Date.now() - 4000)
+raw.pragma("wal_checkpoint(TRUNCATE)")
+raw.pragma("journal_mode = DELETE")
+raw.close()
+
+// The folders: the built catalog from the fixture content, an unfinished
+// course's source store, and files in the paused build's workspace.
+cpSync("e2e/fixtures/content", join(data, "built"), { recursive: true })
+mkdirSync(join(data, "course-sources", "leap-years"), { recursive: true })
+writeFileSync(join(data, "course-sources", "leap-years", "source-1.md"), "# Made-up source\n\nNothing real.\n")
+mkdirSync(join(data, "builds", "b-pause"), { recursive: true })
+writeFileSync(join(data, "builds", "b-pause", "outline.yaml"), "title: Made-up outline\n")
+console.log("made", T, sid)

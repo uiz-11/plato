@@ -74,3 +74,6 @@ next-env.d.ts
 /ios/team-id.txt
 /ios/build/
 xcuserdata/
+
+# The v1.6 data kept for the upgrade tests (v2 T010, D40).
+!test/fixtures/v1.6/plato.db
