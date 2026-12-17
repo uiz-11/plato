@@ -92,6 +92,9 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 .sheet .x,.pop .x{float:right;font-size:16px}.pq{border-left:1px solid #999;padding-left:12px;margin:12px 0;color:#333}
 .pop{position:absolute;width:360px;border:1.5px solid #111;border-radius:10px;background:#fff;padding:14px 16px;z-index:6;font-size:15px;line-height:1.5}
 .desk{width:1200px!important;height:560px!important;zoom:1!important;border-radius:10px!important}.desk .hd{border-radius:8px 8px 0 0}.desk .paper{width:640px;left:278px;right:auto}.desk .bar{padding:16px 300px;border-radius:0 0 8px 8px}
+.ci{font:13.6px/1.4 "Geist Mono",ui-monospace,Menlo,monospace;background:#f2f2f2;border-radius:4px;padding:2px 4px}
+.cb{font:12px/1.625 "Geist Mono",ui-monospace,Menlo,monospace;background:#f2f2f2;border-radius:6px;padding:12px;margin:0;overflow-x:auto}
+.fb{overflow-x:auto;overflow-y:hidden;padding:4px 0}math{font-family:"STIX Two Math","Cambria Math",math}.fb math{font-size:19.4px;min-width:max-content}
 </style></head><body><main>
 <h1>Plato v2 wireframes: details</h1>
 <p class="lead">The states, rules and sizes behind the <a href="index.html">storyboard</a>. Where the two differ, this page holds. FR and Edge Cases are those of <code>spec.md</code>; F1 to F29 are the storyboard’s frames. Everything is drawn in black lines: colours, type, dark mode and focus rings are the app’s own.</p>
@@ -101,7 +104,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <tr><th>Requirement</th><th>Storyboard</th><th>Here</th></tr>
 <tr><td>FR-001 Start a subject</td><td>F1, F22</td><td>A, C3</td></tr>
 <tr><td>FR-002 Agree on the outline</td><td>F2 to F5</td><td>No extra screen: when the teacher isn’t sure, it asks again on the page</td></tr>
-<tr><td>FR-003 One page, piece by piece</td><td>F5 to F11, F14 to F16, F28</td><td>B</td></tr>
+<tr><td>FR-003 One page, piece by piece</td><td>F5 to F11, F14 to F16, F28</td><td>B, B1, B2</td></tr>
 <tr><td>FR-004 The learner writes, or stops the teacher</td><td>F6 to F9, F16</td><td>A, A4, B</td></tr>
 <tr><td>FR-005 Stop after each point</td><td>F5, F10, F15</td><td>–</td></tr>
 <tr><td>FR-006 Time</td><td>F11</td><td>A6, B</td></tr>
@@ -145,14 +148,22 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <h2>B. The page (FR-003, FR-006)</h2>
 <table>
 <tr><th>On the page</th><th>How it looks</th></tr>
-<tr><td>Text</td><td>16 px, lines 24 px, 16 px between pieces. <b>Bold</b> for a new term.</td></tr>
+<tr><td>Text</td><td>16 px, lines 24 px, 16 px between pieces. <b>Bold</b> for a new term. Code and formulas can stand in a sentence or on their own.</td></tr>
+<tr><td>Code (B1)</td><td>As in the app today: Geist Mono on a light grey ground, no colours. In a sentence 0.85 of the text’s size, 13.6 px. On its own 12 px, lines 19.5 px, 12 px inside the block on every side; spaces and line breaks as written.</td></tr>
+<tr><td>Formula (B2)</td><td>As in the app today, drawn by KaTeX (here by the browser, so the letters differ a little). In a sentence on the text’s line; on its own in the middle.</td></tr>
 <tr><td>A question to the learner</td><td>The same size, in bold. At most one waits for an answer at a time.</td></tr>
 <tr><td>What the learner said</td><td>“You” in 12 px above it, a 3 px line at its left, exactly as sent, line breaks included.</td></tr>
 <tr><td>Diagram</td><td>Boxes and arrows, 340 px wide at most, in the middle. On a narrower page it shrinks to fit and is never cut; on a 320 px phone its 14 px words are 11 px.</td></tr>
 <tr><td>Outline</td><td>One row a point, with a number. “Leaving out:” below it.</td></tr>
 <tr><td>Source number</td><td>After its sentence, at least 44 × 44 px to tap on a phone. The first lesson has none until its material is ready. A number that is not among the subject’s sources is not shown.</td></tr>
 </table>
+<div class="row" id="rB"></div>
+<h3 class="t">Rules</h3>
 <ul>
+<li><b>Too wide.</b> Code or a formula on its own that is wider than the page scrolls sideways inside its block, starting at its left end. Its lines don’t wrap and it doesn’t shrink. In a sentence, code and formulas wrap with the words around them; a part too long for a whole line scrolls by itself too. The page itself never scrolls sideways.</li>
+<li><b>A formula that can’t be drawn</b> shows as the teacher wrote it, $ signs included, in the text’s own colour. The rest of the page is as usual.</li>
+<li><b>Money</b> such as $5 is text, also with two amounts in one sentence (B2).</li>
+<li><b>Where.</b> The same in a lesson, in a note and on the whole page. What the learner said stays exactly as sent: nothing in it is drawn.</li>
 <li><b>Scrolling.</b> The page follows the writing, but never past the learner’s last message: a long answer is read from its start. If the learner scrolls up, it stops following until their next message.</li>
 <li><b>Coming back</b> to a lesson opens it at the teacher’s last question.</li>
 <li><b>✕</b> leaves at once, with no question asked. If the teacher was writing, it finishes that turn. What leaving does to the lesson is in C.</li>
@@ -249,7 +260,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <li>On a computer the page and the box share one column, 640 px wide with 22 px inside it each side. From 768 px up the widths are as in F28 and F29; below that, as on the phone.</li>
 <li>Every button, tab, link in a line above the box, Notes ›, row and ✕ is at least 44 px high to tap on a phone.</li>
 <li>A screen reader hears each finished piece once, as it arrives, and each line above the box when it shows. A diagram has a description in words, written by the teacher.</li>
-<li>Tab goes in this order: ✕, the page’s source numbers, the links above the box, the box, the button. The button that is off is skipped.</li>
+<li>Tab goes in this order: ✕, the page’s source numbers and the blocks that scroll sideways, the links above the box, the box, the button. The button that is off is skipped.</li>
 </ul>
 </main><script>
 
@@ -368,6 +379,9 @@ d(rA,'A3','Usage runs out','What the learner sent is on the page. The teacher’
 d(rA,'A4','Just stopped','Pressed while the teacher wrote: the finished piece stays, the box is back. “Go on” would be one way to continue.',{hd:less(L),body:ans+T('That works, and many companies do it. But every team still has to add it, and write it again in its own language.'),bar:say});
 d(rA,'A5','320 px wide, the longest line','The line wraps to two lines, its links stay on one.',{hd:less(L),body:ans,bar:ln('Plato can’t use your ChatGPT account. This page is saved.','Open Settings','Try again')+say,se:1});
 d(rA,'A6','The lesson ended with text in the box','The phone was locked for 31 minutes. The text can be read and copied, not sent. It is gone once the learner leaves the page.',{hd:less(L),body:base,bar:`<div class="ln">This lesson has ended.</div>`+off('Write it once and share it?')});
+const ic1=t=>`<code class="ci">${t}</code>`, cb=t=>`<div><pre class="cb">${t}</pre></div>`, KM={"p": "<span class=\"katex\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\"><semantics><mrow><mi>P</mi></mrow></semantics></math></span>", "n": "<span class=\"katex\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\"><semantics><mrow><mi>n</mi></mrow></semantics></math></span>", "f": "<span class=\"katex\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\"><semantics><mrow><mi>A</mi><mo>=</mo><mi>P</mi><msup><mrow><mo fence=\"true\">(</mo><mn>1</mn><mo>+</mo><mfrac><mi>r</mi><mi>n</mi></mfrac><mo fence=\"true\">)</mo></mrow><mrow><mi>n</mi><mi>t</mi></mrow></msup></mrow></semantics></math></span>", "w": "<span class=\"katex\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\"><semantics><mrow><mi>A</mi><mo>=</mo><mn>100</mn><msup><mrow><mo fence=\"true\">(</mo><mn>1</mn><mo>+</mo><mfrac><mn>0.05</mn><mn>12</mn></mfrac><mo fence=\"true\">)</mo></mrow><mrow><mn>12</mn><mo>×</mo><mn>10</mn></mrow></msup><mo>≈</mo><mn>100</mn><mo>×</mo><mn>1.647009</mn><mo>≈</mo><mn>164.70</mn></mrow></semantics></math></span>"}, fb=m=>`<div class="fb">${m}</div>`;
+d(rB,'B1','Code','In a sentence, and on its own. The first line is wider than the phone: the block scrolls sideways, the page does not.',{hd:less('Python · Lesson 3'),body:T(`Each thing has a price, so we keep them in pairs. ${ic1('prices')} is the name of the whole list, and ${ic1('for')} goes through it one by one.`)+cb('prices = {"tea": 3, "rice": 5, "fish": 12, "salt": 1}\ntotal = 0\nfor name in prices:\n    total = total + prices[name]')+T(`After the last one, ${ic1('total')} is 21.`)+Q(`Is it clear what ${ic1('for')} does here?`)+Y('Yes')+Q('What would you change to leave out the fish?'),bar:say});
+d(rB,'B2','Formulas','In a sentence, on its own, and one too wide that scrolls. The last one has a mistake and shows as written. The amounts of money are text.',{hd:less('Saving money · Lesson 2'),body:T(`You put in ${KM.p}, and the bank adds interest ${KM.n} times a year:`)+fb(KM.f)+T('At 5% a year, $100 earns about $5 in the first year. After ten years, added every month:')+fb(KM.w)+T('Each month adds this share: $\\frac{0.05}{12$')+Q('Is it clear why it grows faster every year?'),bar:say});
 const blk=(name,title,sub,btn,k,notes)=>`<div class="sbj"><div class="top">${name}${notes?`<span class="ent">Notes${chev}</span>`:''}</div><h3 style="margin-top:6px">${title}</h3>${sub}${btn?`<span class="btn${k?' k':''} go">${btn}</span>`:''}</div>`, sm=t=>`<div class="sub">${t}</div>`, bd=sm;
 const H='<div><h2>Today</h2></div>';
 d(rC,'C1','A meeting left halfway, a lesson out of usage','Reading music has no outline yet, so it has no Notes. Istio waits for as long as usage is out.',{hd:home,cls:'page',body:H+blk('Reading music','First meeting',sm('You left partway'),'Continue',1)+blk('Istio',P[2],sm('ChatGPT usage limit reached'),'Continue',0,1)});
