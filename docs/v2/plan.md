@@ -187,7 +187,7 @@ The tutor says what is in a diagram, and Plato does the layout. A diagram piece 
 
 | Field | Meaning |
 | --- | --- |
-| `boxes` | 1 to 6, each with an id and words at most 24 wide. A box can have one **small box** attached to its side, with its own words, at most 24 wide (F10). `highlight` on a box or a small box marks what to look at, such as what is new; its colours are the wireframes' |
+| `boxes` | 1 to 6, each with an id and words at most 24 wide. A box can have one **small box** attached to its side, with its own words, at most 24 wide (F10). `look` on a box or a small box is `focus` (blue), `quiet` (grey) or, when left out, plain (white). What each is for and its colours are in the wireframes. `lesson.md` asks the tutor to use them that way; a wrong choice does not stop the diagram from being drawn |
 | `arrows` | From one box to another, with words at most 16 wide, if any. At a box with a small one, the arrow starts or ends at the small one, as in F10 |
 | `description` | The same in words, for a screen reader and for when the diagram cannot be drawn |
 

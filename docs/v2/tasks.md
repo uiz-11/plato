@@ -26,11 +26,11 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-004 and SC-005, the cases with two pages open that do not end a lesson, and text not sent after a reload and after a failed save.
   - Raw HTML, a picture and a link written by the tutor show as words, and the page makes no request to another host.
 - [ ] T003 [P] [US2] Diagrams (plan: [Diagrams](plan.md#diagrams)). Settle in `decisions.md` before starting how a word's width is measured, and the lowest share of the made-up diagrams that must be drawn. Verify, measured on the drawn page at 390 px and 320 px:
-  - The diagrams of the storyboard's F5, F10, F11, F14 and F15 are drawn, with F15's words on an arrow and the highlighted boxes, and so are the four of the trial lesson with their words, given with small boxes. Each passes every check of the plan.
+  - The diagrams of the storyboard's F5, F10, F11, F14 and F15 are drawn, with F15's words on an arrow and the blue and grey boxes, and so are the four of the trial lesson with their words, given with small boxes. Each passes every check of the plan.
   - Every chain, and every star around one box, of 2 to 6 boxes is drawn, with and without small boxes. There and back between two boxes is drawn as two arrows.
   - Of 1,000 made-up diagrams of 2 to 6 boxes, with and without words on the arrows, each one is drawn and passes the checks, or shows its description. The share drawn is printed and is at least the one set.
   - For each check, a layout that breaks only that one is refused.
-  - A highlighted box has the wireframes' blue and no other box has it, read from the drawn page, light and dark.
+  - Blue, grey and white boxes, large and small, each have the wireframes' colour for them, read from the drawn page, light and dark.
   - A screen reader gets the description. The artist approves the drawn diagrams, light and dark.
 
 ## Phase 2 — User Story 1 · Meet the tutor (Priority: P1)
