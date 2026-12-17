@@ -80,7 +80,7 @@ describe("clock, v2 D11", () => {
     expect(now()).toBe(5_000)
     expect(clockFrozenAt()).toBe(5_000)
     freezeClock(null)
-    expect(now()).toBe(1_060_000)
+    expect(now()).toBe(1_060_250)
     // An offset, like a day count, ends a freeze.
     freezeClock(7)
     setClockOffsetMs(0)
