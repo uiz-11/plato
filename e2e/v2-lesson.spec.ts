@@ -107,3 +107,82 @@ test("the box does not move between the rows of the table, also at 320 px @phone
   for (const [name, w] of Object.entries(seen))
     expect(w, `the box at "${name}"`).toEqual(first)
 })
+
+// D18: the id of a send belongs to the page and is used again only for the
+// same words.
+const learnerEntries = () =>
+  (s.rows().entry as { who: string; body: string }[]).filter(
+    (e) => e.who === "learner"
+  )
+
+test("a send whose answer is lost goes again with the same id and is saved once", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  s.fake().respondWith(tutor({ pieces: [question("Why?")], holdMs: 100 }))
+  const ids: string[] = []
+  let lost = true
+  await page.route("**/api/lessons/l1/say", async (route) => {
+    ids.push(JSON.parse(route.request().postData()!).id)
+    if (lost) {
+      lost = false
+      await route.fetch() // the server has it, the page never hears
+      await route.abort()
+    } else await route.continue()
+  })
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const box = page.getByRole("textbox", { name: "Your message" })
+  await box.fill("lost answer")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect.poll(() => ids.length).toBe(1)
+  // The words stay in the box: the page does not know it was saved.
+  await expect(page.locator("[data-entry]").first()).toContainText(
+    "lost answer"
+  )
+  await expect(box).toHaveValue("lost answer")
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible({
+    timeout: 10_000,
+  })
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(box).toHaveValue("")
+  expect(ids).toHaveLength(2)
+  expect(ids[1]).toBe(ids[0])
+  expect(learnerEntries()).toHaveLength(1)
+})
+
+test("the same words from another page, and other words from this one, are new sends", async ({
+  page,
+  context,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  s.fake().respondWith(tutor({ pieces: [text("ok")], holdMs: 50 }))
+  const sendFrom = async (p: typeof page, words: string) => {
+    const ids: string[] = []
+    await p.route("**/api/lessons/l1/say", async (route) => {
+      ids.push(JSON.parse(route.request().postData()!).id)
+      await route.continue()
+    })
+    const box = p.getByRole("textbox", { name: "Your message" })
+    await box.fill(words)
+    await p.getByRole("button", { name: "Send" }).click()
+    await expect(box).toHaveValue("")
+    await expect(p.getByRole("button", { name: "Send" })).toBeVisible({
+      timeout: 10_000,
+    })
+    return ids
+  }
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const first = await sendFrom(page, "same words")
+  const other = await sendFrom(page, "other words")
+  const second = await context.newPage()
+  await second.goto(`${s.BASE}/lesson/l1`)
+  const again = await sendFrom(second, "same words")
+  expect(new Set([first[0], other[0], again[0]]).size).toBe(3)
+  expect(
+    learnerEntries().map((e) => (JSON.parse(e.body) as { text: string }).text)
+  ).toEqual(["same words", "other words", "same words"])
+})
