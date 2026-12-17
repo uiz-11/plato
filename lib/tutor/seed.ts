@@ -38,7 +38,9 @@ export interface Seed {
   }[]
 }
 
-export function seedV2(db: Db, seed: Seed, at = Date.now()): void {
+const realNow = () => Date.now() // real clock: only tests call seedV2 without `at`
+
+export function seedV2(db: Db, seed: Seed, at = realNow()): void {
   db.transaction((tx) => {
     for (const s of seed.subjects) {
       tx.insert(subject)

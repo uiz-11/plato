@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 
+import { now } from "@/lib/clock"
 import { getDb } from "@/lib/db/client"
 import { testHooksEnabled } from "@/lib/test-hooks"
 import { dump, resetV2, seedV2, type Seed } from "@/lib/tutor/seed"
@@ -22,6 +23,6 @@ export async function POST(request: Request) {
     return Response.json({ error: "Expected a JSON object" }, { status: 400 })
   const db = getDb()
   if (body.reset) resetV2(db)
-  if (body.seed) seedV2(db, body.seed)
+  if (body.seed) seedV2(db, body.seed, now())
   return Response.json(dump(db))
 }

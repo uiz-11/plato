@@ -204,6 +204,22 @@ describe("a turn", () => {
     expect(JSON.stringify(input[1])).toContain("first?")
   })
 
+  it('gives the tutor an answer, a question, "I don\'t get it" and "go on" as written (SC-002)', async () => {
+    const said = ["It is 42", "Why is it 42?", "I don't get it", "go on"]
+    for (const [i, words] of said.entries()) {
+      fake.respondWith(tutor({ pieces: [question(`q${i}?`)] }))
+      say1(`m-000000${i}`, words)
+      await idle()
+    }
+    const last = fake.requestsTo("/v1/responses")[3].body!.input as {
+      role?: string
+      content?: { text: string }[]
+    }[]
+    expect(
+      last.filter((i) => i.role === "user").map((i) => i.content![0].text)
+    ).toEqual(said)
+  })
+
   it("takes the pieces from the finished call when the provider sent no deltas", async () => {
     fake.respondWith(tutor({ pieces: [question("late?")], noDeltas: true }))
     say1("m-0000001")

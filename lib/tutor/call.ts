@@ -180,7 +180,7 @@ async function run(
   const points = pointIdsOf(db, l.subjectId)
   const scanner = new PieceScanner()
   const refused: string[] = []
-  const startedAt = Date.now()
+  const startedAt = Date.now() // real clock: a duration, D11
   let firstPieceMs: number | null = null
   let questionSaved = false
   let silence: ReturnType<typeof setTimeout> | null = null
@@ -204,7 +204,7 @@ async function run(
       return
     }
     saveTutorPiece(db, lessonId, turnId, checked.piece, deps.now())
-    firstPieceMs ??= Date.now() - startedAt
+    firstPieceMs ??= Date.now() - startedAt // real clock: a duration, D11
     if (checked.piece.type === "question") questionSaved = true
   }
   const onEvent = (event: StreamEvent) => {
