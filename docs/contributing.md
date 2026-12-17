@@ -41,8 +41,10 @@ On macOS, two `lib/env.test.ts` `/dev/shm` tests always fail; CI runs on Linux. 
 - Commit message: one imperative sentence ending in the task ID, as in `Check in-app builds' display in headless Chromium (T009)`, then a short body.
 - Open the PR against `main`. A code PR needs approvals from two teammates besides the author (the maintainer does not review code) and green CI; then the author merges it. A PR that changes code and docs is a code PR. A push after an approval dismisses it, so push everything before asking for reviews. A review either approves with no comment, or comments without approving; comments name `important` problems only, not nits. After a fix, the reviewer's approval confirms it.
 - A docs PR needs green CI and these approvals:
-  - **Spec, plan, tasks or wireframes**: every teammate approves, then the maintainer merges it. An edit of one or two lines that changes no rule needs only the two teammates it concerns most; the maintainer still merges it.
+  - **Spec or wireframes**: every teammate approves, then the maintainer merges it.
+  - **Plan or tasks**: every teammate approves, then the tech lead merges it. If the PR also changes the spec or the wireframes, the maintainer merges it.
   - **Any other docs**, such as decisions, a trial record or a release check: the two teammates it concerns most approve, then the author merges it.
+  - An edit of one or two lines that changes no rule needs only the two teammates it concerns most. Who merges it stays the same.
 - The PR description follows the format below.
 
 ## Pull request description
