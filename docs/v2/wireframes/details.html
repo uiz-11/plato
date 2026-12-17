@@ -301,7 +301,7 @@ const F3=svg(48,line(4,'?','n'));
 const F4=svg(156,box(130,4,80,'istiod','n')+arr(152,48,117,107)+arr(188,48,223,107)+`<text x="104" y="76">rules</text>`+line(112,'proxy','g'));
 const man=(x,d='')=>`<g ${d}><circle class="t" cx="${x}" cy="24" r="10"/><path class="t" d="M${x} 34V66M${x} 66l-10 22M${x} 66l10 22M${x} 46l-12 10M${x} 46l12 4"/></g>`;
 const sheet=x=>`<rect class="n" x="${x}" y="38" width="18" height="24"/><path class="t" d="M${x+4} 45h10M${x+4} 50h10M${x+4} 55h6"/>`;
-const boss=`<rect x="110" y="4" width="120" height="40" rx="8" fill="#fff" stroke="#111" stroke-width="1.5" stroke-dasharray="5 4"/><text x="170" y="29">Boss, at lunch</text>`;
+const boss=box(110,4,120,'Boss, at lunch');
 const F5=svg(52+64,boss+[2,117,232].map(x=>box(x,72,58,'Worker')+box(x+59,72,47,'rules','n')).join(''));
 const T=h=>`<div>${h}</div>`, Y=h=>`<div class="you"><small>You</small>${h}</div>`, Q=h=>`<div class="q">${h}</div>`;
 const car='<span class="caret"></span>', chev='<svg class="chev" viewBox="0 0 9 14"><path d="M1.5 1.5L7.5 7l-6 5.5"/></svg>';
