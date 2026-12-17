@@ -31,7 +31,8 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Of 1,000 made-up diagrams of 2 to 6 boxes, with and without words on the arrows, each one is drawn and passes the checks, or shows its description. The share drawn is printed and is at least the one set.
   - For each check, a layout that breaks only that one is refused.
   - Blue, grey and white boxes, large and small, each have the wireframes' colour for them, read from the drawn page, light and dark.
-  - A screen reader gets the description. The artist approves the drawn diagrams, light and dark.
+  - F15 has both marks: istiod blue, the two proxies grey, Orders and Maps white.
+  - A screen reader gets the description and the words of each blue box. The artist approves the drawn diagrams, light and dark.
 
 ## Phase 2 — User Story 1 · Meet the tutor (Priority: P1)
 
