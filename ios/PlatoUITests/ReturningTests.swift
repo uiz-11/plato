@@ -125,13 +125,12 @@ final class ReturningTests: PlatoTestCase {
     }
   }
 
-  /// Every file loaded once and kept for a year does not stand in for Plato (D42).
+  /// The check's file, loaded once and kept for a year, does not stand in for Plato (D42). Only that file: the app keeps
+  /// such a page after the test, and another test whose fake got the same port was given it.
   func testTheCheckIsNotAnsweredFromACache() throws {
     let kept = ["Cache-Control": "public, max-age=31536000, immutable"]
     plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", headers: kept, body: "icon"))
-    var today = FakePlato.Answer.page("Today", "<img src='/favicon.ico' alt=''>")
-    today.headers = kept
-    plato.on("/", today)
+    plato.on("/", .page("Today", "<img src='/favicon.ico' alt=''>"))
     app.launch()
     expect(page("Today"), within: first)
     switchAway()  // the check has had its answer once too
