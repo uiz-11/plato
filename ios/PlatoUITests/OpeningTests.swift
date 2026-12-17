@@ -315,6 +315,99 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertFalse(events.contains("lost"))
   }
 
+  /// Opens Today and taps Down, which Plato does not answer at first. The page then does [click] by itself 0.2 s after
+  /// that answer, while the app waits 0.5 s to try again, and the app puts the retry at the click, in [order].
+  private func clickAtTheRetry(_ order: String, _ click: String, _ body: String = "") {
+    plato.on("/down") { $0 == 0 ? .status(502) : .page("Down", "<a href='/away'>Away</a>") }
+    plato.on("/lesson", .page("Spring tides", "<a href='/away'>Away</a>"))
+    plato.on("/away") { $0 == 0 ? .status(502) : .page("Back again") }
+    plato.on("/sign") { [plato] _ in
+      plato.sentInside("/down").map { Date().timeIntervalSince($0) > 0.2 } == true ? .page("now") : .status(404)
+    }
+    plato.on(
+      "/",
+      .page(
+        "Today",
+        """
+        <a href='/down' onclick='watch()'>Down</a><a id=lesson href='/lesson'>Lesson 3</a>\(body)<script>
+        function watch() {
+          const timer = setInterval(() => {
+            const sign = new XMLHttpRequest()
+            sign.open('GET', '/sign')
+            sign.onload = () => {
+              if (sign.status !== 200 || window.clicked) return
+              window.clicked = true
+              clearInterval(timer)
+              \(click)
+            }
+            sign.send()
+          }, 20)
+        }
+        </script>
+        """))
+    app.launchEnvironment["PLATO_TEST_RETRY_AT_CLICK"] = order
+    app.launch()
+    expect(link("Down"), within: first)
+    link("Down").tap()
+  }
+
+  /// The retry was waiting when the page asked for another one, or the test proves nothing.
+  private func expectCrossed() {
+    XCTAssertEqual(trace.filter { $0["event"] == "load.crossed" }.count, 1, "no retry was waiting: this proves nothing")
+  }
+
+  /// D43: a tap at the moment of a retry opens the page tapped, whichever of the two the web view hears of first.
+  func testATapJustAfterARetry() throws { try tapAtTheRetry("before") }
+  func testATapJustBeforeARetry() throws { try tapAtTheRetry("after") }
+
+  private func tapAtTheRetry(_ order: String) throws {
+    clickAtTheRetry(order, "document.getElementById('lesson').click()")
+    expect(page("Spring tides"))
+    expectCrossed()
+    XCTAssertEqual(plato.requests(to: "/lesson").count, 1)
+    XCTAssertEqual(plato.requests(to: "/down").count, 1, "the page left was tried again")
+    // Nothing is left of it: the next page that fails at first is tried again, and is the one that opens.
+    link("Away").tap()
+    expect(page("Back again"))
+    XCTAssertEqual(plato.requests(to: "/away").count, 2)
+    XCTAssertFalse(events.contains("lost"))
+  }
+
+  /// D43: and when Plato's time is up at that moment too, the page tapped is not opened over _Can't reach Plato_.
+  func testATapAtTheMomentOfALostRetry() throws {
+    clickAtTheRetry("beforeLost", "document.getElementById('lesson').click()")
+    expect(cantReach)
+    expectCrossed()
+    sleep(2)
+    XCTAssertTrue(cantReach.exists)
+    XCTAssertEqual(plato.requests(to: "/lesson").count, 0)
+  }
+
+  private let form = """
+    <form id=form method=post action='/sent'><input name=answer aria-label=Answer value='High water'></form>
+    """
+
+  /// D43: a form sent just before a retry goes once, by the page.
+  func testAFormJustBeforeARetry() throws {
+    plato.on("/sent", .page("Sent"))
+    clickAtTheRetry("after", "document.getElementById('form').submit()", form)
+    expect(page("Sent"))
+    expectCrossed()
+    XCTAssertEqual(plato.requests(to: "/sent").map(\.method), ["POST"])
+    XCTAssertEqual(plato.requests(to: "/down").count, 1)
+  }
+
+  /// D43: one sent just after it is lost to the retry. The app does not send it: it has no body to send.
+  func testAFormJustAfterARetry() throws {
+    plato.on("/sent", .page("Sent"))
+    clickAtTheRetry("before", "document.getElementById('form').submit()", form)
+    expect(page("Down"))
+    expectCrossed()
+    sleep(2)
+    XCTAssertEqual(plato.requests(to: "/sent").count, 0)
+    XCTAssertFalse(events.contains("lost"))
+  }
+
   /// D43: a page cut off partway is loaded again once Plato answers, and only once.
   func testAPageCutOffIsLoadedAgain() throws {
     let cut = half("Spring tides", cut: true)

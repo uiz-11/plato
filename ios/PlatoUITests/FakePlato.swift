@@ -61,6 +61,8 @@ final class FakePlato: @unchecked Sendable {
   var url: String { "http://127.0.0.1:\(port)/" }
   var requests: [Request] { queue.sync { log } }
   func requests(to path: String) -> [Request] { requests.filter { $0.path == path } }
+  /// When the first answer for [path] was sent, for a rule: rules run on the fake's own queue.
+  func sentInside(_ path: String) -> Date? { log.first { $0.path == path }?.sent }
 
   /// The answer for [path]: the same each time, or by how many requests for it came before.
   func on(_ path: String, _ answer: Answer) { on(path) { _ in answer } }
