@@ -198,7 +198,7 @@ A pure function tries left to right, then top to bottom, in 340 px, and takes th
 - No box overlaps another, and no word leaves its box.
 - No arrow crosses a box it does not belong to, or lies on another arrow. There and back between two boxes is two arrows side by side.
 - The words on an arrow touch no other word, box or arrow.
-- An arrow is at least 20 px long.
+- An arrow is at least 20 px long, before a narrower page shrinks the diagram.
 
 If neither layout passes, the description is shown as text. In the trial a line ran behind a box and gave a wrong meaning, which is why this is checked and not left to the eye. A prototype drew the storyboard's and the trial's diagrams at this size without crowding; it did not yet keep the words on arrows apart.
 

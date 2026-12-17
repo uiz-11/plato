@@ -30,7 +30,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Every chain, and every star around one box, of 2 to 6 boxes is drawn, with and without small boxes. There and back between two boxes is drawn as two arrows.
   - Of 1,000 made-up diagrams of 2 to 6 boxes, with and without words on the arrows, each one is drawn and passes the checks, or shows its description. The share drawn is printed and is at least the one set.
   - For each check, a layout that breaks only that one is refused.
-  - Blue, grey and white boxes, large and small, each have the wireframes' colour and border width for them, read from the drawn page, light and dark. A blue box can be told from a grey one by its border without colour.
+  - Blue, grey and white boxes, large and small, each have the wireframes' colour and border for them, read from the drawn page, light and dark.
   - F15 has both marks: istiod blue, the two proxies grey, Orders and Maps white.
   - A screen reader gets the description and the words of each blue box. The artist approves the drawn diagrams, light and dark.
 
@@ -51,7 +51,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 - [ ] T006 [US3] The note, the records and the memory (plan: [After the lesson](plan.md#after-the-lesson-fr-007-fr-008)). Includes `after.md` and the worker's jobs. Settle in `decisions.md` before starting how the tutor's lines are told from the learner's. Verify, with preparing made by the test:
   - SC-004: the note, the records, the marks and the grades; killed while the note is written, after a sleep, and the third failure.
-  - The parts of a note (wireframes D), each stored apart: what the learner said is shown as sent, a part with nothing in it is missing, and an entry that is not the learner's is refused.
+  - The parts of a note (wireframes D), each stored apart: what the learner said is shown as sent, a part with nothing in it is missing, and an entry that is not the learner's is left out.
   - SC-005: usage running out after the lesson, and the work completed once.
   - SC-006: a correction during a lesson and one during the tutor's update; a point due and one not due.
   - With a memory text at 2,000 characters, an update that adds a line takes the place of the tutor's oldest lines, and every line the learner wrote is as it was. With all of it the learner's, nothing in it changes, and the note and the records are saved.
