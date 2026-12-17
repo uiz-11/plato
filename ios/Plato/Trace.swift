@@ -2,6 +2,10 @@ import UIKit
 import WebKit
 
 #if DEBUG
+  import notify
+#endif
+
+#if DEBUG
   /// v1.6 D53: makes the web view's start late, for the tests: `PLATO_TEST_LATE_START` holds the seconds for each load
   /// made before its first request, as "9" or "40,9".
   @MainActor
@@ -26,9 +30,21 @@ import WebKit
     static let after = ProcessInfo.processInfo.environment["PLATO_TEST_SHEET_PILL"].flatMap { TimeInterval($0) }
   }
 
-  /// v1.6 D53: `PLATO_TEST_LOOK=dark` gives the app's window the dark look, whatever the Simulator has.
+  /// v1.6 D53: `PLATO_TEST_LOOK`, `dark` or `light`, gives the app's window that look, whatever the Simulator has. The
+  /// notifications `PLATO_TEST_LOOK.dark` and `PLATO_TEST_LOOK.light` change it while the app runs, as the phone can.
+  @MainActor
   enum Look {
-    static let isDark = ProcessInfo.processInfo.environment["PLATO_TEST_LOOK"] == "dark"
+    static func give(to window: UIWindow) {
+      guard let first = ProcessInfo.processInfo.environment["PLATO_TEST_LOOK"] else { return }
+      let looks: [String: UIUserInterfaceStyle] = ["dark": .dark, "light": .light]
+      window.overrideUserInterfaceStyle = looks[first] ?? .unspecified
+      for (name, look) in looks {
+        var token: Int32 = 0
+        notify_register_dispatch("PLATO_TEST_LOOK.\(name)", &token, .main) { [weak window] _ in
+          MainActor.assumeIsolated { window?.overrideUserInterfaceStyle = look }
+        }
+      }
+    }
   }
 #endif
 

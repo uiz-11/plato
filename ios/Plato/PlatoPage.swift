@@ -105,6 +105,12 @@ final class PlatoPage: UIView {
     web.alpha = 0.55
   }
 
+  /// The pill has Plato's light or dark look, as the page has. Not set on the web view: Plato follows the phone in it
+  /// until the learner picks a look (D46).
+  var look = UIUserInterfaceStyle.unspecified {
+    didSet { pill.overrideUserInterfaceStyle = look }
+  }
+
   var hasPill: Bool { !pill.isHidden }
 
   func endPill() {
