@@ -118,6 +118,20 @@ class PlatoTestCase: XCTestCase {
     try XCTUnwrap(trace.last { $0["event"] == event }.flatMap { Double($0["at"] ?? "") }, "no \(event) in \(events)")
   }
 
+  /// Waits until the app has written down [event] [count] times since its launch.
+  func expect(
+    _ count: Int, of event: String, within seconds: TimeInterval, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let end = Date(timeIntervalSinceNow: seconds)
+    var seen = 0
+    repeat {
+      seen = trace.filter { $0["event"] == event }.count
+      if seen >= count { break }
+      usleep(50_000)
+    } while Date() < end
+    XCTAssertEqual(seen, count, "times \(event)", file: file, line: line)
+  }
+
   /// Does [act], a tap, and gives the time of the first [event] the app wrote down after it. A rule's time starts there:
   /// on a slow computer the test's own tap and the web view's start take seconds before it, which are not Plato's (D43).
   func firstTime(of event: String, after act: () -> Void) throws -> Date {

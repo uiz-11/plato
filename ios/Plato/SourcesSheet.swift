@@ -18,6 +18,10 @@ final class SourcesSheet: UINavigationController {
         WKUserScript(source: PageScript.onlySources, injectionTime: .atDocumentStart, forMainFrameOnly: true)
       ])
     page.web.accessibilityIdentifier = "sources"
+    // Until the page draws, the sheet's own colour shows through and not the web view's, which is lighter in the dark.
+    page.web.isOpaque = false
+    page.web.backgroundColor = .clear
+    page.web.scrollView.backgroundColor = .clear
     let content = UIViewController()
     content.title = "Sources"
     content.view.backgroundColor = UIColor(named: "Page")

@@ -105,6 +105,8 @@ final class PlatoPage: UIView {
     web.alpha = 0.55
   }
 
+  var hasPill: Bool { !pill.isHidden }
+
   func endPill() {
     pill.isHidden = true
     web.alpha = 1

@@ -22,6 +22,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     guard let scene = scene as? UIWindowScene else { return }
     let plato = PlatoViewController(home: PlatoAddress.home)
     let window = UIWindow(windowScene: scene)
+    #if DEBUG
+      if Look.isDark { window.overrideUserInterfaceStyle = .dark }
+    #endif
     window.rootViewController = plato
     window.makeKeyAndVisible()
     Trace.show(in: scene)

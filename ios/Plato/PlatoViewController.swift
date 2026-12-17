@@ -202,7 +202,7 @@ final class PlatoViewController: UIViewController {
 
   func becomeActive() { traceBlocked("active") }
 
-  private func traceBlocked(_ event: String) { Trace.addState(of: (sheet?.page ?? page).web, event) }
+  private func traceBlocked(_ event: String) { Trace.addState(of: sheet?.page ?? page, event) }
 
   private func comeBack() {
     phase = .returning
@@ -258,7 +258,9 @@ extension PlatoViewController: PlatoPageDelegate {
     case .returning: if check == nil { showPageWhenLoaded() }
     case .opening: showPage()
     case .trying: if check == nil { showPage() }  // else the page moved by itself: the check decides
-    case .open: paint()
+    case .open:
+      if shown === sheet?.page { endPill() }
+      paint()
     case .lost: break
     }
   }
@@ -292,5 +294,18 @@ extension PlatoViewController: PlatoPageDelegate {
     self.sheet = sheet
     present(sheet, animated: true)
     checkQuietly()  // the sheet's web view starts now, which can take longer than Plato gets (D43)
+    // The sheet is empty until its first page begins to draw: the pill says why (D52).
+    var pillAfter = Reach.sheetPillAfter
+    #if DEBUG
+      pillAfter = SheetPill.after ?? pillAfter
+    #endif
+    pillTimer?.invalidate()
+    pillTimer = Timer.scheduledTimer(withTimeInterval: pillAfter, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, self.phase == .open, !self.inBackground, let sheet = self.sheet else { return }
+        sheet.showPill()
+        Trace.add("pill")
+      }
+    }
   }
 }

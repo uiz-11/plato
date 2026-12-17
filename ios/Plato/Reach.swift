@@ -9,6 +9,8 @@ enum Reach {
   static let webViewLimit: TimeInterval = 30
   static let retryAfter: TimeInterval = 0.5
   static let pillAfter: TimeInterval = 1
+  /// On a Sources sheet that has just opened (D52): its web view's own start alone takes more than 1 s.
+  static let sheetPillAfter: TimeInterval = 2
   /// The answers that what sits in front of Plato gives while Plato is down.
   static func isDown(_ status: Int) -> Bool { (502...504).contains(status) }
 }

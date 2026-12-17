@@ -25,7 +25,7 @@ case "$all" in
   configuration=$(after -configuration)
   app=build/release-check/Build/Products/$configuration-iphonesimulator/Plato.app
   mkdir -p "$app"
-  words="PLATO_TEST_ADDRESS PLATO_TEST_LATE_START PLATO_TEST_LATE_DRAW plato-test-trace"
+  words="PLATO_TEST_ADDRESS PLATO_TEST_LATE_START PLATO_TEST_LATE_DRAW PLATO_TEST_SHEET_PILL PLATO_TEST_LOOK plato-test-trace"
   network='<key>NSAllowsLocalNetworking</key><true/>'
   if [ "$configuration" = Release ]; then words=${LEFT:-}; network=; fi
   echo "$words" > "$app/Plato"

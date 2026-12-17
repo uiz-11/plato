@@ -66,6 +66,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Then 443 points at `127.0.0.1:3000` again, read back in `tailscale serve status`, the test copy is stopped, and the app is deleted from the phone and installed again, so that nothing is left of the test copy. The rest is on the maintainer's Plato:
     - The first launch asks for the passcode and shows Today with no browser bar; a second launch asks for nothing. The home screen shows Plato's icon.
     - With the phone's private network off, _Can't reach Plato_ shows within 10 s when opening from scratch. Turned on again, switching back to the app or **Try again** opens Today.
+    - With the phone set to dark, the Sources sheet is dark from the moment it opens, also while it is still empty (D53).
 
 ## Phase 3 — User Story 4 · "Last time" when a lesson resumes (Priority: P3)
 
