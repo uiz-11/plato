@@ -183,7 +183,22 @@ A piece of text is Markdown, drawn by one component in the lesson, the note and 
 
 ### Diagrams
 
-The tutor gives boxes, arrows, which box is inside which, and a description in words. Plato does the layout: at most 6 boxes, each with at most one small box attached to its side (the wireframes' F11 has four of each), 340 px wide. A pure function tries left to right, then top to bottom, and checks that no box overlaps another, no line crosses a box it does not belong to, and no word leaves its box. If neither layout passes, the description is shown as text. In the trial a line ran behind a box and gave a wrong meaning, which is why this is checked and not left to the eye.
+The tutor says what is in a diagram, and Plato does the layout. A diagram piece has:
+
+| Field | Meaning |
+| --- | --- |
+| `boxes` | 1 to 6, each with an id and at most 12 characters. A box can have one **small box** attached to its side, with its own words of at most 12 characters (F10). `new` on a box or a small box draws it grey |
+| `arrows` | From one box to another, with at most 8 characters of words if any. At a box with a small one, the arrow starts or ends at the small one, as in F10 |
+| `description` | The same in words, for a screen reader and for when the diagram cannot be drawn |
+
+A pure function tries left to right, then top to bottom, in 340 px, and takes the first layout that passes every check:
+
+- No box overlaps another, and no word leaves its box.
+- No arrow crosses a box it does not belong to, or lies on another arrow. There and back between two boxes is two arrows side by side.
+- The words on an arrow touch no other word, box or arrow.
+- An arrow is at least 20 px long.
+
+If neither layout passes, the description is shown as text. In the trial a line ran behind a box and gave a wrong meaning, which is why this is checked and not left to the eye. A prototype drew the storyboard's and the trial's diagrams at this size without crowding; it did not yet keep the words on arrows apart.
 
 ### Failures (FR-004, Edge Cases)
 
@@ -202,25 +217,28 @@ The tutor gives boxes, arrows, which box is inside which, and a description in w
 
 - One function gives a subject's state, following the wireframes' table from the top. Today and the subject's page both use it, so they cannot disagree.
 - **The last point taught, its note not saved yet** — `taught` is saved with its turn, so this function counts a point as taught if it is marked, or if a turn of an ended lesson without a saved note completed it. With none left, Today says Finished and that only the note is being written, also when that work has stopped. The tick in the outline reads the saved mark alone. Nothing more is stored.
-- Settings gets two tabs, each with its own address. Connections keeps today's `ConnectionSettings` with its five states and its menu; only the plan line on the card goes, and the words in the wireframes' G change. Preferences is the first tab, so the return from ChatGPT and the `router.replace("/settings")` after it must go to the Connections address, or its message is lost. In Preferences, saving replaces the text: what the learner wrote wins. A box takes more than 2,000 characters while typing, since cutting text off breaks a Chinese keyboard and a paste; with either box too long, **Save** saves neither, says which is too long, and keeps both texts. The page, the server and the worker count with one function: a Chinese character is one, and so is a line break, which a form would send as two.
+- Settings gets two tabs, each with its own address. Connections keeps today's `ConnectionSettings` with its five states and its menu; only the plan line on the card goes, and the words in the wireframes' G change. Preferences is the first tab, so the return from ChatGPT and the `router.replace("/settings")` after it must go to the Connections address, or its message is lost. In Preferences, saving replaces the text: what the learner wrote wins. A box takes more than 2,000 characters while typing, since cutting text off breaks a Chinese keyboard and a paste. What **Save** then does is in the wireframes' F. The page, the server and the worker count with one function: a Chinese character is one, and so is a line break, which a form would send as two.
 
 ### Upgrade (FR-013)
 
 v2 makes its own copy of the data the first time it starts on a v1.6 database, checks it, and only then removes the courses. Neither of today's copies will do: the daily backup leaves out unfinished builds, and `before-upgrade/` is complete but is replaced by the next upgrade. A copy made by the server also covers Docker, where no launcher runs.
 
-At start-up, after the lock and a staged restore, and before any migration. **The switch** below is the one migration that comes with T011; the new tables reach `main` earlier and do not count, since a v1.6 installed from `main` may already have them.
+At every start, after the lock and a staged restore, and before Plato answers. One rule decides everything: **nothing of the courses is removed unless a complete copy holds it**. A copy holds a database when every row of every course table is in it, compared by value, and every file of `built/`, `course-sources/` and `builds/`. No marker is kept, so a start after a kill works out again what is left to do.
 
-1. **Copy** — If the course tables are there and the switch has not been applied, write `backups/before-v2-<time>.tmp`: the database with `backupDb`, which keeps every build, and `built/`, `course-sources/` and `builds/`. No credentials. In the Mac service, the name of the release in `previous` goes with it. `backupDb` checks the database copy; the rows of each table and the list of files are then compared with the originals. Only a copy that matches loses its `.tmp`.
+1. **Copy** — If there is a course row or a course file that no complete copy holds, write `backups/before-v2-<time>.tmp`: the database with `backupDb`, which keeps every build, and the three folders. No credentials. It is compared with the originals by the rule above, and only then loses its `.tmp`.
 2. **If that fails**, Plato logs why and exits, as it does for a failed migration. Nothing has been migrated or removed. On the Mac `current` already names v2 by then, so launchd keeps starting it and Plato does not open until someone frees the cause, such as a full disk, or goes back by hand. Each try first clears a left-over `.tmp`.
-3. **Migrate**, then drop the course tables in one transaction, those that refer to `build` first, only when a complete `before-v2-` copy exists. Killed between the two, the next start finds the switch applied, makes no second copy, which v1.6 could not read, and goes on to drop the tables.
-4. **Remove the folders**, only when the course tables are gone and a complete `before-v2-` copy exists. Killed anywhere in 3 or 4, the next start goes on from there.
+3. **Migrate**, as at every start.
+4. **Drop the course tables** in one transaction, those that refer to `build` first, if a complete copy holds all their rows or they have none.
+5. **Remove the folders** once the tables are gone, if a complete copy holds all their files or they have none.
 
-- The generated migration must not drop the tables itself: it would run whether or not there is a copy.
-- A v1.6 backup restored into v2 has the course tables and not the switch, so it is copied too, also when an earlier copy is still there.
+- **A new database**, or a v1.6 one that never had a course, has nothing to copy: the older migrations create the course tables, and step 4 drops them empty.
+- **A v1.6 backup restored into v2** has course rows that no copy holds, so it is copied too, also when an earlier copy is still there.
+- **Migrations** — When T012 takes the course tables out of `schema.ts`, the migration drizzle generates would drop them whether or not there is a copy. It is emptied by hand.
+- **The release to go back to** — The copy made by the upgrade itself names the v1.6 release it came from, which is the one in `previous`. A copy made from a restored backup names none, since `previous` can be v2 by then: going back to it needs v1.6 built again from its tag. FR-013's 30 days for the program are about the upgrade's copy.
 - `checkDbFile` refuses a database without `course_request`, so once that table is gone every daily backup would fail, with only a line in the log. The check must accept both a v1.6 database and a v2 one: v2's own backups must pass, and a v1.6 backup must still restore into v2. Both are tested, with the daily backup and with `db:restore`. The backup and the restore name course tables too.
 - `settings.session_minutes` and `hide_timer` stay as unused columns. SQLite cannot drop the first without rebuilding the table, and nothing is gained by it.
 - The player's unsent answers and reading places are in the browser's `localStorage`. The first v2 page opened on a device removes them.
-- **30 days** — The daily clean-up also removes `before-v2-` copies older than 30 learning days. `mac:upgrade` keeps the release named in each copy, so v1.6 can run for as long as its data is kept.
+- **30 days** — The daily clean-up also removes `before-v2-` copies older than 30 learning days. `mac:upgrade` keeps a release that a copy names, so v1.6 can run for as long as its data is kept.
 - **Going back** is done by hand; nothing goes back by itself. Right after the upgrade the README's steps with `before-upgrade/` hold. From a `before-v2-` copy the steps differ, since the copy is inside `data/`: stop the service, rename `data/` to `after-upgrade-<time>/`, move the copy out of its `backups/` to become `data/`, move `credentials/` and then `backups/` across, link `current` to the release the copy names, and start. The README gets these steps once they have been run in a temporary folder.
 - **Who checks** — An upgrade can fail in two ways. If the launcher's copy fails, v1.6 goes on running, and only the log says so, or nothing does if the launcher was killed. If v2's own copy or migration fails, Plato does not open. Whoever runs an upgrade therefore checks afterwards which release `current` names and that Plato answers, and tells the learner if it did not work. This goes into the README's upgrade steps.
 - **Staged upgrades** (FR-015) are applied today by the build runner, which goes. The worker takes this over: it applies one when no call, no job and no backup is running, and no page has said in the last 40 s that the learner is there. It looks once a minute, so a staged upgrade starts within the 2 minutes of SC-009.
@@ -355,8 +373,9 @@ The cases behind each line of the spec's Success Criteria. With the scripted tut
 ### SC-009 — The upgrade, two subjects, and every point taught
 
 - A copy of v1.6 data with a finished course, a half-built one, a paused build and reviews due is upgraded. A backup from before the upgrade exists and, restored to v1.6, has all of them. No page shows any of them, the paused build does not go on, and the passcode, light or dark and the ChatGPT connection are as before.
-- With the backup made to fail, nothing is removed.
-- Killed once at each of these points of the [Upgrade](#upgrade-fr-013) and started again, Plato finishes it and the backup is whole: while the copy is written, after the copy and before the migration, between the migration and the drop, inside the drop, after it, and with half of the folders gone. Today, Settings and the address of a removed course are asked for from the moment of each restart until it is done: the answer is none yet, or a page without any removed course. After each restart all three must have answered with a page at least once, or the check proves nothing.
+- With the backup made to fail, nothing is removed. The same with a copy that lacks one row, and with one that lacks one file.
+- A new database, and one of v1.6 without any course, start with no copy made and no course table left.
+- Killed once at each of these points of the [Upgrade](#upgrade-fr-013) and started again, Plato finishes it and the backup is whole: while the copy is written, after the copy and before the migration, between the migration and the drop, inside the drop, after it, and with half of the folders gone. After each there is one complete copy, not two. Today, Settings and the address of a removed course are asked for from the moment of each restart until it is done: the answer is none yet, or a page without any removed course. After each restart all three must have answered with a page at least once, or the check proves nothing.
 - After another upgrade the backup and the v1.6 program are there at 30 learning days and gone at 31. By the README's steps they bring back v1.6 with everything above, and the paused build can go on.
 - An upgrade staged while the tutor writes, while the work after a lesson runs, or while the learner is there waits, and is applied within 2 minutes after.
 - With two subjects, Today shows both, the one last worked on first, each with its own start. A lesson not prepared yet shows its title and what the tutor is doing, with no length and no Start; once it is prepared, the length and Start show. With one left partway, that one is continued and the other starts its own lesson. A lesson in one leaves the outline and notes of the other as they were.
