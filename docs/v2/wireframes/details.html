@@ -102,7 +102,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 .fb{overflow-x:auto;overflow-y:hidden;padding:4px 0}math{font-family:"STIX Two Math","Cambria Math",math}.fb math{font-size:19.4px;min-width:max-content}
 .dlg{position:absolute;left:33px;width:320px;top:50%;transform:translateY(-50%);border:1px solid #bbb;border-radius:12px;background:#fff;z-index:5;padding:16px;text-align:center;font-size:14px;line-height:20px;color:#666}
 .dlg b{display:block;font-size:16px;line-height:24px;color:#111;margin-bottom:6px}.dlg div{margin:16px -16px -16px;border-top:1px solid #bbb;padding:16px;background:#f7f7f7;border-radius:0 0 12px 12px;display:grid;gap:8px}
-.dlg span{height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:14px;color:#111}.dlg .k{background:#111;color:#fff}.dlg .gpt{width:16px;height:16px;fill:#fff}
+.dlg span{height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:14px;color:#111;background:#fff;border:1.5px solid #111}.dlg .k{background:#111;color:#fff}.dlg .gpt{width:16px;height:16px;fill:#fff}
 </style></head><body><main>
 <h1>Plato v2 wireframes: details</h1>
 <p class="lead">The states, rules and sizes behind the <a href="index.html">storyboard</a>. Where the two differ, this page holds. FR and Edge Cases are those of <code>spec.md</code>; F1 to F29 are the storyboard’s frames. Everything is drawn in black lines: colours, type, dark mode and focus rings are the app’s own.</p>
@@ -213,7 +213,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <li><b>What’s next.</b> Once the learner agrees on what to learn next, the lesson begins on the same page, as after the first meeting (F5).</li>
 <li><b>Notes ›</b> shows once the outline is agreed. It opens the subject’s page (D).</li>
 <li><b>ChatGPT not connected.</b> With no subject yet, see First visit. Otherwise Start, Continue and + open the app’s dialog “Fix your ChatGPT connection” (Not now, Go to Settings), and nothing starts.</li>
-<li><b>First visit.</b> With no subject and ChatGPT not connected, Plato opens on Today with the app’s offer to connect (C5). Not now closes it; Start and + open it again, and no subject starts. Once connected from there, F1 opens by itself. Connected and with no subject, such as after moving to v2, Today is C3.</li>
+<li><b>First visit.</b> With no subject and ChatGPT not connected, Plato opens on Today with the app’s offer to connect (C5). Not now closes it; Start and + open it again, and no subject starts. New: Not now is the app’s outline button (white, thin light grey border; drawn black here), as in “Fix your ChatGPT connection”, not words alone; so is Manage usage in the notice below. Once connected from there, the app’s notice “You’re using your ChatGPT plan” (Manage usage, Got it) shows first. After Got it, F1 opens by itself with the teacher’s first question. The notice shows once, the first time plan usage is allowed, and never again. Connected and with no subject, such as after moving to v2, Today is C3.</li>
 </ul>
 
 <h2>D. The subject’s page and its notes (FR-007, FR-012)</h2>
