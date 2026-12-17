@@ -304,6 +304,92 @@ describe("Stop that comes as the call finishes (D10)", () => {
   })
 })
 
+describe("the arguments of one response (plan: A turn)", () => {
+  type Ev = { type: string; [k: string]: unknown }
+  /** The connection gives these events, then these output items. */
+  const feed = (events: Ev[], output: object[] = []) => {
+    chatgpt.respond = (async (
+      _registration: string,
+      _request: unknown,
+      opts: { onEvent?: (e: Ev) => void }
+    ) => {
+      for (const e of events) opts.onEvent?.(e)
+      return { output, usage: {} }
+    }) as unknown as typeof chatgpt.respond
+  }
+  const created = { type: "response.created" }
+  const args = (delta: string, output_index = 0) => ({
+    type: "response.function_call_arguments.delta",
+    output_index,
+    delta,
+  })
+  const page = (o: object) => JSON.stringify(o)
+
+  it("asks for one page call at a time", async () => {
+    const seen: Record<string, unknown>[] = []
+    chatgpt.respond = (async (_r: string, request: Record<string, unknown>) => {
+      seen.push(request)
+      return { output: [], usage: {} }
+    }) as unknown as typeof chatgpt.respond
+    say1("m-0000001")
+    await idle()
+    expect(seen[0].parallel_tool_calls).toBe(false)
+  })
+
+  it("keeps taught and close of each of two page calls in one response", async () => {
+    feed([
+      created,
+      args(
+        page({ pieces: [text("a proxy", { point: "p1" })], taught: ["p1"] })
+      ),
+      args(page({ pieces: [text("bye")], close: true }), 1),
+    ])
+    say1("m-0000001")
+    await idle()
+    expect(tutorTexts()).toEqual(["a proxy", "bye"])
+    expect(JSON.parse(turns()[0].taught!)).toEqual(["p1"])
+    expect(lessonRow().closedAt).not.toBeNull()
+    expect(turns()).toHaveLength(1)
+  })
+
+  it("starts over when the request is sent again before any piece was saved", async () => {
+    feed([
+      created,
+      args('{"pieces":[{"type":"te'),
+      created,
+      args(page({ pieces: [text("one"), question("two?")] })),
+    ])
+    say1("m-0000001")
+    await idle()
+    expect(tutorTexts()).toEqual(["one", "two?"])
+    expect(turns().map((r) => r.state)).toEqual(["done"])
+    expect(calls()).toBe(0)
+  })
+
+  it("fails the turn when the request is sent again after a piece was saved, and Try again goes on", async () => {
+    feed([
+      created,
+      args('{"pieces":[' + JSON.stringify(text("one")) + ","),
+      created,
+      args(page({ pieces: [text("one"), question("two?")] })),
+    ])
+    say1("m-0000001")
+    await idle()
+    expect(tutorTexts()).toEqual(["one"])
+    expect(turns()[0]).toMatchObject({
+      state: "failed",
+      failure: "could_not_finish",
+    })
+    expect(readState(db, "l1")!.failure).toBe("could_not_finish")
+    const failed = turns()[0].id
+    fake.respondWith(tutor({ pieces: [question("go on?")] }))
+    chatgpt.respond = ChatGPTConnection.prototype.respond.bind(chatgpt)
+    retry(deps, "l1", failed)
+    await idle()
+    expect(tutorTexts()).toEqual(["one", "go on?"])
+  })
+})
+
 describe("saying twice (D9)", () => {
   it("saves a message sent twice with one id once, also while the tutor writes", async () => {
     fake.respondWith(tutor({ pieces: [question("q?")], holdMs: 150 }))

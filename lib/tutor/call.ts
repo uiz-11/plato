@@ -166,7 +166,16 @@ async function run(
   const { db } = deps
   const l = getLesson(db, lessonId)!
   const points = pointIdsOf(db, l.subjectId)
-  const scanner = new PieceScanner()
+  // One scanner for each output item: two `page` calls in a response are two
+  // argument streams, and neither may run into the other.
+  const scanners = new Map<number, PieceScanner>()
+  const scannerOf = (index: number) => {
+    let s = scanners.get(index)
+    if (!s) scanners.set(index, (s = new PieceScanner()))
+    return s
+  }
+  let created = 0
+  let restartedAfterPiece = false
   const refused: string[] = []
   const startedAt = Date.now() // real clock: a duration, D11
   let firstPieceMs: number | null = null
@@ -197,11 +206,24 @@ async function run(
   }
   const onEvent = (event: StreamEvent) => {
     touch()
+    // The request is sent again when the session is refreshed inside a stream:
+    // start over if nothing was saved, fail the turn if something was.
+    if (event.type === "response.created" && ++created > 1) {
+      if (firstPieceMs !== null) restartedAfterPiece = true
+      else {
+        scanners.clear()
+        refused.length = 0
+      }
+    }
     if (
       event.type === "response.function_call_arguments.delta" &&
-      typeof event.delta === "string"
+      typeof event.delta === "string" &&
+      !restartedAfterPiece
     )
-      for (const p of scanner.push(event.delta)) handle(p)
+      for (const p of scannerOf(Number(event.output_index) || 0).push(
+        event.delta
+      ))
+        handle(p)
   }
   try {
     const registration = deps.connection.activeRegistrationId()
@@ -220,25 +242,30 @@ async function run(
         input,
         tools: [PAGE_TOOL],
         tool_choice: { type: "function", name: PAGE_TOOL_NAME },
+        parallel_tool_calls: false,
       },
       { signal: self.abort.signal, onEvent }
     )
     if (silence) clearTimeout(silence)
     // Stop that landed after the last chunk still ends the turn as stopped (D10).
     if (self.why === "stop") throw new DOMException("Stopped", "AbortError")
+    if (restartedAfterPiece)
+      throw new Error("The stream started again after a piece was saved")
     // A provider that sent no argument deltas still gave the whole call.
-    const call = done.output.find(
-      (o) => o.type === "function_call" && o.name === PAGE_TOOL_NAME
-    )
-    if (!scanner.all() && typeof call?.arguments === "string")
-      for (const p of scanner.push(call.arguments)) handle(p)
-    const rest = readRest(scanner.all())
-    const closes = rest.close === true
+    done.output.forEach((o, i) => {
+      if (o.type !== "function_call" || o.name !== PAGE_TOOL_NAME) return
+      const s = scannerOf(i)
+      if (!s.all() && typeof o.arguments === "string")
+        for (const p of s.push(o.arguments)) handle(p)
+    })
+    const rests = [...scanners.values()].map((s) => readRest(s.all()))
+    const rest = { taught: rests.flatMap((r) => r.taught) }
+    const closes = rests.some((r) => r.close)
     db.transaction((tx) => {
       tx.update(turn)
         .set({
           state: "done",
-          output: scanner.all(),
+          output: [...scanners.values()].map((s) => s.all()).join("\n"),
           taught: JSON.stringify(
             rest.taught.filter(
               (id) =>
