@@ -24,6 +24,14 @@ import WebKit
     static func next() -> TimeInterval? { seconds.isEmpty ? nil : seconds.removeFirst() }
   }
 
+  /// v1.6 D53: `PLATO_TEST_RETRY_AT_CLICK` puts the retry that waits at the moment the page asks for another one, which
+  /// no test can hit by itself: `before` the app hears of the click, `after` it has let it pass, or `beforeLost`, where
+  /// Plato's time is up too before the web view has asked about the retry.
+  enum RetryAtClick: String {
+    case before, after, beforeLost
+    static let order = ProcessInfo.processInfo.environment["PLATO_TEST_RETRY_AT_CLICK"].flatMap(Self.init)
+  }
+
   /// v1.6 D53: `PLATO_TEST_SHEET_PILL` is the seconds until the pill of an empty Sources sheet, in place of
   /// [Reach.sheetPillAfter]: on a slow computer no sheet has its page before that.
   enum SheetPill {
