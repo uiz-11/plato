@@ -131,7 +131,10 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 #### What a course leaves out
 
-- **FR-012** — On the phone's _Syllabus_, a note on what the course leaves out that takes 5 lines or more MUST show its first 3 lines and **Show more**, which shows all of it; **Show less** then shortens it again. A shorter note, and every note on the computer, shows whole. A policy note is a paragraph of its own below it and always shows whole.
+- **FR-012** — On the phone's _Syllabus_, a note on what the course leaves out that takes 5 lines or more MUST show its first 3 lines and a **Show more** button, which shows all of it; **Show less** then shortens it again. A shorter note, and every note on the computer, shows whole. A policy note is a paragraph of its own below it and always shows whole, however long.
+  - The lines are counted at the width the page has. When the width or the text size changes, the button follows the new count, and an open note stays open.
+  - The button works by keyboard and tells a screen reader whether the note is open. A screen reader reads the whole note either way.
+  - While the note is short, a source number in view opens its source, and a hidden one cannot be pressed or reached.
 
 ### Changes to the Baseline
 
@@ -172,8 +175,12 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 - **SC-004** — With a fake clock and the learner's time zone set: a lesson left halfway through Read at 03:59 and resumed at 04:01 shows the wireframes' line for 1 day ago above the saved section's heading, with **Read from the start**; resumed 3 learning days later, the line for 3 days; left at 04:01 and resumed at 23:59 the same learning day, it shows "Picking up where you stopped". A lesson with no saved section shows neither. **Read from the start** works from both lines. Showing the line makes no model call.
 - **SC-005** — With a fake builder failing each step's checks in turn: the reason on Syllabus, Today and the build page is the wireframes' sentence for that step, contains no `/`, no slug and no "more problems", and the build's activity still holds the full reason. A request declined at Key questions still shows the model's own reason.
 - **SC-006** — On the phone's and the computer's layout, with the device set to light: Plato is light; one press makes it dark, and it is still dark after a reload, on a lesson step, and after the device goes dark and back to light. A second press makes it light, and it then follows the device to dark. The same holds with light and dark swapped. No page is reloaded for a change of the device, and after each reload the first frame already has the right look. A choice in one browser changes nothing in another. The button is found by the name of what it will do, works by keyboard, and is as large to touch as Settings. The player has no button, and the **D** key changes nothing. On the learner's phone, the app keeps its choice after quitting and reopening, and its "can't be reached" page follows the phone.
-- **SC-007** — On the phone's layout, with a policy note in each case: a note of 4 lines shows whole with no button; one of 5 lines and one of 9 show 3 lines and **Show more**, one press shows every line, and **Show less** brings back the 3. On the computer's layout the 9-line note's text shows whole with no button. In every case the policy note shows whole, with nothing pressed.
-- **SC-008** — In a lesson with a claim of each label (v1 FR-028), built before v1.6: the _general knowledge_ claim reads as the text around it, with no label on the page or to a screen reader; the _uncertain_ and _contested_ claims show theirs. Publication still refuses a brief with a body paragraph that has no citation and none of the three.
+- **SC-007** — On the phone's layout, at 390 px and at 320 px, with lines counted as drawn and a policy note of at least 5 lines in each case:
+  - A note of 4 lines shows whole with no button. One of 5 lines and one of 9 show 3 lines and **Show more**; one press shows every line, and **Show less** brings back the 3.
+  - A note of 4 lines at 390 px and 5 at 320 px has no button at the first and has one at the second, also when the width changes with the page open. Opened at 320 px, a note of 9 lines is still open after the width changes to 390 px.
+  - The button is found by its role and name, works by keyboard, and says whether the note is open. A screen reader gets the note's whole text while it is short. A source number in view opens its source; a hidden one cannot be reached until the note is open.
+  - On the computer's layout, the same text shows whole with no button. In every case the policy note shows whole, with nothing pressed.
+- **SC-008** — In a lesson with a claim of each label (v1 FR-028), built before v1.6, whose claims do not use the labels' own words: in Read, in the explanation after an answer and in Reread, the _general knowledge_ claim reads as the text around it, with no label on the page or to a screen reader; the _uncertain_ and _contested_ claims there show theirs. Publication still accepts a body paragraph with only a _general knowledge_ label, and refuses one with no citation and no label.
 
 ## Assumptions
 
