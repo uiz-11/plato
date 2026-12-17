@@ -86,8 +86,8 @@ ol.out li i{font-style:normal;width:16px;flex:none}
 .gpt{width:14px;height:14px;margin-right:6px;fill:#666;flex:none}
 .phone:has(.pu) .bar{height:102px;flex-wrap:wrap;align-content:flex-start;padding-top:14px}.phone:has(.pu) .view{bottom:102px}.phone.kb:has(.pu) .view{bottom:338px}
 </style></head><body><main>
-<h1>Plato v2: meet a teacher, take a lesson, leave the rest to the teacher</h1>
-<p class="lead">Read the frames from left to right; each is one step after the one before. This is the first version of v2 and is not built yet. What the teacher says in the lessons is made up for the pictures, with no source checked. Rules, sizes and the states not drawn here are in <a href="details.html">details.html</a>; where the two differ, details.html holds.</p>
+<h1>Plato v2: meet a tutor, take a lesson, leave the rest to the tutor</h1>
+<p class="lead">Read the frames from left to right; each is one step after the one before. This is the first version of v2 and is not built yet. What the tutor says in the lessons is made up for the pictures, with no source checked. Rules, sizes and the states not drawn here are in <a href="details.html">details.html</a>; where the two differ, details.html holds.</p>
 <div class="key"><span><i class="k1"></i>Black bar left of a phone: what this step added</span><span><i class="k2"></i>The strip on the right is the whole page; the black box is the part on the screen</span></div>
 <h2>The first meeting</h2><div class="row" id="s1"></div>
 <h2>The first lesson</h2><div class="row" id="s2"></div>
@@ -146,33 +146,33 @@ const L2=[
  [0,[Y('Clear'),Q(STOPQ),Y('I don’t get it'),T('Let’s try it with people. A boss writes down the rules, gives every worker a copy, then goes out for lunch.'),T(F5),
   Q('With the boss away, can the workers still follow the rules?')],say]];
 const C={
-1:['The teacher speaks first','You open Plato for the first time, connect ChatGPT, and say you want to learn Istio.','The teacher asks why, in the language you wrote in. To learn something else later, press + at the top of Today.'],
-2:['One question at a time','You answer them one by one.','The teacher asks how far you want to go, what you know, and last how long a lesson should be.'],
-3:['See the outline first','You say fifteen minutes.','The teacher lists the four points to teach, with what is left out below, and asks if it looks right.'],
-4:['Say what to change','You ask for another number 4.','The teacher writes it again. The point you dropped is now in what is left out.'],
-5:['You agree, the lesson starts','You say yes.','Same page, further down: the teacher starts. It explains one thing, then stops and only asks if that is clear.'],
-6:['Clear, so go on','You say it’s clear.','The teacher asks you a question.'],
-7:['Ask your own first','You don’t answer, and ask something else.','The teacher answers you, then goes back to its question.'],
-8:['Speak with the keyboard’s microphone','You tap the box, tap the keyboard’s microphone and talk.','Your words appear in the box, with the teacher’s question still in view. Once there is text, Send turns black. Typing works too.'],
-9:['The teacher is writing','You press Send.','Your words stay on the page. The teacher writes on, piece by piece. Stop takes the place of Send; it stops the writing and keeps what is there.'],
-10:['One more thing, one more stop','You don’t press Stop and wait.','Every program in the picture now has a grey proxy. The teacher stops again and asks if that is clear.'],
-11:['Time’s up','You say it’s clear and answer one more question.','Fifteen minutes are over. The teacher says what comes next time and stops. You can still ask.'],
-12:['The teacher does the rest','You press ✕ at the top left and are back on Today.','The teacher is writing the note and preparing the next lesson, so there is no Start yet. You can close Plato.'],
+1:['The tutor speaks first','You open Plato for the first time, connect ChatGPT, and say you want to learn Istio.','The tutor asks why, in the language you wrote in. To learn something else later, press + at the top of Today.'],
+2:['One question at a time','You answer them one by one.','The tutor asks how far you want to go, what you know, and last how long a lesson should be.'],
+3:['See the outline first','You say fifteen minutes.','The tutor lists the four points to teach, with what is left out below, and asks if it looks right.'],
+4:['Say what to change','You ask for another number 4.','The tutor writes it again. The point you dropped is now in what is left out.'],
+5:['You agree, the lesson starts','You say yes.','Same page, further down: the tutor starts. It explains one thing, then stops and only asks if that is clear.'],
+6:['Clear, so go on','You say it’s clear.','The tutor asks you a question.'],
+7:['Ask your own first','You don’t answer, and ask something else.','The tutor answers you, then goes back to its question.'],
+8:['Speak with the keyboard’s microphone','You tap the box, tap the keyboard’s microphone and talk.','Your words appear in the box, with the tutor’s question still in view. Once there is text, Send turns black. Typing works too.'],
+9:['The tutor is writing','You press Send.','Your words stay on the page. The tutor writes on, piece by piece. Stop takes the place of Send; it stops the writing and keeps what is there.'],
+10:['One more thing, one more stop','You don’t press Stop and wait.','Every program in the picture now has a grey proxy. The tutor stops again and asks if that is clear.'],
+11:['Time’s up','You say it’s clear and answer one more question.','Fifteen minutes are over. The tutor says what comes next time and stops. You can still ask.'],
+12:['The tutor does the rest','You press ✕ at the top left and are back on Today.','The tutor is writing the note and preparing the next lesson, so there is no Start yet. You can close Plato.'],
 13:['Open it to the next lesson','You open Plato the next day.','The next lesson is ready, and Start is there.'],
-14:['Last time’s lesson first','You press Start.','A new page. The teacher starts with what you learned: the same picture, with the name missing.'],
-15:['On to the next point','You get it right.','The picture now has istiod. The small 1 after a sentence is its source; press it to read the passage. Then the teacher stops again.'],
-16:['Didn’t get it? Another way','The teacher asks you a question, and you say you don’t get it.','It doesn’t repeat itself. It asks again with a boss and workers.'],
+14:['Last time’s lesson first','You press Start.','A new page. The tutor starts with what you learned: the same picture, with the name missing.'],
+15:['On to the next point','You get it right.','The picture now has istiod. The small 1 after a sentence is its source; press it to read the passage. Then the tutor stops again.'],
+16:['Didn’t get it? Another way','The tutor asks you a question, and you say you don’t get it.','It doesn’t repeat itself. It asks again with a boss and workers.'],
 17:['What you learned is in Notes','After lesson 2, once the note is written and lesson 3 is ready, you press Notes next to Istio on Today (ringed).','Start is for the next lesson, Notes for the past ones.'],
 18:['The Istio page','You pressed Notes.','The outline is at the top, with the points already taught ticked. Each lesson’s note is below it. The next lesson is at the bottom.'],
-19:['A lesson becomes a note','You press the first note, lesson 2.','The long page is now short. The teacher tidied what you explained; your own words are in What you said.'],
-20:['What the teacher knows about you','You press the gear and add a sentence to the second text.','Settings has tabs. Preferences is two texts you edit directly. Press Save, and the next lesson uses them.'],
+19:['A lesson becomes a note','You press the first note, lesson 2.','The long page is now short. The tutor tidied what you explained; your own words are in What you said.'],
+20:['What the tutor knows about you','You press the gear and add a sentence to the second text.','Settings has tabs. Preferences is two texts you edit directly. Press Save, and the next lesson uses them.'],
 21:['Connections have their own tab','You press Connections.','As in the app today: which account, and whether it is connected. Usage, switching accounts and disconnecting are behind ⋯ at the right.'],
-22:['Learn something else too','You press + on Today and say you want to read music.','A new page, and the teacher starts from the first question. Nothing changes in Istio.'],
+22:['Learn something else too','You press + on Today and say you want to read music.','A new page, and the tutor starts from the first question. Nothing changes in Istio.'],
 23:['Two subjects on Today','You finish the first music lesson. Once the note is written and the next lesson is ready, you look at Today.','Each subject has its own next lesson and Start. The one you just worked on is first.'],
-24:['Leave partway','You start Istio, and press ✕ halfway.','Istio now says Continue. Within half an hour you go on from the same place. After that the lesson has ended, and the teacher writes the note.'],
+24:['Leave partway','You start Istio, and press ✕ halfway.','Istio now says Continue. Within half an hour you go on from the same place. After that the lesson has ended, and the tutor writes the note.'],
 25:['Take the other one','You press Start under the music lesson.','Music has its own page and goes on from its own last lesson.'],
-26:['All four points done','You finish the last point. Once your teacher has written the note, you look at Today.','Istio stays, and so do its Notes. Until you press Start, nothing happens.'],
-27:['Want more? Talk again','A few days later you press Start.','The teacher asks what you want to learn next, as in the first meeting, and adds it to the outline. The lesson then starts on the same page.'],
+26:['All four points done','You finish the last point. Once your tutor has written the note, you look at Today.','Istio stays, and so do its Notes. Until you press Start, nothing happens.'],
+27:['Want more? Talk again','A few days later you press Start.','The tutor asks what you want to learn next, as in the first meeting, and adds it to the outline. The lesson then starts on the same page.'],
 28:['A lesson on a computer, only wider','You type your answer on a computer.','Still one page in the middle, with the same box below it.'],
 29:['Today on a computer','You open Plato on a computer.','The same page as on the phone, with no sidebar.'],
 };
@@ -185,7 +185,7 @@ const row=(a,b)=>`<div class="li"><div><b>${a}</b><div class="sub">${b}</div></d
 const head=(name,o)=>`<div class="top">${name}<span class="ent${o?' ring':''}">Notes${chev}</span></div>`;
 const sbj=(name,title,sub,btn,k,o)=>`<div class="sbj">${head(name,o)}<h3 style="margin-top:6px">${title}</h3><div class="sub">${sub}</div><span class="btn${k?' k':''} go">${btn}</span></div>`;
 const M='What the notes on the lines are called', today=n=>`<div><h2>Today</h2></div>`+[
- `<div>${head('Istio')}<h3 style="margin-top:6px">${P[1]}</h3><div class="sub">Your teacher is writing your note and preparing this lesson. You can close Plato.</div></div>`,
+ `<div>${head('Istio')}<h3 style="margin-top:6px">${P[1]}</h3><div class="sub">Your tutor is writing your note and preparing this lesson. You can close Plato.</div></div>`,
  sbj('Istio',P[1],'About 15 min','Start',1),
  sbj('Reading music',M,'About 15 min','Start',1)+sbj('Istio',P[2],'About 15 min','Start'),
  sbj('Istio',P[2],'You left partway','Continue',1)+sbj('Reading music',M,'About 15 min','Start'),
@@ -197,8 +197,8 @@ const note=`<div><h3>${P[1]}</h3></div>`+T(F4)+`<div><h4 class="two">Your explan
  <div><h4>Where you got stuck</h4>istiod stops, but messages still get through. Think of the boss at lunch: every worker has a copy of the rules.</div>
  <div><h4>Think about it until next time</h4><span class="q">How does Maps know it’s really Orders asking?</span></div><div><u>See the whole page</u></div>`;
 const tabs=n=>`<div><h2>Settings</h2></div><div class="tabs">${['Preferences','Connections'].map((t,i)=>`<span class="${i==n?'on':''}">${t}</span>`).join('')}</div>`;
-const set1=tabs(0)+`<div><h4>What your teacher knows about you</h4><div class="area">Writes front-end code, new to back-end. Wants to follow Istio talk at work, not run it. Fifteen minutes a lesson.</div></div>
- <div><h4>How your teacher teaches you</h4><div class="area on">Start from the problem it solves. When something doesn’t land, use people and everyday things. Draw more.${car}</div></div>
+const set1=tabs(0)+`<div><h4>What your tutor knows about you</h4><div class="area">Writes front-end code, new to back-end. Wants to follow Istio talk at work, not run it. Fifteen minutes a lesson.</div></div>
+ <div><h4>How your tutor teaches you</h4><div class="area on">Start from the problem it solves. When something doesn’t land, use people and everyday things. Draw more.${car}</div></div>
  <div style="display:flex;align-items:center;gap:12px"><span class="btn">Save</span></div>`;
 const conn=(state,dot,sub,more='')=>tabs(1)+`<div class="conn"><span class="lg">${gpt}</span><b>ChatGPT</b><span class="cs"><i class="${dot}"></i>${state}</span><span class="dots">•••</span><span class="sub">${sub}</span>${more?`<div class="cm">${more}</div>`:''}</div>`;
 const set2=conn('Connected','','sam@example.com');

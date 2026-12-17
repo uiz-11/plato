@@ -115,15 +115,15 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <table>
 <tr><th>Requirement</th><th>Storyboard</th><th>Here</th></tr>
 <tr><td>FR-001 Start a subject</td><td>F1, F22</td><td>A, C3, C5</td></tr>
-<tr><td>FR-002 Agree on the outline</td><td>F2 to F5</td><td>No extra screen: when the teacher isn’t sure, it asks again on the page</td></tr>
+<tr><td>FR-002 Agree on the outline</td><td>F2 to F5</td><td>No extra screen: when the tutor isn’t sure, it asks again on the page</td></tr>
 <tr><td>FR-003 One page, piece by piece</td><td>F5 to F11, F14 to F16, F28</td><td>B, B1, B2</td></tr>
-<tr><td>FR-004 The learner writes, or stops the teacher</td><td>F6 to F9, F16</td><td>A, A4, B</td></tr>
+<tr><td>FR-004 The learner writes, or stops the tutor</td><td>F6 to F9, F16</td><td>A, A4, B</td></tr>
 <tr><td>FR-005 Stop after each thing explained</td><td>F5, F10, F15</td><td>–</td></tr>
 <tr><td>FR-006 Time</td><td>F11</td><td>A6, B</td></tr>
 <tr><td>FR-007 After the lesson</td><td>F11, F12, F14, F19, F24</td><td>C, D</td></tr>
 <tr><td>FR-008 Prepare one lesson</td><td>F12, F13</td><td>B, C</td></tr>
 <tr><td>FR-009 Sources</td><td>F15</td><td>E</td></tr>
-<tr><td>FR-010 What the teacher knows</td><td>F20, F21</td><td>F, S1 to S7</td></tr>
+<tr><td>FR-010 What the tutor knows</td><td>F20, F21</td><td>F, S1 to S7</td></tr>
 <tr><td>FR-011 Teaching instructions</td><td>No screen</td><td>No screen</td></tr>
 <tr><td>FR-012 Today and the subject’s page</td><td>F13, F17, F18, F22 to F27, F29</td><td>C, D</td></tr>
 <tr><td>FR-013 Moving to v2</td><td>–</td><td>C3, G</td></tr>
@@ -138,10 +138,10 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <tr><th>State</th><th>Box</th><th>Button</th><th>Line under the box</th></tr>
 <tr><td>The lesson ended while its page was open (A6)</td><td>With text: the text, to read and copy, not to edit. Without: no box</td><td>With text: Send, off. Without: none</td><td>This lesson has ended.</td></tr>
 <tr><td>Can’t reach Plato (A2)</td><td>Its text stays and can be edited</td><td>Send, off</td><td>Can’t reach Plato. What you write is kept.</td></tr>
-<tr><td>The teacher is writing (F9)</td><td>“Writing…”, or its text if it has any; can’t be edited</td><td>Stop</td><td>Using ChatGPT plan · <u>Manage usage</u></td></tr>
+<tr><td>The tutor is writing (F9)</td><td>“Writing…”, or its text if it has any; can’t be edited</td><td>Stop</td><td>Using ChatGPT plan · <u>Manage usage</u></td></tr>
 <tr><td>Usage ran out (A3)</td><td>As in the last two rows</td><td>As in the last two rows</td><td>The ChatGPT logo, then Usage limit reached · <u>Manage usage</u> · <u>Try again</u></td></tr>
 <tr><td>ChatGPT is not connected, or refuses (A7)</td><td>As in the last two rows</td><td>As in the last two rows</td><td>Can’t use ChatGPT · <u>Open Settings</u> · <u>Try again</u></td></tr>
-<tr><td>The teacher’s turn failed for another reason</td><td>As in the last two rows</td><td>As in the last two rows</td><td>Your teacher couldn’t finish · <u>Try again</u></td></tr>
+<tr><td>The tutor’s turn failed for another reason</td><td>As in the last two rows</td><td>As in the last two rows</td><td>Your tutor couldn’t finish · <u>Try again</u></td></tr>
 <tr><td>There is text (F8)</td><td>The text</td><td>Send, black</td><td>Using ChatGPT plan · <u>Manage usage</u></td></tr>
 <tr><td>Empty (F1)</td><td>“Say it or type it…”</td><td>Send, off</td><td>Using ChatGPT plan · <u>Manage usage</u></td></tr>
 </table>
@@ -149,12 +149,12 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <h3 class="t">Rules</h3>
 <ul>
 <li><b>Size.</b> The box is 44 px high and grows with its text to five lines, then scrolls inside. Its text is 16 px: an iPhone zooms the page for anything smaller. Spaces alone don’t count as text.</li>
-<li><b>Keyboard.</b> When the phone’s keyboard opens or the box grows, the page moves up so that the end of the teacher’s last question stays above the box. The keyboard closes on Send.</li>
+<li><b>Keyboard.</b> When the phone’s keyboard opens or the box grows, the page moves up so that the end of the tutor’s last question stays above the box. The keyboard closes on Send.</li>
 <li><b>Enter.</b> On a computer Enter sends and Shift+Enter starts a new line. On a phone the return key starts a new line. Enter that picks a word while typing Chinese or Japanese never sends.</li>
 <li><b>Sending.</b> What the learner sent leaves the box and shows on the page once Plato has saved it. If it could not be saved, it stays in the box. It is never on the page twice.</li>
 <li><b>Text not sent</b> is kept on the device for that lesson, also after a reload, until it is sent, or until the learner goes to another page of Plato after the lesson has ended. Once the lesson has ended it can only be read and copied (A6), also when the phone loads the page again by itself. An ended lesson opened with no such text is the whole page (D2).</li>
-<li><b>Back online.</b> The line changes back by itself and the page shows what the teacher wrote meanwhile. Nothing is sent by itself.</li>
-<li><b>Try again</b> has the teacher go on from the last thing on the page. Sending something does the same, and so does Continue on Today when the teacher’s last turn is missing. The line stays until the teacher writes again, or shows again if it still can’t; nothing is tried by itself.</li>
+<li><b>Back online.</b> The line changes back by itself and the page shows what the tutor wrote meanwhile. Nothing is sent by itself.</li>
+<li><b>Try again</b> has the tutor go on from the last thing on the page. Sending something does the same, and so does Continue on Today when the tutor’s last turn is missing. The line stays until the tutor writes again, or shows again if it still can’t; nothing is tried by itself.</li>
 <li><b>Open in two places.</b> The same lesson on the phone and the computer, or in two tabs, shows the same page on both as it grows. Pressing the same thing on both counts once. Text not sent stays on its own device. When the lesson ends on one, the other is as in A6.</li>
 <li><b>The line under the box.</b> There is always exactly one, always in the same place, so the box never moves when its words change. It is 12 px, one line also at 320 px (A5; narrower than 360 px the dots have 4 px on each side), 8 px under the box and level with its left side. Its links have the 44 px below the box to tap. Most of the time it is the app’s own Using ChatGPT plan, in grey with the ChatGPT logo; Manage usage opens ChatGPT’s usage settings in a new tab. When something is wrong it says that instead, in the text’s own colour.</li>
 <li><b>Stop.</b> A piece that isn’t finished is not shown. On a computer the cursor goes back to the box after Stop and after each turn, unless the learner is elsewhere on the page; on a phone the keyboard stays closed.</li>
@@ -176,13 +176,13 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <h3 class="t">Rules</h3>
 <ul>
 <li><b>Too wide.</b> Code or a formula on its own that is wider than the page scrolls sideways inside its block, starting at its left end. Its lines don’t wrap and it doesn’t shrink. In a sentence, code and formulas wrap with the words around them; a part too long for a whole line scrolls by itself too. The page itself never scrolls sideways.</li>
-<li><b>A formula that can’t be drawn</b> shows as the teacher wrote it, without the $$ signs around it, in the text’s own colour. The rest of the page is as usual.</li>
+<li><b>A formula that can’t be drawn</b> shows as the tutor wrote it, without the $$ signs around it, in the text’s own colour. The rest of the page is as usual.</li>
 <li><b>Money</b> such as $5 is text, also with two amounts in one sentence (B2).</li>
 <li><b>Where.</b> The same in a lesson, in a note and on the whole page. What the learner said stays exactly as sent: nothing in it is drawn.</li>
 <li><b>Scrolling.</b> The page follows the writing, but never past the learner’s last message: a long answer is read from its start. If the learner scrolls up, it stops following until their next message.</li>
-<li><b>Coming back</b> to a lesson opens it at the teacher’s last question.</li>
-<li><b>✕</b> leaves at once, with no question asked. If the teacher was writing, it finishes that turn. What leaving does to the lesson is in C.</li>
-<li><b>Title.</b> “New subject” until the teacher has named the subject, then its name, and “· Lesson 1” once the lesson starts. A long name is cut with “…”, the lesson number never.</li>
+<li><b>Coming back</b> to a lesson opens it at the tutor’s last question.</li>
+<li><b>✕</b> leaves at once, with no question asked. If the tutor was writing, it finishes that turn. What leaving does to the lesson is in C.</li>
+<li><b>Title.</b> “New subject” until the tutor has named the subject, then its name, and “· Lesson 1” once the lesson starts. A long name is cut with “…”, the lesson number never.</li>
 <li><b>Time.</b> No clock is shown. When time is up, the last piece closes the lesson as in F11. When the lesson reached its limit (FR-006), the box is then as in A6.</li>
 </ul>
 
@@ -196,36 +196,36 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <tr><td>The work after the lesson stopped (C2, C4)</td><td>Next lesson, or Finished</td><td>The words in the next table</td><td>Try again, outlined</td></tr>
 <tr><td>That work is going on (F12, C4)</td><td>Next lesson, or Finished</td><td>The words in the next table</td><td>None</td></tr>
 <tr><td>Every point is taught (F26)</td><td>Finished</td><td>Start to choose what’s next</td><td>Start</td></tr>
-<tr><td>Ready (F13)</td><td>Next lesson</td><td>About 15 min, the length agreed with the teacher</td><td>Start</td></tr>
+<tr><td>Ready (F13)</td><td>Next lesson</td><td>About 15 min, the length agreed with the tutor</td><td>Start</td></tr>
 </table>
 <p>The words say only what is left to do. With every point taught there is no next lesson to prepare, so only the note is left.</p>
 <table class="w">
 <tr><th>The work</th><th>The note and the next lesson are left</th><th>Only the next lesson is left</th><th>Only the note is left, every point is taught</th></tr>
-<tr><td>Going on</td><td>Your teacher is writing your note and preparing this lesson. You can close Plato.</td><td>Your teacher is preparing this lesson. You can close Plato.</td><td>Your teacher is writing your note. You can close Plato.</td></tr>
-<tr><td>Stopped, usage ran out</td><td>ChatGPT usage limit reached before your teacher finished your note and this lesson. <u>Manage usage</u></td><td>ChatGPT usage limit reached before your teacher finished preparing this lesson. <u>Manage usage</u></td><td>ChatGPT usage limit reached before your teacher finished your note. <u>Manage usage</u></td></tr>
+<tr><td>Going on</td><td>Your tutor is writing your note and preparing this lesson. You can close Plato.</td><td>Your tutor is preparing this lesson. You can close Plato.</td><td>Your tutor is writing your note. You can close Plato.</td></tr>
+<tr><td>Stopped, usage ran out</td><td>ChatGPT usage limit reached before your tutor finished your note and this lesson. <u>Manage usage</u></td><td>ChatGPT usage limit reached before your tutor finished preparing this lesson. <u>Manage usage</u></td><td>ChatGPT usage limit reached before your tutor finished your note. <u>Manage usage</u></td></tr>
 <tr><td>Stopped, ChatGPT is not connected or refuses</td><td>Plato can’t use your ChatGPT account, so your note and this lesson aren’t finished. <u>Open Settings</u></td><td>Plato can’t use your ChatGPT account, so this lesson isn’t prepared. <u>Open Settings</u></td><td>Plato can’t use your ChatGPT account, so your note isn’t finished. <u>Open Settings</u></td></tr>
-<tr><td>Stopped for another reason</td><td>Your teacher couldn’t finish your note and this lesson.</td><td>Your teacher couldn’t prepare this lesson.</td><td>Your teacher couldn’t finish your note.</td></tr>
+<tr><td>Stopped for another reason</td><td>Your tutor couldn’t finish your note and this lesson.</td><td>Your tutor couldn’t prepare this lesson.</td><td>Your tutor couldn’t finish your note.</td></tr>
 </table>
 <div class="row" id="rC"></div>
 <h3 class="t">Rules</h3>
 <ul>
-<li><b>Leaving.</b> Once the teacher has closed the lesson, going to another page of Plato (✕, Back, Open Settings) ends it: the block goes straight to F12. In every other case the lesson waits and the block says Continue: going to another page before that, and closing Plato, locking the phone or losing the connection at any time. Unless usage ran out, it ends 30 minutes after the learner was last there (FR-007 says when they are), and the block changes to F12, also while Today is open.</li>
+<li><b>Leaving.</b> Once the tutor has closed the lesson, going to another page of Plato (✕, Back, Open Settings) ends it: the block goes straight to F12. In every other case the lesson waits and the block says Continue: going to another page before that, and closing Plato, locking the phone or losing the connection at any time. Unless usage ran out, it ends 30 minutes after the learner was last there (FR-007 says when they are), and the block changes to F12, also while Today is open.</li>
 <li><b>Nothing said.</b> After going to another page of Plato the block is Ready at once, with the same lesson. After closing Plato, locking the phone or losing the connection it says Continue, and is Ready again after the 30 minutes. A first meeting left without a word adds no subject.</li>
-<li><b>Continue</b> opens the page. If the teacher’s last turn is missing, because usage ran out, ChatGPT was not connected or it failed, the teacher goes on at once. If it still can’t, the page shows why, as in A.</li>
+<li><b>Continue</b> opens the page. If the tutor’s last turn is missing, because usage ran out, ChatGPT was not connected or it failed, the tutor goes on at once. If it still can’t, the page shows why, as in A.</li>
 <li><b>Try again</b> finishes the work that is left, and so does opening the subject’s page. The block says the work is going on, then changes by itself when it is done. If it stops again, the block is as before. Work cut off by the computer’s sleep or a restart doesn’t count as stopped: it goes on by itself, with the words of Going on.</li>
 <li><b>What’s next.</b> Once the learner agrees on what to learn next, the lesson begins on the same page, as after the first meeting (F5).</li>
 <li><b>Notes ›</b> shows once the outline is agreed. It opens the subject’s page (D).</li>
 <li><b>ChatGPT not connected.</b> With no subject yet, see First visit. Otherwise Start, Continue and + open the app’s dialog “Fix your ChatGPT connection” (Not now, Go to Settings), and nothing starts.</li>
-<li><b>First visit.</b> With no subject and ChatGPT not connected, Plato opens on Today with the app’s offer to connect (C5). Not now closes it; Start and + open it again, and no subject starts. New: Not now is the app’s outline button (white, thin light grey border; drawn black here), as in “Fix your ChatGPT connection”, not words alone; so is Manage usage in the notice below. Once connected from there, the app’s notice “You’re using your ChatGPT plan” (Manage usage, Got it) shows first. After Got it, F1 opens by itself with the teacher’s first question. The notice shows once, the first time plan usage is allowed, and never again. Connected and with no subject, such as after moving to v2, Today is C3.</li>
+<li><b>First visit.</b> With no subject and ChatGPT not connected, Plato opens on Today with the app’s offer to connect (C5). Not now closes it; Start and + open it again, and no subject starts. New: Not now is the app’s outline button (white, thin light grey border; drawn black here), as in “Fix your ChatGPT connection”, not words alone; so is Manage usage in the notice below. Once connected from there, the app’s notice “You’re using your ChatGPT plan” (Manage usage, Got it) shows first. After Got it, F1 opens by itself with the tutor’s first question. The notice shows once, the first time plan usage is allowed, and never again. Connected and with no subject, such as after moving to v2, Today is C3.</li>
 </ul>
 
 <h2>D. The subject’s page and its notes (FR-007, FR-012)</h2>
 <div class="row" id="rD"></div>
 <ul>
 <li>The bar at the bottom of the subject’s page has the button and state of the subject’s block on Today, so the two never differ. It has no title, so it says “lesson 3” for “this lesson” (D3).</li>
-<li>A point is ticked once the teacher has finished teaching it and that lesson’s note is saved, not before. A point the lesson broke off in is not ticked; the next lesson goes on with it. The tick means taught, not remembered: a point the learner wasn’t asked about has it too. The outline changes when the teacher and the learner change it, in a lesson.</li>
+<li>A point is ticked once the tutor has finished teaching it and that lesson’s note is saved, not before. A point the lesson broke off in is not ticked; the next lesson goes on with it. The tick means taught, not remembered: a point the learner wasn’t asked about has it too. The outline changes when the tutor and the learner change it, in a lesson.</li>
 <li>Notes are newest first. Before the first lesson has ended, the list says “No notes yet.”</li>
-<li>Until its note is saved, a lesson’s row says “Your teacher is writing this note” (D3), or “Note not finished” if that work stopped, and opens the whole page.</li>
+<li>Until its note is saved, a lesson’s row says “Your tutor is writing this note” (D3), or “Note not finished” if that work stopped, and opens the whole page.</li>
 <li>A note has the diagram, Your explanation, Where you got stuck and Think about it until next time. A part with nothing in it is left out; the question is always there.</li>
 <li>What you said opens and closes in place. See the whole page opens D2, and ‹ goes back to the note.</li>
 <li>An ended lesson has no Start anywhere.</li>
@@ -237,7 +237,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <ul>
 <li>The panel has the source’s number, its title, the passage used and a link named after the site. The link opens in a new tab; in the phone app it opens as in v1.6 wireframes E.</li>
 <li>✕, Esc or a press outside closes it, the page has not moved, and focus is back on the number.</li>
-<li>When preparing finds no material, the lesson is Ready on Today like any other. It has no numbers, and the teacher says so at its start.</li>
+<li>When preparing finds no material, the lesson is Ready on Today like any other. It has no numbers, and the tutor says so at its start.</li>
 <li>Numbers start at 1 in each lesson. They work the same in a lesson, in a note and on the whole page.</li>
 </ul>
 
@@ -245,7 +245,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <div class="row" id="rS"></div>
 <table>
 <tr><th>Preferences</th><th>What shows</th></tr>
-<tr><td>Nothing written yet</td><td>In each box, in grey: “Your teacher writes this after your first lesson. You can write here too.”</td></tr>
+<tr><td>Nothing written yet</td><td>In each box, in grey: “Your tutor writes this after your first lesson. You can write here too.”</td></tr>
 <tr><td>Nothing changed</td><td>Save, off.</td></tr>
 <tr><td>Changed (F20)</td><td>Save, on. One Save for both boxes.</td></tr>
 <tr><td>Saved</td><td>Save, off. “Saved” next to it, until the next change.</td></tr>
@@ -253,7 +253,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 </table>
 <ul>
 <li>Preferences is the first tab. A link to Settings about the connection opens Connections. Each tab has its own address, so a reload stays on it.</li>
-<li>The teacher’s update after a lesson never replaces what the learner saved meanwhile, and never changes a box while the learner is editing it. Save keeps what is in the box.</li>
+<li>The tutor’s update after a lesson never replaces what the learner saved meanwhile, and never changes a box while the learner is editing it. Save keeps what is in the box.</li>
 <li>Changing tabs keeps text that isn’t saved. The boxes grow with their text.</li>
 <li>Connections has everything today’s Settings page has: the account, its status, the ⋯ menu and every message (v1.6), in the same five states: connected (F21) and S3 to S6. New: the line Using ChatGPT plan is gone from the card; Manage usage is in the ⋯ menu. The tab takes the place of the small heading Connections. Apart from that, only the words in G change. The light is the app’s own: green when connected, hollow when not, amber in S4 and S6, red in S5. Usage running out does not change it: the card still says Connected. On the phone S3, S4 and S5 have no button but the line about the Mac (S7), S3 without its text on what Plato gets; S6 has both. The menu keeps the same items in every state; those that don’t apply are grey (S1).</li>
 </ul>
@@ -276,7 +276,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <li>The header is 54 px high and the bottom bar 78 px, 102 px with the box and the plan line under it, more only when the box grows. The phone’s safe area is added to both.</li>
 <li>On a computer the page and the box share one column, 640 px wide with 22 px inside it each side. From 768 px up the widths are as in F28 and F29; below that, as on the phone.</li>
 <li>Every button, tab, link in the line under the box, Notes ›, row and ✕ is at least 44 px high to tap on a phone.</li>
-<li>A screen reader hears each finished piece once, as it arrives, and the line under the box when it changes to say something is wrong. A diagram has a description in words, written by the teacher.</li>
+<li>A screen reader hears each finished piece once, as it arrives, and the line under the box when it changes to say something is wrong. A diagram has a description in words, written by the tutor.</li>
 <li>Tab goes in this order: ✕, the page’s source numbers and the blocks that scroll sideways, the box, the button, the links in the line under it. The button that is off is skipped.</li>
 </ul>
 </main><script>
@@ -329,33 +329,33 @@ const L2=[
  [0,[Y('Clear'),Q(STOPQ),Y('I don’t get it'),T('Let’s try it with people. A boss writes down the rules, gives every worker a copy, then goes out for lunch.'),T(F5),
   Q('With the boss away, can the workers still follow the rules?')],say]];
 const C={
-1:['The teacher speaks first','You open Plato for the first time, connect ChatGPT, and say you want to learn Istio.','The teacher asks why, in the language you wrote in. To learn something else later, press + at the top of Today.'],
-2:['One question at a time','You answer them one by one.','The teacher asks how far you want to go, what you know, and last how long a lesson should be.'],
-3:['See the outline first','You say fifteen minutes.','The teacher lists the four points to teach, with what is left out below, and asks if it looks right.'],
-4:['Say what to change','You ask for another number 4.','The teacher writes it again. The point you dropped is now in what is left out.'],
-5:['You agree, the lesson starts','You say yes.','Same page, further down: the teacher starts. It explains one thing, then stops and only asks if that is clear.'],
-6:['Clear, so go on','You say it’s clear.','The teacher asks you a question.'],
-7:['Ask your own first','You don’t answer, and ask something else.','The teacher answers you, then goes back to its question.'],
-8:['Speak with the keyboard’s microphone','You tap the box, tap the keyboard’s microphone and talk.','Your words appear in the box, with the teacher’s question still in view. Once there is text, Send turns black. Typing works too.'],
-9:['The teacher is writing','You press Send.','Your words stay on the page. The teacher writes on, piece by piece. Stop takes the place of Send; it stops the writing and keeps what is there.'],
-10:['One more thing, one more stop','You don’t press Stop and wait.','Every program in the picture now has a grey proxy. The teacher stops again and asks if that is clear.'],
-11:['Time’s up','You say it’s clear and answer one more question.','Fifteen minutes are over. The teacher says what comes next time and stops. You can still ask.'],
-12:['The teacher does the rest','You press ✕ at the top left and are back on Today.','The teacher is writing the note and preparing the next lesson, so there is no Start yet. You can close Plato.'],
+1:['The tutor speaks first','You open Plato for the first time, connect ChatGPT, and say you want to learn Istio.','The tutor asks why, in the language you wrote in. To learn something else later, press + at the top of Today.'],
+2:['One question at a time','You answer them one by one.','The tutor asks how far you want to go, what you know, and last how long a lesson should be.'],
+3:['See the outline first','You say fifteen minutes.','The tutor lists the four points to teach, with what is left out below, and asks if it looks right.'],
+4:['Say what to change','You ask for another number 4.','The tutor writes it again. The point you dropped is now in what is left out.'],
+5:['You agree, the lesson starts','You say yes.','Same page, further down: the tutor starts. It explains one thing, then stops and only asks if that is clear.'],
+6:['Clear, so go on','You say it’s clear.','The tutor asks you a question.'],
+7:['Ask your own first','You don’t answer, and ask something else.','The tutor answers you, then goes back to its question.'],
+8:['Speak with the keyboard’s microphone','You tap the box, tap the keyboard’s microphone and talk.','Your words appear in the box, with the tutor’s question still in view. Once there is text, Send turns black. Typing works too.'],
+9:['The tutor is writing','You press Send.','Your words stay on the page. The tutor writes on, piece by piece. Stop takes the place of Send; it stops the writing and keeps what is there.'],
+10:['One more thing, one more stop','You don’t press Stop and wait.','Every program in the picture now has a grey proxy. The tutor stops again and asks if that is clear.'],
+11:['Time’s up','You say it’s clear and answer one more question.','Fifteen minutes are over. The tutor says what comes next time and stops. You can still ask.'],
+12:['The tutor does the rest','You press ✕ at the top left and are back on Today.','The tutor is writing the note and preparing the next lesson, so there is no Start yet. You can close Plato.'],
 13:['Open it to the next lesson','You open Plato the next day.','The next lesson is ready, and Start is there.'],
-14:['Last time’s lesson first','You press Start.','A new page. The teacher starts with what you learned: the same picture, with the name missing.'],
-15:['On to the next point','You get it right.','The picture now has istiod. The small 1 after a sentence is its source; press it to read the passage. Then the teacher stops again.'],
-16:['Didn’t get it? Another way','The teacher asks you a question, and you say you don’t get it.','It doesn’t repeat itself. It asks again with a boss and workers.'],
+14:['Last time’s lesson first','You press Start.','A new page. The tutor starts with what you learned: the same picture, with the name missing.'],
+15:['On to the next point','You get it right.','The picture now has istiod. The small 1 after a sentence is its source; press it to read the passage. Then the tutor stops again.'],
+16:['Didn’t get it? Another way','The tutor asks you a question, and you say you don’t get it.','It doesn’t repeat itself. It asks again with a boss and workers.'],
 17:['What you learned is in Notes','After lesson 2, once the note is written and lesson 3 is ready, you press Notes next to Istio on Today (ringed).','Start is for the next lesson, Notes for the past ones.'],
 18:['The Istio page','You pressed Notes.','The outline is at the top, with the points already taught ticked. Each lesson’s note is below it. The next lesson is at the bottom.'],
-19:['A lesson becomes a note','You press the first note, lesson 2.','The long page is now short. The teacher tidied what you explained; your own words are in What you said.'],
-20:['What the teacher knows about you','You press the gear and add a sentence to the second text.','Settings has tabs. Preferences is two texts you edit directly. Press Save, and the next lesson uses them.'],
+19:['A lesson becomes a note','You press the first note, lesson 2.','The long page is now short. The tutor tidied what you explained; your own words are in What you said.'],
+20:['What the tutor knows about you','You press the gear and add a sentence to the second text.','Settings has tabs. Preferences is two texts you edit directly. Press Save, and the next lesson uses them.'],
 21:['Connections have their own tab','You press Connections.','As in the app today: which account, and whether it is connected. Usage, switching accounts and disconnecting are behind ⋯ at the right.'],
-22:['Learn something else too','You press + on Today and say you want to read music.','A new page, and the teacher starts from the first question. Nothing changes in Istio.'],
+22:['Learn something else too','You press + on Today and say you want to read music.','A new page, and the tutor starts from the first question. Nothing changes in Istio.'],
 23:['Two subjects on Today','You finish the first music lesson. Once the note is written and the next lesson is ready, you look at Today.','Each subject has its own next lesson and Start. The one you just worked on is first.'],
-24:['Leave partway','You start Istio, and press ✕ halfway.','Istio now says Continue. Within half an hour you go on from the same place. After that the lesson has ended, and the teacher writes the note.'],
+24:['Leave partway','You start Istio, and press ✕ halfway.','Istio now says Continue. Within half an hour you go on from the same place. After that the lesson has ended, and the tutor writes the note.'],
 25:['Take the other one','You press Start under the music lesson.','Music has its own page and goes on from its own last lesson.'],
-26:['All four points done','You finish the last point. Once your teacher has written the note, you look at Today.','Istio stays, and so do its Notes. Until you press Start, nothing happens.'],
-27:['Want more? Talk again','A few days later you press Start.','The teacher asks what you want to learn next, as in the first meeting, and adds it to the outline. The lesson then starts on the same page.'],
+26:['All four points done','You finish the last point. Once your tutor has written the note, you look at Today.','Istio stays, and so do its Notes. Until you press Start, nothing happens.'],
+27:['Want more? Talk again','A few days later you press Start.','The tutor asks what you want to learn next, as in the first meeting, and adds it to the outline. The lesson then starts on the same page.'],
 28:['A lesson on a computer, only wider','You type your answer on a computer.','Still one page in the middle, with the same box below it.'],
 29:['Today on a computer','You open Plato on a computer.','The same page as on the phone, with no sidebar.'],
 };
@@ -368,7 +368,7 @@ const row=(a,b)=>`<div class="li"><div><b>${a}</b><div class="sub">${b}</div></d
 const head=(name,o)=>`<div class="top">${name}<span class="ent${o?' ring':''}">Notes${chev}</span></div>`;
 const sbj=(name,title,sub,btn,k,o)=>`<div class="sbj">${head(name,o)}<h3 style="margin-top:6px">${title}</h3><div class="sub">${sub}</div><span class="btn${k?' k':''} go">${btn}</span></div>`;
 const M='What the notes on the lines are called', today=n=>`<div><h2>Today</h2></div>`+[
- `<div>${head('Istio')}<h3 style="margin-top:6px">${P[1]}</h3><div class="sub">Your teacher is writing your note and preparing this lesson. You can close Plato.</div></div>`,
+ `<div>${head('Istio')}<h3 style="margin-top:6px">${P[1]}</h3><div class="sub">Your tutor is writing your note and preparing this lesson. You can close Plato.</div></div>`,
  sbj('Istio',P[1],'About 15 min','Start',1),
  sbj('Reading music',M,'About 15 min','Start',1)+sbj('Istio',P[2],'About 15 min','Start'),
  sbj('Istio',P[2],'You left partway','Continue',1)+sbj('Reading music',M,'About 15 min','Start'),
@@ -380,8 +380,8 @@ const note=`<div><h3>${P[1]}</h3></div>`+T(F4)+`<div><h4 class="two">Your explan
  <div><h4>Where you got stuck</h4>istiod stops, but messages still get through. Think of the boss at lunch: every worker has a copy of the rules.</div>
  <div><h4>Think about it until next time</h4><span class="q">How does Maps know it’s really Orders asking?</span></div><div><u>See the whole page</u></div>`;
 const tabs=n=>`<div><h2>Settings</h2></div><div class="tabs">${['Preferences','Connections'].map((t,i)=>`<span class="${i==n?'on':''}">${t}</span>`).join('')}</div>`;
-const set1=tabs(0)+`<div><h4>What your teacher knows about you</h4><div class="area">Writes front-end code, new to back-end. Wants to follow Istio talk at work, not run it. Fifteen minutes a lesson.</div></div>
- <div><h4>How your teacher teaches you</h4><div class="area on">Start from the problem it solves. When something doesn’t land, use people and everyday things. Draw more.${car}</div></div>
+const set1=tabs(0)+`<div><h4>What your tutor knows about you</h4><div class="area">Writes front-end code, new to back-end. Wants to follow Istio talk at work, not run it. Fifteen minutes a lesson.</div></div>
+ <div><h4>How your tutor teaches you</h4><div class="area on">Start from the problem it solves. When something doesn’t land, use people and everyday things. Draw more.${car}</div></div>
  <div style="display:flex;align-items:center;gap:12px"><span class="btn">Save</span></div>`;
 const conn=(state,dot,sub,more='')=>tabs(1)+`<div class="conn"><span class="lg">${gpt}</span><b>ChatGPT</b><span class="cs"><i class="${dot}"></i>${state}</span><span class="dots">•••</span><span class="sub">${sub}</span>${more?`<div class="cm">${more}</div>`:''}</div>`;
 const set2=conn('Connected','','sam@example.com');
@@ -395,10 +395,10 @@ const L='Istio · Lesson 1', base=[T('Sometimes Maps is too busy to answer. So e
 const ans=base+Y('Write it once and share it?');
 const off=t=>`<span class="type on">${t}</span><span class="btn off">Send</span>`;
 const long='One team could write it once and give it to the other two. Then when Maps is busy they all try again the same way, and nobody has to fix it in three places';
-d(rA,'A1','Long answer, keyboard open','The box has grown to five lines, its largest. Send stays level with the last line. The teacher’s question is still in view.',{hd:less(L),body:base,bar:`<span class="type on grow">${long}${car}</span><span class="btn k">Send</span>`,kb:1});
+d(rA,'A1','Long answer, keyboard open','The box has grown to five lines, its largest. Send stays level with the last line. The tutor’s question is still in view.',{hd:less(L),body:base,bar:`<span class="type on grow">${long}${car}</span><span class="btn k">Send</span>`,kb:1});
 d(rA,'A2','Can’t reach Plato','The text stays in the box and can still be edited. Send is off until Plato is back.',{hd:less(L),body:base,bar:off('Write it once and share it?')+st('Can’t reach Plato. What you write is kept.')});
-d(rA,'A3','Usage runs out','What the learner sent is on the page. The teacher’s answer is missing, and the line says why.',{hd:less(L),body:ans,bar:say+st(gpt+'Usage limit reached','Manage usage','Try again')});
-d(rA,'A4','Just stopped','Pressed while the teacher wrote: the finished piece stays, the box is back. “Go on” would be one way to continue.',{hd:less(L),body:ans+T('That works, and many companies do it. But every team still has to add it, and write it again in its own language.'),bar:say});
+d(rA,'A3','Usage runs out','What the learner sent is on the page. The tutor’s answer is missing, and the line says why.',{hd:less(L),body:ans,bar:say+st(gpt+'Usage limit reached','Manage usage','Try again')});
+d(rA,'A4','Just stopped','Pressed while the tutor wrote: the finished piece stays, the box is back. “Go on” would be one way to continue.',{hd:less(L),body:ans+T('That works, and many companies do it. But every team still has to add it, and write it again in its own language.'),bar:say});
 d(rA,'A5','320 px wide, the longest line','It fits on one line, so the box is in the same place as ever.',{hd:less(L),body:ans,bar:say+st(gpt+'Usage limit reached','Manage usage','Try again'),se:1});
 d(rA,'A6','The lesson ended with text in the box','The phone was locked for 31 minutes. The text can be read and copied, not sent. It is gone once the learner goes to another page of Plato.',{hd:less(L),body:base,bar:off('Write it once and share it?')+st('This lesson has ended.')});
 d(rA,'A7','ChatGPT is not connected, or refuses','The same place, other words.',{hd:less(L),body:ans,bar:say+st('Can’t use ChatGPT','Open Settings','Try again')});
@@ -408,16 +408,16 @@ d(rB,'B2','Formulas','In a sentence, on its own, and one too wide that scrolls. 
 const blk=(name,title,sub,btn,k,notes)=>`<div class="sbj"><div class="top">${name}${notes?`<span class="ent">Notes${chev}</span>`:''}</div><h3 style="margin-top:6px">${title}</h3>${sub}${btn?`<span class="btn${k?' k':''} go">${btn}</span>`:''}</div>`, sm=t=>`<div class="sub">${t}</div>`, bd=sm;
 const H='<div><h2>Today</h2></div>', offer=`<div class="dlg"><b>Learn with your ChatGPT plan</b>Plato gets your basic account details, such as email and profile, and can ask to use your plan. It can’t see your ChatGPT conversations.<div><span class="k">${gpt}Continue with ChatGPT</span><span>Not now</span></div></div>`;
 d(rC,'C1','A meeting left halfway, a lesson out of usage','Reading music has no outline yet, so it has no Notes. Istio waits for as long as usage is out.',{hd:home,cls:'page',body:H+blk('Reading music','First meeting',sm('You left partway'),'Continue',1)+blk('Istio',P[2],sm('ChatGPT usage limit reached'),'Continue',0,1)});
-d(rC,'C2','Usage runs out after the lesson','The lesson is over, but its note and the next lesson are not done.',{hd:home,cls:'page',body:H+blk('Istio',P[1],bd('ChatGPT usage limit reached before your teacher finished your note and this lesson. <u>Manage usage</u>'),'Try again',0,1)});
-d(rC,'C3','No subject yet','ChatGPT is connected: after moving to v2, or after a first meeting left without a word. Start does the same as +.',{hd:home,cls:'page',body:H+`<div><h3>What do you want to learn?</h3>${sm('A teacher starts with a few questions')}<span class="btn k go">Start</span></div>`});
-d(rC,'C4','Only part of the work is left','Istio: every point is taught, so there is no lesson to prepare. Reading music: the note is saved, preparing failed.',{hd:home,cls:'page',body:H+blk('Istio','Finished',bd('Your teacher is writing your note. You can close Plato.'),'',0,1)+blk('Reading music',M,bd('Your teacher couldn’t prepare this lesson.'),'Try again',0,1)});
-d(rC,'C5','ChatGPT not connected yet','Plato opens on Today with the app’s own offer over it. Not now leaves Today as in C3; Start and + bring the offer back.',{hd:home,cls:'page',body:H+`<div><h3>What do you want to learn?</h3>${sm('A teacher starts with a few questions')}<span class="btn k go">Start</span></div>`,over:`<div class="dim" style="background:rgba(0,0,0,.1)"></div>${offer}`});
+d(rC,'C2','Usage runs out after the lesson','The lesson is over, but its note and the next lesson are not done.',{hd:home,cls:'page',body:H+blk('Istio',P[1],bd('ChatGPT usage limit reached before your tutor finished your note and this lesson. <u>Manage usage</u>'),'Try again',0,1)});
+d(rC,'C3','No subject yet','ChatGPT is connected: after moving to v2, or after a first meeting left without a word. Start does the same as +.',{hd:home,cls:'page',body:H+`<div><h3>What do you want to learn?</h3>${sm('A tutor starts with a few questions')}<span class="btn k go">Start</span></div>`});
+d(rC,'C4','Only part of the work is left','Istio: every point is taught, so there is no lesson to prepare. Reading music: the note is saved, preparing failed.',{hd:home,cls:'page',body:H+blk('Istio','Finished',bd('Your tutor is writing your note. You can close Plato.'),'',0,1)+blk('Reading music',M,bd('Your tutor couldn’t prepare this lesson.'),'Try again',0,1)});
+d(rC,'C5','ChatGPT not connected yet','Plato opens on Today with the app’s own offer over it. Not now leaves Today as in C3; Start and + bring the offer back.',{hd:home,cls:'page',body:H+`<div><h3>What do you want to learn?</h3>${sm('A tutor starts with a few questions')}<span class="btn k go">Start</span></div>`,over:`<div class="dim" style="background:rgba(0,0,0,.1)"></div>${offer}`});
 const said=note.replace('<path d="M2.5 4.5L6 8l3.5-3.5"/>','<path d="M2.5 8L6 4.5 9.5 8"/>').replace('only new rules don’t.</div>','only new rules don’t.<div class="you" style="margin-top:12px"><small>You</small>So there’s a proxy next to each one, it passes stuff on and tries again. And the rules, you write them once and istiod gives them to all of them.</div><div class="you" style="margin-top:12px"><small>You</small>Oh, they have a copy. So it still works.</div></div>');
-d(rD,'D1','What you said, open','The learner’s own words, not tidied, under the teacher’s version. The page scrolls.',{hd:sub('Istio'),cls:'page',body:said});
+d(rD,'D1','What you said, open','The learner’s own words, not tidied, under the tutor’s version. The page scrolls.',{hd:sub('Istio'),cls:'page',body:said});
 const whole=`<div><h3>${P[1]}</h3><div class="sub">Lesson 2 · Today</div></div>`+[...flat(L2[0][1]),...flat(L2[1][1])].join('');
 d(rD,'D2','The whole page','The lesson as it was, from the top. It has no box: nothing can be added.',{hd:sub('Note'),cls:'page',body:whole});
-d(rD,'D3','Lesson 2 has just ended','Its row is there at once and opens the whole page until the note is saved. Only then is point 2 ticked.',{hd:sub('Istio'),cls:'page',body:subject.replace(`<i>✓</i>2.`,'<i></i>2.').replace('Lesson 2 · Today','Lesson 2 · Your teacher is writing this note'),bar:'<span class="rec" style="align-self:center">Your teacher is writing your note and preparing lesson 3. You can close Plato.</span>'});
-const src=x=>`<span class="x">✕</span><div class="sub">Source 1</div><b>Istio / Architecture</b><div class="pq">The passage the teacher used, word for word, in the language of the source.</div><u>Open istio.io</u>`;
+d(rD,'D3','Lesson 2 has just ended','Its row is there at once and opens the whole page until the note is saved. Only then is point 2 ticked.',{hd:sub('Istio'),cls:'page',body:subject.replace(`<i>✓</i>2.`,'<i></i>2.').replace('Lesson 2 · Today','Lesson 2 · Your tutor is writing this note'),bar:'<span class="rec" style="align-self:center">Your tutor is writing your note and preparing lesson 3. You can close Plato.</span>'});
+const src=x=>`<span class="x">✕</span><div class="sub">Source 1</div><b>Istio / Architecture</b><div class="pq">The passage the tutor used, word for word, in the language of the source.</div><u>Open istio.io</u>`;
 const l2=[...flat(L2[0][1]),...flat(L2[1][1])].join('');
 d(rE,'E1','On a phone','Pressed the 1. The panel is as tall as its text, at most 70% of the screen, then it scrolls inside.',{hd:less('Istio · Lesson 2'),body:l2,bar:say,over:`<div class="dim"></div><div class="sheet">${src()}</div>`});
 d(rW,'E2','On a computer','The panel opens under the number, 360 px wide. The page is not dimmed.',{hd:less('Istio · Lesson 2'),body:flat(L2[1][1]).slice(0,2).join(''),bar:say,desk:1,over:`<div class="pop" style="left:0;top:0">${src()}</div>`});
