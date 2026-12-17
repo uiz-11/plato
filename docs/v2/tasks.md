@@ -30,7 +30,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Every chain, and every star around one box, of 2 to 6 boxes is drawn, with and without small boxes. There and back between two boxes is drawn as two arrows.
   - Of 1,000 made-up diagrams of 2 to 6 boxes, with and without words on the arrows, each one is drawn and passes the checks, or shows its description. The share drawn is printed and is at least the one set.
   - For each check, a layout that breaks only that one is refused.
-  - Blue, grey and white boxes, large and small, each have the wireframes' colour for them, read from the drawn page, light and dark.
+  - Blue, grey and white boxes, large and small, each have the wireframes' colour and border width for them, read from the drawn page, light and dark. A blue box can be told from a grey one by its border without colour.
   - F15 has both marks: istiod blue, the two proxies grey, Orders and Maps white.
   - A screen reader gets the description and the words of each blue box. The artist approves the drawn diagrams, light and dark.
 
