@@ -189,9 +189,9 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <tr><td>A talk that isn’t finished: the first meeting (C1), or what to learn next once every point is taught</td><td>First meeting, or What’s next</td><td>You left partway, or ChatGPT usage limit reached</td><td>Continue, however long it has been</td></tr>
 <tr><td>Usage ran out in the lesson (C1)</td><td>This lesson</td><td>ChatGPT usage limit reached</td><td>Continue, however long it has been</td></tr>
 <tr><td>The lesson is waiting (F24; see Leaving)</td><td>This lesson</td><td>You left partway</td><td>Continue</td></tr>
-<tr><td>The work after the lesson stopped (C2, C4)</td><td>Next lesson, or Outline finished</td><td>The words in the next table</td><td>Try again, outlined</td></tr>
-<tr><td>That work is going on (F12, C4)</td><td>Next lesson, or Outline finished</td><td>The words in the next table</td><td>None</td></tr>
-<tr><td>Every point is taught (F26)</td><td>Outline finished</td><td>Start to choose what’s next</td><td>Start</td></tr>
+<tr><td>The work after the lesson stopped (C2, C4)</td><td>Next lesson, or Finished</td><td>The words in the next table</td><td>Try again, outlined</td></tr>
+<tr><td>That work is going on (F12, C4)</td><td>Next lesson, or Finished</td><td>The words in the next table</td><td>None</td></tr>
+<tr><td>Every point is taught (F26)</td><td>Finished</td><td>Start to choose what’s next</td><td>Start</td></tr>
 <tr><td>Ready (F13)</td><td>Next lesson</td><td>About 15 min, the length agreed with the teacher</td><td>Start</td></tr>
 </table>
 <p>The words say only what is left to do. With every point taught there is no next lesson to prepare, so only the note is left.</p>
@@ -368,7 +368,7 @@ const M='What the notes on the lines are called', today=n=>`<div><h2>Today</h2><
  sbj('Reading music',M,'About 15 min','Start',1)+sbj('Istio',P[2],'About 15 min','Start'),
  sbj('Istio',P[2],'You left partway','Continue',1)+sbj('Reading music',M,'About 15 min','Start'),
  sbj('Istio',P[2],'About 15 min','Start',1,1),
- sbj('Istio','Outline finished','Start to choose what’s next','Start',1)+sbj('Reading music',M,'About 15 min','Start')][n];
+ sbj('Istio','Finished','Start to choose what’s next','Start',1)+sbj('Reading music',M,'About 15 min','Start')][n];
 const subject=`<div><h4>Outline</h4><ol class="out">${[P[0],P[1],P[2],P[4]].map((x,i)=>`<li><i>${i<2?'✓':''}</i>${i+1}. ${x}</li>`).join('')}</ol><div class="sub" style="margin-top:8px">Leaving out: installing it, writing its settings, trying new versions</div></div>
  <div><h4>Notes</h4>${row(P[1],'Lesson 2 · Today')}${row(P[0],'Lesson 1 · Yesterday')}</div>`;
 const note=`<div><h3>${P[1]}</h3></div>`+T(F4)+`<div><h4 class="two">Your explanation<span>What you said<svg viewBox="0 0 12 12"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></span></h4>Each program has a proxy that passes its messages on and tries again when there’s no answer. The rules are written once, and istiod sends them to every proxy. If istiod stops, messages still get through; only new rules don’t.</div>
@@ -404,7 +404,7 @@ const H='<div><h2>Today</h2></div>', offer=`<div class="dlg"><b>Learn with your 
 d(rC,'C1','A meeting left halfway, a lesson out of usage','Reading music has no outline yet, so it has no Notes. Istio waits for as long as usage is out.',{hd:home,cls:'page',body:H+blk('Reading music','First meeting',sm('You left partway'),'Continue',1)+blk('Istio',P[2],sm('ChatGPT usage limit reached'),'Continue',0,1)});
 d(rC,'C2','Usage runs out after the lesson','The lesson is over, but its note and the next lesson are not done.',{hd:home,cls:'page',body:H+blk('Istio',P[1],bd('ChatGPT usage limit reached before your teacher finished your note and this lesson. <u>Manage usage</u>'),'Try again',0,1)});
 d(rC,'C3','No subject yet','ChatGPT is connected: after moving to v2, or after a first meeting left without a word. Start does the same as +.',{hd:home,cls:'page',body:H+`<div><h3>What do you want to learn?</h3>${sm('A teacher starts with a few questions')}<span class="btn k go">Start</span></div>`});
-d(rC,'C4','Only part of the work is left','Istio: every point is taught, so there is no lesson to prepare. Reading music: the note is saved, preparing failed.',{hd:home,cls:'page',body:H+blk('Istio','Outline finished',bd('Your teacher is writing your note. You can close Plato.'),'',0,1)+blk('Reading music',M,bd('Your teacher couldn’t prepare this lesson.'),'Try again',0,1)});
+d(rC,'C4','Only part of the work is left','Istio: every point is taught, so there is no lesson to prepare. Reading music: the note is saved, preparing failed.',{hd:home,cls:'page',body:H+blk('Istio','Finished',bd('Your teacher is writing your note. You can close Plato.'),'',0,1)+blk('Reading music',M,bd('Your teacher couldn’t prepare this lesson.'),'Try again',0,1)});
 d(rC,'C5','ChatGPT not connected yet','Plato opens on Today with the app’s own offer over it. Not now leaves Today as in C3; Start and + bring the offer back.',{hd:home,cls:'page',body:H+`<div><h3>What do you want to learn?</h3>${sm('A teacher starts with a few questions')}<span class="btn k go">Start</span></div>`,over:`<div class="dim" style="background:rgba(0,0,0,.1)"></div>${offer}`});
 const said=note.replace('<path d="M2.5 4.5L6 8l3.5-3.5"/>','<path d="M2.5 8L6 4.5 9.5 8"/>').replace('only new rules don’t.</div>','only new rules don’t.<div class="you" style="margin-top:12px"><small>You</small>So there’s a proxy next to each one, it passes stuff on and tries again. And the rules, you write them once and istiod gives them to all of them.</div><div class="you" style="margin-top:12px"><small>You</small>Oh, they have a copy. So it still works.</div></div>');
 d(rD,'D1','What you said, open','The learner’s own words, not tidied, under the teacher’s version. The page scrolls.',{hd:sub('Istio'),cls:'page',body:said});
