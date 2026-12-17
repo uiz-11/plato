@@ -224,6 +224,8 @@ async function run(
       { signal: self.abort.signal, onEvent }
     )
     if (silence) clearTimeout(silence)
+    // Stop that landed after the last chunk still ends the turn as stopped (D10).
+    if (self.why === "stop") throw new DOMException("Stopped", "AbortError")
     // A provider that sent no argument deltas still gave the whole call.
     const call = done.output.find(
       (o) => o.type === "function_call" && o.name === PAGE_TOOL_NAME

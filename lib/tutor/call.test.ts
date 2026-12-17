@@ -284,6 +284,26 @@ describe("Stop", () => {
   })
 })
 
+describe("Stop that comes as the call finishes (D10)", () => {
+  it("ends the turn as stopped and starts no follow-up", async () => {
+    // Texts only: without Stop the tutor would be asked to go on.
+    fake.respondWith(
+      tutor({ pieces: [text("one")] }),
+      tutor({ pieces: [text("two")] })
+    )
+    const respond = chatgpt.respond.bind(chatgpt)
+    chatgpt.respond = (async (...args: Parameters<typeof respond>) => {
+      const done = await respond(...args)
+      stop(deps, "l1", turns()[0].id) // lands after the last chunk
+      return done
+    }) as typeof chatgpt.respond
+    say1("m-0000001")
+    await idle()
+    expect(turns().map((r) => r.state)).toEqual(["stopped"])
+    expect(calls()).toBe(1)
+  })
+})
+
 describe("saying twice (D9)", () => {
   it("saves a message sent twice with one id once, also while the tutor writes", async () => {
     fake.respondWith(tutor({ pieces: [question("q?")], holdMs: 150 }))
