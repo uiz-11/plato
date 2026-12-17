@@ -29,7 +29,7 @@ figure.wide{width:1260px}
 sup{border:1px solid #999;border-radius:5px;font-size:10px;padding:0 4px;margin-left:3px;color:#555;line-height:1;vertical-align:3px}
 .paper svg{display:block;width:100%;max-width:340px;margin:0 auto}
 svg text{font:14px -apple-system,sans-serif;fill:#111;text-anchor:middle}
-svg .b{fill:#fff;stroke:#111;stroke-width:1.5}svg .n{fill:#ddd;stroke:#111;stroke-width:1.5}
+svg .b{fill:#fff;stroke:#111;stroke-width:1.5}svg .n{fill:#2f6fde;fill-opacity:.25;stroke:#2f6fde;stroke-width:1.5}svg .g{fill:#ddd;stroke:#111;stroke-width:1.5}
 svg .l{stroke:#111;stroke-width:2;fill:none}svg .t{stroke:#111;stroke-width:1.5;fill:none}
 .doubt{border-bottom:2px dashed #111}
 .pick{display:flex;gap:10px;margin-top:10px}
@@ -109,7 +109,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 .dlg span{height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:14px;color:#111;background:#fff;border:1.5px solid #111}.dlg .k{background:#111;color:#fff}.dlg .gpt{width:16px;height:16px;fill:#fff}
 </style></head><body><main>
 <h1>Plato v2 wireframes: details</h1>
-<p class="lead">The states, rules and sizes behind the <a href="index.html">storyboard</a>. Where the two differ, this page holds. FR and Edge Cases are those of <code>spec.md</code>; F1 to F29 are the storyboard’s frames. Everything is drawn in black lines: colours, type, dark mode and focus rings are the app’s own.</p>
+<p class="lead">The states, rules and sizes behind the <a href="index.html">storyboard</a>. Where the two differ, this page holds. FR and Edge Cases are those of <code>spec.md</code>; F1 to F29 are the storyboard’s frames. Everything is drawn in black lines, apart from the blue and grey boxes in a diagram (B): colours, type, dark mode and focus rings are the app’s own.</p>
 
 <h2>Where each requirement is drawn</h2>
 <table>
@@ -123,7 +123,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <tr><td>FR-007 After the lesson</td><td>F11, F12, F14, F19, F24</td><td>C, D</td></tr>
 <tr><td>FR-008 Prepare one lesson</td><td>F12, F13</td><td>B, C</td></tr>
 <tr><td>FR-009 Sources</td><td>F15</td><td>E</td></tr>
-<tr><td>FR-010 What the tutor knows</td><td>F20, F21</td><td>F, S1 to S7</td></tr>
+<tr><td>FR-010 What the tutor knows</td><td>F20, F21</td><td>F, S1 to S8</td></tr>
 <tr><td>FR-011 Teaching instructions</td><td>No screen</td><td>No screen</td></tr>
 <tr><td>FR-012 Today and the subject’s page</td><td>F13, F17, F18, F22 to F27, F29</td><td>C, D</td></tr>
 <tr><td>FR-013 Moving to v2</td><td>–</td><td>C3, G</td></tr>
@@ -168,7 +168,7 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <tr><td>Formula (B2)</td><td>As in the app today, drawn by KaTeX (here by the browser, so the letters differ a little). In a sentence on the text’s line; on its own in the middle.</td></tr>
 <tr><td>A question to the learner</td><td>The same size, in bold. At most one waits for an answer at a time.</td></tr>
 <tr><td>What the learner said</td><td>“You” in 12 px above it, a 3 px line at its left, exactly as sent, line breaks included.</td></tr>
-<tr><td>Diagram</td><td>Boxes and arrows, 340 px wide at most, in the middle. On a narrower page it shrinks to fit and is never cut; on a 320 px phone its 14 px words are 11 px.</td></tr>
+<tr><td>Diagram</td><td>Boxes and arrows, 340 px wide at most, in the middle. On a narrower page it shrinks to fit and is never cut; on a 320 px phone its 14 px words are 11 px. Blue box: line #2f6fde, ground the same blue at 25 %; dark mode #6ea0ff for both. Grey box: the line as a white box’s, ground #ddd; dark mode #404040. Words and arrows stay in the text’s colour. What each is for is in Rules.</td></tr>
 <tr><td>Outline</td><td>One row a point, with a number. “Leaving out:” below it.</td></tr>
 <tr><td>Source number</td><td>After its sentence, at least 44 × 44 px to tap on a phone. The first lesson has none until its material is ready. A number that is not among the subject’s sources is not shown.</td></tr>
 </table>
@@ -177,6 +177,13 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <ul>
 <li><b>Too wide.</b> Code or a formula on its own that is wider than the page scrolls sideways inside its block, starting at its left end. Its lines don’t wrap and it doesn’t shrink. In a sentence, code and formulas wrap with the words around them; a part too long for a whole line scrolls by itself too. The page itself never scrolls sideways.</li>
 <li><b>A formula that can’t be drawn</b> shows as the tutor wrote it, without the $$ signs around it, in the text’s own colour. The rest of the page is as usual.</li>
+<li><b>Colours in a diagram.</b> Every box is one of three:
+<ul>
+<li>Blue: what to look at in this step, such as the proxy just added in F10 and istiod in F15.</li>
+<li>Grey: what an earlier step explained, or what is only there to go with it, such as the proxies in F15.</li>
+<li>White: every other box.</li>
+</ul>
+Colour is only used inside a diagram, nowhere else on the page. A diagram keeps its colours once it is on the page. The tutor’s words name the blue box too, so nobody has to see the colour.</li>
 <li><b>Money</b> such as $5 is text, also with two amounts in one sentence (B2).</li>
 <li><b>Where.</b> The same in a lesson, in a note and on the whole page. What the learner said stays exactly as sent: nothing in it is drawn.</li>
 <li><b>Scrolling.</b> The page follows the writing, but never past the learner’s last message: a long answer is read from its start. If the learner scrolls up, it stops following until their next message.</li>
@@ -250,11 +257,13 @@ th,td{border:1px solid #bbb;padding:7px 10px;text-align:left;vertical-align:top}
 <tr><td>Changed (F20)</td><td>Save, on. One Save for both boxes.</td></tr>
 <tr><td>Saved</td><td>Save, off. “Saved” next to it, until the next change.</td></tr>
 <tr><td>Couldn’t save</td><td>Save stays on, the text stays in the box. “Couldn’t save. Try again.” next to it.</td></tr>
+<tr><td>Too long (S8)</td><td>Save stays on, the text stays in the box. Under the box that is too long: “Too long by 143 characters. Shorten it to save.”</td></tr>
 </table>
 <ul>
 <li>Preferences is the first tab. A link to Settings about the connection opens Connections. Each tab has its own address, so a reload stays on it.</li>
 <li>The tutor’s update after a lesson never replaces what the learner saved meanwhile, and never changes a box while the learner is editing it. Save keeps what is in the box.</li>
 <li>Changing tabs keeps text that isn’t saved. The boxes grow with their text.</li>
+<li><b>Too long.</b> Each box saves at most 2,000 characters; a Chinese character counts as one, and so does a new line. Typing is never stopped. Only Save checks it: with one box too long neither is saved, the line shows under that box, 14 px and 6 px below it, and the cursor goes to that box. With both too long each has its line, and the cursor goes to the first. The number changes while the learner types (“by 1 character” for one), and the line goes once the text fits. Then Save saves both.</li>
 <li>Connections has everything today’s Settings page has: the account, its status, the ⋯ menu and every message (v1.6), in the same five states: connected (F21) and S3 to S6. New: the line Using ChatGPT plan is gone from the card; Manage usage is in the ⋯ menu. The tab takes the place of the small heading Connections. Apart from that, only the words in G change. The light is the app’s own: green when connected, hollow when not, amber in S4 and S6, red in S5. Usage running out does not change it: the card still says Connected. On the phone S3, S4 and S5 have no button but the line about the Mac (S7), S3 without its text on what Plato gets; S6 has both. The menu keeps the same items in every state; those that don’t apply are grey (S1).</li>
 </ul>
 
@@ -289,10 +298,10 @@ const F1=svg(164,box(4,4,84,'Orders')+box(4,62,84,'Riders')+box(4,120,84,'Tracki
 const F2=svg(164,[['Orders',4],['Riders',62],['Tracking',120]].map(([t,y],i)=>box(4,y,78,t)+box(86,y,52,'proxy','n')+arr(143,y+20,197,72+i*10)).join('')+box(202,62,52,'proxy','n')+box(258,62,78,'Maps'));
 const line=(y,p,c)=>box(4,y,78,'Orders')+box(86,y,52,p,c)+arr(143,y+20,197,y+20)+box(202,y,52,p,c)+box(258,y,78,'Maps');
 const F3=svg(48,line(4,'?','n'));
-const F4=svg(156,box(130,4,80,'istiod','n')+arr(152,48,117,107)+arr(188,48,223,107)+`<text x="104" y="76">rules</text>`+line(112,'proxy','b'));
+const F4=svg(156,box(130,4,80,'istiod','n')+arr(152,48,117,107)+arr(188,48,223,107)+`<text x="104" y="76">rules</text>`+line(112,'proxy','g'));
 const man=(x,d='')=>`<g ${d}><circle class="t" cx="${x}" cy="24" r="10"/><path class="t" d="M${x} 34V66M${x} 66l-10 22M${x} 66l10 22M${x} 46l-12 10M${x} 46l12 4"/></g>`;
 const sheet=x=>`<rect class="n" x="${x}" y="38" width="18" height="24"/><path class="t" d="M${x+4} 45h10M${x+4} 50h10M${x+4} 55h6"/>`;
-const boss=`<rect x="110" y="4" width="120" height="40" rx="8" fill="#fff" stroke="#111" stroke-width="1.5" stroke-dasharray="5 4"/><text x="170" y="29">Boss, at lunch</text>`;
+const boss=box(110,4,120,'Boss, at lunch');
 const F5=svg(52+64,boss+[2,117,232].map(x=>box(x,72,58,'Worker')+box(x+59,72,47,'rules','n')).join(''));
 const T=h=>`<div>${h}</div>`, Y=h=>`<div class="you"><small>You</small>${h}</div>`, Q=h=>`<div class="q">${h}</div>`;
 const car='<span class="caret"></span>', chev='<svg class="chev" viewBox="0 0 9 14"><path d="M1.5 1.5L7.5 7l-6 5.5"/></svg>';
@@ -338,12 +347,12 @@ const C={
 7:['Ask your own first','You don’t answer, and ask something else.','The tutor answers you, then goes back to its question.'],
 8:['Speak with the keyboard’s microphone','You tap the box, tap the keyboard’s microphone and talk.','Your words appear in the box, with the tutor’s question still in view. Once there is text, Send turns black. Typing works too.'],
 9:['The tutor is writing','You press Send.','Your words stay on the page. The tutor writes on, piece by piece. Stop takes the place of Send; it stops the writing and keeps what is there.'],
-10:['One more thing, one more stop','You don’t press Stop and wait.','Every program in the picture now has a grey proxy. The tutor stops again and asks if that is clear.'],
+10:['One more thing, one more stop','You don’t press Stop and wait.','Every program in the picture now has a blue proxy. The tutor stops again and asks if that is clear.'],
 11:['Time’s up','You say it’s clear and answer one more question.','Fifteen minutes are over. The tutor says what comes next time and stops. You can still ask.'],
 12:['The tutor does the rest','You press ✕ at the top left and are back on Today.','The tutor is writing the note and preparing the next lesson, so there is no Start yet. You can close Plato.'],
 13:['Open it to the next lesson','You open Plato the next day.','The next lesson is ready, and Start is there.'],
 14:['Last time’s lesson first','You press Start.','A new page. The tutor starts with what you learned: the same picture, with the name missing.'],
-15:['On to the next point','You get it right.','The picture now has istiod. The small 1 after a sentence is its source; press it to read the passage. Then the tutor stops again.'],
+15:['On to the next point','You get it right.','The picture now has istiod in blue, and last time’s proxies are grey. The small 1 after a sentence is its source; press it to read the passage. Then the tutor stops again.'],
 16:['Didn’t get it? Another way','The tutor asks you a question, and you say you don’t get it.','It doesn’t repeat itself. It asks again with a boss and workers.'],
 17:['What you learned is in Notes','After lesson 2, once the note is written and lesson 3 is ready, you press Notes next to Istio on Today (ringed).','Start is for the next lesson, Notes for the past ones.'],
 18:['The Istio page','You pressed Notes.','The outline is at the top, with the points already taught ticked. Each lesson’s note is below it. The next lesson is at the bottom.'],
@@ -437,4 +446,6 @@ d(rS,'S4','Plan usage off','Signed in, but ChatGPT was not allowed to use the pl
 d(rS,'S5','Needs reconnecting','ChatGPT ended the sign-in.',{hd:home,cls:'page',body:cRec});
 d(rS,'S6','Not eligible','ChatGPT refused this account.',{hd:home,cls:'page',body:cNel});
 d(rS,'S7','S5, opened on the phone','Signing in can’t start on the phone. The line about the Mac takes the place of the button.',{hd:home,cls:'page',body:cPhone});
+const much='Start with the problem it solves. When I don’t get it, compare it with people and everyday things. Draw a lot. One thing at a time, then stop. '.repeat(4);
+d(rS,'S8','A text that is too long','After Save. Nothing is saved and no text is lost. Drawn shorter than 2,143 characters really are.',{hd:home,cls:'page',body:tabs(0)+`<div><h4>What your tutor knows about you</h4><div class="area">Front-end, not much back-end. Wants to follow colleagues about Istio, not run it. Lessons of fifteen minutes.</div></div><div><h4>How your tutor teaches you</h4><div class="area on"><div style="height:225px;overflow:hidden;display:flex;align-items:flex-end"><div>${much}${car}</div></div></div><div style="font-size:14px;line-height:20px;color:#111;margin-top:6px">Too long by 143 characters. Shorten it to save.</div></div><div><span class="btn">Save</span></div>`});
 </script></body></html>

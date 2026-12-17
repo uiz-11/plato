@@ -29,7 +29,7 @@ figure.wide{width:1260px}
 sup{border:1px solid #999;border-radius:5px;font-size:10px;padding:0 4px;margin-left:3px;color:#555;line-height:1;vertical-align:3px}
 .paper svg{display:block;width:100%;max-width:340px;margin:0 auto}
 svg text{font:14px -apple-system,sans-serif;fill:#111;text-anchor:middle}
-svg .b{fill:#fff;stroke:#111;stroke-width:1.5}svg .n{fill:#ddd;stroke:#111;stroke-width:1.5}
+svg .b{fill:#fff;stroke:#111;stroke-width:1.5}svg .n{fill:#2f6fde;fill-opacity:.25;stroke:#2f6fde;stroke-width:1.5}svg .g{fill:#ddd;stroke:#111;stroke-width:1.5}
 svg .l{stroke:#111;stroke-width:2;fill:none}svg .t{stroke:#111;stroke-width:1.5;fill:none}
 .doubt{border-bottom:2px dashed #111}
 .pick{display:flex;gap:10px;margin-top:10px}
@@ -106,10 +106,10 @@ const F1=svg(164,box(4,4,84,'Orders')+box(4,62,84,'Riders')+box(4,120,84,'Tracki
 const F2=svg(164,[['Orders',4],['Riders',62],['Tracking',120]].map(([t,y],i)=>box(4,y,78,t)+box(86,y,52,'proxy','n')+arr(143,y+20,197,72+i*10)).join('')+box(202,62,52,'proxy','n')+box(258,62,78,'Maps'));
 const line=(y,p,c)=>box(4,y,78,'Orders')+box(86,y,52,p,c)+arr(143,y+20,197,y+20)+box(202,y,52,p,c)+box(258,y,78,'Maps');
 const F3=svg(48,line(4,'?','n'));
-const F4=svg(156,box(130,4,80,'istiod','n')+arr(152,48,117,107)+arr(188,48,223,107)+`<text x="104" y="76">rules</text>`+line(112,'proxy','b'));
+const F4=svg(156,box(130,4,80,'istiod','n')+arr(152,48,117,107)+arr(188,48,223,107)+`<text x="104" y="76">rules</text>`+line(112,'proxy','g'));
 const man=(x,d='')=>`<g ${d}><circle class="t" cx="${x}" cy="24" r="10"/><path class="t" d="M${x} 34V66M${x} 66l-10 22M${x} 66l10 22M${x} 46l-12 10M${x} 46l12 4"/></g>`;
 const sheet=x=>`<rect class="n" x="${x}" y="38" width="18" height="24"/><path class="t" d="M${x+4} 45h10M${x+4} 50h10M${x+4} 55h6"/>`;
-const boss=`<rect x="110" y="4" width="120" height="40" rx="8" fill="#fff" stroke="#111" stroke-width="1.5" stroke-dasharray="5 4"/><text x="170" y="29">Boss, at lunch</text>`;
+const boss=box(110,4,120,'Boss, at lunch');
 const F5=svg(52+64,boss+[2,117,232].map(x=>box(x,72,58,'Worker')+box(x+59,72,47,'rules','n')).join(''));
 const T=h=>`<div>${h}</div>`, Y=h=>`<div class="you"><small>You</small>${h}</div>`, Q=h=>`<div class="q">${h}</div>`;
 const car='<span class="caret"></span>', chev='<svg class="chev" viewBox="0 0 9 14"><path d="M1.5 1.5L7.5 7l-6 5.5"/></svg>';
@@ -155,12 +155,12 @@ const C={
 7:['Ask your own first','You don’t answer, and ask something else.','The tutor answers you, then goes back to its question.'],
 8:['Speak with the keyboard’s microphone','You tap the box, tap the keyboard’s microphone and talk.','Your words appear in the box, with the tutor’s question still in view. Once there is text, Send turns black. Typing works too.'],
 9:['The tutor is writing','You press Send.','Your words stay on the page. The tutor writes on, piece by piece. Stop takes the place of Send; it stops the writing and keeps what is there.'],
-10:['One more thing, one more stop','You don’t press Stop and wait.','Every program in the picture now has a grey proxy. The tutor stops again and asks if that is clear.'],
+10:['One more thing, one more stop','You don’t press Stop and wait.','Every program in the picture now has a blue proxy. The tutor stops again and asks if that is clear.'],
 11:['Time’s up','You say it’s clear and answer one more question.','Fifteen minutes are over. The tutor says what comes next time and stops. You can still ask.'],
 12:['The tutor does the rest','You press ✕ at the top left and are back on Today.','The tutor is writing the note and preparing the next lesson, so there is no Start yet. You can close Plato.'],
 13:['Open it to the next lesson','You open Plato the next day.','The next lesson is ready, and Start is there.'],
 14:['Last time’s lesson first','You press Start.','A new page. The tutor starts with what you learned: the same picture, with the name missing.'],
-15:['On to the next point','You get it right.','The picture now has istiod. The small 1 after a sentence is its source; press it to read the passage. Then the tutor stops again.'],
+15:['On to the next point','You get it right.','The picture now has istiod in blue, and last time’s proxies are grey. The small 1 after a sentence is its source; press it to read the passage. Then the tutor stops again.'],
 16:['Didn’t get it? Another way','The tutor asks you a question, and you say you don’t get it.','It doesn’t repeat itself. It asks again with a boss and workers.'],
 17:['What you learned is in Notes','After lesson 2, once the note is written and lesson 3 is ready, you press Notes next to Istio on Today (ringed).','Start is for the next lesson, Notes for the past ones.'],
 18:['The Istio page','You pressed Notes.','The outline is at the top, with the points already taught ticked. Each lesson’s note is below it. The next lesson is at the bottom.'],
