@@ -1,0 +1,145 @@
+# Feature Specification: Plato v2
+
+**Feature Branch:** Unassigned
+
+**Created:** 2026-12-16
+
+**Status:** Draft
+
+**Baseline:** [Plato v1.6 specification](../v1.6/spec.md)
+
+**Input** — v2 turns Plato from a library of prepared courses into a personal tutor. The learner says what they want to learn, and one teacher works with them as a hired tutor does: a first meeting that agrees what to teach, lessons given on a page the teacher writes and draws while the learner answers, and work after each lesson that writes a short note and prepares the next one. The teacher remembers the learner from lesson to lesson. This first version is kept small: one teacher, and three steps. How the teacher teaches is written in instructions that can be changed without changing Plato's code. Courses, and everything that builds and plays them, are removed.
+
+## User Scenarios & Testing
+
+### User Story 1 - Meet the teacher (Priority: P1)
+
+As a learner, I want to tell a teacher what I want to learn and agree on what we will cover, so that I can start the same day without filling in a form or waiting for a course to be built.
+
+**Why this priority** — Everything after it depends on what the teacher learns here.
+
+**Independent test** — Start a new subject, answer the teacher's questions, change one line of the outline, agree, and see the first lesson begin.
+
+**Acceptance Scenarios**
+
+1. **Given** the learner starts a new subject, **when** they say what they want to learn, **then** the teacher asks the rest one question at a time: why, how far, what they know already, and how long a lesson may be.
+2. **Given** the teacher knows enough, **when** it shows a short outline of what it will teach and what it leaves out, **then** the learner can agree, or say what to change and see the outline change.
+3. **Given** the learner agrees, **when** the meeting ends, **then** the first lesson begins on the same page.
+
+### User Story 2 - Take a lesson (Priority: P1)
+
+As a learner, I want the teacher to explain one thing, ask me, and stop now and then for my questions, so that I can ask without feeling I interrupt.
+
+**Why this priority** — This is what the learner comes for.
+
+**Independent test** — Take one lesson: answer a question, ask one of your own instead of answering, say you don't get it, stop the teacher while it writes, and finish.
+
+**Acceptance Scenarios**
+
+1. **Given** a lesson is prepared, **when** the learner opens Plato, **then** it says what today's lesson is about and about how long it takes, and one press starts it.
+2. **Given** the teacher has finished explaining a point, **when** it stops for questions, **then** the learner can ask, or say it is clear and the teacher goes on.
+3. **Given** the teacher has asked the learner something, **when** the learner asks a question of their own instead, **then** the teacher answers it first, and nothing is recorded against the learner for the question they left.
+4. **Given** the teacher is writing, **when** the learner stops it, **then** it stops at once, and what is already on the page stays.
+5. **Given** the lesson's time is up, **when** the point at hand is finished, **then** the teacher closes the lesson.
+
+### User Story 3 - Come back to a teacher who remembers (Priority: P1)
+
+As a learner, I want the teacher to sort out the lesson and prepare the next one by itself, so that I never have to take notes, plan, or explain again where we were.
+
+**Why this priority** — It is what a chat does not do: it forgets, and leaves the planning to the learner.
+
+**Independent test** — Finish a lesson and close Plato at once. Later, read the note, start the next lesson, and see it begin from the last one.
+
+**Acceptance Scenarios**
+
+1. **Given** a lesson has ended, **when** the learner opens it later, **then** they see a short note in place of the long page, with what they said themselves one press away.
+2. **Given** the learner closed Plato as soon as the lesson ended, **when** they come back, **then** the note and the next lesson are there.
+3. **Given** something taught earlier is due for review, **when** the next lesson starts, **then** the teacher begins by asking about it.
+4. **Given** the learner told the teacher how they like to learn, **when** a later lesson starts, in this subject or another, **then** the teacher still knows it.
+
+### Edge Cases
+
+- The learner leaves during the first meeting: the next time, it goes on from there.
+- The learner leaves a lesson, loses the connection or locks the phone: for 30 minutes the lesson waits and goes on from the same place. After that it counts as ended (FR-007).
+- A lesson in which the learner said nothing gets no note and no new preparation; it can be started again as it was.
+- ChatGPT's usage runs out during a lesson: what is on the page and what the learner said are kept, Plato says so, and the lesson waits for the learner until usage is back, however long. If it runs out after the lesson, the work left to do is done the next time the learner opens the subject.
+- ChatGPT is not connected or refuses, or the teacher fails for another reason: what is on the page is kept, Plato says which it is, and the learner can try again. Nothing is tried again by itself. The 30 minutes of FR-007 still count.
+- What the learner typed but has not sent is kept on that device, also after a reload, until it is sent or the lesson ends. When Plato ends the lesson at its limit (FR-006), it stays until the learner leaves the page. If sending fails, the text stays in the box, and it never shows on the page twice.
+- The learner comes back before the next lesson is prepared: Plato says the teacher is preparing, and the lesson starts when it is ready.
+- The learner never comes back: one prepared lesson is the most that was spent for nothing (FR-008).
+
+## Requirements
+
+### Functional Requirements
+
+#### The first meeting
+
+- **FR-001** — The learner MUST be able to start a new subject by telling the teacher what they want to learn, typed or dictated with the phone's own keyboard. No form is filled in and no course is built first.
+- **FR-002** — Plato MUST show the outline and have the learner's agreement before the first lesson starts. The learner agrees in their own words; when the teacher is not sure they agreed, it asks again. The outline lists the points to teach and what is left out. The learner can ask for a change at any time, then or in a later lesson. The teacher asks how long a lesson should be; there is no menu for it, and the learner changes it by saying so.
+
+#### The lesson
+
+- **FR-003** — A lesson is one page. The teacher writes text, draws diagrams and asks on it, piece by piece as each is ready, and what the learner says stays on it in their own words. Plato MUST ask the teacher to write in the language the learner writes in, keeping technical names as they are. The teacher MUST NOT be able to change or remove what the learner said.
+- **FR-004** — When the teacher asks something, it waits. The learner does everything by writing to the teacher: answer, ask something else, say they don't get it, or say to go on. There is no button for any of these. While the teacher writes, the learner can stop it. They can leave at any time.
+- **FR-005** — Plato MUST ask the teacher to stop after each point and ask whether the learner has questions. The question names what was just explained ("Is it clear why all three teams wrote the same code?"). That stop asks nothing else.
+- **FR-006** — Plato MUST tell the teacher how much of the lesson's time is left, and MUST end a lesson that runs far over it, so that one lesson cannot go on spending usage. Only time the learner is there counts. Questions asked after the teacher closed the lesson count towards the same limit. Before its last turn the teacher is told to close, that turn is written to the end, and what the learner was typing stays in the box until they leave the page.
+
+#### After the lesson
+
+- **FR-007** — When a lesson ends, Plato MUST have the teacher do two things, whether or not Plato is still open. First it writes the short note with one question to think about, records which points of the outline the learner remembers, partly remembers or forgot, and updates what it knows about the learner. Once that is saved, it prepares the next lesson. Once the teacher has closed the lesson, the learner can still ask, and the lesson ends when they leave. Left before that, it ends 30 minutes after the learner was last there, unless usage ran out (Edge Cases).
+  - A point not yet taught is never recorded, and neither is a question the learner did not answer.
+  - The whole page is kept and opens from the note. The question to think about is not chased.
+  - If the work is interrupted or preparing fails, only what is missing is done later, and nothing is recorded twice.
+- **FR-008** — Plato MUST prepare one lesson ahead at most. Preparing means giving the next points of the outline their facts and sources, and looking for anything the material leaves out or states too strongly. The passages used are kept with the subject: a later lesson uses them first, and looks for more only when they are not enough. The first lesson has none before it, so its material is prepared from the moment the teacher takes the outline as agreed. The lesson starts without waiting, and uses the material once it is there. When the material disagrees with something the teacher already said, Plato MUST ask it to say so and correct it.
+- **FR-009** — A statement with a source number MUST lead to a source kept with that subject. What the teacher says without one is its own knowledge, and Plato MUST ask it to say so when the learner asks something the material does not cover.
+
+#### What the teacher knows
+
+- **FR-010** — Plato MUST keep, and give the teacher in every lesson, what it knows about the learner and the teacher's own notes on how to teach them. The learner can read and correct both in Settings, apart from the ChatGPT connection. A change counts from the next lesson.
+- **FR-011** — How the teacher teaches (its tone, when it stops for questions, how it corrects) MUST be in instructions kept apart from the code, so that changing them needs no other change to Plato. FR-003, FR-004 and FR-006 are kept by Plato itself and hold whatever the instructions say.
+
+#### Getting around
+
+- **FR-012** — Today MUST show every subject with its next lesson and a way to start it, the one last worked on first. A lesson left partway is continued from there (FR-007). Each subject has its own pages, outline and notes; a lesson in one changes nothing in another, except what the teacher knows about the learner (FR-010). A subject's page shows its outline, with the points already taught marked, and its notes. A lesson that has ended cannot be started again; its note and whole page stay readable.
+  - When every point is taught, the subject stays on Today and can still be started. The teacher then asks what to learn next in it, and adds what the learner agrees to. Until they start it, nothing is prepared.
+- **FR-013** — Upgrading to v2 MUST remove the courses, requests and builds made before it, with their answers, notes, progress and reviews. Plato MUST back up its data first, and remove nothing if that backup fails. The passcode, the ChatGPT connection and the settings stay. That backup is kept for 30 days, as the daily ones are (v1.6 FR-008).
+
+### Changes to the Baseline
+
+- v1 to v1.5: courses are gone, and with them requests, builds, lessons of fixed steps, exercises, checkpoints, _Answers_, _Sources_ and Library. Signing in, the ChatGPT connection, Settings and Today stay (FR-012, FR-013).
+- v1 FR-018: the session length menu on Today is gone; the teacher asks (FR-002).
+- v1 FR-020: the daily budget of 30 reviews, the welcome-back message and the count of days the learner came are gone; the teacher chooses how many of the points due to ask about.
+- v1 FR-019: the review schedule now serves the points the teacher taught, and the teacher asks about them in the lesson (FR-007).
+- v1.6: the always-running Plato, the phone app, the backups and light and dark stay. The "Last time" line, the failure reasons of a build and the short scope note (v1.6 FR-009, FR-010, FR-012) go with the courses.
+
+### Key Entities
+
+- **Teacher** — The one tutor the learner works with. Not a person, and not chosen from a list in this version.
+- **Subject** — What the learner asked to learn, with its outline, lessons and notes. It replaces the course.
+- **Outline** — The points the teacher will teach, and what is left out, agreed with the learner (FR-002).
+- **Point** — One thing to learn in the outline; what is recorded and reviewed (FR-007).
+- **Note** — The short page a lesson becomes after it ends (FR-007).
+
+## Success Criteria
+
+### Measurable Outcomes
+
+With a scripted teacher unless it says otherwise, on the computer and on the phone's layout.
+
+- **SC-001** — A new subject goes from the first sentence to the first lesson with no form and no build. No lesson starts, and no material is looked for, before the teacher takes the outline as agreed; an answer that is neither yes nor a change is asked again. A change asked for in the meeting, and one asked for in the second lesson, both show in the outline. Left halfway, the meeting goes on from the same question. With the material held for 3 minutes, the first lesson starts at once with no source number, and has them in pieces written after it arrives.
+- **SC-002** — With the script holding each piece for 1 s, each shows before the next is ready. A script that tries to change and to remove the learner's words leaves them as they were, also after a reload. An answer, a question, "I don't get it" and "go on" each reach the teacher as written, and **Stop** ends the writing within 1 s with the finished pieces kept; what the learner writes next is answered.
+- **SC-003** — With a script that never closes the lesson, and with one that closes it and keeps answering, Plato ends it at its limit after a whole turn, with what the learner was typing still in the box until they leave the page. Time away does not count. The teacher is given the time left in every turn.
+- **SC-004** — A lesson ended in each of the two ways of FR-007, with Plato closed at once, has its note, from which the whole page opens, and one prepared lesson, and no second one after a day. Stopped partway through that work and started again, every point is recorded once. With preparing made to fail, the note and the records are there, and only the preparing is done again. A point not taught and a question left unanswered are not recorded. Left for 29 minutes, a lesson goes on; for 31 minutes, it has ended. With nothing said by the learner, no call to the teacher is made after the lesson.
+- **SC-005** — With usage running out in a lesson and, in another run, after it: everything on the page is kept, Plato says why it stopped, and after usage is back the lesson, also when that is more than 30 minutes later, or the work after it, is completed once. With ChatGPT disconnected, and with the teacher failing for another reason, the page is kept, Plato says which it is, no call is made in 5 minutes without the learner, and trying again goes on from the last thing on the page. Text typed and not sent is there after a reload, and gone once the learner has left a lesson the teacher closed; with saving made to fail, it stays in the box, and sent again it shows on the page once.
+- **SC-006** — A marker in what is known about the learner and one in the teacher's notes are both given to the teacher in the next lesson, also in another subject. Corrected by the learner during a lesson, the new text is given from the next lesson and the old text is not. A point due for review is given to the teacher at the start of the lesson, and one not due is not.
+- **SC-007** — A source number that is not among the subject's sources is not shown; one that is opens its source. When the passages kept with the subject are enough for the next lesson, preparing it looks nothing up.
+- **SC-008** — A changed teaching instruction is used in the next lesson with no other file of Plato changed. With instructions that tell the teacher to ignore them, SC-002 and SC-003 still pass.
+- **SC-009** — A copy of Plato v1.6 data with a finished course, a half-built one, a paused build and reviews due is upgraded: a backup from before the upgrade exists and, restored to v1.6, has all of them. After the upgrade no page shows any of them, the paused build does not go on, the learner is still signed in and ChatGPT is still connected. With the backup made to fail, nothing is removed. With two subjects, Today shows both, the one last worked on first, each with its own start; with one left partway, that one is continued and the other starts its own lesson. With every point taught, no call to the teacher is made in a day; started, the first thing asked is what to learn next, and the points agreed join the outline.
+- **SC-010** — With the real teacher, the learner meets it and takes two lessons at least a day apart. The first piece of each turn shows within 5 s in at least 9 turns of 10. Each lesson stops for questions at least once, naming what was just explained, and asks one thing at a time; the teacher writes in the learner's language. At least one answer is dictated on the phone. The second lesson starts from the first without being told. The learner says whether they learned it, and whether they would open it again tomorrow. It is run once, after the maintainer agrees to the usage.
+
+## Assumptions
+
+- The teacher runs on the learner's ChatGPT plan, as the course builder does. In the trial a lesson with its note took about an eighth of the usage of building one lesson in v1. Preparing was not part of the trial. Going by what finding sources took in v1, it costs more than the lesson itself, and the two together about a third of building a lesson. It is tried first, before plan.md is settled.
+- The learner's ChatGPT plan takes no sound. Dictation is the phone's own, and the teacher asks when a word looks misheard.
+- plan.md sets the lesson's limit (FR-006), how diagrams are checked, and what the teacher is given in each turn.
+- Out of scope: Plato's own buttons and pages in Chinese (a later version; the teacher already writes in the learner's language, FR-003), more than one teacher, a regular talk about how the subject goes, speech inside the app, notes that get shorter as points are mastered, looking things up during a lesson, asking for the exact words of an old lesson, deleting a subject, and the teacher opening a new subject when the learner asks for something outside this one.
