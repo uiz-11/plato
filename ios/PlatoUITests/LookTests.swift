@@ -147,6 +147,28 @@ final class LookTests: PlatoTestCase {
     XCTAssertEqual(kill(process, SIGKILL), 0, "errno \(errno)")
   }
 
+  /// A page in the phone's look after one in the other: its ground is the phone's own, so it is taken for Plato's only
+  /// 1 s after its load, with nothing else to make the app look again.
+  func testAPageInThePhonesLookAfterOneInTheOther() throws {
+    let light = "<style>html,body,header{background:#fff;color:#0a0a0a}</style>"
+    plato.on("/next", .page("Reading a tide table", light))
+    let dark = "<style>html,body,header{background:#0a0a0a;color:#fafafa}</style>"
+    plato.on("/", .page("Spring tides", "\(dark)<a href='/next'>Next lesson</a>"))
+    app.launchEnvironment["PLATO_TEST_LOOK"] = "light"
+    app.launch()
+    expect(link("Next lesson"), within: first)
+    waitFor(.dark, at: [middle], "the dark page")
+    XCTAssertEqual(looks, ["dark"])
+    link("Next lesson").tap()
+    expect(page("Reading a tide table"))
+    waitFor(.light, at: [middle], "the light page")
+    sleep(2)
+    XCTAssertEqual(looks, ["dark", "light"])
+    plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 4.5))
+    switchAway()
+    try expectPill(.light, "the light page, switching back")
+  }
+
   /// The phone changes while the sheet is open: Plato follows it until the learner has picked a look, and the sheet
   /// follows Plato.
   func testThePhoneChangesUnderTheSheet() throws {
