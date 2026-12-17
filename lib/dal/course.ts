@@ -104,8 +104,6 @@ export interface CourseHeaderView {
     state: RowState
     /** The build page that explains the status. */
     buildId: string | null
-    /** **Try again**, when it wasn't built and ChatGPT can build. */
-    retry: { kind: "lesson" | "checkpoint"; id: string; label: string } | null
   } | null
   /**
    * **Delete course…** and what its dialog lists (v1.4 D49, D50); null for a
@@ -188,12 +186,6 @@ function unbuiltHeader(
       : unbuiltLine(name, s.status),
     state: waits ? "waiting" : s.status,
     buildId: !waits && "buildId" in s ? s.buildId : null,
-    retry:
-      s.status === "not_built" && readBuildBlock() === null
-        ? next.kind === "lesson"
-          ? { kind: "lesson", id: next.lessonId, label: name }
-          : { kind: "checkpoint", id: next.moduleId, label: name }
-        : null,
   }
 }
 

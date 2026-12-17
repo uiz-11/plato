@@ -2102,7 +2102,7 @@
         <div><div class="k good">Fix</div><div class="pane ph"><div class="prow stack"><span>2. Fingerprints for data</span><span class="meta"><span class="sdot"></span>Not built <span class="tip">i</span></span><span class="btn sm ghost">Try again</span></div><div class="prow"><span>Checkpoint 1</span><span class="meta"><span class="sdot plan"></span>Planned</span></div></div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>On a phone the status (and ⓘ) moves under the title and the button sits to the right of both lines, like the mastery meter already does under a concept. The title keeps the full width. The button becomes outline in rows, so the page's one solid button stays in the header (see I2). Desktop is unchanged. This is what v1.2 wireframe I2 already draws, so it is tracked as a bug: #134.</span></li>
+        <li><i class="n">1</i><span>On a phone the status (and ⓘ) moves under the title and the button sits to the right of both lines, like the mastery meter already does under a concept. The title keeps the full width. The button becomes outline in rows; the header has none (see I2). Desktop is unchanged. This is what v1.2 wireframe I2 already draws, so it is tracked as a bug: #134.</span></li>
       </ol>
     </figure>
 
@@ -2114,12 +2114,13 @@
           <div class="prow" style="grid-template-columns:1fr auto auto"><span>2. Fingerprints for data</span><span class="meta"><span class="sdot"></span>Not built <span class="tip">i</span></span><span class="btn sm x">Try again</span></div>
         </div></div>
         <div><div class="k good">Fix</div><div class="pane">
-          <div class="hstat"><span class="sdot"></span>Lesson 2 wasn't built <span class="btn sm">Try again</span><span class="link2">View build</span></div>
-          <div class="prow" style="grid-template-columns:1fr auto auto"><span>2. Fingerprints for data</span><span class="meta"><span class="sdot"></span>Not built <span class="tip">i</span></span><span></span></div>
+          <div class="hstat"><span class="sdot"></span>Lesson 2 wasn't built <span class="link2">View build</span></div>
+          <div class="prow" style="grid-template-columns:1fr auto auto"><span>2. Fingerprints for data</span><span class="meta"><span class="sdot"></span>Not built <span class="tip">i</span></span><span class="btn sm ghost">Try again</span></div>
         </div></div>
       </div>
       <ol class="notes">
-        <li><i class="n">1</i><span>One Try again per failure. When the failed item is the one the header reports (the course's next lesson or checkpoint), the header keeps the button, since it shows on every tab, and the row keeps only its status and ⓘ. Any other failed row keeps its own (outline) Try again.</span></li>
+        <li><i class="n">1</i><span>One Try again per failure. Every failed row in <i>Syllabus</i> keeps its own (outline) <b>Try again</b>. The header has none: it shows the status and <b>View build</b>, as it does while a part is building or paused, and the build page has <b>Try again</b> too.</span></li>
+        <li><i class="n">2</i><span>The header's status and <b>View build</b> are 14 px, medium weight, and <b>View build</b> never wraps. On a phone the block is one line, 44 px high; a status that wraps at 320 px has 10 px above and below. Desktop: one line, 16 px between the two.</span></li>
       </ol>
     </figure>
 
