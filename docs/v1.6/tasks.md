@@ -67,6 +67,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
     - The first launch asks for the passcode and shows Today with no browser bar; a second launch asks for nothing. The home screen shows Plato's icon.
     - With the phone's private network off, _Can't reach Plato_ shows within 10 s when opening from scratch. Turned on again, switching back to the app or **Try again** opens Today.
     - With the phone set to dark, the Sources sheet is dark from the moment it opens, also while it is still empty (D53).
+    - On the second TestFlight build, which is the first with Plato's own look on the sheet (D52): with a look picked in Plato that the phone does not have, the Sources sheet, its bar and the pill have Plato's, light and dark. With none picked, the phone is switched between light and dark while the sheet is open, and the bar, the sheet and its page change together. The tests change the app's window instead of the phone (D53).
 
 ## Phase 3 — User Story 4 · "Last time" when a lesson resumes (Priority: P3)
 

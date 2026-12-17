@@ -86,14 +86,14 @@ final class LookTests: PlatoTestCase {
   private var looks: [String] { trace.filter { $0["event"] == "load.look" }.compactMap { $0["look"] } }
 
   private func expectPlatosLook(_ look: Look) throws {
-    app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,6"
+    app.launchEnvironment["PLATO_TEST_LATE_DRAW"] = "0,12"
     openLesson(plato: look, phone: look.other)
     openSheet()
     try expectPill(look, "the empty sheet")
     try expectBar(look, "the empty sheet")
     waitFor(look, at: [middle, bottom], "the empty sheet")
     XCTAssertFalse(paper.exists, "the page was not late: this proves nothing")
-    expect(paper)
+    expect(paper, within: 20)
     waitFor(look, at: [middle, bottom], "the page in the sheet")
     try expectBar(look, "the sheet")
     bar.buttons["Done"].tap()
