@@ -5,8 +5,6 @@ export const MAX_TEXT = 4000
 export const MAX_POINTS = 40
 export const MAX_POINT_TEXT = 300
 export const MAX_BOXES = 6
-export const BOX_WIDTH = 16
-export const SMALL_BOX_WIDTH = 8
 
 export type Look = "focus" | "quiet"
 
@@ -48,26 +46,6 @@ export type Checked = { ok: true; piece: Piece } | { ok: false; reason: string }
  */
 export function countChars(text: string): number {
   return [...text.replace(/\r\n|\r/g, "\n")].length
-}
-
-/** A Chinese character is 2, a Latin letter, digit, space or mark 1 (plan: Diagrams). */
-export function widthOf(words: string): number {
-  let w = 0
-  for (const ch of words) {
-    const c = ch.codePointAt(0)!
-    w +=
-      (c >= 0x1100 && c <= 0x115f) ||
-      (c >= 0x2e80 && c <= 0xa4cf) ||
-      (c >= 0xac00 && c <= 0xd7a3) ||
-      (c >= 0xf900 && c <= 0xfaff) ||
-      (c >= 0xfe30 && c <= 0xfe6f) ||
-      (c >= 0xff00 && c <= 0xff60) ||
-      (c >= 0xffe0 && c <= 0xffe6) ||
-      (c >= 0x20000 && c <= 0x3fffd)
-        ? 2
-        : 1
-  }
-  return w
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>

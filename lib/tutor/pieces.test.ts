@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { checkPiece, countChars, PieceScanner, widthOf } from "./pieces"
+import { checkPiece, countChars, PieceScanner } from "./pieces"
 
 const none = new Set<string>()
 const ok = (r: ReturnType<typeof checkPiece>) => r.ok
@@ -82,8 +82,7 @@ describe("checkPiece diagram and outline", () => {
       ok(checkPiece(diagram({ arrows: [{ from: "a", to: "z" }] }), none))
     ).toBe(false)
   })
-  it("measures widths, but saves words that are too wide as they are (D5)", () => {
-    expect(widthOf("中文abc")).toBe(7)
+  it("saves words that are too wide as they are (D5)", () => {
     expect(
       ok(
         checkPiece(
