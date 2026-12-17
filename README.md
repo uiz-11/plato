@@ -33,7 +33,7 @@ With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no 
 | `ios/test.sh` | The UI tests on the Simulator, against a fake Plato. Takes `xcodebuild` arguments, such as `-only-testing:PlatoUITests/SourcesTests` |
 | `ios/copy-host-test.sh` | A build without a usable address fails and says why |
 | `ios/check-release.sh` | Nothing made for the tests is in a Release build |
-| `ios/upload.sh <build number>` | Builds the app, signs it and uploads it to TestFlight. `--no-upload` stops before that |
+| `ios/upload.sh <build number>` | Builds the app, signs it and uploads it to TestFlight. `--no-upload` stops before that. Someone new in the test group first accepts the invitation sent by email; TestFlight shows the app only after that |
 | `ios/upload-test.sh` | The upload stops when something is missing or wrong. Sends nothing |
 
 The address the app opens is one line in `ios/plato-host.txt`, which git ignores: the computer's private-network name. `ios/test.sh` and `ios/check-release.sh` write a placeholder when the file is missing; a build from Xcode fails without it.
