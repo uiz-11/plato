@@ -1,0 +1,61 @@
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { expect, test } from "@playwright/test"
+import { fakeChatGPTURL } from "./auth"
+import { ENC, Seed } from "./seed"
+
+// Throwaway (T010): makes a real paused build with v1.6's runner, beside the seeded kinds.
+const GATE = "/api/test/builder-gate"
+test("make a real paused build and export the data", async ({ page }) => {
+  test.setTimeout(180_000)
+  const OUT = process.env.QA_OUT!
+  await fetch(fakeChatGPTURL, { method: "POST", body: JSON.stringify({ reset: true }) })
+  const s = new Seed().reset()
+  s.request("r-done", "Made-up request: how locks and keys keep secrets", 3000)
+  s.build("b-done", "r-done", { state: "done", courseId: ENC.id, stage: "publish", targetKind: "course" })
+  for (const l of ENC.lessons) s.completeLesson(ENC.id, l, -3)
+  s.guess(ENC.id, "symmetric-ciphers", "g-1", "o-a")
+  s.note(ENC.id, "kq-1", "Made-up note: one key both ways", "symmetric-ciphers")
+  s.saveDraft(`answer:${ENC.id}:symmetric-ciphers`, "A made-up draft answer")
+  s.attempt("review", ENC.id, { offset: -2, conceptId: "c-shared-key", exerciseId: "x-secrets-key" })
+  s.schedule(ENC.id, "c-shared-key", { due: -1, last: -5 })
+  s.schedule(ENC.id, "c-kerckhoffs", { due: -1, last: -4 })
+  s.session(ENC.id, { unit: "end" })
+  s.shownUp(-3).shownUp(-2)
+  s.request("r-half", "Made-up request: why leap years exist", 200)
+  s.build("b-half", "r-half", { state: "paused", pauseReason: "learner", stage: "write", stageStatus: "running", targetKind: "outline", activity: ["Made-up activity: writing lesson 1"] })
+  s.noticesShown()
+  s.close()
+  // The real one.
+  await page.goto("/settings")
+  await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
+  await page.getByRole("alertdialog", { name: "You're using your ChatGPT plan" }).getByRole("button", { name: "Got it" }).click()
+  await page.request.post(GATE, { data: { hold: "find sources" } })
+  await page.goto("/new")
+  await page.getByLabel("What do you want to learn, and why?").fill("Made-up request: how vaccines are tested")
+  await page.getByRole("button", { name: "Build course" }).click()
+  await expect(page).toHaveURL("/")
+  const seed = new Seed()
+  const b = seed.builds().find((x) => x.text.startsWith("Made-up request: how vaccines"))!
+  seed.close()
+  await expect.poll(async () => ((await (await page.request.get(GATE)).json()) as { held: number }).held).toBe(1)
+  await page.goto(`/builds/${b.id}`)
+  await page.getByRole("button", { name: "Build actions" }).click()
+  await page.getByRole("menuitem", { name: "Pause build" }).click()
+  await page.request.post(GATE, { data: { hold: null, release: true } })
+  await expect(page.locator("[data-slot=build-status] > span").first()).toHaveText(/^Paused by you/, { timeout: 60_000 })
+  console.log("MADE build", b.id)
+  // Export: the database as one file, the folders, the credentials.
+  const D = (await import("better-sqlite3")).default
+  const db = process.env.PLATO_E2E_DB_PATH!
+  rmSync(OUT, { recursive: true, force: true })
+  mkdirSync(OUT, { recursive: true })
+  const raw = new D(db)
+  raw.prepare("VACUUM INTO ?").run(join(OUT, "plato.db"))
+  raw.close()
+  for (const [from, to] of [[`${db}.built`, "built"], [join(dirname(db), "course-sources"), "course-sources"], [join(dirname(db), "builds"), "builds"], [`${db}.credentials`, "credentials"]])
+    if (existsSync(from)) cpSync(from, join(OUT, to), { recursive: true })
+  if (!existsSync(join(OUT, "built"))) cpSync(join(process.cwd(), "e2e/fixtures/content"), join(OUT, "built"), { recursive: true })
+  mkdirSync(join(OUT, "course-sources", "leap-years"), { recursive: true })
+  writeFileSync(join(OUT, "course-sources", "leap-years", "source-1.md"), "# Made-up source\n\nNothing real.\n")
+})

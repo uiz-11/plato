@@ -75,7 +75,9 @@ async function start(env: Record<string, string | undefined> = {}) {
   child.stdout!.on("data", (d) => (out += d))
   child.stderr!.on("data", (d) => (out += d))
   for (let i = 0; i < 150; i++) {
-    const up = await fetch(`${BASE}/unlock`).then(
+    const up = await fetch(`${BASE}/unlock`, {
+      signal: AbortSignal.timeout(3_000),
+    }).then(
       () => true,
       () => false
     )
@@ -94,6 +96,8 @@ async function kill() {
 }
 
 async function connect(page: Page) {
+  // No click or wait may stall to the end of the test: each step reports in 15 s.
+  page.setDefaultTimeout(15_000)
   await page.goto(`${BASE}/settings`)
   await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
   await expect(page.getByText("Connected to ChatGPT.")).toBeVisible()
@@ -104,6 +108,7 @@ const post = (path: string, body: unknown = {}) =>
     method: "POST",
     headers: { ...AUTH, "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
   })
 
 const seed = (body: object) => post("/api/test/tutor", body)
@@ -134,20 +139,22 @@ async function readStream(
   query: string,
   headers: Record<string, string>,
   done: (events: Sse[]) => boolean,
-  ms = 20_000
+  ms = 10_000
 ): Promise<Sse[]> {
   const controller = new AbortController()
-  const res = await fetch(`${BASE}/api/lessons/l1/events${query}`, {
-    headers: { ...AUTH, ...headers },
-    signal: controller.signal,
-  })
-  expect(res.status).toBe(200)
-  const events: Sse[] = []
-  const reader = res.body!.getReader()
-  const decoder = new TextDecoder()
-  let buf = ""
+  // The limit covers the wait for the answer's head too, and a stall says
+  // what it was waiting for, in `ms`, not at the end of the test.
   const timer = setTimeout(() => controller.abort(), ms)
+  const events: Sse[] = []
   try {
+    const res = await fetch(`${BASE}/api/lessons/l1/events${query}`, {
+      headers: { ...AUTH, ...headers },
+      signal: controller.signal,
+    })
+    expect(res.status).toBe(200)
+    const reader = res.body!.getReader()
+    const decoder = new TextDecoder()
+    let buf = ""
     while (!done(events)) {
       const { value, done: end } = await reader.read()
       if (end) break
@@ -165,6 +172,12 @@ async function readStream(
         events.push(e)
       }
     }
+  } catch (e) {
+    if (controller.signal.aborted)
+      throw new Error(
+        `the stream ${query || "(no query)"} was not done in ${ms} ms; it had sent: ${events.map((x) => x.event).join(", ") || "nothing"}`
+      )
+    throw e
   } finally {
     clearTimeout(timer)
     controller.abort()

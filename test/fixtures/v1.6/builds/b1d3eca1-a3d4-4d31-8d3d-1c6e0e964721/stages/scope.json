@@ -1,0 +1,39 @@
+{
+ "kind": "mini",
+ "slug": "leap-years",
+ "coverLabel": "Leap years",
+ "modules": [
+  {
+   "id": "the-rule",
+   "title": "The leap-year rule",
+   "lessons": [
+    {
+     "id": "leap-rule",
+     "title": "The leap-year rule",
+     "minutes": 30,
+     "keyQuestions": [
+      "q1",
+      "q2",
+      "q3"
+     ],
+     "concepts": [
+      {
+       "id": "c-tropical-year",
+       "statement": "The seasons repeat every 365.2422 days or so, so a 365-day calendar drifts about a quarter of a day each year."
+      },
+      {
+       "id": "c-julian",
+       "statement": "The Julian calendar added a leap day every 4 years, averaging 365.25 days, which is about 11 minutes too long."
+      },
+      {
+       "id": "c-gregorian-rule",
+       "statement": "Years divisible by 4 are leap years, except years divisible by 100, unless they are also divisible by 400."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "outOfScope": "Other calendars, such as the Hebrew, Islamic and Chinese calendars, and leap seconds.",
+ "policyNote": null
+}
