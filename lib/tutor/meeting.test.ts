@@ -21,7 +21,7 @@ import type { Db } from "@/lib/db/client"
 import { entry, lesson, point, subject, turn } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 
-import { FIRST_QUESTION, say, sayNew, stop } from "./actions"
+import { FIRST_QUESTION, say, sayNew, start, stop } from "./actions"
 import { idle, type CallDeps } from "./call"
 import { MATERIAL_CHARS, MEMORY_CHARS, outlineText } from "./context"
 import { openNextLesson } from "./meeting"
@@ -458,7 +458,11 @@ describe("agreeing to the outline", () => {
     expect(l.startedAt).not.toBeNull()
     expect(l.title).toBe("Why a helper")
     // The page's header follows: named, then the lesson's number once it starts.
-    expect(readState(db, id)!.title).toBe("Istio · Lesson 1")
+    expect(readState(db, id)).toMatchObject({
+      subjectName: "Istio",
+      number: 1,
+      started: true,
+    })
     expect(requests()).toHaveLength(3)
     expect(devTexts(0)[0]).toContain("This is a meeting")
     expect(devTexts(2)[0]).toContain("This is a lesson")
@@ -598,6 +602,32 @@ describe("agreeing to the outline", () => {
   })
 })
 
+describe("start on a meeting", () => {
+  it("opens nothing for the first meeting of a subject with no points, or one that already has words", async () => {
+    seed({
+      subjects: [
+        { id: "s1", lessons: [{ id: "l1", number: 1, agreed: false }] },
+        {
+          id: "s2",
+          points: [{ id: "q1", text: "One", taughtDay: "2026-12-10" }],
+          lessons: [
+            {
+              id: "m1",
+              number: 2,
+              agreed: false,
+              entries: [{ who: "learner", text: "hi" }],
+            },
+          ],
+        },
+      ],
+    })
+    start(deps, "l1")
+    start(deps, "m1")
+    await idle()
+    expect(requests()).toHaveLength(0)
+  })
+})
+
 describe("the next lesson", () => {
   it("is a meeting when every point is taught, and an agreed lesson titled by the point left", () => {
     seed({
@@ -642,11 +672,21 @@ describe("the next lesson", () => {
       ],
     })
     const id = openNextLesson(db, "s1", clock)
-    // Nothing is called until the learner says something.
+    // Nothing is called until the learner starts it; started twice, it asks once.
     expect(requests()).toHaveLength(0)
     fake.respondWith(tutor({ pieces: [question("What next?")] }))
+    start(deps, id)
+    start(deps, id)
+    await idle()
+    expect(requests()).toHaveLength(1)
+    expect(devTexts(0)[0]).toContain("This is a meeting")
+    expect(devTexts(0).at(-1)).toContain("what to learn next")
+    fake.respondWith(tutor({ pieces: [question("What about it?")] }))
     sayTo(id, "m-0000001", "more about security")
     await idle()
+    start(deps, id)
+    await idle()
+    expect(requests()).toHaveLength(2)
     // A day later: the same lesson goes on, with what was said before.
     clock += 24 * 3600_000
     fake.respondWith(
@@ -656,8 +696,8 @@ describe("the next lesson", () => {
     )
     sayTo(id, "m-0000002", "for work")
     await idle()
-    expect(allText(1)).toContain("more about security")
-    expect(allText(1)).toContain("What next?")
+    expect(allText(2)).toContain("more about security")
+    expect(allText(2)).toContain("What next?")
     fake.respondWith(
       tutor({ pieces: [], agreed: "ok" }),
       tutor({ pieces: [question("Ready?")] })
@@ -668,7 +708,7 @@ describe("the next lesson", () => {
     expect(lessons().find((l) => l.id === id)).toMatchObject({
       title: "Security basics",
     })
-    expect(devTexts(3)[0]).toContain("This is a lesson")
+    expect(devTexts(4)[0]).toContain("This is a lesson")
   })
 })
 

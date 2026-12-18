@@ -5,7 +5,6 @@ import { redirect } from "next/navigation"
 
 import { requireLearner } from "@/lib/auth/learner"
 import { LessonPage } from "@/components/plato/tutor/lesson-page"
-import { words } from "@/components/plato/tutor/words"
 import { FIRST_QUESTION } from "@/lib/tutor/actions"
 import { tutorDeps } from "@/lib/tutor/app"
 
@@ -37,7 +36,9 @@ export default async function Page() {
         callId: null,
         failure: null,
         ended: false,
-        title: words.newSubject,
+        subjectName: null,
+        number: 1,
+        started: false,
       }}
     />
   )

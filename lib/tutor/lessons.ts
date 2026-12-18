@@ -15,7 +15,6 @@ import {
 } from "@/lib/db/schema"
 
 import { wakeLesson } from "./events"
-import { lessonTitle } from "./title"
 import type { Piece } from "./pieces"
 
 export interface LessonState {
@@ -24,8 +23,10 @@ export interface LessonState {
   callId: string | null
   failure: LessonFailure | null
   ended: boolean
-  /** The page's header: it changes when the subject is named and the lesson starts (D77). */
-  title: string
+  /** What the page's header is made of; it changes when the subject is named and the lesson starts (D77). */
+  subjectName: string | null
+  number: number
+  started: boolean
 }
 
 export interface EntryEvent {
@@ -57,7 +58,9 @@ export function readState(db: Db, lessonId: string): LessonState | null {
       .where(eq(subject.id, row.subjectId))
       .get()?.name ?? null
   return {
-    title: lessonTitle(name, row.number, row.startedAt !== null),
+    subjectName: name,
+    number: row.number,
+    started: row.startedAt !== null,
     writing: running !== undefined,
     callId,
     failure: row.failure,
@@ -251,4 +254,11 @@ export const countRows = (db: Db, table: "entry" | "turn" | "lesson") =>
     db.$client.prepare(`SELECT count(*) AS n FROM ${table}`).get() as {
       n: number
     }
+  ).n
+
+export const entryCount = (db: Db, lessonId: string): number =>
+  (
+    db.$client
+      .prepare("SELECT count(*) AS n FROM entry WHERE lesson_id = ?")
+      .get(lessonId) as { n: number }
   ).n

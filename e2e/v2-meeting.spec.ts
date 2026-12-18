@@ -202,9 +202,17 @@ test("with every point taught the next lesson is a meeting, left and gone on wit
   await page.goto(`${s.BASE}/lesson/l2`)
   await expect(page.getByRole("heading", { name: "Istio" })).toBeVisible()
   expect(s.calls()).toBe(0)
-  s.fake().respondWith(tutor({ pieces: [question("What next?")] }))
-  await send(page, isMobile, "more about security")
+  s.fake().respondWith(
+    tutor({
+      pieces: [text("All four points are done."), question("What next?")],
+    })
+  )
+  expect((await s.post("/api/lessons/l2/start")).status).toBe(200)
   await expect(page.getByText("What next?")).toBeVisible()
+  expect(s.calls()).toBe(1)
+  s.fake().respondWith(tutor({ pieces: [question("What about it?")] }))
+  await send(page, isMobile, "more about security")
+  await expect(page.getByText("What about it?")).toBeVisible()
   await page.getByRole("button", { name: "Leave the lesson" }).click()
   await expect(page).not.toHaveURL(/lesson\/l2/)
 
@@ -233,7 +241,7 @@ test("with every point taught the next lesson is a meeting, left and gone on wit
       .map((p) => p.text)
   ).toEqual(["Proxies", "Rules", "Security basics"])
   const sent = s.fake().requestsTo("/v1/responses")
-  const history = JSON.stringify((sent[1].body as { input: unknown }).input)
+  const history = JSON.stringify((sent[2].body as { input: unknown }).input)
   expect(history).toContain("more about security")
   expect(history).toContain("What next?")
 

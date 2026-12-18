@@ -19,7 +19,9 @@ export interface StateView {
   callId: string | null
   failure: Failure | null
   ended: boolean
-  title: string
+  subjectName: string | null
+  number: number
+  started: boolean
 }
 
 export interface PageState {

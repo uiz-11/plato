@@ -4,12 +4,13 @@
 
 import { and, eq, isNull } from "drizzle-orm"
 
-import { lesson } from "@/lib/db/schema"
+import { lesson, point, turn } from "@/lib/db/schema"
 
 import { startCall, stopCall, type CallDeps } from "./call"
 import { wakeLesson } from "./events"
 import {
   entryByClientId,
+  entryCount,
   getLesson,
   readState,
   saveLearnerWords,
@@ -134,6 +135,28 @@ export function start(deps: CallDeps, lessonId: string): Answer {
       startCall(deps, lessonId, {
         byLearner: true,
         notes: ["The lesson begins now."],
+      })
+  }
+  // The meeting about what to learn next, started with nothing said yet: the
+  // tutor opens it, once (D78). The first meeting of a new subject has no
+  // points and starts with the learner's words instead.
+  if (l.agreedAt === null && l.endedAt === null) {
+    const hasPoints = deps.db
+      .select({ id: point.id })
+      .from(point)
+      .where(eq(point.subjectId, l.subjectId))
+      .get()
+    const said = deps.db
+      .select({ id: turn.id })
+      .from(turn)
+      .where(eq(turn.lessonId, lessonId))
+      .get()
+    if (hasPoints && !said && entryCount(deps.db, lessonId) === 0)
+      startCall(deps, lessonId, {
+        byLearner: true,
+        notes: [
+          "The learner has come to talk about what to learn next. Open the meeting.",
+        ],
       })
   }
   return answer(deps, lessonId)

@@ -31,6 +31,7 @@ import {
 import { Entry } from "./entries"
 import { LessonBox } from "./lesson-box"
 import { useLessonStream } from "./use-lesson-stream"
+import { lessonTitle } from "@/lib/tutor/title"
 import { words } from "./words"
 
 export interface LessonPageProps {
@@ -206,7 +207,13 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
         >
           <XIcon className="size-5" />
         </button>
-        <h1 className="truncate text-base font-semibold">{page.state.title}</h1>
+        <h1 className="truncate text-base font-semibold">
+          {lessonTitle(
+            page.state.subjectName,
+            page.state.number,
+            page.state.started
+          )}
+        </h1>
       </header>
       <div
         ref={area}

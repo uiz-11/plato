@@ -21,7 +21,9 @@ const quiet: StateView = {
   callId: null,
   failure: null,
   ended: false,
-  title: "Istio",
+  subjectName: "Istio",
+  number: 1,
+  started: true,
 }
 const start = (): PageState => ({ entries: [], state: quiet, lost: false })
 
