@@ -53,7 +53,7 @@ As a learner who reads Chinese more easily, I want Plato's buttons and messages 
   - A number stays on one line with the words it belongs to (第 1 课, 12 月 3 日, 约 15 分钟).
   - A Latin word is not split across two lines, unless it is wider than the line, such as a long path the tutor wrote.
   - In Plato's own titles, the last line never holds one Chinese character alone, or one followed only by punctuation. In titles the tutor writes, such as an outline point or a note's title, Plato avoids it but cannot promise it. A one-character title is not counted.
-- **FR-008** — Dates and lengths that Plato writes MUST follow the language: 今天, 昨天, 12 月 3 日 (2025 年 12 月 3 日 in another year), 约 15 分钟. Today, yesterday and this year are counted by Plato's learning day, as in English. The 2,000-character limit in Settings counts as v2 does: each Chinese character is one, 𠮷 included.
+- **FR-008** — Dates and lengths that Plato writes MUST follow the language: 今天, 昨天, 12 月 3 日 (2025 年 12 月 3 日 in another year), 约 15 分钟. Today, yesterday and this year are counted by Plato's learning day, as in English. The 2,000-character limit in Settings keeps v2's count: every Chinese character counts as one, including rare ones like 𠮷 that computers store as two units.
 
 ### Changes to the Baseline
 
