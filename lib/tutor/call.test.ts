@@ -16,7 +16,7 @@ import { chatgptRegistration, entry, lesson, turn } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 
 import { here, retry, say, start, stop } from "./actions"
-import { idle, type CallDeps } from "./call"
+import { failureOf, idle, type CallDeps } from "./call"
 import { silenceMs, silenceProblem, SILENCE_MS } from "./silence"
 import { readState } from "./lessons"
 import { dump, seedV2 } from "./seed"
@@ -641,6 +641,50 @@ describe("failures (SC-005)", () => {
     await idle()
     expect(calls()).toBe(1)
     expect(tutorTexts()).toEqual(["back?"])
+  })
+})
+
+describe("what a failure is called (D14, SC-005)", () => {
+  // Next's standalone build holds one copy of each error class per entry, so
+  // `instanceof` can be false for an error that is one: the name and the
+  // fields say what it is.
+  const plain = (name: string, fields: Record<string, unknown>) =>
+    Object.assign(new Error(name), { name }, fields)
+
+  it("reads a connection error of another copy of the class by its name and reason", () => {
+    for (const reason of [
+      "not_connected",
+      "different_account",
+      "plan_usage_off",
+    ])
+      expect(failureOf(plain("ConnectionUnavailable", { reason }))).toBe(
+        "cannot_use"
+      )
+    expect(
+      failureOf(plain("ConnectionUnavailable", { reason: "usage_limit" }))
+    ).toBe("usage_limit")
+    expect(
+      failureOf(plain("ConnectionUnavailable", { reason: "not_eligible" }))
+    ).toBe("cannot_use")
+  })
+
+  it("reads a provider error of another copy by its name and kind", () => {
+    expect(failureOf(plain("ProviderError", { kind: "usage_limit" }))).toBe(
+      "usage_limit"
+    )
+    expect(failureOf(plain("ProviderError", { kind: "not_eligible" }))).toBe(
+      "cannot_use"
+    )
+    expect(failureOf(plain("ProviderError", { kind: "failed" }))).toBe(
+      "could_not_finish"
+    )
+  })
+
+  it("an error of the same name without the field, or any other error, could not finish", () => {
+    expect(failureOf(plain("ConnectionUnavailable", {}))).toBe(
+      "could_not_finish"
+    )
+    expect(failureOf(new Error("boom"))).toBe("could_not_finish")
   })
 })
 

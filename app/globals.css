@@ -157,6 +157,15 @@
   overflow-y: hidden;
   padding-block: 0.25em;
 }
+/* A code block wider than the column scrolls sideways inside its block, and a
+   long word in a line of text breaks instead of widening the page. */
+.plato-prose pre {
+  overflow-x: auto;
+}
+.plato-prose :not(pre) > code,
+.plato-prose p {
+  overflow-wrap: anywhere;
+}
 /* Plato's one focus style: full-strength ring, as thick as the stock
    components' (base-nova ring-3). */
 @utility focus-ring {
