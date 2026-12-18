@@ -664,3 +664,53 @@ test("an unsent draft is still there after a reload, and a sent one is not", asy
   await page.reload()
   await expect(box).toHaveValue("")
 })
+
+// SC-002: code and formulas are drawn, a formula with a mistake shows its
+// source, money is money, nothing is wider than 320 px, and the box does not
+// make a phone zoom (its text is 16 px).
+test("code, formulas, a formula with a mistake and money are drawn, at 320 px, with a 16 px box @phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  const piece = [
+    "Money is money: it costs $5 and then $6, and $5 is not a formula.",
+    "Inline code: `kubectl get pods`.",
+    "```yaml\napiVersion: networking.istio.io/v1\nkind: VirtualService\nmetadata:\n  name: a-rather-long-name-that-does-not-fit-in-three-hundred-and-twenty-pixels\n```",
+    "A formula: $$x^2 + y^2 = z^2$$",
+    "A formula with a mistake: $$\\frac{1}{$$",
+  ].join("\n\n")
+  s.fake().respondWith(tutor({ pieces: [text(piece), question("Clear?")] }))
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const box = page.getByRole("textbox", { name: "Your message" })
+  await expect
+    .poll(() => box.evaluate((e) => getComputedStyle(e).fontSize))
+    .toBe("16px")
+  await box.fill("go")
+  await page.getByRole("button", { name: "Send" }).click()
+  const entries = page.locator("[data-entry]")
+  await expect(entries).toHaveCount(3)
+  const body = entries.nth(1)
+  await expect(body).toContainText("it costs $5 and then $6, and $5 is not")
+  await expect(
+    body.locator("code").filter({ hasText: "kubectl get pods" })
+  ).toHaveCount(1)
+  await expect(body.locator("pre")).toContainText("kind: VirtualService")
+  // One formula is drawn by KaTeX, the one with the mistake stays as its source.
+  await expect(body.locator(".katex")).toHaveCount(1)
+  await expect(body).toContainText("\\frac{1}{")
+  // Nothing makes the page wider than the window.
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true)
+  expect(
+    await page.evaluate(() => {
+      const a = document.querySelector("[data-slot=lesson-entries]")!
+      return a.scrollWidth <= a.clientWidth
+    })
+  ).toBe(true)
+})
