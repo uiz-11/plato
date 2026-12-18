@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { eq } from "drizzle-orm"
+import { eq, isNotNull } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ChatGPTConnection } from "@/lib/chatgpt/connection"
@@ -280,6 +280,25 @@ describe("what a call is given", () => {
     expect(out).toContain("[t10]") // due, though taught long ago
     expect(out).toContain("[t54]") // the most recently taught
     expect(out).not.toContain("[t11]") // taught long ago, not due
+  })
+
+  it("shows a point due today, ahead of the recently taught; points taught the same day, the later position first; each line has its point's own number", () => {
+    addPoints(45, "t", 10, true)
+    db.update(point)
+      .set({ taughtDay: "2026-12-10" })
+      .where(isNotNull(point.taughtDay))
+      .run()
+    db.update(point)
+      .set({ dueDay: "2026-12-18", taughtDay: "2026-10-01" })
+      .where(eq(point.id, "t10"))
+      .run()
+    const out = outlineText(db, "s1", "2026-12-18")
+    expect(out).toContain("[t10]") // due exactly today
+    // s1's own p3 untaught and p1 due, t10 due, then 37 of the 44 taught on the
+    // same day: the 37 latest, t18 to t54.
+    expect(out).not.toContain("[t17]")
+    expect(out).toContain("18. [t18] ")
+    expect(out).toContain("54. [t54] ")
   })
 })
 
@@ -821,6 +840,69 @@ describe("changing the outline in a lesson", () => {
     expect(rows.map((p) => p.position)).toEqual(
       Array.from({ length: 12 }, (_, i) => i + 1)
     )
+  })
+
+  it("counts only untaught points among the 40 it was shown: with 10 taught points first, the first 40 untaught are removed and the last 5 stay", async () => {
+    seed({
+      subjects: [
+        {
+          id: "s9",
+          points: [
+            ...Array.from({ length: 10 }, (_, i) => ({
+              id: `t${i}`,
+              text: `Taught ${i}`,
+              taughtDay: "2026-12-01",
+            })),
+            ...Array.from({ length: 45 }, (_, i) => ({
+              id: `u${i}`,
+              text: `Point ${i}`,
+            })),
+          ],
+          lessons: [{ id: "n1", number: 2, started: true }],
+        },
+      ],
+    })
+    fake.respondWith(
+      tutor({ pieces: [outline(["Brand new"], "", 15), question("Right?")] })
+    )
+    sayTo("n1", "m-0000003", "just one")
+    await idle()
+    expect(points().map((p) => p.text)).toEqual([
+      ...Array.from({ length: 10 }, (_, i) => `Taught ${i}`),
+      "Brand new",
+      ...Array.from({ length: 5 }, (_, i) => `Point ${40 + i}`),
+    ])
+  })
+
+  it("judges a second outline of the same reply by what the tutor was shown: the 10 points it never saw stay, the point its first outline made may go", async () => {
+    seed({
+      subjects: [
+        {
+          id: "s9",
+          points: Array.from({ length: 50 }, (_, i) => ({
+            id: `u${i}`,
+            text: `Point ${i}`,
+          })),
+          lessons: [{ id: "n1", number: 2, started: true }],
+        },
+      ],
+    })
+    fake.respondWith(
+      tutor({
+        pieces: [
+          outline(["Point 3", "Brand new"], "", 15),
+          outline(["Point 3", "Second"], "", 15),
+          question("Right?"),
+        ],
+      })
+    )
+    sayTo("n1", "m-0000003", "just two")
+    await idle()
+    expect(points().map((p) => p.text)).toEqual([
+      "Point 3",
+      "Second",
+      ...Array.from({ length: 10 }, (_, i) => `Point ${40 + i}`),
+    ])
   })
 })
 

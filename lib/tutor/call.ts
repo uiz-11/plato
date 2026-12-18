@@ -24,6 +24,7 @@ import {
   PAGE_TOOL,
   PAGE_TOOL_NAME,
   refusedNote,
+  shownPointIds,
 } from "./context"
 import { wakeLesson } from "./events"
 import {
@@ -175,6 +176,9 @@ async function run(
   // learner agrees (D73), and it has no close or taught points.
   const inMeeting = l.agreedAt === null
   const points = pointIdsOf(db, l.subjectId)
+  // The points the tutor is shown, once for the whole reply: a second outline
+  // in it is judged by what the tutor saw, not by what the first one made (D74).
+  const shown = shownPointIds(db, l.subjectId)
   // One scanner for each output item: two `page` calls in a response are two
   // argument streams, and neither may run into the other.
   const scanners = new Map<number, PieceScanner>()
@@ -211,7 +215,7 @@ async function run(
     }
     saveTutorPiece(db, lessonId, turnId, checked.piece, deps.now())
     if (checked.piece.type === "outline" && !inMeeting)
-      changeOutline(db, l.subjectId, checked.piece, today(deps.now()))
+      changeOutline(db, l.subjectId, checked.piece, shown)
     firstPieceMs ??= Date.now() - startedAt // real clock: a duration, D11
     if (checked.piece.type === "question") questionSaved = true
   }
