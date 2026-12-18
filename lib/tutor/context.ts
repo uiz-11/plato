@@ -1,11 +1,21 @@
-// What a call is given (v2 plan: What the tutor is given). T001 builds the
-// history from the page; the instruction files and the other parts are T004's.
+// What a call is given (v2 plan: What the tutor is given; decisions D64–D68).
+// One function builds a call's input from one subject's rows and the two
+// memory texts, so nothing of another subject can get in (FR-014).
 
-import { asc, eq } from "drizzle-orm"
+import { and, asc, eq, isNull, lt } from "drizzle-orm"
 
-import type { Db } from "@/lib/db/client"
-import { entry, turn } from "@/lib/db/schema"
 import type { InputItem, Tool } from "@/lib/chatgpt/responses"
+import type { Db } from "@/lib/db/client"
+import {
+  entry,
+  lesson,
+  point,
+  subject,
+  tutorMemory,
+  turn,
+} from "@/lib/db/schema"
+
+import { readInstructions } from "./instructions"
 
 export const PAGE_TOOL_NAME = "page"
 
@@ -29,9 +39,15 @@ export const PAGE_TOOL: Tool = {
   },
 }
 
-// Replaced by the instruction files at T004.
-export const PLACEHOLDER_INSTRUCTIONS =
-  "You are a tutor. Answer only through the page tool, one explanation at a time, and end each turn with a question."
+/** The request's own `instructions` only points at the file, which is the first developer message (D64). */
+export const INSTRUCTIONS =
+  "You are the tutor described in the first developer message. Act only through the page tool."
+
+/** Limits of what a call is given (plan: What the tutor is given). */
+export const MEMORY_CHARS = 2000
+export const OUTLINE_POINTS = 40
+/** The material's limit, 3,000 tokens, counted at 4 characters a token (D66). */
+export const MATERIAL_CHARS = 12_000
 
 const user = (text: string): InputItem => ({
   type: "message",
@@ -64,13 +80,30 @@ export function historyOf(db: Db, lessonId: string): InputItem[] {
     .orderBy(asc(turn.seq))
     .all()
   const out: InputItem[] = []
+  // What is on the page that no call wrote: the learner's words, and the
+  // tutor's first question of a new subject, which Plato wrote (D69).
+  const take = (row: (typeof entries)[number]) => {
+    if (row.who === "learner")
+      out.push(user((JSON.parse(row.body) as { text: string }).text))
+    else if (row.turnId === null) {
+      const id = `plato-${row.id}`
+      out.push(
+        {
+          type: "function_call",
+          call_id: id,
+          name: PAGE_TOOL_NAME,
+          arguments: JSON.stringify({
+            pieces: [{ type: row.kind, ...JSON.parse(row.body) }],
+          }),
+        },
+        { type: "function_call_output", call_id: id, output: "Saved." }
+      )
+    }
+  }
   let e = 0
   for (const t of turns) {
-    while (e < entries.length && entries[e].id <= t.afterEntryId) {
-      const row = entries[e++]
-      if (row.who === "learner")
-        out.push(user((JSON.parse(row.body) as { text: string }).text))
-    }
+    while (e < entries.length && entries[e].id <= t.afterEntryId)
+      take(entries[e++])
     const pieces = entries
       .filter((row) => row.turnId === t.id)
       .map((row) => ({ type: row.kind, ...JSON.parse(row.body) }))
@@ -92,9 +125,7 @@ export function historyOf(db: Db, lessonId: string): InputItem[] {
             : "Saved.",
     })
   }
-  for (; e < entries.length; e++)
-    if (entries[e].who === "learner")
-      out.push(user((JSON.parse(entries[e].body) as { text: string }).text))
+  for (; e < entries.length; e++) take(entries[e])
   return out
 }
 
@@ -116,4 +147,142 @@ export function refusedNote(
   const reasons = JSON.parse(last.refused) as string[]
   if (!reasons.length) return null
   return `Plato refused ${reasons.length} piece(s) of your last turn and did not show them: ${reasons.join("; ")}.`
+}
+
+const clip = (text: string, chars: number): string =>
+  [...text].slice(0, chars).join("")
+
+/** The learner's text, or the tutor's own notes, at most 2,000 characters (D65). */
+function memoryOf(db: Db, kind: "learner" | "notes"): string {
+  const row = db
+    .select({ text: tutorMemory.text })
+    .from(tutorMemory)
+    .where(eq(tutorMemory.kind, kind))
+    .get()
+  return clip(row?.text ?? "", MEMORY_CHARS)
+}
+
+type PointRow = typeof point.$inferSelect
+
+/**
+ * The points the tutor is shown, at most 40 (D67): every point not taught
+ * first, then the taught points due for review, then the most recently taught,
+ * until 40; in the outline's order.
+ */
+export function shownPoints(all: PointRow[], day: string): PointRow[] {
+  const byPosition = (a: PointRow, b: PointRow) => a.position - b.position
+  const untaught = all.filter((p) => !p.taughtDay).sort(byPosition)
+  const taught = all.filter((p) => p.taughtDay)
+  const due = taught
+    .filter((p) => p.dueDay !== null && p.dueDay <= day)
+    .sort(byPosition)
+  const recent = taught
+    .filter((p) => !due.includes(p))
+    .sort(
+      (a, b) =>
+        (b.taughtDay ?? "").localeCompare(a.taughtDay ?? "") ||
+        b.position - a.position
+    )
+  return [...untaught, ...due, ...recent]
+    .slice(0, OUTLINE_POINTS)
+    .sort(byPosition)
+}
+
+/**
+ * The ids of the untaught points the tutor is shown (D67, D74): untaught points
+ * come first in what it is shown, so these are the first 40 of them in order.
+ * Taught points are never removed by an outline change, so only these matter.
+ */
+export function shownPointIds(db: Db, subjectId: string): Set<string> {
+  return new Set(
+    db
+      .select({ id: point.id })
+      .from(point)
+      .where(and(eq(point.subjectId, subjectId), isNull(point.taughtDay)))
+      .orderBy(asc(point.position))
+      .limit(OUTLINE_POINTS)
+      .all()
+      .map((p) => p.id)
+  )
+}
+
+/** The outline as the tutor reads it: each point with taught or not, last grade, due or not (D67). */
+export function outlineText(db: Db, subjectId: string, day: string): string {
+  const s = db.select().from(subject).where(eq(subject.id, subjectId)).get()
+  const all = db
+    .select()
+    .from(point)
+    .where(eq(point.subjectId, subjectId))
+    .orderBy(asc(point.position))
+    .all()
+  const lines = shownPoints(all, day).map((p) => {
+    const bits = [
+      p.taughtDay ? "taught" : "not taught",
+      ...(p.lastGrade ? [`last grade: ${p.lastGrade}`] : []),
+      ...(p.taughtDay && p.dueDay !== null && p.dueDay <= day
+        ? ["due for review"]
+        : []),
+    ]
+    return `${p.position}. [${p.id}] ${p.text} (${bits.join(", ")})`
+  })
+  const more =
+    all.length > OUTLINE_POINTS
+      ? [`(${all.length - OUTLINE_POINTS} more points are not shown)`]
+      : []
+  return [
+    `Subject: ${s?.name ?? "not named yet"}`,
+    `The outline:${all.length ? "" : " none yet"}`,
+    ...lines,
+    ...more,
+    `Left out: ${s?.leftOut || "nothing said"}`,
+    `Lesson length: ${s?.lessonMinutes ? `${s.lessonMinutes} minutes` : "not agreed yet"}`,
+  ].join("\n")
+}
+
+/** The latest note of an earlier lesson of this subject, if one was saved. */
+function lastNote(db: Db, subjectId: string, number: number): string | null {
+  const row = db
+    .select({ note: lesson.note })
+    .from(lesson)
+    .where(and(eq(lesson.subjectId, subjectId), lt(lesson.number, number)))
+    .orderBy(asc(lesson.number))
+    .all()
+    .filter((l) => l.note !== null)
+    .at(-1)
+  return row?.note ?? null
+}
+
+export interface Request {
+  instructions: string
+  input: InputItem[]
+}
+
+/**
+ * Everything one call is given, in this order, so that what never changes
+ * comes first (D64): the instruction file, what is known about the learner,
+ * the tutor's notes, the outline, the last note, the material, the lesson so
+ * far. The meeting has its file, and a lesson its own.
+ */
+export function buildRequest(db: Db, lessonId: string, day: string): Request {
+  const l = db.select().from(lesson).where(eq(lesson.id, lessonId)).get()!
+  const input: InputItem[] = [
+    developer(readInstructions(l.agreedAt === null ? "meeting" : "lesson")),
+    developer(
+      `What is known about the learner (they can correct it in Settings):\n${memoryOf(db, "learner") || "Nothing yet."}`
+    ),
+    developer(
+      `Your own notes on how to teach this learner:\n${memoryOf(db, "notes") || "Nothing yet."}`
+    ),
+    developer(outlineText(db, l.subjectId, day)),
+  ]
+  const note = lastNote(db, l.subjectId, l.number)
+  if (note) input.push(developer(`The note of the last lesson:\n${note}`))
+  if (l.material)
+    input.push(
+      developer(
+        `The material for this lesson:\n${clip(l.material, MATERIAL_CHARS)}`
+      )
+    )
+  input.push(...historyOf(db, lessonId))
+  return { instructions: INSTRUCTIONS, input }
 }

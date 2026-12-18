@@ -14,16 +14,17 @@ import {
 import type { ChatGPTConnection } from "@/lib/chatgpt/connection"
 import { ProviderError } from "@/lib/chatgpt/errors"
 import type { StreamEvent } from "@/lib/chatgpt/responses"
+import { today } from "@/lib/clock"
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, turn, type LessonFailure } from "@/lib/db/schema"
 
 import {
   developer,
-  historyOf,
+  buildRequest,
   PAGE_TOOL,
   PAGE_TOOL_NAME,
-  PLACEHOLDER_INSTRUCTIONS,
   refusedNote,
+  shownPointIds,
 } from "./context"
 import { wakeLesson } from "./events"
 import {
@@ -33,6 +34,7 @@ import {
   saveTutorPiece,
   setFailure,
 } from "./lessons"
+import { agree, changeOutline, setName } from "./meeting"
 import { silenceMs } from "./silence"
 import { checkPiece, PieceScanner } from "./pieces"
 
@@ -169,7 +171,13 @@ async function run(
 ): Promise<void> {
   const { db } = deps
   const l = getLesson(db, lessonId)!
+  // Whether this lesson began as a meeting: its outline is only shown until the
+  // learner agrees (D73), and it has no close or taught points.
+  const inMeeting = l.agreedAt === null
   const points = pointIdsOf(db, l.subjectId)
+  // The points the tutor is shown, once for the whole reply: a second outline
+  // in it is judged by what the tutor saw, not by what the first one made (D74).
+  const shown = shownPointIds(db, l.subjectId)
   // One scanner for each output item: two `page` calls in a response are two
   // argument streams, and neither may run into the other.
   const scanners = new Map<number, PieceScanner>()
@@ -205,6 +213,8 @@ async function run(
       return
     }
     saveTutorPiece(db, lessonId, turnId, checked.piece, deps.now())
+    if (checked.piece.type === "outline" && !inMeeting)
+      changeOutline(db, l.subjectId, checked.piece, shown)
     firstPieceMs ??= Date.now() - startedAt // real clock: a duration, D11
     if (checked.piece.type === "question") questionSaved = true
   }
@@ -232,7 +242,11 @@ async function run(
   try {
     const registration = deps.connection.activeRegistrationId()
     if (!registration) throw new ConnectionUnavailable("not_connected")
-    const input = historyOf(db, lessonId)
+    const { instructions, input } = buildRequest(
+      db,
+      lessonId,
+      today(deps.now())
+    )
     for (const note of [
       refusedNote(db, lessonId, turnId),
       ...(opts.notes ?? []),
@@ -242,7 +256,7 @@ async function run(
     const done = await deps.connection.respond(
       registration,
       {
-        instructions: PLACEHOLDER_INSTRUCTIONS,
+        instructions,
         input,
         tools: [PAGE_TOOL],
         tool_choice: { type: "function", name: PAGE_TOOL_NAME },
@@ -266,14 +280,28 @@ async function run(
       })
     const rests = [...scanners.values()].map((s) => readRest(s.all()))
     const rest = { taught: rests.flatMap((r) => r.taught) }
-    const closes = rests.some((r) => r.close)
+    const closes = !inMeeting && rests.some((r) => r.close)
+    const names = rests.flatMap((r) => (r.name === null ? [] : [r.name]))
+    const agreed = rests.flatMap((r) => (r.agreed === null ? [] : [r.agreed]))
+    // The tutor claims the agreement; Plato decides (D71).
+    let agreement: ReturnType<typeof agree> | null = null
     db.transaction((tx) => {
+      for (const name of names) setName(tx as unknown as Db, l.subjectId, name)
+      if (inMeeting && agreed.length) {
+        agreement = agree(
+          tx as unknown as Db,
+          lessonId,
+          agreed.at(-1),
+          deps.now()
+        )
+        if (!agreement.ok) refused.push(agreement.reason!)
+      }
       tx.update(turn)
         .set({
           state: "done",
           output: [...scanners.values()].map((s) => s.all()).join("\n"),
           taught: JSON.stringify(
-            rest.taught.filter(
+            (inMeeting ? [] : rest.taught).filter(
               (id) =>
                 points.has(id) &&
                 mentioned(tx as unknown as Db, l.subjectId, id)
@@ -298,6 +326,15 @@ async function run(
     // The turn ends at the question (D7); without one, and with no close, ask
     // the tutor to go on, at most twice.
     const followUp = opts.followUp ?? 0
+    // An agreement Plato took begins the lesson in a call of its own, with the
+    // lesson's file (D73); it cannot begin inside the call that claims it.
+    if ((agreement as { ok: boolean } | null)?.ok) {
+      startCall(deps, lessonId, {
+        byLearner: false,
+        notes: ["The outline is agreed. The lesson begins now."],
+      })
+      return
+    }
     if (!questionSaved && !closes && followUp < MAX_FOLLOW_UPS)
       startCall(deps, lessonId, {
         byLearner: false,
@@ -380,7 +417,12 @@ function mentioned(db: Db, subjectId: string, pointId: string): boolean {
   )
 }
 
-function readRest(text: string): { taught: string[]; close: boolean } {
+function readRest(text: string): {
+  taught: string[]
+  close: boolean
+  name: string | null
+  agreed: string | null
+} {
   try {
     const v = JSON.parse(text) as Record<string, unknown>
     return {
@@ -388,9 +430,11 @@ function readRest(text: string): { taught: string[]; close: boolean } {
         ? v.taught.filter((x): x is string => typeof x === "string")
         : [],
       close: v.close === true,
+      name: typeof v.name === "string" ? v.name : null,
+      agreed: typeof v.agreed === "string" ? v.agreed : null,
     }
   } catch {
-    return { taught: [], close: false }
+    return { taught: [], close: false, name: null, agreed: null }
   }
 }
 

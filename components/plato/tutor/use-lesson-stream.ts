@@ -28,6 +28,8 @@ export function useLessonStream(
   })
 
   useEffect(() => {
+    // The first meeting of a new subject has no lesson to listen to yet.
+    if (lessonId === "new") return
     let source: EventSource | null = null
     let retry: ReturnType<typeof setTimeout> | null = null
     let silence: ReturnType<typeof setTimeout> | null = null
