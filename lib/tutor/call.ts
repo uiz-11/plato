@@ -33,6 +33,7 @@ import {
   saveTutorPiece,
   setFailure,
 } from "./lessons"
+import { endLesson, limitReached } from "./limits"
 import { agree, changeOutline, setName } from "./meeting"
 import { silenceMs } from "./silence"
 import { checkPiece, PieceScanner } from "./pieces"
@@ -337,6 +338,9 @@ async function run(
         notes: ["Go on: you have not asked the learner anything yet."],
         followUp: followUp + 1,
       })
+    // The last turn, at the limit, is written to its end; then Plato ends the
+    // lesson whether or not the tutor closed it (D94).
+    else if (limitReached(db, lessonId)) endLesson(db, lessonId, deps.now())
   } catch (error) {
     if (silence) clearTimeout(silence)
     if (self.why === "stop") {

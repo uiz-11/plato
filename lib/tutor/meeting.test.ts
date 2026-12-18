@@ -175,7 +175,9 @@ describe("what a call is given", () => {
     expect(d[5]).toContain("ISTIO-MATERIAL")
     const kinds = inputOf(0).map((i) => i.role)
     expect(kinds.slice(0, 6)).toEqual(Array(6).fill("developer"))
-    expect(inputOf(0).at(-1)).toMatchObject({ role: "user" })
+    // The lesson so far, then the time (the last part, D94).
+    expect(inputOf(0).at(-2)).toMatchObject({ role: "user" })
+    expect(devTexts(0).at(-1)).toContain("minutes are left")
     expect(allText(0)).toContain("LEARNER-WORDS")
   })
 
