@@ -405,6 +405,43 @@ for (const [name, code, failure] of [
     })
   })
 
+test("after ChatGPT refused once, the next message is refused by the connection itself and is cannot_use too", async ({
+  page,
+}) => {
+  // The first call fails inside the provider (a ProviderError). The second
+  // never reaches it: the connection's own check throws its own
+  // ConnectionUnavailable, a class the lesson's bundle holds another copy of.
+  await start()
+  await connect(page)
+  await seed(lessonSeed())
+  fake.respondWith(
+    tutor({
+      pieces: [text("kept"), text("lost")],
+      failAfter: {
+        pieces: 1,
+        code: "subscription_sharing_user_not_eligible",
+      },
+    })
+  )
+  const failure = async () =>
+    ((rows().lesson as { failure: string | null }[])[0] ?? {}).failure
+  await post("/api/lessons/l1/say", { id: "m-0000001", text: "one" })
+  await expect.poll(failure, { timeout: 10_000 }).toBe("cannot_use")
+  expect(calls()).toBe(1)
+  const turns = () => (rows().turn as unknown[]).length
+  await post("/api/lessons/l1/say", { id: "m-0000002", text: "two" })
+  await expect.poll(turns, { timeout: 10_000 }).toBe(2)
+  await expect.poll(failure, { timeout: 10_000 }).toBe("cannot_use")
+  const state = await readStream("", {}, (e) =>
+    e.some((x) => x.event === "state")
+  )
+  expect(state.find((e) => e.event === "state")!.data).toMatchObject({
+    writing: false,
+    failure: "cannot_use",
+  })
+  expect(calls()).toBe(1)
+})
+
 test("a message sent twice with one id is on the page once", async ({
   page,
 }) => {
