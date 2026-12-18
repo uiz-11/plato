@@ -195,7 +195,7 @@ describe("a whole run", () => {
     for (const t of V2_TABLES) expect(left).toContain(t)
     for (const t of KEPT_TABLES.filter((t) => t !== "__drizzle_migrations"))
       expect(count(t), t).toBe(keptBefore[t])
-    expect(count("__drizzle_migrations")).toBe(13)
+    expect(count("__drizzle_migrations")).toBe(MIGRATIONS)
     for (const f of COURSE_FOLDERS)
       expect(existsSync(join(data, f))).toBe(false)
   })
@@ -361,14 +361,14 @@ describe("a kill at every point", () => {
         })
       )
     ).toThrow("killed")
-    // The copy has 12 migrations, the database 13.
+    // The copy has v1.6's 12 migrations, the database all of its own.
     expect(
       count(
         "__drizzle_migrations",
         join(data, "backups", copies()[0], "plato.db")
       )
     ).toBe(12)
-    expect(count("__drizzle_migrations")).toBe(13)
+    expect(count("__drizzle_migrations")).toBe(MIGRATIONS)
     const before = sha(join(data, "backups", copies()[0], "plato.db"))
     const h = holds(join(data, "backups", copies()[0]), opts())
     expect(h).toEqual({ rows: [], folders: [] })
@@ -633,6 +633,13 @@ describe("nothing is removed when the copy cannot be made or does not read back"
   })
 })
 
+/** How many migrations the program has: the database ends with all of them. */
+const MIGRATIONS = (
+  JSON.parse(
+    readFileSync(join(migrationsFolder, "meta", "_journal.json"), "utf8")
+  ) as { entries: unknown[] }
+).entries.length
+
 /** The migrations folder cut at `last` (an index), plus optional extra migrations. */
 function journalFolder(last: number, extra: { sql: string }[] = []): string {
   const f = join(dir, `migrations-${last}-${extra.length}`)
@@ -744,9 +751,11 @@ describe("migrations that change course rows between the copy and the drop", () 
     killedAfterMigrate(o)
     const copy = join(data, "backups", copies()[0])
     const c = new Database(join(copy, "plato.db"))
-    c.exec(
-      "INSERT INTO __drizzle_migrations (hash, created_at) SELECT 'later', max(created_at) + 1 FROM __drizzle_migrations; INSERT INTO __drizzle_migrations (hash, created_at) SELECT 'later2', max(created_at) + 1 FROM __drizzle_migrations"
-    )
+    // One more row than the database holds, whatever its number is.
+    for (let i = 0; i <= MIGRATIONS - 12; i++)
+      c.exec(
+        `INSERT INTO __drizzle_migrations (hash, created_at) SELECT 'later${i}', max(created_at) + 1 FROM __drizzle_migrations`
+      )
     c.close()
     expect(holds(copy, o).rows).toEqual(["newer copy"])
   })
