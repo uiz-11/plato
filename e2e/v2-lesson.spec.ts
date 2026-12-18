@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { question, text, tutor, useV2Server } from "./v2-harness"
+import { question, sleep, text, tutor, useV2Server } from "./v2-harness"
 
 // v2 T002: the lesson's page, through the built server and the scripted tutor
 // (plan: A turn, Text, code and formulas; wireframes A and B; D15 to D24).
@@ -540,4 +540,127 @@ test("on a phone Enter makes a new line and only Send sends", async ({
   } finally {
     await context.close()
   }
+})
+
+// D23: two pages of one lesson ask the server the same things, and the server
+// answers each as it would the first.
+test("Try again pressed on both pages at once starts one call", async ({
+  page,
+  context,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  const other = await context.newPage()
+  s.fake().respondWith(
+    tutor({
+      pieces: [text("kept"), text("lost")],
+      failAfter: { pieces: 1, code: "something_else" },
+    })
+  )
+  for (const p of [page, other]) await p.goto(`${s.BASE}/lesson/l1`)
+  const box = page.getByRole("textbox", { name: "Your message" })
+  await box.fill("go")
+  await page.getByRole("button", { name: "Send" }).click()
+  const again = (p: typeof page) => p.getByRole("button", { name: "Try again" })
+  await expect(again(page)).toBeVisible()
+  await expect(again(other)).toBeVisible()
+  expect(s.calls()).toBe(1)
+  s.fake().respondWith(
+    tutor({ pieces: [text("fine now"), question("Why?")], holdMs: 300 })
+  )
+  // Both press in the same moment, each naming the failed call.
+  await Promise.all(
+    [page, other].map((p) =>
+      again(p).evaluate((b) => (b as HTMLButtonElement).click())
+    )
+  )
+  const fine = (p: typeof page) =>
+    p.locator("[data-entry]").filter({ hasText: "fine now" })
+  await expect(fine(page)).toHaveCount(1)
+  await expect(fine(other)).toHaveCount(1)
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible({
+    timeout: 10_000,
+  })
+  await sleep(500)
+  expect(s.calls()).toBe(2)
+})
+
+test("a message sent from a page that has not heard the tutor is writing is refused and stays in its box", async ({
+  page,
+  context,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  const other = await context.newPage()
+  // The second page's stream never answers: it has not lost it, and it does
+  // not hear that the tutor is writing, so it believes the tutor is idle.
+  await other.route("**/api/lessons/l1/events**", () => {})
+  const statuses: number[] = []
+  other.on("response", (r) => {
+    if (r.url().endsWith("/say")) statuses.push(r.status())
+  })
+  s.fake().respondWith(
+    tutor({ pieces: [text("slowly"), question("Why?")], holdMs: 1_500 })
+  )
+  for (const p of [page, other]) await p.goto(`${s.BASE}/lesson/l1`)
+  await page
+    .getByRole("textbox", { name: "Your message" })
+    .fill("from the first")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible()
+  other.setDefaultTimeout(8_000)
+  const box = other.getByRole("textbox", { name: "Your message" })
+  await box.fill("from the second")
+  await other.getByRole("button", { name: "Send" }).click()
+  await expect.poll(() => statuses).toEqual([409])
+  await expect(box).toHaveValue("from the second")
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible({
+    timeout: 10_000,
+  })
+  const learner = (s.rows().entry as { who: string; body: string }[]).filter(
+    (e) => e.who === "learner"
+  )
+  expect(learner.map((e) => JSON.parse(e.body).text)).toEqual([
+    "from the first",
+  ])
+})
+
+// D18: what is typed and not sent is kept on this device for this lesson; what
+// was sent is gone from it.
+test("an unsent draft is still there after a reload, and a sent one is not", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  s.fake().respondWith(tutor({ pieces: [question("Why?")], holdMs: 50 }))
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const box = page.getByRole("textbox", { name: "Your message" })
+  await box.fill("not sent yet")
+  await page.reload()
+  await expect(box).toHaveValue("not sent yet")
+  // A send that fails keeps the words too.
+  let fail = true
+  await page.route("**/api/lessons/l1/say", (route) =>
+    fail ? route.abort() : route.continue()
+  )
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
+  await expect(box).toHaveValue("not sent yet")
+  await page.reload()
+  await expect(box).toHaveValue("not sent yet")
+  // Sent, it goes from the box and does not come back.
+  fail = false
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(box).toHaveValue("")
+  await expect(page.locator("[data-entry]").first()).toContainText(
+    "not sent yet"
+  )
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible({
+    timeout: 10_000,
+  })
+  await page.reload()
+  await expect(box).toHaveValue("")
 })
