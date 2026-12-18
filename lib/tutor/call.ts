@@ -210,7 +210,7 @@ async function run(
     }
     saveTutorPiece(db, lessonId, turnId, checked.piece, deps.now())
     if (checked.piece.type === "outline" && !inMeeting)
-      changeOutline(db, l.subjectId, checked.piece)
+      changeOutline(db, l.subjectId, checked.piece, today(deps.now()))
     firstPieceMs ??= Date.now() - startedAt // real clock: a duration, D11
     if (checked.piece.type === "question") questionSaved = true
   }
