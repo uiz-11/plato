@@ -38,16 +38,22 @@ As a learner who reads Chinese more easily, I want Plato's buttons and messages 
 
 - **FR-001** — Settings > Preferences MUST have a Language choice with English and 中文. A new install, and an upgrade from v2, start in English. The choice is saved in Plato, so every browser and the phone app use the same one. Picking a language saves it and changes the page at once, with no **Save** press; text not yet saved in the two boxes of Preferences stays. If it cannot be saved, the choice goes back and the page says so. Other devices show it when they next load a page.
 - **FR-002** — In Chinese, every word Plato itself shows MUST be in Chinese: every page and message of v2, the unlock page, the "page not found" page, browser tab titles, and the names a screen reader says, such as 设置 for the gear. Words that come from outside stay as they are: product names (Plato, ChatGPT, Tailscale), what the tutor writes, what the learner writes, and ChatGPT's own pages.
-- **FR-003** — The phone app's "can't reach Plato" page MUST use the language Plato last showed on that phone. Before the app has reached Plato once, it is English.
+- **FR-003** — The phone app's "can't reach Plato" page MUST use the language Plato last showed on that phone. Before the app has reached Plato once, it is English. The page's **Try again** button and what a screen reader announces on it follow the same language.
 - **FR-004** — Plato MUST keep asking the tutor to write in the language the learner writes in (v2 FR-003). The language of Plato's words is not given to the tutor.
 - **FR-005** — The Chinese words MUST follow these rules, and the full list of words is kept with the wireframes:
   - It reads like an app written in Chinese, not word for word: "Continue" is 继续学习, "You left partway" is 上次没学完.
-  - The tutor is 老师, a subject is 课程, and ChatGPT's plan is always 套餐, never 订阅.
+  - The tutor is 老师, a subject is 课程, and ChatGPT's plan is always 套餐, never 订阅. The learner is 你, never 您.
   - One space goes between Chinese and a Latin word or a number: 第 1 课, 正在使用 ChatGPT 套餐.
+  - Punctuation in Chinese text is full-width (，。？：（）“”), with no space between a mark and the Latin word or number next to it. Something still going on, and a shortened title, end with one "…" (老师正在输入…), never "..." or "……".
   - Buttons, titles, states and short messages have no full stop. Whole sentences of explanation do, such as the line under a subject's title on Today (老师会先问你几个问题。), the hint in Settings, the line under "page not found", and the text of the "can't reach Plato" page. Hints on the unlock page, such as 密码错误, are short messages.
-- **FR-006** — Chinese text MUST use the device's own fonts (PingFang on Apple devices, Microsoft YaHei on Windows); Plato ships no Chinese font. A page in Chinese is marked as Chinese, so that the browser and a screen reader read it as Chinese.
-- **FR-007** — Chinese MUST fit wherever English fits, down to a 320 px wide phone: no button gets wider, no line is cut off, and a long subject title is shortened with "…" as in English, while 第 1 课 is never shortened. A short line such as a title, an outline point or a note's title does not end with one character alone on its last line, whoever wrote the words, and a Latin word is never split across two lines.
-- **FR-008** — Dates and lengths that Plato writes MUST follow the language: 今天, 昨天, 12 月 3 日, 约 15 分钟. The 2,000-character limit in Settings counts each Chinese character as one, as v2 does.
+- **FR-006** — Chinese characters MUST use the device's own fonts (PingFang on Apple devices, Microsoft YaHei on Windows); Plato ships no Chinese font. Latin letters and numbers in a Chinese line stay in Plato's own font, as in English. A page in Chinese is marked as Simplified Chinese, so that the browser and a screen reader read it as such and never pick Traditional or Japanese shapes.
+- **FR-007** — Chinese MUST need no more room than the layout gives English, down to a 320 px wide phone:
+  - Every button keeps its height and padding, and every row of buttons and the line under the box still fit on one line.
+  - A long subject title is shortened with "…" as in English, while 第 1 课 is never shortened.
+  - A number stays on one line with the words it belongs to (第 1 课, 12 月 3 日, 约 15 分钟).
+  - A Latin word is not split across two lines, unless it is wider than the line, such as a long path the tutor wrote.
+  - In Plato's own titles, the last line never holds one Chinese character alone. In titles the tutor writes, such as an outline point or a note's title, Plato avoids it but cannot promise it. A one-character title is not counted.
+- **FR-008** — Dates and lengths that Plato writes MUST follow the language: 今天, 昨天, 12 月 3 日 (2025 年 12 月 3 日 in another year), 约 15 分钟. Today, yesterday and this year are counted by Plato's learning day, as in English. The 2,000-character limit in Settings counts each Chinese character as one, as v2 does.
 
 ### Changes to the Baseline
 
@@ -63,10 +69,17 @@ As a learner who reads Chinese more easily, I want Plato's buttons and messages 
 ### Measurable Outcomes
 
 - **SC-001** — With Chinese picked on the computer, the phone app, reloaded, shows Chinese, and a second browser shows Chinese after a reload. The page changes with no **Save** press, and unsaved text in the two boxes stays; with saving made to fail, the choice goes back and the page says so. Picking English turns all of them back. A new install and an upgraded v2 open in English.
-- **SC-002** — In Chinese, on the computer and at 390 px and 320 px, every page and state in the wireframes (Today in each state, a lesson with each line under the box, the subject's page, the note, Settings with both tabs and every connection state, every dialog, the unlock page, "page not found") shows no English word from Plato's own list. A screen reader names each button in Chinese. In English the same pages are as in v2.
-- **SC-003** — The "can't reach Plato" page is in Chinese when Plato was in Chinese the last time the phone reached it, in English when it was English, and in English when the app never reached Plato. Cold start and return from the background are both checked.
+- **SC-002** — In Chinese, on the computer and at 390 px and 320 px, every page and state in the wireframes (Today in each state, a lesson with each line under the box, the subject's page, the note, Settings with both tabs and every connection state, every dialog, the unlock page, "page not found") shows no English word from Plato's own list. A screen reader names each button in Chinese, and each page's tab title is Chinese. In English the same pages are as in v2.
+- **SC-003** — The "can't reach Plato" page is in the language of the last Plato page the phone showed, and in English when the app never showed one. This holds when the language was switched on the phone itself without a reload, and when it was switched on the computer while the app only checked the connection without loading a page: then the page keeps the language the phone last showed. Cold start and return from the background are both checked, and so are **Try again**, the trying state, and what a screen reader announces when Plato still cannot be reached.
 - **SC-004** — With a scripted tutor that records what it is given: in Chinese and in English alike, every turn asks the tutor to write in the learner's language, and nothing in what it is given names Plato's language. With Plato in Chinese, a learner's message in English and the scripted tutor's English answer show as they were written, with Plato's own words around them in Chinese.
-- **SC-005** — At 320 px, no button is wider than it is in English, no line of Plato's words is cut or overflows, a 60-character subject title ends with "…" while 第 N 课 stays whole, and no title, outline point or note title, the tutor's included, ends with a single character on its last line. Dates read 今天, 昨天 and 12 月 3 日. The page's language is marked as Chinese, and the Chinese is drawn in the device's font.
+- **SC-005** — At 390 px and 320 px, in Chinese:
+  - every row of buttons and every line under the box is on one line, uncut and not overflowing, and no button is taller or has other padding than in English;
+  - a 60-character subject title ends with "…" while 第 N 课 stays whole;
+  - 第 1 课, 12 月 3 日 and 约 15 分钟 are never split across two lines, also where the line would break there;
+  - a 40-character path written by the tutor breaks to fit the line, while a 12-letter word is moved whole;
+  - no title in the wireframes ends with one Chinese character alone, and neither does any of a fixed set of 20 tutor-written titles of 2 to 30 characters, Chinese, English and mixed;
+  - dates read 今天, 昨天, 12 月 3 日 and, for another year, 2025 年 12 月 3 日;
+  - the page is marked as Simplified Chinese, Chinese characters are drawn in the device's font, and the Latin letters and numbers next to them in Plato's own font.
 - **SC-006** — A reviewer who reads Chinese checks the full list of words: every line keeps the rules of FR-005, and none reads as a word-for-word translation.
 
 ## Assumptions
@@ -74,4 +87,5 @@ As a learner who reads Chinese more easily, I want Plato's buttons and messages 
 - v2 keeps the words of its new pages in one file (v2 plan). The pages kept from v1.6 (the unlock page, Connections, the phone app) still hold their own words, and plan.md moves them to the same place.
 - The 12 px text, such as the line under the box and the 我 label, is checked on a real phone before release.
 - Nothing here spends ChatGPT usage.
-- Out of scope: other languages, following the device's language by itself, Chinese for ChatGPT's own sign-in and usage pages, and a Chinese name for Plato.
+- The phone app's Sources sheet belongs to v1's courses and goes with them in v2; it is not translated.
+- Out of scope: what Plato shows only in a terminal (the passcode question when installing, logs) and the README, which stay English; other languages, following the device's language by itself, Chinese for ChatGPT's own sign-in and usage pages, and a Chinese name for Plato.
