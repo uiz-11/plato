@@ -441,10 +441,13 @@ test("after ChatGPT refused once, the next message is refused by the connection 
   await post("/api/lessons/l1/say", { id: "m-0000001", text: "one" })
   await expect.poll(failure, { timeout: 10_000 }).toBe("cannot_use")
   expect(calls()).toBe(1)
-  const turns = () => (rows().turn as unknown[]).length
+  type Turn = { state: string; failure: string | null }
+  const turns = () => rows().turn as Turn[]
   await post("/api/lessons/l1/say", { id: "m-0000002", text: "two" })
-  await expect.poll(turns, { timeout: 10_000 }).toBe(2)
-  await expect.poll(failure, { timeout: 10_000 }).toBe("cannot_use")
+  // The second turn ends on its own, and its own row says why.
+  await expect.poll(() => turns()[1]?.state, { timeout: 10_000 }).toBe("failed")
+  expect(turns()[1]).toMatchObject({ failure: "cannot_use" })
+  expect(await failure()).toBe("cannot_use")
   const state = await readStream("", {}, (e) =>
     e.some((x) => x.event === "state")
   )
