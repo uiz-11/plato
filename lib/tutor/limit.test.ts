@@ -192,7 +192,10 @@ describe("the limit", () => {
         },
       ],
     })
-    // It waited three days.
+    // It waited three days, with its page in view for ten minutes of them.
+    here(deps, "l1")
+    present(10 * MIN)
+    expect(row().hereMs).toBe(10 * MIN)
     clock += 3 * 24 * 60 * MIN
     fake.respondWith(tutor({ pieces: [q()] }))
     start(deps, "l1")
@@ -432,5 +435,7 @@ describe("how a lesson ends", () => {
     expect(db.select().from(entry).all()).toHaveLength(0)
     expect(db.select().from(turn).all()).toHaveLength(0)
     expect(db.select().from(point).all()).toHaveLength(1)
+    // The call was stopped, not failed on its way: nothing is said to have gone wrong.
+    expect(row().failure).toBeNull()
   })
 })

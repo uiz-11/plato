@@ -19,6 +19,7 @@ export interface StateView {
   callId: string | null
   failure: Failure | null
   ended: boolean
+  closed: boolean
   subjectName: string | null
   number: number
   started: boolean

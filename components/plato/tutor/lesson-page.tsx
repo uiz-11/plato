@@ -31,6 +31,7 @@ import {
 import { Entry } from "./entries"
 import { LessonBox } from "./lesson-box"
 import { useLessonStream } from "./use-lesson-stream"
+import { usePresence } from "./use-presence"
 import { lessonTitle } from "@/lib/tutor/title"
 import { words } from "./words"
 
@@ -74,6 +75,20 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
     lessonId,
     useCallback(() => lastEntryId(pageRef.current.entries), []),
     dispatch
+  )
+
+  // The learner is there: signs go to the server while they do things (D92),
+  // and a move to another page of Plato leaves the lesson (D96).
+  const markActive = usePresence(lessonId, !page.state.ended)
+
+  // Gone from an ended lesson, or one the tutor closed, the unsent text is gone
+  // too (D18, D96). A reload is not leaving: it runs no cleanup, so the text stays.
+  useEffect(
+    () => () => {
+      const s = pageRef.current.state
+      if (s.ended || s.closed) draftStore(lessonId).set("")
+    },
+    [lessonId]
   )
 
   // Text not sent is kept on this device for this lesson (D18).
@@ -177,22 +192,15 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
   const onScroll = () => {
     const el = area.current
     if (!el) return
+    // A scroll to where Plato put the page is not the learner's.
+    if (el.scrollTop !== lastTop.current) markActive()
     if (stopsFollowing(lastTop.current, el.scrollTop)) following.current = false
     lastTop.current = el.scrollTop
   }
 
   // ✕ leaves at once, with no question asked (wireframes B).
   const leave = () => {
-    // A first meeting has no lesson yet, so there is nothing to leave.
-    if (lessonId !== "new")
-      void fetch(`/api/lessons/${encodeURIComponent(lessonId)}/leave`, {
-        method: "POST",
-        keepalive: true,
-        headers: { "content-type": "application/json" },
-        body: "{}",
-      }).catch(() => {})
-    // Gone from an ended lesson, its unsent text is gone too (D18).
-    if (page.state.ended) store.set("")
+    // The page leaves the lesson when it goes away, whichever way (D96).
     router.push("/")
   }
 
