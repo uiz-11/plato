@@ -55,7 +55,7 @@ function TryAgain({ onClick }: { onClick: () => void }) {
 
 function Dot() {
   return (
-    <span aria-hidden className="px-[3px] text-muted-foreground">
+    <span aria-hidden className="px-1 text-muted-foreground">
       ·
     </span>
   )
@@ -88,7 +88,14 @@ function LineUnder({
     case "usage_limit":
       return (
         <div className={row}>
-          <ChatGPTLogo className="mr-1.5 size-3.5" />
+          {/* Below 360 px this line has no mark, so it fits on one line at 320 px; the
+              words and the size stay (D63). */}
+          <span
+            data-slot="usage-mark"
+            className="mr-1.5 hidden min-[360px]:inline-flex"
+          >
+            <ChatGPTLogo className="size-3.5" />
+          </span>
           {words.usageLimit}
           <Dot />
           <ManageUsageLink className={link} />

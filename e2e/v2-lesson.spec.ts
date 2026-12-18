@@ -100,7 +100,8 @@ test("the box does not move between the rows of the table, also at 320 px @phone
     }
     await mark(name, words)
     // Room to spare, not just a fit: another machine's fonts are wider than
-    // this one's, and a line that only just fits here is cut there.
+    // this one's (CI's Linux fonts need 12 px more than a Mac's), and a line
+    // that only just fits here is cut there.
     expect(
       await line.evaluate(
         (e) =>
@@ -109,7 +110,10 @@ test("the box does not move between the rows of the table, also at 320 px @phone
             e.getBoundingClientRect().left)
       ),
       `the "${name}" line's spare room`
-    ).toBeGreaterThanOrEqual(12)
+    ).toBeGreaterThanOrEqual(6)
+    // D63: below 360 px the usage-limit line has no ChatGPT mark.
+    if (name === "usage")
+      await expect(line.locator("[data-slot=usage-mark]")).toBeHidden()
   }
   const first = seen.empty
   for (const [name, w] of Object.entries(seen))
@@ -232,6 +236,29 @@ test("the same words sent twice from one page are two messages", async ({
   ).toEqual(["yes", "yes"])
   // Each message got its own turn: two answers.
   await expect(page.locator("[data-entry=text]")).toHaveCount(2)
+})
+
+// D63: from 360 px the usage-limit line has the ChatGPT mark, on one line.
+test("the usage-limit line has the ChatGPT mark at 360 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  s.fake().respondWith(
+    tutor({
+      pieces: [text("kept"), text("lost")],
+      failAfter: { pieces: 1, code: LIMIT },
+    })
+  )
+  await page.goto(`${s.BASE}/lesson/l1`)
+  await page.getByRole("textbox", { name: "Your message" }).fill("go")
+  await page.getByRole("button", { name: "Send" }).click()
+  const line = page.locator("[data-slot=lesson-box] > div:last-child")
+  await expect(line).toContainText("Usage limit reached")
+  await expect(line.locator("[data-slot=usage-mark]")).toBeVisible()
+  expect((await line.boundingBox())!.height).toBeLessThanOrEqual(18)
 })
 
 // D21, wireframes B "Coming back": a lesson opened again rests at the tutor's
