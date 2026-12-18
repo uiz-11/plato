@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process"
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -13,6 +14,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import Database from "better-sqlite3"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { builtContentRoot } from "../content/load"
@@ -98,6 +100,72 @@ describe("checkDbFile", () => {
     openDb(empty).$client.exec("CREATE TABLE x (y)")
     expect(() => checkDbFile(empty)).toThrow(/not a Plato database/)
     expect(() => checkDbFile(join(dir, "missing.db"))).toThrow(/does not exist/)
+  })
+  it("accepts a v1.6 file (course_request) and a v2 file (subject, no course_request), and nothing else (v2 D48)", () => {
+    const v16 = join(dir, "v16.db")
+    cpSync(join(process.cwd(), "test/fixtures/v1.6/plato.db"), v16)
+    expect(checkDbFile(v16).migrations).toBe(12)
+    expect(checkDbFile(v16).requests).toBe(3)
+    // v2's: the course tables gone, subject there.
+    const v2 = join(dir, "v2.db")
+    backupDb(path, v2)
+    const raw = new Database(v2)
+    for (const t of [
+      "course_request",
+      "build_activity",
+      "build_notice",
+      "build_stage",
+      "build_step",
+      "build",
+    ])
+      raw.exec(`DROP TABLE IF EXISTS ${t}`)
+    raw.close()
+    expect(checkDbFile(v2)).toMatchObject({ requests: 0, attempts: 0 })
+    // Neither: refused, naming what is wanted.
+    const neither = join(dir, "neither.db")
+    backupDb(path, neither)
+    const n = new Database(neither)
+    n.exec(
+      "PRAGMA foreign_keys = OFF; DROP TABLE course_request; DROP TABLE subject"
+    )
+    n.close()
+    expect(() => checkDbFile(neither)).toThrow(
+      /no course_request or subject table/
+    )
+    // Still needs settings and the migrations table.
+    for (const t of ["settings", "__drizzle_migrations"]) {
+      const f = join(dir, `no-${t}.db`)
+      backupDb(path, f)
+      const d = new Database(f)
+      d.exec(`PRAGMA foreign_keys = OFF; DROP TABLE ${t}`)
+      d.close()
+      expect(() => checkDbFile(f), t).toThrow(new RegExp(`no ${t}`))
+    }
+  })
+  it("backs up and restores a v1.6 file and a v2 file with db:backup's and db:restore's functions", () => {
+    for (const kind of ["v16", "v2"]) {
+      const src = join(dir, `${kind}-live.db`)
+      if (kind === "v16")
+        cpSync(join(process.cwd(), "test/fixtures/v1.6/plato.db"), src)
+      else {
+        backupDb(path, src)
+        const d = new Database(src)
+        d.exec(
+          "DROP TABLE build_activity; DROP TABLE build_notice; DROP TABLE build_stage; DROP TABLE build_step; DROP TABLE build; DROP TABLE course_request"
+        )
+        d.close()
+      }
+      const copy = join(dir, `${kind}-copy.db`)
+      expect(backupDb(src, copy).migrations).toBe(checkDbFile(src).migrations)
+      const staged = stageRestore(
+        copy,
+        src,
+        kind === "v16" ? undefined : migrationsFolder
+      )
+      expect(existsSync(staged.staged)).toBe(true)
+      const r = applyPendingRestore(src)
+      expect(r?.status, kind).toBe("restored")
+    }
   })
 })
 
