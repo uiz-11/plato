@@ -340,6 +340,17 @@ describe("how a lesson ends", () => {
     expect(row().endedAt).not.toBeNull()
   })
 
+  it("ends once when two pages leave a closed lesson: the second leaving changes nothing", () => {
+    said({ closed: true })
+    leave(deps, "l1")
+    const first = row().endedAt
+    expect(first).toBe(clock)
+    clock += 5 * MIN
+    leave(deps, "l1")
+    tick(deps)
+    expect(row().endedAt).toBe(first)
+  })
+
   it("does not end a lesson the tutor has not closed when the learner leaves", () => {
     said()
     leave(deps, "l1")

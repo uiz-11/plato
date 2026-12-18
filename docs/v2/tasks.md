@@ -45,7 +45,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - A meeting left after its first turn, before any outline, has the subject's name. A lesson keeps its title when the outline changes after it.
   - SC-008: the changed instruction, the second scripted tutor with the learner's words and **Stop**, and the table's rows for the meeting and for every turn of a lesson but the time left, no sources and closing.
   - SC-006: the two memory texts are given, and nothing of another subject is in any request.
-- [ ] T005 [US2] Time, the limit and the end of a lesson (plan: [Time and the limit](plan.md#time-and-the-limit-fr-006), [How a lesson ends](plan.md#how-a-lesson-ends-fr-007)). Includes the worker, with only the part that ends lessons. Verify:
+- [x] T005 [US2] Time, the limit and the end of a lesson (plan: [Time and the limit](plan.md#time-and-the-limit-fr-006), [How a lesson ends](plan.md#how-a-lesson-ends-fr-007)). Includes the worker, with only the part that ends lessons. Verify:
   - All of SC-003, and SC-008's rows for the time left and for closing, with the second scripted tutor held to the limit.
   - SC-004: 29 and 31 minutes, 34 and 37 minutes, leaving, two pages, text not sent in an ended lesson, a lesson with nothing said.
   - SC-005: a lesson out of usage goes on after more than 30 minutes; one that failed for another reason has ended.
