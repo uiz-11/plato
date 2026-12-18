@@ -27,6 +27,7 @@ const UNGATED: Record<string, string> = {
   "(player)/layout.tsx": "a full-window wrapper",
   "(shell)/[...missing]/page.tsx": "calls notFound()",
   "unlock/page.tsx": "the gate itself",
+  "test/diagrams/page.tsx": "test hooks only; draws fixed diagrams (v2 D32)",
 }
 
 const GATED = /requireLearner\(\)|from "@\/lib\/dal\//

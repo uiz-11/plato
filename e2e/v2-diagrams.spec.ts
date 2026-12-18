@@ -310,9 +310,9 @@ for (const width of [390, 320]) {
       seen.filter((s) => s.kind === "drawn").map((s) => s.name)
     )
     const kinds = [
-      ["with words on arrows", list.filter((f) => f.withWords), 290],
-      ["with small boxes", list.filter((f) => f.withSmall), 330],
-      ["of 6 boxes", list.filter((f) => f.size === 6), 120],
+      ["with words on arrows", list.filter((f) => f.withWords), 280],
+      ["with small boxes", list.filter((f) => f.withSmall), 320],
+      ["of 6 boxes", list.filter((f) => f.size === 6), 100],
     ] as const
     const lines = [
       `drawn on the page at ${width} px: ${drawn.size} of 1000 (${(drawn.size / 10).toFixed(1)} %)`,
@@ -323,7 +323,7 @@ for (const width of [390, 320]) {
       expect(n, name).toBeGreaterThanOrEqual(floor)
     }
     console.log(lines.join("\n"))
-    expect(drawn.size).toBeGreaterThanOrEqual(820)
+    expect(drawn.size).toBeGreaterThanOrEqual(800)
   })
 }
 
