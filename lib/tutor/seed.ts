@@ -8,16 +8,27 @@ import {
   lesson,
   point,
   subject,
+  tutorMemory,
   turn,
   type EntryKind,
   type TurnState,
 } from "@/lib/db/schema"
 
 export interface Seed {
+  /** What the tutor knows about the learner, and its own notes. */
+  memory?: { learner?: string; notes?: string }
   subjects: {
     id: string
     name?: string | null
-    points?: { id: string; text: string; taughtDay?: string | null }[]
+    leftOut?: string
+    minutes?: number
+    points?: {
+      id: string
+      text: string
+      taughtDay?: string | null
+      dueDay?: string | null
+      lastGrade?: "remembered" | "partly" | "forgot" | null
+    }[]
     lessons?: {
       id: string
       number: number
@@ -26,6 +37,9 @@ export interface Seed {
       started?: boolean
       closed?: boolean
       ended?: boolean
+      title?: string
+      material?: string
+      note?: string
       turns?: { id: string; state: TurnState }[]
       entries?: {
         who: "tutor" | "learner"
@@ -42,11 +56,21 @@ const realNow = () => Date.now() // real clock: only tests call seedV2 without `
 
 export function seedV2(db: Db, seed: Seed, at = realNow()): void {
   db.transaction((tx) => {
+    for (const kind of ["learner", "notes"] as const) {
+      const text = seed.memory?.[kind]
+      if (text !== undefined)
+        tx.insert(tutorMemory)
+          .values({ kind, text, updatedAt: at })
+          .onConflictDoUpdate({ target: tutorMemory.kind, set: { text } })
+          .run()
+    }
     for (const s of seed.subjects) {
       tx.insert(subject)
         .values({
           id: s.id,
           name: s.name ?? null,
+          leftOut: s.leftOut ?? "",
+          lessonMinutes: s.minutes ?? null,
           createdAt: at,
           lastWorkedAt: at,
         })
@@ -59,6 +83,8 @@ export function seedV2(db: Db, seed: Seed, at = realNow()): void {
             position: i + 1,
             text: p.text,
             taughtDay: p.taughtDay ?? null,
+            dueDay: p.dueDay ?? null,
+            lastGrade: p.lastGrade ?? null,
           })
           .run()
       for (const l of s.lessons ?? []) {
@@ -68,6 +94,9 @@ export function seedV2(db: Db, seed: Seed, at = realNow()): void {
             id: l.id,
             subjectId: s.id,
             number: l.number,
+            title: l.title ?? null,
+            material: l.material ?? null,
+            note: l.note ?? null,
             agreedAt: agreed ? at : null,
             startedAt: l.started ? at : null,
             closedAt: l.closed ? at : null,
@@ -106,7 +135,8 @@ export function seedV2(db: Db, seed: Seed, at = realNow()): void {
 /** Empties the v2 tables, children first. */
 export function resetV2(db: Db): void {
   db.transaction((tx) => {
-    for (const t of [entry, turn, lesson, point, subject]) tx.delete(t).run()
+    for (const t of [entry, turn, lesson, point, subject, tutorMemory])
+      tx.delete(t).run()
   })
 }
 

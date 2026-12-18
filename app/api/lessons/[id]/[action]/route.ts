@@ -1,5 +1,13 @@
 import { isLearner } from "@/lib/auth/learner"
-import { here, leave, retry, say, start, stop } from "@/lib/tutor/actions"
+import {
+  here,
+  leave,
+  retry,
+  say,
+  sayNew,
+  start,
+  stop,
+} from "@/lib/tutor/actions"
 import { tutorDeps } from "@/lib/tutor/app"
 
 // The lesson page's actions (v2 plan: A turn): say, stop, retry, start, here
@@ -30,17 +38,19 @@ export async function POST(
   >
   const deps = tutorDeps()
   const result =
-    action === "say"
-      ? say(deps, id, body)
-      : action === "stop"
-        ? stop(deps, id, body.callId)
-        : action === "retry"
-          ? retry(deps, id, body.callId)
-          : action === "start"
-            ? start(deps, id)
-            : action === "here"
-              ? here(deps, id)
-              : leave(deps, id)
+    action === "say" && id === "new"
+      ? sayNew(deps, body)
+      : action === "say"
+        ? say(deps, id, body)
+        : action === "stop"
+          ? stop(deps, id, body.callId)
+          : action === "retry"
+            ? retry(deps, id, body.callId)
+            : action === "start"
+              ? start(deps, id)
+              : action === "here"
+                ? here(deps, id)
+                : leave(deps, id)
   return Response.json(result.body, {
     status: result.status,
     headers: NO_STORE,

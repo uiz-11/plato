@@ -39,7 +39,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 2 — User Story 1 · Meet the tutor (Priority: P1)
 
-- [ ] T004 [US1] The meeting, and what the tutor is given (plan: [The meeting and the outline](plan.md#the-meeting-and-the-outline-fr-001-fr-002), [What the tutor is given](plan.md#what-the-tutor-is-given-fr-005-fr-006-fr-010)). Includes `meeting.md` and `lesson.md`, which start from the trial's instructions. Verify:
+- [x] T004 [US1] The meeting, and what the tutor is given (plan: [The meeting and the outline](plan.md#the-meeting-and-the-outline-fr-001-fr-002), [What the tutor is given](plan.md#what-the-tutor-is-given-fr-005-fr-006-fr-010)). Includes `meeting.md` and `lesson.md`, which start from the trial's instructions. Verify:
   - SC-001, except what needs Today (T011) or real preparing (T007): the material comes from the test.
   - The meeting about what to learn next: SC-009's case of every point taught, up to the lesson beginning, also left before anything is agreed and gone on with a day later. Beside it, the same subject with one point left starts a lesson and no meeting.
   - A meeting left after its first turn, before any outline, has the subject's name. A lesson keeps its title when the outline changes after it.

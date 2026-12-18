@@ -196,13 +196,17 @@ describe("a turn", () => {
       string,
       unknown
     >[]
-    expect(input.map((i) => i.type + ":" + (i.role ?? i.name ?? ""))).toEqual([
-      "message:user",
-      "function_call:page",
-      "function_call_output:",
-      "message:user",
-    ])
-    expect(JSON.stringify(input[1])).toContain("first?")
+    // After the instruction file and the parts of T004 (all developer messages).
+    const history = input.filter((i) => i.role !== "developer")
+    expect(history.map((i) => i.type + ":" + (i.role ?? i.name ?? ""))).toEqual(
+      [
+        "message:user",
+        "function_call:page",
+        "function_call_output:",
+        "message:user",
+      ]
+    )
+    expect(JSON.stringify(history[1])).toContain("first?")
   })
 
   it('gives the tutor an answer, a question, "I don\'t get it" and "go on" as written (SC-002)', async () => {

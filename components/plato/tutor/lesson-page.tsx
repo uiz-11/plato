@@ -31,11 +31,11 @@ import {
 import { Entry } from "./entries"
 import { LessonBox } from "./lesson-box"
 import { useLessonStream } from "./use-lesson-stream"
+import { lessonTitle } from "@/lib/tutor/title"
 import { words } from "./words"
 
 export interface LessonPageProps {
   lessonId: string
-  title: string
   entries: EntryView[]
   state: StateView
 }
@@ -59,12 +59,7 @@ async function post(lessonId: string, action: string, body: unknown) {
   })
 }
 
-export function LessonPage({
-  lessonId,
-  title,
-  entries,
-  state,
-}: LessonPageProps) {
+export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
   const router = useRouter()
   const [page, dispatch] = useReducer(pageReducer, {
     entries,
@@ -108,6 +103,9 @@ export function LessonPage({
       // Emptied only once the server has saved it, and only if it is still
       // the text that was sent.
       if (res.ok) {
+        const answer = (await res.json().catch(() => null)) as {
+          lessonId?: string
+        } | null
         // Saved: the next message, even with the same words, is a new one.
         try {
           sessionStorage.removeItem(sendIdKey(lessonId))
@@ -115,13 +113,16 @@ export function LessonPage({
           // Nothing to remove then.
         }
         if (store.get() === text) store.set("")
+        // The first words of a new subject made its lesson: go there (D69).
+        if (lessonId === "new" && answer?.lessonId)
+          router.replace(`/lesson/${answer.lessonId}`)
       }
     } catch {
       // Not saved: the text stays in the box.
     } finally {
       setSending(false)
     }
-  }, [lessonId, sending, store])
+  }, [lessonId, router, sending, store])
 
   const callId = page.state.callId
   const stop = useCallback(() => {
@@ -182,12 +183,14 @@ export function LessonPage({
 
   // ✕ leaves at once, with no question asked (wireframes B).
   const leave = () => {
-    void fetch(`/api/lessons/${encodeURIComponent(lessonId)}/leave`, {
-      method: "POST",
-      keepalive: true,
-      headers: { "content-type": "application/json" },
-      body: "{}",
-    }).catch(() => {})
+    // A first meeting has no lesson yet, so there is nothing to leave.
+    if (lessonId !== "new")
+      void fetch(`/api/lessons/${encodeURIComponent(lessonId)}/leave`, {
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }).catch(() => {})
     // Gone from an ended lesson, its unsent text is gone too (D18).
     if (page.state.ended) store.set("")
     router.push("/")
@@ -204,7 +207,13 @@ export function LessonPage({
         >
           <XIcon className="size-5" />
         </button>
-        <h1 className="truncate text-base font-semibold">{title}</h1>
+        <h1 className="truncate text-base font-semibold">
+          {lessonTitle(
+            page.state.subjectName,
+            page.state.number,
+            page.state.started
+          )}
+        </h1>
       </header>
       <div
         ref={area}
