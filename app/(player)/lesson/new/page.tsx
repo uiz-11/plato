@@ -3,6 +3,7 @@ import "katex/dist/katex.min.css"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
+import { requireLearner } from "@/lib/auth/learner"
 import { LessonPage } from "@/components/plato/tutor/lesson-page"
 import { words } from "@/components/plato/tutor/words"
 import { FIRST_QUESTION } from "@/lib/tutor/actions"
@@ -16,7 +17,8 @@ export const metadata: Metadata = { title: "New subject" }
 // (FR-001): Today has the offer to connect.
 export const dynamic = "force-dynamic"
 
-export default function Page() {
+export default async function Page() {
+  await requireLearner()
   if (!tutorDeps().connection.activeRegistrationId()) redirect("/")
   return (
     <LessonPage
