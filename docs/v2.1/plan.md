@@ -87,9 +87,9 @@ Nothing under `lib/tutor/` reads the language. SC-004 holds this.
 
 ### Fonts (FR-006)
 
-- In Chinese, the page's font list is: a face named for Chinese marks, then Geist, then `"PingFang SC"`, `"Microsoft YaHei"`, `sans-serif`.
+- Text marked `zh-Hans` gets this font list: a face named for Chinese marks, then Geist, then `"PingFang SC"`, `"Microsoft YaHei"`, `sans-serif`. Other text keeps v2's.
 - The face for Chinese marks is an `@font-face` with `src: local(...)` of PingFang SC and Microsoft YaHei and a `unicode-range` of "…", the curly quotes, CJK punctuation and full-width forms. That puts those marks in the Chinese font while letters, numbers and "·" stay in Geist. No font file is loaded.
-- Text that does not come from the list keeps v2's font list, without the face: what the tutor and the learner wrote, and subject titles. Otherwise an English title or answer on a Chinese page would get PingFang's apostrophe, quotes and "…". Full-width marks there are still drawn in PingFang, since Geist has none.
+- Plato's own words take `zh-Hans` from the page. What the tutor and the learner wrote, and subject titles, are marked block by block, in both languages of Plato: a paragraph, list item, heading, table cell or title that holds a Chinese character gets `lang="zh-Hans"`, and one without gets `lang="en"`. So a Chinese answer's quotes and "…" are drawn in PingFang, an English title or answer keeps Geist's apostrophe, quotes and "…", and a screen reader reads each block in its language. The tutor's Markdown gets this from one rule of its renderer; the learner's words and titles from one check of the whole text.
 - Before the rest is built on it, T003 checks it in WebKit on the Simulator, bold titles included.
 
 ### Fitting (FR-007)
@@ -152,8 +152,8 @@ The same scripted lesson, starting a new subject so that v2 D68's first question
 - A 12-letter word moves whole; "Tailscale。" moves with its mark; a 40-character path breaks and the page does not scroll sideways.
 - No Title line of the list, and not the wireframes' 这次先不讲 line, ends with one Chinese character alone, which includes one followed only by marks (你。). Every Title line of the list is swept. The 这次先不讲 line without the helper fails at some widths.
 - With the clock hook: 今天, 昨天, 12 月 3 日 and 2025 年 12 月 3 日 across midnight of the learning day and the turn of the year; the lengths of [Dates and lengths](#dates-and-lengths-fr-008).
-- `lang` is `zh-Hans`; the computed font list of the list's text starts as [Fonts](#fonts-fr-006) says, and the `@font-face` rule's `unicode-range` covers "…", the curly quotes, CJK punctuation and full-width forms. The request log shows Geist's file and no other font file.
-- In Chinese Plato, an English subject title with "’" and the tutor's English answer with "“…”" have the same widths as in English Plato, beside a line of the list whose “” use the face for Chinese marks.
+- `lang` is `zh-Hans`; the computed font list of the list's text and of a Chinese block of the tutor's starts as [Fonts](#fonts-fr-006) says, an English block of the tutor's has `lang="en"` and v2's list, and the `@font-face` rule's `unicode-range` covers "…", the curly quotes, CJK punctuation and full-width forms. The request log shows Geist's file and no other font file.
+- In Chinese Plato, an English subject title with "’" and the tutor's English answer with "“…”" have the same widths as in English Plato, beside a line of the list and a Chinese paragraph of the tutor's whose “” and "…" use the face for Chinese marks.
 
 ### SC-006 — The word list
 
