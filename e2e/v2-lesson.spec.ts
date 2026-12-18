@@ -297,3 +297,73 @@ test("a page without crypto.randomUUID sends an id the server accepts", async ({
     )
   ).toMatchObject([{ client_id: ids[0] }])
 })
+
+// D19: the tutor's Markdown draws no script, frame, image, link or request to
+// another host, whatever it holds.
+test("a piece full of HTML, links, images and formulas draws none of them and asks no other host", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  const payload = [
+    "words kept: ALPHA",
+    "<script>window.__x = 1</script>",
+    '<iframe src="https://other.test/frame"></iframe>',
+    '<img src="https://other.test/raw.png" onerror="window.__x = 2">',
+    "[click me](javascript:window.__x=3)",
+    "[data link](data:text/html,<b>x</b>)",
+    "![alt](https://other.test/md.png)",
+    "![ref][1]",
+    "<https://other.test/auto>",
+    "```html\n<img src=https://other.test/code.png>\n```",
+    "$$\\href{javascript:window.__x=4}{formula}$$",
+    "$$\\url{https://other.test/url}$$",
+    "$$\\includegraphics{https://other.test/tex.png}$$",
+    "",
+    "[1]: https://other.test/ref.png",
+  ].join("\n\n")
+  s.fake().respondWith(tutor({ pieces: [text(payload), question("Done?")] }))
+  const other: string[] = []
+  const own: string[] = []
+  await page.route(/other\.test/, async (route) => {
+    other.push(route.request().url())
+    await route.abort()
+  })
+  page.on("request", (r) => {
+    if (r.url().startsWith(s.BASE)) own.push(r.url())
+  })
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const box = page.getByRole("textbox", { name: "Your message" })
+  await box.fill("go")
+  await page.getByRole("button", { name: "Send" }).click()
+  const entries = page.locator("[data-entry]")
+  await expect(entries).toHaveCount(3)
+  await expect(entries.nth(1)).toContainText("ALPHA")
+  const body = entries.nth(1)
+  // Nothing drawn that could run, load or lead away.
+  for (const sel of [
+    "script",
+    "iframe",
+    "img",
+    "a",
+    "object",
+    "embed",
+    "svg image",
+  ])
+    await expect(body.locator(sel), sel).toHaveCount(0)
+  expect(
+    await page.evaluate(() => (window as { __x?: number }).__x)
+  ).toBeUndefined()
+  await page.waitForTimeout(500)
+  expect(other).toEqual([])
+  // The scan can see: this page asked its own host, and a request to the
+  // other host from the same page is caught.
+  expect(own.length).toBeGreaterThan(0)
+  await page.evaluate(() => {
+    const i = new Image()
+    i.src = "https://other.test/control.png"
+  })
+  await expect.poll(() => other).toEqual(["https://other.test/control.png"])
+  await expect(entries.nth(1)).not.toHaveCount(0)
+})
