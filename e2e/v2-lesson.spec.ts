@@ -99,9 +99,17 @@ test("the box does not move between the rows of the table, also at 320 px @phone
       await page.getByRole("button", { name: "Try again" }).click()
     }
     await mark(name, words)
-    expect(await line.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(
-      true
-    )
+    // Room to spare, not just a fit: another machine's fonts are wider than
+    // this one's, and a line that only just fits here is cut there.
+    expect(
+      await line.evaluate(
+        (e) =>
+          e.clientWidth -
+          (e.lastElementChild!.getBoundingClientRect().right -
+            e.getBoundingClientRect().left)
+      ),
+      `the "${name}" line's spare room`
+    ).toBeGreaterThanOrEqual(12)
   }
   const first = seen.empty
   for (const [name, w] of Object.entries(seen))
