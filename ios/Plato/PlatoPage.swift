@@ -39,6 +39,9 @@ final class PlatoPage: UIView {
   /// to begin to draw the answer.
   private var loadTimer: Timer?
   private var retryTimer: Timer?
+  /// A retry the web view has been given and has not asked about yet, and the page the learner chose meanwhile. The
+  /// web view drops that one for the retry without a word, so it is loaded in the retry's place (D43).
+  private var unasked: (retry: URL?, chosen: URLRequest?)?
   /// What to load once Plato answers: a load that the background stopped, or the last page when it was cut off
   /// partway or iOS closed the web content (D50).
   private var loadOnReturn: URL?
@@ -120,9 +123,11 @@ final class PlatoPage: UIView {
 
   // MARK: Loads
 
-  func open(_ url: URL) {
+  func open(_ url: URL) { open(URLRequest(url: url)) }
+
+  private func open(_ request: URLRequest) {
     endLoad()
-    loadNow(URLRequest(url: url))
+    loadNow(request)
   }
 
   func stop() {
@@ -187,6 +192,7 @@ final class PlatoPage: UIView {
     loadTimer?.invalidate()
     loadTimer = nil
     retryTimer?.invalidate()
+    unasked = nil
     answerBy = nil
     isPages = false
     navigation = nil
@@ -203,7 +209,10 @@ final class PlatoPage: UIView {
     endLoad(after: left)
     retryTimer?.invalidate()
     retryTimer = Timer.scheduledTimer(withTimeInterval: Reach.retryAfter, repeats: false) { [weak self] _ in
-      MainActor.assumeIsolated { self?.loadNow(request) }
+      MainActor.assumeIsolated {
+        self?.unasked = (request.url, nil)
+        self?.loadNow(request)
+      }
     }
   }
 
@@ -229,6 +238,27 @@ extension PlatoPage: WKNavigationDelegate {
       decisionHandler(.cancel)
       delegate?.page(self, opensNewTab: url)
       return
+    }
+    #if DEBUG
+      let crossing = retryTimer?.isValid == true && url != loading?.url ? RetryAtClick.order : nil
+      if crossing != nil { Trace.add("load.crossed") }
+      if crossing == .before || crossing == .beforeLost { retryTimer?.fire() }
+      defer {
+        if crossing == .after { retryTimer?.fire() }
+        if crossing == .beforeLost { loadFailed() }
+      }
+    #endif
+    if let asked = unasked, url == asked.retry {
+      unasked = nil
+      if let chosen = asked.chosen {
+        decisionHandler(.cancel)
+        open(chosen)
+        return
+      }
+    } else if let loading, url != loading.url {
+      // The learner moves on, so the page left is not tried again. A form is not sent by the app (D43).
+      retryTimer?.invalidate()
+      if action.request.isGet { unasked?.chosen = action.request }
     }
     candidate = action.request
     decisionHandler(.allow)

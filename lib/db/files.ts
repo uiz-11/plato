@@ -22,8 +22,13 @@ import { basename, dirname, join, resolve } from "node:path"
 
 import Database from "better-sqlite3"
 
-/** Tables a Plato database must have to be restored (§6). */
-const REQUIRED_TABLES = ["__drizzle_migrations", "settings", "course_request"]
+/**
+ * Tables a Plato database must have to be restored (§6). One of the two
+ * courses-or-subjects tables is enough: v1.6's file has `course_request`, and
+ * v2's, which dropped it, has `subject` (v2 D48).
+ */
+const REQUIRED_TABLES = ["__drizzle_migrations", "settings"]
+const EITHER_TABLE = ["course_request", "subject"]
 
 /** How long a staged restore stays valid before the server ignores it. */
 export const RESTORE_MAX_AGE_MS = 60 * 60 * 1000
@@ -72,6 +77,8 @@ export function checkDbFile(
         .all() as string[]
     )
     const missing = REQUIRED_TABLES.filter((t) => !tables.has(t))
+    if (!EITHER_TABLE.some((t) => tables.has(t)))
+      missing.push(EITHER_TABLE.join(" or "))
     if (missing.length)
       throw new Error(
         `${path} is not a Plato database: no ${missing.join(", ")} table`

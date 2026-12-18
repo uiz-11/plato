@@ -14,14 +14,14 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 1 — User Story 2 · Take a lesson (Priority: P1)
 
-- [ ] T001 [US2] A turn, with the scripted tutor (plan: [Data](plan.md#data), [A turn](plan.md#a-turn-fr-003-fr-004), [Failures](plan.md#failures-fr-004-edge-cases)). Includes the new tables, the lesson's addresses, and for the tests a seed of v2 rows and a hook that runs the worker's once-a-minute look now. The clock hook takes parts of a day already; it now gives whole milliseconds and can stand still, so that 14:59 and 15:00 are exact. Settle in `decisions.md` before starting the event stream's format and the rule that checks a piece. Verify, through the addresses, with a lesson made by the test:
+- [x] T001 [US2] A turn, with the scripted tutor (plan: [Data](plan.md#data), [A turn](plan.md#a-turn-fr-003-fr-004), [Failures](plan.md#failures-fr-004-edge-cases)). Includes the new tables, the lesson's addresses, and for the tests a seed of v2 rows and a hook that runs the worker's once-a-minute look now. The clock hook takes parts of a day already; it now gives whole milliseconds and can stand still, so that 14:59 and 15:00 are exact. Settle in `decisions.md` before starting the event stream's format and the rule that checks a piece. Verify, through the addresses, with a lesson made by the test:
   - SC-002: a piece held for 1 s shows before the next is ready; a script that changes or removes the learner's words; the four kinds of answer; **Stop**, and the answer after it.
   - SC-005: the call that sends nothing for 90 s; the limit reached, ChatGPT disconnected and another failure, each in a lesson, with no call in 5 minutes and one after **Try again**; a message sent twice with the same id is on the page once.
   - Once the fake has reported a limit and then works again, sending a message makes a call.
   - The server killed while the tutor writes starts again with the finished pieces, makes no call by itself, and the lesson goes on after **Try again**.
   - An upgrade from a v1.6 database keeps every row of every older table, and v1.6's suite passes.
   - Test hooks are off unless `PLATO_TEST_HOOKS` is `1`. Unset, and set to `0`, each hook's address answers with the not-found page and the database is the same before and after. Set to `1`, each does its work. Leaving the check out of one address turns the test red.
-- [ ] T002 [US2] The lesson's page (plan: [A turn](plan.md#a-turn-fr-003-fr-004), [Text, code and formulas](plan.md#text-code-and-formulas-fr-003); wireframes A and B). Verify, on desktop and phone:
+- [x] T002 [US2] The lesson's page (plan: [A turn](plan.md#a-turn-fr-003-fr-004), [Text, code and formulas](plan.md#text-code-and-formulas-fr-003); wireframes A and B). Verify, on desktop and phone:
   - Each row of the wireframes' A table shows its box, button and line, and the box does not move between any two of them (0 px), also at 320 px.
   - SC-002: code and formulas in the lesson, a formula with a mistake, the amounts of money, 320 px, Enter in a Chinese keyboard, no zoom on a phone.
   - SC-004 and SC-005, the cases with two pages open that do not end a lesson, and text not sent after a reload and after a failed save.

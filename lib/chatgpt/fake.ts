@@ -55,6 +55,33 @@ export type FakeOutcome =
   | { interrupt: true }
   /** The stream stays open until the request is aborted. */
   | { hang: true }
+  /** The scripted tutor of v2 (plan: Technical Context; D12). */
+  | { tutor: TutorScript }
+
+/**
+ * One call of the scripted tutor: the `page` tool's arguments, streamed piece
+ * by piece. Each piece waits `holdMs` first, and arrives in two chunks, the
+ * second after the hold.
+ */
+export interface TutorScript {
+  pieces?: unknown[]
+  /** Wait before each piece, in ms. */
+  holdMs?: number
+  /** Wait after the last piece, before the call completes. */
+  endHoldMs?: number
+  taught?: string[]
+  close?: boolean
+  name?: string
+  agreed?: string
+  /** After this many pieces, send nothing more until the request is aborted. */
+  silentAfter?: number
+  /** Send the arguments only in `response.completed`, with no deltas. */
+  noDeltas?: boolean
+  /** Instead of the arguments built from the fields above, this text. */
+  rawArguments?: string
+  /** After this many pieces, fail with this code as `response.failed`. */
+  failAfter?: { pieces: number; code: string }
+}
 
 const ERROR_STATUS: Record<string, number> = {
   subscription_sharing_usage_limit_exceeded: 429,
@@ -547,11 +574,147 @@ export class FakeChatGPT {
         outcome.status
       )
     if ("error" in outcome) return error(outcome.error, outcome.param)
+    if ("tutor" in outcome)
+      return this.tutorStream(outcome.tutor, String(body.model), signal)
     return this.stream(outcome, String(body.model), signal)
   }
 
+  private tutorStream(
+    script: TutorScript,
+    model: string,
+    signal: AbortSignal
+  ): Response {
+    const id = `resp_${rand(8)}`
+    const base = { id, object: "response", model, status: "in_progress" }
+    const callId = `call_${rand(6)}`
+    const pieces = script.pieces ?? []
+    const tail = JSON.stringify({
+      ...(script.taught ? { taught: script.taught } : {}),
+      ...(script.agreed ? { agreed: script.agreed } : {}),
+      ...(script.name ? { name: script.name } : {}),
+      ...(script.close !== undefined ? { close: script.close } : {}),
+    }).slice(1, -1)
+    const full =
+      script.rawArguments ??
+      `{"pieces":[${pieces.map((p) => JSON.stringify(p)).join(",")}]${tail ? "," + tail : ""}}`
+    const item = (args: string) => ({
+      type: "function_call",
+      name: "page",
+      call_id: callId,
+      arguments: args,
+      status: "completed",
+    })
+    const encoder = new TextEncoder()
+    const send = (c: ReadableStreamDefaultController<Uint8Array>, e: object) =>
+      c.enqueue(
+        encoder.encode(
+          `event: ${(e as { type: string }).type}\ndata: ${JSON.stringify(e)}\n\n`
+        )
+      )
+    const wait = (ms: number) =>
+      new Promise<void>((resolve) => {
+        if (ms <= 0 || signal.aborted) return resolve()
+        const t = setTimeout(resolve, ms)
+        signal.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(t)
+            resolve()
+          },
+          { once: true }
+        )
+      })
+    const stream = new ReadableStream<Uint8Array>({
+      start: async (c) => {
+        const fail = (e: unknown) => {
+          try {
+            c.error(e)
+          } catch {
+            // Already closed.
+          }
+        }
+        try {
+          send(c, { type: "response.created", response: base })
+          send(c, { type: "response.metadata", metadata: {} })
+          send(c, {
+            type: "response.output_item.added",
+            output_index: 0,
+            item: { ...item(""), status: "in_progress" },
+          })
+          const delta = (d: string) =>
+            send(c, {
+              type: "response.function_call_arguments.delta",
+              output_index: 0,
+              delta: d,
+            })
+          const silent = (after: number) =>
+            new Promise<void>((_, reject) => {
+              const abort = () =>
+                reject(
+                  signal.reason ?? new DOMException("Aborted", "AbortError")
+                )
+              void after
+              if (signal.aborted) abort()
+              else signal.addEventListener("abort", abort, { once: true })
+            })
+          if (script.rawArguments === undefined && !script.noDeltas) {
+            delta('{"pieces":[')
+            for (const [i, p] of pieces.entries()) {
+              if (script.silentAfter === i) await silent(i)
+              if (script.failAfter?.pieces === i) {
+                send(c, {
+                  type: "response.failed",
+                  response: {
+                    ...base,
+                    status: "failed",
+                    error: {
+                      code: script.failAfter.code,
+                      message: script.failAfter.code,
+                    },
+                  },
+                })
+                c.close()
+                return
+              }
+              await wait(script.holdMs ?? 0)
+              if (signal.aborted) throw signal.reason
+              const text = (i ? "," : "") + JSON.stringify(p)
+              const cut = Math.ceil(text.length / 2)
+              delta(text.slice(0, cut))
+              await wait(script.holdMs ?? 0)
+              if (signal.aborted) throw signal.reason
+              delta(text.slice(cut))
+            }
+            if (script.silentAfter === pieces.length)
+              await silent(pieces.length)
+            await wait(script.endHoldMs ?? 0)
+            delta(`]${tail ? "," + tail : ""}}`)
+          } else if (script.rawArguments !== undefined) {
+            delta(script.rawArguments)
+          }
+          send(c, {
+            type: "response.output_item.done",
+            output_index: 0,
+            item: item(full),
+          })
+          send(c, this.completed(base, [item(full)]))
+          c.close()
+        } catch (error) {
+          fail(error)
+        }
+      },
+    })
+    return new Response(stream, {
+      status: 200,
+      headers: { "content-type": "text/event-stream" },
+    })
+  }
+
   private stream(
-    outcome: Exclude<FakeOutcome, { status: number } | { error: string }>,
+    outcome: Exclude<
+      FakeOutcome,
+      { status: number } | { error: string } | { tutor: TutorScript }
+    >,
     model: string,
     signal: AbortSignal
   ): Response {
@@ -730,7 +893,12 @@ export async function serveFake(
   return {
     fake,
     url,
+    // `close` waits for every open connection, so they are cut first: a stream
+    // a test left open must not hold the end of the test.
     close: () =>
-      new Promise<void>((r, j) => server.close((e) => (e ? j(e) : r()))),
+      new Promise<void>((r, j) => {
+        server.close((e) => (e ? j(e) : r()))
+        server.closeAllConnections()
+      }),
   }
 }
