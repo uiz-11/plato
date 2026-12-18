@@ -21,7 +21,7 @@ import type { Db } from "@/lib/db/client"
 import { entry, lesson, point, subject, turn } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 
-import { FIRST_QUESTION, say, sayNew, start, stop } from "./actions"
+import { FIRST_QUESTION, retry, say, sayNew, start, stop } from "./actions"
 import { idle, type CallDeps } from "./call"
 import { MATERIAL_CHARS, MEMORY_CHARS, outlineText } from "./context"
 import { openNextLesson } from "./meeting"
@@ -230,20 +230,56 @@ describe("what a call is given", () => {
     expect(allText(0)).toContain("b".repeat(MATERIAL_CHARS))
   })
 
-  it("shows 40 points and says how many more there are", () => {
-    for (let i = 0; i < 45; i++)
+  const addPoints = (n: number, sub: string, from: number, taught: boolean) => {
+    for (let i = 0; i < n; i++)
       db.insert(point)
         .values({
-          id: `x${i}`,
-          subjectId: "s2",
-          position: 10 + i,
-          text: `Extra ${i}`,
+          id: `${sub}${from + i}`,
+          subjectId: sub === "x" ? "s2" : "s1",
+          position: from + i,
+          text: `Extra ${sub}${from + i}`,
+          taughtDay: taught
+            ? `2026-11-${String(1 + ((from + i) % 28)).padStart(2, "0")}`
+            : null,
         })
         .run()
-    const out = outlineText(db, "s2", "2026-12-18")
-    expect(out).toContain("40. [x38]")
-    expect(out).not.toContain("[x39]")
-    expect(out).toContain("(6 more points are not shown)")
+  }
+
+  it("shows 40 points, the untaught ones first, and says how many more there are", () => {
+    // 45 taught points (positions 10 to 54) and the 3 untaught of s1 (1 to 3 are s1's own).
+    addPoints(45, "t", 10, true)
+    addPoints(3, "u", 100, false)
+    const out = outlineText(db, "s1", "2026-12-18")
+    expect(out).toContain("[u100]")
+    expect(out).toContain("[u101]")
+    expect(out).toContain("[u102]")
+    expect(out).toContain("[p3]")
+    expect(out.split("\n").filter((l) => /^\d+\. \[/.test(l))).toHaveLength(40)
+    expect(out).toContain("more points are not shown")
+    // Listed in the outline's order.
+    const ids = [...out.matchAll(/\[(\w+)\]/g)].map((m) => m[1])
+    const pos = ids.map((id) => points().find((p) => p.id === id)!.position)
+    expect(pos).toEqual([...pos].sort((a, b) => a - b))
+  })
+
+  it("after the untaught, shows the taught points that are due, then the most recently taught", () => {
+    addPoints(45, "t", 10, true)
+    db.update(point)
+      .set({ dueDay: "2026-12-17", taughtDay: "2026-10-01" })
+      .where(eq(point.id, "t10"))
+      .run()
+    db.update(point)
+      .set({ taughtDay: "2026-12-17" })
+      .where(eq(point.id, "t54"))
+      .run()
+    db.update(point)
+      .set({ taughtDay: "2026-09-01" })
+      .where(eq(point.id, "t11"))
+      .run()
+    const out = outlineText(db, "s1", "2026-12-18")
+    expect(out).toContain("[t10]") // due, though taught long ago
+    expect(out).toContain("[t54]") // the most recently taught
+    expect(out).not.toContain("[t11]") // taught long ago, not due
   })
 })
 
@@ -367,6 +403,27 @@ describe("a new subject", () => {
     expect(b.body.duplicate).toBe(true)
     expect(subjects()).toHaveLength(1)
     expect(requests()).toHaveLength(1)
+  })
+
+  it("sent again after the first call has finished makes no second call and no second reply", async () => {
+    fake.respondWith(
+      tutor({ pieces: [question("Why?")] }),
+      tutor({ pieces: [question("Again?")] })
+    )
+    const a = sayNew(deps, { id: "m-0000001", text: "Istio" })
+    await idle()
+    const b = sayNew(deps, { id: "m-0000001", text: "Istio" })
+    await idle()
+    expect(b.body.duplicate).toBe(true)
+    expect(b.body.lessonId).toBe(a.body.lessonId)
+    expect(requests()).toHaveLength(1)
+    expect(
+      db
+        .select()
+        .from(entry)
+        .all()
+        .filter((e) => e.who === "tutor")
+    ).toHaveLength(2) // the first question and the one reply
   })
 
   it("is refused without ChatGPT, and nothing is saved", () => {
@@ -604,6 +661,151 @@ describe("agreeing to the outline", () => {
   })
 })
 
+describe("the length and the agreement's words", () => {
+  const opened = async (minutes: number) => {
+    fake.respondWith(
+      tutor({
+        pieces: [outline(["One point"], "x", minutes), question("Right?")],
+        name: "Istio",
+      })
+    )
+    const a = sayNew(deps, { id: "m-0000001", text: "Istio, please" })
+    await idle()
+    return a.body.lessonId!
+  }
+
+  it.each([
+    [0, 1],
+    [-5, 1],
+    [1e9, 240],
+    [14.5, 15],
+    [240.4, 240],
+    [0.4, 1],
+  ])("an agreed length of %s minutes is kept as %s", async (given, kept) => {
+    const id = await opened(given)
+    fake.respondWith(
+      tutor({ pieces: [], agreed: "fine" }),
+      tutor({ pieces: [question("Ready?")] })
+    )
+    sayTo(id, "m-0000002", "fine")
+    await idle()
+    expect(subjects()[0].lessonMinutes).toBe(kept)
+  })
+
+  it.each([[""], ["   "]])(
+    "does not take agreed %j, and tells the tutor why",
+    async (quote) => {
+      const id = await opened(15)
+      // The scripted tutor leaves an empty `agreed` out, so the arguments are given as they are.
+      fake.respondWith(
+        tutor({
+          pieces: [],
+          rawArguments: JSON.stringify({ pieces: [], agreed: quote }),
+        }),
+        tutor({ pieces: [question("Sure?")] })
+      )
+      sayTo(id, "m-0000002", "fine")
+      await idle()
+      expect(lessons()[0].agreedAt).toBeNull()
+      expect(points()).toHaveLength(0)
+      expect(devTexts(2).join("\n")).toContain("`agreed` has no words")
+    }
+  )
+
+  it("keeps the length given in a lesson's own outline change between 1 and 240", async () => {
+    seed({
+      subjects: [
+        {
+          id: "s9",
+          points: [{ id: "r1", text: "One" }],
+          lessons: [{ id: "n1", number: 1, started: true }],
+        },
+      ],
+    })
+    fake.respondWith(
+      tutor({ pieces: [outline(["One"], "", 1e9), question("Right?")] })
+    )
+    sayTo("n1", "m-0000003", "longer")
+    await idle()
+    expect(
+      db
+        .select()
+        .from(subject)
+        .all()
+        .find((x) => x.id === "s9")!.lessonMinutes
+    ).toBe(240)
+  })
+})
+
+describe("changing the outline in a lesson", () => {
+  it("keeps the id, the taught day and the order of a point that stays, adds the new one where it is listed and drops the one left out", async () => {
+    seed({
+      subjects: [
+        {
+          id: "s9",
+          points: [
+            { id: "a", text: "A", taughtDay: "2026-12-10" },
+            { id: "b", text: "B" },
+            { id: "c", text: "C" },
+            { id: "d", text: "D" },
+          ],
+          lessons: [{ id: "n1", number: 2, started: true }],
+        },
+      ],
+    })
+    fake.respondWith(
+      tutor({
+        pieces: [outline(["C", "New", "B"], "", 20), question("Right?")],
+      })
+    )
+    sayTo("n1", "m-0000003", "reorder")
+    await idle()
+    const rows = points()
+    expect(rows.map((p) => [p.position, p.text])).toEqual([
+      [1, "A"],
+      [2, "C"],
+      [3, "New"],
+      [4, "B"],
+    ])
+    const by = (t: string) => rows.find((p) => p.text === t)!
+    expect([by("A").id, by("B").id, by("C").id]).toEqual(["a", "b", "c"])
+    expect(by("A").taughtDay).toBe("2026-12-10")
+    expect(by("New").id).not.toBe("d")
+  })
+
+  it("removes only the untaught points the tutor was shown: those it was not shown stay after the new list", async () => {
+    // 50 untaught points: the tutor is shown the first 40.
+    seed({
+      subjects: [
+        {
+          id: "s9",
+          points: Array.from({ length: 50 }, (_, i) => ({
+            id: `u${i}`,
+            text: `Point ${i}`,
+          })),
+          lessons: [{ id: "n1", number: 2, started: true }],
+        },
+      ],
+    })
+    fake.respondWith(
+      tutor({
+        pieces: [outline(["Point 3", "Brand new"], "", 15), question("Right?")],
+      })
+    )
+    sayTo("n1", "m-0000003", "just two")
+    await idle()
+    const rows = points()
+    expect(rows.map((p) => p.text)).toEqual([
+      "Point 3",
+      "Brand new",
+      ...Array.from({ length: 10 }, (_, i) => `Point ${40 + i}`),
+    ])
+    expect(rows.map((p) => p.position)).toEqual(
+      Array.from({ length: 12 }, (_, i) => i + 1)
+    )
+  })
+})
+
 describe("start on a meeting", () => {
   it("opens nothing for the first meeting of a subject with no points, or one that already has words", async () => {
     seed({
@@ -627,6 +829,36 @@ describe("start on a meeting", () => {
     start(deps, "m1")
     await idle()
     expect(requests()).toHaveLength(0)
+  })
+})
+
+describe("start after the opening call failed", () => {
+  it("makes no new call: only Try again does", async () => {
+    seed({
+      subjects: [
+        {
+          id: "s1",
+          name: "Istio",
+          points: [{ id: "p1", text: "One", taughtDay: "2026-12-10" }],
+          lessons: [{ id: "l1", number: 2, agreed: false }],
+        },
+      ],
+    })
+    fake.respondWith({
+      streamError: "subscription_sharing_usage_limit_exceeded",
+    } as never)
+    start(deps, "l1")
+    await idle()
+    expect(requests()).toHaveLength(1)
+    expect(db.select().from(turn).all()[0].state).toBe("failed")
+    start(deps, "l1")
+    start(deps, "l1")
+    await idle()
+    expect(requests()).toHaveLength(1)
+    fake.respondWith(tutor({ pieces: [question("What next?")] }))
+    retry(deps, "l1", db.select().from(turn).all()[0].id)
+    await idle()
+    expect(requests()).toHaveLength(2)
   })
 })
 

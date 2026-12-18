@@ -8,6 +8,7 @@ import { and, asc, desc, eq, isNull, max } from "drizzle-orm"
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, point, subject } from "@/lib/db/schema"
 
+import { shownPointIds } from "./context"
 import { wakeLesson } from "./events"
 import { lastEntryId } from "./lessons"
 import type { Piece } from "./pieces"
@@ -52,13 +53,17 @@ export function setName(db: Db, subjectId: string, name: unknown): void {
 /**
  * Changes the outline at once (D74): the points already taught stay, first and
  * in their order; the points of the new list follow, those the subject already
- * has keeping their ids, and the untaught ones left out are removed.
+ * has keeping their ids. An untaught point left out is removed only if the
+ * tutor was shown it (`day` is the learning day of the request); one it was
+ * not shown stays, after the new list, in its order.
  */
 export function changeOutline(
   db: Db,
   subjectId: string,
-  piece: OutlinePiece
+  piece: OutlinePiece,
+  day: string
 ): void {
+  const shown = shownPointIds(db, subjectId, day)
   db.transaction((tx) => {
     const old = tx
       .select()
@@ -73,14 +78,23 @@ export function changeOutline(
       return { text, same }
     })
     const keptTaught = old.filter((p) => p.taughtDay && !used.has(p.id))
-    const drop = old.filter((p) => !p.taughtDay && !used.has(p.id))
+    const unseen = old.filter(
+      (p) => !p.taughtDay && !used.has(p.id) && !shown.has(p.id)
+    )
+    const drop = old.filter(
+      (p) => !p.taughtDay && !used.has(p.id) && shown.has(p.id)
+    )
     for (const p of drop) tx.delete(point).where(eq(point.id, p.id)).run()
     // Positions are unique: move all away first, then place.
-    const keep = [...keptTaught, ...listed.map((l) => l.same).filter(Boolean)]
+    const keep = [
+      ...keptTaught,
+      ...listed.flatMap((l) => (l.same ? [l.same] : [])),
+      ...unseen,
+    ]
     for (const [i, p] of keep.entries())
       tx.update(point)
         .set({ position: 10_000 + i })
-        .where(eq(point.id, p!.id))
+        .where(eq(point.id, p.id))
         .run()
     let position = 0
     for (const p of keptTaught)
@@ -97,6 +111,11 @@ export function changeOutline(
           .values({ id: randomUUID(), subjectId, position, text: l.text })
           .run()
     }
+    for (const p of unseen)
+      tx.update(point)
+        .set({ position: ++position })
+        .where(eq(point.id, p.id))
+        .run()
     tx.update(subject)
       .set({ leftOut: piece.left_out, lessonMinutes: minutesOf(piece.minutes) })
       .where(eq(subject.id, subjectId))

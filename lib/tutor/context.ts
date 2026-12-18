@@ -163,6 +163,46 @@ function memoryOf(db: Db, kind: "learner" | "notes"): string {
   return clip(row?.text ?? "", MEMORY_CHARS)
 }
 
+type PointRow = typeof point.$inferSelect
+
+/**
+ * The points the tutor is shown, at most 40 (D67): every point not taught
+ * first, then the taught points due for review, then the most recently taught,
+ * until 40; in the outline's order.
+ */
+export function shownPoints(all: PointRow[], day: string): PointRow[] {
+  const byPosition = (a: PointRow, b: PointRow) => a.position - b.position
+  const untaught = all.filter((p) => !p.taughtDay).sort(byPosition)
+  const taught = all.filter((p) => p.taughtDay)
+  const due = taught
+    .filter((p) => p.dueDay !== null && p.dueDay <= day)
+    .sort(byPosition)
+  const recent = taught
+    .filter((p) => !due.includes(p))
+    .sort(
+      (a, b) =>
+        (b.taughtDay ?? "").localeCompare(a.taughtDay ?? "") ||
+        b.position - a.position
+    )
+  return [...untaught, ...due, ...recent]
+    .slice(0, OUTLINE_POINTS)
+    .sort(byPosition)
+}
+
+/** The ids of the points the tutor is shown for this subject (D67, D74). */
+export function shownPointIds(
+  db: Db,
+  subjectId: string,
+  day: string
+): Set<string> {
+  return new Set(
+    shownPoints(
+      db.select().from(point).where(eq(point.subjectId, subjectId)).all(),
+      day
+    ).map((p) => p.id)
+  )
+}
+
 /** The outline as the tutor reads it: each point with taught or not, last grade, due or not (D67). */
 export function outlineText(db: Db, subjectId: string, day: string): string {
   const s = db.select().from(subject).where(eq(subject.id, subjectId)).get()
@@ -172,7 +212,7 @@ export function outlineText(db: Db, subjectId: string, day: string): string {
     .where(eq(point.subjectId, subjectId))
     .orderBy(asc(point.position))
     .all()
-  const lines = all.slice(0, OUTLINE_POINTS).map((p, i) => {
+  const lines = shownPoints(all, day).map((p) => {
     const bits = [
       p.taughtDay ? "taught" : "not taught",
       ...(p.lastGrade ? [`last grade: ${p.lastGrade}`] : []),
@@ -180,7 +220,7 @@ export function outlineText(db: Db, subjectId: string, day: string): string {
         ? ["due for review"]
         : []),
     ]
-    return `${i + 1}. [${p.id}] ${p.text} (${bits.join(", ")})`
+    return `${p.position}. [${p.id}] ${p.text} (${bits.join(", ")})`
   })
   const more =
     all.length > OUTLINE_POINTS
