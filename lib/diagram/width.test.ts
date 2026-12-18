@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest"
 import { countChars } from "@/lib/tutor/pieces"
 
 import { GLYPH_PX } from "./glyphs"
-import { OTHER_PX, WIDE_PX, characters, pxOf, widthOf } from "./width"
+import { characters, pxOf, widthOf } from "./width"
 
 describe("widthOf (D25)", () => {
   it("counts a Chinese, Japanese or Korean character as 2 and a Latin letter, digit, space or mark as 1", () => {
@@ -62,12 +62,13 @@ describe("pxOf (D26)", () => {
   })
 
   it("gives 14 to a Chinese, Japanese or Korean character or a full-width mark, and 19 to anything else", () => {
-    expect(pxOf("订单")).toBe(2 * WIDE_PX)
-    expect(pxOf("𠮷")).toBe(WIDE_PX)
-    expect(pxOf("，")).toBe(WIDE_PX)
-    expect(pxOf("👨‍👩‍👧")).toBe(OTHER_PX)
-    expect(pxOf("→")).toBe(OTHER_PX)
-    expect(pxOf("Ж")).toBe(OTHER_PX)
+    // D26's numbers, written out so a change to the constants turns this red.
+    expect(pxOf("订单")).toBe(28)
+    expect(pxOf("𠮷")).toBe(14)
+    expect(pxOf("，")).toBe(14)
+    expect(pxOf("👨‍👩‍👧")).toBe(19)
+    expect(pxOf("→")).toBe(19)
+    expect(pxOf("Ж")).toBe(19)
   })
 
   it("has no number under WebKit's, from the file the script writes beside the table", () => {

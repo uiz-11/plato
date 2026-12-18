@@ -217,6 +217,13 @@ describe("the 1,000 made-up diagrams (T003 Verify, D31)", () => {
     process.stderr.write(lines.join("\n") + "\n")
     expect(share).toBeGreaterThanOrEqual(800)
   })
+
+  it("made-up 500 is drawn: its arrows leave each box on the side the line between the centres crosses", () => {
+    // Neither facing sides nor moving crowded ends fits it; seven of seed
+    // 2026's drawings, and 47 across seeds 1 to 5 and 2026, need this.
+    const f = list.find((x) => x.name === "made-up 500")!
+    expect(brokenRules(drawn(layoutDiagram(f)))).toEqual([])
+  })
 })
 
 describe("the checks (plan: Diagrams; D28, D29)", () => {

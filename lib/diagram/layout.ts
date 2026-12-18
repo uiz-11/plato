@@ -76,7 +76,7 @@ export interface Drawn {
   kind: "drawn"
   width: number
   height: number
-  direction: "LR" | "TB" | "column"
+  direction: "LR" | "TB"
   boxes: DrawnBox[]
   arrows: DrawnArrow[]
   /** D30: words placed on arrows, tried, for the whole diagram. */
@@ -868,17 +868,9 @@ export function layoutDiagram(
   const ids = d.boxes.map((b) => b.id)
 
   // plan: boxes without any arrow stand in one column, in the order given.
-  if (!d.arrows.length) {
-    const out: Placed = { boxes: [], anchor: new Map() }
-    const widest = Math.max(...[...units.values()].map((u) => u.w))
-    const x = (CANVAS_W - widest) / 2
-    ids.forEach((id, i) =>
-      placeUnit(units.get(id)!, x, i * (BOX_H + COLUMN_GAP), false, out)
-    )
-    const drawn = finish(out.boxes, [], "column", 0)
-    return brokenRules(drawn).length ? no("no-layout") : drawn
-  }
-
+  // That needs no branch of its own: with no arrows every box has rank 0, so
+  // LR puts them all in one column, and with no crossings the tutor's order
+  // wins.
   const tried = new Set<string>()
   try {
     for (const dir of ["LR", "TB"] as const)
