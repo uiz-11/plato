@@ -110,7 +110,14 @@ describe("checkDbFile", () => {
     const v2 = join(dir, "v2.db")
     backupDb(path, v2)
     const raw = new Database(v2)
-    for (const t of ["course_request", "build_activity", "build_notice", "build_stage", "build_step", "build"])
+    for (const t of [
+      "course_request",
+      "build_activity",
+      "build_notice",
+      "build_stage",
+      "build_step",
+      "build",
+    ])
       raw.exec(`DROP TABLE IF EXISTS ${t}`)
     raw.close()
     expect(checkDbFile(v2)).toMatchObject({ requests: 0, attempts: 0 })
@@ -118,9 +125,13 @@ describe("checkDbFile", () => {
     const neither = join(dir, "neither.db")
     backupDb(path, neither)
     const n = new Database(neither)
-    n.exec("PRAGMA foreign_keys = OFF; DROP TABLE course_request; DROP TABLE subject")
+    n.exec(
+      "PRAGMA foreign_keys = OFF; DROP TABLE course_request; DROP TABLE subject"
+    )
     n.close()
-    expect(() => checkDbFile(neither)).toThrow(/no course_request or subject table/)
+    expect(() => checkDbFile(neither)).toThrow(
+      /no course_request or subject table/
+    )
     // Still needs settings and the migrations table.
     for (const t of ["settings", "__drizzle_migrations"]) {
       const f = join(dir, `no-${t}.db`)
@@ -134,16 +145,23 @@ describe("checkDbFile", () => {
   it("backs up and restores a v1.6 file and a v2 file with db:backup's and db:restore's functions", () => {
     for (const kind of ["v16", "v2"]) {
       const src = join(dir, `${kind}-live.db`)
-      if (kind === "v16") cpSync(join(process.cwd(), "test/fixtures/v1.6/plato.db"), src)
+      if (kind === "v16")
+        cpSync(join(process.cwd(), "test/fixtures/v1.6/plato.db"), src)
       else {
         backupDb(path, src)
         const d = new Database(src)
-        d.exec("DROP TABLE build_activity; DROP TABLE build_notice; DROP TABLE build_stage; DROP TABLE build_step; DROP TABLE build; DROP TABLE course_request")
+        d.exec(
+          "DROP TABLE build_activity; DROP TABLE build_notice; DROP TABLE build_stage; DROP TABLE build_step; DROP TABLE build; DROP TABLE course_request"
+        )
         d.close()
       }
       const copy = join(dir, `${kind}-copy.db`)
       expect(backupDb(src, copy).migrations).toBe(checkDbFile(src).migrations)
-      const staged = stageRestore(copy, src, kind === "v16" ? undefined : migrationsFolder)
+      const staged = stageRestore(
+        copy,
+        src,
+        kind === "v16" ? undefined : migrationsFolder
+      )
       expect(existsSync(staged.staged)).toBe(true)
       const r = applyPendingRestore(src)
       expect(r?.status, kind).toBe("restored")

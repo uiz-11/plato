@@ -80,14 +80,12 @@ function opts(extra: Partial<Options> = {}): Options {
 function tables(path = join(data, "plato.db")): string[] {
   const db = new Database(path, { readonly: true })
   try {
-    return (
-      db
-        .prepare(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY 1"
-        )
-        .pluck()
-        .all() as string[]
-    )
+    return db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY 1"
+      )
+      .pluck()
+      .all() as string[]
   } finally {
     db.close()
   }
@@ -103,7 +101,10 @@ function count(table: string, path = join(data, "plato.db")): number {
 /** Everything that is left, as one comparable value. */
 function state(): string {
   const files = walk(data)
-    .filter((f) => !f.endsWith("plato.db") && !f.includes("-wal") && !f.includes("-shm"))
+    .filter(
+      (f) =>
+        !f.endsWith("plato.db") && !f.includes("-wal") && !f.includes("-shm")
+    )
     .map((f) => `${relative(data, f)} ${sha(f)}`)
   const rows = Object.fromEntries(tables().map((t) => [t, count(t)]))
   return JSON.stringify({ files, rows })
@@ -147,15 +148,16 @@ describe("the fixed v1.6 data", () => {
     expect(tables(join(FIXTURE, "plato.db"))).not.toContain("subject")
   })
   it("is exactly what the table lists name: the course tables and the kept ones", () => {
-    expect(
-      tables(join(FIXTURE, "plato.db")).sort()
-    ).toEqual([...COURSE_TABLES, ...KEPT_TABLES].sort())
+    expect(tables(join(FIXTURE, "plato.db")).sort()).toEqual(
+      [...COURSE_TABLES, ...KEPT_TABLES].sort()
+    )
   })
   it("has a primary key in every course table, so a set comparison cannot miss a row", () => {
     const db = new Database(join(FIXTURE, "plato.db"), { readonly: true })
     for (const t of COURSE_TABLES) {
-      const pk = (db.prepare(`PRAGMA table_info("${t}")`).all() as { pk: number }[])
-        .filter((c) => c.pk > 0)
+      const pk = (
+        db.prepare(`PRAGMA table_info("${t}")`).all() as { pk: number }[]
+      ).filter((c) => c.pk > 0)
       expect(pk.length, t).toBeGreaterThan(0)
     }
     db.close()
@@ -164,7 +166,9 @@ describe("the fixed v1.6 data", () => {
     const db = new Database(join(FIXTURE, "plato.db"), { readonly: true })
     for (const t of COURSE_TABLES) {
       const refs = (
-        db.prepare(`PRAGMA foreign_key_list("${t}")`).all() as { table: string }[]
+        db.prepare(`PRAGMA foreign_key_list("${t}")`).all() as {
+          table: string
+        }[]
       ).map((f) => f.table)
       for (const r of refs)
         if (COURSE_TABLES.includes(r))
@@ -178,9 +182,7 @@ describe("the fixed v1.6 data", () => {
 
 describe("a whole run", () => {
   it("copies, migrates, drops all 14 tables, removes the folders, keeps the rest", () => {
-    const keptBefore = Object.fromEntries(
-      KEPT_TABLES.map((t) => [t, count(t)])
-    )
+    const keptBefore = Object.fromEntries(KEPT_TABLES.map((t) => [t, count(t)]))
     const r = upgradeCourses(opts())
     expect(r.copied).toBe("before-v2-20261220-100000")
     expect(r.dropped).toEqual(COURSE_TABLES)
@@ -193,13 +195,18 @@ describe("a whole run", () => {
     for (const t of KEPT_TABLES.filter((t) => t !== "__drizzle_migrations"))
       expect(count(t), t).toBe(keptBefore[t])
     expect(count("__drizzle_migrations")).toBe(13)
-    for (const f of COURSE_FOLDERS) expect(existsSync(join(data, f))).toBe(false)
+    for (const f of COURSE_FOLDERS)
+      expect(existsSync(join(data, f))).toBe(false)
   })
   it("leaves a copy that holds every row and file the fixture had, and names the release", () => {
     upgradeCourses(opts())
     const copy = join(data, "backups", copies()[0])
-    expect(readFileSync(join(copy, "release.txt"), "utf8")).toBe("abc123def456\n")
-    expect(tablesNotHeld(join(FIXTURE, "plato.db"), join(copy, "plato.db"))).toEqual([])
+    expect(readFileSync(join(copy, "release.txt"), "utf8")).toBe(
+      "abc123def456\n"
+    )
+    expect(
+      tablesNotHeld(join(FIXTURE, "plato.db"), join(copy, "plato.db"))
+    ).toEqual([])
     const m = JSON.parse(readFileSync(join(FIXTURE, "MANIFEST.json"), "utf8"))
     for (const [rel, hash] of Object.entries(m.files as Record<string, string>))
       expect(sha(join(copy, rel)), rel).toBe(hash)
@@ -207,7 +214,9 @@ describe("a whole run", () => {
   })
   it("names no release when there is no previous (a copy from a restored backup)", () => {
     upgradeCourses(opts({ previous: null }))
-    expect(existsSync(join(data, "backups", copies()[0], "release.txt"))).toBe(false)
+    expect(existsSync(join(data, "backups", copies()[0], "release.txt"))).toBe(
+      false
+    )
     expect(releasesToKeep(join(data, "backups"))).toEqual([])
   })
   it("a second run makes no new copy and changes nothing", () => {
@@ -230,7 +239,9 @@ describe("a whole run", () => {
   })
   it("never drops a table no list names, and reports it", () => {
     const db = new Database(join(data, "plato.db"))
-    db.exec("CREATE TABLE mystery (id INTEGER PRIMARY KEY); INSERT INTO mystery VALUES (1)")
+    db.exec(
+      "CREATE TABLE mystery (id INTEGER PRIMARY KEY); INSERT INTO mystery VALUES (1)"
+    )
     db.close()
     const r = upgradeCourses(opts())
     expect(r.unknown).toEqual(["mystery"])
@@ -288,7 +299,14 @@ describe("a kill at every point", () => {
     expect(first("tables committed")).toBeLessThan(first("folder removed"))
   })
   for (const point of POINTS) {
-    const n = point === "table dropped" ? 14 : point === "folder removed" ? 3 : point === "folder copied" ? 3 : 1
+    const n =
+      point === "table dropped"
+        ? 14
+        : point === "folder removed"
+          ? 3
+          : point === "folder copied"
+            ? 3
+            : 1
     for (const k of [...new Set([1, n])]) {
       it(`killed at ${point} (${k}), one more start ends where an undisturbed one does`, () => {
         let seen = 0
@@ -302,7 +320,8 @@ describe("a kill at every point", () => {
         if (["copy renamed", "migrated", "table dropped"].includes(point))
           expect([copies().length, tmps().length]).toEqual([1, 0])
         if (point === "table dropped")
-          for (const t of COURSE_TABLES) expect(tables(), `${t} at ${k}`).toContain(t)
+          for (const t of COURSE_TABLES)
+            expect(tables(), `${t} at ${k}`).toContain(t)
         // Nothing of the courses is gone without a complete copy holding it.
         if (point !== "end") {
           const have = existsSync(join(data, "backups")) ? copies() : []
@@ -319,28 +338,57 @@ describe("a kill at every point", () => {
   }
   it("killed after the copy is renamed and migrated but before the drop, the copy is compared through a duplicate and then holds", () => {
     expect(() =>
-      upgradeCourses(opts({ stop: (p) => { if (p === "migrated") throw new Error("killed") } }))
+      upgradeCourses(
+        opts({
+          stop: (p) => {
+            if (p === "migrated") throw new Error("killed")
+          },
+        })
+      )
     ).toThrow("killed")
     // The copy has 12 migrations, the database 13.
-    expect(count("__drizzle_migrations", join(data, "backups", copies()[0], "plato.db"))).toBe(12)
+    expect(
+      count(
+        "__drizzle_migrations",
+        join(data, "backups", copies()[0], "plato.db")
+      )
+    ).toBe(12)
     expect(count("__drizzle_migrations")).toBe(13)
     const before = sha(join(data, "backups", copies()[0], "plato.db"))
     const h = holds(join(data, "backups", copies()[0]), opts())
     expect(h).toEqual({ rows: [], folders: [] })
     expect(sha(join(data, "backups", copies()[0], "plato.db"))).toBe(before)
-    expect(existsSync(join(data, "backups", `${copies()[0]}.compare.tmp`))).toBe(false)
+    expect(
+      existsSync(join(data, "backups", `${copies()[0]}.compare.tmp`))
+    ).toBe(false)
   })
   it("killed with the compare duplicate made, the next start clears it and ends the same", () => {
     expect(() =>
-      upgradeCourses(opts({ stop: (p) => { if (p === "migrated") throw new Error("killed") } }))
+      upgradeCourses(
+        opts({
+          stop: (p) => {
+            if (p === "migrated") throw new Error("killed")
+          },
+        })
+      )
     ).toThrow("killed")
     expect(() =>
-      upgradeCourses(opts({ stop: (p) => { if (p === "compare copy made") throw new Error("killed again") } }))
+      upgradeCourses(
+        opts({
+          stop: (p) => {
+            if (p === "compare copy made") throw new Error("killed again")
+          },
+        })
+      )
     ).toThrow("killed again")
-    expect(readdirSync(join(data, "backups")).some((n) => n.endsWith(".compare.tmp"))).toBe(true)
+    expect(
+      readdirSync(join(data, "backups")).some((n) => n.endsWith(".compare.tmp"))
+    ).toBe(true)
     upgradeCourses(opts())
     expect(state()).toBe(reference)
-    expect(readdirSync(join(data, "backups")).filter((n) => n.endsWith(".tmp"))).toEqual([])
+    expect(
+      readdirSync(join(data, "backups")).filter((n) => n.endsWith(".tmp"))
+    ).toEqual([])
   })
 })
 
@@ -355,7 +403,15 @@ describe("a real kill, in a child process", () => {
       const child = join(process.cwd(), "lib/upgrade/kill-child.ts")
       const r = spawnSync(
         "node",
-        ["--conditions=react-server", "--import", "tsx", child, data, point, String(k)],
+        [
+          "--conditions=react-server",
+          "--import",
+          "tsx",
+          child,
+          data,
+          point,
+          String(k),
+        ],
         { encoding: "utf8", env: { ...process.env, NODE_OPTIONS: "" } }
       )
       expect(r.signal, r.stderr).toBe("SIGKILL")
@@ -367,7 +423,10 @@ describe("a real kill, in a child process", () => {
       const ref = mkdtempSync(join(tmpdir(), "plato-t010-ref-"))
       const keep = data
       data = join(ref, "data")
-      cpSync(FIXTURE, data, { recursive: true, filter: (s) => !/MANIFEST|README|make/.test(s.slice(FIXTURE.length)) })
+      cpSync(FIXTURE, data, {
+        recursive: true,
+        filter: (s) => !/MANIFEST|README|make/.test(s.slice(FIXTURE.length)),
+      })
       upgradeCourses(opts())
       const reference = state()
       data = keep
@@ -382,7 +441,13 @@ describe("what holds the courses, and what does not", () => {
   /** A complete copy made in a throw at "copy renamed". */
   function copyAndKeep(): string {
     expect(() =>
-      upgradeCourses(opts({ stop: (p) => { if (p === "copy renamed") throw new Error("stop") } }))
+      upgradeCourses(
+        opts({
+          stop: (p) => {
+            if (p === "copy renamed") throw new Error("stop")
+          },
+        })
+      )
     ).toThrow("stop")
     return join(data, "backups", copies()[0])
   }
@@ -400,7 +465,9 @@ describe("what holds the courses, and what does not", () => {
   it("a deleted row is not held (the count and the set comparison both say it)", () => {
     const c = copyAndKeep()
     const db = new Database(join(c, "plato.db"))
-    db.prepare("DELETE FROM lesson_progress WHERE rowid = (SELECT min(rowid) FROM lesson_progress)").run()
+    db.prepare(
+      "DELETE FROM lesson_progress WHERE rowid = (SELECT min(rowid) FROM lesson_progress)"
+    ).run()
     db.close()
     expect(holds(c, opts()).rows).toEqual(["lesson_progress"])
   })
@@ -408,7 +475,9 @@ describe("what holds the courses, and what does not", () => {
     const c = copyAndKeep()
     const db = new Database(join(c, "plato.db"))
     db.prepare("UPDATE draft SET key = key || 'x'").run()
-    db.prepare("INSERT INTO draft SELECT substr(key, 1, length(key) - 1), text, updated_at FROM draft").run()
+    db.prepare(
+      "INSERT INTO draft SELECT substr(key, 1, length(key) - 1), text, updated_at FROM draft"
+    ).run()
     db.close()
     // Same count as the database has, plus one: both differ.
     expect(holds(c, opts()).rows).toContain("draft")
@@ -439,28 +508,44 @@ describe("what holds the courses, and what does not", () => {
     db.exec("DROP TABLE build_activity")
     db.close()
     // The fixture's build_activity has rows, so it is not held.
-    expect(tablesNotHeld(join(data, "plato.db"), join(c, "plato.db"))).toEqual(["build_activity"])
+    expect(tablesNotHeld(join(data, "plato.db"), join(c, "plato.db"))).toEqual([
+      "build_activity",
+    ])
     expect(foldersNotHeld({ built: join(data, "built") }, c)).toEqual([])
   })
 })
 
 describe("nothing is removed when the copy cannot be made or does not read back", () => {
   const untouched = () => {
-    expect(tables()).toEqual(
-      [...COURSE_TABLES, ...KEPT_TABLES].sort()
-    )
+    expect(tables()).toEqual([...COURSE_TABLES, ...KEPT_TABLES].sort())
     for (const f of COURSE_FOLDERS) expect(existsSync(join(data, f))).toBe(true)
   }
   it("a database copy that fails: nothing migrated, dropped or removed", () => {
     expect(() =>
-      upgradeCourses(opts({ deps: { backupDb: () => { throw new Error("disk full") } } }))
+      upgradeCourses(
+        opts({
+          deps: {
+            backupDb: () => {
+              throw new Error("disk full")
+            },
+          },
+        })
+      )
     ).toThrow("disk full")
     untouched()
     expect(copies()).toEqual([])
   })
   it("a folder copy that fails: the same, and the next start clears the .tmp and makes a whole one", () => {
     expect(() =>
-      upgradeCourses(opts({ deps: { copyFolder: () => { throw new Error("no space") } } }))
+      upgradeCourses(
+        opts({
+          deps: {
+            copyFolder: () => {
+              throw new Error("no space")
+            },
+          },
+        })
+      )
     ).toThrow("no space")
     untouched()
     expect(tmps()).toHaveLength(1)
@@ -506,15 +591,28 @@ describe("nothing is removed when the copy cannot be made or does not read back"
   it("an older complete copy that no longer holds today's rows does not allow the drop", () => {
     // A complete copy, then a row the copy lacks: the drop must be refused and a new copy made.
     expect(() =>
-      upgradeCourses(opts({ stop: (p) => { if (p === "copy renamed") throw new Error("stop") } }))
+      upgradeCourses(
+        opts({
+          stop: (p) => {
+            if (p === "copy renamed") throw new Error("stop")
+          },
+        })
+      )
     ).toThrow("stop")
     const db = new Database(join(data, "plato.db"))
-    db.prepare("INSERT INTO draft (key, text, updated_at) VALUES ('new', 'typed after the copy', 1)").run()
+    db.prepare(
+      "INSERT INTO draft (key, text, updated_at) VALUES ('new', 'typed after the copy', 1)"
+    ).run()
     db.close()
     const r = upgradeCourses(opts({ now: () => NOW + 60_000 }))
     expect(r.copied).toBe("before-v2-20261220-100100")
     expect(r.refused).toEqual([])
-    expect(tablesNotHeld(join(FIXTURE, "plato.db"), join(data, "backups", copies()[1], "plato.db"))).toEqual([])
+    expect(
+      tablesNotHeld(
+        join(FIXTURE, "plato.db"),
+        join(data, "backups", copies()[1], "plato.db")
+      )
+    ).toEqual([])
     const newer = join(data, "backups", copies()[0], "plato.db")
     expect(count("draft", newer)).toBe(2)
   })
@@ -534,7 +632,9 @@ describe("a copy that stops holding after it was made", () => {
   it("a row written after the copy: no table is dropped and the folders stay (the copy does not hold the rows)", () => {
     const r = afterCopy((p) => {
       const db = new Database(p)
-      db.prepare("INSERT INTO draft (key, text, updated_at) VALUES ('late', 'x', 1)").run()
+      db.prepare(
+        "INSERT INTO draft (key, text, updated_at) VALUES ('late', 'x', 1)"
+      ).run()
       db.close()
     })
     expect(r.dropped).toEqual([])
@@ -543,7 +643,9 @@ describe("a copy that stops holding after it was made", () => {
     for (const f of COURSE_FOLDERS) expect(existsSync(join(data, f))).toBe(true)
   })
   it("a file written into one folder after the copy: that folder stays, the tables and the other folders go", () => {
-    const r = afterCopy(() => writeFileSync(join(data, "course-sources", "late.md"), "late"))
+    const r = afterCopy(() =>
+      writeFileSync(join(data, "course-sources", "late.md"), "late")
+    )
     expect(r.dropped).toEqual(COURSE_TABLES)
     expect(r.refused).toEqual(["course-sources"])
     expect(r.removed.sort()).toEqual(["builds", "built"])
@@ -561,9 +663,15 @@ describe("a copy that stops holding after it was made", () => {
 
 describe("previousRelease", () => {
   let home: string
-  const env = (extra = {}) => ({ PLATO_MAC_HOME: home, PLATO_SERVICE: "1", ...extra })
+  const env = (extra = {}) => ({
+    PLATO_MAC_HOME: home,
+    PLATO_SERVICE: "1",
+    ...extra,
+  })
   const release = (name: string, last: string) => {
-    mkdirSync(join(home, "releases", name, "lib/db/migrations/meta"), { recursive: true })
+    mkdirSync(join(home, "releases", name, "lib/db/migrations/meta"), {
+      recursive: true,
+    })
     writeFileSync(
       join(home, "releases", name, "lib/db/migrations/meta/_journal.json"),
       JSON.stringify({ entries: [{ tag: "0000_a" }, { tag: last }] })
@@ -589,8 +697,13 @@ describe("previousRelease", () => {
     mkdirSync(join(home, "releases", "ccc333"), { recursive: true })
     writeFileSync(join(home, "previous"), "ccc333\n")
     expect(previousRelease(env())).toBeNull()
-    mkdirSync(join(home, "releases", "ddd444/lib/db/migrations/meta"), { recursive: true })
-    writeFileSync(join(home, "releases/ddd444/lib/db/migrations/meta/_journal.json"), "{")
+    mkdirSync(join(home, "releases", "ddd444/lib/db/migrations/meta"), {
+      recursive: true,
+    })
+    writeFileSync(
+      join(home, "releases/ddd444/lib/db/migrations/meta/_journal.json"),
+      "{"
+    )
     writeFileSync(join(home, "previous"), "ddd444\n")
     expect(previousRelease(env())).toBeNull()
   })
@@ -606,12 +719,16 @@ describe("previousRelease", () => {
 })
 
 describe("old copies", () => {
-  const make = (name: string) => mkdirSync(join(data, "backups", name), { recursive: true })
+  const make = (name: string) =>
+    mkdirSync(join(data, "backups", name), { recursive: true })
   it("keeps 30 learning days, removes 31, and never touches daily backups or other names", () => {
     make("before-v2-20261120-120000") // 30 days before 2026-12-20: stays
     make("before-v2-20261119-120000") // 31 days: goes
     make("plato-2026-10-01T00-00-00-000Z.db".replace(".db", ""))
-    writeFileSync(join(data, "backups", "plato-2020-01-01T00-00-00-000Z.db"), "x")
+    writeFileSync(
+      join(data, "backups", "plato-2020-01-01T00-00-00-000Z.db"),
+      "x"
+    )
     writeFileSync(join(data, "backups", "notes.txt"), "x")
     const gone = removeOldCopies(join(data, "backups"), "2026-12-20")
     expect(gone).toEqual(["before-v2-20261119-120000"])
@@ -628,17 +745,25 @@ describe("old copies", () => {
     expect(copyDay("before-v2-20261120-120000.tmp")).toBeNull()
     expect(copyDay("plato-2026-10-01T00-00-00-000Z")).toBeNull()
     make("before-v2-20261120-033000") // 2026-11-19 is 31 days before: goes
-    expect(removeOldCopies(join(data, "backups"), "2026-12-20")).toEqual(["before-v2-20261120-033000"])
+    expect(removeOldCopies(join(data, "backups"), "2026-12-20")).toEqual([
+      "before-v2-20261120-033000",
+    ])
   })
   it("removes a leftover .tmp only when nothing has changed in it for an hour", () => {
     make("before-v2-20261201-010101.tmp")
     expect(removeOldCopies(join(data, "backups"), "2026-12-20")).toEqual([])
     const old = new Date(Date.now() - 2 * 3600_000)
     utimesSync(join(data, "backups", "before-v2-20261201-010101.tmp"), old, old)
-    expect(removeOldCopies(join(data, "backups"), "2026-12-20")).toEqual(["before-v2-20261201-010101.tmp"])
+    expect(removeOldCopies(join(data, "backups"), "2026-12-20")).toEqual([
+      "before-v2-20261201-010101.tmp",
+    ])
   })
   it("names a copy by the clock in the zone", () => {
-    expect(copyNameAt(Date.UTC(2026, 11, 20, 10, 0, 5), "UTC")).toBe("before-v2-20261220-100005")
-    expect(copyNameAt(Date.UTC(2026, 11, 20, 10, 0, 5), "Asia/Shanghai")).toBe("before-v2-20261220-180005")
+    expect(copyNameAt(Date.UTC(2026, 11, 20, 10, 0, 5), "UTC")).toBe(
+      "before-v2-20261220-100005"
+    )
+    expect(copyNameAt(Date.UTC(2026, 11, 20, 10, 0, 5), "Asia/Shanghai")).toBe(
+      "before-v2-20261220-180005"
+    )
   })
 })

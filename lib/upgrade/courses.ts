@@ -380,11 +380,7 @@ export function upgradeCourses(o: Options): Report {
     const db = new Database(dbPath, { fileMustExist: true })
     try {
       const there = tablesOf(db)
-      const known = new Set([
-        ...COURSE_TABLES,
-        ...KEPT_TABLES,
-        ...V2_TABLES,
-      ])
+      const known = new Set([...COURSE_TABLES, ...KEPT_TABLES, ...V2_TABLES])
       report.unknown = there.filter(
         (t) => !known.has(t) && !t.startsWith("sqlite_")
       )
@@ -497,7 +493,9 @@ export function removeOldCopies(
   realNow: number = Date.now()
 ): string[] {
   if (!existsSync(backupsDir)) return []
-  const oldest = new Date(Date.parse(`${today}T00:00:00Z`) - KEEP_COPY_DAYS * 86_400_000)
+  const oldest = new Date(
+    Date.parse(`${today}T00:00:00Z`) - KEEP_COPY_DAYS * 86_400_000
+  )
     .toISOString()
     .slice(0, 10)
   const removed: string[] = []

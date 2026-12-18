@@ -20,6 +20,7 @@ upgradeCourses({
     }
   },
   stop: (p: StopPoint) => {
-    if (p === point && ++seen === Number(k)) process.kill(process.pid, "SIGKILL")
+    if (p === point && ++seen === Number(k))
+      process.kill(process.pid, "SIGKILL")
   },
 })

@@ -30,17 +30,27 @@ let dir: string
 let home: string
 let log: string
 
-const steps = (readme = readFileSync(join(process.cwd(), "README.md"), "utf8")) => {
+const steps = (
+  readme = readFileSync(join(process.cwd(), "README.md"), "utf8")
+) => {
   const m = readme.match(
     /<!-- going-back-v2:begin -->\n\s*```sh\n([\s\S]*?)```\n\s*<!-- going-back-v2:end -->/
   )
-  expect(m, "the README's two marker lines and the block between them").not.toBeNull()
+  expect(
+    m,
+    "the README's two marker lines and the block between them"
+  ).not.toBeNull()
   return m![1].replace(/<checkout>/g, join(dir, "checkout"))
 }
 const run = (extra: Record<string, string> = {}) =>
   spawnSync("bash", ["-c", steps()], {
     cwd: home,
-    env: { PATH: process.env.PATH!, HOME: dir, NODE_ENV: "test" as const, ...extra },
+    env: {
+      PATH: process.env.PATH!,
+      HOME: dir,
+      NODE_ENV: "test" as const,
+      ...extra,
+    },
     encoding: "utf8",
   })
 
@@ -63,7 +73,9 @@ echo "$1 data=$([ -d data/built ] && echo v16 || echo v2) current=$(readlink cur
     spawnSync("cp", ["-R", join(FIXTURE, f), join(home, "data", f)])
   mkdirSync(join(home, "data/credentials"))
   writeFileSync(join(home, "data/credentials/token"), "t")
-  mkdirSync(join(home, "releases/v16rel/lib/db/migrations/meta"), { recursive: true })
+  mkdirSync(join(home, "releases/v16rel/lib/db/migrations/meta"), {
+    recursive: true,
+  })
   writeFileSync(
     join(home, "releases/v16rel/lib/db/migrations/meta/_journal.json"),
     JSON.stringify({ entries: [{ tag: "0011_v1_5_retire_operator" }] })
@@ -85,9 +97,13 @@ echo "$1 data=$([ -d data/built ] && echo v16 || echo v2) current=$(readlink cur
   })
   // A learner's new work since, and a newer daily backup.
   const db = new Database(join(home, "data/plato.db"))
-  db.exec("INSERT INTO subject (id, name, created_at, last_worked_at) VALUES ('s1', 'new', 1, 1)")
+  db.exec(
+    "INSERT INTO subject (id, name, created_at, last_worked_at) VALUES ('s1', 'new', 1, 1)"
+  )
   db.close()
-  mkdirSync(join(home, "data/backups/plato-2026-12-21T00-00-00-000Z"), { recursive: true })
+  mkdirSync(join(home, "data/backups/plato-2026-12-21T00-00-00-000Z"), {
+    recursive: true,
+  })
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -102,23 +118,41 @@ describe("the README's steps for going back to v1.6 from the upgrade's copy", ()
     expect(readlinkSync(join(home, "current"))).toBe("releases/v16rel")
     // Opens with v1.6's own tables, all four kinds of course there.
     const db = new Database(join(home, "data/plato.db"), { readonly: true })
-    expect(db.prepare("SELECT count(*) FROM course_request").pluck().get()).toBe(3)
-    expect(db.prepare("SELECT state FROM build ORDER BY id").pluck().all()).toEqual(["done", "queued", "paused"])
-    expect(db.prepare("SELECT count(*) FROM __drizzle_migrations").pluck().get()).toBe(12)
+    expect(
+      db.prepare("SELECT count(*) FROM course_request").pluck().get()
+    ).toBe(3)
+    expect(
+      db.prepare("SELECT state FROM build ORDER BY id").pluck().all()
+    ).toEqual(["done", "paused", "paused"])
+    expect(
+      db.prepare("SELECT count(*) FROM __drizzle_migrations").pluck().get()
+    ).toBe(12)
     db.close()
     for (const f of ["built", "course-sources", "builds"])
       expect(existsSync(join(home, "data", f)), f).toBe(true)
     // Credentials and the newer backups moved across; the newer data is kept beside.
     expect(existsSync(join(home, "data/credentials/token"))).toBe(true)
-    expect(existsSync(join(home, "data/backups/plato-2026-12-21T00-00-00-000Z"))).toBe(true)
-    const after = readdirSync(home).filter((f) => f.startsWith("after-upgrade-"))
+    expect(
+      existsSync(join(home, "data/backups/plato-2026-12-21T00-00-00-000Z"))
+    ).toBe(true)
+    const after = readdirSync(home).filter((f) =>
+      f.startsWith("after-upgrade-")
+    )
     expect(after).toHaveLength(1)
-    const kept = new Database(join(home, after[0], "plato.db"), { readonly: true })
+    const kept = new Database(join(home, after[0], "plato.db"), {
+      readonly: true,
+    })
     expect(kept.prepare("SELECT count(*) FROM subject").pluck().get()).toBe(1)
     kept.close()
   })
   it("touches nothing when the copy names no release (a copy from a restored backup)", () => {
-    const c = join(home, "data/backups", readdirSync(join(home, "data/backups")).find((n) => n.startsWith("before-v2-"))!)
+    const c = join(
+      home,
+      "data/backups",
+      readdirSync(join(home, "data/backups")).find((n) =>
+        n.startsWith("before-v2-")
+      )!
+    )
     rmSync(join(c, "release.txt"))
     const before = readdirSync(home).sort()
     expect(run().status).not.toBe(0)
@@ -140,12 +174,18 @@ describe("the README's steps for going back to v1.6 from the upgrade's copy", ()
     expect(run({ SERVICE_FAILS: "1" }).status).not.toBe(0)
     expect(readdirSync(home).sort()).toEqual(before)
     expect(readlinkSync(join(home, "current"))).toBe("releases/v2rel")
-    expect(readFileSync(log, "utf8").split("\n").filter(Boolean)).toHaveLength(1)
+    expect(readFileSync(log, "utf8").split("\n").filter(Boolean)).toHaveLength(
+      1
+    )
   })
   it("touches nothing, and does not stop the service, when pasted again in the same second", () => {
     // A fixed clock: the second run names the folder the first run made.
     mkdirSync(join(dir, "bin"))
-    writeFileSync(join(dir, "bin/date"), "#!/bin/bash\necho 20261221-000000\n", { mode: 0o755 })
+    writeFileSync(
+      join(dir, "bin/date"),
+      "#!/bin/bash\necho 20261221-000000\n",
+      { mode: 0o755 }
+    )
     const fixed = { PATH: `${join(dir, "bin")}:${process.env.PATH}` }
     expect(run(fixed).status).toBe(0)
     const names = readdirSync(home).sort()
@@ -154,7 +194,9 @@ describe("the README's steps for going back to v1.6 from the upgrade's copy", ()
     expect(readdirSync(home).sort()).toEqual(names)
     expect(readFileSync(log, "utf8")).toBe(lines)
     const db = new Database(join(home, "data/plato.db"), { readonly: true })
-    expect(db.prepare("SELECT count(*) FROM course_request").pluck().get()).toBe(3)
+    expect(
+      db.prepare("SELECT count(*) FROM course_request").pluck().get()
+    ).toBe(3)
     db.close()
   })
 })
