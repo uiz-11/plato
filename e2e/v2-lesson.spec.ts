@@ -444,3 +444,100 @@ test("a long answer is followed from the learner's message, and scrolling up sto
   expect(Math.abs(await gap())).toBeLessThanOrEqual(24)
   expect(await top()).toBeGreaterThan(0)
 })
+
+// D22: Enter that picks a word of an input method does not send; Enter on
+// words already in the box does. Chromium's own input-method commands make the
+// composition.
+test("Enter that ends a pinyin composition does not send, the next Enter does", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  s.fake().respondWith(tutor({ pieces: [question("为什么?")], holdMs: 50 }))
+  const sent: string[] = []
+  await page.route("**/api/lessons/l1/say", async (route) => {
+    sent.push(JSON.parse(route.request().postData()!).text)
+    await route.continue()
+  })
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const box = page.getByRole("textbox", { name: "Your message" })
+  await box.focus()
+  const cdp = await page.context().newCDPSession(page)
+  const keys = await page.evaluate(() => {
+    const seen: { composing: boolean; code: number }[] = []
+    document.addEventListener(
+      "keydown",
+      (e) => seen.push({ composing: e.isComposing, code: e.keyCode }),
+      true
+    )
+    ;(window as unknown as { __keys: typeof seen }).__keys = seen
+    return seen.length
+  })
+  expect(keys).toBe(0)
+  await cdp.send("Input.imeSetComposition", {
+    text: "nihao",
+    selectionStart: 5,
+    selectionEnd: 5,
+  })
+  // Enter while the composition is open.
+  await cdp.send("Input.dispatchKeyEvent", {
+    type: "rawKeyDown",
+    key: "Enter",
+    code: "Enter",
+    windowsVirtualKeyCode: 13,
+  })
+  await cdp.send("Input.dispatchKeyEvent", {
+    type: "keyUp",
+    key: "Enter",
+    code: "Enter",
+    windowsVirtualKeyCode: 13,
+  })
+  // The browser itself calls that key part of the composition.
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __keys: { composing: boolean }[] }).__keys
+    )
+  ).toEqual([expect.objectContaining({ composing: true })])
+  await page.waitForTimeout(300)
+  expect(sent).toEqual([])
+  // The word is put in the box; Enter on it then sends.
+  await cdp.send("Input.insertText", { text: "你好" })
+  await expect(box).toHaveValue("你好")
+  await box.press("Enter")
+  await expect(box).toHaveValue("")
+  expect(sent).toEqual(["你好"])
+})
+
+// D22: on a phone the return key makes a new line and only Send sends.
+test("on a phone Enter makes a new line and only Send sends", async ({
+  browser,
+}) => {
+  await s.start()
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 800 },
+  })
+  const page = await context.newPage()
+  try {
+    await s.connect(page)
+    await s.seed(s.lessonSeed())
+    s.fake().respondWith(tutor({ pieces: [question("Why?")], holdMs: 50 }))
+    await page.goto(`${s.BASE}/lesson/l1`)
+    expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(
+      true
+    )
+    const box = page.getByRole("textbox", { name: "Your message" })
+    await box.fill("one")
+    await box.press("Enter")
+    await box.pressSequentially("two")
+    await expect(box).toHaveValue("one\ntwo")
+    await expect(page.locator("[data-entry]")).toHaveCount(0)
+    await page.getByRole("button", { name: "Send" }).click()
+    await expect(box).toHaveValue("")
+    await expect(page.locator("[data-entry]").first()).toContainText("one")
+  } finally {
+    await context.close()
+  }
+})
