@@ -155,3 +155,104 @@ test("the first meeting, from the first sentence to the first lesson, with no fo
   await page.reload()
   await expect(page.getByText("Clear so far?")).toBeVisible()
 })
+
+test("with every point taught the next lesson is a meeting, left and gone on with a day later; with one point left it is a lesson and no meeting @phone", async ({
+  page,
+  isMobile,
+}) => {
+  await s.start()
+  await s.connect(page)
+  expect(
+    (
+      await s.seed({
+        reset: true,
+        seed: {
+          subjects: [
+            {
+              id: "s1",
+              name: "Istio",
+              points: [
+                { id: "p1", text: "Proxies", taughtDay: "2026-12-10" },
+                { id: "p2", text: "Rules", taughtDay: "2026-12-11" },
+              ],
+              lessons: [
+                { id: "l1", number: 1, started: true, ended: true },
+                { id: "l2", number: 2, agreed: false },
+              ],
+            },
+            {
+              id: "s2",
+              name: "Music",
+              points: [
+                { id: "q1", text: "Notes", taughtDay: "2026-12-10" },
+                { id: "q2", text: "Rhythm" },
+              ],
+              lessons: [
+                { id: "m1", number: 1, started: true, ended: true },
+                { id: "m2", number: 2, title: "Rhythm" },
+              ],
+            },
+          ],
+        },
+      })
+    ).status
+  ).toBe(200)
+
+  // The meeting: nothing is called until the learner says something.
+  await page.goto(`${s.BASE}/lesson/l2`)
+  await expect(page.getByRole("heading", { name: "Istio" })).toBeVisible()
+  expect(s.calls()).toBe(0)
+  s.fake().respondWith(tutor({ pieces: [question("What next?")] }))
+  await send(page, isMobile, "more about security")
+  await expect(page.getByText("What next?")).toBeVisible()
+  await page.getByRole("button", { name: "Leave the lesson" }).click()
+  await expect(page).not.toHaveURL(/lesson\/l2/)
+
+  // A day later it goes on from the same question.
+  expect((await s.post("/api/test/clock", { days: 1 })).status).toBe(200)
+  await page.goto(`${s.BASE}/lesson/l2`)
+  await expect(page.getByText("What next?")).toBeVisible()
+  s.fake().respondWith(
+    tutor({
+      pieces: [outline(["Security basics"], "", 15), question("Right?")],
+    }),
+    tutor({ pieces: [], agreed: "Yes" }),
+    tutor({ pieces: [text("Security starts here."), question("Ready?")] })
+  )
+  await send(page, isMobile, "for work")
+  await expect(page.getByText("Right?")).toBeVisible()
+  await send(page, isMobile, "Yes")
+  await expect(page.getByText("Ready?")).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "Istio · Lesson 2" })
+  ).toBeVisible()
+  expect(
+    s
+      .rows()
+      .point.filter((p) => p.subject_id === "s1")
+      .map((p) => p.text)
+  ).toEqual(["Proxies", "Rules", "Security basics"])
+  const sent = s.fake().requestsTo("/v1/responses")
+  const history = JSON.stringify((sent[1].body as { input: unknown }).input)
+  expect(history).toContain("more about security")
+  expect(history).toContain("What next?")
+
+  // One point left: a lesson of its own file, and no meeting.
+  const before = s.calls()
+  s.fake().respondWith(tutor({ pieces: [text("Rhythm."), question("Clear?")] }))
+  expect((await s.post("/api/lessons/m2/start")).status).toBe(200)
+  await vi_wait(() => s.calls() === before + 1)
+  const body = s.fake().requestsTo("/v1/responses").at(-1)!.body as {
+    input: { content?: { text: string }[] }[]
+  }
+  expect(body.input[0].content![0].text).toContain("This is a lesson")
+  expect(JSON.stringify(body.input)).toContain("Rhythm (not taught)")
+})
+
+async function vi_wait(cond: () => boolean) {
+  const deadline = Date.now() + 10_000
+  while (!cond()) {
+    if (Date.now() > deadline) throw new Error("timed out")
+    await new Promise((r) => setTimeout(r, 100))
+  }
+}
