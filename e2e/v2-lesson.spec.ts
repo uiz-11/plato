@@ -187,6 +187,39 @@ test("the same words from another page, and other words from this one, are new s
   ).toEqual(["same words", "other words", "same words"])
 })
 
+// D18: once a message is saved, the same words sent again from the same page
+// are a new message (the learner answers "yes" twice).
+test("the same words sent twice from one page are two messages", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  s.fake().respondWith(tutor({ pieces: [text("ok")], holdMs: 50 }))
+  const ids: string[] = []
+  await page.route("**/api/lessons/l1/say", async (route) => {
+    ids.push(JSON.parse(route.request().postData()!).id)
+    await route.continue()
+  })
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const box = page.getByRole("textbox", { name: "Your message" })
+  for (let n = 1; n <= 2; n++) {
+    await box.fill("yes")
+    await page.getByRole("button", { name: "Send" }).click()
+    await expect(box).toHaveValue("")
+    await expect(page.locator("[data-entry=learner]")).toHaveCount(n)
+    await expect(page.getByRole("button", { name: "Send" })).toBeVisible({
+      timeout: 10_000,
+    })
+  }
+  expect(ids).toHaveLength(2)
+  expect(ids[0]).not.toBe(ids[1])
+  expect(
+    learnerEntries().map((e) => (JSON.parse(e.body) as { text: string }).text)
+  ).toEqual(["yes", "yes"])
+  expect(s.calls()).toBe(2)
+})
+
 // D16: a stream that is lost is opened again by the page itself, from the last
 // entry it holds. The 502 is made with `page.route` and the waits with
 // `page.clock`, so nothing here waits for 3 s or 25 s.

@@ -107,7 +107,15 @@ export function LessonPage({
       const res = await post(lessonId, "say", { id: sid.id, text })
       // Emptied only once the server has saved it, and only if it is still
       // the text that was sent.
-      if (res.ok && store.get() === text) store.set("")
+      if (res.ok) {
+        // Saved: the next message, even with the same words, is a new one.
+        try {
+          sessionStorage.removeItem(sendIdKey(lessonId))
+        } catch {
+          // Nothing to remove then.
+        }
+        if (store.get() === text) store.set("")
+      }
     } catch {
       // Not saved: the text stays in the box.
     } finally {
