@@ -739,6 +739,17 @@ describe("migrations that change course rows between the copy and the drop", () 
     expect(r.dropped).toEqual(COURSE_TABLES)
     expect(existsSync(join(data, "backups", first, "release.txt"))).toBe(false)
   })
+  it("a copy migrated further than the database is not held (a newer program wrote it)", () => {
+    const o = opts()
+    killedAfterMigrate(o)
+    const copy = join(data, "backups", copies()[0])
+    const c = new Database(join(copy, "plato.db"))
+    c.exec(
+      "INSERT INTO __drizzle_migrations (hash, created_at) SELECT 'later', max(created_at) + 1 FROM __drizzle_migrations; INSERT INTO __drizzle_migrations (hash, created_at) SELECT 'later2', max(created_at) + 1 FROM __drizzle_migrations"
+    )
+    c.close()
+    expect(holds(copy, o).rows).toEqual(["newer copy"])
+  })
   it("a copy that lacks a row the migration did not remove is still not held, even through the duplicate", () => {
     const o = opts()
     killedAfterMigrate(o)
