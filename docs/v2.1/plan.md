@@ -80,7 +80,7 @@ Nothing under `lib/tutor/` reads the language. SC-004 holds this.
 
 - The page script the app already injects tells the app the page's `data-language` once a page has loaded, and again when it changes. It reads `data-language` and not `lang`, so a page that is not Plato's, such as a proxy's error page, tells nothing.
 - The app keeps the last value it was told in `UserDefaults`, and the "can't reach Plato" page, its pill and its **Try again** take their words from it. With no value, English.
-- Those words are in one Swift file with both languages, and a test checks them against the list's B10 lines. The labels and the button carry `accessibilityLanguage`, and what is announced when Plato still cannot be reached is an attributed string in that language, so VoiceOver reads Chinese on a phone set to English.
+- Those words are in one Swift file with both languages, and a test checks them against the list's B10 lines. The labels and the button carry `accessibilityLanguage`, and what is announced when Plato still cannot be reached is an attributed string in that language, so VoiceOver reads Chinese on a phone set to English. A UI test cannot see either, so the app also records both in its `Trace` (v1.6), which the tests read, as they already read what is announced.
 - `SourcesSheet` and its tests go: v2 no longer opens it (spec, Assumptions).
 - This needs a new phone app build.
 
@@ -136,7 +136,7 @@ Each new hook (saves fail, a save held) and the clock hook: with `PLATO_TEST_HOO
 
 ### SC-003 — The phone app's page
 
-On the Simulator, from a cold start and from the background, against the app's fake Plato, and the first two rows once against a real Plato started with test hooks (`PLATO_TEST_ADDRESS`), so the page and the app agree on `data-language`: never loaded, English; a Chinese page loaded, then unreachable, Chinese; the language changed on the computer with no page loaded since, still the old one; changed on the phone without a reload, the new one; the unlock page loaded in Chinese, Chinese; a failed first load counts as nothing; a page with `lang="zh-Hans"` and no `data-language`, such as a proxy's error page, leaves the stored language as it was, beside the same page with `data-language`, which changes it. For each: **Try again**, the trying state, the pill and what VoiceOver gets.
+On the Simulator, from a cold start and from the background, against the app's `FakePlato`, and the first two rows once more against a real Plato, so the page and the app agree on `data-language`. For those two, the app is pointed (`PLATO_TEST_ADDRESS`) at a `FakePlato` that forwards to a real Plato started with `PLATO_TEST_HOOKS=1`, where the language is picked in Settings in the web view, and then answers 502. They run once on a Mac, recorded in T004's PR, not in CI. The rows: never loaded, English; a Chinese page loaded, then unreachable, Chinese; the language changed on the computer with no page loaded since, still the old one; changed on the phone without a reload, the new one; the unlock page loaded in Chinese, Chinese; a failed first load counts as nothing; a page with `lang="zh-Hans"` and no `data-language`, such as a proxy's error page, leaves the stored language as it was, beside the same page with `data-language`, which changes it. For each: **Try again**, the trying state and the pill, and, from the `Trace`, the language of the labels and of what is announced.
 
 ### SC-004 — What the tutor is given
 
