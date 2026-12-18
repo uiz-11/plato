@@ -186,3 +186,114 @@ test("the same words from another page, and other words from this one, are new s
     learnerEntries().map((e) => (JSON.parse(e.body) as { text: string }).text)
   ).toEqual(["same words", "other words", "same words"])
 })
+
+// D16: a stream that is lost is opened again by the page itself, from the last
+// entry it holds. The 502 is made with `page.route` and the waits with
+// `page.clock`, so nothing here waits for 3 s or 25 s.
+test("a lost stream is opened again every 3 s from the last entry, and what was said meanwhile shows once", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  s.fake().respondWith(
+    tutor({ pieces: [text("first reply"), question("q1?")], holdMs: 50 })
+  )
+  await page.clock.install()
+  const opened: { after: string | null; answered: number }[] = []
+  let down = false
+  await page.route("**/api/lessons/l1/events**", async (route) => {
+    const url = new URL(route.request().url())
+    opened.push({
+      after: url.searchParams.get("after"),
+      answered: down ? 502 : 200,
+    })
+    if (down) await route.fulfill({ status: 502, body: "bad gateway" })
+    else await route.continue()
+  })
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const box = page.getByRole("textbox", { name: "Your message" })
+  await box.fill("hello")
+  await page.getByRole("button", { name: "Send" }).click()
+  const entries = page.locator("[data-entry]")
+  await expect(entries).toHaveCount(3)
+  const lastId = (s.rows().entry.at(-1) as { id: number }).id
+  const unreachable = page.getByText("Can’t reach Plato")
+  await expect(unreachable).toHaveCount(0)
+
+  // The stream goes quiet and the address answers 502.
+  down = true
+  await box.fill("kept while down")
+  await page.clock.runFor(26_000)
+  await expect(unreachable).toBeVisible()
+  // While it is down the lesson goes on.
+  s.fake().respondWith(
+    tutor({ pieces: [text("second reply"), question("q2?")], holdMs: 50 })
+  )
+  expect(
+    (
+      await s.post("/api/lessons/l1/say", {
+        id: "m-late-0001",
+        text: "while down",
+      })
+    ).status
+  ).toBe(200)
+  await expect.poll(() => s.rows().entry.length, { timeout: 10_000 }).toBe(6)
+  const tries = opened.length
+  await page.clock.runFor(3_000)
+  await expect.poll(() => opened.length).toBe(tries + 1)
+  await page.clock.runFor(3_000)
+  await expect.poll(() => opened.length).toBe(tries + 2)
+  await expect(unreachable).toBeVisible()
+  await expect(box).toHaveValue("kept while down")
+  await expect(entries).toHaveCount(3)
+
+  // The address answers again: the next try, 3 s later, gets the rest.
+  down = false
+  await page.clock.runFor(3_000)
+  await expect(entries).toHaveCount(6)
+  await expect(unreachable).toHaveCount(0)
+  await expect(box).toHaveValue("kept while down")
+  expect(opened.slice(-3).map((o) => [o.after, o.answered])).toEqual([
+    [String(lastId), 502],
+    [String(lastId), 502],
+    [String(lastId), 200],
+  ])
+  expect(opened.filter((o) => o.after === String(lastId))).toHaveLength(3)
+  // Each piece once.
+  await expect(entries.filter({ hasText: "second reply" })).toHaveCount(1)
+  await expect(entries.filter({ hasText: "while down" })).toHaveCount(1)
+})
+
+// D18: a page that is not a secure context has no `crypto.randomUUID`; its id
+// is then made from random bytes and still passes the server's rule.
+test("a page without crypto.randomUUID sends an id the server accepts", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  s.fake().respondWith(tutor({ pieces: [question("Why?")], holdMs: 50 }))
+  await page.addInitScript(() => {
+    Object.defineProperty(Crypto.prototype, "randomUUID", { value: undefined })
+  })
+  const ids: string[] = []
+  await page.route("**/api/lessons/l1/say", async (route) => {
+    ids.push(JSON.parse(route.request().postData()!).id)
+    await route.continue()
+  })
+  await page.goto(`${s.BASE}/lesson/l1`)
+  expect(await page.evaluate(() => typeof crypto.randomUUID)).toBe("undefined")
+  const box = page.getByRole("textbox", { name: "Your message" })
+  await box.fill("no uuid here")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(box).toHaveValue("")
+  expect(ids).toHaveLength(1)
+  expect(ids[0]).toMatch(/^m-[0-9a-f]{32}$/)
+  expect(ids[0]).toMatch(/^[\w-]{8,64}$/)
+  expect(
+    (s.rows().entry as { who: string; client_id: string }[]).filter(
+      (e) => e.who === "learner"
+    )
+  ).toMatchObject([{ client_id: ids[0] }])
+})

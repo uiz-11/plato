@@ -74,8 +74,12 @@ export function useV2Server(portOffset: number) {
     })
     child.stdout!.on("data", (d) => (out += d))
     child.stderr!.on("data", (d) => (out += d))
-    for (let i = 0; i < 150; i++) {
-      const up = await fetch(`${BASE}/unlock`).then(
+    // One deadline for the whole start, and a limit on each try.
+    const deadline = Date.now() + 60_000
+    while (Date.now() < deadline) {
+      const up = await fetch(`${BASE}/unlock`, {
+        signal: AbortSignal.timeout(3_000),
+      }).then(
         () => true,
         () => false
       )
@@ -87,6 +91,8 @@ export function useV2Server(portOffset: number) {
 
   /** Connects ChatGPT through Settings, in a desktop-sized window even on the phone project. */
   async function connect(page: Page) {
+    // No step may stall to the end of the test: each reports in 15 s.
+    page.setDefaultTimeout(15_000)
     const size = page.viewportSize()
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(`${BASE}/settings`)
@@ -100,6 +106,7 @@ export function useV2Server(portOffset: number) {
       method: "POST",
       headers: { ...AUTH, "content-type": "application/json" },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
     })
 
   /** One subject with a lesson `l1`; `extra` is merged into the lesson. */
@@ -148,9 +155,16 @@ export function useV2Server(portOffset: number) {
     calls: () => fake.requestsTo("/v1/responses").length,
     kill: async () => {
       const c = child!
-      const gone = new Promise((r) => c.on("exit", r))
-      c.kill("SIGKILL")
-      await gone
+      if (c.exitCode === null && c.signalCode === null) {
+        const gone = new Promise<void>((r) => c.once("exit", () => r()))
+        c.kill("SIGKILL")
+        await Promise.race([
+          gone,
+          sleep(5_000).then(() => {
+            throw new Error(`the server did not stop in 5 s:\n${out}`)
+          }),
+        ])
+      }
       child = null
     },
   }
