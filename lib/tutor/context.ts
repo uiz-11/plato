@@ -290,7 +290,7 @@ export function buildRequest(db: Db, lessonId: string, day: string): Request {
   if (l.agreedAt !== null && l.startedAt !== null) {
     const m = measure(db, l)
     input.push(developer(timeLine(m)))
-    if (m.reached) input.push(developer(CLOSE_NOW))
+    if (l.finalTurn) input.push(developer(CLOSE_NOW))
   }
   return { instructions: INSTRUCTIONS, input }
 }
