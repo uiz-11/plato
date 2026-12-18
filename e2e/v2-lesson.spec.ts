@@ -195,7 +195,9 @@ test("the same words sent twice from one page are two messages", async ({
   await s.start()
   await s.connect(page)
   await s.seed(s.lessonSeed())
-  s.fake().respondWith(tutor({ pieces: [text("ok")], holdMs: 50 }))
+  s.fake().respondWith(
+    tutor({ pieces: [text("ok"), question("Clear?")], holdMs: 50 })
+  )
   const ids: string[] = []
   await page.route("**/api/lessons/l1/say", async (route) => {
     ids.push(JSON.parse(route.request().postData()!).id)
@@ -217,7 +219,8 @@ test("the same words sent twice from one page are two messages", async ({
   expect(
     learnerEntries().map((e) => (JSON.parse(e.body) as { text: string }).text)
   ).toEqual(["yes", "yes"])
-  expect(s.calls()).toBe(2)
+  // Each message got its own turn: two answers, two questions.
+  await expect(page.getByText("Clear?")).toHaveCount(2)
 })
 
 // D16: a stream that is lost is opened again by the page itself, from the last
