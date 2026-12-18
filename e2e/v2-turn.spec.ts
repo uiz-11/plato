@@ -51,7 +51,10 @@ test.afterEach(async () => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-async function start(env: Record<string, string | undefined> = {}) {
+async function start(
+  env: Record<string, string | undefined> = {},
+  startMs = 60_000
+) {
   child = spawn("node", [".next/standalone/server.js"], {
     cwd: ROOT,
     env: {
@@ -74,7 +77,9 @@ async function start(env: Record<string, string | undefined> = {}) {
   })
   child.stdout!.on("data", (d) => (out += d))
   child.stderr!.on("data", (d) => (out += d))
-  for (let i = 0; i < 150; i++) {
+  // One deadline for the whole start, whatever each try does.
+  const deadline = Date.now() + startMs
+  while (Date.now() < deadline) {
     const up = await fetch(`${BASE}/unlock`, {
       signal: AbortSignal.timeout(3_000),
     }).then(
@@ -89,9 +94,18 @@ async function start(env: Record<string, string | undefined> = {}) {
 
 async function kill() {
   const c = child!
-  const gone = new Promise((r) => c.on("exit", r))
-  c.kill("SIGKILL")
-  await gone
+  // A server that already died has sent its `exit`, which would never come
+  // again; and a kill that is not answered says what the server printed.
+  if (c.exitCode === null && c.signalCode === null) {
+    const gone = new Promise<void>((r) => c.once("exit", () => r()))
+    c.kill("SIGKILL")
+    await Promise.race([
+      gone,
+      sleep(5_000).then(() => {
+        throw new Error(`the server did not stop in 5 s:\n${out}`)
+      }),
+    ])
+  }
   child = null
 }
 
@@ -456,6 +470,50 @@ test("after ChatGPT refused once, the next message is refused by the connection 
     failure: "cannot_use",
   })
   expect(calls()).toBe(1)
+
+test("the helpers do not wait for ever: a server that died by itself, a fake with an open request, a server that never answers", async () => {
+  // A server that died by itself has sent its `exit` already.
+  await start()
+  const died = child!
+  const exited = new Promise((r) => died.once("exit", r))
+  died.kill("SIGKILL")
+  await exited
+  const t0 = Date.now()
+  await kill()
+  expect(Date.now() - t0).toBeLessThan(1_000)
+  expect(child).toBeNull()
+
+  // `close` of the fake cuts a request that is still being sent.
+  const { connect: net } = await import("node:net")
+  const socket = net(Number(new URL(fakeUrl).port), "127.0.0.1")
+  await new Promise((r) => socket.once("connect", r))
+  socket.write(
+    "POST /v1/responses HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n"
+  )
+  await sleep(100)
+  const t1 = Date.now()
+  await closeFake()
+  expect(Date.now() - t1).toBeLessThan(2_000)
+  socket.destroy()
+  const served = await serveFake(0)
+  closeFake = served.close
+  fake = served.fake
+  fakeUrl = served.url
+
+  // A server that accepts and never answers: `start` ends at its deadline
+  // and says what the server printed.
+  const { createServer } = await import("node:net")
+  const held: { destroy: () => void }[] = []
+  const mute = createServer((c) => {
+    held.push(c)
+    c.on("error", () => {})
+  })
+  await new Promise<void>((r) => mute.listen(PORT, "127.0.0.1", r))
+  const t2 = Date.now()
+  await expect(start({}, 4_000)).rejects.toThrow(/did not start/)
+  expect(Date.now() - t2).toBeLessThan(10_000)
+  for (const c of held) c.destroy()
+  await new Promise((r) => mute.close(r))
 })
 
 test("a message sent twice with one id is on the page once", async ({
