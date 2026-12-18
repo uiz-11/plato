@@ -7,6 +7,7 @@ import { and, eq, isNull } from "drizzle-orm"
 import { lesson } from "@/lib/db/schema"
 
 import { startCall, stopCall, type CallDeps } from "./call"
+import { wakeLesson } from "./events"
 import {
   entryByClientId,
   getLesson,
@@ -14,9 +15,13 @@ import {
   saveLearnerWords,
   type LessonState,
 } from "./lessons"
+import { startSubject } from "./meeting"
 import { countChars } from "./pieces"
 
 export const MAX_SAY = 10_000
+
+/** What the first meeting's page opens with, before anything is saved (D69). */
+export const FIRST_QUESTION = "What do you want to learn?"
 
 export interface Answer {
   status: number
@@ -24,6 +29,8 @@ export interface Answer {
     error?: string
     id?: number
     duplicate?: boolean
+    /** A new subject's first lesson: the page goes there (D69). */
+    lessonId?: string
     state?: LessonState
   }
 }
@@ -155,4 +162,36 @@ export function here(deps: CallDeps, lessonId: string): Answer {
 export function leave(deps: CallDeps, lessonId: string): Answer {
   if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
   return answer(deps, lessonId)
+}
+
+/**
+ * The first words of a new subject (D69). Nothing is saved before them, so a
+ * first meeting left without a word leaves no subject. The same id sent again
+ * answers with the lesson it made.
+ */
+export function sayNew(
+  deps: CallDeps,
+  input: { id?: unknown; text?: unknown }
+): Answer {
+  const { id, text } = input
+  if (typeof id !== "string" || !/^[\w-]{8,64}$/.test(id))
+    return refuse(400, "Send { id, text } with an id the page made")
+  if (
+    typeof text !== "string" ||
+    !/\S/.test(text) ||
+    countChars(text) > MAX_SAY
+  )
+    return refuse(400, "Send { id, text } with some words")
+  if (!deps.connection.activeRegistrationId())
+    return refuse(409, "Connect ChatGPT first")
+  const made = startSubject(deps.db, id, text, FIRST_QUESTION, deps.now())
+  if (!made.duplicate) {
+    wakeLesson(made.lessonId)
+    startCall(deps, made.lessonId, { byLearner: true })
+  }
+  return answer(deps, made.lessonId, 200, {
+    id: made.entryId,
+    duplicate: made.duplicate || undefined,
+    lessonId: made.lessonId,
+  })
 }

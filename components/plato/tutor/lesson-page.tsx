@@ -108,6 +108,9 @@ export function LessonPage({
       // Emptied only once the server has saved it, and only if it is still
       // the text that was sent.
       if (res.ok) {
+        const answer = (await res.json().catch(() => null)) as {
+          lessonId?: string
+        } | null
         // Saved: the next message, even with the same words, is a new one.
         try {
           sessionStorage.removeItem(sendIdKey(lessonId))
@@ -115,13 +118,16 @@ export function LessonPage({
           // Nothing to remove then.
         }
         if (store.get() === text) store.set("")
+        // The first words of a new subject made its lesson: go there (D69).
+        if (lessonId === "new" && answer?.lessonId)
+          router.replace(`/lesson/${answer.lessonId}`)
       }
     } catch {
       // Not saved: the text stays in the box.
     } finally {
       setSending(false)
     }
-  }, [lessonId, sending, store])
+  }, [lessonId, router, sending, store])
 
   const callId = page.state.callId
   const stop = useCallback(() => {
@@ -182,12 +188,14 @@ export function LessonPage({
 
   // ✕ leaves at once, with no question asked (wireframes B).
   const leave = () => {
-    void fetch(`/api/lessons/${encodeURIComponent(lessonId)}/leave`, {
-      method: "POST",
-      keepalive: true,
-      headers: { "content-type": "application/json" },
-      body: "{}",
-    }).catch(() => {})
+    // A first meeting has no lesson yet, so there is nothing to leave.
+    if (lessonId !== "new")
+      void fetch(`/api/lessons/${encodeURIComponent(lessonId)}/leave`, {
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }).catch(() => {})
     // Gone from an ended lesson, its unsent text is gone too (D18).
     if (page.state.ended) store.set("")
     router.push("/")
