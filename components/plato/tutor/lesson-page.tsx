@@ -134,6 +134,7 @@ export function LessonPage({
   // Following the writing, never past the learner's last message (D21).
   const area = useRef<HTMLDivElement>(null)
   const following = useRef(true)
+  const placed = useRef(false)
   const lastTop = useRef(0)
   const learnerCount = page.entries.filter((e) => e.who === "learner").length
   const seenLearner = useRef(learnerCount)
@@ -143,6 +144,22 @@ export function LessonPage({
     if (learnerCount !== seenLearner.current) {
       seenLearner.current = learnerCount
       following.current = true
+    }
+    if (!placed.current) {
+      // A page opened on a lesson rests at the tutor's last question, not at
+      // the top of the learner's last message (D21, wireframes B).
+      placed.current = true
+      const asked = el.querySelectorAll<HTMLElement>('[data-entry="question"]')
+      const q = asked[asked.length - 1]
+      if (q) {
+        const target = Math.min(
+          Math.max(0, el.scrollHeight - el.clientHeight),
+          Math.max(0, q.offsetTop + q.offsetHeight - el.clientHeight)
+        )
+        lastTop.current = target
+        el.scrollTop = target
+        return
+      }
     }
     if (!following.current) return
     const mine = el.querySelectorAll<HTMLElement>('[data-entry="learner"]')

@@ -226,6 +226,42 @@ test("the same words sent twice from one page are two messages", async ({
   await expect(page.locator("[data-entry=text]")).toHaveCount(2)
 })
 
+// D21, wireframes B "Coming back": a lesson opened again rests at the tutor's
+// last question, also when the answer above it is taller than the window.
+test("a lesson opened again rests at the tutor's last question @phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 560 })
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  const long = Array.from(
+    { length: 30 },
+    (_, i) => `line ${i} of a long answer.`
+  ).join("\n\n")
+  s.fake().respondWith(
+    tutor({ pieces: [text(long), question("Which line?")], holdMs: 50 })
+  )
+  await page.goto(`${s.BASE}/lesson/l1`)
+  await page.getByRole("textbox", { name: "Your message" }).fill("start")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page.locator("[data-entry=question]")).toHaveCount(1)
+  await page.reload()
+  const seen = () =>
+    page.evaluate(() => {
+      const a = document.querySelector("[data-slot=lesson-entries]")!
+      const q = document.querySelector('[data-entry="question"]')!
+      const r = q.getBoundingClientRect()
+      const w = a.getBoundingClientRect()
+      return {
+        tall: a.scrollHeight > a.clientHeight * 2,
+        inside: r.top >= w.top - 1 && r.bottom <= w.bottom + 1,
+      }
+    })
+  await expect.poll(async () => (await seen()).tall).toBe(true)
+  await expect.poll(async () => (await seen()).inside).toBe(true)
+})
+
 // D16: a stream that is lost is opened again by the page itself, from the last
 // entry it holds. The 502 is made with `page.route` and the waits with
 // `page.clock`, so nothing here waits for 3 s or 25 s.
