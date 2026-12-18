@@ -802,6 +802,37 @@ describe("changing the outline in a lesson", () => {
       Array.from({ length: 12 }, (_, i) => i + 1)
     )
   })
+
+  it("judges a second outline of the same reply by what the tutor was shown: the 10 points it never saw stay, the point its first outline made may go", async () => {
+    seed({
+      subjects: [
+        {
+          id: "s9",
+          points: Array.from({ length: 50 }, (_, i) => ({
+            id: `u${i}`,
+            text: `Point ${i}`,
+          })),
+          lessons: [{ id: "n1", number: 2, started: true }],
+        },
+      ],
+    })
+    fake.respondWith(
+      tutor({
+        pieces: [
+          outline(["Point 3", "Brand new"], "", 15),
+          outline(["Point 3", "Second"], "", 15),
+          question("Right?"),
+        ],
+      })
+    )
+    sayTo("n1", "m-0000003", "just two")
+    await idle()
+    expect(points().map((p) => p.text)).toEqual([
+      "Point 3",
+      "Second",
+      ...Array.from({ length: 10 }, (_, i) => `Point ${40 + i}`),
+    ])
+  })
 })
 
 describe("start on a meeting", () => {

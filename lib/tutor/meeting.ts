@@ -8,7 +8,6 @@ import { and, asc, desc, eq, isNull, max } from "drizzle-orm"
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, point, subject } from "@/lib/db/schema"
 
-import { shownPointIds } from "./context"
 import { wakeLesson } from "./events"
 import type { Piece } from "./pieces"
 
@@ -53,16 +52,16 @@ export function setName(db: Db, subjectId: string, name: unknown): void {
  * Changes the outline at once (D74): the points already taught stay, first and
  * in their order; the points of the new list follow, those the subject already
  * has keeping their ids. An untaught point left out is removed only if the
- * tutor was shown it (`day` is the learning day of the request); one it was
+ * tutor was shown it (`shown` is the set made when the request was, kept for the whole reply); one it was
  * not shown stays, after the new list, in its order.
  */
 export function changeOutline(
   db: Db,
   subjectId: string,
   piece: OutlinePiece,
-  day: string
+  shown: Set<string>
 ): void {
-  const shown = shownPointIds(db, subjectId, day)
+  const added: string[] = []
   db.transaction((tx) => {
     const old = tx
       .select()
@@ -105,10 +104,11 @@ export function changeOutline(
       position++
       if (l.same)
         tx.update(point).set({ position }).where(eq(point.id, l.same.id)).run()
-      else
-        tx.insert(point)
-          .values({ id: randomUUID(), subjectId, position, text: l.text })
-          .run()
+      else {
+        const id = randomUUID()
+        tx.insert(point).values({ id, subjectId, position, text: l.text }).run()
+        added.push(id)
+      }
     }
     for (const p of unseen)
       tx.update(point)
@@ -120,6 +120,9 @@ export function changeOutline(
       .where(eq(subject.id, subjectId))
       .run()
   })
+  // The tutor wrote the new points itself, so a second outline of the same
+  // reply may drop them.
+  for (const id of added) shown.add(id)
 }
 
 const minutesOf = (m: number) =>
