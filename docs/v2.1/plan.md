@@ -22,7 +22,7 @@ As in v2. Changes:
 
 - Learner data stays on the learner's computer. The language is stored with the other settings.
 - No ChatGPT usage is spent: every case uses the scripted tutor.
-- The test hooks added here answer not-found unless `PLATO_TEST_HOOKS=1`, as v2's do.
+- The test hooks added here answer not-found unless `PLATO_TEST_HOOKS=1`, as v2's do; [Hooks](#hooks) checks it.
 
 ## Project Structure
 
@@ -86,13 +86,14 @@ Nothing under `lib/tutor/` reads the language. SC-004 holds this.
 
 ### Fonts (FR-006)
 
-- In Chinese, the font list is: a face named for Chinese marks, then Geist, then `"PingFang SC"`, `"Microsoft YaHei"`, `sans-serif`.
+- In Chinese, the page's font list is: a face named for Chinese marks, then Geist, then `"PingFang SC"`, `"Microsoft YaHei"`, `sans-serif`.
 - The face for Chinese marks is an `@font-face` with `src: local(...)` of PingFang SC and Microsoft YaHei and a `unicode-range` of "…", the curly quotes, CJK punctuation and full-width forms. That puts those marks in the Chinese font while letters, numbers and "·" stay in Geist. No font file is loaded.
+- Text that does not come from the list keeps v2's font list, without the face: what the tutor and the learner wrote, and subject titles. Otherwise an English title or answer on a Chinese page would get PingFang's apostrophe, quotes and "…". Full-width marks there are still drawn in PingFang, since Geist has none.
 - Before the rest is built on it, T003 checks it in WebKit on the Simulator, bold titles included.
 
 ### Fitting (FR-007)
 
-- **Numbers** — The functions that write 第 1 课, dates and lengths join the number to its words with U+00A0, which a line never breaks at. SC-006's space rule and the comparison with B count it as a space.
+- **Numbers** — What the functions for 第 1 课, dates and lengths write is shown inside a `whitespace-nowrap` span, so the phrase never breaks inside. A no-break space alone is not enough: a line may still break between 分 and 钟.
 - **The end of a title** — One helper keeps the last two Chinese characters of a text together with any marks after them, by wrapping them in a `whitespace-nowrap` span. It is used for every Title line of the list and for the titles the tutor writes (an outline point, a note's title, the list after 这次先不讲). A span is used and not `text-wrap: pretty`, which does not promise the same result in every browser.
 - **Latin words** — Text that may hold a long word keeps v2's `overflow-wrap`, and nothing uses `word-break: break-all`, so a word is moved whole and only one wider than the line breaks.
 - **Long titles** — In v2 the lesson's header is one `h1` that is cut as a whole, so a long subject name cuts 第 1 课 too. The subject's name is cut on its own and the lesson's number follows it whole.
@@ -112,6 +113,10 @@ v2.1 starts once v2's T012 is merged, so every v2 page exists and v2's words are
 
 With the scripted tutor and the fake provider, on the computer and at 390 px and 320 px unless a line says otherwise. Each check that something does not happen is run beside one where it does.
 
+### Hooks
+
+Each new hook (saves fail, a save held) and the clock hook: with `PLATO_TEST_HOOKS` unset and with `0`, its address answers not-found and every table is as before; with `1`, the same call works.
+
 ### SC-001 — The language choice
 
 - Picking 中文 saves it with no **Save** press; without a reload, the page's `lang` and `data-language` change, and a second browser context shows Chinese. A pick kept only in the browser fails this.
@@ -119,30 +124,35 @@ With the scripted tutor and the fake provider, on the computer and at 390 px and
 - The boxes keep unsaved text and **Save** keeps its state across a pick.
 - The fail hook on: the select goes back, with the message in the page's language, both ways. The hook off: the same pick is saved.
 - Two quick picks, with the first held by the hook, end on the last pick after a reload, both ways.
-- A new database and a v2 database read English; picking English turns every page back.
+- A new database, a v2 database and a v2 backup restored into v2.1 read English. A value Plato does not know, written by the test past the `CHECK`, reads English and breaks nothing. Picking English turns every page back.
 
 ### SC-002 — Every word
 
 - Each page and state of the wireframes, including each line under the box, each connection state and each dialog: the visible text, `aria-label`, `title`, `placeholder`, `alt` and the tab title hold no Latin word outside the spec's exceptions. Replacing one Chinese line of the list with its English fails it.
+- Each route's tab title equals its line of the wireframes' B13; a note's page takes the tutor's title, and not-found has its own.
 - The names of buttons, links and inputs in the accessibility tree are B14's.
 - In English, v2's tests pass unchanged.
 - A draft in the lesson box stays after the language is changed in another context and the page reloads. An English subject title stays English in Chinese Plato.
 
 ### SC-003 — The phone app's page
 
-On the Simulator, from a cold start and from the background, against the app's fake Plato, and the first two rows once against a real Plato started with test hooks (`PLATO_TEST_ADDRESS`), so the page and the app agree on `data-language`: never loaded, English; a Chinese page loaded, then unreachable, Chinese; the language changed on the computer with no page loaded since, still the old one; changed on the phone without a reload, the new one; the unlock page loaded in Chinese, Chinese; a failed first load counts as nothing. For each: **Try again**, the trying state, the pill and what VoiceOver gets.
+On the Simulator, from a cold start and from the background, against the app's fake Plato, and the first two rows once against a real Plato started with test hooks (`PLATO_TEST_ADDRESS`), so the page and the app agree on `data-language`: never loaded, English; a Chinese page loaded, then unreachable, Chinese; the language changed on the computer with no page loaded since, still the old one; changed on the phone without a reload, the new one; the unlock page loaded in Chinese, Chinese; a failed first load counts as nothing; a page with `lang="zh-Hans"` and no `data-language`, such as a proxy's error page, leaves the stored language as it was, beside the same page with `data-language`, which changes it. For each: **Try again**, the trying state, the pill and what VoiceOver gets.
 
 ### SC-004 — What the tutor is given
 
-The same scripted lesson run with Plato in Chinese and in English gives byte-identical `instructions` and `input` for every call; a language field added to the request fails it. In Chinese, a learner's English message and the tutor's English answer show as written, with Plato's words around them in Chinese.
+The same scripted lesson, starting a new subject so that v2 D68's first question is in it, run with Plato in Chinese and in English: each run records the scripted number of calls, and the two give byte-identical `instructions` and `input` for every call. A language field added to the request fails it. In Chinese, a learner's English message and the tutor's English answer show as written, with Plato's words around them in Chinese.
 
 ### SC-005 — Fit, dates and fonts
 
 - Every row of buttons and every line under the box: one line, no overflow, the same height and padding as in English. A 30-character line put in by the test fails it.
 - A 60-character subject title ends with "…" and 第 N 课 is whole, in the lesson's header and on Today.
-- Swept from 300 to 430 px, in Chromium and in WebKit: 第 1 课, 12 月 3 日, 2025 年 12 月 3 日 and 约 15 分钟 never break inside; a 12-letter word moves whole; a 40-character path breaks and the page does not scroll sideways; no Title line of the list, and not the wireframes' 这次先不讲 line, ends with one Chinese character alone. The same line without the helper fails at some widths. The sweep renders in one page.
+- The sweeps run from 300 to 430 px, in Chromium and in WebKit, rendered in one page. CI installs a Chinese font for them, and each sweep records the font Chinese was drawn in and fails if it is not a Chinese one.
+- 第 1 课, 12 月 3 日, 2025 年 12 月 3 日 and 约 15 分钟 never break inside. Each is placed so that it reaches the end of a line at 10 widths or more; without its span it fails.
+- A 12-letter word moves whole; "Tailscale。" moves with its mark; a 40-character path breaks and the page does not scroll sideways.
+- No Title line of the list, and not the wireframes' 这次先不讲 line, ends with one Chinese character alone, which includes one followed only by marks (你。). Every Title line of the list is swept. The 这次先不讲 line without the helper fails at some widths.
 - With the clock hook: 今天, 昨天, 12 月 3 日 and 2025 年 12 月 3 日 across midnight of the learning day and the turn of the year; the lengths of [Dates and lengths](#dates-and-lengths-fr-008).
-- `lang` is `zh-Hans`; the computed font list of Chinese text starts as [Fonts](#fonts-fr-006) says; no font file other than Geist's is requested.
+- `lang` is `zh-Hans`; the computed font list of the list's text starts as [Fonts](#fonts-fr-006) says, and the `@font-face` rule's `unicode-range` covers "…", the curly quotes, CJK punctuation and full-width forms. The request log shows Geist's file and no other font file.
+- In Chinese Plato, an English subject title with "’" and the tutor's English answer with "“…”" have the same widths as in English Plato, beside a line of the list whose “” use the face for Chinese marks.
 
 ### SC-006 — The word list
 
@@ -151,4 +161,4 @@ The same scripted lesson run with Plato in Chinese and in English gives byte-ide
 
 ## Open points
 
-1. **Words v2 added** — Found in T002 and added to the wireframes' B by the maintainer before T002 merges ([Words](#words-fr-002-fr-005)).
+1. **Words v2 added** — T002 starts by listing every word v2 shows that B does not have, and adds them all in one docs PR the maintainer merges before T002's code ([Words](#words-fr-002-fr-005)).

@@ -17,8 +17,9 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 - [ ] T001 [US1] The language and the word list (plan: [Language](plan.md#language-fr-001), [Words](plan.md#words-fr-002-fr-005)). Includes the column and its migration, the list with every line of the wireframes' B, `lang` and `data-language` on the root layout, the Language select in Preferences, shown only with test hooks ([Building it after v2](plan.md#building-it-after-v2)), and the two test hooks. Only Settings uses the list yet. Settle in `decisions.md` before starting the shape of the list in code, and how the test that compares it with B matches the lines that hold two words or a placeholder. Verify:
   - SC-001 on Settings: each line of the plan's SC-001 cases, the second browser, the boxes, the fail hook, the two quick picks, the defaults and the way back to English.
   - SC-006: both lines of the plan's cases.
+  - [Hooks](plan.md#hooks) for the two new hooks and the clock hook.
   - Without test hooks, Preferences has no Language select, and the setting cannot be changed by calling the action.
-- [ ] T002 [US1] Every page and message in Chinese (plan: [Words](plan.md#words-fr-002-fr-005), [Pages and messages](plan.md#pages-and-messages-fr-002), [The tutor](plan.md#the-tutor-fr-004)). Includes v2's `words.ts`, the unlock page, Connections, not-found, the dialogs, the names a screen reader gets, tab titles, the server's messages and the tutor's first question. A word not in the wireframes' B is added there first ([Open points](plan.md#open-points)). Verify:
+- [ ] T002 [US1] Every page and message in Chinese (plan: [Words](plan.md#words-fr-002-fr-005), [Pages and messages](plan.md#pages-and-messages-fr-002), [The tutor](plan.md#the-tutor-fr-004)). Includes v2's `words.ts`, the unlock page, Connections, not-found, the dialogs, the names a screen reader gets, tab titles, the server's messages and the tutor's first question. It starts with the one docs PR of words B does not have ([Open points](plan.md#open-points)). Verify:
   - SC-001: every route, the unlock page with no cookie and not-found, in the saved language before any script runs.
   - SC-002: each line of the plan's cases.
   - SC-004: both lines of the plan's cases.
@@ -34,7 +35,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 ## Phase 2 — Release
 
 - [ ] T005 Release checks.
-  - CI passes, with a test for every case of SC-001 to SC-006; QA lists which test covers which case.
+  - CI passes, with a test for every case of the plan's Cases to run except those on the Simulator and by hand; QA lists which test covers which case. The Simulator cases (SC-003, and the sweep in the phone app) are recorded in T003's and T004's PRs; the cases by hand are the lines below.
   - On a test copy of the release, QA goes through User Story 1 and the Edge Cases by hand, on desktop and on the phone with a build of the new app.
   - On the phone: the Chinese, "…" and the quotes are seen drawn in PingFang, and VoiceOver reads the "can't reach Plato" page in Chinese with the phone set to English. Who looked is recorded.
   - The maintainer looks at the 12 px text on her phone (spec, Assumptions). If she finds it hard to read, the size is brought to her before anything changes.
