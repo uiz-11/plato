@@ -822,6 +822,38 @@ describe("changing the outline in a lesson", () => {
     )
   })
 
+  it("counts only untaught points among the 40 it was shown: with 10 taught points first, the first 40 untaught are removed and the last 5 stay", async () => {
+    seed({
+      subjects: [
+        {
+          id: "s9",
+          points: [
+            ...Array.from({ length: 10 }, (_, i) => ({
+              id: `t${i}`,
+              text: `Taught ${i}`,
+              taughtDay: "2026-12-01",
+            })),
+            ...Array.from({ length: 45 }, (_, i) => ({
+              id: `u${i}`,
+              text: `Point ${i}`,
+            })),
+          ],
+          lessons: [{ id: "n1", number: 2, started: true }],
+        },
+      ],
+    })
+    fake.respondWith(
+      tutor({ pieces: [outline(["Brand new"], "", 15), question("Right?")] })
+    )
+    sayTo("n1", "m-0000003", "just one")
+    await idle()
+    expect(points().map((p) => p.text)).toEqual([
+      ...Array.from({ length: 10 }, (_, i) => `Taught ${i}`),
+      "Brand new",
+      ...Array.from({ length: 5 }, (_, i) => `Point ${40 + i}`),
+    ])
+  })
+
   it("judges a second outline of the same reply by what the tutor was shown: the 10 points it never saw stay, the point its first outline made may go", async () => {
     seed({
       subjects: [
