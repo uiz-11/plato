@@ -1,0 +1,200 @@
+"use client"
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react"
+
+import { savePreferences } from "@/app/actions/preferences"
+import { Button } from "@/components/ui/button"
+import { MEMORY_LIMIT, countText } from "@/lib/tutor/text-count"
+
+import { preferencesWords as W } from "./words"
+
+// The Preferences tab (v2 T009; wireframes F, S8; decisions D54 to D60). The
+// two texts live in a provider in the tabs' layout so that changing tabs
+// keeps what is not saved, and the provider takes the server's texts once, at
+// mount: nothing the server gives later replaces what the learner typed.
+
+type Kind = "learner" | "notes"
+type Texts = Record<Kind, string>
+type Flagged = Record<Kind, boolean>
+type Status = "idle" | "saving" | "saved" | "failed"
+
+interface Store {
+  text: Texts
+  saved: Texts
+  status: Status
+  /** Boxes the last Save refused as too long; the line stays until the text fits. */
+  flagged: Flagged
+  set: (kind: Kind, value: string) => void
+  save: () => Promise<Kind | null>
+}
+
+const Ctx = createContext<Store | null>(null)
+
+export function PreferencesProvider({
+  initial,
+  children,
+}: {
+  /** The server's texts. Read at mount only (D55). */
+  initial: Texts
+  children: ReactNode
+}) {
+  const [saved, setSaved] = useState<Texts>(initial)
+  const [text, setText] = useState<Texts>(initial)
+  const [status, setStatus] = useState<Status>("idle")
+  const [flagged, setFlagged] = useState<Flagged>({
+    learner: false,
+    notes: false,
+  })
+  const latest = useRef(text)
+  useEffect(() => {
+    latest.current = text
+  })
+
+  const store: Store = {
+    text,
+    saved,
+    status,
+    flagged,
+    set(kind, value) {
+      setText((t) => ({ ...t, [kind]: value }))
+      setStatus((s) => (s === "saving" ? s : "idle"))
+      // The line goes once the text fits; it does not come back until Save.
+      setFlagged((f) =>
+        f[kind] && countText(value) <= MEMORY_LIMIT
+          ? { ...f, [kind]: false }
+          : f
+      )
+    },
+    async save() {
+      const sent = latest.current
+      setStatus("saving")
+      try {
+        const r = await savePreferences(sent)
+        if (!r.ok) {
+          setStatus("idle")
+          setFlagged({
+            learner: r.tooLong.learner !== undefined,
+            notes: r.tooLong.notes !== undefined,
+          })
+          return r.tooLong.learner !== undefined ? "learner" : "notes"
+        }
+        const stored = { learner: r.learner, notes: r.notes }
+        setSaved(stored)
+        // Typing during the save keeps Save on and shows no "Saved".
+        const same =
+          latest.current.learner === sent.learner &&
+          latest.current.notes === sent.notes
+        setStatus(same ? "saved" : "idle")
+        setFlagged({ learner: false, notes: false })
+        return null
+      } catch {
+        setStatus("failed")
+        return null
+      }
+    },
+  }
+  return <Ctx.Provider value={store}>{children}</Ctx.Provider>
+}
+
+function useStore(): Store {
+  const s = useContext(Ctx)
+  if (!s) throw new Error("PreferencesProvider is missing")
+  return s
+}
+
+/** A box that grows with its text (D60). */
+function Box({
+  kind,
+  label,
+  boxRef,
+}: {
+  kind: Kind
+  label: string
+  boxRef: RefObject<HTMLTextAreaElement | null>
+}) {
+  const s = useStore()
+  const value = s.text[kind]
+  const id = `preferences-${kind}`
+  useLayoutEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    el.style.height = "auto"
+    // The border is outside `scrollHeight`, so without it the box would scroll.
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+  }, [value, boxRef])
+  const over = countText(value) - MEMORY_LIMIT
+  return (
+    <div className="flex flex-col">
+      <label htmlFor={id} className="mb-2 text-base font-medium">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        ref={boxRef}
+        value={value}
+        placeholder={W.empty}
+        rows={4}
+        // No maxLength: cutting text off breaks a Chinese keyboard and a
+        // paste (D56). Only Save checks the length.
+        onChange={(e) => s.set(kind, e.target.value)}
+        aria-invalid={s.flagged[kind] || undefined}
+        aria-describedby={s.flagged[kind] ? `${id}-over` : undefined}
+        className="w-full resize-none overflow-hidden rounded-lg border bg-background p-3 text-base leading-6 focus-ring md:text-sm"
+      />
+      {s.flagged[kind] && over > 0 && (
+        <p
+          id={`${id}-over`}
+          role="alert"
+          className="mt-1.5 text-sm leading-5 text-destructive"
+        >
+          {W.tooLong(over)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function PreferencesForm() {
+  const s = useStore()
+  const learner = useRef<HTMLTextAreaElement>(null)
+  const notes = useRef<HTMLTextAreaElement>(null)
+  const changed =
+    s.text.learner !== s.saved.learner || s.text.notes !== s.saved.notes
+  /** The cursor goes to the first box that is too long (F). */
+  function focusBox(kind: Kind) {
+    const el = (kind === "learner" ? learner : notes).current
+    el?.focus()
+    el?.setSelectionRange(el.value.length, el.value.length)
+  }
+  return (
+    <form
+      className="flex flex-col gap-6"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        const first = await s.save()
+        if (first) focusBox(first)
+      }}
+    >
+      <Box kind="learner" label={W.learner} boxRef={learner} />
+      <Box kind="notes" label={W.notes} boxRef={notes} />
+      <div className="flex items-center gap-3">
+        <Button type="submit" disabled={!changed || s.status === "saving"}>
+          {W.save}
+        </Button>
+        <span role="status" className="text-sm text-muted-foreground">
+          {s.status === "saved" && !changed ? W.saved : null}
+          {s.status === "failed" ? W.failed : null}
+        </span>
+      </div>
+    </form>
+  )
+}
