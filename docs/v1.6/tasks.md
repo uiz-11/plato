@@ -105,7 +105,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
   Record the results in `plan.md`.
 
-**Time reserved** — 3 days for QA after T001–T010 merge, not cut. Day 1 is for the test copy's part of SC-002 and ends with logging out and in and turning the computer off. The five launches then run over days 2 and 3, beside the rest of SC-001; a new phone build starts those 2 days again. The maintainer is needed on day 1, at the computer with her phone: to wake the computer from each of the two sleeps, to log out and in, and to turn the computer off, then on again and log in. On days 2 and 3 she opens the app five times. Sleep stops every session on the computer while it lasts, and logging out and turning it off end them, so the team saves its work first.
+**Time reserved** — an afternoon and evening of day 1 for QA after T001–T010 merge, and three launches on day 2; not cut. Day 1 is for the test copy's part of SC-002 and SC-001, then the maintainer's own Plato, and ends with the first and second launch of the app on it. The remaining three launches run on day 2, spread over the day, the first at least 24 hours after the first launch; a new phone build starts those again. The maintainer is needed on day 1, at the computer with her phone: to wake the computer from each of the two sleeps, to log out and in, and to turn the computer off, then on again and log in. On day 2 she opens the app three times. Sleep stops every session on the computer while it lasts, and logging out and turning it off end them, so the team saves its work first.
 
 ## Dependencies & Execution Order
 
