@@ -146,12 +146,12 @@ export function start(deps: CallDeps, lessonId: string): Answer {
       .from(point)
       .where(eq(point.subjectId, l.subjectId))
       .get()
-    const said = deps.db
+    const hasCall = deps.db
       .select({ id: turn.id })
       .from(turn)
       .where(eq(turn.lessonId, lessonId))
       .get()
-    if (hasPoints && !said && entryCount(deps.db, lessonId) === 0)
+    if (hasPoints && !hasCall && entryCount(deps.db, lessonId) === 0)
       startCall(deps, lessonId, {
         byLearner: true,
         notes: [

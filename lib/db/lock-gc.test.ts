@@ -19,13 +19,7 @@ it("lockOrExit's lock is still held after a garbage collection", () => {
   try {
     const out = execFileSync(
       process.execPath,
-      [
-        "--expose-gc",
-        "--experimental-strip-types",
-        "--input-type=module",
-        "-e",
-        script,
-      ],
+      ["--expose-gc", "--experimental-strip-types", "--input-type=module", "-e", script],
       { cwd: process.cwd(), encoding: "utf8" }
     )
     expect(out.trim()).toBe("HELD SQLITE_BUSY")

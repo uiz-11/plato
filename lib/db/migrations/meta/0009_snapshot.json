@@ -60,7 +60,11 @@
       "indexes": {
         "answer_note_course_kq_created": {
           "name": "answer_note_course_kq_created",
-          "columns": ["course_id", "key_question_id", "created_at"],
+          "columns": [
+            "course_id",
+            "key_question_id",
+            "created_at"
+          ],
           "isUnique": false
         }
       },
@@ -175,17 +179,25 @@
       "indexes": {
         "attempt_course_exercise": {
           "name": "attempt_course_exercise",
-          "columns": ["course_id", "exercise_id"],
+          "columns": [
+            "course_id",
+            "exercise_id"
+          ],
           "isUnique": false
         },
         "attempt_context_day": {
           "name": "attempt_context_day",
-          "columns": ["context", "day"],
+          "columns": [
+            "context",
+            "day"
+          ],
           "isUnique": false
         },
         "attempt_session": {
           "name": "attempt_session",
-          "columns": ["session_id"],
+          "columns": [
+            "session_id"
+          ],
           "isUnique": false
         }
       },
@@ -338,30 +350,42 @@
       "indexes": {
         "build_seq": {
           "name": "build_seq",
-          "columns": ["seq"],
+          "columns": [
+            "seq"
+          ],
           "isUnique": true
         },
         "build_one_active_per_request": {
           "name": "build_one_active_per_request",
-          "columns": ["request_id"],
+          "columns": [
+            "request_id"
+          ],
           "isUnique": true,
           "where": "\"build\".\"state\" IN ('queued', 'building', 'paused') AND \"build\".\"target_kind\" IN ('course', 'outline')"
         },
         "build_one_active_per_part": {
           "name": "build_one_active_per_part",
-          "columns": ["request_id", "target_kind", "target_id"],
+          "columns": [
+            "request_id",
+            "target_kind",
+            "target_id"
+          ],
           "isUnique": true,
           "where": "\"build\".\"state\" IN ('queued', 'building', 'paused') AND \"build\".\"target_kind\" IN ('lesson', 'checkpoint')"
         },
         "build_one_running_in_app": {
           "name": "build_one_running_in_app",
-          "columns": ["(1)"],
+          "columns": [
+            "(1)"
+          ],
           "isUnique": true,
           "where": "\"build\".\"state\" = 'building' AND \"build\".\"origin\" = 'app'"
         },
         "build_request": {
           "name": "build_request",
-          "columns": ["request_id"],
+          "columns": [
+            "request_id"
+          ],
           "isUnique": false
         }
       },
@@ -370,8 +394,12 @@
           "name": "build_request_id_course_request_id_fk",
           "tableFrom": "build",
           "tableTo": "course_request",
-          "columnsFrom": ["request_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "request_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -379,8 +407,12 @@
           "name": "build_registration_id_chatgpt_registration_id_fk",
           "tableFrom": "build",
           "tableTo": "chatgpt_registration",
-          "columnsFrom": ["registration_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "registration_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -486,7 +518,10 @@
       "indexes": {
         "build_activity_build": {
           "name": "build_activity_build",
-          "columns": ["build_id", "id"],
+          "columns": [
+            "build_id",
+            "id"
+          ],
           "isUnique": false
         }
       },
@@ -495,8 +530,12 @@
           "name": "build_activity_build_id_build_id_fk",
           "tableFrom": "build_activity",
           "tableTo": "build",
-          "columnsFrom": ["build_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "build_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -573,7 +612,9 @@
       "indexes": {
         "build_notice_pending": {
           "name": "build_notice_pending",
-          "columns": ["id"],
+          "columns": [
+            "id"
+          ],
           "isUnique": false,
           "where": "\"build_notice\".\"shown_at\" IS NULL"
         }
@@ -583,8 +624,12 @@
           "name": "build_notice_build_id_build_id_fk",
           "tableFrom": "build_notice",
           "tableTo": "build",
-          "columnsFrom": ["build_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "build_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -670,15 +715,22 @@
           "name": "build_stage_build_id_build_id_fk",
           "tableFrom": "build_stage",
           "tableTo": "build",
-          "columnsFrom": ["build_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "build_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "build_stage_build_id_stage_pk": {
-          "columns": ["build_id", "stage"],
+          "columns": [
+            "build_id",
+            "stage"
+          ],
           "name": "build_stage_build_id_stage_pk"
         }
       },
@@ -808,15 +860,22 @@
           "name": "build_step_build_id_build_id_fk",
           "tableFrom": "build_step",
           "tableTo": "build",
-          "columnsFrom": ["build_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "build_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "build_step_build_id_seq_pk": {
-          "columns": ["build_id", "seq"],
+          "columns": [
+            "build_id",
+            "seq"
+          ],
           "name": "build_step_build_id_seq_pk"
         }
       },
@@ -899,8 +958,12 @@
           "name": "chatgpt_connection_active_registration_id_chatgpt_registration_id_fk",
           "tableFrom": "chatgpt_connection",
           "tableTo": "chatgpt_registration",
-          "columnsFrom": ["active_registration_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "active_registration_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -993,7 +1056,9 @@
       "indexes": {
         "chatgpt_registration_client": {
           "name": "chatgpt_registration_client",
-          "columns": ["client_id"],
+          "columns": [
+            "client_id"
+          ],
           "isUnique": true
         }
       },
@@ -1086,14 +1151,19 @@
       "indexes": {
         "concept_schedule_due_day": {
           "name": "concept_schedule_due_day",
-          "columns": ["due_day"],
+          "columns": [
+            "due_day"
+          ],
           "isUnique": false
         }
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "concept_schedule_course_id_concept_id_pk": {
-          "columns": ["course_id", "concept_id"],
+          "columns": [
+            "course_id",
+            "concept_id"
+          ],
           "name": "concept_schedule_course_id_concept_id_pk"
         }
       },
@@ -1212,7 +1282,11 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "guess_answer_course_id_lesson_id_guess_id_pk": {
-          "columns": ["course_id", "lesson_id", "guess_id"],
+          "columns": [
+            "course_id",
+            "lesson_id",
+            "guess_id"
+          ],
           "name": "guess_answer_course_id_lesson_id_guess_id_pk"
         }
       },
@@ -1305,7 +1379,10 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "lesson_progress_course_id_lesson_id_pk": {
-          "columns": ["course_id", "lesson_id"],
+          "columns": [
+            "course_id",
+            "lesson_id"
+          ],
           "name": "lesson_progress_course_id_lesson_id_pk"
         }
       },
@@ -1412,7 +1489,9 @@
       "indexes": {
         "session_one_open": {
           "name": "session_one_open",
-          "columns": ["(1)"],
+          "columns": [
+            "(1)"
+          ],
           "isUnique": true,
           "where": "\"session\".\"ended_at\" IS NULL"
         }
