@@ -24,7 +24,7 @@ export const text = (t: string) => ({ type: "text", text: t })
 export const question = (t: string) => ({ type: "question", text: t })
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-export function useV2Server(portOffset: number) {
+export function serveV2(portOffset: number) {
   const PORT = Number(process.env.E2E_PORT ?? 3100) + portOffset
   const BASE = `http://127.0.0.1:${PORT}`
   let folder = ""

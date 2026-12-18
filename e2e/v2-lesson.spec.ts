@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test"
 
-import { question, sleep, text, tutor, useV2Server } from "./v2-harness"
+import { question, sleep, text, tutor, serveV2 } from "./v2-harness"
 
 // v2 T002: the lesson's page, through the built server and the scripted tutor
 // (plan: A turn, Text, code and formulas; wireframes A and B; D15 to D24).
 
 test.setTimeout(120_000)
-const s = useV2Server(7)
+const s = serveV2(7)
 
 test("a turn on the page: the learner's words, the tutor's pieces, the question in bold @phone", async ({
   page,
