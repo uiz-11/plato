@@ -206,6 +206,9 @@ test("the same words sent twice from one page are two messages", async ({
   await page.goto(`${s.BASE}/lesson/l1`)
   const box = page.getByRole("textbox", { name: "Your message" })
   for (let n = 1; n <= 2; n++) {
+    s.fake().respondWith(
+      tutor({ pieces: [text("ok"), question("Clear?")], holdMs: 50 })
+    )
     await box.fill("yes")
     await page.getByRole("button", { name: "Send" }).click()
     await expect(box).toHaveValue("")
