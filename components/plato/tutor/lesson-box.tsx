@@ -88,9 +88,7 @@ function LineUnder({
     case "usage_limit":
       return (
         <div className={row}>
-          {/* The longest line: the mark goes first on a 320 px window, where the
-              line would otherwise be as wide as the box (wireframes A). */}
-          <ChatGPTLogo className="mr-1.5 hidden size-3.5 min-[360px]:block" />
+          <ChatGPTLogo className="mr-1.5 size-3.5" />
           {words.usageLimit}
           <Dot />
           <ManageUsageLink className={link} />
