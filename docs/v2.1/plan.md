@@ -55,7 +55,8 @@ ios/Plato/                    The "can't reach Plato" page in both languages; So
 
 - `settings.language` is `en` or `zh`, `NOT NULL DEFAULT 'en'` with a `CHECK`. The migration adds it, so a new install and an upgraded v2 are English, and so is a v2 backup restored into v2.1.
 - One server function reads it for a request, cached per request. It needs no sign-in, since the unlock page uses it too, and a value it does not know reads as English.
-- Preferences starts with the Language select (wireframes A). Picking sends one server action; when it answers, `router.refresh()` renders the page again in the new language, `lang` and `data-language` included. The refresh keeps client state, so the two boxes keep their text and **Save** its state. If the refresh turns out not to update the attributes of `<html>`, the provider sets them. While a save is on its way, a new pick waits and only the latest one is sent after it, so two quick picks end on the last. If the save fails, the select goes back and the message comes in the language the page is in.
+- The root layout reads it, so the root layout is made dynamic (`export const dynamic = "force-dynamic"`). Otherwise `next build` prerenders `/_not-found` with the build machine's language baked in, and opens a database where the Docker and Mac builds have none.
+- Preferences starts with the Language select (wireframes A). Picking sends one server action; when it answers, `router.refresh()` renders the page again in the new language, `lang` and `data-language` included. The refresh keeps client state, so the two boxes keep their text and **Save** its state. While a save is on its way, a new pick waits and only the latest one is sent after it, so two quick picks end on the last. If the save fails, the select goes back and the message comes in the language the page is in.
 - Two test hooks: one makes the next saves fail, one holds the answer of a save until released.
 
 ### Words (FR-002, FR-005)
@@ -120,7 +121,7 @@ Each new hook (saves fail, a save held) and the clock hook: with `PLATO_TEST_HOO
 ### SC-001 — The language choice
 
 - Picking 中文 saves it with no **Save** press; without a reload, the page's `lang` and `data-language` change, and a second browser context shows Chinese. A pick kept only in the browser fails this.
-- Every route, the unlock page with no cookie and not-found included, comes from the server with `lang="zh-Hans"` and Chinese text before any script runs; with English saved, `lang="en"` and English.
+- Every route, the unlock page with no cookie and not-found included, comes from the server with `lang="zh-Hans"` and Chinese text before any script runs; with English saved, `lang="en"` and English. This runs on an app built with no database configured, so a page prerendered at build fails it.
 - The boxes keep unsaved text and **Save** keeps its state across a pick.
 - The fail hook on: the select goes back, with the message in the page's language, both ways. The hook off: the same pick is saved.
 - Two quick picks, with the first held by the hook, end on the last pick after a reload, both ways.

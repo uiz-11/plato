@@ -18,6 +18,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-001 on Settings: each line of the plan's SC-001 cases, the second browser, the boxes, the fail hook, the two quick picks, the defaults and the way back to English.
   - SC-006: both lines of the plan's cases.
   - [Hooks](plan.md#hooks) for the two new hooks and the clock hook.
+  - `next build` with no database configured succeeds, and on that build not-found, the unlock page and Settings come in the saved language.
   - Without test hooks, Preferences has no Language select, and the setting cannot be changed by calling the action.
 - [ ] T002 [US1] Every page and message in Chinese (plan: [Words](plan.md#words-fr-002-fr-005), [Pages and messages](plan.md#pages-and-messages-fr-002), [The tutor](plan.md#the-tutor-fr-004)). Includes v2's `words.ts`, the unlock page, Connections, not-found, the dialogs, the names a screen reader gets, tab titles, the server's messages and the tutor's first question. It starts with the one docs PR of words B does not have ([Open points](plan.md#open-points)). Verify:
   - SC-001: every route, the unlock page with no cookie and not-found, in the saved language before any script runs.
