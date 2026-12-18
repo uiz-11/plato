@@ -367,3 +367,80 @@ test("a piece full of HTML, links, images and formulas draws none of them and as
   await expect.poll(() => other).toEqual(["https://other.test/control.png"])
   await expect(entries.nth(1)).not.toHaveCount(0)
 })
+
+// D21: the page follows a long answer but keeps the learner's last message at
+// the top; scrolling up stops it until the next message. In a real browser,
+// on a phone-sized window too.
+test("a long answer is followed from the learner's message, and scrolling up stops it until the next message @phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 560 })
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  const long = (word: string) =>
+    Array.from(
+      { length: 14 },
+      (_, i) => `${word} line ${i} of a long answer.`
+    ).join("\n\n")
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const area = page.locator("[data-slot=lesson-entries]")
+  const box = page.getByRole("textbox", { name: "Your message" })
+  const send = async (words: string) => {
+    await box.fill(words)
+    await page.getByRole("button", { name: "Send" }).click()
+  }
+  // The learner's last message, as far from the top of the scrolling area as it is.
+  const gap = () =>
+    page.evaluate(() => {
+      const a = document.querySelector("[data-slot=lesson-entries]")!
+      const mine = a.querySelectorAll('[data-entry="learner"]')
+      const m = mine[mine.length - 1] as HTMLElement
+      return Math.round(
+        m.getBoundingClientRect().top - a.getBoundingClientRect().top
+      )
+    })
+  const top = () => area.evaluate((e) => Math.round(e.scrollTop))
+  const height = () => area.evaluate((e) => e.scrollHeight)
+
+  s.fake().respondWith(tutor({ pieces: [text(long("first"))], holdMs: 50 }))
+  await send("first message")
+  await expect(page.locator("[data-entry]")).toHaveCount(2)
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible({
+    timeout: 10_000,
+  })
+
+  // The second answer comes in three pieces, a second apart.
+  s.fake().respondWith(
+    tutor({
+      pieces: [text(long("second")), text(long("third")), question("Why?")],
+      holdMs: 1_000,
+    })
+  )
+  await send("second message")
+  // With two pieces in, the answer is longer than the window and the message
+  // is at the top, not scrolled past.
+  await expect(page.locator("[data-entry]")).toHaveCount(5, { timeout: 15_000 })
+  expect(await height()).toBeGreaterThan(560 * 2)
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(24)
+  expect(await top()).toBeGreaterThan(0)
+  // The learner scrolls up, and the writing goes on without moving the page.
+  await area.evaluate((e) => {
+    e.scrollTop = 0
+  })
+  await expect.poll(top).toBe(0)
+  const before = await height()
+  await expect(page.locator("[data-entry]")).toHaveCount(6, { timeout: 15_000 })
+  expect(await height()).toBeGreaterThan(before)
+  expect(await top()).toBe(0)
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible({
+    timeout: 10_000,
+  })
+
+  // Their next message brings the page back to following.
+  s.fake().respondWith(tutor({ pieces: [text(long("fourth"))], holdMs: 50 }))
+  await send("third message")
+  await expect(page.locator("[data-entry]")).toHaveCount(8)
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(24)
+  expect(await top()).toBeGreaterThan(0)
+})
