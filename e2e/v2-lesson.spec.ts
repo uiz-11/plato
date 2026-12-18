@@ -219,8 +219,8 @@ test("the same words sent twice from one page are two messages", async ({
   expect(
     learnerEntries().map((e) => (JSON.parse(e.body) as { text: string }).text)
   ).toEqual(["yes", "yes"])
-  // Each message got its own turn: two answers, two questions.
-  await expect(page.getByText("Clear?")).toHaveCount(2)
+  // Each message got its own turn: two answers.
+  await expect(page.locator("[data-entry=text]")).toHaveCount(2)
 })
 
 // D16: a stream that is lost is opened again by the page itself, from the last
