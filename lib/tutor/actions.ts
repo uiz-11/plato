@@ -9,7 +9,7 @@ import { lesson, point, turn } from "@/lib/db/schema"
 import { startCall, stopCall, type CallDeps } from "./call"
 import { decide, leaveLesson } from "./ending"
 import { wakeLesson } from "./events"
-import { signal } from "./limits"
+import { limitReached, signal } from "./limits"
 import {
   entryByClientId,
   entryCount,
@@ -90,6 +90,14 @@ export function say(
     if (!first) throw error
     return answer(deps, lessonId, 200, { id: first.id, duplicate: true })
   }
+  // Whether this is the last turn is decided here, once, after the message and
+  // its signal; the request and the end of the turn both read it (D91, D94).
+  if (limitReached(deps.db, lessonId))
+    deps.db
+      .update(lesson)
+      .set({ finalTurn: true })
+      .where(eq(lesson.id, lessonId))
+      .run()
   startCall(deps, lessonId, { byLearner: true })
   return answer(deps, lessonId, 200, { id: entryId })
 }

@@ -205,6 +205,60 @@ describe("the limit", () => {
     expect(devTexts(0).join("\\n")).toContain("0 minutes of it")
   })
 
+  it("decides the last turn once, when the message is taken: a message at 14:59 whose answer takes 20 s with the page in view goes on, and one at 15:00 is told to close and ends", async () => {
+    seed(lessonSeed(10))
+    here(deps, "l1")
+    present(14 * MIN + 40_000)
+    fake.respondWith(tutor({ pieces: [q()] }))
+    clock += 19_000
+    say(deps, "l1", { id: "m-0000001", text: "hi" })
+    clock += 20_000
+    here(deps, "l1") // the page signs while the tutor writes
+    await idle()
+    expect(devTexts(0).join("\n")).not.toContain(CLOSE_NOW)
+    expect(row().endedAt).toBeNull()
+    // The next message is at the limit: the tutor is told, though it writes while the page signs.
+    fake.respondWith(tutor({ pieces: [q()] }))
+    clock += 2_000
+    say(deps, "l1", { id: "m-0000002", text: "again" })
+    await idle()
+    expect(devTexts(1).join("\n")).toContain(CLOSE_NOW)
+    expect(row().endedAt).not.toBeNull()
+  })
+
+  it("keeps a turn that was not the last as it was through Try again, though the time passed meanwhile", async () => {
+    seed(lessonSeed(10))
+    here(deps, "l1")
+    present(14 * MIN + 40_000)
+    fake.respondWith({ status: 500 } as never, tutor({ pieces: [q()] }))
+    clock += 19_000
+    say(deps, "l1", { id: "m-0000001", text: "hi" })
+    await idle()
+    expect(row().finalTurn).toBe(false)
+    clock += 20_000
+    here(deps, "l1") // past 15:00 while it is failed
+    retry(deps, "l1", db.select().from(turn).all()[0].id)
+    await idle()
+    expect(devTexts(1).join("\n")).not.toContain(CLOSE_NOW)
+    expect(row().endedAt).toBeNull()
+  })
+
+  it("keeps the last turn through Try again and a Go on follow-up", async () => {
+    seed(lessonSeed(10))
+    here(deps, "l1")
+    present(15 * MIN)
+    fake.respondWith({ status: 500 } as never, tutor({ pieces: [q()] }))
+    say(deps, "l1", { id: "m-0000001", text: "last" })
+    await idle()
+    expect(row().finalTurn).toBe(true)
+    expect(row().endedAt).toBeNull()
+    clock += 20_000
+    retry(deps, "l1", db.select().from(turn).all()[0].id)
+    await idle()
+    expect(devTexts(1).join("\n")).toContain(CLOSE_NOW)
+    expect(row().endedAt).not.toBeNull()
+  })
+
   it("tells the tutor the time left in every turn of a lesson, and the close on no turn before the last", async () => {
     seed(lessonSeed(10))
     here(deps, "l1")
