@@ -19,7 +19,8 @@ import Database from "better-sqlite3"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { openDb } from "../db/client"
-import { migrate } from "../db/migrate"
+import { applyPendingRestore, backupDb, stageRestore } from "../db/files"
+import { migrate, migrationsFolder } from "../db/migrate"
 import {
   COURSE_FOLDERS,
   COURSE_TABLES,
@@ -228,14 +229,28 @@ describe("a whole run", () => {
     expect(copies()).toHaveLength(1)
     expect(state()).toBe(once)
   })
-  it("a data folder with no course data makes no copy and removes nothing", () => {
-    rmSync(data, { recursive: true })
-    mkdirSync(data)
-    migrateFile(join(data, "plato.db"))
+  it("a v1.6 database without courses makes no copy, and no course table is left", () => {
+    for (const f of COURSE_FOLDERS) rmSync(join(data, f), { recursive: true })
+    const db = new Database(join(data, "plato.db"))
+    db.pragma("foreign_keys = OFF")
+    for (const t of COURSE_TABLES) db.exec(`DELETE FROM "${t}"`)
+    db.close()
     const r = upgradeCourses(opts())
     expect(r.copied).toBeNull()
     expect(existsSync(join(data, "backups"))).toBe(false)
+    expect(r.dropped).toEqual(COURSE_TABLES)
+    for (const t of COURSE_TABLES) expect(tables()).not.toContain(t)
     expect(count("settings")).toBe(1)
+  })
+  it("a new install (no database at all) gets a database with no course table, and no copy", () => {
+    rmSync(data, { recursive: true })
+    mkdirSync(data)
+    const r = upgradeCourses(opts())
+    expect(r.copied).toBeNull()
+    expect(existsSync(join(data, "backups"))).toBe(false)
+    for (const t of COURSE_TABLES) expect(tables()).not.toContain(t)
+    for (const t of V2_TABLES) expect(tables()).toContain(t)
+    expect(tables()).toContain("settings")
   })
   it("never drops a table no list names, and reports it", () => {
     const db = new Database(join(data, "plato.db"))
@@ -615,6 +630,180 @@ describe("nothing is removed when the copy cannot be made or does not read back"
     ).toEqual([])
     const newer = join(data, "backups", copies()[0], "plato.db")
     expect(count("draft", newer)).toBe(2)
+  })
+})
+
+/** The migrations folder cut at `last` (an index), plus optional extra migrations. */
+function journalFolder(last: number, extra: { sql: string }[] = []): string {
+  const f = join(dir, `migrations-${last}-${extra.length}`)
+  cpSync(migrationsFolder, f, { recursive: true })
+  const file = join(f, "meta", "_journal.json")
+  const j = JSON.parse(readFileSync(file, "utf8")) as {
+    entries: {
+      idx: number
+      when: number
+      tag: string
+      version: string
+      breakpoints: boolean
+    }[]
+  }
+  j.entries = j.entries.filter((e) => e.idx <= last)
+  const top = j.entries.at(-1)!
+  extra.forEach((x, i) => {
+    const tag = `${String(top.idx + 1 + i).padStart(4, "0")}_test_${i}`
+    writeFileSync(join(f, `${tag}.sql`), x.sql)
+    j.entries.push({
+      ...top,
+      idx: top.idx + 1 + i,
+      when: top.when + 1000 * (i + 1),
+      tag,
+    })
+  })
+  writeFileSync(file, JSON.stringify(j))
+  return f
+}
+const migrateWith = (folder: string) => (path: string) => {
+  const db = openDb(path)
+  try {
+    migrate(db, folder)
+  } finally {
+    db.$client.close()
+  }
+}
+
+describe("migrations that change course rows between the copy and the drop", () => {
+  const killedAfterMigrate = (o: Options) =>
+    expect(() =>
+      upgradeCourses({
+        ...o,
+        stop: (p) => {
+          if (p === "migrated") throw new Error("killed")
+        },
+      })
+    ).toThrow("killed")
+
+  it("a migration that adds a column to a course table and changes its values: no second copy, and v1.6 still reads the first", () => {
+    const folder = journalFolder(12, [
+      {
+        sql: "ALTER TABLE `lesson_progress` ADD `note` text DEFAULT 'x' NOT NULL;--> statement-breakpoint\nUPDATE `lesson_progress` SET `updated_at` = `updated_at` + 1;",
+      },
+    ])
+    const o = opts({ migrate: migrateWith(folder) })
+    killedAfterMigrate(o)
+    const [first] = copies()
+    const bytes = sha(join(data, "backups", first, "plato.db"))
+    expect(count("__drizzle_migrations")).toBe(14)
+    expect(
+      count("__drizzle_migrations", join(data, "backups", first, "plato.db"))
+    ).toBe(12)
+    const r = upgradeCourses(o)
+    expect(r.copied).toBeNull()
+    expect(copies()).toEqual([first])
+    expect(r.dropped).toEqual(COURSE_TABLES)
+    // v1.6 still reads the first: untouched bytes, and the old column set.
+    expect(sha(join(data, "backups", first, "plato.db"))).toBe(bytes)
+    const c = new Database(join(data, "backups", first, "plato.db"), {
+      readonly: true,
+    })
+    expect(
+      (
+        c.prepare('PRAGMA table_info("lesson_progress")').all() as {
+          name: string
+        }[]
+      ).map((x) => x.name)
+    ).not.toContain("note")
+    c.close()
+  })
+  it("the same with a restored backup from before v1.5, whose rows the older migrations change", () => {
+    // A database at migration 0010 with an operator build, which 0011 deletes, and a
+    // column 0011 drops.
+    rmSync(join(data, "plato.db"))
+    const old = journalFolder(10)
+    migrateWith(old)(join(data, "plato.db"))
+    const db = new Database(join(data, "plato.db"))
+    db.exec(
+      "INSERT INTO course_request (id, text, created_at) VALUES ('r1', 'old', 1)"
+    )
+    db.exec(`INSERT INTO build (id, seq, request_id, origin, state, stage, queue_order, target_kind, created_at, updated_at)
+             VALUES ('op', 1, 'r1', 'operator', 'queued', 'key_questions', NULL, 'course', 1, 1)`)
+    db.close()
+    expect(tables()).toContain("course_request")
+    const o = opts({ previous: null })
+    killedAfterMigrate(o)
+    const [first] = copies()
+    expect(count("build", join(data, "backups", first, "plato.db"))).toBe(1)
+    expect(count("build")).toBe(0)
+    const r = upgradeCourses(o)
+    expect(r.copied).toBeNull()
+    expect(copies()).toEqual([first])
+    expect(r.dropped).toEqual(COURSE_TABLES)
+    expect(existsSync(join(data, "backups", first, "release.txt"))).toBe(false)
+  })
+  it("a copy that lacks a row the migration did not remove is still not held, even through the duplicate", () => {
+    const o = opts()
+    killedAfterMigrate(o)
+    const c = new Database(join(data, "backups", copies()[0], "plato.db"))
+    c.prepare("DELETE FROM answer_note").run()
+    c.close()
+    expect(holds(join(data, "backups", copies()[0]), o).rows).toEqual([
+      "answer_note",
+    ])
+  })
+})
+
+describe("backups and restores around the upgrade (T010)", () => {
+  it("a daily backup of a v2 database succeeds and restores into v2", () => {
+    upgradeCourses(opts())
+    const backup = join(dir, "daily.db")
+    backupDb(join(data, "plato.db"), backup)
+    expect(tables(backup)).toContain("subject")
+    const db = new Database(join(data, "plato.db"))
+    db.exec(
+      "INSERT INTO subject (id, name, created_at, last_worked_at) VALUES ('later', 'x', 1, 1)"
+    )
+    db.close()
+    const staged = stageRestore(
+      backup,
+      join(data, "plato.db"),
+      migrationsFolder
+    )
+    expect(existsSync(staged.staged)).toBe(true)
+    expect(
+      applyPendingRestore(join(data, "plato.db"), { migrationsFolder })?.status
+    ).toBe("restored")
+    expect(count("subject")).toBe(0)
+    for (const t of COURSE_TABLES) expect(tables()).not.toContain(t)
+  })
+  it("a v1.6 backup restores into v2 and is copied before its courses go; that copy names no release", () => {
+    // The running v2 has no courses; the learner restores a v1.6 backup.
+    upgradeCourses(opts({ previous: "abc123def456" }))
+    const backup = join(dir, "v16-backup.db")
+    cpSync(join(FIXTURE, "plato.db"), backup)
+    // A backup with an answer the first copy does not hold.
+    const b = new Database(backup)
+    b.exec(
+      "INSERT INTO draft (key, text, updated_at) VALUES ('from-backup', 'x', 1)"
+    )
+    b.close()
+    const target = join(data, "plato.db")
+    stageRestore(backup, target)
+    expect(applyPendingRestore(target, { migrationsFolder })?.status).toBe(
+      "restored"
+    )
+    expect(tables()).toContain("course_request")
+    // The restored database has the courses back; built/ and the sources come with the backup's own folders.
+    cpSync(join(FIXTURE, "built"), join(data, "built"), { recursive: true })
+    const r = upgradeCourses(
+      opts({ previous: null, now: () => NOW + 86_400_000 })
+    )
+    expect(r.copied).toBe("before-v2-20261221-100000")
+    expect(existsSync(join(data, "backups", r.copied!, "release.txt"))).toBe(
+      false
+    )
+    expect(copies()).toHaveLength(2)
+    for (const t of COURSE_TABLES) expect(tables()).not.toContain(t)
+    // The first copy still names its release.
+    expect(releasesToKeep(join(data, "backups"))).toEqual(["abc123def456"])
   })
 })
 

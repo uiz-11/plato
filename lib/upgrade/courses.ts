@@ -366,10 +366,11 @@ export function upgradeCourses(o: Options): Report {
   }
 
   // 2. Migrate, as at every start.
-  if (existsSync(dbPath)) {
-    o.migrate(dbPath)
-    stop("migrated")
-  }
+  // A new install has no database yet: migrating makes it, with no course
+  // data to copy, and the next step drops the course tables the old
+  // migrations made.
+  o.migrate(dbPath)
+  stop("migrated")
 
   // 4. Drop the course tables, in one transaction, if a complete copy holds them.
   // The rows and each folder need only a copy that holds them; a file added
