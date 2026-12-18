@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { eq } from "drizzle-orm"
+import { eq, isNotNull } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ChatGPTConnection } from "@/lib/chatgpt/connection"
@@ -278,6 +278,25 @@ describe("what a call is given", () => {
     expect(out).toContain("[t10]") // due, though taught long ago
     expect(out).toContain("[t54]") // the most recently taught
     expect(out).not.toContain("[t11]") // taught long ago, not due
+  })
+
+  it("shows a point due today, ahead of the recently taught; points taught the same day, the later position first; each line has its point's own number", () => {
+    addPoints(45, "t", 10, true)
+    db.update(point)
+      .set({ taughtDay: "2026-12-10" })
+      .where(isNotNull(point.taughtDay))
+      .run()
+    db.update(point)
+      .set({ dueDay: "2026-12-18", taughtDay: "2026-10-01" })
+      .where(eq(point.id, "t10"))
+      .run()
+    const out = outlineText(db, "s1", "2026-12-18")
+    expect(out).toContain("[t10]") // due exactly today
+    // s1's own p3 untaught and p1 due, t10 due, then 37 of the 44 taught on the
+    // same day: the 37 latest, t18 to t54.
+    expect(out).not.toContain("[t17]")
+    expect(out).toContain("18. [t18] ")
+    expect(out).toContain("54. [t54] ")
   })
 })
 

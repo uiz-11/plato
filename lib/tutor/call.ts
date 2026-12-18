@@ -177,7 +177,7 @@ async function run(
   const points = pointIdsOf(db, l.subjectId)
   // The points the tutor is shown, once for the whole reply: a second outline
   // in it is judged by what the tutor saw, not by what the first one made (D74).
-  const shown = shownPointIds(db, l.subjectId, today(deps.now()))
+  const shown = shownPointIds(db, l.subjectId)
   // One scanner for each output item: two `page` calls in a response are two
   // argument streams, and neither may run into the other.
   const scanners = new Map<number, PieceScanner>()

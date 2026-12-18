@@ -2,7 +2,7 @@
 // One function builds a call's input from one subject's rows and the two
 // memory texts, so nothing of another subject can get in (FR-014).
 
-import { and, asc, eq, lt } from "drizzle-orm"
+import { and, asc, eq, isNull, lt } from "drizzle-orm"
 
 import type { InputItem, Tool } from "@/lib/chatgpt/responses"
 import type { Db } from "@/lib/db/client"
@@ -188,17 +188,21 @@ export function shownPoints(all: PointRow[], day: string): PointRow[] {
     .sort(byPosition)
 }
 
-/** The ids of the points the tutor is shown for this subject (D67, D74). */
-export function shownPointIds(
-  db: Db,
-  subjectId: string,
-  day: string
-): Set<string> {
+/**
+ * The ids of the untaught points the tutor is shown (D67, D74): untaught points
+ * come first in what it is shown, so these are the first 40 of them in order.
+ * Taught points are never removed by an outline change, so only these matter.
+ */
+export function shownPointIds(db: Db, subjectId: string): Set<string> {
   return new Set(
-    shownPoints(
-      db.select().from(point).where(eq(point.subjectId, subjectId)).all(),
-      day
-    ).map((p) => p.id)
+    db
+      .select({ id: point.id })
+      .from(point)
+      .where(and(eq(point.subjectId, subjectId), isNull(point.taughtDay)))
+      .orderBy(asc(point.position))
+      .limit(OUTLINE_POINTS)
+      .all()
+      .map((p) => p.id)
   )
 }
 
