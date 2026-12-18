@@ -60,11 +60,7 @@
       "indexes": {
         "answer_note_course_kq_created": {
           "name": "answer_note_course_kq_created",
-          "columns": [
-            "course_id",
-            "key_question_id",
-            "created_at"
-          ],
+          "columns": ["course_id", "key_question_id", "created_at"],
           "isUnique": false
         }
       },
@@ -179,25 +175,17 @@
       "indexes": {
         "attempt_course_exercise": {
           "name": "attempt_course_exercise",
-          "columns": [
-            "course_id",
-            "exercise_id"
-          ],
+          "columns": ["course_id", "exercise_id"],
           "isUnique": false
         },
         "attempt_context_day": {
           "name": "attempt_context_day",
-          "columns": [
-            "context",
-            "day"
-          ],
+          "columns": ["context", "day"],
           "isUnique": false
         },
         "attempt_session": {
           "name": "attempt_session",
-          "columns": [
-            "session_id"
-          ],
+          "columns": ["session_id"],
           "isUnique": false
         }
       },
@@ -285,19 +273,14 @@
       "indexes": {
         "concept_schedule_due_day": {
           "name": "concept_schedule_due_day",
-          "columns": [
-            "due_day"
-          ],
+          "columns": ["due_day"],
           "isUnique": false
         }
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "concept_schedule_course_id_concept_id_pk": {
-          "columns": [
-            "course_id",
-            "concept_id"
-          ],
+          "columns": ["course_id", "concept_id"],
           "name": "concept_schedule_course_id_concept_id_pk"
         }
       },
@@ -409,11 +392,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "guess_answer_course_id_lesson_id_guess_id_pk": {
-          "columns": [
-            "course_id",
-            "lesson_id",
-            "guess_id"
-          ],
+          "columns": ["course_id", "lesson_id", "guess_id"],
           "name": "guess_answer_course_id_lesson_id_guess_id_pk"
         }
       },
@@ -506,10 +485,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "lesson_progress_course_id_lesson_id_pk": {
-          "columns": [
-            "course_id",
-            "lesson_id"
-          ],
+          "columns": ["course_id", "lesson_id"],
           "name": "lesson_progress_course_id_lesson_id_pk"
         }
       },
@@ -609,9 +585,7 @@
       "indexes": {
         "session_one_open": {
           "name": "session_one_open",
-          "columns": [
-            "(1)"
-          ],
+          "columns": ["(1)"],
           "isUnique": true,
           "where": "\"session\".\"ended_at\" IS NULL"
         }

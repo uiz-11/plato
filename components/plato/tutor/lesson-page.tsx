@@ -35,7 +35,6 @@ import { words } from "./words"
 
 export interface LessonPageProps {
   lessonId: string
-  title: string
   entries: EntryView[]
   state: StateView
 }
@@ -59,12 +58,7 @@ async function post(lessonId: string, action: string, body: unknown) {
   })
 }
 
-export function LessonPage({
-  lessonId,
-  title,
-  entries,
-  state,
-}: LessonPageProps) {
+export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
   const router = useRouter()
   const [page, dispatch] = useReducer(pageReducer, {
     entries,
@@ -212,7 +206,7 @@ export function LessonPage({
         >
           <XIcon className="size-5" />
         </button>
-        <h1 className="truncate text-base font-semibold">{title}</h1>
+        <h1 className="truncate text-base font-semibold">{page.state.title}</h1>
       </header>
       <div
         ref={area}

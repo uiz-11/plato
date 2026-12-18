@@ -16,7 +16,13 @@ const e = (id: number, who: "tutor" | "learner" = "tutor"): EntryView => ({
   clientId: null,
   text: `t${id}`,
 })
-const quiet = { writing: false, callId: null, failure: null, ended: false }
+const quiet: StateView = {
+  writing: false,
+  callId: null,
+  failure: null,
+  ended: false,
+  title: "Istio",
+}
 const start = (): PageState => ({ entries: [], state: quiet, lost: false })
 
 describe("the page's state (D16, D17)", () => {

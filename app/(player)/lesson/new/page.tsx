@@ -21,7 +21,6 @@ export default function Page() {
   return (
     <LessonPage
       lessonId="new"
-      title={words.newSubject}
       entries={[
         {
           id: 0,
@@ -31,7 +30,13 @@ export default function Page() {
           text: FIRST_QUESTION,
         },
       ]}
-      state={{ writing: false, callId: null, failure: null, ended: false }}
+      state={{
+        writing: false,
+        callId: null,
+        failure: null,
+        ended: false,
+        title: words.newSubject,
+      }}
     />
   )
 }

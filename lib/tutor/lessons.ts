@@ -15,6 +15,7 @@ import {
 } from "@/lib/db/schema"
 
 import { wakeLesson } from "./events"
+import { lessonTitle } from "./title"
 import type { Piece } from "./pieces"
 
 export interface LessonState {
@@ -23,6 +24,8 @@ export interface LessonState {
   callId: string | null
   failure: LessonFailure | null
   ended: boolean
+  /** The page's header: it changes when the subject is named and the lesson starts (D77). */
+  title: string
 }
 
 export interface EntryEvent {
@@ -47,7 +50,14 @@ export function readState(db: Db, lessonId: string): LessonState | null {
     .get()
   let callId = running?.id ?? null
   if (!callId && row.failure) callId = lastFailedTurn(db, lessonId)
+  const name =
+    db
+      .select({ name: subject.name })
+      .from(subject)
+      .where(eq(subject.id, row.subjectId))
+      .get()?.name ?? null
   return {
+    title: lessonTitle(name, row.number, row.startedAt !== null),
     writing: running !== undefined,
     callId,
     failure: row.failure,

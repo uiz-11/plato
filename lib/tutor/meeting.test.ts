@@ -25,6 +25,7 @@ import { FIRST_QUESTION, say, sayNew } from "./actions"
 import { idle, type CallDeps } from "./call"
 import { MATERIAL_CHARS, MEMORY_CHARS, outlineText } from "./context"
 import { openNextLesson } from "./meeting"
+import { readState } from "./lessons"
 import { seedV2, type Seed } from "./seed"
 
 // The meeting, the outline, and what a call is given (v2 T004; plan: The
@@ -456,6 +457,8 @@ describe("agreeing to the outline", () => {
     expect(l.agreedAt).not.toBeNull()
     expect(l.startedAt).not.toBeNull()
     expect(l.title).toBe("Why a helper")
+    // The page's header follows: named, then the lesson's number once it starts.
+    expect(readState(db, id)!.title).toBe("Istio · Lesson 1")
     expect(requests()).toHaveLength(3)
     expect(devTexts(0)[0]).toContain("This is a meeting")
     expect(devTexts(2)[0]).toContain("This is a lesson")

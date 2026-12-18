@@ -16,12 +16,5 @@ export default async function Page(props: PageProps<"/lesson/[id]">) {
   const { id } = await props.params
   const data = getLessonPage(id)
   if (!data) notFound()
-  return (
-    <LessonPage
-      lessonId={id}
-      title={data.title}
-      entries={data.entries}
-      state={data.state}
-    />
-  )
+  return <LessonPage lessonId={id} entries={data.entries} state={data.state} />
 }
