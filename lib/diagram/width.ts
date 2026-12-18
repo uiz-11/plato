@@ -11,10 +11,11 @@ export function characters(text: string): string[] {
   return Array.from(segmenter.segment(text), (s) => s.segment)
 }
 
-const WIDE_SCRIPT = /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul}|\p{Script=Bopomofo}/u
+const WIDE_SCRIPT =
+  /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul}|\p{Script=Bopomofo}/u
 // Full-width marks: CJK symbols and punctuation, and the full-width forms.
-const FULL_WIDTH = /[　-〿！-｠￠-￦]/u
-const EMOJI = /\p{Emoji_Presentation}|️|⃣/u
+const FULL_WIDTH = /[\u3000-\u303f\uff01-\uff60\uffe0-\uffe6]/u
+const EMOJI = /\p{Emoji_Presentation}|\ufe0f|\u20e3/u
 
 type Kind = "wide" | "emoji" | "other"
 

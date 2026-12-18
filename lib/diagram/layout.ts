@@ -28,6 +28,8 @@ export const SPREAD = 10
 export const CORNER = 4
 export const LIES_ON_NEAR = 4
 export const LIES_ON_LEN = 12
+/** Kept under LIES_ON_LEN, so that a page that rounds a point a little never measures more than 12. */
+export const LIES_ON_MARGIN = 0.5
 /** D29 */
 export const WORDS_CLEAR = 3
 /** plan: an arrow is at least 20 px long. */
@@ -119,10 +121,16 @@ function segsIntersect(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
   const d2 = cross(c, d, b)
   const d3 = cross(a, b, c)
   const d4 = cross(a, b, d)
-  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0)))
+  if (
+    ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+    ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
+  )
     return true
   const on = (p: Pt, q: Pt, r: Pt) =>
-    Math.min(p.x, q.x) <= r.x && r.x <= Math.max(p.x, q.x) && Math.min(p.y, q.y) <= r.y && r.y <= Math.max(p.y, q.y)
+    Math.min(p.x, q.x) <= r.x &&
+    r.x <= Math.max(p.x, q.x) &&
+    Math.min(p.y, q.y) <= r.y &&
+    r.y <= Math.max(p.y, q.y)
   return (
     (d1 === 0 && on(c, d, a)) ||
     (d2 === 0 && on(c, d, b)) ||
@@ -146,7 +154,8 @@ const corners = (r: Rect): Pt[] => [
 export function segHitsRect(a: Pt, b: Pt, r: Rect): boolean {
   if (pointInRect(a, r) || pointInRect(b, r)) return true
   const c = corners(r)
-  for (let i = 0; i < 4; i++) if (segsIntersect(a, b, c[i], c[(i + 1) % 4])) return true
+  for (let i = 0; i < 4; i++)
+    if (segsIntersect(a, b, c[i], c[(i + 1) % 4])) return true
   return false
 }
 
@@ -158,7 +167,12 @@ export function distSegRect(a: Pt, b: Pt, r: Rect): number {
   for (let i = 0; i < 4; i++) {
     const p = c[i]
     const q = c[(i + 1) % 4]
-    d = Math.min(d, distPointSeg(a, p, q), distPointSeg(b, p, q), distPointSeg(p, a, b))
+    d = Math.min(
+      d,
+      distPointSeg(a, p, q),
+      distPointSeg(b, p, q),
+      distPointSeg(p, a, b)
+    )
   }
   return d
 }
@@ -174,7 +188,11 @@ function pointInTriangle(p: Pt, [a, b, c]: [Pt, Pt, Pt]): boolean {
 
 function distPointTriangle(p: Pt, t: [Pt, Pt, Pt]): number {
   if (pointInTriangle(p, t)) return 0
-  return Math.min(distPointSeg(p, t[0], t[1]), distPointSeg(p, t[1], t[2]), distPointSeg(p, t[2], t[0]))
+  return Math.min(
+    distPointSeg(p, t[0], t[1]),
+    distPointSeg(p, t[1], t[2]),
+    distPointSeg(p, t[2], t[0])
+  )
 }
 
 function distSegTriangle(a: Pt, b: Pt, t: [Pt, Pt, Pt]): number {
@@ -184,7 +202,12 @@ function distSegTriangle(a: Pt, b: Pt, t: [Pt, Pt, Pt]): number {
     const p = t[i]
     const q = t[(i + 1) % 3]
     if (segsIntersect(a, b, p, q)) return 0
-    d = Math.min(d, distPointSeg(a, p, q), distPointSeg(b, p, q), distPointSeg(p, a, b))
+    d = Math.min(
+      d,
+      distPointSeg(a, p, q),
+      distPointSeg(b, p, q),
+      distPointSeg(p, a, b)
+    )
   }
   return d
 }
@@ -193,30 +216,59 @@ function distRectTriangle(r: Rect, t: [Pt, Pt, Pt]): number {
   if (t.some((p) => pointInRect(p, r))) return 0
   const c = corners(r)
   let d = Infinity
-  for (let i = 0; i < 4; i++) d = Math.min(d, distSegTriangle(c[i], c[(i + 1) % 4], t))
+  for (let i = 0; i < 4; i++)
+    d = Math.min(d, distSegTriangle(c[i], c[(i + 1) % 4], t))
   return d
 }
 
 const rectsMeet = (a: Rect, b: Rect, gap = 0) =>
-  a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap
+  a.x < b.x + b.w + gap &&
+  b.x < a.x + a.w + gap &&
+  a.y < b.y + b.h + gap &&
+  b.y < a.y + a.h + gap
 
 /** The line of an arrow: from its start to the base of its head. */
 export function lineOf(a: DrawnArrow): [Pt, Pt] {
-  return [a.start, { x: (a.head[1].x + a.head[2].x) / 2, y: (a.head[1].y + a.head[2].y) / 2 }]
+  return [
+    a.start,
+    { x: (a.head[1].x + a.head[2].x) / 2, y: (a.head[1].y + a.head[2].y) / 2 },
+  ]
 }
 
 /** How much of arrow a (start to tip) is within `near` px of arrow b, head included. */
-export function lengthNear(a: DrawnArrow, b: DrawnArrow, near = LIES_ON_NEAR): number {
+export function lengthNear(
+  a: DrawnArrow,
+  b: DrawnArrow,
+  near = LIES_ON_NEAR
+): number {
   const v = sub(a.tip, a.start)
   const l = len(v)
   if (!l) return 0
-  const steps = Math.ceil(l / 0.5)
+  // Nothing of b is near a's box: none of a is near b.
+  const xs = [b.start.x, b.tip.x, ...b.head.map((p) => p.x)]
+  const ys = [b.start.y, b.tip.y, ...b.head.map((p) => p.y)]
+  if (
+    Math.max(a.start.x, a.tip.x) < Math.min(...xs) - near ||
+    Math.min(a.start.x, a.tip.x) > Math.max(...xs) + near ||
+    Math.max(a.start.y, a.tip.y) < Math.min(...ys) - near ||
+    Math.min(a.start.y, a.tip.y) > Math.max(...ys) + near
+  )
+    return 0
+  // The middles of pieces 0.1 px long.
+  const steps = Math.ceil(l / 0.1)
   let n = 0
-  for (let i = 0; i <= steps; i++) {
-    const p = { x: a.start.x + (v.x * i) / steps, y: a.start.y + (v.y * i) / steps }
-    if (distPointSeg(p, b.start, b.tip) <= near || distPointTriangle(p, b.head) <= near) n++
+  for (let i = 0; i < steps; i++) {
+    const p = {
+      x: a.start.x + (v.x * (i + 0.5)) / steps,
+      y: a.start.y + (v.y * (i + 0.5)) / steps,
+    }
+    if (
+      distPointSeg(p, b.start, b.tip) <= near ||
+      distPointTriangle(p, b.head) <= near
+    )
+      n++
   }
-  return (n * l) / (steps + 1)
+  return (n * l) / steps
 }
 
 // --- the checks (plan: Diagrams; D28, D29) ----------------------------------
@@ -233,9 +285,15 @@ export type Rule =
 const ruleChecks: Record<Rule, (d: Drawn) => boolean> = {
   inside: (d) =>
     d.boxes.every((b) => b.x >= 0 && b.x + b.w <= d.width) &&
-    d.arrows.every((a) => !a.words || (a.words.x >= 0 && a.words.x + a.words.w <= d.width)),
-  "boxes-overlap": (d) => d.boxes.every((b, i) => d.boxes.every((c, j) => j <= i || !rectsMeet(b, c))),
-  "words-leave-box": (d) => d.boxes.every((b) => pxOf(b.words) + 2 * CORNER <= b.w),
+    d.arrows.every(
+      (a) => !a.words || (a.words.x >= 0 && a.words.x + a.words.w <= d.width)
+    ),
+  "boxes-overlap": (d) =>
+    d.boxes.every((b, i) =>
+      d.boxes.every((c, j) => j <= i || !rectsMeet(b, c))
+    ),
+  "words-leave-box": (d) =>
+    d.boxes.every((b) => pxOf(b.words) + 2 * CORNER <= b.w),
   "arrow-crosses-box": (d) =>
     d.arrows.every((a) =>
       d.boxes.every((b) => {
@@ -245,13 +303,20 @@ const ruleChecks: Record<Rule, (d: Drawn) => boolean> = {
     ),
   "arrow-lies-on-arrow": (d) =>
     d.arrows.every((a, i) =>
-      d.arrows.every((b, j) => j === i || lengthNear(a, b) <= LIES_ON_LEN)
+      d.arrows.every(
+        (b, j) => j === i || lengthNear(a, b) <= LIES_ON_LEN - LIES_ON_MARGIN
+      )
     ),
   "arrow-words-touch": (d) => {
     const words = d.arrows.flatMap((a) => (a.words ? [a.words] : []))
-    return words.every((w, i) => wordsClear(w, d.boxes, d.arrows) && words.every((o, j) => j === i || !rectsMeet(w, o, 1)))
+    return words.every(
+      (w, i) =>
+        wordsClear(w, d.boxes, d.arrows) &&
+        words.every((o, j) => j === i || !rectsMeet(w, o, 1))
+    )
   },
-  "arrow-too-short": (d) => d.arrows.every((a) => len(sub(a.tip, a.start)) >= MIN_ARROW),
+  "arrow-too-short": (d) =>
+    d.arrows.every((a) => len(sub(a.tip, a.start)) >= MIN_ARROW),
 }
 
 export const RULES = Object.keys(ruleChecks) as Rule[]
@@ -285,7 +350,11 @@ function longestRanks(ids: string[], arrows: Arrow[]): Ranks {
   return r
 }
 
-function bfsRanks(ids: string[], next: (id: string) => string[], starts: string[]): Ranks {
+function bfsRanks(
+  ids: string[],
+  next: (id: string) => string[],
+  starts: string[]
+): Ranks {
   const r: Ranks = new Map()
   const run = (from: string[]) => {
     const q = [...from]
@@ -306,7 +375,11 @@ function bfsRanks(ids: string[], next: (id: string) => string[], starts: string[
 
 function shortestRanks(ids: string[], arrows: Arrow[]): Ranks {
   const sources = ids.filter((id) => !arrows.some((a) => a.to === id))
-  return bfsRanks(ids, (u) => arrows.filter((a) => a.from === u).map((a) => a.to), sources.length ? sources : [ids[0]])
+  return bfsRanks(
+    ids,
+    (u) => arrows.filter((a) => a.from === u).map((a) => a.to),
+    sources.length ? sources : [ids[0]]
+  )
 }
 
 function distanceRanks(ids: string[], arrows: Arrow[]): Ranks {
@@ -324,26 +397,47 @@ function layersOf(ids: string[], r: Ranks): string[][] {
 
 function permutations<T>(xs: T[]): T[][] {
   if (xs.length < 2) return [xs]
-  return xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p]))
+  return xs.flatMap((x, i) =>
+    permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])
+  )
 }
 
 function product<T>(lists: T[][]): T[][] {
-  return lists.reduce<T[][]>((acc, l) => acc.flatMap((a) => l.map((x) => [...a, x])), [[]])
+  return lists.reduce<T[][]>(
+    (acc, l) => acc.flatMap((a) => l.map((x) => [...a, x])),
+    [[]]
+  )
 }
 
 /** Crossings of straight lines between box centres, for ordering (D27). */
 function crossings(order: string[][], arrows: Arrow[]): number {
   const pos = new Map<string, Pt>()
   order.forEach((layer, i) =>
-    layer.forEach((id, j) => pos.set(id, { x: i * 100, y: (j - (layer.length - 1) / 2) * 50 }))
+    layer.forEach((id, j) =>
+      pos.set(id, { x: i * 100, y: (j - (layer.length - 1) / 2) * 50 })
+    )
   )
   let n = 0
   for (let i = 0; i < arrows.length; i++)
     for (let j = i + 1; j < arrows.length; j++) {
       const a = arrows[i]
       const b = arrows[j]
-      if (a.from === b.from || a.from === b.to || a.to === b.from || a.to === b.to) continue
-      if (segsIntersect(pos.get(a.from)!, pos.get(a.to)!, pos.get(b.from)!, pos.get(b.to)!)) n++
+      if (
+        a.from === b.from ||
+        a.from === b.to ||
+        a.to === b.from ||
+        a.to === b.to
+      )
+        continue
+      if (
+        segsIntersect(
+          pos.get(a.from)!,
+          pos.get(a.to)!,
+          pos.get(b.from)!,
+          pos.get(b.to)!
+        )
+      )
+        n++
     }
   return n
 }
@@ -358,7 +452,8 @@ interface Unit {
   w: number
 }
 
-const boxWidth = (words: string) => Math.max(BOX_MIN_W, Math.ceil(pxOf(words)) + 2 * BOX_PAD)
+const boxWidth = (words: string) =>
+  Math.max(BOX_MIN_W, Math.ceil(pxOf(words)) + 2 * BOX_PAD)
 
 function unitOf(box: Box): Unit {
   const mainW = boxWidth(box.words)
@@ -374,10 +469,25 @@ interface Placed {
   anchor: Map<string, DrawnBox>
 }
 
-function placeUnit(u: Unit, x: number, y: number, smallLeft: boolean, out: Placed) {
+function placeUnit(
+  u: Unit,
+  x: number,
+  y: number,
+  smallLeft: boolean,
+  out: Placed
+) {
   const b = u.box
   const mainX = smallLeft && b.small ? x + u.smallW + SMALL_GAP : x
-  const main: DrawnBox = { id: b.id, words: b.words, look: b.look, small: false, x: mainX, y, w: u.mainW, h: BOX_H }
+  const main: DrawnBox = {
+    id: b.id,
+    words: b.words,
+    look: b.look,
+    small: false,
+    x: mainX,
+    y,
+    w: u.mainW,
+    h: BOX_H,
+  }
   out.boxes.push(main)
   out.anchor.set(b.id, main)
   if (b.small) {
@@ -396,9 +506,15 @@ function placeUnit(u: Unit, x: number, y: number, smallLeft: boolean, out: Place
   }
 }
 
-function placeLR(order: string[][], units: Map<string, Unit>, arrows: Arrow[]): Placed | null {
+function placeLR(
+  order: string[][],
+  units: Map<string, Unit>,
+  arrows: Arrow[]
+): Placed | null {
   const k = order.length
-  const colW = order.map((col) => Math.max(...col.map((id) => units.get(id)!.w)))
+  const colW = order.map((col) =>
+    Math.max(...col.map((id) => units.get(id)!.w))
+  )
   const total = colW.reduce((a, b) => a + b, 0)
   const room = CANVAS_W - 2 * EDGE
   if (total > room) return null
@@ -406,9 +522,13 @@ function placeLR(order: string[][], units: Map<string, Unit>, arrows: Arrow[]): 
   const layerOf = new Map<string, number>()
   order.forEach((col, i) => col.forEach((id) => layerOf.set(id, i)))
   const colGap = order.map((col) =>
-    arrows.some((a) => col.includes(a.from) && col.includes(a.to)) ? SAME_LAYER_GAP : COLUMN_GAP
+    arrows.some((a) => col.includes(a.from) && col.includes(a.to))
+      ? SAME_LAYER_GAP
+      : COLUMN_GAP
   )
-  const heights = order.map((col, i) => col.length * BOX_H + (col.length - 1) * colGap[i])
+  const heights = order.map(
+    (col, i) => col.length * BOX_H + (col.length - 1) * colGap[i]
+  )
   const H = Math.max(...heights)
   const out: Placed = { boxes: [], anchor: new Map() }
   let x = k > 1 ? EDGE : (CANVAS_W - colW[0]) / 2
@@ -416,7 +536,8 @@ function placeLR(order: string[][], units: Map<string, Unit>, arrows: Arrow[]): 
     let y = (H - heights[i]) / 2
     for (const id of col) {
       const u = units.get(id)!
-      const ux = i === 0 ? x : i === k - 1 ? x + colW[i] - u.w : x + (colW[i] - u.w) / 2
+      const ux =
+        i === 0 ? x : i === k - 1 ? x + colW[i] - u.w : x + (colW[i] - u.w) / 2
       let smallLeft = i === k - 1 && k > 1
       if (i > 0 && i < k - 1) {
         let before = 0
@@ -437,7 +558,11 @@ function placeLR(order: string[][], units: Map<string, Unit>, arrows: Arrow[]): 
   return out
 }
 
-function placeTB(order: string[][], units: Map<string, Unit>, arrows: Arrow[]): Placed | null {
+function placeTB(
+  order: string[][],
+  units: Map<string, Unit>,
+  arrows: Arrow[]
+): Placed | null {
   const room = CANVAS_W - 2 * EDGE
   const wordsOnArrows = arrows.some((a) => a.words)
   const out: Placed = { boxes: [], anchor: new Map() }
@@ -445,13 +570,19 @@ function placeTB(order: string[][], units: Map<string, Unit>, arrows: Arrow[]): 
   for (const row of order) {
     const us = row.map((id) => units.get(id)!)
     const total = us.reduce((a, u) => a + u.w, 0)
-    const inRow = arrows.filter((a) => row.includes(a.from) && row.includes(a.to))
+    const inRow = arrows.filter(
+      (a) => row.includes(a.from) && row.includes(a.to)
+    )
     const need = inRow.length
-      ? Math.max(SAME_LAYER_GAP, ...inRow.map((a) => (a.words ? Math.ceil(pxOf(a.words)) + 4 : 0)))
+      ? Math.max(
+          SAME_LAYER_GAP,
+          ...inRow.map((a) => (a.words ? Math.ceil(pxOf(a.words)) + 4 : 0))
+        )
       : ROW_SIDE_GAP
     if (total + (row.length - 1) * need > room) return null
     const avail = row.length > 1 ? (room - total) / (row.length - 1) : 0
-    const g = row.length > 1 ? Math.max(need, Math.min(ROW_SIDE_GAP_MAX, avail)) : 0
+    const g =
+      row.length > 1 ? Math.max(need, Math.min(ROW_SIDE_GAP_MAX, avail)) : 0
     let x = (CANVAS_W - total - g * (row.length - 1)) / 2
     for (const u of us) {
       placeUnit(u, x, y, x + u.w / 2 > CANVAS_W / 2, out)
@@ -464,12 +595,27 @@ function placeTB(order: string[][], units: Map<string, Unit>, arrows: Arrow[]): 
 
 const centre = (r: Rect): Pt => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
 
+/**
+ * How a layout picks the sides its arrows leave and reach: facing each other; facing, but where more than two
+ * ends would share a side, those leave where the line between the centres leaves the box; or that way for all.
+ */
+type SidePolicy = "facing" | "crowded" | "exit"
+
+function exitSide(r: Rect, to: Pt): Side {
+  const c = centre(r)
+  const dx = to.x - c.x
+  const dy = to.y - c.y
+  if (Math.abs(dy) * r.w > Math.abs(dx) * r.h) return dy > 0 ? "bottom" : "top"
+  return dx > 0 ? "right" : "left"
+}
+
 function sidesOf(A: Rect, B: Rect, dir: "LR" | "TB"): [Side, Side] {
   const xOverlap = A.x < B.x + B.w && B.x < A.x + A.w
   const yOverlap = A.y < B.y + B.h && B.y < A.y + A.h
   const ca = centre(A)
   const cb = centre(B)
-  const vertical = xOverlap && !yOverlap ? true : yOverlap && !xOverlap ? false : dir === "TB"
+  const vertical =
+    xOverlap && !yOverlap ? true : yOverlap && !xOverlap ? false : dir === "TB"
   if (vertical) return cb.y > ca.y ? ["bottom", "top"] : ["top", "bottom"]
   return cb.x > ca.x ? ["right", "left"] : ["left", "right"]
 }
@@ -488,16 +634,31 @@ function sidePoint(r: Rect, side: Side, off: number): Pt {
 }
 
 /** D28: arrows at one side of a box are spread along it. */
-function drawArrows(p: Placed, arrows: Arrow[], dir: "LR" | "TB"): DrawnArrow[] {
+function drawArrows(
+  p: Placed,
+  arrows: Arrow[],
+  dir: "LR" | "TB",
+  sides: SidePolicy
+): DrawnArrow[] {
   type End = { arrow: number; end: 0 | 1; box: DrawnBox; side: Side; other: Pt }
   const ends: End[] = []
   arrows.forEach((a, i) => {
     const A = p.anchor.get(a.from)!
     const B = p.anchor.get(a.to)!
-    const [sa, sb] = sidesOf(A, B, dir)
+    const [sa, sb] =
+      sides === "exit"
+        ? [exitSide(A, centre(B)), exitSide(B, centre(A))]
+        : sidesOf(A, B, dir)
     ends.push({ arrow: i, end: 0, box: A, side: sa, other: centre(B) })
     ends.push({ arrow: i, end: 1, box: B, side: sb, other: centre(A) })
   })
+  if (sides === "crowded") {
+    const count = new Map<string, number>()
+    const keyOf = (e: End) => `${p.boxes.indexOf(e.box)}:${e.side}`
+    for (const e of ends) count.set(keyOf(e), (count.get(keyOf(e)) ?? 0) + 1)
+    for (const e of ends)
+      if (count.get(keyOf(e))! > 2) e.side = exitSide(e.box, e.other)
+  }
   const pts: Pt[][] = arrows.map(() => [])
   const headW: number[] = arrows.map(() => HEAD_W)
   const groups = new Map<string, End[]>()
@@ -506,8 +667,22 @@ function drawArrows(p: Placed, arrows: Arrow[], dir: "LR" | "TB"): DrawnArrow[] 
     groups.set(key, [...(groups.get(key) ?? []), e])
   }
   for (const g of groups.values()) {
-    const along = g[0].side === "left" || g[0].side === "right" ? "y" : "x"
-    g.sort((a, b) => a.other[along] - b.other[along] || a.arrow - b.arrow)
+    const side = g[0].side
+    const along = side === "left" || side === "right" ? "y" : "x"
+    // In the order of the boxes at the other end, as seen from this side, so that they fan out without crossing.
+    const mid = sidePoint(g[0].box, side, 0)
+    const out = {
+      left: { x: -1, y: 0 },
+      right: { x: 1, y: 0 },
+      top: { x: 0, y: -1 },
+      bottom: { x: 0, y: 1 },
+    }[side]
+    const key = (e: End) => {
+      const v = sub(e.other, mid)
+      const ahead = v.x * out.x + v.y * out.y
+      return ahead > 0 ? v[along] / ahead : Math.sign(v[along]) * Infinity
+    }
+    g.sort((a, b) => key(a) - key(b) || a.arrow - b.arrow)
     const L = along === "y" ? g[0].box.h : g[0].box.w
     const k = g.length
     const s = k > 1 ? Math.min(SPREAD, (L - 2 * CORNER) / (k - 1)) : SPREAD
@@ -518,7 +693,13 @@ function drawArrows(p: Placed, arrows: Arrow[], dir: "LR" | "TB"): DrawnArrow[] 
   }
   return arrows.map((a, i) => {
     const [start, tip] = pts[i]
-    return { from: a.from, to: a.to, start, tip, head: headOf(start, tip, headW[i]) }
+    return {
+      from: a.from,
+      to: a.to,
+      start,
+      tip,
+      head: headOf(start, tip, headW[i]),
+    }
   })
 }
 
@@ -528,12 +709,18 @@ export function headOf(start: Pt, tip: Pt, w = HEAD_W): [Pt, Pt, Pt] {
   const u = { x: v.x / l, y: v.y / l }
   const base = { x: tip.x - HEAD_LEN * u.x, y: tip.y - HEAD_LEN * u.y }
   const n = { x: -u.y * (w / 2), y: u.x * (w / 2) }
-  return [tip, { x: base.x + n.x, y: base.y + n.y }, { x: base.x - n.x, y: base.y - n.y }]
+  return [
+    tip,
+    { x: base.x + n.x, y: base.y + n.y },
+    { x: base.x - n.x, y: base.y - n.y },
+  ]
 }
 
 // --- words on arrows (D29, D30) ----------------------------------------------
 
 const PLACES = [0.5, 0.4, 0.6, 0.3, 0.7]
+/** Words try first the places farthest from every other arrow, up to this far. */
+const OWN_ARROW = 24
 
 class OutOfTries extends Error {}
 
@@ -553,23 +740,48 @@ function placeWords(
     const a = arrows[i]
     const v = sub(a.tip, a.start)
     const l = len(v) || 1
+    // D29's ten places, the farthest from every other arrow first (up to OWN_ARROW), so the words read as this arrow's.
+    const places: Rect[] = []
     for (const t of PLACES)
       for (const side of [1, -1]) {
-        if (budget.left <= 0) throw new OutOfTries()
-        budget.left--
         const n = { x: (-v.y / l) * side, y: (v.x / l) * side }
-        const off = (Math.abs(n.x) * w) / 2 + (Math.abs(n.y) * WORDS_H) / 2 + WORDS_CLEAR + 0.5
+        const off =
+          (Math.abs(n.x) * w) / 2 +
+          (Math.abs(n.y) * WORDS_H) / 2 +
+          WORDS_CLEAR +
+          0.5
         const cx = a.start.x + v.x * t + n.x * off
         const cy = a.start.y + v.y * t + n.y * off
-        const r = { x: cx - w / 2, y: cy - WORDS_H / 2, w, h: WORDS_H }
-        if (r.x < 0 || r.x + r.w > CANVAS_W) continue
-        if (!wordsClear(r, boxes, arrows) || placed.some((o) => rectsMeet(r, o, 1))) continue
-        placed.push(r)
-        a.words = { ...r, text }
-        if (go(k + 1)) return true
-        placed.pop()
-        delete a.words
+        places.push({ x: cx - w / 2, y: cy - WORDS_H / 2, w, h: WORDS_H })
       }
+    const others = arrows.filter((o) => o !== a)
+    const room = (r: Rect) =>
+      Math.min(
+        OWN_ARROW,
+        ...others.flatMap((o) => {
+          const [s, e] = lineOf(o)
+          return [distSegRect(s, e, r), distRectTriangle(r, o.head)]
+        })
+      )
+    const ordered = places
+      .map((r, i) => ({ r, i, room: room(r) }))
+      .sort((x, y) => y.room - x.room || x.i - y.i)
+      .map((x) => x.r)
+    for (const r of ordered) {
+      if (budget.left <= 0) throw new OutOfTries()
+      budget.left--
+      if (r.x < 0 || r.x + r.w > CANVAS_W) continue
+      if (
+        !wordsClear(r, boxes, arrows) ||
+        placed.some((o) => rectsMeet(r, o, 1))
+      )
+        continue
+      placed.push(r)
+      a.words = { ...r, text }
+      if (go(k + 1)) return true
+      placed.pop()
+      delete a.words
+    }
     return false
   }
   return go(0)
@@ -585,7 +797,12 @@ function finish(
 ): Drawn {
   const ys = [
     ...boxes.flatMap((b) => [b.y, b.y + b.h]),
-    ...arrows.flatMap((a) => [a.start.y, a.tip.y, ...a.head.map((p) => p.y), ...(a.words ? [a.words.y, a.words.y + a.words.h] : [])]),
+    ...arrows.flatMap((a) => [
+      a.start.y,
+      a.tip.y,
+      ...a.head.map((p) => p.y),
+      ...(a.words ? [a.words.y, a.words.y + a.words.h] : []),
+    ]),
   ]
   const top = Math.min(...ys) - MARGIN
   const dy = -top
@@ -621,14 +838,25 @@ const BEFORE_WORDS: Rule[] = [
  * plan, Diagrams: tries left to right, then top to bottom, in 340 px, and takes
  * the first layout that passes every check; otherwise the description shows.
  */
-export function layoutDiagram(d: DiagramInput, opts: { maxTries?: number } = {}): Layout {
+export function layoutDiagram(
+  d: DiagramInput,
+  opts: { maxTries?: number; trace?: (why: string) => void } = {}
+): Layout {
   const budget = { left: opts.maxTries ?? MAX_TRIES }
   const used = () => (opts.maxTries ?? MAX_TRIES) - budget.left
-  const no = (reason: NotDrawn["reason"]): NotDrawn => ({ kind: "description", reason, tries: used() })
+  const no = (reason: NotDrawn["reason"]): NotDrawn => ({
+    kind: "description",
+    reason,
+    tries: used(),
+  })
 
   // D30: shown without trying a layout.
   if (
-    d.boxes.some((b) => widthOf(b.words) > BOX_WORDS || (b.small && widthOf(b.small.words) > SMALL_WORDS)) ||
+    d.boxes.some(
+      (b) =>
+        widthOf(b.words) > BOX_WORDS ||
+        (b.small && widthOf(b.small.words) > SMALL_WORDS)
+    ) ||
     d.arrows.some((a) => a.words && widthOf(a.words) > BOX_WORDS)
   )
     return no("words-too-wide")
@@ -644,7 +872,9 @@ export function layoutDiagram(d: DiagramInput, opts: { maxTries?: number } = {})
     const out: Placed = { boxes: [], anchor: new Map() }
     const widest = Math.max(...[...units.values()].map((u) => u.w))
     const x = (CANVAS_W - widest) / 2
-    ids.forEach((id, i) => placeUnit(units.get(id)!, x, i * (BOX_H + COLUMN_GAP), false, out))
+    ids.forEach((id, i) =>
+      placeUnit(units.get(id)!, x, i * (BOX_H + COLUMN_GAP), false, out)
+    )
     const drawn = finish(out.boxes, [], "column", 0)
     return brokenRules(drawn).length ? no("no-layout") : drawn
   }
@@ -654,20 +884,43 @@ export function layoutDiagram(d: DiagramInput, opts: { maxTries?: number } = {})
     for (const dir of ["LR", "TB"] as const)
       for (const ranks of [longestRanks, shortestRanks, distanceRanks]) {
         const layers = layersOf(ids, ranks(ids, d.arrows))
-        const key = JSON.stringify(layers)
+        const key = dir + JSON.stringify(layers)
         if (tried.has(key)) continue
         tried.add(key)
         const orders = product(layers.map((l) => permutations(l)))
           .map((o, i) => ({ o, i, c: crossings(o, d.arrows) }))
           .sort((a, b) => a.c - b.c || a.i - b.i)
         for (const { o } of orders) {
-          const placed = dir === "LR" ? placeLR(o, units, d.arrows) : placeTB(o, units, d.arrows)
-          if (!placed) continue
-          const arrows = drawArrows(placed, d.arrows, dir)
-          const probe: Drawn = { kind: "drawn", width: CANVAS_W, height: 0, direction: dir, boxes: placed.boxes, arrows, tries: 0 }
-          if (BEFORE_WORDS.some((r) => !ruleChecks[r](probe))) continue
-          if (!placeWords(placed.boxes, arrows, d.arrows, budget)) continue
-          return finish(placed.boxes, arrows, dir, used())
+          const placed =
+            dir === "LR"
+              ? placeLR(o, units, d.arrows)
+              : placeTB(o, units, d.arrows)
+          if (!placed) {
+            opts.trace?.(`${dir} ${JSON.stringify(o)}: too wide`)
+            continue
+          }
+          for (const sides of ["facing", "crowded", "exit"] as const) {
+            const arrows = drawArrows(placed, d.arrows, dir, sides)
+            const probe: Drawn = {
+              kind: "drawn",
+              width: CANVAS_W,
+              height: 0,
+              direction: dir,
+              boxes: placed.boxes,
+              arrows,
+              tries: 0,
+            }
+            const broken = BEFORE_WORDS.find((r) => !ruleChecks[r](probe))
+            if (broken) {
+              opts.trace?.(`${dir} ${JSON.stringify(o)}: ${broken}`)
+              continue
+            }
+            if (!placeWords(placed.boxes, arrows, d.arrows, budget)) {
+              opts.trace?.(`${dir} ${JSON.stringify(o)}: arrow-words-touch`)
+              continue
+            }
+            return finish(placed.boxes, arrows, dir, used())
+          }
         }
       }
   } catch (e) {
