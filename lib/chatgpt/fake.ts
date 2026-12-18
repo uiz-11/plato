@@ -893,7 +893,12 @@ export async function serveFake(
   return {
     fake,
     url,
+    // `close` waits for every open connection, so they are cut first: a stream
+    // a test left open must not hold the end of the test.
     close: () =>
-      new Promise<void>((r, j) => server.close((e) => (e ? j(e) : r()))),
+      new Promise<void>((r, j) => {
+        server.close((e) => (e ? j(e) : r()))
+        server.closeAllConnections()
+      }),
   }
 }
