@@ -299,6 +299,16 @@ describe("how a lesson ends", () => {
     expect(row().lastHereAt).not.toBe(clock)
   })
 
+  it("is decided before a message is taken: text sent after 31 minutes away is refused and makes no call", async () => {
+    said()
+    clock += 31 * MIN
+    const a = say(deps, "l1", { id: "m-0000009", text: "still here" })
+    await idle()
+    expect(a.status).toBe(409)
+    expect(row().endedAt).not.toBeNull()
+    expect(requests()).toHaveLength(0)
+  })
+
   it("holds for 34 minutes and has ended at 37 after the learner last did something (the page's last sign is up to 5 minutes later)", () => {
     said()
     const last = clock
