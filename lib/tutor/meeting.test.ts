@@ -18,7 +18,7 @@ import { clearJwksCache } from "@/lib/chatgpt/id-token"
 import { clearDiscoveryCache } from "@/lib/chatgpt/oauth"
 import { callbackUri } from "@/lib/chatgpt/provider"
 import type { Db } from "@/lib/db/client"
-import { entry, lesson, point, subject } from "@/lib/db/schema"
+import { entry, lesson, point, subject, turn } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 
 import { FIRST_QUESTION, say, sayNew } from "./actions"
@@ -459,6 +459,8 @@ describe("agreeing to the outline", () => {
     expect(requests()).toHaveLength(3)
     expect(devTexts(0)[0]).toContain("This is a meeting")
     expect(devTexts(2)[0]).toContain("This is a lesson")
+    expect(devTexts(2).at(-1)).toContain("The outline is agreed")
+    expect(devTexts(2).join("\n")).not.toContain("Go on: you have not asked")
     expect(devTexts(2).join("\n")).toContain("Why a helper (not taught)")
     expect(
       db
@@ -518,13 +520,42 @@ describe("agreeing to the outline", () => {
   })
 
   it("ignores a close and taught points in a meeting", async () => {
-    const id = await meeting()
+    seed({
+      subjects: [
+        {
+          id: "s9",
+          name: "Rust",
+          points: [{ id: "r1", text: "Ownership" }],
+          lessons: [
+            {
+              id: "n1",
+              number: 1,
+              agreed: false,
+              entries: [{ who: "tutor", text: "Hm", point: "r1" }],
+            },
+          ],
+        },
+      ],
+    })
     fake.respondWith(
-      tutor({ pieces: [question("Right?")], close: true, taught: ["x"] })
+      tutor({ pieces: [question("Right?")], close: true, taught: ["r1"] })
     )
-    sayTo(id, "m-0000002", "change the second")
+    sayTo("n1", "m-0000009", "change the second")
     await idle()
-    expect(lessons()[0].closedAt).toBeNull()
+    expect(lessons().find((l) => l.id === "n1")!.closedAt).toBeNull()
+    expect(db.select().from(turn).all()[0].taught).toBe("[]")
+    // The same words in a lesson are taken (the test is not vacuous).
+    db.update(lesson)
+      .set({ agreedAt: clock, startedAt: clock })
+      .where(eq(lesson.id, "n1"))
+      .run()
+    fake.respondWith(
+      tutor({ pieces: [question("Right?")], close: true, taught: ["r1"] })
+    )
+    sayTo("n1", "m-0000010", "ok")
+    await idle()
+    expect(lessons().find((l) => l.id === "n1")!.closedAt).not.toBeNull()
+    expect(db.select().from(turn).all()[1].taught).toBe('["r1"]')
   })
 
   it("keeps a lesson's title when the outline changes after it, and changes the outline at once in a lesson, keeping what is taught", async () => {
