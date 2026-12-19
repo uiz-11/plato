@@ -176,7 +176,7 @@ test("with every point taught the next lesson is a meeting, left and gone on wit
                 { id: "p2", text: "Rules", taughtDay: "2026-12-11" },
               ],
               lessons: [
-                { id: "l1", number: 1, started: true, ended: true },
+                { id: "l1", number: 1, started: true, ended: true, note: "{}" },
                 { id: "l2", number: 2, agreed: false },
               ],
             },
@@ -188,7 +188,7 @@ test("with every point taught the next lesson is a meeting, left and gone on wit
                 { id: "q2", text: "Rhythm" },
               ],
               lessons: [
-                { id: "m1", number: 1, started: true, ended: true },
+                { id: "m1", number: 1, started: true, ended: true, note: "{}" },
                 { id: "m2", number: 2, title: "Rhythm" },
               ],
             },
