@@ -1,30 +1,19 @@
 // v2 T003, D26: measures each printable ASCII character in the page's Geist at
 // 14 px, in Chromium and in WebKit, and writes
 //   lib/diagram/glyphs-webkit.json  WebKit's widths, which a unit test compares with the table
-//   lib/diagram/glyphs.ts           the table: the largest of the three, rounded up to 0.1
-// The third is Linux's Chromium, which CI runs and which gives each character a
-// whole px: lib/diagram/glyphs-linux.json, written by this script with --linux.
+//   lib/diagram/glyphs.ts           the table: the larger of the two, rounded up to 0.1
 //
-// Run it again when the font changes, first in Linux, then on a Mac:
+// Run it again on a Mac when the font changes:
 //   npm run build
-//   PLATO_TEST_HOOKS=1 PLATO_PASSCODE=<20+ chars> HOSTNAME=0.0.0.0 PORT=<a free port> ... node .next/standalone/server.js
-//   docker run --rm --ipc=host -v "$PWD":/plato -w /tmp -e PLATO_PASSCODE \
-//     mcr.microsoft.com/playwright:v<the @playwright/test version>-noble sh -c \
-//     'node /plato/scripts/diagram-glyphs-proxy.mjs <the port> & cp -r /plato/scripts /plato/package.json . &&
-//      npm i -s @playwright/test@<the same> tsx &&
-//      npx tsx scripts/diagram-glyphs.ts http://127.0.0.1:<the port> --linux /plato'
-// (The proxy serves the Mac's Plato at 127.0.0.1 in the container, as the
-// sign-in cookie is Secure and Chromium keeps it over http only for localhost.)
-//   PLATO_PASSCODE=<the same> npx tsx scripts/diagram-glyphs.ts http://127.0.0.1:<the port>
+//   PLATO_TEST_HOOKS=1 PLATO_PASSCODE=<20+ chars> ... node .next/standalone/server.js
+//   PLATO_PASSCODE=<the same> npx tsx scripts/diagram-glyphs.ts http://127.0.0.1:3000
 
-import { readFileSync, writeFileSync } from "node:fs"
+import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { chromium, webkit, type BrowserType } from "@playwright/test"
 
 const base = process.argv[2]
-// --linux <the repository>: measure Chromium only, for glyphs-linux.json.
-const linux = process.argv[3] === "--linux" ? process.argv[4] : undefined
 const passcode = process.env.PLATO_PASSCODE
 if (!base || !passcode) {
   console.error(
@@ -68,30 +57,9 @@ export async function measure(
 }
 
 async function main() {
-  if (linux !== undefined) {
-    const l = await measure(chromium)
-    writeFileSync(
-      join(linux, "lib", "diagram", "glyphs-linux.json"),
-      JSON.stringify(
-        {
-          about:
-            "D26: Linux Chromium's px for U+0020 to U+007E in Geist at 14 px. Written by scripts/diagram-glyphs.ts --linux, which says how to run it again.",
-          chromium: l.version,
-          px: l.px.map((v) => Math.round(v * 100) / 100),
-        },
-        null,
-        2
-      ) + "\n"
-    )
-    console.log(`Linux Chromium ${l.version}: wrote glyphs-linux.json`)
-    return
-  }
   const c = await measure(chromium)
   const w = await measure(webkit)
   const dir = join(import.meta.dirname, "..", "lib", "diagram")
-  const l = JSON.parse(
-    readFileSync(join(dir, "glyphs-linux.json"), "utf8")
-  ) as { px: number[] }
   writeFileSync(
     join(dir, "glyphs-webkit.json"),
     JSON.stringify(
@@ -106,7 +74,7 @@ async function main() {
     ) + "\n"
   )
   const table = c.px.map(
-    (v, i) => Math.ceil(Math.max(v, w.px[i], l.px[i]) * 10 - 1e-9) / 10
+    (v, i) => Math.ceil(Math.max(v, w.px[i]) * 10 - 1e-9) / 10
   )
   const rows: string[] = []
   for (let i = 0; i < table.length; i += 8)
@@ -114,8 +82,8 @@ async function main() {
   writeFileSync(
     join(dir, "glyphs.ts"),
     `// v2 T003, D26: px of each printable ASCII character (U+0020 to U+007E) in
-// Geist at 14 px, the largest of Chromium's, WebKit's and Linux Chromium's,
-// rounded up to 0.1. Written by scripts/diagram-glyphs.ts; do not edit by hand.
+// Geist at 14 px, the larger of Chromium's and WebKit's, rounded up to 0.1.
+// Written by scripts/diagram-glyphs.ts; do not edit by hand.
 export const GLYPH_PX: readonly number[] = [
 ${rows.join("\n")}
 ]

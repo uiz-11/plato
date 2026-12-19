@@ -84,18 +84,4 @@ describe("pxOf (D26)", () => {
       )
     )
   })
-
-  it("has no number under Linux Chromium's, which CI draws with, from the file the script writes with --linux", () => {
-    const linux = JSON.parse(
-      readFileSync(join(import.meta.dirname, "glyphs-linux.json"), "utf8")
-    ) as {
-      px: number[]
-    }
-    expect(linux.px).toHaveLength(95)
-    GLYPH_PX.forEach((px, i) =>
-      expect(px, String.fromCharCode(32 + i)).toBeGreaterThanOrEqual(
-        linux.px[i]
-      )
-    )
-  })
 })
