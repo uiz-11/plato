@@ -111,6 +111,14 @@ function useStore(): Store {
   return s
 }
 
+/** Sets a box's height to its text's, with no scrollbar (D60). */
+function fit(el: HTMLTextAreaElement | null) {
+  if (!el) return
+  el.style.height = "auto"
+  // The border is outside `scrollHeight`, so without it the box would scroll.
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+}
+
 /** A box that grows with its text (D60). */
 function Box({
   kind,
@@ -124,13 +132,23 @@ function Box({
   const s = useStore()
   const value = s.text[kind]
   const id = `preferences-${kind}`
-  useLayoutEffect(() => {
+  useLayoutEffect(() => fit(boxRef.current), [value, boxRef])
+  // A narrower window, a turned phone or the font arriving wraps the lines
+  // again: fit once more. Only a change of width does, so setting the height
+  // here does not call it again.
+  useEffect(() => {
     const el = boxRef.current
     if (!el) return
-    el.style.height = "auto"
-    // The border is outside `scrollHeight`, so without it the box would scroll.
-    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
-  }, [value, boxRef])
+    let width = el.clientWidth
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      fit(el)
+    })
+    ro.observe(el)
+    void document.fonts.ready.then(() => fit(el))
+    return () => ro.disconnect()
+  }, [boxRef])
   const over = countText(value) - MEMORY_LIMIT
   return (
     <div className="flex flex-col">

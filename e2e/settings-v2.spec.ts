@@ -154,6 +154,37 @@ test.describe("Preferences", () => {
     )
     expect(sideways).toBe(false)
   })
+
+  test("a box fits its text again when the window gets narrower", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(PREFS)
+    const box = learner(page)
+    await box.fill("word ".repeat(400))
+    const fits = () =>
+      box.evaluate((e) => ({ scroll: e.scrollHeight, client: e.clientHeight }))
+    const wide = await fits()
+    expect(wide.scroll).toBeLessThanOrEqual(wide.client)
+    await page.setViewportSize({ width: 390, height: 844 })
+    // Narrower, the lines wrap more: the box grew with them and still shows all of it.
+    await expect
+      .poll(async () => (await fits()).client)
+      .toBeGreaterThan(wide.client + 100)
+    const narrow = await fits()
+    expect(narrow.scroll).toBeLessThanOrEqual(narrow.client)
+  })
+
+  test("Save with the session expired goes to unlock, not to Couldn't save", async ({
+    page,
+    context,
+  }) => {
+    await page.goto(PREFS)
+    await learner(page).fill("Likes tea")
+    await context.clearCookies()
+    await page.getByRole("button", { name: "Save" }).click()
+    await expect(page).toHaveURL(/\/unlock/)
+  })
 })
 
 /** Text of `n` copies of `unit`, put in a box the given way. */
