@@ -206,7 +206,7 @@ The phone app's build was not written down on days 1 and 2. The maintainer repor
 | Opens with no browser bar; a lesson step and a review answered on the phone | Passed. On the computer both were in the database within 1.5 s (_computer_). |
 | Connection cut and **Try again** mid-lesson | Passed (her report). |
 | Opening from scratch, switching back, dark mode | No anomaly (her report); one cold-start time was given for the three cases, so it is not a measure of each. |
-| VoiceOver reads the failing page | **Not tested, and will not be: the maintainer's decision.** She could not operate VoiceOver on day 1 and skipped the step; the rule in SC-002 stays as it is, and the app's tests only see the announcement sent (T006, D48). |
+| VoiceOver reads the failing page | **Not tested, and will not be: the maintainer's decision.** She could not operate VoiceOver on day 1 and skipped the step; the rule in T006's Verify and D48 stays as it is, and the app's tests only see the announcement sent (T006, D48). |
 | Sleep of under a minute | Passed (_computer_: slept 20:26:12 to 20:26:53, woken by a key; a first try was woken early and redone). |
 | Sleep of at least 10 minutes, fixture build held inside a step | Passed (_computer_). Held build count 1 before sleep. `Entering Sleep` 20:28:26, one `DarkWake` at 20:38:21 (not a key), `Wake` by key 20:50:50: 22 min 24 s. After waking the build was still building, and finished once released. The builder's call log has 17 calls for each of the 2 builds, the same counts as an uninterrupted run, no step twice. |
 | Log out and in | Passed (_computer_). Login 20:55:42; the service answered at 20:55:53, 11 s later (limit 60 s). `kill -9` of its process: answering again after 1 s (limit 30 s). |
@@ -228,7 +228,7 @@ The test copy, its folder and its worktree were removed after, and the address w
 | `Plato.app` in Applications and the Dock | Yes (_computer_). |
 | While idle for 10 minutes, Plato holds no power assertion | Passed (_computer_), on a second run. 42 samples of `pmset -g assertions`, 21:35:36 to 21:45:52 on 2026-12-18 (10 min 16 s, 15 s apart): the service's process (pid 835, the one listening on port 3000) held none in any of them. No phone check was planned in that time; whether she touched the app is not known. Other programs held assertions (each Claude session's `caffeinate`), so only Plato held none. The first run (40 samples, 21:02:16 to 21:12:02 on 2026-12-17: also none) lasted 9 min 46 s, which is 14 s short of 10 minutes, and began in the minute of her first launch, so it is not counted. |
 
-**Not run on her computer.** _A second copy started against the same data does not start_ and _an upgrade does not restart Plato until the build ends or is paused_ have test evidence only (T001's and T002's tests). Whether to accept both on that evidence, and the result that rests on her word (the public addresses she tried), is proposed to the maintainer and not yet answered.
+**Not run on her computer.** _A second copy started against the same data does not start_ and _an upgrade does not restart Plato until the build ends or is paused_ have test evidence only (T001's and T002's tests). The maintainer accepted both on that evidence, and the result that rests on her word (the public addresses she tried), as passed.
 
 **Day 2 (2026-12-18), her own Plato**
 
@@ -247,7 +247,7 @@ On 1.6 (2). Each row is her short report; nothing here was seen on the computer.
 | Check | Result |
 | --- | --- |
 | Phone dark: the sheet is dark from the moment it opens, also while empty (D53) | Passed (her report): 0 white flashes in 3 openings. She did not say whether she saw the sheet empty, so the empty case rests on T006's tests. |
-| Plato light on a dark phone: the bar, the sheet and the pill have Plato's look (D52) | Reported light. She did not name the bar, the sheet and the pill one by one, so which parts she looked at is not recorded. |
+| Plato light on a dark phone: the bar, the sheet and the pill have Plato's look (D52) | Reported light. She did not name the bar, the sheet and the pill one by one, so which parts she looked at is not recorded. The pill is covered by T006's tests only. |
 | Plato dark on a light phone (D52) | Reported dark, the same limit. |
 | Plato following the phone, the phone switched between light and dark with the sheet open: the bar, the sheet and the page change together (D52) | Passed (her report): they changed together. The direction or directions she switched are not recorded. |
 | The loading pill (D46) in the looks above | **Not seen.** She did not mention it. It shows only when the sheet is still empty after 2 s, which a fast connection may never do. Not counted as checked here; T006's tests cover it. |
