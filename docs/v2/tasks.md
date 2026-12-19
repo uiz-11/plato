@@ -37,6 +37,13 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - F15 has both marks: istiod blue, the two proxies grey, Orders and Maps white.
   - A screen reader gets the description and the words of each blue box. The artist approves the drawn diagrams, light and dark.
 
+- [ ] T014 [P] [US2] Diagrams as the wireframes draw F15 (plan: [Diagrams](plan.md#diagrams): an arrow's line without its head, One box over two, A small box faces its arrows). Settle in `decisions.md` before starting how a layout with one box over two is tried, and which side a small box takes when its box's arrows are on both sides. Verify, measured on the drawn page at 390 px and 320 px, as T003 measures:
+  - F15 is drawn as the wireframes draw it: istiod above, Orders and Maps in one row below it, Orders' proxy on its right and Maps' on its left, the arrow between the two proxies with a line of at least 20 px without its head.
+  - A layout whose only fault is an arrow's line under 20 px, though 20 px or more with its head, is refused.
+  - Each of the two rules has a diagram that it changes, and a test that fails when the rule is removed. A storyboard or trial diagram with no box over two and no small box is drawn as on `main`, compared box by box, unless an arrow's line there is under 20 px without its head.
+  - Every Verify line of T003 still passes. The made-up diagrams keep D31's floors; the numbers made and drawn of each kind, before and after, are in the PR. If a floor fails, stop and ask the lead.
+  - The UX designer's before-and-after pictures of every storyboard and trial diagram that changed, light and dark, are in the PR and approved by her.
+
 ## Phase 2 — User Story 1 · Meet the tutor (Priority: P1)
 
 - [x] T004 [US1] The meeting, and what the tutor is given (plan: [The meeting and the outline](plan.md#the-meeting-and-the-outline-fr-001-fr-002), [What the tutor is given](plan.md#what-the-tutor-is-given-fr-005-fr-006-fr-010)). Includes `meeting.md` and `lesson.md`, which start from the trial's instructions. Verify:
@@ -104,13 +111,13 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 - [ ] T013 Release checks.
   - CI passes, with a test for every case of SC-001 to SC-009; QA lists which test covers which case. On a test copy of the release, with the clock hook turned on in its own `env` as in v1.6's T011, QA goes by hand through the three user stories and the Edge Cases, on desktop and phone. No case waits 30 minutes for real.
-  - SC-010, on a second test copy, without test hooks, beside the maintainer's own Plato. It starts on T011's build, since T012 only removes code. She opens it in Safari on her phone, on another port of the private network: the phone app has one address, her own Plato's. Two lessons, at least a day apart. The one who runs it asks her first, with T007's numbers as the cost; a line that fails is brought to her and not run again.
+  - SC-010, on a second test copy, without test hooks, beside the maintainer's own Plato. It starts on the build with T011 and T014 merged, since T012 only removes code. She opens it in Safari on her phone, on another port of the private network: the phone app has one address, her own Plato's. Two lessons, at least a day apart. The one who runs it asks her first, with T007's numbers as the cost; a line that fails is brought to her and not run again.
   - In the phone app on the Simulator, a Debug build pointed at QA's test copy with `PLATO_TEST_ADDRESS`: a lesson with the keyboard open, locked and unlocked while the tutor writes; the pinyin keyboard, where Return picks a word and sends nothing; no zoom when the box is pressed; and a source's link, which opens Safari.
   - A bug found here is fixed in its own PR, and QA runs again only the cases the fix touches. SC-010 is run again only if the fix changes the lesson or the work after it, and she agrees.
   - After SC-010 passes and she agrees to the day, and before she starts a subject on her own Plato: free space for two copies of her data is checked, her own Plato is upgraded, and whoever runs it checks which release answers, that the `before-v2-` copy is complete, and that ChatGPT is still connected. The subject she learned on the test copy is brought across, with its lessons, notes and reviews and what the tutor knows about her: the test copy is first upgraded to the same release, and her v2 tables are still empty, so a script for this one time copies their rows while both are stopped, after a backup, in one transaction. It refuses a target with a row in any v2 table, the two memory texts included if they are not empty. Before it commits, every table has the same rows as its source, and `foreign_key_check` and `integrity_check` are clean. It is tried first between two made-up copies: a full run; a target that already has a subject with the same id, refused and unchanged; made to fail on one table and killed halfway, with the target as it was; and the backup restored. On her data the tech lead runs it, after she agrees to the day, with QA reading the same checks before Plato starts. If any check fails, the backup is restored, Plato starts as it was, and she is told; it is not tried again before the cause is found on made-up copies. Her passcode, settings, ChatGPT connection and the `before-v2-` copy are as before. The `env` of her own Plato has no test hook. She opens both lessons there, and the next lesson is ready. Only then is the test copy deleted with its credentials. Nobody chooses **Disconnect** there: whether that would also end her own Plato's login is not known (v1.6 T011).
   - Record the results in `plan.md`.
 
-  **Order** — The only wait that cannot be shortened is the day between SC-010's two lessons. The first begins once T011 is merged. QA's checks by hand begin once T012 is merged, beside the wait for the second. When both have passed, the day of the upgrade is agreed with her.
+  **Order** — The only wait that cannot be shortened is the day between SC-010's two lessons. The first begins once T011 and T014 are merged. QA's checks by hand begin once T012 is merged, beside the wait for the second. When both have passed, the day of the upgrade is agreed with her.
 
 ## Dependencies & Execution Order
 
@@ -128,7 +135,8 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | T010 | T001 |
 | T011 | T003, T007–T010, and v1.6 released |
 | T012 | T011 |
-| T013 | T012 |
+| T013 | T012, T014 |
+| T014 | T003 |
 
 Two engineers: one takes T001, then T010 while T002 is under way, then T004 to T007; the other starts T003, turns to T002 as soon as T001 merges, then takes T008 and T009. T011 waits for v1.6's release, since `main` is v1.6 until then. The critical path is T001 → T002 → T004 → T005 → T006 → T007 → T011 → T012 → T013.
 
