@@ -1,0 +1,93 @@
+// The Markdown of the tutor's pieces, drawn the same in the lesson, the note
+// and the whole page (v2 plan: Text, code and formulas; decisions D19, D20).
+// It runs in the browser because pieces arrive by stream.
+
+import type { Element, Root as HastRoot } from "hast"
+import { toJsxRuntime } from "hast-util-to-jsx-runtime"
+import type { Root as MdastRoot, Nodes, Parents } from "mdast"
+import type { ComponentProps, ReactNode } from "react"
+import { Fragment, jsx, jsxs } from "react/jsx-runtime"
+import rehypeKatex from "rehype-katex"
+import remarkMath from "remark-math"
+import remarkParse from "remark-parse"
+import remarkRehype from "remark-rehype"
+import { unified } from "unified"
+import { visit } from "unist-util-visit"
+
+import { DisplayMath } from "@/components/plato/display-math"
+import { cn } from "@/lib/utils"
+
+const FLOW = new Set(["root", "blockquote", "listItem"])
+
+/**
+ * What the plan forbids shows as its words: raw HTML as its source, a picture
+ * as its alt text, a link as the words inside it, with no address (D19).
+ */
+function plainWords() {
+  return (tree: MdastRoot) => {
+    visit(tree, (node: Nodes, index, parent: Parents | undefined) => {
+      if (!parent || index === undefined) return
+      const words = (value: string): Nodes =>
+        FLOW.has(parent.type)
+          ? { type: "paragraph", children: [{ type: "text", value }] }
+          : { type: "text", value }
+      if (node.type === "html") {
+        parent.children[index] = words(node.value) as never
+      } else if (node.type === "image" || node.type === "imageReference") {
+        parent.children[index] = words(node.alt ?? "") as never
+      } else if (node.type === "link" || node.type === "linkReference") {
+        parent.children.splice(index, 1, ...(node.children as never[]))
+        return index
+      } else if (node.type === "definition") {
+        parent.children.splice(index, 1)
+        return index
+      }
+    })
+  }
+}
+
+const processor = unified()
+  .use(remarkParse)
+  // A single $ is always a dollar sign: "$5 and $6" is money.
+  .use(remarkMath, { singleDollarTextMath: false })
+  .use(plainWords)
+  .use(remarkRehype)
+  // A formula KaTeX cannot read stays as its source, in the text's colour.
+  .use(rehypeKatex, { throwOnError: false, errorColor: "inherit" })
+
+/** The tree of a piece's Markdown. */
+export function proseTree(markdown: string): HastRoot {
+  return processor.runSync(processor.parse(markdown)) as HastRoot
+}
+
+const components = {
+  span: (props: ComponentProps<"span"> & { node?: Element }) => {
+    const { node, ...rest } = props
+    void node
+    return typeof rest.className === "string" &&
+      rest.className.split(" ").includes("katex-display") ? (
+      <DisplayMath {...rest} />
+    ) : (
+      <span {...rest} />
+    )
+  },
+}
+
+export function Prose({
+  children,
+  className,
+}: {
+  children: string
+  className?: string
+}): ReactNode {
+  return (
+    <div className={cn("plato-prose", className)}>
+      {toJsxRuntime(proseTree(children), {
+        Fragment,
+        jsx,
+        jsxs,
+        components,
+      })}
+    </div>
+  )
+}

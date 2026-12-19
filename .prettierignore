@@ -11,3 +11,4 @@ playwright-report/
 test-results/
 blob-report/
 lib/dal/schedule-golden.json
+lib/db/migrations/meta/

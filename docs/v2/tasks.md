@@ -21,7 +21,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The server killed while the tutor writes starts again with the finished pieces, makes no call by itself, and the lesson goes on after **Try again**.
   - An upgrade from a v1.6 database keeps every row of every older table, and v1.6's suite passes.
   - Test hooks are off unless `PLATO_TEST_HOOKS` is `1`. Unset, and set to `0`, each hook's address answers with the not-found page and the database is the same before and after. Set to `1`, each does its work. Leaving the check out of one address turns the test red.
-- [ ] T002 [US2] The lesson's page (plan: [A turn](plan.md#a-turn-fr-003-fr-004), [Text, code and formulas](plan.md#text-code-and-formulas-fr-003); wireframes A and B). Verify, on desktop and phone:
+- [x] T002 [US2] The lesson's page (plan: [A turn](plan.md#a-turn-fr-003-fr-004), [Text, code and formulas](plan.md#text-code-and-formulas-fr-003); wireframes A and B). Verify, on desktop and phone:
   - Each row of the wireframes' A table shows its box, button and line, and the box does not move between any two of them (0 px), also at 320 px.
   - SC-002: code and formulas in the lesson, a formula with a mistake, the amounts of money, 320 px, Enter in a Chinese keyboard, no zoom on a phone.
   - SC-004 and SC-005, the cases with two pages open that do not end a lesson, and text not sent after a reload and after a failed save.
@@ -39,20 +39,20 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 2 — User Story 1 · Meet the tutor (Priority: P1)
 
-- [ ] T004 [US1] The meeting, and what the tutor is given (plan: [The meeting and the outline](plan.md#the-meeting-and-the-outline-fr-001-fr-002), [What the tutor is given](plan.md#what-the-tutor-is-given-fr-005-fr-006-fr-010)). Includes `meeting.md` and `lesson.md`, which start from the trial's instructions. Verify:
+- [x] T004 [US1] The meeting, and what the tutor is given (plan: [The meeting and the outline](plan.md#the-meeting-and-the-outline-fr-001-fr-002), [What the tutor is given](plan.md#what-the-tutor-is-given-fr-005-fr-006-fr-010)). Includes `meeting.md` and `lesson.md`, which start from the trial's instructions. Verify:
   - SC-001, except what needs Today (T011) or real preparing (T007): the material comes from the test.
   - The meeting about what to learn next: SC-009's case of every point taught, up to the lesson beginning, also left before anything is agreed and gone on with a day later. Beside it, the same subject with one point left starts a lesson and no meeting.
   - A meeting left after its first turn, before any outline, has the subject's name. A lesson keeps its title when the outline changes after it.
   - SC-008: the changed instruction, the second scripted tutor with the learner's words and **Stop**, and the table's rows for the meeting and for every turn of a lesson but the time left, no sources and closing.
   - SC-006: the two memory texts are given, and nothing of another subject is in any request.
-- [ ] T005 [US2] Time, the limit and the end of a lesson (plan: [Time and the limit](plan.md#time-and-the-limit-fr-006), [How a lesson ends](plan.md#how-a-lesson-ends-fr-007)). Includes the worker, with only the part that ends lessons. Verify:
+- [x] T005 [US2] Time, the limit and the end of a lesson (plan: [Time and the limit](plan.md#time-and-the-limit-fr-006), [How a lesson ends](plan.md#how-a-lesson-ends-fr-007)). Includes the worker, with only the part that ends lessons. Verify:
   - All of SC-003, and SC-008's rows for the time left and for closing, with the second scripted tutor held to the limit.
   - SC-004: 29 and 31 minutes, 34 and 37 minutes, leaving, two pages, text not sent in an ended lesson, a lesson with nothing said.
   - SC-005: a lesson out of usage goes on after more than 30 minutes; one that failed for another reason has ended.
 
 ## Phase 3 — User Story 3 · Come back to a tutor who remembers (Priority: P1)
 
-- [ ] T006 [US3] The note, the records and the memory (plan: [After the lesson](plan.md#after-the-lesson-fr-007-fr-008)). Includes `after.md` and the worker's jobs. Settle in `decisions.md` before starting how the tutor's lines are told from the learner's. Verify, with preparing made by the test:
+- [x] T006 [US3] The note, the records and the memory (plan: [After the lesson](plan.md#after-the-lesson-fr-007-fr-008)). Includes `after.md` and the worker's jobs. Settle in `decisions.md` before starting how the tutor's lines are told from the learner's. Verify, with preparing made by the test:
   - SC-004: the note, the records, the marks and the grades; killed while the note is written, after a sleep, and the third failure.
   - The parts of a note (wireframes D), each stored apart: what the learner said is shown as sent, a part with nothing in it is missing, and an entry that is not the learner's is left out.
   - SC-005: usage running out after the lesson, and the work completed once.
@@ -74,6 +74,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-009: two subjects, and a lesson not prepared yet. A meeting left before its outline shows the subject's name.
   - SC-004: Start pressed on two pages at once.
   - SC-002: code and formulas in the note and on the whole page. SC-004: the whole page opens from the note, and an ended lesson has no way to start it. The note draws the diagram it names.
+  - The work after a lesson made to fail (plan: [After the lesson](plan.md#after-the-lesson-fr-007-fr-008), Failure): Try again on Today runs it again, and so does opening the subject's page, once; each has a test that fails when the page's call to T006's `retryAfter` is removed. Opening the subject when nothing failed starts nothing.
 - [ ] T009 [P] [US3] Settings (plan: [Today, the subject and Settings](plan.md#today-the-subject-and-settings-fr-010-fr-012); wireframes F and S1–S8). Preferences is not linked until T011. Verify:
   - Each row of the wireframes' F table. A text too long: 2,000 characters are saved and 2,001 are not, typed, pasted and entered with a Chinese keyboard, also with 𠮷 and an emoji as the last characters, where the box's count and the server's agree; the line, its number while the learner shortens the text, and both boxes keeping their text are as F says. A text changed and not saved is still there after changing tabs.
   - SC-006: the texts saved here are given in the next lesson, and an update by the tutor, made by the test, does not change a box being edited.

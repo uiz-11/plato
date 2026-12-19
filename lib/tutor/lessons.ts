@@ -23,6 +23,12 @@ export interface LessonState {
   callId: string | null
   failure: LessonFailure | null
   ended: boolean
+  /** The tutor closed the lesson: leaving it takes the unsent text away (D96). */
+  closed: boolean
+  /** What the page's header is made of; it changes when the subject is named and the lesson starts (D77). */
+  subjectName: string | null
+  number: number
+  started: boolean
 }
 
 export interface EntryEvent {
@@ -47,11 +53,21 @@ export function readState(db: Db, lessonId: string): LessonState | null {
     .get()
   let callId = running?.id ?? null
   if (!callId && row.failure) callId = lastFailedTurn(db, lessonId)
+  const name =
+    db
+      .select({ name: subject.name })
+      .from(subject)
+      .where(eq(subject.id, row.subjectId))
+      .get()?.name ?? null
   return {
+    subjectName: name,
+    number: row.number,
+    started: row.startedAt !== null,
     writing: running !== undefined,
     callId,
     failure: row.failure,
     ended: row.endedAt !== null,
+    closed: row.closedAt !== null,
   }
 }
 
@@ -241,4 +257,11 @@ export const countRows = (db: Db, table: "entry" | "turn" | "lesson") =>
     db.$client.prepare(`SELECT count(*) AS n FROM ${table}`).get() as {
       n: number
     }
+  ).n
+
+export const entryCount = (db: Db, lessonId: string): number =>
+  (
+    db.$client
+      .prepare("SELECT count(*) AS n FROM entry WHERE lesson_id = ?")
+      .get(lessonId) as { n: number }
   ).n

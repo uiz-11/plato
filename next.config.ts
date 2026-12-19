@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
   // `outputFileTracingExcludes` does not remove files added here.
   outputFileTracingIncludes: {
     "/*": [
+      "./tutor/*.md",
       "./content/*.json",
       "./content/courses/*/course.yaml",
       "./content/courses/*/lessons/**",
