@@ -74,13 +74,39 @@ const LIGHT: Record<ConnectionState, string> = {
   needs_reconnecting: "bg-destructive dark:bg-red-500",
 }
 
+/**
+ * The words the wireframes' G changes, and the two things v2's tab does
+ * without (v2 D52): the line *Using ChatGPT plan* and the small heading.
+ * v1.6's are the default; T011 deletes them.
+ */
+export interface ConnectionWords {
+  planUsageOff: string
+  needsReconnecting: string
+  connectHere: string
+  connectFromComputer: string
+  disconnected: string
+  disconnectDialog: string
+  /** The tab's own heading stands in for the small heading, and the card has no plan line. */
+  tab: boolean
+}
+export const V16_WORDS: ConnectionWords = {
+  planUsageOff: "Plan usage is off. Allow it in ChatGPT to build courses.",
+  needsReconnecting:
+    "ChatGPT no longer accepts this account's session. Reconnect it to build courses.",
+  connectHere: "Connect to build courses with your ChatGPT plan",
+  connectFromComputer:
+    "Connect from your computer to build courses with your ChatGPT plan",
+  disconnected: "Disconnected. Your courses stay available.",
+  disconnectDialog: "A running build pauses and your courses stay.",
+  tab: false,
+}
+
 /** What the row says under the account in each state (FR-002, FR-003). */
 const EXPLAIN: Record<Exclude<ConnectionState, "connected">, string> = {
   not_connected:
     "Plato gets your basic account details, such as email and profile, and can ask to use your plan. It can't see your ChatGPT conversations.",
-  plan_usage_off: "Plan usage is off. Allow it in ChatGPT to build courses.",
-  needs_reconnecting:
-    "ChatGPT no longer accepts this account's session. Reconnect it to build courses.",
+  plan_usage_off: "",
+  needs_reconnecting: "",
   not_eligible:
     "ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.",
 }
@@ -146,10 +172,15 @@ function accountName(r: RegistrationView): string {
 export function ConnectionSettings({
   connection,
   returned,
+  home = "/settings",
+  words = V16_WORDS,
 }: {
   connection: ConnectionView
   /** `?chatgpt=` after the callback. */
   returned: CallbackResult | null
+  /** This page's own address: where the one-time result is dropped from the URL (D51). */
+  home?: "/settings" | "/settings/connections"
+  words?: ConnectionWords
 }) {
   const { state, active, registrations, local, hostname, atServiceAddress } =
     connection
@@ -171,7 +202,7 @@ export function ConnectionSettings({
   } = useConnect(() => {
     setPicker(false)
     setMessage({ text: "Switched accounts." })
-  })
+  }, home)
   const busy = pending || connecting
 
   // Back from ChatGPT: focus the ChatGPT heading and drop the one-time
@@ -179,8 +210,8 @@ export function ConnectionSettings({
   useEffect(() => {
     if (!returned) return
     heading.current?.focus()
-    router.replace("/settings", { scroll: false })
-  }, [returned, router])
+    router.replace(home, { scroll: false })
+  }, [returned, router, home])
 
   const linked = active !== null
   // Not connected with an account still active (a restore drops tokens):
@@ -222,7 +253,7 @@ export function ConnectionSettings({
     startTransition(async () => {
       try {
         const { revoked } = await disconnectChatGPT()
-        const done = "Disconnected. Your courses stay available."
+        const done = words.disconnected
         setMessage(
           revoked && local
             ? { text: done, quiet: true }
@@ -284,7 +315,11 @@ export function ConnectionSettings({
     <section aria-labelledby="connections" className="flex flex-col gap-3">
       <h2
         id="connections"
-        className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+        className={cn(
+          "text-xs font-medium tracking-wide text-muted-foreground uppercase",
+          // The tab stands in for it (wireframes F).
+          words.tab && "sr-only"
+        )}
       >
         Connections
       </h2>
@@ -415,10 +450,10 @@ export function ConnectionSettings({
                     </Fragment>
                   ))
               : local || atServiceAddress
-                ? "Connect to build courses with your ChatGPT plan"
-                : "Connect from your computer to build courses with your ChatGPT plan"}
+                ? words.connectHere
+                : words.connectFromComputer}
           </p>
-          {state === "connected" && (
+          {state === "connected" && !words.tab && (
             <PlanUsage className="col-span-3 col-start-2 md:mt-1" />
           )}
         </div>
@@ -426,7 +461,13 @@ export function ConnectionSettings({
         {state !== "connected" &&
           (local || state !== "not_connected") &&
           !(atServiceAddress && state === "not_connected") && (
-            <p className="text-sm text-muted-foreground">{EXPLAIN[state]}</p>
+            <p className="text-sm text-muted-foreground">
+              {state === "plan_usage_off"
+                ? words.planUsageOff
+                : state === "needs_reconnecting"
+                  ? words.needsReconnecting
+                  : EXPLAIN[state]}
+            </p>
           )}
         {atServiceAddress && state !== "connected" && (
           <p data-slot="mac-line" className="text-sm text-muted-foreground">
@@ -471,8 +512,8 @@ export function ConnectionSettings({
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect ChatGPT?</AlertDialogTitle>
             <AlertDialogDescription>
-              A running build pauses and your courses stay. To fully revoke
-              access, also remove Plato in <SettingsLink />.
+              {words.disconnectDialog} To fully revoke access, also remove Plato
+              in <SettingsLink />.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

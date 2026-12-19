@@ -8,7 +8,7 @@ import {
   roomOf,
   tutorLinesAfterSave,
 } from "./memory"
-import { countChars } from "./pieces"
+import { countText } from "./text-count"
 
 const upd = (u: Partial<Parameters<typeof applyMemoryUpdate>[1]>) => ({
   add: [],
@@ -106,7 +106,7 @@ describe("a full text (D102)", () => {
       line(400, "M"),
     ])
     expect(m.tutorLines).toEqual([t3, line(400, "N"), line(400, "M")])
-    expect(countChars(m.text)).toBeLessThanOrEqual(MEMORY_LIMIT)
+    expect(countText(m.text)).toBeLessThanOrEqual(MEMORY_LIMIT)
   })
 
   it("drops an addition whole, and saves the rest, when the learner's lines leave no room", () => {
@@ -138,7 +138,7 @@ describe("a full text (D102)", () => {
 
   it("holds exactly 2,000 characters, and tells how much room is left", () => {
     const text = [line(1000, "a"), line(999, "b")].join("\n")
-    expect(countChars(text)).toBe(2000)
+    expect(countText(text)).toBe(2000)
     expect(roomOf(text)).toBe(0)
     expect(roomOf("")).toBe(2000)
     const m = applyMemoryUpdate({ text, tutorLines: [] }, upd({ add: ["x"] }))
@@ -156,5 +156,25 @@ describe("a full text (D102)", () => {
       upd({ replace: [{ old: "ab", new: line(30, "z") }] })
     )
     expect(m.text).toBe(`${keep}\nab`)
+  })
+})
+
+describe("tutorLinesAfterSave, as Settings saves (D100)", () => {
+  it("keeps the lines still whole in the text, in their order", () => {
+    expect(tutorLinesAfterSave("x\nc\na", ["a", "b", "c"])).toEqual(["a", "c"])
+  })
+  it("drops a line the learner changed or removed", () => {
+    expect(tutorLinesAfterSave("Likes tea.", ["Likes tea"])).toEqual([])
+    expect(tutorLinesAfterSave("", ["Likes tea"])).toEqual([])
+  })
+  it("matches each line of the text to one entry at most (D100)", () => {
+    expect(tutorLinesAfterSave("a\nb", ["a", "a", "b"])).toEqual(["a", "b"])
+    expect(tutorLinesAfterSave("a\nx\na", ["a", "a"])).toEqual(["a", "a"])
+  })
+  it("keeps no blank entry, as a blank line is nothing (D100)", () => {
+    expect(tutorLinesAfterSave("\na\n", ["", "a"])).toEqual(["a"])
+  })
+  it("keeps nothing for no lines", () => {
+    expect(tutorLinesAfterSave("x", [])).toEqual([])
   })
 })
