@@ -11,6 +11,8 @@ import {
   type RefObject,
 } from "react"
 
+import { useRouter } from "next/navigation"
+
 import { savePreferences } from "@/app/actions/preferences"
 import { Button } from "@/components/ui/button"
 import { MEMORY_LIMIT, countText } from "@/lib/tutor/text-count"
@@ -54,6 +56,7 @@ export function PreferencesProvider({
     learner: false,
     notes: false,
   })
+  const router = useRouter()
   const latest = useRef(text)
   useEffect(() => {
     latest.current = text
@@ -76,9 +79,14 @@ export function PreferencesProvider({
     },
     async save() {
       const sent = latest.current
+      // Only the boxes that changed: one left as it was keeps what the tutor
+      // wrote since the page opened (D54).
+      const changed: Partial<Texts> = {}
+      for (const k of ["learner", "notes"] as const)
+        if (sent[k] !== saved[k]) changed[k] = sent[k]
       setStatus("saving")
       try {
-        const r = await savePreferences(sent)
+        const r = await savePreferences(changed)
         if (!r.ok) {
           setStatus("idle")
           setFlagged({
@@ -87,8 +95,13 @@ export function PreferencesProvider({
           })
           return r.tooLong.learner !== undefined ? "learner" : "notes"
         }
-        const stored = { learner: r.learner, notes: r.notes }
-        setSaved(stored)
+        setSaved((was) => ({
+          learner: r.learner ?? was.learner,
+          notes: r.notes ?? was.notes,
+        }))
+        // Back from another page shows what was saved, not the page's old
+        // texts; the provider does not take them again (D55).
+        router.refresh()
         // Typing during the save keeps Save on and shows no "Saved".
         const same =
           latest.current.learner === sent.learner &&

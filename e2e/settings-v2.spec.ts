@@ -175,6 +175,35 @@ test.describe("Preferences", () => {
     expect(narrow.scroll).toBeLessThanOrEqual(narrow.client)
   })
 
+  test("saving one box keeps what the tutor wrote meanwhile in the other", async ({
+    page,
+  }) => {
+    tutorWrites("learner", "")
+    tutorWrites("notes", "")
+    await page.goto(PREFS)
+    tutorWrites("learner", "TUTOR-MARK prefers examples")
+    await notes(page).fill("Short steps")
+    await save(page).click()
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible()
+    expect(stored("notes")).toBe("Short steps")
+    expect(stored("learner")).toBe("TUTOR-MARK prefers examples")
+  })
+
+  test("after a save, going to another page and Back shows what was saved", async ({
+    page,
+  }) => {
+    await page.goto(PREFS)
+    await learner(page).fill("BACK-MARK likes tea")
+    await save(page).click()
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible()
+    await page.getByRole("link", { name: "Library" }).first().click()
+    await expect(page).toHaveURL(/\/library/)
+    await page.goBack()
+    await expect(page).toHaveURL(PREFS)
+    await expect(learner(page)).toHaveValue("BACK-MARK likes tea")
+    await expect(save(page)).toBeDisabled()
+  })
+
   test("Save with the session expired goes to unlock, not to Couldn't save", async ({
     page,
     context,

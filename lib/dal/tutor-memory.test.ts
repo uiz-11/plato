@@ -9,7 +9,7 @@ import { migrate } from "../db/migrate"
 import { tutorMemory } from "../db/schema"
 import { readPreferences, replacePreferences } from "./tutor-memory"
 
-// Save on the Preferences tab (v2 D54, D58): both texts or neither.
+// Save on the Preferences tab (v2 D54, D58): the texts given, all or none.
 
 let dir: string
 let db: Db
@@ -81,5 +81,24 @@ describe("replacePreferences", () => {
     db.update(tutorMemory).set({ text: "tutor update" }).run()
     replacePreferences({ learner: "learner text", notes: "n" }, db)
     expect(readPreferences(db).learner).toBe("learner text")
+  })
+  it("leaves a text not given as it is, with its tutor lines", () => {
+    db.update(tutorMemory)
+      .set({
+        text: "Prefers examples",
+        tutorLines: JSON.stringify(["Prefers examples"]),
+        updatedAt: 5,
+      })
+      .run()
+    expect(replacePreferences({ notes: "Short steps" }, db, 9)).toEqual({
+      ok: true,
+      notes: "Short steps",
+    })
+    expect(row("learner")).toMatchObject({
+      text: "Prefers examples",
+      tutorLines: JSON.stringify(["Prefers examples"]),
+      updatedAt: 5,
+    })
+    expect(row("notes")).toMatchObject({ text: "Short steps", updatedAt: 9 })
   })
 })
