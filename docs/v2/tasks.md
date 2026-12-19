@@ -37,12 +37,12 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - F15 has both marks: istiod blue, the two proxies grey, Orders and Maps white.
   - A screen reader gets the description and the words of each blue box. The artist approves the drawn diagrams, light and dark.
 
-- [ ] T014 [P] [US2] Diagrams as the wireframes draw F15 (plan: [Diagrams](plan.md#diagrams): an arrow's line without its head, One box over two, A small box faces its arrows). Settle in `decisions.md` before starting how a layout with one box over two is tried, and which side a small box takes when its box's arrows are on both sides. Verify, measured on the drawn page at 390 px and 320 px, as T003 measures:
+- [ ] T014 [P] [US2] Diagrams as the wireframes draw F15 (plan: [Diagrams](plan.md#diagrams): an arrow's line without its head, One box over two, A small box faces its arrows). Settle in `decisions.md` before starting how a layout with one box over two is tried, and which side a small box takes when its box's arrows are on both sides, or on neither. Verify, measured on the drawn page at 390 px and 320 px, as T003 measures:
   - F15 is drawn as the wireframes draw it: istiod above, Orders and Maps in one row below it, Orders' proxy on its right and Maps' on its left, the arrow between the two proxies with a line of at least 20 px without its head.
   - A layout whose only fault is an arrow's line under 20 px, though 20 px or more with its head, is refused.
-  - Each of the two rules has a diagram that it changes, and a test that fails when the rule is removed. A storyboard or trial diagram with no box over two and no small box is drawn as on `main`, compared box by box, unless an arrow's line there is under 20 px without its head.
+  - Each of the two rules has a diagram that it changes, and a test that fails when the rule is removed. A storyboard or trial diagram with no box over two and no small box keeps `main`'s rows, columns and order, compared box by box; only the space between rows grows, by the same amount for every row, with words on its arrows or without.
   - Every Verify line of T003 still passes. The made-up diagrams keep D31's floors; the numbers made and drawn of each kind, before and after, are in the PR. If a floor fails, stop and ask the lead.
-  - The UX designer's before-and-after pictures of every storyboard and trial diagram that changed, light and dark, are in the PR and approved by her.
+  - Before the PR is opened, the UX designer draws before-and-after pictures of every storyboard and trial diagram that changed, light, at 390 px and 320 px; she and the artist approve them, and then the maintainer agrees to them. The pictures are in the PR.
 
 ## Phase 2 — User Story 1 · Meet the tutor (Priority: P1)
 
