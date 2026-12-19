@@ -549,8 +549,9 @@ test("a diagram the tutor sends in a lesson is drawn on the lesson's page @phone
 test("typing in the box does not lay out the lesson's diagrams again", async ({
   page,
 }) => {
-  // SLOW uses all of D30's 20,000 tries, about 0.6 s on this Mac, and then
-  // shows its description. Laid out again on each key, ten keys take 6 s.
+  // SLOW uses all of D30's 20,000 tries, about 150 ms in Chromium on this Mac,
+  // and then shows its description. Laid out again on each key, ten keys took
+  // about 1,500 ms; laid out once, 9 to 25 ms over five runs.
   await s.start()
   await s.connect(page)
   expect((await s.seed(s.lessonSeed())).status).toBe(200)
@@ -586,5 +587,5 @@ test("typing in the box does not lay out the lesson's diagrams again", async ({
   const ms = await page.evaluate(
     "new Promise((r) => requestAnimationFrame(() => r(performance.now() - window.__keys[0])))"
   )
-  expect(ms as number).toBeLessThan(2000)
+  expect(ms as number).toBeLessThan(500)
 })
