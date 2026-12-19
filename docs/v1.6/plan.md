@@ -197,6 +197,8 @@ Each is once, and the team says when:
 
 Run on the release build, server code at `e3b9914` (the build the maintainer's service runs; `5a81069`, the last v1.6 commit before the v2 tables, has the same server code). A test copy under its own label, folder and port ran beside her own Plato, with the fixture builder and a fake ChatGPT. Entries marked _computer_ were read on the computer; the others are the maintainer's report from her phone, which the team could not see.
 
+The phone app's build was not written down on days 1 and 2. The maintainer reports that the app was 1.6 (2) at the first launch (21:02 on 2026-12-17) and at the third (about 21:05 on 2026-12-18); build 2 was uploaded at 19:30 on 2026-12-17. This rests on her word. Builds 1 and 2 differ only in `ios/`; the server is the same.
+
 **Day 1 (2026-12-17), test copy**
 
 | Check | Result |
@@ -204,7 +206,7 @@ Run on the release build, server code at `e3b9914` (the build the maintainer's s
 | Opens with no browser bar; a lesson step and a review answered on the phone | Passed. On the computer both were in the database within 1.5 s (_computer_). |
 | Connection cut and **Try again** mid-lesson | Passed (her report). |
 | Opening from scratch, switching back, dark mode | No anomaly (her report); one cold-start time was given for the three cases, so it is not a measure of each. |
-| VoiceOver reads the failing page | **Not tested.** She could not operate VoiceOver and skipped the step. It needs a new check, with someone at the phone. |
+| VoiceOver reads the failing page | **Not tested, and will not be: the maintainer's decision.** She could not operate VoiceOver on day 1 and skipped the step; the rule in SC-002 stays as it is, and the app's tests only see the announcement sent (T006, D48). |
 | Sleep of under a minute | Passed (_computer_: slept 20:26:12 to 20:26:53, woken by a key; a first try was woken early and redone). |
 | Sleep of at least 10 minutes, fixture build held inside a step | Passed (_computer_). Held build count 1 before sleep. `Entering Sleep` 20:28:26, one `DarkWake` at 20:38:21 (not a key), `Wake` by key 20:50:50: 22 min 24 s. After waking the build was still building, and finished once released. The builder's call log has 17 calls for each of the 2 builds, the same counts as an uninterrupted run, no step twice. |
 | Log out and in | Passed (_computer_). Login 20:55:42; the service answered at 20:55:53, 11 s later (limit 60 s). `kill -9` of its process: answering again after 1 s (limit 30 s). |
@@ -226,7 +228,7 @@ The test copy, its folder and its worktree were removed after, and the address w
 | `Plato.app` in Applications and the Dock | Yes (_computer_). |
 | While idle for 10 minutes, Plato holds no power assertion | Passed (_computer_), on a second run. 42 samples of `pmset -g assertions`, 21:35:36 to 21:45:52 on 2026-12-18 (10 min 16 s, 15 s apart): the service's process (pid 835, the one listening on port 3000) held none in any of them. No phone check was planned in that time; whether she touched the app is not known. Other programs held assertions (each Claude session's `caffeinate`), so only Plato held none. The first run (40 samples, 21:02:16 to 21:12:02 on 2026-12-17: also none) lasted 9 min 46 s, which is 14 s short of 10 minutes, and began in the minute of her first launch, so it is not counted. |
 
-**Not run on her computer.** _A second copy started against the same data does not start_ and _an upgrade does not restart Plato until the build ends or is paused_ have test evidence only (T001's and T002's tests).
+**Not run on her computer.** _A second copy started against the same data does not start_ and _an upgrade does not restart Plato until the build ends or is paused_ have test evidence only (T001's and T002's tests). When this was proposed the maintainer did not object, so both are accepted on that evidence: the maintainer's decision. The same holds for the result that rests on her word (the public addresses she tried).
 
 **Day 2 (2026-12-18), her own Plato**
 
@@ -237,6 +239,20 @@ The test copy, its folder and its worktree were removed after, and the address w
 No log on the computer records a launch: the service writes no request log, and `plato.db` was last changed at 21:00 on 2026-12-17, before the first launch. So both launch times and the missing passcode rest on her word; this row cannot be checked on the computer.
 
 **SC-002, in sum.** On her own Plato three launches were made (the first with the passcode; the second on day 1 and the third on day 2, each after quitting the app, asked for nothing), all by her report. This is the maintainer's decision: one launch on day 2 instead of three, so SC-002 now says 2 more launches, the last at least 24 hours after the first.
+
+**Day 2 (2026-12-18), the Sources sheet, on the phone (T007)**
+
+On 1.6 (2). Each row is her short report; nothing here was seen on the computer.
+
+| Check | Result |
+| --- | --- |
+| Phone dark: the sheet is dark from the moment it opens, also while empty (D53) | Passed (her report): 0 white flashes in 3 openings. She did not say whether she saw the sheet empty, so the empty case rests on T006's tests. |
+| Plato light on a dark phone: the bar, the sheet and the pill have Plato's look (D52) | Reported "light". She did not name the bar, the sheet and the pill one by one, so which parts she looked at is not recorded. |
+| Plato dark on a light phone (D52) | Reported "dark", the same limit. |
+| Plato following the phone, the phone switched between light and dark with the sheet open: the bar, the sheet and the page change together (D52) | Passed (her report): "changed together". The direction or directions she switched are not recorded. |
+| The loading pill (D46) in the looks above | **Not seen.** She did not mention it. It shows only when the sheet is still empty after 2 s, which a fast connection may never do. Not counted as checked here; T006's tests cover it. |
+
+**Closing v1.6.** T007 and T011 are ticked on this record. What was accepted without a direct check, the maintainer's decision (she did not object when each was proposed): VoiceOver reading "Still can't reach Plato." (not tested, above); the two SC-001 checks with test evidence only; the public-address result on her word; the pill, and the parts of the sheet she did not name.
 
 ## Open questions
 
