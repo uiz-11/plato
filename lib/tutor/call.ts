@@ -49,6 +49,8 @@ export interface CallDeps {
   now: () => number
   /** The sleep timer's period for the work after a lesson, in ms; a test makes it short. */
   afterTickMs?: number
+  /** Fetches a page; a test gives its own. */
+  fetchPage?: typeof import("@/lib/builder/web").fetchPublic
 }
 
 interface Running {
