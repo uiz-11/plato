@@ -610,11 +610,27 @@ export const lesson = sqliteTable(
     startedAt: ms("started_at"),
     closedAt: ms("closed_at"),
     endedAt: ms("ended_at"),
+    // The last entry on the page when the lesson began (its agreement, or Start in
+    // a prepared lesson): the learner's messages after it count towards the limit.
+    startEntryId: integer("start_entry_id").notNull().default(0),
+    // Set once, when the learner's message that reaches the limit is taken (D91):
+    // that message's turn, and the follow-ups and retries of it, are the last.
+    finalTurn: integer("final_turn", { mode: "boolean" })
+      .notNull()
+      .default(false),
     // Time the learner was there, in ms, and when they last were.
     hereMs: integer("here_ms").notNull().default(0),
     lastHereAt: ms("last_here_at"),
     // Why the last call failed; null when it did not.
     failure: text("failure").$type<LessonFailure>(),
+    // The work after the lesson (D103): how many runs were cut off, when a run
+    // began in a process that may be dead, and why the work stopped.
+    // The two memory texts as they were when the lesson began (D65): a change
+    // the learner saves meanwhile counts from the next lesson. JSON, null before.
+    memoryCopy: text("memory_copy"),
+    afterRuns: integer("after_runs").notNull().default(0),
+    afterRunningAt: ms("after_running_at"),
+    afterFailure: text("after_failure").$type<LessonFailure>(),
     noteSavedAt: ms("note_saved_at"),
     note: text("note"), // JSON
     createdAt: ms("created_at").notNull(),

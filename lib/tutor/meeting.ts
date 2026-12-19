@@ -8,7 +8,9 @@ import { and, asc, desc, eq, isNull, max } from "drizzle-orm"
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, point, subject } from "@/lib/db/schema"
 
+import { copyOfMemory } from "./context"
 import { wakeLesson } from "./events"
+import { lastEntryId } from "./lessons"
 import type { Piece } from "./pieces"
 
 type OutlinePiece = Extract<Piece, { type: "outline" }>
@@ -208,6 +210,10 @@ export function agree(
         agreedAt: at,
         startedAt: at,
         lastHereAt: at,
+        // The limit counts from here: the meeting's time and messages do not (D91).
+        hereMs: 0,
+        startEntryId: lastEntryId(tx as unknown as Db, lessonId),
+        memoryCopy: copyOfMemory(tx as unknown as Db),
         title: nextTitle(tx as unknown as Db, l.subjectId),
       })
       .where(eq(lesson.id, lessonId))

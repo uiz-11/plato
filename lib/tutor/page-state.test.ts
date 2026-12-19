@@ -21,6 +21,7 @@ const quiet: StateView = {
   callId: null,
   failure: null,
   ended: false,
+  closed: false,
   subjectName: "Istio",
   number: 1,
   started: true,

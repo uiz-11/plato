@@ -6,11 +6,7 @@ import { randomUUID } from "node:crypto"
 
 import { and, eq, isNull, max } from "drizzle-orm"
 
-import {
-  ConnectionUnavailable,
-  isConnectionUnavailable,
-  pauseReasonOf,
-} from "@/lib/chatgpt/connection"
+import { ConnectionUnavailable } from "@/lib/chatgpt/connection"
 import type { ChatGPTConnection } from "@/lib/chatgpt/connection"
 import { ProviderError } from "@/lib/chatgpt/errors"
 import type { StreamEvent } from "@/lib/chatgpt/responses"
@@ -26,6 +22,7 @@ import {
   refusedNote,
   shownPointIds,
 } from "./context"
+import { kickAfter } from "./after"
 import { wakeLesson } from "./events"
 import {
   getLesson,
@@ -34,7 +31,9 @@ import {
   saveTutorPiece,
   setFailure,
 } from "./lessons"
+import { endLesson } from "./limits"
 import { agree, changeOutline, setName } from "./meeting"
+import { failureOf } from "./failure"
 import { silenceMs } from "./silence"
 import { checkPiece, PieceScanner } from "./pieces"
 
@@ -48,6 +47,8 @@ export interface CallDeps {
     "respond" | "activeRegistrationId" | "clearUsageLimit"
   >
   now: () => number
+  /** The sleep timer's period for the work after a lesson, in ms; a test makes it short. */
+  afterTickMs?: number
 }
 
 interface Running {
@@ -147,20 +148,7 @@ export function startCall(
   return id
 }
 
-const FAILURE_LINE: Record<string, LessonFailure> = {
-  usage_limit: "usage_limit",
-  not_eligible: "cannot_use",
-  access_lost: "cannot_use",
-  different_account: "cannot_use",
-}
-
-/** The line a failure shows under the box (plan: Failures). */
-export function failureOf(error: unknown): LessonFailure {
-  const pause = pauseReasonOf(error)
-  if (pause) return FAILURE_LINE[pause] ?? "cannot_use"
-  if (isConnectionUnavailable(error)) return "cannot_use"
-  return "could_not_finish"
-}
+export { failureOf } from "./failure"
 
 async function run(
   deps: CallDeps,
@@ -341,6 +329,13 @@ async function run(
         notes: ["Go on: you have not asked the learner anything yet."],
         followUp: followUp + 1,
       })
+    // The last turn, at the limit, is written to its end; then Plato ends the
+    // lesson whether or not the tutor closed it (D94).
+    else if (
+      getLesson(db, lessonId)?.finalTurn &&
+      endLesson(db, lessonId, deps.now())
+    )
+      kickAfter(deps)
   } catch (error) {
     if (silence) clearTimeout(silence)
     if (self.why === "stop") {

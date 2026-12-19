@@ -175,7 +175,9 @@ describe("what a call is given", () => {
     expect(d[5]).toContain("ISTIO-MATERIAL")
     const kinds = inputOf(0).map((i) => i.role)
     expect(kinds.slice(0, 6)).toEqual(Array(6).fill("developer"))
-    expect(inputOf(0).at(-1)).toMatchObject({ role: "user" })
+    // The lesson so far, then the time (the last part, D94).
+    expect(inputOf(0).at(-2)).toMatchObject({ role: "user" })
+    expect(devTexts(0).at(-1)).toContain("minutes are left")
     expect(allText(0)).toContain("LEARNER-WORDS")
   })
 
@@ -340,6 +342,7 @@ describe("the instruction files", () => {
     "Stop after each thing you explain, name what you just explained, and ask whether the learner has questions about it.",
     "When the material does not cover what you are asked, say plainly that you have not checked it.",
     "Where experts disagree, say so.",
+    "In each turn you are told how many minutes of the lesson the learner has been here and how many are left. Plan what you teach to the time left, and keep the end of the lesson for a short goodbye when little is left.",
   ]
 
   it("the meeting's request holds the four questions, asking again, and no advice on health, law, money, safety; a lesson's does not", async () => {
@@ -384,6 +387,23 @@ describe("the instruction files", () => {
     sayTo("l1", "m-0000001", "Istio")
     await idle()
     expect(devTexts(0)[0]).not.toContain(MEETING[1])
+  })
+
+  it("the time left is asked in the lesson's request, and with the line gone the request lacks it", async () => {
+    seed({
+      subjects: [
+        { id: "s1", lessons: [{ id: "l1", number: 1, started: true }] },
+      ],
+    })
+    const own = join(dir, "tutor")
+    cpSync("tutor", own, { recursive: true })
+    const file = join(own, "lesson.md")
+    writeFileSync(file, readFileSync(file, "utf8").replace(LESSON[3], ""))
+    vi.stubEnv("PLATO_TUTOR_DIR", own)
+    fake.respondWith(tutor({ pieces: [question("ok?")] }))
+    sayTo("l1", "m-0000001", "hi")
+    await idle()
+    expect(devTexts(0)[0]).not.toContain(LESSON[3])
   })
 })
 
@@ -532,6 +552,11 @@ describe("agreeing to the outline", () => {
     const l = lessons()[0]
     expect(l.agreedAt).not.toBeNull()
     expect(l.startedAt).not.toBeNull()
+    // The lesson keeps the two texts as they were when it began (D65).
+    expect(JSON.parse(l.memoryCopy!)).toEqual({
+      learner: expect.any(String),
+      notes: expect.any(String),
+    })
     expect(l.title).toBe("Why a helper")
     // The page's header follows: named, then the lesson's number once it starts.
     expect(readState(db, id)).toMatchObject({

@@ -39,6 +39,9 @@ svg .l{stroke:#111;stroke-width:2;fill:none}svg .t{stroke:#111;stroke-width:1.5;
 .caret{display:inline-block;width:2px;height:17px;background:#111;vertical-align:-3px;margin-left:2px}
 ol.out{list-style:none;padding:0;border-top:1px solid #bbb}
 ol.out li{border-bottom:1px solid #bbb;padding:8px 0;display:flex;gap:10px;align-items:baseline}
+.out.lst{list-style:decimal;padding-left:24px;border-top:0}
+.out.lst li{border:0;padding:0;display:list-item}
+.lo{margin-top:8px}
 ol.out li span{margin-left:auto;color:#666;font-size:14px;white-space:nowrap}
 .paper h3{font-size:20px;line-height:1.3}
 .paper h4{font-size:13px;color:#666;font-weight:600;margin-bottom:3px}
@@ -120,12 +123,12 @@ const gpt='<svg class="gpt" viewBox="0 0 21 21"><path d="M11.8102 19.1625C11.232
 const st=(t,...l)=>`<div class="pu st">${t}${l.map(x=>`<i>·</i><u>${x}</u>`).join('')}</div>`;
 const pu=b=>b.includes('class="type')&&!b.includes('class="pu')?b+`<div class="pu">${gpt}Using ChatGPT plan<i>·</i><u>Manage usage</u></div>`:b;
 const ANY=t=>Q('Is it clear '+t+'?');
-const out=(l,leave)=>T(`<ol class="out">${l.map((x,i)=>`<li>${i+1}. ${x}</li>`).join('')}</ol>`)+`<div class="sub">Leaving out: ${leave}</div>`;
+const out=(l,leave)=>T(`<ol class="out lst">${l.map(x=>`<li>${x}</li>`).join('')}</ol><div class="lo">Leaving out: ${leave}</div>`);
 const STOPQ='If istiod stops for a minute, can Orders still reach Maps?';
 const P=['Why each program gets a helper','Who gives the helpers their rules','How programs prove who they are','Trying a new version on a few people','Finding out where it went wrong'];
 // the page: each step is [drops the last block?, new blocks, bar, title]
 const L1=[
- [0,[Q('What do you want to learn?'),Y('I want to learn Istio'),Q('Good. Did it come up at work, or are you just curious?')],say,'New subject'],
+ [0,[Q('What do you want to learn?'),Y('I want to learn Istio'),Q('Good. Did it come up at work, or are you just curious?')],say,'Istio'],
  [0,[Y('People at work keep mentioning it. I don’t know what it does.'),Q('How far do you want to go: enough to follow them, or enough to run it yourself?'),Y('Just follow them.'),
   Q('Do you write programs yourself?'),Y('Front-end, yes. Not much back-end.'),Q('How long should a lesson be?')],say,'Istio'],
  [0,[Y('Fifteen minutes.'),T('Then this is what I’d teach you:'),out([P[0],P[1],P[2],P[3]],'installing it, writing its settings'),Q('Does this look right?')],say,'Istio'],
@@ -228,7 +231,7 @@ page(s4,sub('Istio'),subject,`<span class="rec"><b style="display:none"></b>Less
 page(s4,sub('Istio'),note);
 page(s4,home,set1);
 page(s4,home,set2);
-run([[0,[Q('What do you want to learn?'),Y('Reading music'),Q('Good. Is it for an instrument, or for singing?')],say,'New subject']],()=>s5);
+run([[0,[Q('What do you want to learn?'),Y('Reading music'),Q('Good. Is it for an instrument, or for singing?')],say,'Reading music']],()=>s5);
 page(s5,home,today(2));
 page(s5,home,today(3));
 run([[0,[T('Last time: the five lines are counted from the bottom up.'),Q('So which line is the one at the bottom?')],say,'Reading music · Lesson 2']],()=>s5);
