@@ -18,7 +18,7 @@ import { createTestDb } from "@/test/db"
 import { here, leave, retry, say, start } from "./actions"
 import { idle, type CallDeps } from "./call"
 import { decide } from "./ending"
-import { AWAY_MS, CLOSE_NOW } from "./limits"
+import { AWAY_MS, CLOSE_NOW, endLesson, timeLine } from "./limits"
 import { seedV2, type Seed } from "./seed"
 import { tick } from "./worker"
 
@@ -271,6 +271,12 @@ describe("the limit", () => {
     expect(d).not.toContain(CLOSE_NOW)
   })
 
+  it("tells the tutor whole minutes used, rounded down: at 14:59 of 15 minutes there is still 1 left", () => {
+    expect(
+      timeLine({ minutes: 15, hereMs: 14 * MIN + 59_000 } as never)
+    ).toMatch(/been here 14 minutes of it, so 1 minutes are left/)
+  })
+
   it("ends an ordinary lesson only when the learner has said something, and takes the limit's time only when it is 40 s or less", () => {
     seed(lessonSeed(10))
     here(deps, "l1")
@@ -343,6 +349,58 @@ describe("how a lesson ends", () => {
     clock += 2 * MIN
     tick(deps)
     expect(row().endedAt).not.toBeNull()
+  })
+
+  it("is decided before Try again: after 31 minutes away it makes no call, after 29 it does", async () => {
+    said()
+    fake.respondWith({ status: 500 } as never, tutor({ pieces: [q("again?")] }))
+    await send(1)
+    const failed = db.select().from(turn).all()[0]
+    expect(failed.state).toBe("failed")
+    const calls = requests().length
+    clock += 31 * MIN
+    retry(deps, "l1", failed.id)
+    await idle()
+    expect(row().endedAt).not.toBeNull()
+    expect(requests()).toHaveLength(calls)
+  })
+
+  it("is decided before Start: a started lesson left for 31 minutes has ended when Start comes, and at 29 it has not", () => {
+    said()
+    clock += 29 * MIN
+    start(deps, "l1")
+    expect(row().endedAt).toBeNull()
+    clock += 2 * MIN
+    start(deps, "l1")
+    expect(row().endedAt).not.toBeNull()
+  })
+
+  it("ends exactly at 30 minutes away and not a millisecond before", () => {
+    said()
+    clock += AWAY_MS - 1
+    decide(deps, "l1")
+    expect(row().endedAt).toBeNull()
+    clock += 1
+    decide(deps, "l1")
+    expect(row().endedAt).toBe(clock)
+  })
+
+  it("ends once at the database: a second end at a later time changes nothing and wakes nobody", () => {
+    said()
+    expect(endLesson(db, "l1", 1000)).toBe(true)
+    expect(endLesson(db, "l1", 2000)).toBe(false)
+    expect(row().endedAt).toBe(1000)
+  })
+
+  it("takes a tutor entry that belongs to no turn away with an empty lesson", () => {
+    seed(
+      lessonSeed(10, {
+        entries: [{ who: "tutor", kind: "question", text: "hi?" }],
+      })
+    )
+    expect(db.select().from(entry).all()).toHaveLength(1)
+    leave(deps, "l1")
+    expect(db.select().from(entry).all()).toHaveLength(0)
   })
 
   it("is decided before the page's sign: a phone unlocked after 31 minutes does not bring it back", () => {
