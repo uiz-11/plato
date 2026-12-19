@@ -9,6 +9,8 @@ import { normalizeQuote, quoteFound } from "@/lib/builder/passages"
 import type { Db } from "@/lib/db/client"
 import { lesson, point, source } from "@/lib/db/schema"
 
+import type { Cite } from "./page-state"
+
 export const PREPARE_POINTS = 3
 export const PAGE_CHARS = 24_000
 export const MAX_PAGES = 4
@@ -190,15 +192,6 @@ export function buildMaterial(
 
 // ---------------------------------------------------------------------------
 // Source numbers (D125)
-
-export interface Cite {
-  /** The number in this lesson, from 1. */
-  n: number
-  title: string
-  site: string
-  url: string
-  passage: string
-}
 
 /** For every fact id of a lesson's material, the source it opens. */
 export function citesOf(db: Db, lessonId: string): Record<string, Cite> {

@@ -33,6 +33,7 @@ import { LessonBox } from "./lesson-box"
 import { useLessonStream } from "./use-lesson-stream"
 import { usePresence } from "./use-presence"
 import { lessonTitle } from "@/lib/tutor/title"
+import { CitesContext } from "./source-mark"
 import { words } from "./words"
 
 export interface LessonPageProps {
@@ -205,48 +206,50 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
   }
 
   return (
-    <div className="flex h-svh flex-col overflow-hidden">
-      <header className="flex h-[54px] shrink-0 items-center gap-3 border-b px-4">
-        <button
-          type="button"
-          aria-label={words.leave}
-          onClick={leave}
-          className="inline-flex size-11 items-center justify-center rounded-lg focus-ring"
+    <CitesContext.Provider value={page.state.cites}>
+      <div className="flex h-svh flex-col overflow-hidden">
+        <header className="flex h-[54px] shrink-0 items-center gap-3 border-b px-4">
+          <button
+            type="button"
+            aria-label={words.leave}
+            onClick={leave}
+            className="inline-flex size-11 items-center justify-center rounded-lg focus-ring"
+          >
+            <XIcon className="size-5" />
+          </button>
+          <h1 className="truncate text-base font-semibold">
+            {lessonTitle(
+              page.state.subjectName,
+              page.state.number,
+              page.state.started
+            )}
+          </h1>
+        </header>
+        <div
+          ref={area}
+          onScroll={onScroll}
+          data-slot="lesson-entries"
+          className="relative min-h-0 flex-1 overflow-y-auto"
         >
-          <XIcon className="size-5" />
-        </button>
-        <h1 className="truncate text-base font-semibold">
-          {lessonTitle(
-            page.state.subjectName,
-            page.state.number,
-            page.state.started
-          )}
-        </h1>
-      </header>
-      <div
-        ref={area}
-        onScroll={onScroll}
-        data-slot="lesson-entries"
-        className="relative min-h-0 flex-1 overflow-y-auto"
-      >
-        <div className="mx-auto flex max-w-2xl flex-col gap-4 px-5 py-5">
-          {page.entries.map((e) => (
-            <Entry key={e.id} entry={e} />
-          ))}
+          <div className="mx-auto flex max-w-2xl flex-col gap-4 px-5 py-5">
+            {page.entries.map((e) => (
+              <Entry key={e.id} entry={e} />
+            ))}
+          </div>
+        </div>
+        <div data-slot="lesson-bar" className="shrink-0 border-t">
+          <div className="mx-auto w-full max-w-2xl px-5 py-4">
+            <LessonBox
+              view={view}
+              draft={draft}
+              onChange={store.set}
+              onSend={send}
+              onStop={stop}
+              onTryAgain={tryAgain}
+            />
+          </div>
         </div>
       </div>
-      <div data-slot="lesson-bar" className="shrink-0 border-t">
-        <div className="mx-auto w-full max-w-2xl px-5 py-4">
-          <LessonBox
-            view={view}
-            draft={draft}
-            onChange={store.set}
-            onSend={send}
-            onStop={stop}
-            onTryAgain={tryAgain}
-          />
-        </div>
-      </div>
-    </div>
+    </CitesContext.Provider>
   )
 }

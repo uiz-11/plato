@@ -20,7 +20,7 @@ import { idle, type CallDeps } from "./call"
 import { buildRequest } from "./context"
 import { citesOf, parseMaterial } from "./material"
 import { PREPARE_TOKEN_CAP } from "./prepare"
-import { start } from "./actions"
+import { say, start } from "./actions"
 import { seedV2, type Seed } from "./seed"
 import { tick } from "./worker"
 
@@ -686,5 +686,90 @@ describe("the material and the lesson that is going on", () => {
     expect(
       JSON.stringify(buildRequest(db, "l1", "2026-12-18").input)
     ).not.toContain("arrived while")
+  })
+})
+
+describe("a lesson that goes on while its material is held (SC-001)", () => {
+  it("starts and answers at once with no number, and has the facts, with the request to correct, in the turn after they arrive", async () => {
+    seed(subjectSeed())
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    const respond = chatgpt.respond.bind(chatgpt)
+    deps = {
+      ...deps,
+      connection: {
+        activeRegistrationId: () => chatgpt.activeRegistrationId(),
+        clearUsageLimit: (r: string) => chatgpt.clearUsageLimit(r),
+        respond: async (
+          reg: string,
+          req: { tools?: { name?: string }[] },
+          opts: never
+        ) => {
+          // The lesson's own calls go through; the preparing waits (3 minutes).
+          if (!req.tools?.some((t) => t.name === "page")) await gate
+          return respond(reg, req as never, opts)
+        },
+      } as unknown as CallDeps["connection"],
+    }
+    kickAfter(deps)
+    fake.respondWith({
+      tutor: {
+        pieces: [
+          { type: "text", text: "First, what is a proxy?" },
+          { type: "question", text: "Ever used one?" },
+        ],
+      },
+    })
+    say(deps, "l1", { id: "m-0000001", text: "no" })
+    await idle()
+    const first = requests().filter((r) =>
+      JSON.stringify(r.body).includes('"page"')
+    )
+    expect(first).toHaveLength(1)
+    expect(JSON.stringify(first[0].body)).not.toContain("f1 (")
+    expect(row().preparedAt).toBeNull()
+    // The material arrives.
+    fake.respondWith(
+      search("https://docs.test/a"),
+      json({
+        facts: [
+          {
+            point: "p1",
+            text: "A proxy passes traffic.",
+            page: "Page 1",
+            quote: "A proxy sits between two programs",
+          },
+        ],
+        cautions: [],
+      })
+    )
+    release()
+    await afterIdle()
+    expect(row().preparedAt).not.toBeNull()
+    fake.respondWith({
+      tutor: { pieces: [{ type: "question", text: "Now?" }] },
+    })
+    say(deps, "l1", { id: "m-0000002", text: "yes" })
+    await idle()
+    const second = JSON.stringify(
+      requests()
+        .filter((r) => JSON.stringify(r.body).includes('"page"'))
+        .at(-1)!.body
+    )
+    expect(second).toContain("f1 (What a proxy is): A proxy passes traffic.")
+    expect(second).toContain("arrived while the lesson was going on")
+    // Said once: the turn after that is not asked again.
+    fake.respondWith({
+      tutor: { pieces: [{ type: "question", text: "Again?" }] },
+    })
+    say(deps, "l1", { id: "m-0000003", text: "ok" })
+    await idle()
+    const third = JSON.stringify(
+      requests()
+        .filter((r) => JSON.stringify(r.body).includes('"page"'))
+        .at(-1)!.body
+    )
+    expect(third).toContain("f1 (What a proxy is)")
+    expect(third).not.toContain("arrived while")
   })
 })

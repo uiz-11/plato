@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
 import { Prose } from "./prose"
+import { CitesContext } from "./source-mark"
 
 const html = (s: string) => renderToStaticMarkup(<Prose>{s}</Prose>)
 const hasNo = (h: string, ...bad: string[]) => {
@@ -74,5 +75,53 @@ describe("the tutor's Markdown (D19, D20)", () => {
       // With trust off KaTeX gives the macro's name as words, with no link.
       expect(h, f).toMatch(/\\(href|url|includegraphics)/)
     }
+  })
+})
+
+describe("the source numbers in the text (D125)", () => {
+  const cites = {
+    f1: {
+      n: 1,
+      title: "Docs",
+      site: "docs.test",
+      url: "https://docs.test/a",
+      passage: "A passage.",
+    },
+    f2: {
+      n: 2,
+      title: "Spec",
+      site: "spec.test",
+      url: "https://spec.test/b",
+      passage: "Another.",
+    },
+  }
+  const withCites = (s: string) =>
+    renderToStaticMarkup(
+      <CitesContext.Provider value={cites}>
+        <Prose>{s}</Prose>
+      </CitesContext.Provider>
+    )
+
+  it("shows the id of a fact in the material as the source's number, named Source 1", () => {
+    const h = withCites(
+      "A proxy sits between two programs [f1]. Rules too [f2]."
+    )
+    expect(h).toContain('aria-label="Source 1"')
+    expect(h).toContain('aria-label="Source 2"')
+    expect(h).not.toContain("[f1]")
+  })
+
+  it("removes an id that is not in the lesson's material, and the brackets of anything else stay", () => {
+    const h = withCites("Said [f9] and [a note] and [f1]")
+    expect(h).not.toContain("f9")
+    expect(h).toContain("[a note]")
+    expect(h).toContain('aria-label="Source 1"')
+  })
+
+  it("leaves an id in code as written, and shows no number without material", () => {
+    expect(withCites("`[f1]` stays")).toContain("[f1]")
+    const h = html("only [f1] here")
+    expect(h).not.toContain("Source")
+    expect(h).not.toContain("f1")
   })
 })

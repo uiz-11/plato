@@ -14,8 +14,9 @@ import {
   type LessonFailure,
 } from "@/lib/db/schema"
 
-import { citesOf, type Cite } from "./material"
+import { citesOf } from "./material"
 import { wakeLesson } from "./events"
+import type { Cite } from "./page-state"
 import type { Piece } from "./pieces"
 
 export interface LessonState {

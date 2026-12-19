@@ -8,8 +8,7 @@ import { and, asc, desc, eq, isNotNull, isNull, max } from "drizzle-orm"
 
 import { ConnectionUnavailable } from "@/lib/chatgpt/connection"
 import { today } from "@/lib/clock"
-import type { Db } from "@/lib/db/client"
-import { lesson, point } from "@/lib/db/schema"
+import { lesson } from "@/lib/db/schema"
 
 import type { CallDeps } from "./call"
 import { failureOf } from "./failure"
