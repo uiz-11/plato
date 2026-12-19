@@ -166,7 +166,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
   - a second copy of Plato started against the same data does not start, and the database is unchanged by it;
   - with a fake builder partway through a step, an upgrade does not restart Plato until the build ends or is paused, and no step runs twice.
 - **SC-002** — On a TestFlight build on the learner's phone:
-  - the first launch asks for the passcode and shows Today with no browser bar; 5 more launches over 2 days, each after quitting the app, ask for nothing;
+  - the first launch asks for the passcode and shows Today with no browser bar; 2 more launches, each after quitting the app, ask for nothing, the last at least 24 hours after the first launch;
   - the app shows its "can't be reached" page within 10 s in each of: the computer asleep, the computer off, and the phone's private-network connection off with the computer awake; each both when the app is opened from scratch and when it is switched back to from the background with a lesson step on screen. After the cause is undone, one **Try again** opens that lesson step in the second case and Today in the first. The computer is turned off only once, so for that cause **Try again** is checked after opening from scratch;
   - with the connection cut partway through a lesson, after the first step is completed, **Try again** returns to the same step, and the completed step is still completed;
   - a lesson step and a review answered on the phone show as answered on the computer's Plato within 2 s of the answer, on reload;

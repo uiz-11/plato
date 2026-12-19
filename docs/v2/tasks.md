@@ -28,7 +28,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The stream's address answers 502 for 10 s while the tutor writes, and, apart from that, a stream goes silent: "Can't reach Plato" shows and goes, the text stays in the box, and the pieces written meanwhile are on the page once each, without a reload.
   - A diagram from the scripted tutor is drawn in the lesson; whichever of T002 and T003 merges second checks this.
   - Raw HTML, a picture and a link written by the tutor show as words, and the page makes no request to another host.
-- [ ] T003 [P] [US2] Diagrams (plan: [Diagrams](plan.md#diagrams)). Settle in `decisions.md` before starting how a word's width is measured, and the lowest share of the made-up diagrams that must be drawn. Verify, measured on the drawn page at 390 px and 320 px:
+- [x] T003 [P] [US2] Diagrams (plan: [Diagrams](plan.md#diagrams)). Settle in `decisions.md` before starting how a word's width is measured, and the lowest share of the made-up diagrams that must be drawn. Verify, measured on the drawn page at 390 px and 320 px:
   - The diagrams of the storyboard's F5, F10, F14, F15 and F16 are drawn, with F15's words on an arrow and the blue and grey boxes, and so are the four of the trial lesson with their words, given with small boxes. Each passes every check of the plan.
   - Every chain, and every star around one box, of 2 to 6 boxes is drawn, in Chinese and in English: with words 16 wide and no small boxes, and with words 8 wide and small boxes 5 wide. There and back between two boxes is drawn as two arrows.
   - Of 1,000 made-up diagrams of 2 to 6 boxes, with and without words on the arrows, each one is drawn and passes the checks, or shows its description. The share drawn is printed and is at least the one set.
@@ -59,7 +59,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-006: a correction during a lesson and one during the tutor's update; a point due and one not due.
   - With a memory text at 2,000 characters, counted as in Settings, an update that adds a line takes the place of the tutor's oldest lines, and every line the learner wrote is as it was. With all of it the learner's, nothing in it changes, and the note and the records are saved.
   - With no v2 lesson in the database, the worker makes no call in a day.
-- [ ] T007 [US3] Preparing a lesson (plan: [Preparing](plan.md#preparing-fr-008-fr-009); wireframes E). Includes `prepare.md`. Verify:
+- [x] T007 [US3] Preparing a lesson (plan: [Preparing](plan.md#preparing-fr-008-fr-009); wireframes E). Includes `prepare.md`. Verify:
   - All of SC-007, SC-008's row for a lesson without sources and for correcting, and SC-001's material held for 3 minutes.
   - SC-009: with every point taught, no call in a day. Beside it, the same subject with one point left has its next lesson prepared.
   - SC-004: one prepared lesson and no second after a day; killed while it is prepared; only the preparing done again.

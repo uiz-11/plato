@@ -17,6 +17,7 @@ import {
 
 import { readInstructions } from "./instructions"
 import { CLOSE_NOW, measure, timeLine } from "./limits"
+import { materialLines, parseMaterial } from "./material"
 
 export const PAGE_TOOL_NAME = "page"
 
@@ -285,6 +286,51 @@ export interface Request {
   input: InputItem[]
 }
 
+/** The material, or the word that there is none, and the request to correct (D122, D124, D126). */
+function materialMessages(db: Db, l: typeof lesson.$inferSelect): InputItem[] {
+  const m = parseMaterial(l.material)
+  if (!m || !m.facts.length) {
+    // Told once preparing has ended without material, or failed (D122).
+    return l.preparedAt !== null || l.prepareFailure !== null
+      ? [developer(NO_SOURCES)]
+      : []
+  }
+  const lines: string[] = []
+  let used = 0
+  for (const line of materialLines(db, m)) {
+    if (used + line.length > MATERIAL_CHARS) break
+    lines.push(line)
+    used += line.length + 1
+  }
+  const out = [
+    developer(
+      `The material for this lesson. Write a fact's id in square brackets after the sentence it supports:\n${lines.join("\n")}`
+    ),
+  ]
+  // The material came while the lesson went on: say so once (D126).
+  if (!l.materialGiven && hasTutorPiece(db, l.id))
+    out.push(developer(MATERIAL_ARRIVED))
+  return out
+}
+
+/** Whether a request built now carries the lesson's material (D126). */
+export function carriesMaterial(db: Db, lessonId: string): boolean {
+  const l = db.select().from(lesson).where(eq(lesson.id, lessonId)).get()
+  return (parseMaterial(l?.material ?? null)?.facts.length ?? 0) > 0
+}
+
+const hasTutorPiece = (db: Db, lessonId: string) =>
+  db
+    .select({ id: entry.id })
+    .from(entry)
+    .where(and(eq(entry.lessonId, lessonId), eq(entry.who, "tutor")))
+    .get() !== undefined
+
+export const NO_SOURCES =
+  "This lesson has no sources: nothing was found to check it against. Say so at the start, once, in a sentence, and say that what you teach comes from your own knowledge."
+export const MATERIAL_ARRIVED =
+  "The material above arrived while the lesson was going on. If anything you said earlier is contradicted by it, say so in your next piece and correct it."
+
 /**
  * Everything one call is given, in this order, so that what never changes
  * comes first (D64): the instruction file, what is known about the learner,
@@ -306,12 +352,7 @@ export function buildRequest(db: Db, lessonId: string, day: string): Request {
   ]
   const note = lastNote(db, l.subjectId, l.number)
   if (note) input.push(developer(`The note of the last lesson:\n${note}`))
-  if (l.material)
-    input.push(
-      developer(
-        `The material for this lesson:\n${clip(l.material, MATERIAL_CHARS)}`
-      )
-    )
+  input.push(...materialMessages(db, l))
   input.push(...historyOf(db, lessonId))
   // Last, so that what comes before it stays the same from call to call: the
   // time left in every turn of a lesson, and on the last one the close (D94).

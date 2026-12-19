@@ -55,7 +55,7 @@ beforeEach(async () => {
   )
   if (r.outcome !== "connected") throw new Error(r.outcome)
   clock = Date.parse("2026-12-18T12:00:00Z")
-  deps = { db, connection: chatgpt, now: () => clock }
+  deps = { db, connection: chatgpt, now: () => clock, prepare: false }
 })
 
 afterEach(async () => {
@@ -522,8 +522,8 @@ describe("how a lesson ends", () => {
     expect(row()).toMatchObject({
       startedAt: null,
       endedAt: null,
-      material: "FACTS",
     })
+    expect(row().material).toContain("FACTS")
     // Again, then Plato is closed: 30 minutes later the same.
     start(deps, "l1")
     await idle()

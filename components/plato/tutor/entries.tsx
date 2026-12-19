@@ -2,7 +2,9 @@
 // learner's words stay exactly as sent and are never drawn as Markdown.
 
 import type { EntryView } from "@/lib/tutor/page-state"
+import type { Arrow, Box } from "@/lib/tutor/pieces"
 
+import { Diagram } from "./diagram"
 import { Prose } from "./prose"
 import { words } from "./words"
 
@@ -27,15 +29,16 @@ export function Entry({ entry }: { entry: EntryView }) {
         </div>
       )
     case "diagram":
-      // Drawn by T003; until then the description is what the page has.
+      // Saved only after checkPiece (D5), so its boxes and arrows are sound.
       return (
-        <div
-          data-entry="diagram"
-          role="img"
-          aria-label={str(entry.description)}
-          className="rounded-md border p-3 text-sm"
-        >
-          {str(entry.description)}
+        <div data-entry="diagram">
+          <Diagram
+            boxes={Array.isArray(entry.boxes) ? (entry.boxes as Box[]) : []}
+            arrows={
+              Array.isArray(entry.arrows) ? (entry.arrows as Arrow[]) : []
+            }
+            description={str(entry.description)}
+          />
         </div>
       )
     case "outline": {

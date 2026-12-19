@@ -157,7 +157,7 @@ test("a lesson with nothing said is taken away when the learner leaves, and star
   expect(s.rows().lesson[0]).toMatchObject({
     started_at: null,
     ended_at: null,
-    material: "THE FACTS",
+    material: expect.stringContaining("THE FACTS"),
   })
   expect(s.rows().turn).toHaveLength(0)
   expect((await s.post("/api/lessons/l1/start")).status).toBe(200)

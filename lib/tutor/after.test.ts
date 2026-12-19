@@ -59,7 +59,13 @@ beforeEach(async () => {
   )
   if (r.outcome !== "connected") throw new Error(r.outcome)
   clock = Date.parse("2026-12-18T12:00:00Z")
-  deps = { db, connection: chatgpt, now: () => clock, afterTickMs: 20 }
+  deps = {
+    db,
+    connection: chatgpt,
+    now: () => clock,
+    afterTickMs: 20,
+    prepare: false,
+  }
 })
 
 afterEach(async () => {

@@ -66,6 +66,8 @@ export function serveV2(portOffset: number) {
         PLATO_COOKIE_SECRET: E2E_COOKIE_SECRET,
         PLATO_TIME_ZONE: "UTC",
         PLATO_TEST_HOOKS: "1",
+        // Preparing is only for the specs about it, which set this to "0".
+        PLATO_NO_PREPARE: "1",
         PLATO_CHATGPT_FAKE_URL: fakeUrl,
         PLATO_CREDENTIALS_DIR: join(folder, "credentials"),
         ...env,
@@ -177,6 +179,12 @@ export function serveV2(portOffset: number) {
     /** The lesson's own calls (the `page` tool); the work after a lesson is `afterCalls`. */
     calls: () => toolCalls("page"),
     afterCalls: () => toolCalls("after"),
+    /** The calls of preparing, found by the name of the answer they ask for. */
+    prepareCalls: (name: string) =>
+      fake
+        .requestsTo("/v1/responses")
+        .filter((r) => JSON.stringify(r.body).includes(`"name":"${name}"`))
+        .length,
     kill: async () => {
       const c = child!
       if (c.exitCode === null && c.signalCode === null) {
