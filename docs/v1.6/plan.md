@@ -228,7 +228,7 @@ The test copy, its folder and its worktree were removed after, and the address w
 | `Plato.app` in Applications and the Dock | Yes (_computer_). |
 | While idle for 10 minutes, Plato holds no power assertion | Passed (_computer_), on a second run. 42 samples of `pmset -g assertions`, 21:35:36 to 21:45:52 on 2026-12-18 (10 min 16 s, 15 s apart): the service's process (pid 835, the one listening on port 3000) held none in any of them. No phone check was planned in that time; whether she touched the app is not known. Other programs held assertions (each Claude session's `caffeinate`), so only Plato held none. The first run (40 samples, 21:02:16 to 21:12:02 on 2026-12-17: also none) lasted 9 min 46 s, which is 14 s short of 10 minutes, and began in the minute of her first launch, so it is not counted. |
 
-**Not run on her computer.** _A second copy started against the same data does not start_ and _an upgrade does not restart Plato until the build ends or is paused_ have test evidence only (T001's and T002's tests). When this was proposed the maintainer did not object, so both are accepted on that evidence: the maintainer's decision. The same holds for the result that rests on her word (the public addresses she tried).
+**Not run on her computer.** _A second copy started against the same data does not start_ and _an upgrade does not restart Plato until the build ends or is paused_ have test evidence only (T001's and T002's tests). Whether to accept both on that evidence, and the result that rests on her word (the public addresses she tried), is proposed to the maintainer and not yet answered.
 
 **Day 2 (2026-12-18), her own Plato**
 
@@ -247,12 +247,12 @@ On 1.6 (2). Each row is her short report; nothing here was seen on the computer.
 | Check | Result |
 | --- | --- |
 | Phone dark: the sheet is dark from the moment it opens, also while empty (D53) | Passed (her report): 0 white flashes in 3 openings. She did not say whether she saw the sheet empty, so the empty case rests on T006's tests. |
-| Plato light on a dark phone: the bar, the sheet and the pill have Plato's look (D52) | Reported "light". She did not name the bar, the sheet and the pill one by one, so which parts she looked at is not recorded. |
-| Plato dark on a light phone (D52) | Reported "dark", the same limit. |
-| Plato following the phone, the phone switched between light and dark with the sheet open: the bar, the sheet and the page change together (D52) | Passed (her report): "changed together". The direction or directions she switched are not recorded. |
+| Plato light on a dark phone: the bar, the sheet and the pill have Plato's look (D52) | Reported light. She did not name the bar, the sheet and the pill one by one, so which parts she looked at is not recorded. |
+| Plato dark on a light phone (D52) | Reported dark, the same limit. |
+| Plato following the phone, the phone switched between light and dark with the sheet open: the bar, the sheet and the page change together (D52) | Passed (her report): they changed together. The direction or directions she switched are not recorded. |
 | The loading pill (D46) in the looks above | **Not seen.** She did not mention it. It shows only when the sheet is still empty after 2 s, which a fast connection may never do. Not counted as checked here; T006's tests cover it. |
 
-**Closing v1.6.** T007 and T011 are ticked on this record. What was accepted without a direct check, the maintainer's decision (she did not object when each was proposed): VoiceOver reading "Still can't reach Plato." (not tested, above); the two SC-001 checks with test evidence only; the public-address result on her word; the pill, and the parts of the sheet she did not name.
+**Closing v1.6.** T007 is ticked on this record. T011 stays open until the maintainer answers on what is accepted without a direct check: the two SC-001 checks with test evidence only, and the public-address result on her word. Accepted already, her decision: VoiceOver reading "Still can't reach Plato." is not tested (above). The loading pill and the parts of the sheet she did not name are written as not seen or not named, above.
 
 ## Open questions
 

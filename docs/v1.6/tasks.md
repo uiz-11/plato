@@ -92,7 +92,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 6 — Release
 
-- [x] T011 Pass CI and the plan's [release checks](plan.md#release-checks): SC-001 on the maintainer's computer and SC-002 on her phone, on the release build. Builds in SC-001 use the fixture builder on a test copy, never her data or her plan. Two of SC-001's checks are done this way:
+- [ ] T011 Pass CI and the plan's [release checks](plan.md#release-checks): SC-001 on the maintainer's computer and SC-002 on her phone, on the release build. Builds in SC-001 use the fixture builder on a test copy, never her data or her plan. Two of SC-001's checks are done this way:
   - _After the set-up_ and _connecting ChatGPT succeeds_: T004's results count, since both happen once, on her real Plato. If `git diff <T004's commit> <release> -- lib/chatgpt lib/dal/chatgpt.ts components/plato/chatgpt app/auth/callback app/actions/settings.ts lib/auth proxy.ts` is not empty, she connects again on an empty test copy of the release at its own `127.0.0.1` address, and the team then deletes that copy with its credentials. Nobody chooses **Disconnect** there: it revokes the session at ChatGPT, and whether that would also end the always-running Plato's is not known. No build runs.
   - _A public address gets no answer_: from her phone on cellular with the private network off, the computer's private-network name, and the home's public address on ports 443 and 3000, give no answer; Funnel is off in `tailscale funnel status`.
 
