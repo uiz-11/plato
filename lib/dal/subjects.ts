@@ -10,21 +10,10 @@ import { today } from "@/lib/clock"
 import { lesson, point, subject } from "@/lib/db/schema"
 import { daysBetween } from "@/lib/engine/day"
 import { tutorDeps } from "@/lib/tutor/app"
-import { decideAll } from "@/lib/tutor/ending"
 import { entriesAfter, readState, type EntryEvent } from "@/lib/tutor/lessons"
 import { NO_QUESTION, type Note } from "@/lib/tutor/note"
 import type { Cite } from "@/lib/tutor/page-state"
 import { subjectBlock, subjectIds, type SubjectBlock } from "@/lib/tutor/today"
-
-/**
- * The app's deps, with every lesson whose time has passed ended first, as at
- * the worker's look (D93): the minute's refresh then shows it (D86).
- */
-function looked() {
-  const deps = tutorDeps()
-  decideAll(deps)
-  return deps
-}
 
 export interface TodayData {
   connected: boolean
@@ -32,7 +21,7 @@ export interface TodayData {
 }
 
 export function getToday(): TodayData {
-  const deps = looked()
+  const deps = tutorDeps()
   const at = deps.now()
   return {
     connected: deps.connection.activeRegistrationId() !== null,
@@ -77,7 +66,7 @@ const lessonName = (l: { title: string | null; number: number }) =>
   l.title ?? `Lesson ${l.number}`
 
 export function getSubjectPage(subjectId: string): SubjectPageData | null {
-  const deps = looked()
+  const deps = tutorDeps()
   const { db } = deps
   const at = deps.now()
   const s = db.select().from(subject).where(eq(subject.id, subjectId)).get()

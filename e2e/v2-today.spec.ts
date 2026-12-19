@@ -435,13 +435,56 @@ test("Today changes without a reload when the worker saves a note, and when a le
   await expect(o.locator('[data-slot="block-words"]')).toHaveText(
     "You left partway"
   )
-  // 31 minutes later, with nothing done on the lesson: it has ended, and
-  // Today says its note is being written, without a reload.
+  // 31 minutes later, with nothing done on the lesson: the worker's look ends
+  // it, and Today says its note is being written, without a reload.
+  await page.evaluate(() => ((window as { kept?: number }).kept = 1))
   s.fake().respondWith({ hang: true })
   await s.post("/api/test/clock", { ms: 31 * 60_000 })
+  await s.post("/api/test/worker")
   await expect(o.locator('[data-slot="block-words"]')).toHaveText(
     "Your tutor is writing your note and preparing this lesson. You can close Plato."
   )
+  expect(await page.evaluate(() => (window as { kept?: number }).kept)).toBe(1)
+
+})
+
+test("the minute's refresh: with nothing woken, a note saved today says Yesterday once the day changes, without a reload @phone", async ({
+  page,
+}) => {
+  await s.start(TICK)
+  await connect(page)
+  expect(
+    (
+      await s.seed({
+        reset: true,
+        seed: {
+          subjects: [
+            {
+              id: "y",
+              name: "Istio",
+              minutes: 15,
+              points: points("y", true),
+              lessons: [ended("y")],
+            },
+          ],
+        },
+      })
+    ).status
+  ).toBe(200)
+  const stream = page.waitForResponse((r) =>
+    r.url().endsWith("/api/subjects/events")
+  )
+  await page.goto(`${s.BASE}/subject/y`)
+  await stream
+  const row = page.locator('[data-slot="notes"] li').first()
+  await expect(row).toContainText("· Today")
+  // The refresh made when the stream opens is over before the day changes,
+  // so only the minute's line can bring Yesterday.
+  await page.waitForTimeout(1000)
+  await page.evaluate(() => ((window as { kept?: number }).kept = 1))
+  await s.post("/api/test/clock", { ms: 24 * 60 * 60_000 })
+  await expect(row).toContainText("· Yesterday")
+  expect(await page.evaluate(() => (window as { kept?: number }).kept)).toBe(1)
 })
 
 /** A subject whose note's work stopped; every point is taught in its turn. */

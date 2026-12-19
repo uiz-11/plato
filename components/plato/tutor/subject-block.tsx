@@ -35,8 +35,8 @@ async function post(subjectId: string, action: string) {
 
 /**
  * Refreshes the page's server part at each line of `/api/subjects/events`,
- * and once after the stream comes back from a drop; closed when the page
- * goes (D86).
+ * and once each time the stream opens, the first time included; closed when
+ * the page goes (D86).
  */
 export function SubjectsLive() {
   const router = useRouter()
