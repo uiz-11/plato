@@ -1,0 +1,1 @@
+ALTER TABLE `lesson` ADD `start_entry_id` integer DEFAULT 0 NOT NULL;

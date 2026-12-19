@@ -36,6 +36,7 @@ export default async function Page() {
         callId: null,
         failure: null,
         ended: false,
+        closed: false,
         subjectName: null,
         number: 1,
         started: false,

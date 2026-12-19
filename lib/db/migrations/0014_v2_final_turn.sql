@@ -1,0 +1,1 @@
+ALTER TABLE `lesson` ADD `final_turn` integer DEFAULT false NOT NULL;

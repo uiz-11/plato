@@ -610,6 +610,14 @@ export const lesson = sqliteTable(
     startedAt: ms("started_at"),
     closedAt: ms("closed_at"),
     endedAt: ms("ended_at"),
+    // The last entry on the page when the lesson began (its agreement, or Start in
+    // a prepared lesson): the learner's messages after it count towards the limit.
+    startEntryId: integer("start_entry_id").notNull().default(0),
+    // Set once, when the learner's message that reaches the limit is taken (D91):
+    // that message's turn, and the follow-ups and retries of it, are the last.
+    finalTurn: integer("final_turn", { mode: "boolean" })
+      .notNull()
+      .default(false),
     // Time the learner was there, in ms, and when they last were.
     hereMs: integer("here_ms").notNull().default(0),
     lastHereAt: ms("last_here_at"),

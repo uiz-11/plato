@@ -23,6 +23,8 @@ export interface LessonState {
   callId: string | null
   failure: LessonFailure | null
   ended: boolean
+  /** The tutor closed the lesson: leaving it takes the unsent text away (D96). */
+  closed: boolean
   /** What the page's header is made of; it changes when the subject is named and the lesson starts (D77). */
   subjectName: string | null
   number: number
@@ -65,6 +67,7 @@ export function readState(db: Db, lessonId: string): LessonState | null {
     callId,
     failure: row.failure,
     ended: row.endedAt !== null,
+    closed: row.closedAt !== null,
   }
 }
 

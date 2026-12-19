@@ -16,6 +16,7 @@ import {
 } from "@/lib/db/schema"
 
 import { readInstructions } from "./instructions"
+import { CLOSE_NOW, measure, timeLine } from "./limits"
 
 export const PAGE_TOOL_NAME = "page"
 
@@ -284,5 +285,12 @@ export function buildRequest(db: Db, lessonId: string, day: string): Request {
       )
     )
   input.push(...historyOf(db, lessonId))
+  // Last, so that what comes before it stays the same from call to call: the
+  // time left in every turn of a lesson, and on the last one the close (D94).
+  if (l.agreedAt !== null && l.startedAt !== null) {
+    const m = measure(db, l)
+    input.push(developer(timeLine(m)))
+    if (l.finalTurn) input.push(developer(CLOSE_NOW))
+  }
   return { instructions: INSTRUCTIONS, input }
 }
