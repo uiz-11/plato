@@ -235,15 +235,17 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
           ))}
         </div>
       </div>
-      <div className="mx-auto w-full max-w-2xl shrink-0 px-5 pt-2 pb-3">
-        <LessonBox
-          view={view}
-          draft={draft}
-          onChange={store.set}
-          onSend={send}
-          onStop={stop}
-          onTryAgain={tryAgain}
-        />
+      <div data-slot="lesson-bar" className="shrink-0 border-t">
+        <div className="mx-auto w-full max-w-2xl px-5 py-4">
+          <LessonBox
+            view={view}
+            draft={draft}
+            onChange={store.set}
+            onSend={send}
+            onStop={stop}
+            onTryAgain={tryAgain}
+          />
+        </div>
       </div>
     </div>
   )
