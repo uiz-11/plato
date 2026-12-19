@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { E2E_PASSCODE } from "./auth"
 import { serveV2, sleep, tutor } from "./v2-harness"
 
 // v2 T008: Today's blocks, the subject's page, its notes and the whole page,
@@ -382,7 +383,9 @@ test("SC-009: two subjects; a lesson not prepared yet has no length and no Start
 test("Today changes without a reload when the worker saves a note, and when a lesson ends after 30 minutes @phone", async ({
   page,
 }) => {
-  await s.start(TICK)
+  // The minute's tick is left at a minute, so only a wake-up's line can
+  // refresh the page here.
+  await s.start()
   await connect(page)
   expect(
     (
@@ -413,7 +416,13 @@ test("Today changes without a reload when the worker saves a note, and when a le
       })
     ).status
   ).toBe(200)
+  const stream = page.waitForResponse((r) =>
+    r.url().endsWith("/api/subjects/events")
+  )
   await page.goto(`${s.BASE}/today`)
+  await stream
+  // The refresh made when the stream opens is over before anything changes.
+  await sleep(1000)
   const n = block(page, "n")
   await expect(n.locator('[data-slot="block-words"]')).toHaveText(
     "Your tutor is writing your note. You can close Plato."
@@ -565,11 +574,22 @@ test("Try again on Today runs the stopped work again, and opening a subject wher
   await expect(b.locator('[data-slot="block-words"]')).toHaveText(
     "Your tutor couldn’t finish your note."
   )
+  // The first block's Try again is outlined; its Start, once it shows, is black (D87).
+  const bg = (name: string) =>
+    b
+      .getByRole("button", { name })
+      .evaluate((e) => getComputedStyle(e).backgroundColor)
+  const tryAgainBg = await bg("Try again")
   await b.getByRole("button", { name: "Try again" }).click()
   await expect.poll(() => s.afterCalls()).toBe(1)
   await expect(b.locator('[data-slot="block-words"]')).toHaveText(
     "Start to choose what’s next"
   )
+  // The pointer left on the clicked spot would hover the new button, and its
+  // colour would still be fading from the hover when read.
+  await page.mouse.move(0, 0)
+  await page.addStyleTag({ content: "* { transition: none !important }" })
+  expect(await bg("Start")).not.toBe(tryAgainBg)
 
   // Nothing stopped: opening the subject asks ChatGPT nothing.
   expect(
@@ -599,6 +619,42 @@ test("Try again on Today runs the stopped work again, and opening a subject wher
   ).toBeVisible()
   await sleep(1500)
   expect(s.fake().requestsTo("/v1/responses").length).toBe(before)
+})
+
+test("the subjects' stream and Start, Try again and opening need the passcode, and without it ask ChatGPT nothing", async ({
+  page,
+}) => {
+  await s.start()
+  await connect(page)
+  expect((await stopped()).status).toBe(200)
+  s.fake().respondWith(noteOk())
+  const asked = () => s.fake().requestsTo("/v1/responses").length
+  const before = asked()
+  for (const action of ["start", "retry", "open"])
+    expect(
+      (await fetch(`${s.BASE}/api/subjects/s1/${action}`, { method: "POST" }))
+        .status,
+      action
+    ).toBe(401)
+  expect((await fetch(`${s.BASE}/api/subjects/events`)).status).toBe(401)
+  await sleep(1000)
+  expect(asked()).toBe(before)
+  // With the passcode the same requests are answered, and open runs the work.
+  const AUTH = { authorization: `Bearer ${E2E_PASSCODE}` }
+  const events = await fetch(`${s.BASE}/api/subjects/events`, {
+    headers: AUTH,
+  })
+  expect(events.status).toBe(200)
+  await events.body?.cancel()
+  expect(
+    (
+      await fetch(`${s.BASE}/api/subjects/s1/open`, {
+        method: "POST",
+        headers: AUTH,
+      })
+    ).status
+  ).toBe(200)
+  await expect.poll(() => s.afterCalls()).toBe(1)
 })
 
 test("SC-004: Start on two pages at once makes one lesson and both open it, also with every point taught @phone", async ({
