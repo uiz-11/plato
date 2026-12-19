@@ -205,7 +205,7 @@ A pure function tries left to right, then top to bottom, in 340 px, and takes th
 
 Two rules make a diagram read as the wireframes draw F15:
 
-- **One box over two** — When a box has an arrow to each of two boxes that are joined to each other, those two stand in one row and it stands above them. That layout is tried before the others; if it does not pass the checks, the others are tried as above.
+- **One box over two** — When a box has arrows to exactly two boxes, and one of those two has an arrow to the other, those two stand in one row and it stands above them. Only arrows out of the box count; with a third arrow out of it, or with the two joined only through another box, it does not apply. That layout is tried before the others; if it does not pass the checks, the others are tried as above.
 - **A small box faces its arrows** — A small box stands on the left or the right of its box, on the side where the other ends of its box's arrows are, so an arrow between two small boxes runs straight from one to the other. Where they are on both sides, or on neither, which side it takes is settled in `decisions.md` before the code.
 
 Boxes without any arrow, as in F16, stand in one column in the order given.
