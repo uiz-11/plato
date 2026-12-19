@@ -489,6 +489,13 @@ test("D26: no number of the table is under what Chromium draws", async ({
     return out
   })()`)) as number[]
   expect(px).toHaveLength(95)
+  // Fractional widths at any scale, also where Chromium rounds them (Linux).
+  expect(
+    await page
+      .locator("svg[data-diagram]")
+      .first()
+      .evaluate((svg) => getComputedStyle(svg).textRendering)
+  ).toBe("geometricprecision")
   // The page's Geist is loaded, or every width would be the fallback's.
   expect(
     await page.evaluate(

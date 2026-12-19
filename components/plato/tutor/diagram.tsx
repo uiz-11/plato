@@ -63,7 +63,13 @@ export function Diagram({
       width={layout.width}
       height={layout.height}
       className="mx-auto block h-auto w-full text-foreground"
-      style={{ maxWidth: layout.width, fontSize: 14 }}
+      // D26: each character as wide as the table says at any scale. Without
+      // it, Chromium on Linux rounds each to a whole px at the size it draws.
+      style={{
+        maxWidth: layout.width,
+        fontSize: 14,
+        textRendering: "geometricPrecision",
+      }}
     >
       {layout.arrows.map((a, i) => {
         const [s, e] = lineOf(a)
