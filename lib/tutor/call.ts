@@ -17,6 +17,7 @@ import { entry, lesson, turn, type LessonFailure } from "@/lib/db/schema"
 import {
   developer,
   buildRequest,
+  carriesMaterial,
   PAGE_TOOL,
   PAGE_TOOL_NAME,
   refusedNote,
@@ -49,6 +50,8 @@ export interface CallDeps {
   now: () => number
   /** The sleep timer's period for the work after a lesson, in ms; a test makes it short. */
   afterTickMs?: number
+  /** False: no lesson is made or prepared (tests of other things; D113). */
+  prepare?: boolean
   /** Fetches a page; a test gives its own. */
   fetchPage?: typeof import("@/lib/builder/web").fetchPublic
 }
@@ -237,6 +240,7 @@ async function run(
       lessonId,
       today(deps.now())
     )
+    const carried = carriesMaterial(db, lessonId)
     for (const note of [
       refusedNote(db, lessonId, turnId),
       ...(opts.notes ?? []),
@@ -286,6 +290,11 @@ async function run(
         )
         if (!agreement.ok) refused.push(agreement.reason!)
       }
+      if (carried)
+        tx.update(lesson)
+          .set({ materialGiven: true })
+          .where(eq(lesson.id, lessonId))
+          .run()
       tx.update(turn)
         .set({
           state: "done",
@@ -319,6 +328,8 @@ async function run(
     // An agreement Plato took begins the lesson in a call of its own, with the
     // lesson's file (D73); it cannot begin inside the call that claims it.
     if ((agreement as { ok: boolean } | null)?.ok) {
+      // Its material is prepared while the lesson goes on (D113).
+      kickAfter(deps)
       startCall(deps, lessonId, {
         byLearner: false,
         notes: ["The outline is agreed. The lesson begins now."],

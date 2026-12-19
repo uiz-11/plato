@@ -60,7 +60,7 @@ beforeEach(async () => {
   )
   if (r.outcome !== "connected") throw new Error(r.outcome)
   clock = Date.parse("2026-12-18T12:00:00Z")
-  deps = { db, connection: chatgpt, now: () => clock }
+  deps = { db, connection: chatgpt, now: () => clock, prepare: false }
 })
 
 afterEach(async () => {
@@ -213,13 +213,34 @@ describe("what a call is given", () => {
     expect(out).toContain("Lesson length: 15 minutes")
   })
 
-  it("cuts each memory text at 2,000 characters and the material at 12,000", async () => {
+  it("cuts each memory text at 2,000 characters and the material at 12,000, by whole facts", async () => {
     seed({ subjects: [] })
     db.$client
       .prepare("UPDATE tutor_memory SET text = ? WHERE kind = 'learner'")
       .run("a".repeat(MEMORY_CHARS) + "TAIL")
+    // Two facts: the second does not fit, and is left out whole (D124).
     db.update(lesson)
-      .set({ material: "b".repeat(MATERIAL_CHARS) + "TAIL" })
+      .set({
+        material: JSON.stringify({
+          facts: [
+            {
+              id: "f1",
+              point: "p1",
+              text: "b".repeat(MATERIAL_CHARS - 200),
+              source: "src-l1",
+              passage: 0,
+            },
+            {
+              id: "f2",
+              point: "p1",
+              text: "c".repeat(500) + "TAIL",
+              source: "src-l1",
+              passage: 0,
+            },
+          ],
+          cautions: [],
+        }),
+      })
       .where(eq(lesson.id, "l1"))
       .run()
     fake.respondWith(tutor({ pieces: [question("ok?")] }))
@@ -227,7 +248,8 @@ describe("what a call is given", () => {
     await idle()
     expect(allText(0)).not.toContain("TAIL")
     expect(allText(0)).toContain("a".repeat(MEMORY_CHARS))
-    expect(allText(0)).toContain("b".repeat(MATERIAL_CHARS))
+    expect(allText(0)).toContain("b".repeat(MATERIAL_CHARS - 200))
+    expect(allText(0)).not.toContain("f2 (")
   })
 
   const addPoints = (n: number, sub: string, from: number, taught: boolean) => {
@@ -1006,7 +1028,7 @@ describe("the next lesson", () => {
           id: "s1",
           name: "Istio",
           points: [{ id: "p1", text: "One", taughtDay: "2026-12-10" }],
-          lessons: [{ id: "l1", number: 1, ended: true }],
+          lessons: [{ id: "l1", number: 1, ended: true, note: "{}" }],
         },
       ],
     })
