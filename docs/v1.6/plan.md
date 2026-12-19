@@ -185,7 +185,7 @@ Each is once, and the team says when:
 1. Turn on HTTPS certificates in the Tailscale admin console; they are off today. The certificate puts the computer's private-network name in a public log, as every HTTPS certificate does. The name can be seen, but Plato still cannot be reached.
 2. Create the app in App Store Connect, as for Agora.
 3. Pick the icon (T010). Be there when Plato is set up, to choose the passcode and connect ChatGPT (T004).
-4. During the release checks, lend her phone; on the first day be at the computer to wake it from two sleeps, one of at least 10 minutes, to log out and in, and to turn it off and on again once; and open the app twice more that evening and three times on the next day. If the code that connects ChatGPT has changed since T004, connect it once more, on a test copy (T011).
+4. During the release checks, lend her phone; on the first day be at the computer to wake it from two sleeps, one of at least 10 minutes, to log out and in, and to turn it off and on again once; and open the app once more that evening and once on the next day, at least 24 hours after the first launch. If the code that connects ChatGPT has changed since T004, connect it once more, on a test copy (T011).
 
 ## Release checks
 
@@ -228,7 +228,15 @@ The test copy, its folder and its worktree were removed after, and the address w
 
 **Not run on her computer.** _A second copy started against the same data does not start_ and _an upgrade does not restart Plato until the build ends or is paused_ have test evidence only (T001's and T002's tests).
 
-**Day 2 (2026-12-18):** the third, fourth and fifth launch, each after quitting the app, the first at least 24 hours after the first launch. Pending.
+**Day 2 (2026-12-18), her own Plato**
+
+| Check | Result |
+| --- | --- |
+| Third launch, after quitting the app, at least 24 hours after the first launch (21:02 on 2026-12-17): asks for nothing | Passed (her report): she quit the app and opened it again at about 21:05 on 2026-12-18 (13:05 on 12-19 in Beijing, as the team was told) and was not asked for the passcode. That is about 24 hours 3 minutes after the first launch, so the 24 hours are met by about 3 minutes, on two times given from memory ("about"). She did not say whether Today opened; it was not asked. |
+
+No log on the computer records a launch: the service writes no request log, and `plato.db` was last changed at 21:00 on 2026-12-17, before the first launch. So both launch times and the missing passcode rest on her word; this row cannot be checked on the computer.
+
+**SC-002, in sum.** On her own Plato three launches were made (the first with the passcode; the second on day 1 and the third on day 2, each after quitting the app, asked for nothing), all by her report. This is the maintainer's decision: one launch on day 2 instead of three, so SC-002 now says 2 more launches, the last at least 24 hours after the first.
 
 ## Open questions
 
