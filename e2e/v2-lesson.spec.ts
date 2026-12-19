@@ -824,3 +824,66 @@ test("code, formulas, a formula with a mistake and money are drawn, at 320 px, w
     })
   ).toBe(true)
 })
+
+// Wireframes H: a 1 px line along the top of the bottom bar, across the whole
+// window and in the header's colour, with 16 px above the box and below the
+// line under it (the maintainer's pick).
+for (const colorScheme of ["light", "dark"] as const)
+  test.describe(`the bottom bar's line, ${colorScheme}`, () => {
+    test.use({ colorScheme })
+
+    test("runs across the window with 16 px each side of the box, at every width @phone", async ({
+      page,
+      isMobile,
+    }) => {
+      await s.start()
+      await s.connect(page)
+      await s.seed(s.lessonSeed())
+      await page.goto(`${s.BASE}/lesson/l1`)
+      await expect(
+        page.getByRole("textbox", { name: "Your message" })
+      ).toBeVisible()
+      for (const width of isMobile ? [390, 320] : [1280]) {
+        await page.setViewportSize({ width, height: 700 })
+        const m = await page.evaluate(() => {
+          const bar = document.querySelector("[data-slot=lesson-bar]")!
+          const box = document.querySelector("[data-slot=lesson-box]")!
+          const head = document.querySelector("header")!
+          const b = bar.getBoundingClientRect()
+          const x = box.getBoundingClientRect()
+          const cb = getComputedStyle(bar)
+          const ch = getComputedStyle(head)
+          return {
+            left: b.left,
+            width: b.width,
+            line: cb.borderTopWidth,
+            style: cb.borderTopStyle,
+            colour: cb.borderTopColor,
+            headColour: ch.borderBottomColor,
+            page: getComputedStyle(document.body).backgroundColor,
+            // The page's ground as drawn, 0 (black) to 255 (white).
+            ground: (() => {
+              const c = document.createElement("canvas").getContext("2d")!
+              c.fillStyle = getComputedStyle(document.body).backgroundColor
+              c.fillRect(0, 0, 1, 1)
+              return c.getImageData(0, 0, 1, 1).data[1]
+            })(),
+            above: Math.round(x.top - b.top),
+            below: Math.round(b.bottom - x.bottom),
+          }
+        })
+        // The scheme took: a light page in light, a dark one in dark.
+        if (colorScheme === "light") expect(m.ground).toBeGreaterThan(200)
+        else expect(m.ground).toBeLessThan(60)
+        expect(m.left, `${width}`).toBe(0)
+        expect(m.width, `${width}`).toBe(width)
+        expect(m.line, `${width}`).toBe("1px")
+        expect(m.style, `${width}`).toBe("solid")
+        expect(m.colour, `${width}`).toBe(m.headColour)
+        expect(m.colour, `${width}`).not.toBe(m.page)
+        // 1 px line, then 16 px to the box; 16 px under the line below it.
+        expect(m.above, `${width}`).toBe(17)
+        expect(m.below, `${width}`).toBe(16)
+      }
+    })
+  })
