@@ -13,6 +13,8 @@ import {
   type LessonFailure,
 } from "@/lib/db/schema"
 
+import { subjectWords as W } from "@/components/plato/tutor/words"
+
 import { taughtIn } from "./note"
 
 /** The rows of the wireframes' first C table, from the top. */
@@ -220,70 +222,29 @@ export function blockWords(
   switch (b.row) {
     case "talk":
     case "usage":
-      return plain(
-        b.failure === "usage_limit"
-          ? "ChatGPT usage limit reached"
-          : "You left partway"
-      )
     case "waiting":
-      return plain("You left partway")
+      return plain(b.failure === "usage_limit" ? W.usageReached : W.leftPartway)
     case "finished":
-      return plain("Start to choose what’s next")
+      return plain(W.chooseNext)
     case "ready":
-      return plain(`About ${b.minutes ?? 15} min`)
+      return plain(W.about(b.minutes ?? 15))
   }
-  const lesson = where === "bar" ? `lesson ${b.number}` : "this lesson"
-  const left = b.left!
-  if (b.row === "going")
-    return plain(
-      {
-        both: `Your tutor is writing your note and preparing ${lesson}. You can close Plato.`,
-        next: `Your tutor is preparing ${lesson}. You can close Plato.`,
-        note: "Your tutor is writing your note. You can close Plato.",
-      }[left]
-    )
-  switch (b.failure) {
-    case "usage_limit":
-      return {
-        text: {
-          both: `ChatGPT usage limit reached before your tutor finished your note and ${lesson}.`,
-          next: `ChatGPT usage limit reached before your tutor finished preparing ${lesson}.`,
-          note: "ChatGPT usage limit reached before your tutor finished your note.",
-        }[left],
-        link: "manageUsage",
-      }
-    case "cannot_use":
-      return {
-        text: {
-          both: `Plato can’t use your ChatGPT account, so your note and ${lesson} aren’t finished.`,
-          next: `Plato can’t use your ChatGPT account, so ${lesson} isn’t prepared.`,
-          note: "Plato can’t use your ChatGPT account, so your note isn’t finished.",
-        }[left],
-        link: "openSettings",
-      }
-    default:
-      return plain(
-        {
-          both: `Your tutor couldn’t finish your note and ${lesson}.`,
-          next: `Your tutor couldn’t prepare ${lesson}.`,
-          note: "Your tutor couldn’t finish your note.",
-        }[left]
-      )
+  const lesson = where === "bar" ? W.lessonN(b.number) : W.thisLesson
+  const kind = b.row === "going" ? "going" : (b.failure ?? "could_not_finish")
+  return {
+    text: W.work[kind][b.left!](lesson),
+    link:
+      kind === "usage_limit"
+        ? "manageUsage"
+        : kind === "cannot_use"
+          ? "openSettings"
+          : null,
   }
 }
 
 /** The block's title as shown (wireframes C). */
 export function blockTitle(b: SubjectBlock): string {
-  switch (b.title.kind) {
-    case "firstMeeting":
-      return "First meeting"
-    case "whatsNext":
-      return "What’s next"
-    case "finished":
-      return "Finished"
-    default:
-      return b.title.text
-  }
+  return b.title.kind === "lesson" ? b.title.text : W[b.title.kind]
 }
 
 /** The button: Continue, Try again, Start or none (wireframes C). */
@@ -294,12 +255,12 @@ export function blockButton(
     case "talk":
     case "usage":
     case "waiting":
-      return "Continue"
+      return W.continue
     case "stopped":
-      return "Try again"
+      return W.tryAgain
     case "going":
       return null
     default:
-      return "Start"
+      return W.start
   }
 }

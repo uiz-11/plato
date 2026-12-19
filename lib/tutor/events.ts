@@ -3,8 +3,20 @@
 
 type Listener = () => void
 
-const g = globalThis as { __platoLessonListeners?: Map<string, Set<Listener>> }
+const g = globalThis as {
+  __platoLessonListeners?: Map<string, Set<Listener>>
+  __platoAnyLessonListeners?: Set<Listener>
+}
 const listeners = () => (g.__platoLessonListeners ??= new Map())
+const anyListeners = () => (g.__platoAnyLessonListeners ??= new Set())
+
+/** Calls `fn` at each wake-up of any lesson (Today's stream, D86); returns the way to stop. */
+export function onAnyLessonChange(fn: Listener): () => void {
+  anyListeners().add(fn)
+  return () => {
+    anyListeners().delete(fn)
+  }
+}
 
 /** Calls `fn` at each wake-up of `lessonId`; returns the way to stop. */
 export function onLessonChange(lessonId: string, fn: Listener): () => void {
@@ -20,7 +32,7 @@ export function onLessonChange(lessonId: string, fn: Listener): () => void {
 
 /** Tells the streams of `lessonId` that something was saved. */
 export function wakeLesson(lessonId: string): void {
-  for (const fn of [...(listeners().get(lessonId) ?? [])]) {
+  for (const fn of [...(listeners().get(lessonId) ?? []), ...anyListeners()]) {
     try {
       fn()
     } catch {
@@ -31,4 +43,8 @@ export function wakeLesson(lessonId: string): void {
 
 export function listenerCount(lessonId: string): number {
   return listeners().get(lessonId)?.size ?? 0
+}
+
+export function anyListenerCount(): number {
+  return anyListeners().size
 }

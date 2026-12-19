@@ -1,0 +1,119 @@
+// A subject's block on Today and the bar of the subject's page, drawn from
+// what `subjectBlock` returns and nothing else (v2 wireframes C and D;
+// decisions D81, D83, D87).
+
+import { ChevronRightIcon } from "lucide-react"
+import Link from "next/link"
+
+import { ManageUsageLink } from "@/components/plato/chatgpt/brand"
+import {
+  blockButton,
+  blockTitle,
+  blockWords,
+  type SubjectBlock,
+} from "@/lib/tutor/today"
+
+import { BlockButton } from "./subject-block"
+import { words, subjectWords as W } from "./words"
+
+const linkClass = "rounded-sm underline underline-offset-4 focus-ring"
+
+export function BlockWords({
+  block,
+  where,
+}: {
+  block: SubjectBlock
+  where: "today" | "bar"
+}) {
+  const w = blockWords(block, where)
+  return (
+    <p data-slot="block-words" className="text-sm text-muted-foreground">
+      {w.text}
+      {w.link === "manageUsage" && (
+        <>
+          {" "}
+          <ManageUsageLink className={linkClass}>
+            {W.manageUsage}
+          </ManageUsageLink>
+        </>
+      )}
+      {w.link === "openSettings" && (
+        <>
+          {" "}
+          <Link href="/settings/connections" className={linkClass}>
+            {W.openSettings}
+          </Link>
+        </>
+      )}
+    </p>
+  )
+}
+
+export function BlockAction({
+  block,
+  first,
+  connected,
+  className,
+}: {
+  block: SubjectBlock
+  first: boolean
+  connected: boolean
+  className?: string
+}) {
+  const label = blockButton(block)
+  if (!label) return null
+  return (
+    <BlockButton
+      subjectId={block.subjectId}
+      lessonId={block.lessonId}
+      label={label}
+      black={first}
+      connected={connected}
+      className={className}
+    />
+  )
+}
+
+/** One block of Today (wireframes C). */
+export function SubjectBlockView({
+  block,
+  first,
+  connected,
+}: {
+  block: SubjectBlock
+  first: boolean
+  connected: boolean
+}) {
+  const name = block.name ?? words.newSubject
+  return (
+    <section
+      data-slot="subject-block"
+      data-subject={block.subjectId}
+      aria-label={name}
+      className="flex flex-col items-start border-b pb-6 last:border-b-0"
+    >
+      <div className="flex w-full items-center justify-between gap-3">
+        <h2 className="text-sm font-medium text-muted-foreground">{name}</h2>
+        {block.notes && (
+          <Link
+            href={`/subject/${block.subjectId}`}
+            className="inline-flex min-h-11 items-center gap-0.5 rounded-sm text-sm focus-ring md:min-h-0"
+          >
+            {W.notes}
+            <ChevronRightIcon aria-hidden className="size-4" />
+          </Link>
+        )}
+      </div>
+      <h3 className="mt-1.5 text-lg font-semibold">{blockTitle(block)}</h3>
+      <div className="mt-1.5">
+        <BlockWords block={block} where="today" />
+      </div>
+      <BlockAction
+        block={block}
+        first={first}
+        connected={connected}
+        className="mt-4"
+      />
+    </section>
+  )
+}
