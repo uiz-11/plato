@@ -201,7 +201,7 @@ A pure function tries left to right, then top to bottom, in 340 px, and takes th
 - No box overlaps another, and no word leaves its box.
 - No arrow crosses a box it does not belong to, or lies on another arrow. There and back between two boxes is two arrows side by side.
 - The words on an arrow touch no other word, box or arrow.
-- An arrow's line is at least 20 px long, its head not counted, before a narrower page shrinks the diagram. Boxes stand far enough apart that a straight arrow between two neighbours, across a row or down to the next, keeps this, so the widths above still fit.
+- An arrow's line is at least 20 px long, its head not counted, before a narrower page shrinks the diagram. Boxes stand far enough apart that a straight arrow between two neighbours, across a row or down to the next, keeps this. Where two columns side by side are too wide to leave that room, a box alone in its column is tried half a place lower, so that no arrow from it runs straight across; with that, the widths above still fit.
 
 Two rules make a diagram read as the wireframes draw F15:
 
