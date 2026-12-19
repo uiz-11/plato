@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { NAMED, shapes, type Fixture } from "./fixtures"
+import { NAMED, madeUp, shapes, type Fixture } from "./fixtures"
 import { layoutDiagram, type Layout } from "./layout"
 import saved from "./main-layouts.json"
 
@@ -9,10 +9,13 @@ import saved from "./main-layouts.json"
 
 type SavedBox = { id: string; small: boolean; x: number; y: number; w: number }
 type Saved =
-  | { direction: "LR" | "TB"; boxes: SavedBox[] }
-  | { notDrawn: string }
+  { direction: "LR" | "TB"; boxes: SavedBox[] } | { notDrawn: string }
 
-const SAVED = saved as Record<string, Saved>
+const SAVED = Object.fromEntries(
+  Object.entries(saved).filter(([k]) => !k.startsWith("_"))
+) as Record<string, Saved>
+/** The made-up diagrams of D31's seed that `main` did not draw. */
+export const MAIN_MADE_UP_NOT_DRAWN = new Set(saved._madeUpNotDrawn)
 const ALL: Fixture[] = [...NAMED, ...shapes()]
 
 /** Each way `layout` differs from `s`, in words; none when every box is where it was. */
@@ -44,6 +47,12 @@ describe("main's layouts, saved (T014, D146)", () => {
   it("are found again by the comparison, box for box, to 0 px", () => {
     for (const f of ALL)
       expect(differences(SAVED[f.name], layoutDiagram(f)), f.name).toEqual([])
+  })
+
+  it("name the made-up diagrams main did not draw, which are the ones it did not draw", () => {
+    const not = madeUp().filter((f) => layoutDiagram(f).kind !== "drawn")
+    expect(not.map((f) => f.name)).toEqual([...MAIN_MADE_UP_NOT_DRAWN])
+    expect(not).toHaveLength(134)
   })
 
   it("a box moved by 1 px, in x or in y, is a difference", () => {
