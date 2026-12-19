@@ -656,6 +656,51 @@ describe("when preparing is cut off or fails", () => {
     expect(row().prepareTokens).toBe(PREPARE_TOKEN_CAP + 1000)
   })
 
+  it("a preparation stopped by its cap is run again from zero only by the learner's Try again; opening the subject leaves it stopped with no call (D84)", async () => {
+    seed(subjectSeed())
+    fake.respondWith(
+      {
+        ...search("https://docs.test/a"),
+        usage: { input: PREPARE_TOKEN_CAP, output: 1000 },
+      },
+      json({ facts: [], cautions: [] })
+    )
+    await run()
+    expect(row().prepareFailure).toBe("could_not_finish")
+    const calls = requests().length
+
+    // Opening the subject's page: the job starts over but the cap still holds.
+    expect(retryPrepare(deps, "l1")).toBe(true)
+    await afterIdle()
+    expect(requests()).toHaveLength(calls)
+    expect(row()).toMatchObject({
+      prepareFailure: "could_not_finish",
+      prepareTokens: PREPARE_TOKEN_CAP + 1000,
+      preparedAt: null,
+    })
+
+    // Try again: the count starts from zero and the preparation is made.
+    fake.respondWith(
+      search("https://docs.test/a"),
+      json({ facts: [], cautions: [] })
+    )
+    expect(retryPrepare(deps, "l1", { resetCap: true })).toBe(true)
+    await afterIdle()
+    expect(requests().length).toBeGreaterThan(calls)
+    expect(row().preparedAt).not.toBeNull()
+    expect(row().prepareTokens).toBeLessThan(PREPARE_TOKEN_CAP)
+  })
+
+  it("Try again with the cap reset does nothing to a preparation that has not stopped", () => {
+    seed(subjectSeed())
+    db.update(lesson)
+      .set({ prepareTokens: 1234, prepareFailure: null })
+      .where(eq(lesson.id, "l1"))
+      .run()
+    expect(retryPrepare(deps, "l1", { resetCap: true })).toBe(false)
+    expect(row().prepareTokens).toBe(1234)
+  })
+
   it("makes no call when ChatGPT is not connected, and says it cannot be used", async () => {
     seed(subjectSeed())
     deps = {

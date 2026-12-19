@@ -194,20 +194,39 @@ export function retryAfter(deps: CallDeps, lessonId: string): boolean {
   return restart(deps, lessonId, "note")
 }
 
-/** The same for a lesson whose preparing stopped (D116). */
-export function retryPrepare(deps: CallDeps, lessonId: string): boolean {
+/**
+ * The same for a lesson whose preparing stopped (D116). Only the learner's
+ * press of Try again passes `resetCap`, which counts the preparation's tokens
+ * from zero; opening the subject's page leaves a preparation stopped by its
+ * cap stopped (D84).
+ */
+export function retryPrepare(
+  deps: CallDeps,
+  lessonId: string,
+  options: { resetCap?: boolean } = {}
+): boolean {
   const l = deps.db.select().from(lesson).where(eq(lesson.id, lessonId)).get()
   if (!l || l.endedAt !== null || l.preparedAt !== null) return false
   if (jobs().has(lessonId)) return false
   if (l.prepareFailure === null) return false
-  return restart(deps, lessonId, "prepare")
+  return restart(
+    deps,
+    lessonId,
+    "prepare",
+    options.resetCap ? { prepareTokens: 0 } : {}
+  )
 }
 
-function restart(deps: CallDeps, lessonId: string, kind: Kind): boolean {
+function restart(
+  deps: CallDeps,
+  lessonId: string,
+  kind: Kind,
+  extra: { prepareTokens?: number } = {}
+): boolean {
   const c = COLS[kind]
   deps.db
     .update(lesson)
-    .set({ [c.runs]: 0, [c.failure]: null, [c.running]: null })
+    .set({ [c.runs]: 0, [c.failure]: null, [c.running]: null, ...extra })
     .where(eq(lesson.id, lessonId))
     .run()
   const reg = deps.connection.activeRegistrationId()

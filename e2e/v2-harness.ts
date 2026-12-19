@@ -158,6 +158,16 @@ export function serveV2(portOffset: number) {
     }
   }
 
+  /** Changes rows as another part of Plato would, without waking any page. */
+  const write = (sql: string, ...params: unknown[]) => {
+    const d = new Database(db)
+    try {
+      d.prepare(sql).run(...params)
+    } finally {
+      d.close()
+    }
+  }
+
   const toolCalls = (tool: string) =>
     fake
       .requestsTo("/v1/responses")
@@ -175,6 +185,7 @@ export function serveV2(portOffset: number) {
     seed,
     lessonSeed,
     rows,
+    write,
     fake: () => fake,
     /** The lesson's own calls (the `page` tool); the work after a lesson is `afterCalls`. */
     calls: () => toolCalls("page"),
