@@ -16,6 +16,7 @@ import { entry, lesson, point, turn } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 
 import { here, leave, retry, say, start } from "./actions"
+import { afterIdle } from "./after"
 import { idle, type CallDeps } from "./call"
 import { decide } from "./ending"
 import { AWAY_MS, CLOSE_NOW, endLesson, timeLine } from "./limits"
@@ -59,6 +60,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await idle()
+  await afterIdle()
   vi.unstubAllEnvs()
   t.close()
   rmSync(dir, { recursive: true, force: true })

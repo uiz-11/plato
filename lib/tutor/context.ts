@@ -150,11 +150,38 @@ export function refusedNote(
   return `Plato refused ${reasons.length} piece(s) of your last turn and did not show them: ${reasons.join("; ")}.`
 }
 
-const clip = (text: string, chars: number): string =>
+export const clip = (text: string, chars: number): string =>
   [...text].slice(0, chars).join("")
 
 /** The learner's text, or the tutor's own notes, at most 2,000 characters (D65). */
-function memoryOf(db: Db, kind: "learner" | "notes"): string {
+/** The two texts as a lesson keeps them from its beginning (D65): JSON. */
+export function copyOfMemory(db: Db): string {
+  return JSON.stringify({
+    learner: memoryOf(db, "learner"),
+    notes: memoryOf(db, "notes"),
+  })
+}
+
+/** What a call is given of the memory: the lesson's copy, or the texts as they are now (a meeting). */
+function memoryFor(
+  db: Db,
+  copy: string | null
+): { learner: string; notes: string } {
+  if (copy) {
+    try {
+      const c = JSON.parse(copy) as { learner?: unknown; notes?: unknown }
+      return {
+        learner: typeof c.learner === "string" ? c.learner : "",
+        notes: typeof c.notes === "string" ? c.notes : "",
+      }
+    } catch {
+      // A copy that cannot be read is the texts as they are.
+    }
+  }
+  return { learner: memoryOf(db, "learner"), notes: memoryOf(db, "notes") }
+}
+
+export function memoryOf(db: Db, kind: "learner" | "notes"): string {
   const row = db
     .select({ text: tutorMemory.text })
     .from(tutorMemory)
@@ -266,13 +293,14 @@ export interface Request {
  */
 export function buildRequest(db: Db, lessonId: string, day: string): Request {
   const l = db.select().from(lesson).where(eq(lesson.id, lessonId)).get()!
+  const copy = memoryFor(db, l.startedAt === null ? null : l.memoryCopy)
   const input: InputItem[] = [
     developer(readInstructions(l.agreedAt === null ? "meeting" : "lesson")),
     developer(
-      `What is known about the learner (they can correct it in Settings):\n${memoryOf(db, "learner") || "Nothing yet."}`
+      `What is known about the learner (they can correct it in Settings):\n${copy.learner || "Nothing yet."}`
     ),
     developer(
-      `Your own notes on how to teach this learner:\n${memoryOf(db, "notes") || "Nothing yet."}`
+      `Your own notes on how to teach this learner:\n${copy.notes || "Nothing yet."}`
     ),
     developer(outlineText(db, l.subjectId, day)),
   ]

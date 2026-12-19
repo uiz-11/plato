@@ -552,6 +552,11 @@ describe("agreeing to the outline", () => {
     const l = lessons()[0]
     expect(l.agreedAt).not.toBeNull()
     expect(l.startedAt).not.toBeNull()
+    // The lesson keeps the two texts as they were when it began (D65).
+    expect(JSON.parse(l.memoryCopy!)).toEqual({
+      learner: expect.any(String),
+      notes: expect.any(String),
+    })
     expect(l.title).toBe("Why a helper")
     // The page's header follows: named, then the lesson's number once it starts.
     expect(readState(db, id)).toMatchObject({

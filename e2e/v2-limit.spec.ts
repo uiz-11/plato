@@ -211,7 +211,9 @@ test("a locked phone: after 29 minutes the lesson goes on, after 31 it has ended
   await expect(page.getByRole("textbox", { name: "Your message" })).toHaveValue(
     "my unsent thought"
   )
-  expect(s.fake().requestsTo("/v1/responses")).toHaveLength(0)
+  // Nothing was sent to the tutor; the only call is the note of the ended lesson.
+  expect(s.calls()).toBe(0)
+  await expect.poll(() => s.afterCalls()).toBe(1)
 })
 
 test("two pages: the tutor closed the lesson and one page leaves; it ends on both @phone", async ({
