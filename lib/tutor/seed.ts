@@ -12,6 +12,7 @@ import {
   tutorMemory,
   turn,
   type EntryKind,
+  type LessonFailure,
   type TurnState,
 } from "@/lib/db/schema"
 
@@ -29,6 +30,8 @@ export interface Seed {
     name?: string | null
     leftOut?: string
     minutes?: number
+    /** When it was last worked on, in ms after `at` (negative for earlier; D87). */
+    lastWorkedAt?: number
     points?: {
       id: string
       text: string
@@ -55,6 +58,15 @@ export interface Seed {
       /** One fact, with a source of its own, for the lesson's first point. */
       material?: string
       note?: string
+      /** Why the lesson's last call failed (default none). */
+      failure?: LessonFailure | null
+      /** The work after the lesson and the preparing, as T006 and T007 keep them (D115). */
+      afterFailure?: LessonFailure | null
+      afterRuns?: number
+      afterRunning?: boolean
+      prepareFailure?: LessonFailure | null
+      prepareRuns?: number
+      prepareRunning?: boolean
       turns?: { id: string; state: TurnState; taught?: string[] }[]
       entries?: {
         who: "tutor" | "learner"
@@ -102,7 +114,7 @@ export function seedV2(db: Db, seed: Seed, at = realNow()): void {
           leftOut: s.leftOut ?? "",
           lessonMinutes: s.minutes ?? null,
           createdAt: at,
-          lastWorkedAt: at,
+          lastWorkedAt: at + (s.lastWorkedAt ?? 0),
         })
         .run()
       for (const [i, p] of (s.points ?? []).entries())
@@ -167,6 +179,13 @@ export function seedV2(db: Db, seed: Seed, at = realNow()): void {
             closedAt: l.closed ? at : null,
             endedAt: l.ended ? at : null,
             lastHereAt: l.started ? at : null,
+            failure: l.failure ?? null,
+            afterFailure: l.afterFailure ?? null,
+            afterRuns: l.afterRuns ?? 0,
+            afterRunningAt: l.afterRunning ? at : null,
+            prepareFailure: l.prepareFailure ?? null,
+            prepareRuns: l.prepareRuns ?? 0,
+            prepareRunningAt: l.prepareRunning ? at : null,
             createdAt: at,
           })
           .run()
