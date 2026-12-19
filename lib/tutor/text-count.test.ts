@@ -52,6 +52,13 @@ describe("keepTutorLines", () => {
     expect(keepTutorLines(["Likes tea"], "Likes tea.")).toEqual([])
     expect(keepTutorLines(["Likes tea"], "")).toEqual([])
   })
+  it("matches each line of the text to one entry at most (D100)", () => {
+    expect(keepTutorLines(["a", "a", "b"], "a\nb")).toEqual(["a", "b"])
+    expect(keepTutorLines(["a", "a"], "a\nx\na")).toEqual(["a", "a"])
+  })
+  it("keeps no blank entry, as a blank line is nothing (D100)", () => {
+    expect(keepTutorLines(["", "a"], "\na\n")).toEqual(["a"])
+  })
   it("keeps nothing for no lines", () => {
     expect(keepTutorLines([], "x")).toEqual([])
   })
