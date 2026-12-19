@@ -14,11 +14,8 @@ export const BOX_PAD = 10
 export const BOX_MIN_W = 44
 /** D27: a small box stands this far from its box's side. */
 export const SMALL_GAP = 4
-/** Words on an arrow take this much height; their baseline is this far down. */
+/** Words on an arrow take this much height, centred in it (D26). */
 export const WORDS_H = 19
-export const WORDS_BASELINE = 14.5
-/** A box's words sit on this baseline, from the box's top. */
-export const BOX_BASELINE = 25
 /** An arrow starts and ends this far from its boxes. */
 export const ARROW_GAP = 3
 export const HEAD_LEN = 9

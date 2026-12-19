@@ -2,8 +2,8 @@ import { useMemo } from "react"
 
 import type { Arrow, Box, Look } from "@/lib/tutor/pieces"
 import {
-  BOX_BASELINE,
-  WORDS_BASELINE,
+  BOX_H,
+  WORDS_H,
   layoutDiagram,
   lineOf,
 } from "@/lib/diagram/layout"
@@ -65,6 +65,8 @@ export function Diagram({
       className="mx-auto block h-auto w-full text-foreground"
       // D26: each character as wide as the table says at any scale. Without
       // it, Chromium on Linux rounds each to a whole px at the size it draws.
+      // The words are centred on their middle (dominant-baseline central),
+      // which every browser puts at the same height; a baseline is not.
       style={{
         maxWidth: layout.width,
         fontSize: 14,
@@ -91,8 +93,9 @@ export function Diagram({
               <text
                 data-part="words"
                 x={a.words.x + a.words.w / 2}
-                y={a.words.y + WORDS_BASELINE}
+                y={a.words.y + WORDS_H / 2}
                 textAnchor="middle"
+                dominantBaseline="central"
                 fill="currentColor"
               >
                 {a.words.text}
@@ -121,8 +124,9 @@ export function Diagram({
           />
           <text
             x={b.x + b.w / 2}
-            y={b.y + BOX_BASELINE}
+            y={b.y + BOX_H / 2}
             textAnchor="middle"
+            dominantBaseline="central"
             fill="currentColor"
           >
             {b.words}
