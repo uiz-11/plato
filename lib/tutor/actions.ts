@@ -67,11 +67,7 @@ export function say(
   const { id, text } = input
   if (typeof id !== "string" || !/^[\w-]{8,64}$/.test(id))
     return refuse(400, "Send { id, text } with an id the page made")
-  if (
-    typeof text !== "string" ||
-    !/\S/.test(text) ||
-    countText(text) > MAX_SAY
-  )
+  if (typeof text !== "string" || !/\S/.test(text) || countText(text) > MAX_SAY)
     return refuse(400, "Send { id, text } with some words")
   const hit = entryByClientId(deps.db, lessonId, id)
   if (hit) return answer(deps, lessonId, 200, { id: hit.id, duplicate: true })
@@ -215,11 +211,7 @@ export function sayNew(
   const { id, text } = input
   if (typeof id !== "string" || !/^[\w-]{8,64}$/.test(id))
     return refuse(400, "Send { id, text } with an id the page made")
-  if (
-    typeof text !== "string" ||
-    !/\S/.test(text) ||
-    countText(text) > MAX_SAY
-  )
+  if (typeof text !== "string" || !/\S/.test(text) || countText(text) > MAX_SAY)
     return refuse(400, "Send { id, text } with some words")
   if (!deps.connection.activeRegistrationId())
     return refuse(409, "Connect ChatGPT first")
