@@ -14,12 +14,14 @@ import { replacePreferences } from "@/lib/dal/tutor-memory"
 import type { Db } from "@/lib/db/client"
 import { createTestDb } from "@/test/db"
 
-import { say } from "./actions"
+import { say, start } from "./actions"
 import { idle, type CallDeps } from "./call"
 import { seedV2 } from "./seed"
 
 // v2 T009, SC-006 and D62: what the learner saves on Preferences is given to
-// the tutor in the next lesson, through the real call, in any subject.
+// the tutor from the next lesson, through the real call, in any subject. A
+// lesson keeps the texts it began with (D65), so a save during it changes
+// nothing in it.
 
 let t: ReturnType<typeof createTestDb>
 let db: Db
@@ -54,7 +56,7 @@ beforeEach(async () => {
       subjects: ["s1", "s2"].map((id) => ({
         id,
         points: [{ id: `${id}-p1`, text: "One" }],
-        lessons: [{ id: `${id}-l1`, number: 1, started: true }],
+        lessons: [{ id: `${id}-l1`, number: 1 }],
       })),
     },
     clock
@@ -69,31 +71,45 @@ afterEach(async () => {
 
 const LEARNER = "MARK-LEARNER-7Q: likes tea"
 const NOTES = "MARK-NOTES-3Z\nShort steps."
-const inputOf = (n: number) =>
-  JSON.stringify(fake.requestsTo("/v1/responses")[n].body)
-const send = async (lessonId: string, id: string) => {
+const lastInput = () =>
+  JSON.stringify(fake.requestsTo("/v1/responses").at(-1)!.body)
+const answer = () =>
   fake.respondWith({
     tutor: { pieces: [{ type: "question", text: "ok?" }] },
   })
+const begin = async (lessonId: string) => {
+  answer()
+  start(deps, lessonId)
+  await idle()
+}
+const send = async (lessonId: string, id: string) => {
+  answer()
   say(deps, lessonId, { id, text: "hi" })
   await idle()
 }
 
 describe("what the learner saves on Preferences", () => {
-  it("is given in the next turn, in this subject and in another", async () => {
-    await send("s1-l1", "m-0000001")
+  it("is not given in a lesson that began before the save, and is given in one that begins after it, in another subject", async () => {
+    await begin("s1-l1")
     // Before the save the request holds neither (the markers are this test's own).
-    expect(inputOf(0)).not.toContain("MARK-LEARNER-7Q")
-    expect(inputOf(0)).not.toContain("MARK-NOTES-3Z")
+    expect(lastInput()).not.toContain("MARK-LEARNER-7Q")
+    expect(lastInput()).not.toContain("MARK-NOTES-3Z")
     expect(
       replacePreferences({ learner: LEARNER, notes: NOTES }, db, clock)
     ).toMatchObject({ ok: true })
-    await send("s1-l1", "m-0000002")
-    await send("s2-l1", "m-0000003")
-    for (const n of [1, 2]) {
-      expect(inputOf(n)).toContain("MARK-LEARNER-7Q: likes tea")
-      expect(inputOf(n)).toContain("MARK-NOTES-3Z\\nShort steps.")
-    }
-    expect(fake.requestsTo("/v1/responses")).toHaveLength(3)
+
+    // The lesson going on keeps the texts it began with.
+    await send("s1-l1", "m-0000001")
+    expect(lastInput()).not.toContain("MARK-LEARNER-7Q")
+    expect(lastInput()).not.toContain("MARK-NOTES-3Z")
+
+    // A lesson that begins after the save is given them, from its first call.
+    await begin("s2-l1")
+    expect(lastInput()).toContain("MARK-LEARNER-7Q: likes tea")
+    expect(lastInput()).toContain("MARK-NOTES-3Z\\nShort steps.")
+    await send("s2-l1", "m-0000002")
+    expect(lastInput()).toContain("MARK-LEARNER-7Q: likes tea")
+    expect(lastInput()).toContain("MARK-NOTES-3Z\\nShort steps.")
+    expect(fake.requestsTo("/v1/responses")).toHaveLength(4)
   })
 })
