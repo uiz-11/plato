@@ -21,7 +21,7 @@ import {
   type LessonState,
 } from "./lessons"
 import { startSubject } from "./meeting"
-import { countChars } from "./pieces"
+import { countText } from "./text-count"
 
 export const MAX_SAY = 10_000
 
@@ -70,7 +70,7 @@ export function say(
   if (
     typeof text !== "string" ||
     !/\S/.test(text) ||
-    countChars(text) > MAX_SAY
+    countText(text) > MAX_SAY
   )
     return refuse(400, "Send { id, text } with some words")
   const hit = entryByClientId(deps.db, lessonId, id)
@@ -218,7 +218,7 @@ export function sayNew(
   if (
     typeof text !== "string" ||
     !/\S/.test(text) ||
-    countChars(text) > MAX_SAY
+    countText(text) > MAX_SAY
   )
     return refuse(400, "Send { id, text } with some words")
   if (!deps.connection.activeRegistrationId())

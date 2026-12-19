@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 
-import { keepTutorLines } from "./memory-lines"
 import { MEMORY_LIMIT, countText, storedText } from "./text-count"
 
 // The count of D53 and the tutor's lines of D58 (v2 T009).
@@ -41,25 +40,5 @@ describe("countText", () => {
     const text = "a\r\nb\rc\nd"
     expect(storedText(text)).toBe("a\nb\nc\nd")
     expect(countText(storedText(text))).toBe(countText(text))
-  })
-})
-
-describe("keepTutorLines", () => {
-  it("keeps the lines still whole in the text, in their order", () => {
-    expect(keepTutorLines(["a", "b", "c"], "x\nc\na")).toEqual(["a", "c"])
-  })
-  it("drops a line the learner changed or removed", () => {
-    expect(keepTutorLines(["Likes tea"], "Likes tea.")).toEqual([])
-    expect(keepTutorLines(["Likes tea"], "")).toEqual([])
-  })
-  it("matches each line of the text to one entry at most (D100)", () => {
-    expect(keepTutorLines(["a", "a", "b"], "a\nb")).toEqual(["a", "b"])
-    expect(keepTutorLines(["a", "a"], "a\nx\na")).toEqual(["a", "a"])
-  })
-  it("keeps no blank entry, as a blank line is nothing (D100)", () => {
-    expect(keepTutorLines(["", "a"], "\na\n")).toEqual(["a"])
-  })
-  it("keeps nothing for no lines", () => {
-    expect(keepTutorLines([], "x")).toEqual([])
   })
 })

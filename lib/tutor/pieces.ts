@@ -1,6 +1,8 @@
 // What the tutor may put on the page (v2 plan: A turn; decisions D4–D7).
 // Framework-free: a piece is checked here and nowhere else.
 
+import { countText } from "./text-count"
+
 export const MAX_TEXT = 4000
 export const MAX_POINTS = 40
 export const MAX_POINT_TEXT = 300
@@ -40,13 +42,6 @@ export type Piece =
 
 export type Checked = { ok: true; piece: Piece } | { ok: false; reason: string }
 
-/**
- * Length as Settings counts it (D5): Unicode code points, a line break
- * (`\r\n`, `\r` or `\n`) as one.
- */
-export function countChars(text: string): number {
-  return [...text.replace(/\r\n|\r/g, "\n")].length
-}
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v)
@@ -78,7 +73,7 @@ export function checkPiece(raw: unknown, points: ReadonlySet<string>): Checked {
       const text = raw.text
       if (typeof text !== "string" || blank(text))
         return refuse(`A ${raw.type} piece has no words`)
-      if (countChars(text) > MAX_TEXT)
+      if (countText(text) > MAX_TEXT)
         return refuse(`A ${raw.type} piece is over ${MAX_TEXT} characters`)
       return { ok: true, piece: { type: raw.type, text, ...about } }
     }
@@ -87,7 +82,7 @@ export function checkPiece(raw: unknown, points: ReadonlySet<string>): Checked {
       if (!Array.isArray(list) || list.length < 1 || list.length > MAX_POINTS)
         return refuse(`An outline has 1 to ${MAX_POINTS} points`)
       for (const p of list)
-        if (typeof p !== "string" || blank(p) || countChars(p) > MAX_POINT_TEXT)
+        if (typeof p !== "string" || blank(p) || countText(p) > MAX_POINT_TEXT)
           return refuse(
             `Each point of an outline is words of at most ${MAX_POINT_TEXT} characters`
           )

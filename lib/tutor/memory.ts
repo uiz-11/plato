@@ -3,10 +3,9 @@
 // the text and the list of the tutor's lines, so T009's Settings and the note
 // share them.
 
-import { countChars } from "./pieces"
+import { MEMORY_LIMIT, countText } from "./text-count"
 
-/** The room of one text, counted as in Settings (code points, line breaks included). */
-export const MEMORY_LIMIT = 2000
+export { MEMORY_LIMIT }
 /** The longest line the tutor may write (D101). */
 export const LINE_LIMIT = 400
 
@@ -63,7 +62,7 @@ export function tutorLinesAfterSave(
 
 /** How many characters are free in `text` (D102). */
 export function roomOf(text: string): number {
-  return Math.max(0, MEMORY_LIMIT - countChars(text))
+  return Math.max(0, MEMORY_LIMIT - countText(text))
 }
 
 /**
@@ -96,12 +95,12 @@ export function applyMemoryUpdate(
   for (const r of rows) if (r.tutor) r.age = places.get(r.text)!.shift()!
   const order = memory.tutorLines
   let age = order.length
-  const length = () => countChars(rows.map((r) => r.text).join("\n"))
+  const length = () => countText(rows.map((r) => r.text).join("\n"))
   const fit = (extra: number, keep: Row[]): boolean => {
     // Whether `extra` more characters fit once older tutor lines are dropped.
     const removable = rows
       .filter((r) => r.tutor && !keep.includes(r))
-      .reduce((n, r) => n + countChars(r.text) + 1, 0)
+      .reduce((n, r) => n + countText(r.text) + 1, 0)
     return length() + extra - removable <= MEMORY_LIMIT
   }
   const makeRoom = (extra: number, keep: Row[]) => {
@@ -122,7 +121,7 @@ export function applyMemoryUpdate(
       rows.splice(rows.indexOf(hit), 1)
       continue
     }
-    const extra = countChars(next) - countChars(hit.text)
+    const extra = countText(next) - countText(hit.text)
     if (extra > 0 && !fit(extra, [hit])) continue
     makeRoom(Math.max(0, extra), [hit])
     hit.text = next
@@ -131,7 +130,7 @@ export function applyMemoryUpdate(
   for (const raw of update.add) {
     const next = cleanLine(raw)
     if (next === "" || rows.some((x) => x.text === next)) continue
-    const extra = countChars(next) + (rows.length ? 1 : 0)
+    const extra = countText(next) + (rows.length ? 1 : 0)
     if (!fit(extra, [])) continue
     makeRoom(extra, [])
     rows.push({ text: next, tutor: true, age: ++age })

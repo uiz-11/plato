@@ -6,7 +6,7 @@ import { requireLearner } from "@/lib/auth/learner"
 import { now as clock } from "@/lib/clock"
 import { getDb } from "@/lib/db/client"
 import { tutorMemory } from "@/lib/db/schema"
-import { keepTutorLines } from "@/lib/tutor/memory-lines"
+import { tutorLinesAfterSave } from "@/lib/tutor/memory"
 import { MEMORY_LIMIT, countText, storedText } from "@/lib/tutor/text-count"
 
 export interface Preferences {
@@ -60,9 +60,9 @@ export function replacePreferences(
         .from(tutorMemory)
         .where(eq(tutorMemory.kind, kind))
         .get()
-      const lines = keepTutorLines(
-        row ? (JSON.parse(row.tutorLines) as string[]) : [],
-        stored[kind]!
+      const lines = tutorLinesAfterSave(
+        stored[kind]!,
+        row ? (JSON.parse(row.tutorLines) as string[]) : []
       )
       tx.insert(tutorMemory)
         .values({

@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest"
 
-import { checkPiece, countChars, PieceScanner } from "./pieces"
+import { checkPiece, PieceScanner } from "./pieces"
+import { countText } from "./text-count"
 
 const none = new Set<string>()
 const ok = (r: ReturnType<typeof checkPiece>) => r.ok
 
-describe("countChars", () => {
+describe("countText", () => {
   it("counts code points and a line break as one", () => {
-    expect(countChars("懂𠮷")).toBe(2)
-    expect(countChars("a\r\nb")).toBe(3)
-    expect(countChars("a\rb\nc")).toBe(5)
+    expect(countText("懂𠮷")).toBe(2)
+    expect(countText("a\r\nb")).toBe(3)
+    expect(countText("a\rb\nc")).toBe(5)
   })
 })
 
