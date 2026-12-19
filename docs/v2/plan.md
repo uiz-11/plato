@@ -201,11 +201,16 @@ A pure function tries left to right, then top to bottom, in 340 px, and takes th
 - No box overlaps another, and no word leaves its box.
 - No arrow crosses a box it does not belong to, or lies on another arrow. There and back between two boxes is two arrows side by side.
 - The words on an arrow touch no other word, box or arrow.
-- An arrow is at least 20 px long, before a narrower page shrinks the diagram.
+- An arrow's line is at least 20 px long, its head not counted, before a narrower page shrinks the diagram. Boxes stand far enough apart that a straight arrow between two neighbours, across a row or down to the next, keeps this, so the widths above still fit.
+
+Two rules make a diagram read as the wireframes draw F15:
+
+- **One box over two** — When a box has arrows to exactly two boxes, and one of those two has an arrow to the other, those two stand in one row and it stands above them. Only arrows out of the box count; with a third arrow out of it, or with the two joined only through another box, it does not apply. That layout is tried before the others; if it does not pass the checks, the others are tried as above.
+- **A small box faces its arrows** — A small box stands on the left or the right of its box, on the side where the other ends of its box's arrows are, so an arrow between two small boxes runs straight from one to the other. Where they are on both sides, or on neither, which side it takes is settled in `decisions.md` before the code.
 
 Boxes without any arrow, as in F16, stand in one column in the order given.
 
-If neither layout passes, the description is shown as text. In the trial a line ran behind a box and gave a wrong meaning, which is why this is checked and not left to the eye. A prototype drew the storyboard's and the trial's diagrams at this size without crowding; it did not yet keep the words on arrows apart.
+If no layout passes, the description is shown as text. In the trial a line ran behind a box and gave a wrong meaning, which is why this is checked and not left to the eye. A prototype drew the storyboard's and the trial's diagrams at this size without crowding; it did not yet keep the words on arrows apart.
 
 ### Failures (FR-004, Edge Cases)
 
