@@ -138,6 +138,14 @@ export function start(deps: CallDeps, lessonId: string): Answer {
   decide(deps, lessonId)
   const l = getLesson(deps.db, lessonId)
   if (!l) return refuse(404, "No such lesson")
+  // A lesson not prepared yet is not started (D127).
+  if (
+    l.agreedAt !== null &&
+    l.startedAt === null &&
+    l.endedAt === null &&
+    l.preparedAt === null
+  )
+    return refuse(409, "This lesson is not ready yet")
   if (l.agreedAt !== null && l.startedAt === null && l.endedAt === null) {
     const changed = deps.db
       .update(lesson)

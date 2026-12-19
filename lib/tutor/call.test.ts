@@ -53,7 +53,7 @@ beforeEach(async () => {
   )
   if (r.outcome !== "connected") throw new Error(r.outcome)
   registrationId = r.registrationId
-  deps = { db, connection: chatgpt, now: () => Date.now() }
+  deps = { db, connection: chatgpt, now: () => Date.now(), prepare: false }
   seedV2(db, {
     subjects: [
       {

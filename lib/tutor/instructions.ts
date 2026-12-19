@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
-export type InstructionKind = "meeting" | "lesson" | "after"
+export type InstructionKind = "meeting" | "lesson" | "after" | "prepare"
 
 /** `tutor/` of the release; a test points `PLATO_TUTOR_DIR` at its own copy. */
 export function tutorDir(

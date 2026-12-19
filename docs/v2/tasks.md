@@ -59,7 +59,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-006: a correction during a lesson and one during the tutor's update; a point due and one not due.
   - With a memory text at 2,000 characters, counted as in Settings, an update that adds a line takes the place of the tutor's oldest lines, and every line the learner wrote is as it was. With all of it the learner's, nothing in it changes, and the note and the records are saved.
   - With no v2 lesson in the database, the worker makes no call in a day.
-- [ ] T007 [US3] Preparing a lesson (plan: [Preparing](plan.md#preparing-fr-008-fr-009); wireframes E). Includes `prepare.md`. Verify:
+- [x] T007 [US3] Preparing a lesson (plan: [Preparing](plan.md#preparing-fr-008-fr-009); wireframes E). Includes `prepare.md`. Verify:
   - All of SC-007, SC-008's row for a lesson without sources and for correcting, and SC-001's material held for 3 minutes.
   - SC-009: with every point taught, no call in a day. Beside it, the same subject with one point left has its next lesson prepared.
   - SC-004: one prepared lesson and no second after a day; killed while it is prepared; only the preparing done again.

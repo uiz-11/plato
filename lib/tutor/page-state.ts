@@ -4,6 +4,16 @@
 
 export type Failure = "usage_limit" | "cannot_use" | "could_not_finish"
 
+/** A source number of the lesson and what its panel shows (D125). */
+export interface Cite {
+  /** The number in this lesson, from 1. */
+  n: number
+  title: string
+  site: string
+  url: string
+  passage: string
+}
+
 /** An entry as the stream sends it (`event: entry`). */
 export interface EntryView {
   id: number
@@ -23,6 +33,8 @@ export interface StateView {
   subjectName: string | null
   number: number
   started: boolean
+  /** For each fact id of the material, its source's number and panel (D125). */
+  cites: Record<string, Cite>
 }
 
 export interface PageState {

@@ -40,6 +40,7 @@ export default async function Page() {
         subjectName: null,
         number: 1,
         started: false,
+        cites: {},
       }}
     />
   )

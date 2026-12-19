@@ -14,7 +14,9 @@ import {
   type LessonFailure,
 } from "@/lib/db/schema"
 
+import { citesOf } from "./material"
 import { wakeLesson } from "./events"
+import type { Cite } from "./page-state"
 import type { Piece } from "./pieces"
 
 export interface LessonState {
@@ -29,6 +31,8 @@ export interface LessonState {
   subjectName: string | null
   number: number
   started: boolean
+  /** For each fact id of the material, the source number and what its panel shows (D125). */
+  cites: Record<string, Cite>
 }
 
 export interface EntryEvent {
@@ -68,6 +72,7 @@ export function readState(db: Db, lessonId: string): LessonState | null {
     failure: row.failure,
     ended: row.endedAt !== null,
     closed: row.closedAt !== null,
+    cites: citesOf(db, lessonId),
   }
 }
 

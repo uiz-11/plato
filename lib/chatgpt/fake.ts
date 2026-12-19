@@ -42,7 +42,12 @@ export type Consent = "approve" | "deny" | "no_plan_usage"
 
 /** One scripted Responses outcome. Unscripted requests answer "OK". */
 export type FakeOutcome =
-  | { text: string; chunks?: number }
+  | {
+      text: string
+      chunks?: number
+      /** The usage the response reports; 10 in and 5 out when left out. */
+      usage?: { input: number; output: number }
+    }
   | { output: Record<string, unknown>[] }
   /** An admission failure before the stream, such as `{detail}` with 403. */
   | { status: number; body?: unknown }
@@ -737,7 +742,7 @@ export class FakeChatGPT {
           type: "response.output_text.delta",
           delta: outcome.text.slice(i, i + size),
         })
-      end = this.completed(base, [message(outcome.text)])
+      end = this.completed(base, [message(outcome.text)], outcome.usage)
     } else if ("output" in outcome) {
       end = this.completed(base, outcome.output)
     } else if ("streamError" in outcome) {
@@ -793,7 +798,8 @@ export class FakeChatGPT {
 
   private completed(
     base: Record<string, unknown>,
-    output: Record<string, unknown>[]
+    output: Record<string, unknown>[],
+    usage = { input: 10, output: 5 }
   ) {
     return {
       type: "response.completed",
@@ -801,7 +807,11 @@ export class FakeChatGPT {
         ...base,
         status: "completed",
         output,
-        usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 },
+        usage: {
+          input_tokens: usage.input,
+          output_tokens: usage.output,
+          total_tokens: usage.input + usage.output,
+        },
       },
     }
   }

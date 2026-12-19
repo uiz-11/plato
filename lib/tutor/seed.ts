@@ -7,6 +7,7 @@ import {
   entry,
   lesson,
   point,
+  source,
   subject,
   tutorMemory,
   turn,
@@ -46,9 +47,12 @@ export interface Seed {
       /** The meeting has no agreement yet. Default true. */
       agreed?: boolean
       started?: boolean
+      /** Preparing is done (default); false leaves it to the worker (D115). */
+      prepared?: boolean
       closed?: boolean
       ended?: boolean
       title?: string
+      /** One fact, with a source of its own, for the lesson's first point. */
       material?: string
       note?: string
       turns?: { id: string; state: TurnState; taught?: string[] }[]
@@ -123,15 +127,42 @@ export function seedV2(db: Db, seed: Seed, at = realNow()): void {
           .run()
       for (const l of s.lessons ?? []) {
         const agreed = l.agreed ?? true
+        if (l.material)
+          tx.insert(source)
+            .values({
+              id: `src-${l.id}`,
+              subjectId: s.id,
+              url: `https://example.test/${l.id}`,
+              title: `Source of ${l.id}`,
+              text: l.material,
+              passages: JSON.stringify([`Quote of ${l.material}`]),
+              fetchedAt: at,
+            })
+            .run()
         tx.insert(lesson)
           .values({
             id: l.id,
             subjectId: s.id,
             number: l.number,
             title: l.title ?? null,
-            material: l.material ?? null,
+            material: l.material
+              ? JSON.stringify({
+                  facts: [
+                    {
+                      id: "f1",
+                      point: s.points?.[0]?.id ?? "",
+                      text: l.material,
+                      source: `src-${l.id}`,
+                      passage: 0,
+                    },
+                  ],
+                  cautions: [],
+                })
+              : null,
             note: l.note ?? null,
+            noteSavedAt: l.note ? at : null,
             agreedAt: agreed ? at : null,
+            preparedAt: agreed && (l.prepared ?? true) ? at : null,
             startedAt: l.started ? at : null,
             closedAt: l.closed ? at : null,
             endedAt: l.ended ? at : null,

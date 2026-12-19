@@ -631,6 +631,18 @@ export const lesson = sqliteTable(
     afterRuns: integer("after_runs").notNull().default(0),
     afterRunningAt: ms("after_running_at"),
     afterFailure: text("after_failure").$type<LessonFailure>(),
+    // Preparing (D115): when it ended, runs cut off, when a run began, why it
+    // stopped, the pages the search chose, and the tokens its calls used.
+    preparedAt: ms("prepared_at"),
+    prepareRuns: integer("prepare_runs").notNull().default(0),
+    prepareRunningAt: ms("prepare_running_at"),
+    prepareFailure: text("prepare_failure").$type<LessonFailure>(),
+    preparePages: text("prepare_pages"), // JSON
+    prepareTokens: integer("prepare_tokens").notNull().default(0),
+    // A request has carried the material (D126).
+    materialGiven: integer("material_given", { mode: "boolean" })
+      .notNull()
+      .default(false),
     noteSavedAt: ms("note_saved_at"),
     note: text("note"), // JSON
     createdAt: ms("created_at").notNull(),
