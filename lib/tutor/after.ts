@@ -75,7 +75,11 @@ export function kickAfter(deps: CallDeps): void {
       .catch((error) => console.error("After the lesson:", error))
       .finally(() => {
         jobs().delete(l.id)
-        kickAfter(deps)
+        try {
+          kickAfter(deps)
+        } catch (error) {
+          console.error("After the lesson:", error)
+        }
       })
     jobs().set(l.id, done)
     return

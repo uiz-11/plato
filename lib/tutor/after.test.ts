@@ -726,3 +726,26 @@ describe("a correction counts from the next lesson (D65)", () => {
     expect(next).not.toContain("OLD-")
   })
 })
+
+describe("a job that ends after its database is closed", () => {
+  it("leaves no unhandled rejection: the kick that follows a job catches its own error", async () => {
+    seed(ended())
+    fake.respondWith(afterScript({ question: "ok?" }))
+    const seen: unknown[] = []
+    const onRejection = (e: unknown) => seen.push(e)
+    process.on("unhandledRejection", onRejection)
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      kickAfter(deps)
+      t.close()
+      await afterIdle()
+      // An unhandled rejection is reported on a later turn of the loop.
+      await new Promise((r) => setTimeout(r, 50))
+      expect(seen).toEqual([])
+      expect(logged).toHaveBeenCalled()
+    } finally {
+      process.off("unhandledRejection", onRejection)
+      logged.mockRestore()
+    }
+  })
+})
