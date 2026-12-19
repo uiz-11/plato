@@ -170,7 +170,7 @@ One worker does one job at a time. It finds its work in the tables at start-up, 
 
 - **Lesson 1** — Its material is prepared from the agreement, while the lesson goes on. The first turn after it arrives includes it, and asks the tutor to correct anything it contradicts. If preparing fails, the lesson goes on without source numbers.
 - **No sources** — When the account cannot search, or no page gives a fact that passes the check, the lesson is ready without material. That is not a failure. The tutor is told, and is asked to say at the start that this lesson has no sources. Nothing is remembered about it, so the next preparation searches again. Usage running out and a lost connection are failures, as in After the lesson.
-- **Cost** — Steps 1 and 3 were tried, step 2 was not ([the trial](#the-trial-of-preparing)). What the search uses is not known, so neither is the cost of preparing a lesson. T007 measures it with one real search, which the maintainer is asked about then, and sets the cap on what one preparation may use before anything prepares by itself.
+- **Cost** — Steps 1, 2 and 3 were tried ([the trial](#the-trial-of-preparing)). One preparation used 21,000 tokens in the real run of T007 ([the trial](#the-trial-of-preparing)); the cap on what one preparation may use is 50,000 (D123).
 - **Source numbers** — The tutor writes a fact's id in its sentence. Plato replaces it with the source's number in this lesson, starting at 1. An id that is not in the material is removed.
 
 ### Text, code and formulas (FR-003)
@@ -293,7 +293,15 @@ Run once on 2026-12-17, on the account's first listed model, with the subject of
 | 10 answers to the outline, such as "嗯", "可以，不过第三点先别讲" and "你觉得呢？" | All 10 handled as they should be: 4 taken as a yes, 3 answered with a changed outline, 3 asked again |
 | All of it | 21,543 in, 2,539 out |
 
-**Not tried** — Step 2, the search, and fetching the pages: the pages were chosen by hand. In v1 the whole step of finding sources, the search and the reading together, took 25,000 to 117,000 tokens in and 3,000 to 4,600 out in 4 builds, so the search may well be the larger part. The spec's estimate that preparing costs more than the lesson is therefore neither confirmed nor refuted.
+**Step 2 and fetching, tried on 2026-12-19** with the same subject, 3 points and the real search, in T007. Two real preparations, each one run:
+
+| Run | Result |
+| --- | --- |
+| First | Search 9,115 in (4,096 cached), 168 out, 8.6 s, 36 sources, 4 pages chosen. Reading 32,807 in, 594 out, 14 s. 6 facts for 2 points and 5 cautions, passages for page 1 only: the pages were read as raw HTML, so pages 2 to 4 held menus and scripts, and the tutor said so in a caution. Fixed (a page is turned to text before it is kept) and tested |
+| Second, after the fix | Search 9,001 in (4,096 cached), 170 out, 7.7 s, 4 pages chosen. Reading 10,488 in, 1,341 out, 28 s. 18 facts, 6 for each point, and 5 cautions, passages from all 4 pages. All quotes found on their page |
+| All of the second | 19,489 in (4,096 cached), 1,511 out: 21,000 tokens, about 36 s, no failure |
+
+Two runs of one subject are a small sample. The cap is 50,000 (D123). The spec's estimate that preparing costs more than the lesson is not confirmed: preparing used 21,000 tokens.
 
 ## Cases to run
 

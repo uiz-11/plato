@@ -34,7 +34,7 @@ import {
 } from "./material"
 
 /** The tokens one preparation may use before its next call is refused (D123). */
-export const PREPARE_TOKEN_CAP = 400_000
+export const PREPARE_TOKEN_CAP = 50_000
 
 /** The first points not taught, in the outline's order (D114). */
 export function pointsToPrepare(db: Db, subjectId: string) {
