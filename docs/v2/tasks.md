@@ -52,7 +52,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 3 — User Story 3 · Come back to a tutor who remembers (Priority: P1)
 
-- [ ] T006 [US3] The note, the records and the memory (plan: [After the lesson](plan.md#after-the-lesson-fr-007-fr-008)). Includes `after.md` and the worker's jobs. Settle in `decisions.md` before starting how the tutor's lines are told from the learner's. Verify, with preparing made by the test:
+- [x] T006 [US3] The note, the records and the memory (plan: [After the lesson](plan.md#after-the-lesson-fr-007-fr-008)). Includes `after.md` and the worker's jobs. Settle in `decisions.md` before starting how the tutor's lines are told from the learner's. Verify, with preparing made by the test:
   - SC-004: the note, the records, the marks and the grades; killed while the note is written, after a sleep, and the third failure.
   - The parts of a note (wireframes D), each stored apart: what the learner said is shown as sent, a part with nothing in it is missing, and an entry that is not the learner's is left out.
   - SC-005: usage running out after the lesson, and the work completed once.

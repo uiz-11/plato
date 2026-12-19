@@ -141,10 +141,15 @@ export function serveV2(portOffset: number) {
     const d = new Database(db, { readonly: true })
     try {
       return Object.fromEntries(
-        ["subject", "point", "lesson", "turn", "entry", "settings"].map((t) => [
-          t,
-          d.prepare(`SELECT * FROM ${t}`).all(),
-        ])
+        [
+          "subject",
+          "point",
+          "lesson",
+          "turn",
+          "entry",
+          "settings",
+          "tutor_memory",
+        ].map((t) => [t, d.prepare(`SELECT * FROM ${t}`).all()])
       ) as Record<string, Record<string, unknown>[]>
     } finally {
       d.close()
