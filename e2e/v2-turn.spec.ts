@@ -51,7 +51,10 @@ test.afterEach(async () => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-async function start(env: Record<string, string | undefined> = {}) {
+async function start(
+  env: Record<string, string | undefined> = {},
+  startMs = 60_000
+) {
   child = spawn("node", [".next/standalone/server.js"], {
     cwd: ROOT,
     env: {
@@ -74,8 +77,12 @@ async function start(env: Record<string, string | undefined> = {}) {
   })
   child.stdout!.on("data", (d) => (out += d))
   child.stderr!.on("data", (d) => (out += d))
-  for (let i = 0; i < 150; i++) {
-    const up = await fetch(`${BASE}/unlock`).then(
+  // One deadline for the whole start, whatever each try does.
+  const deadline = Date.now() + startMs
+  while (Date.now() < deadline) {
+    const up = await fetch(`${BASE}/unlock`, {
+      signal: AbortSignal.timeout(3_000),
+    }).then(
       () => true,
       () => false
     )
@@ -87,14 +94,33 @@ async function start(env: Record<string, string | undefined> = {}) {
 
 async function kill() {
   const c = child!
-  const gone = new Promise((r) => c.on("exit", r))
-  c.kill("SIGKILL")
-  await gone
+  // A server that already died has sent its `exit`, which would never come
+  // again; and a kill that is not answered says what the server printed.
+  if (c.exitCode === null && c.signalCode === null) {
+    const gone = new Promise<void>((r) => c.once("exit", () => r()))
+    c.kill("SIGKILL")
+    await Promise.race([
+      gone,
+      sleep(5_000).then(() => {
+        throw new Error(`the server did not stop in 5 s:\n${out}`)
+      }),
+    ])
+  }
   child = null
 }
 
 async function connect(page: Page) {
+  // No click or wait may stall to the end of the test: each step reports in 15 s.
+  page.setDefaultTimeout(15_000)
   await page.goto(`${BASE}/settings`)
+  // The first visit offers the plan in a dialog; its fade-in can sit over the
+  // page's own button for a moment on a slow machine, so it is sent away
+  // first, as a learner would.
+  const offer = page.getByRole("alertdialog", {
+    name: "Build courses with your ChatGPT plan",
+  })
+  await offer.getByRole("button", { name: "Not now" }).click()
+  await expect(offer).toBeHidden()
   await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
   await expect(page.getByText("Connected to ChatGPT.")).toBeVisible()
 }
@@ -104,6 +130,7 @@ const post = (path: string, body: unknown = {}) =>
     method: "POST",
     headers: { ...AUTH, "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
   })
 
 const seed = (body: object) => post("/api/test/tutor", body)
@@ -134,20 +161,22 @@ async function readStream(
   query: string,
   headers: Record<string, string>,
   done: (events: Sse[]) => boolean,
-  ms = 20_000
+  ms = 10_000
 ): Promise<Sse[]> {
   const controller = new AbortController()
-  const res = await fetch(`${BASE}/api/lessons/l1/events${query}`, {
-    headers: { ...AUTH, ...headers },
-    signal: controller.signal,
-  })
-  expect(res.status).toBe(200)
-  const events: Sse[] = []
-  const reader = res.body!.getReader()
-  const decoder = new TextDecoder()
-  let buf = ""
+  // The limit covers the wait for the answer's head too, and a stall says
+  // what it was waiting for, in `ms`, not at the end of the test.
   const timer = setTimeout(() => controller.abort(), ms)
+  const events: Sse[] = []
   try {
+    const res = await fetch(`${BASE}/api/lessons/l1/events${query}`, {
+      headers: { ...AUTH, ...headers },
+      signal: controller.signal,
+    })
+    expect(res.status).toBe(200)
+    const reader = res.body!.getReader()
+    const decoder = new TextDecoder()
+    let buf = ""
     while (!done(events)) {
       const { value, done: end } = await reader.read()
       if (end) break
@@ -165,6 +194,12 @@ async function readStream(
         events.push(e)
       }
     }
+  } catch (e) {
+    if (controller.signal.aborted)
+      throw new Error(
+        `the stream ${query || "(no query)"} was not done in ${ms} ms; it had sent: ${events.map((x) => x.event).join(", ") || "nothing"}`
+      )
+    throw e
   } finally {
     clearTimeout(timer)
     controller.abort()
@@ -404,6 +439,91 @@ for (const [name, code, failure] of [
       failure,
     })
   })
+
+test("the helpers do not wait for ever: a server that died by itself, a fake with an open request, a server that never answers", async () => {
+  // A server that died by itself has sent its `exit` already.
+  await start()
+  const died = child!
+  const exited = new Promise((r) => died.once("exit", r))
+  died.kill("SIGKILL")
+  await exited
+  const t0 = Date.now()
+  await kill()
+  expect(Date.now() - t0).toBeLessThan(1_000)
+  expect(child).toBeNull()
+
+  // `close` of the fake cuts a request that is still being sent.
+  const { connect: net } = await import("node:net")
+  const socket = net(Number(new URL(fakeUrl).port), "127.0.0.1")
+  await new Promise((r) => socket.once("connect", r))
+  socket.write(
+    "POST /v1/responses HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n"
+  )
+  await sleep(100)
+  const t1 = Date.now()
+  await closeFake()
+  expect(Date.now() - t1).toBeLessThan(2_000)
+  socket.destroy()
+  const served = await serveFake(0)
+  closeFake = served.close
+  fake = served.fake
+  fakeUrl = served.url
+
+  // A server that accepts and never answers: `start` ends at its deadline
+  // and says what the server printed.
+  const { createServer } = await import("node:net")
+  const held: { destroy: () => void }[] = []
+  const mute = createServer((c) => {
+    held.push(c)
+    c.on("error", () => {})
+  })
+  await new Promise<void>((r) => mute.listen(PORT, "127.0.0.1", r))
+  const t2 = Date.now()
+  await expect(start({}, 4_000)).rejects.toThrow(/did not start/)
+  expect(Date.now() - t2).toBeLessThan(10_000)
+  for (const c of held) c.destroy()
+  await new Promise((r) => mute.close(r))
+})
+
+test("after ChatGPT refused once, the next message is refused by the connection itself and is cannot_use too", async ({
+  page,
+}) => {
+  // The first call fails inside the provider (a ProviderError). The second
+  // never reaches it: the connection's own check throws its own
+  // ConnectionUnavailable, a class the lesson's bundle holds another copy of.
+  await start()
+  await connect(page)
+  await seed(lessonSeed())
+  fake.respondWith(
+    tutor({
+      pieces: [text("kept"), text("lost")],
+      failAfter: {
+        pieces: 1,
+        code: "subscription_sharing_user_not_eligible",
+      },
+    })
+  )
+  const failure = async () =>
+    ((rows().lesson as { failure: string | null }[])[0] ?? {}).failure
+  await post("/api/lessons/l1/say", { id: "m-0000001", text: "one" })
+  await expect.poll(failure, { timeout: 10_000 }).toBe("cannot_use")
+  expect(calls()).toBe(1)
+  type Turn = { state: string; failure: string | null }
+  const turns = () => rows().turn as Turn[]
+  await post("/api/lessons/l1/say", { id: "m-0000002", text: "two" })
+  // The second turn ends on its own, and its own row says why.
+  await expect.poll(() => turns()[1]?.state, { timeout: 10_000 }).toBe("failed")
+  expect(turns()[1]).toMatchObject({ failure: "cannot_use" })
+  expect(await failure()).toBe("cannot_use")
+  const state = await readStream("", {}, (e) =>
+    e.some((x) => x.event === "state")
+  )
+  expect(state.find((e) => e.event === "state")!.data).toMatchObject({
+    writing: false,
+    failure: "cannot_use",
+  })
+  expect(calls()).toBe(1)
+})
 
 test("a message sent twice with one id is on the page once", async ({
   page,

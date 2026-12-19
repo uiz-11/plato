@@ -1,0 +1,242 @@
+"use client"
+
+// The lesson's page: the entries, the box, the stream that keeps them current
+// (v2 plan: A turn; wireframes A and B; decisions D15 to D24).
+
+import { XIcon } from "lucide-react"
+import { useRouter } from "next/navigation"
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
+
+import { draftKey, idFor, type SendId } from "@/lib/tutor/draft"
+import { draftStore } from "@/lib/tutor/draft-store"
+import { followTarget, stopsFollowing } from "@/lib/tutor/follow"
+import {
+  boxView,
+  hasText,
+  lastEntryId,
+  pageReducer,
+  type EntryView,
+  type StateView,
+} from "@/lib/tutor/page-state"
+
+import { Entry } from "./entries"
+import { LessonBox } from "./lesson-box"
+import { useLessonStream } from "./use-lesson-stream"
+import { lessonTitle } from "@/lib/tutor/title"
+import { words } from "./words"
+
+export interface LessonPageProps {
+  lessonId: string
+  entries: EntryView[]
+  state: StateView
+}
+
+const sendIdKey = (lessonId: string) => `${draftKey(lessonId)}.send`
+
+function readSendId(lessonId: string): SendId | null {
+  try {
+    const raw = sessionStorage.getItem(sendIdKey(lessonId))
+    return raw ? (JSON.parse(raw) as SendId) : null
+  } catch {
+    return null
+  }
+}
+
+async function post(lessonId: string, action: string, body: unknown) {
+  return fetch(`/api/lessons/${encodeURIComponent(lessonId)}/${action}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  })
+}
+
+export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
+  const router = useRouter()
+  const [page, dispatch] = useReducer(pageReducer, {
+    entries,
+    state,
+    lost: false,
+  })
+  const pageRef = useRef(page)
+  useEffect(() => {
+    pageRef.current = page
+  })
+  useLessonStream(
+    lessonId,
+    useCallback(() => lastEntryId(pageRef.current.entries), []),
+    dispatch
+  )
+
+  // Text not sent is kept on this device for this lesson (D18).
+  const store = useMemo(() => draftStore(lessonId), [lessonId])
+  const draft = useSyncExternalStore(store.subscribe, store.get, () => "")
+  const [sending, setSending] = useState(false)
+
+  const view = boxView({
+    state: page.state,
+    lost: page.lost,
+    draft,
+    sending,
+  })
+
+  const send = useCallback(async () => {
+    const text = store.get()
+    if (!hasText(text) || sending) return
+    const sid = idFor(readSendId(lessonId), text)
+    try {
+      sessionStorage.setItem(sendIdKey(lessonId), JSON.stringify(sid))
+    } catch {
+      // The id is then new each time.
+    }
+    setSending(true)
+    try {
+      const res = await post(lessonId, "say", { id: sid.id, text })
+      // Emptied only once the server has saved it, and only if it is still
+      // the text that was sent.
+      if (res.ok) {
+        const answer = (await res.json().catch(() => null)) as {
+          lessonId?: string
+        } | null
+        // Saved: the next message, even with the same words, is a new one.
+        try {
+          sessionStorage.removeItem(sendIdKey(lessonId))
+        } catch {
+          // Nothing to remove then.
+        }
+        if (store.get() === text) store.set("")
+        // The first words of a new subject made its lesson: go there (D69).
+        if (lessonId === "new" && answer?.lessonId)
+          router.replace(`/lesson/${answer.lessonId}`)
+      }
+    } catch {
+      // Not saved: the text stays in the box.
+    } finally {
+      setSending(false)
+    }
+  }, [lessonId, router, sending, store])
+
+  const callId = page.state.callId
+  const stop = useCallback(() => {
+    void post(lessonId, "stop", { callId }).catch(() => {})
+  }, [lessonId, callId])
+  const tryAgain = useCallback(() => {
+    void post(lessonId, "retry", { callId }).catch(() => {})
+  }, [lessonId, callId])
+
+  // Following the writing, never past the learner's last message (D21).
+  const area = useRef<HTMLDivElement>(null)
+  const following = useRef(true)
+  const placed = useRef(false)
+  const lastTop = useRef(0)
+  const learnerCount = page.entries.filter((e) => e.who === "learner").length
+  const seenLearner = useRef(learnerCount)
+  useLayoutEffect(() => {
+    const el = area.current
+    if (!el) return
+    if (learnerCount !== seenLearner.current) {
+      seenLearner.current = learnerCount
+      following.current = true
+    }
+    if (!placed.current) {
+      // A page opened on a lesson rests at the tutor's last question, not at
+      // the top of the learner's last message (D21, wireframes B).
+      placed.current = true
+      const asked = el.querySelectorAll<HTMLElement>('[data-entry="question"]')
+      const q = asked[asked.length - 1]
+      if (q) {
+        const target = Math.min(
+          Math.max(0, el.scrollHeight - el.clientHeight),
+          Math.max(0, q.offsetTop + q.offsetHeight - el.clientHeight)
+        )
+        lastTop.current = target
+        el.scrollTop = target
+        return
+      }
+    }
+    if (!following.current) return
+    const mine = el.querySelectorAll<HTMLElement>('[data-entry="learner"]')
+    const last = mine[mine.length - 1]
+    const target = followTarget({
+      window: el.clientHeight,
+      content: el.scrollHeight,
+      lastMessageTop: last ? last.offsetTop : el.scrollHeight,
+      scrollTop: el.scrollTop,
+    })
+    lastTop.current = target
+    el.scrollTop = target
+  }, [page.entries, learnerCount])
+  const onScroll = () => {
+    const el = area.current
+    if (!el) return
+    if (stopsFollowing(lastTop.current, el.scrollTop)) following.current = false
+    lastTop.current = el.scrollTop
+  }
+
+  // ✕ leaves at once, with no question asked (wireframes B).
+  const leave = () => {
+    // A first meeting has no lesson yet, so there is nothing to leave.
+    if (lessonId !== "new")
+      void fetch(`/api/lessons/${encodeURIComponent(lessonId)}/leave`, {
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }).catch(() => {})
+    // Gone from an ended lesson, its unsent text is gone too (D18).
+    if (page.state.ended) store.set("")
+    router.push("/")
+  }
+
+  return (
+    <div className="flex h-svh flex-col overflow-hidden">
+      <header className="flex h-[54px] shrink-0 items-center gap-3 border-b px-4">
+        <button
+          type="button"
+          aria-label={words.leave}
+          onClick={leave}
+          className="inline-flex size-11 items-center justify-center rounded-lg focus-ring"
+        >
+          <XIcon className="size-5" />
+        </button>
+        <h1 className="truncate text-base font-semibold">
+          {lessonTitle(
+            page.state.subjectName,
+            page.state.number,
+            page.state.started
+          )}
+        </h1>
+      </header>
+      <div
+        ref={area}
+        onScroll={onScroll}
+        data-slot="lesson-entries"
+        className="relative min-h-0 flex-1 overflow-y-auto"
+      >
+        <div className="mx-auto flex max-w-2xl flex-col gap-4 px-5 py-5">
+          {page.entries.map((e) => (
+            <Entry key={e.id} entry={e} />
+          ))}
+        </div>
+      </div>
+      <div className="mx-auto w-full max-w-2xl shrink-0 px-5 pt-2 pb-3">
+        <LessonBox
+          view={view}
+          draft={draft}
+          onChange={store.set}
+          onSend={send}
+          onStop={stop}
+          onTryAgain={tryAgain}
+        />
+      </div>
+    </div>
+  )
+}

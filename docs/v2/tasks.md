@@ -21,7 +21,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The server killed while the tutor writes starts again with the finished pieces, makes no call by itself, and the lesson goes on after **Try again**.
   - An upgrade from a v1.6 database keeps every row of every older table, and v1.6's suite passes.
   - Test hooks are off unless `PLATO_TEST_HOOKS` is `1`. Unset, and set to `0`, each hook's address answers with the not-found page and the database is the same before and after. Set to `1`, each does its work. Leaving the check out of one address turns the test red.
-- [ ] T002 [US2] The lesson's page (plan: [A turn](plan.md#a-turn-fr-003-fr-004), [Text, code and formulas](plan.md#text-code-and-formulas-fr-003); wireframes A and B). Verify, on desktop and phone:
+- [x] T002 [US2] The lesson's page (plan: [A turn](plan.md#a-turn-fr-003-fr-004), [Text, code and formulas](plan.md#text-code-and-formulas-fr-003); wireframes A and B). Verify, on desktop and phone:
   - Each row of the wireframes' A table shows its box, button and line, and the box does not move between any two of them (0 px), also at 320 px.
   - SC-002: code and formulas in the lesson, a formula with a mistake, the amounts of money, 320 px, Enter in a Chinese keyboard, no zoom on a phone.
   - SC-004 and SC-005, the cases with two pages open that do not end a lesson, and text not sent after a reload and after a failed save.
@@ -39,7 +39,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 2 — User Story 1 · Meet the tutor (Priority: P1)
 
-- [ ] T004 [US1] The meeting, and what the tutor is given (plan: [The meeting and the outline](plan.md#the-meeting-and-the-outline-fr-001-fr-002), [What the tutor is given](plan.md#what-the-tutor-is-given-fr-005-fr-006-fr-010)). Includes `meeting.md` and `lesson.md`, which start from the trial's instructions. Verify:
+- [x] T004 [US1] The meeting, and what the tutor is given (plan: [The meeting and the outline](plan.md#the-meeting-and-the-outline-fr-001-fr-002), [What the tutor is given](plan.md#what-the-tutor-is-given-fr-005-fr-006-fr-010)). Includes `meeting.md` and `lesson.md`, which start from the trial's instructions. Verify:
   - SC-001, except what needs Today (T011) or real preparing (T007): the material comes from the test.
   - The meeting about what to learn next: SC-009's case of every point taught, up to the lesson beginning, also left before anything is agreed and gone on with a day later. Beside it, the same subject with one point left starts a lesson and no meeting.
   - A meeting left after its first turn, before any outline, has the subject's name. A lesson keeps its title when the outline changes after it.
