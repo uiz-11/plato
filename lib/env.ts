@@ -1,7 +1,7 @@
 import "server-only"
 
 import { existsSync, statSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { dirname, resolve } from "node:path"
 
 import { readAuthConfig } from "./auth/config"
 import { builderFixtureProblem } from "./builds/fixture-hook"
@@ -9,7 +9,7 @@ import { credentialsDir } from "./chatgpt/credentials"
 import { providerProblem } from "./chatgpt/provider"
 import { silenceProblem } from "./tutor/silence"
 import { timeZone } from "./clock"
-import { builtContentRoot, contentRoot } from "./content/load"
+import { builtContentRoot } from "./content/load"
 import { dbPath } from "./db/client"
 import { checkMs } from "./db/daily-backup"
 
@@ -43,12 +43,6 @@ export function startupProblems(env: Env = process.env): string[] {
   const service = serviceProblem(env)
   if (service) problems.push(service)
   check(() => checkMs(env))
-  const content = contentRoot(env)
-  if (!existsSync(join(content, "published.json")))
-    problems.push(
-      `PLATO_CONTENT_DIR has no published.json: ${content}` +
-        (env.PLATO_CONTENT_DIR ? "" : " (the default)")
-    )
   return problems
 }
 

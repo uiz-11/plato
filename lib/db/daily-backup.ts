@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path"
 
 import { now as clockNow, timeZone } from "@/lib/clock"
 import { addDays, learningDay } from "@/lib/engine/day"
+import { removeOldCopies } from "@/lib/upgrade/courses"
 
 import { backupNameAt, backupTimeOf } from "./files"
 
@@ -156,6 +157,8 @@ export class DailyBackup {
     for (const [name, day] of this.backups())
       if (day < oldest)
         rmSync(join(this.dir, name), { recursive: true, force: true })
+    // v2's copy of the courses goes by the same day count (v2 D43).
+    removeOldCopies(this.dir, today, (this.deps.realNow ?? Date.now)())
   }
 }
 
