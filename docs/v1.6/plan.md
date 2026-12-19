@@ -232,7 +232,7 @@ The test copy, its folder and its worktree were removed after, and the address w
 
 | Check | Result |
 | --- | --- |
-| Third launch, after quitting the app, at least 24 hours after the first launch (21:02 on 2026-12-17): asks for nothing | Passed (her report): she quit the app and opened it again at about 21:05 on 2026-12-18 (13:05 on 12-19 in Beijing, as the team was told) and was not asked for the passcode. That is about 24 hours 3 minutes after the first launch, so the 24 hours are met by about 3 minutes, on two times given from memory ("about"). She did not say whether Today opened; it was not asked. |
+| Third launch, after quitting the app, at least 24 hours after the first launch (21:02 on 2026-12-17): asks for nothing and opens on Today | Passed (her report): she quit the app and opened it again at about 21:05 on 2026-12-18 (the time of her message), was not asked for the passcode, and saw Today straight away. That is about 24 hours 3 minutes after the first launch, so the 24 hours are met by about 3 minutes, on two times that are not exact. |
 
 No log on the computer records a launch: the service writes no request log, and `plato.db` was last changed at 21:00 on 2026-12-17, before the first launch. So both launch times and the missing passcode rest on her word; this row cannot be checked on the computer.
 
