@@ -224,7 +224,7 @@ The test copy, its folder and its worktree were removed after, and the address w
 | Same Wi-Fi, outside the private network: the computer's Wi-Fi address on 3000 and 443; plain HTTP on the private name | No answer (_computer_, from the computer itself, so it shows what listens, not a second device). Port 3000 listens on `127.0.0.1` only. |
 | HTTPS to the private name | 200 with the certificate verified and no warning (_computer_). |
 | `Plato.app` in Applications and the Dock | Yes (_computer_). |
-| While idle for 10 minutes, Plato holds no power assertion | Passed (_computer_). 40 samples of `pmset -g assertions`, 21:02:16 to 21:12:02: the service's process never held one. Other programs did (each Claude session's `caffeinate`, WindowServer, `powerd`, sharingd and others), so the computer was not free of assertions; only Plato held none. |
+| While idle for 10 minutes, Plato holds no power assertion | Passed (_computer_), on a second run. 42 samples of `pmset -g assertions`, 21:35:36 to 21:45:52 on 2026-12-18 (10 min 16 s, 15 s apart): the service's process (pid 835, the one listening on port 3000) held none in any of them. No phone check was planned in that time; whether she touched the app is not known. Other programs held assertions (each Claude session's `caffeinate`), so only Plato held none. The first run (40 samples, 21:02:16 to 21:12:02 on 2026-12-17: also none) lasted 9 min 46 s, which is 14 s short of 10 minutes, and began in the minute of her first launch, so it is not counted. |
 
 **Not run on her computer.** _A second copy started against the same data does not start_ and _an upgrade does not restart Plato until the build ends or is paused_ have test evidence only (T001's and T002's tests).
 
