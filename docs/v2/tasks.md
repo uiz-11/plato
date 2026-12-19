@@ -74,6 +74,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-009: two subjects, and a lesson not prepared yet. A meeting left before its outline shows the subject's name.
   - SC-004: Start pressed on two pages at once.
   - SC-002: code and formulas in the note and on the whole page. SC-004: the whole page opens from the note, and an ended lesson has no way to start it. The note draws the diagram it names.
+  - The work after a lesson made to fail (plan: [After the lesson](plan.md#after-the-lesson-fr-007-fr-008), Failure): Try again on Today and on the subject's page runs it again, and so does opening the subject, once; each has a test that fails when the page's call to T006's `retryAfter` is removed. Opening the subject when nothing failed starts nothing.
 - [ ] T009 [P] [US3] Settings (plan: [Today, the subject and Settings](plan.md#today-the-subject-and-settings-fr-010-fr-012); wireframes F and S1–S8). Preferences is not linked until T011. Verify:
   - Each row of the wireframes' F table. A text too long: 2,000 characters are saved and 2,001 are not, typed, pasted and entered with a Chinese keyboard, also with 𠮷 and an emoji as the last characters, where the box's count and the server's agree; the line, its number while the learner shortens the text, and both boxes keeping their text are as F says. A text changed and not saved is still there after changing tabs.
   - SC-006: the texts saved here are given in the next lesson, and an update by the tutor, made by the test, does not change a box being edited.
