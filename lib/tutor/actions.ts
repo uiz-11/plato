@@ -7,10 +7,13 @@ import { and, eq, isNull } from "drizzle-orm"
 import { lesson, point, turn } from "@/lib/db/schema"
 
 import { startCall, stopCall, type CallDeps } from "./call"
+import { decide, leaveLesson } from "./ending"
 import { wakeLesson } from "./events"
+import { limitReached, signal } from "./limits"
 import {
   entryByClientId,
   entryCount,
+  lastEntryId,
   getLesson,
   readState,
   saveLearnerWords,
@@ -57,6 +60,7 @@ export function say(
   lessonId: string,
   input: { id?: unknown; text?: unknown }
 ): Answer {
+  decide(deps, lessonId)
   const l = getLesson(deps.db, lessonId)
   if (!l) return refuse(404, "No such lesson")
   const { id, text } = input
@@ -75,6 +79,8 @@ export function say(
     return refuse(409, "The lesson has not been started")
   if (readState(deps.db, lessonId)?.writing)
     return refuse(409, "The tutor is writing")
+  // Sending is a signal too, added before the limit is checked (D92).
+  signal(deps.db, lessonId, deps.now())
   let entryId: number
   try {
     entryId = saveLearnerWords(deps.db, lessonId, id, text, deps.now())
@@ -84,6 +90,14 @@ export function say(
     if (!first) throw error
     return answer(deps, lessonId, 200, { id: first.id, duplicate: true })
   }
+  // Whether this is the last turn is decided here, once, after the message and
+  // its signal; the request and the end of the turn both read it (D91, D94).
+  if (limitReached(deps.db, lessonId))
+    deps.db
+      .update(lesson)
+      .set({ finalTurn: true })
+      .where(eq(lesson.id, lessonId))
+      .run()
   startCall(deps, lessonId, { byLearner: true })
   return answer(deps, lessonId, 200, { id: entryId })
 }
@@ -105,6 +119,7 @@ export function retry(
   lessonId: string,
   callId: unknown
 ): Answer {
+  decide(deps, lessonId)
   if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
   const s = readState(deps.db, lessonId)!
   if (
@@ -123,12 +138,19 @@ export function retry(
 
 /** Start on a prepared lesson; pressed again, or on two pages, it counts once. */
 export function start(deps: CallDeps, lessonId: string): Answer {
+  decide(deps, lessonId)
   const l = getLesson(deps.db, lessonId)
   if (!l) return refuse(404, "No such lesson")
   if (l.agreedAt !== null && l.startedAt === null && l.endedAt === null) {
     const changed = deps.db
       .update(lesson)
-      .set({ startedAt: deps.now(), lastHereAt: deps.now() })
+      .set({
+        startedAt: deps.now(),
+        lastHereAt: deps.now(),
+        // The limit counts from Start, however long the lesson waited (D91).
+        hereMs: 0,
+        startEntryId: lastEntryId(deps.db, lessonId),
+      })
       .where(and(eq(lesson.id, lessonId), isNull(lesson.startedAt)))
       .run().changes
     if (changed)
@@ -151,39 +173,31 @@ export function start(deps: CallDeps, lessonId: string): Answer {
       .from(turn)
       .where(eq(turn.lessonId, lessonId))
       .get()
-    if (hasPoints && !hasCall && entryCount(deps.db, lessonId) === 0)
+    if (hasPoints && !hasCall && entryCount(deps.db, lessonId) === 0) {
+      signal(deps.db, lessonId, deps.now())
       startCall(deps, lessonId, {
         byLearner: true,
         notes: [
           "The learner has come to talk about what to learn next. Open the meeting.",
         ],
       })
+    }
   }
   return answer(deps, lessonId)
 }
 
-/** The page says the learner is there (plan: Time and the limit; T005 counts it). */
+/** The page says the learner is there (plan: Time and the limit; D92). */
 export function here(deps: CallDeps, lessonId: string): Answer {
-  const l = getLesson(deps.db, lessonId)
-  if (!l) return refuse(404, "No such lesson")
-  if (l.endedAt === null) {
-    const at = deps.now()
-    const gap = l.lastHereAt === null ? 0 : at - l.lastHereAt
-    deps.db
-      .update(lesson)
-      .set({
-        lastHereAt: at,
-        hereMs: l.hereMs + (gap > 0 && gap <= 40_000 ? gap : 0),
-      })
-      .where(eq(lesson.id, lessonId))
-      .run()
-  }
+  decide(deps, lessonId)
+  if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
+  signal(deps.db, lessonId, deps.now())
   return answer(deps, lessonId)
 }
 
-/** Leaving another page of Plato (plan: How a lesson ends; T005 ends it). */
+/** Leaving for another page of Plato (plan: How a lesson ends; D96). */
 export function leave(deps: CallDeps, lessonId: string): Answer {
   if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
+  leaveLesson(deps, lessonId)
   return answer(deps, lessonId)
 }
 
