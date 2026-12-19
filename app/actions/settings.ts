@@ -57,6 +57,13 @@ export type ConnectResult =
   | { status: "switched" }
 
 /**
+ * Where ChatGPT sends the learner back to: v1.6's Settings page, or v2's
+ * Connections tab. Only these two, so nothing can be sent anywhere else (v2
+ * D51); T011 removes the first.
+ */
+const ReturnTo = z.enum(["/settings", "/settings/connections"])
+
+/**
  * Starts a connection from the first-visit offer or Settings. A saved
  * account that still grants plan usage becomes active at once; anything
  * else goes to ChatGPT, which returns to `/auth/callback` (FR-002, FR-004).
@@ -64,6 +71,9 @@ export type ConnectResult =
 export async function connectChatGPT(input: unknown): Promise<ConnectResult> {
   await requireLearner()
   const req = Connect.parse(input)
+  const returnTo = ReturnTo.parse(
+    (input as { returnTo?: unknown } | null)?.returnTo ?? "/settings"
+  )
   const chatgpt = getChatGPT()
   chatgpt.markOfferSeen()
 
@@ -94,7 +104,7 @@ export async function connectChatGPT(input: unknown): Promise<ConnectResult> {
     registrationId: reg?.id,
     enablePlanUsage: reg ? !reg.planUsage : undefined,
   })
-  rememberReturn(state, `${origin.origin}/settings`)
+  rememberReturn(state, `${origin.origin}${returnTo}`)
   return { status: "redirect", url }
 }
 
