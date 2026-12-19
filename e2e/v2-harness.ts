@@ -151,6 +151,15 @@ export function serveV2(portOffset: number) {
     }
   }
 
+  const toolCalls = (tool: string) =>
+    fake
+      .requestsTo("/v1/responses")
+      .filter(
+        (r) =>
+          (r.body as { tools?: { name: string }[] } | undefined)?.tools?.[0]
+            ?.name === tool
+      ).length
+
   return {
     BASE,
     start,
@@ -160,7 +169,9 @@ export function serveV2(portOffset: number) {
     lessonSeed,
     rows,
     fake: () => fake,
-    calls: () => fake.requestsTo("/v1/responses").length,
+    /** The lesson's own calls (the `page` tool); the work after a lesson is `afterCalls`. */
+    calls: () => toolCalls("page"),
+    afterCalls: () => toolCalls("after"),
     kill: async () => {
       const c = child!
       if (c.exitCode === null && c.signalCode === null) {

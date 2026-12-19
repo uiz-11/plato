@@ -79,6 +79,8 @@ export interface TutorScript {
   noDeltas?: boolean
   /** Instead of the arguments built from the fields above, this text. */
   rawArguments?: string
+  /** The name of the tool called; `page` unless it is another one's call (the work after a lesson). */
+  tool?: string
   /** After this many pieces, fail with this code as `response.failed`. */
   failAfter?: { pieces: number; code: string }
 }
@@ -599,7 +601,7 @@ export class FakeChatGPT {
       `{"pieces":[${pieces.map((p) => JSON.stringify(p)).join(",")}]${tail ? "," + tail : ""}}`
     const item = (args: string) => ({
       type: "function_call",
-      name: "page",
+      name: script.tool ?? "page",
       call_id: callId,
       arguments: args,
       status: "completed",

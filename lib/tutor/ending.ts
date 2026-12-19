@@ -5,6 +5,7 @@ import { and, eq, isNull } from "drizzle-orm"
 
 import { entry, lesson, turn } from "@/lib/db/schema"
 
+import { kickAfter } from "./after"
 import { stopCall, type CallDeps } from "./call"
 import { wakeLesson } from "./events"
 import { AWAY_MS, endLesson } from "./limits"
@@ -76,7 +77,7 @@ export function decide(deps: CallDeps, lessonId: string): void {
   if (l.agreedAt === null) return
   // Usage ran out on its last call: waits until a later turn has succeeded.
   if (l.failure === "usage_limit") return
-  if (away) endLesson(deps.db, lessonId, deps.now())
+  if (away && endLesson(deps.db, lessonId, deps.now())) kickAfter(deps)
 }
 
 /** The learner went to another page of Plato (D96). */
@@ -89,8 +90,12 @@ export function leaveLesson(deps: CallDeps, lessonId: string): void {
     return
   }
   // The tutor closed it, and the learner left: it ends at once.
-  if (l.agreedAt !== null && l.closedAt !== null)
+  if (
+    l.agreedAt !== null &&
+    l.closedAt !== null &&
     endLesson(deps.db, lessonId, deps.now())
+  )
+    kickAfter(deps)
 }
 
 /** The worker's look at every lesson that has not ended. */
