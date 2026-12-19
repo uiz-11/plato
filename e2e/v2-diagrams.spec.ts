@@ -1,6 +1,12 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { MADE_UP_SEED, NAMED, madeUp, shapes } from "../lib/diagram/fixtures"
+import {
+  MADE_UP_SEED,
+  NAMED,
+  SLOW,
+  madeUp,
+  shapes,
+} from "../lib/diagram/fixtures"
 import { GLYPH_PX } from "../lib/diagram/glyphs"
 import { question, serveV2, text, tutor } from "./v2-harness"
 
@@ -538,4 +544,47 @@ test("a diagram the tutor sends in a lesson is drawn on the lesson's page @phone
   await expect(
     diagram.locator("[data-arrow='i>o'] [data-part=words]")
   ).toHaveText("rules")
+})
+
+test("typing in the box does not lay out the lesson's diagrams again", async ({
+  page,
+}) => {
+  // SLOW uses all of D30's 20,000 tries, about 0.6 s on this Mac, and then
+  // shows its description. Laid out again on each key, ten keys take 6 s.
+  await s.start()
+  await s.connect(page)
+  expect((await s.seed(s.lessonSeed())).status).toBe(200)
+  s.fake().respondWith(
+    tutor({
+      pieces: [
+        {
+          type: "diagram",
+          boxes: SLOW.boxes,
+          arrows: SLOW.arrows,
+          description: SLOW.description,
+        },
+        question("Clear?"),
+      ],
+      holdMs: 100,
+    })
+  )
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const box = page.getByRole("textbox", { name: "Your message" })
+  await box.fill("go on")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(
+    page.locator("[data-entry=diagram] [data-diagram=description]")
+  ).toHaveText(SLOW.description)
+  await expect(box).toBeEditable()
+  await box.focus()
+  // Timed in the page: from the first key down to the tenth key's text in the box.
+  await page.evaluate(
+    "window.__keys = []; document.addEventListener('keydown', () => window.__keys.push(performance.now()), true)"
+  )
+  await box.pressSequentially("0123456789")
+  await expect(box).toHaveValue("0123456789")
+  const ms = await page.evaluate(
+    "new Promise((r) => requestAnimationFrame(() => r(performance.now() - window.__keys[0])))"
+  )
+  expect(ms as number).toBeLessThan(2000)
 })

@@ -1,3 +1,5 @@
+import { useMemo } from "react"
+
 import type { Arrow, Box, Look } from "@/lib/tutor/pieces"
 import {
   BOX_BASELINE,
@@ -40,7 +42,12 @@ export function Diagram({
   arrows: Arrow[]
   description: string
 }) {
-  const layout = layoutDiagram({ boxes, arrows })
+  // The lesson's page renders again on every key typed in its box; a layout
+  // can take hundreds of ms (D30), so it runs only when the diagram changes.
+  const layout = useMemo(
+    () => layoutDiagram({ boxes, arrows }),
+    [boxes, arrows]
+  )
   if (layout.kind === "description")
     return (
       <p data-diagram="description" data-reason={layout.reason}>
