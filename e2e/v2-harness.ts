@@ -141,15 +141,29 @@ export function serveV2(portOffset: number) {
     const d = new Database(db, { readonly: true })
     try {
       return Object.fromEntries(
-        ["subject", "point", "lesson", "turn", "entry", "settings"].map((t) => [
-          t,
-          d.prepare(`SELECT * FROM ${t}`).all(),
-        ])
+        [
+          "subject",
+          "point",
+          "lesson",
+          "turn",
+          "entry",
+          "settings",
+          "tutor_memory",
+        ].map((t) => [t, d.prepare(`SELECT * FROM ${t}`).all()])
       ) as Record<string, Record<string, unknown>[]>
     } finally {
       d.close()
     }
   }
+
+  const toolCalls = (tool: string) =>
+    fake
+      .requestsTo("/v1/responses")
+      .filter(
+        (r) =>
+          (r.body as { tools?: { name: string }[] } | undefined)?.tools?.[0]
+            ?.name === tool
+      ).length
 
   return {
     BASE,
@@ -160,7 +174,9 @@ export function serveV2(portOffset: number) {
     lessonSeed,
     rows,
     fake: () => fake,
-    calls: () => fake.requestsTo("/v1/responses").length,
+    /** The lesson's own calls (the `page` tool); the work after a lesson is `afterCalls`. */
+    calls: () => toolCalls("page"),
+    afterCalls: () => toolCalls("after"),
     kill: async () => {
       const c = child!
       if (c.exitCode === null && c.signalCode === null) {

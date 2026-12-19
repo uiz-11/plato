@@ -7,6 +7,7 @@ import { and, eq, isNull } from "drizzle-orm"
 import { lesson, point, turn } from "@/lib/db/schema"
 
 import { startCall, stopCall, type CallDeps } from "./call"
+import { copyOfMemory } from "./context"
 import { decide, leaveLesson } from "./ending"
 import { wakeLesson } from "./events"
 import { limitReached, signal } from "./limits"
@@ -150,6 +151,7 @@ export function start(deps: CallDeps, lessonId: string): Answer {
         // The limit counts from Start, however long the lesson waited (D91).
         hereMs: 0,
         startEntryId: lastEntryId(deps.db, lessonId),
+        memoryCopy: copyOfMemory(deps.db),
       })
       .where(and(eq(lesson.id, lessonId), isNull(lesson.startedAt)))
       .run().changes

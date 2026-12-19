@@ -623,6 +623,14 @@ export const lesson = sqliteTable(
     lastHereAt: ms("last_here_at"),
     // Why the last call failed; null when it did not.
     failure: text("failure").$type<LessonFailure>(),
+    // The work after the lesson (D103): how many runs were cut off, when a run
+    // began in a process that may be dead, and why the work stopped.
+    // The two memory texts as they were when the lesson began (D65): a change
+    // the learner saves meanwhile counts from the next lesson. JSON, null before.
+    memoryCopy: text("memory_copy"),
+    afterRuns: integer("after_runs").notNull().default(0),
+    afterRunningAt: ms("after_running_at"),
+    afterFailure: text("after_failure").$type<LessonFailure>(),
     noteSavedAt: ms("note_saved_at"),
     note: text("note"), // JSON
     createdAt: ms("created_at").notNull(),
