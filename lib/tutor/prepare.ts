@@ -9,6 +9,7 @@ import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm"
 import type { z } from "zod"
 
 import { jsonFormat, parse } from "@/lib/builder/model"
+import { htmlToText } from "@/lib/builder/passages"
 import { fetchPublic } from "@/lib/builder/web"
 import { ConnectionUnavailable } from "@/lib/chatgpt/connection"
 import { ProviderError } from "@/lib/chatgpt/errors"
@@ -273,12 +274,22 @@ async function searchAndRead(
       } catch {
         continue
       }
+      // Readable text first, then the cut, as in v1 (D15, D120): the first
+      // 24,000 characters of a page's HTML are its menu and scripts.
+      let text = page.text
+      if (/html/.test(page.contentType)) {
+        try {
+          text = htmlToText(page.text)
+        } catch {
+          continue
+        }
+      }
       row = {
         id: randomUUID(),
         subjectId,
         url: p.url,
         title: p.title || p.url,
-        text: page.text,
+        text: text.slice(0, PAGE_CHARS * 2),
         passages: null,
         fetchedAt: deps.now(),
       }

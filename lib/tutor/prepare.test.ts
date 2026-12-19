@@ -291,6 +291,41 @@ describe("preparing from a search", () => {
     ).toContain("This lesson has no sources")
   })
 
+  it("reads a page as text, not as its HTML: the page's menu and scripts are not what is kept or read", async () => {
+    seed(subjectSeed())
+    deps = {
+      ...deps,
+      fetchPage: async (url: string) => ({
+        url,
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        text: "<html><head><script>var menu = 1</script></head><body><nav>Home Docs</nav><p>A proxy sits between two programs.</p></body></html>",
+        truncated: false,
+      }),
+    }
+    fake.respondWith(
+      search("https://docs.test/a"),
+      json({
+        facts: [
+          {
+            point: "p1",
+            text: "A proxy passes traffic.",
+            page: "Page 1",
+            quote: "A proxy sits between two programs",
+          },
+        ],
+        cautions: [],
+      })
+    )
+    await run()
+    const kept = db.select().from(source).all()[0]
+    expect(kept.text).toContain("A proxy sits between two programs.")
+    expect(kept.text).not.toContain("<p>")
+    expect(kept.text).not.toContain("var menu")
+    expect(JSON.stringify(requests()[1].body)).not.toContain("<script>")
+    expect(parseMaterial(row().material)!.facts).toHaveLength(1)
+  })
+
   it("does not fetch a page at a private address", async () => {
     seed(subjectSeed())
     deps = { ...deps, fetchPage: undefined }
