@@ -100,6 +100,10 @@
   --sidebar-ring: oklch(0.556 0 0);
   /* The one build accent (#69): at least 3:1 on the page and sidebar. */
   --build: #2f6fde;
+  /* v2 T003, D34: a diagram's blue and grey boxes (wireframes details, B). */
+  --diagram-focus: #2f6fde;
+  --diagram-focus-ground: rgb(47 111 222 / 25%);
+  --diagram-quiet-ground: #ddd;
 }
 
 .dark {
@@ -136,6 +140,9 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
   --build: #6ea0ff;
+  --diagram-focus: #6ea0ff;
+  --diagram-focus-ground: rgb(110 160 255 / 25%);
+  --diagram-quiet-ground: #404040;
 }
 
 @layer base {

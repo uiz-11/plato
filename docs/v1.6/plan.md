@@ -185,13 +185,58 @@ Each is once, and the team says when:
 1. Turn on HTTPS certificates in the Tailscale admin console; they are off today. The certificate puts the computer's private-network name in a public log, as every HTTPS certificate does. The name can be seen, but Plato still cannot be reached.
 2. Create the app in App Store Connect, as for Agora.
 3. Pick the icon (T010). Be there when Plato is set up, to choose the passcode and connect ChatGPT (T004).
-4. During the release checks, lend her phone; on the first day be at the computer to wake it from two sleeps, one of at least 10 minutes, to log out and in, and to turn it off and on again once; and open the app five times over the next two days. If the code that connects ChatGPT has changed since T004, connect it once more, on a test copy (T011).
+4. During the release checks, lend her phone; on the first day be at the computer to wake it from two sleeps, one of at least 10 minutes, to log out and in, and to turn it off and on again once; and open the app once more that evening and once on the next day, at least 24 hours after the first launch. If the code that connects ChatGPT has changed since T004, connect it once more, on a test copy (T011).
 
 ## Release checks
 
 - CI, with the phone app's tests, and SC-003 to SC-005 from their tasks.
 - SC-001 on the maintainer's computer and SC-002 on her phone, on the release build.
 - No real build: no prompt changes.
+
+### Release check results (T011)
+
+Run on the release build, server code at `e3b9914` (the build the maintainer's service runs; `5a81069`, the last v1.6 commit before the v2 tables, has the same server code). A test copy under its own label, folder and port ran beside her own Plato, with the fixture builder and a fake ChatGPT. Entries marked _computer_ were read on the computer; the others are the maintainer's report from her phone, which the team could not see.
+
+**Day 1 (2026-12-17), test copy**
+
+| Check | Result |
+| --- | --- |
+| Opens with no browser bar; a lesson step and a review answered on the phone | Passed. On the computer both were in the database within 1.5 s (_computer_). |
+| Connection cut and **Try again** mid-lesson | Passed (her report). |
+| Opening from scratch, switching back, dark mode | No anomaly (her report); one cold-start time was given for the three cases, so it is not a measure of each. |
+| VoiceOver reads the failing page | **Not tested.** She could not operate VoiceOver and skipped the step. It needs a new check, with someone at the phone. |
+| Sleep of under a minute | Passed (_computer_: slept 20:26:12 to 20:26:53, woken by a key; a first try was woken early and redone). |
+| Sleep of at least 10 minutes, fixture build held inside a step | Passed (_computer_). Held build count 1 before sleep. `Entering Sleep` 20:28:26, one `DarkWake` at 20:38:21 (not a key), `Wake` by key 20:50:50: 22 min 24 s. After waking the build was still building, and finished once released. The builder's call log has 17 calls for each of the 2 builds, the same counts as an uninterrupted run, no step twice. |
+| Log out and in | Passed (_computer_). Login 20:55:42; the service answered at 20:55:53, 11 s later (limit 60 s). `kill -9` of its process: answering again after 1 s (limit 30 s). |
+| Computer turned off and on | Service answered by 21:00:24 after the boot at 20:59 (_computer_). The phone showed _Can't reach Plato_ while it was off, and **Try again** opened Today (her report). |
+
+The test copy, its folder and its worktree were removed after, and the address was pointed back at her own Plato (`tailscale serve status` read back: 443 to `127.0.0.1:3000`, tailnet only; `tailscale funnel status` shows it off).
+
+**Day 1 (2026-12-17), her own Plato**
+
+| Check | Result |
+| --- | --- |
+| First launch with the passcode she chose; Today shows her courses; no browser bar; the icon on the home screen | Passed (her report). First launch 21:02. |
+| Second launch (after quitting the app) asks for nothing | Passed (her report). |
+| The ChatGPT page has no connect action, shows no address, and says to set it up on the computer | Passed (her report). |
+| Private network off: _Can't reach Plato_ within 10 s from scratch; on again, **Try again** opens Today | Passed (her report). |
+| Public address gets no answer: cellular, private network off, the computer's private-network name, the home's public address on 443 and 3000 | Reported as all unreachable (her word: she did not say which addresses she tried). |
+| Same Wi-Fi, outside the private network: the computer's Wi-Fi address on 3000 and 443; plain HTTP on the private name | No answer (_computer_, from the computer itself, so it shows what listens, not a second device). Port 3000 listens on `127.0.0.1` only. |
+| HTTPS to the private name | 200 with the certificate verified and no warning (_computer_). |
+| `Plato.app` in Applications and the Dock | Yes (_computer_). |
+| While idle for 10 minutes, Plato holds no power assertion | Passed (_computer_), on a second run. 42 samples of `pmset -g assertions`, 21:35:36 to 21:45:52 on 2026-12-18 (10 min 16 s, 15 s apart): the service's process (pid 835, the one listening on port 3000) held none in any of them. No phone check was planned in that time; whether she touched the app is not known. Other programs held assertions (each Claude session's `caffeinate`), so only Plato held none. The first run (40 samples, 21:02:16 to 21:12:02 on 2026-12-17: also none) lasted 9 min 46 s, which is 14 s short of 10 minutes, and began in the minute of her first launch, so it is not counted. |
+
+**Not run on her computer.** _A second copy started against the same data does not start_ and _an upgrade does not restart Plato until the build ends or is paused_ have test evidence only (T001's and T002's tests).
+
+**Day 2 (2026-12-18), her own Plato**
+
+| Check | Result |
+| --- | --- |
+| Third launch, after quitting the app, at least 24 hours after the first launch (21:02 on 2026-12-17): asks for nothing and opens on Today | Passed (her report): she quit the app and opened it again at about 21:05 on 2026-12-18 (the time of her message), was not asked for the passcode, and saw Today straight away. That is about 24 hours 3 minutes after the first launch, so the 24 hours are met by about 3 minutes, on two times that are not exact. |
+
+No log on the computer records a launch: the service writes no request log, and `plato.db` was last changed at 21:00 on 2026-12-17, before the first launch. So both launch times and the missing passcode rest on her word; this row cannot be checked on the computer.
+
+**SC-002, in sum.** On her own Plato three launches were made (the first with the passcode; the second on day 1 and the third on day 2, each after quitting the app, asked for nothing), all by her report. This is the maintainer's decision: one launch on day 2 instead of three, so SC-002 now says 2 more launches, the last at least 24 hours after the first.
 
 ## Open questions
 
