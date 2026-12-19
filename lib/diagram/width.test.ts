@@ -3,7 +3,7 @@ import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { countChars } from "@/lib/tutor/pieces"
+import { countText } from "@/lib/tutor/text-count"
 
 import { GLYPH_PX } from "./glyphs"
 import { characters, pxOf, widthOf } from "./width"
@@ -40,8 +40,8 @@ describe("widthOf (D25)", () => {
     expect(widthOf("e\u0301")).toBe(1)
   })
 
-  it("is not the count Settings uses, which goes by code point (D5)", () => {
-    expect(countChars("👨‍👩‍👧")).toBe(5)
+  it("is not the count Settings uses, which goes by code point (v2 D53)", () => {
+    expect(countText("👨‍👩‍👧")).toBe(5)
     expect(widthOf("👨‍👩‍👧")).toBe(2)
   })
 })

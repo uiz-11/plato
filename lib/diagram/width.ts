@@ -1,7 +1,7 @@
 import { GLYPH_PX } from "./glyphs"
 
 // v2 T003, D25 and D26: how wide a diagram's words are, by the characters a
-// reader sees. Settings' 2,000 characters are counted elsewhere (countChars),
+// reader sees. Settings' 2,000 characters are counted elsewhere (countText),
 // by code point.
 
 const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" })
