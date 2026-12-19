@@ -74,6 +74,8 @@ export interface Seed {
         text: string
         turn?: string
         point?: string
+        /** The rest of the saved piece, such as a diagram's boxes and arrows. */
+        body?: Record<string, unknown>
       }[]
     }[]
   }[]
@@ -206,7 +208,7 @@ export function seedV2(db: Db, seed: Seed, at = realNow()): void {
               lessonId: l.id,
               who: e.who,
               kind: e.kind ?? "text",
-              body: JSON.stringify({ text: e.text }),
+              body: JSON.stringify({ text: e.text, ...e.body }),
               pointId: e.point ?? null,
               turnId: e.turn ?? null,
               createdAt: at,

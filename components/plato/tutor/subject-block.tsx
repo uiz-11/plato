@@ -42,7 +42,6 @@ export function SubjectsLive() {
   const router = useRouter()
   useEffect(() => {
     const es = new EventSource("/api/subjects/events")
-    let dropped = false
     let timer: ReturnType<typeof setTimeout> | null = null
     // Several wake-ups at once make one refresh.
     const refresh = () => {
@@ -53,14 +52,10 @@ export function SubjectsLive() {
     }
     es.addEventListener("change", refresh)
     es.addEventListener("tick", refresh)
-    es.onerror = () => {
-      dropped = true
-    }
-    es.onopen = () => {
-      if (!dropped) return
-      dropped = false
-      refresh()
-    }
+    // Once after the stream comes back from a drop (D86), and once when it
+    // first opens: a change between the server's drawing and this moment
+    // would otherwise wait for the minute.
+    es.onopen = refresh
     return () => {
       es.close()
       if (timer) clearTimeout(timer)
