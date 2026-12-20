@@ -104,11 +104,11 @@ async function start({ service = true, zone = "UTC" }: Opts = {}) {
 const killBackupChild = () =>
   spawnSync("pkill", ["-9", "-f", `db-backup.ts ${data}/backups/`])
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-async function until(f: () => boolean, ms: number, what: string) {
+async function until(f: () => boolean, ms: number, what: string, every = 200) {
   const t0 = Date.now()
   while (Date.now() - t0 < ms) {
     if (f()) return
-    await sleep(200)
+    await sleep(every)
   }
   throw new Error(`timeout: ${what}\n${out.slice(-600)}`)
 }
@@ -394,7 +394,8 @@ test("a page requested while a backup runs answers within twice its time without
   const busy: number[] = []
   for (let day = 1; day <= 6 && busy.length < 20; day++) {
     await clock(request, Date.now() + day * DAY)
-    await until(() => tmps().length > 0, 30_000, "a backup under way")
+    // Looked for every 5 ms: a fast disk finishes the copy in well under 200.
+    await until(() => tmps().length > 0, 30_000, "a backup under way", 5)
     while (busy.length < 20 && tmps().length > 0) {
       const ms = await timeOne()
       if (tmps().length > 0) busy.push(ms)
