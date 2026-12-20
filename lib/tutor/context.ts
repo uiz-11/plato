@@ -17,6 +17,7 @@ import {
 
 import { readInstructions } from "./instructions"
 import { CLOSE_NOW, measure, timeLine } from "./limits"
+import { PIECE_SCHEMAS } from "./pieces"
 import { materialLines, parseMaterial } from "./material"
 
 export const PAGE_TOOL_NAME = "page"
@@ -31,7 +32,7 @@ export const PAGE_TOOL: Tool = {
   parameters: {
     type: "object",
     properties: {
-      pieces: { type: "array", items: { type: "object" } },
+      pieces: { type: "array", items: { anyOf: PIECE_SCHEMAS } },
       taught: { type: "array", items: { type: "string" } },
       agreed: { type: "string" },
       name: { type: "string" },
