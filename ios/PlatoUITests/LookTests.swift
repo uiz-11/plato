@@ -112,6 +112,7 @@ final class LookTests: PlatoTestCase {
   /// The phone changes while a lesson is open: Plato follows it until the learner has picked a look.
   func testThePhoneChangesUnderALesson() throws {
     openLesson(plato: nil, phone: .light)
+    expect(1, of: "load.look", within: 5)  // the lesson's own look is taken 1 s after its load
     for look in [Look.dark, .light] {
       notify_post("PLATO_TEST_LOOK.\(look.rawValue)")
       waitFor(look, at: [middle, bottom], "the lesson that follows")

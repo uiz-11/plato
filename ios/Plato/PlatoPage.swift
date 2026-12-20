@@ -17,8 +17,7 @@ protocol PlatoPageDelegate: AnyObject {
   func page(_ page: PlatoPage, opensNewTab url: URL)
 }
 
-/// One web view of Plato's with the rules for its loads (v1.6 D43, D44, D47, D49) and the pill over it (D46). The
-/// app has one, and the Sources sheet another.
+/// One web view of Plato's with the rules for its loads (v1.6 D43, D44, D47, D49) and the pill over it (D46).
 final class PlatoPage: UIView {
   weak var delegate: PlatoPageDelegate?
   let web: WKWebView

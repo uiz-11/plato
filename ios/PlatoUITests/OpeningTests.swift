@@ -666,8 +666,8 @@ final class OpeningTests: PlatoTestCase {
       app.launch()
       expect(link(label), within: first)
       link(label).tap()
-      expect(page(title))
-      XCTAssertEqual(app.webViews.count, 1, label)  // the sheet had a web view of its own
+      // In the app's own web view: the sheet had one of its own.
+      expect(app.webViews["plato"].staticTexts[title])
       app.terminate()
     }
   }

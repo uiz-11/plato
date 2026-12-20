@@ -1,7 +1,7 @@
 #!/bin/sh
 # v1.6 D41: what the tests use must not be in the app people get. Builds Release for the Simulator and looks in it for
-# the test address, the late start, the late draw, the retry at a click, the sheet's pill time, the look, the trace
-# and the plain-HTTP exception. A Debug build must hold all eight, or this looks wrong.
+# the test address, the late start, the late draw, the retry at a click, the forgetting of the language (v2.1 D54),
+# the look, the trace and the plain-HTTP exception. A Debug build must hold all eight, or this looks wrong.
 # Usage: ios/check-release.sh
 set -eu
 cd "$(dirname "$0")"
