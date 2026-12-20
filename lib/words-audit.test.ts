@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
@@ -33,25 +33,9 @@ const EXCEPTIONS: { file: string; has?: string; why: string }[] = [
     file: "lib/upgrade/courses.ts",
     why: "the upgrade names the v1.6 tables and folders it copies and removes",
   },
-  { file: "lib/builder/types.ts", why: "state names of the old builder" },
-  { file: "lib/builder/passages.ts", why: "a folder name in the old builder" },
   {
     file: "lib/tutor/web.ts",
     why: "the User-Agent sent to websites; kept whole by the plan",
-  },
-  {
-    file: "lib/builder/tools.ts",
-    why: "tool texts of the old builder, for the model",
-  },
-  { file: "lib/builder/store.ts", why: "the old builder's own errors, T012" },
-  { file: "lib/builder/machine.ts", why: "state names of the old builder" },
-  {
-    file: "lib/content/render.ts",
-    why: "folder and file names of the catalog, T012",
-  },
-  {
-    file: "lib/content/load.ts",
-    why: "folder and file names of the catalog, T012",
   },
   {
     file: "ios/Plato/PageScript.swift",
@@ -106,6 +90,16 @@ describe("the words Plato shows", () => {
     expect(withStartup).toContain("lib/db/migrate.ts")
     expect(withStartup).toContain("lib/db/backup-start.ts")
     expect(files).not.toContain("lib/db/backup-start.ts")
+  })
+
+  it("lists only exceptions that still match: each file is there, with its text", () => {
+    for (const e of EXCEPTIONS) {
+      expect(existsSync(join(ROOT, e.file)), e.file).toBe(true)
+      if (e.has !== undefined)
+        expect(readFileSync(join(ROOT, e.file), "utf8"), e.file).toContain(
+          e.has
+        )
+    }
   })
 
   it("says none of course, build or Library", () => {
