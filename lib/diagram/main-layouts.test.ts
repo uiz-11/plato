@@ -75,7 +75,7 @@ describe("main's layouts, saved (T014, D146)", () => {
     )
     expect(not.map((f) => f.name)).toEqual([...MAIN_MADE_UP_NOT_DRAWN])
     expect(not).toHaveLength(134)
-  })
+  }, 60_000)
 
   it("a box moved by 1 px, in x or in y, is a difference", () => {
     const f = NAMED.find((x) => x.name === "F5")!

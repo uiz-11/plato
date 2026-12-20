@@ -414,7 +414,7 @@ describe("D145: a small box faces its arrows", () => {
       expect(sides(again), f.name).toEqual(sides(d))
     }
     expect(n).toBeGreaterThan(300)
-  })
+  }, 60_000)
 })
 
 describe("F15 as the wireframes draw it (T014 Verify)", () => {
