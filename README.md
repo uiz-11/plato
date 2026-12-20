@@ -1,6 +1,6 @@
 # Plato
 
-A personal learning app for one learner. Courses come from two places: the deployed content root, `content/`, which ships with the server, and the app, which builds the ones the learner requests with the learner's ChatGPT plan. Progress is kept in one SQLite file. The v1 documentation covers the [product specification](docs/v1/spec.md), [implementation plan and publishing workflow](docs/v1/plan.md), and [task checklist](docs/v1/tasks.md). The v1.1 documentation, for in-app builds, covers the [specification](docs/v1.1/spec.md), [plan](docs/v1.1/plan.md), [provider research](docs/v1.1/research.md) and [tasks](docs/v1.1/tasks.md). To run it, see [Deployment](docs/deployment.md).
+A personal tutor for one learner. The learner says what they want to learn, and the tutor teaches it in lessons, with the learner's ChatGPT plan. Everything is kept in one SQLite file. The v2 documentation covers the [specification](docs/v2/spec.md), [plan](docs/v2/plan.md), [decisions](docs/v2/decisions.md) and [tasks](docs/v2/tasks.md); earlier versions are under `docs/`. To run it, see [Deployment](docs/deployment.md).
 
 ## Development
 
@@ -9,19 +9,16 @@ Node 24 (see `.nvmrc`).
 ```bash
 npm ci
 npm run dev                # http://localhost:3000, database at ./plato.db
-npm run dev:fixtures       # the same, with the e2e fixture courses
 ```
 
-With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no passcode gate; setting one requires the other. In-app builds check each course in headless Chromium: outside the image, install it once with `npx playwright install chromium`.
+With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no passcode gate; setting one requires the other.
 
 | Command | What it does |
 |---|---|
 | `npm run lint`, `npm run typecheck`, `npm test` | ESLint, TypeScript, Vitest |
 | `npm run build` | The standalone server in `.next/standalone/` |
 | `npm run e2e` | Playwright against the built standalone server (build first) |
-| `npm run content:check` | The content checks CI runs (§5.6, §11.4) |
 | `npm run db:backup`, `npm run db:restore` | See [Backups](#backups) |
-| `npm run build:report -- <build-id> [--db <path>]` | A build's model, timings, retries and token usage, as Markdown. Reads `PLATO_DB_PATH` |
 | `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](docs/deployment.md#8-connect-chatgpt) |
 
 ### The phone app
@@ -47,15 +44,11 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 | `PLATO_DB_PATH` | production (absolute) | The SQLite file. The image sets `/data/plato.db`. Development defaults to `plato.db`. |
 | `PLATO_PASSCODE` (≥ 20 characters), `PLATO_COOKIE_SECRET` | production | The passcode gate; the passcode is also accepted as a bearer token |
 | `PLATO_TIME_ZONE` | no (default `UTC`) | The learner's IANA time zone. A day starts at 04:00 local time. |
-| `PLATO_CONTENT_DIR` | no (default `<app root>/content`) | The content root |
-| `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where the app publishes the courses it builds. Keep it on the database's volume. |
+| `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where v1.6 kept the courses it built. v2 builds none; backups and the upgrade from v1.6 read it. Keep it on the database's volume. |
 | `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | ChatGPT credential files, one per saved account, readable only by the server's user. Backups never include them. |
 | `PLATO_BACKUP_CHECK_MS` | tests only | With the service and `PLATO_TEST_HOOKS=1`, how often it looks for a day without a backup, in ms (default 600000). Refused without test hooks. |
 | `PLATO_SERVICE` | no (`1` or unset) | Set only by the always-on service on the maintainer's own computer. Needs `HOSTNAME=127.0.0.1`, and turns off the warnings about mounted volumes. |
-| `PLATO_CHROMIUM_PATH` | no (the image sets it) | The browser the display check of in-app builds runs. Defaults to Playwright's Chromium. |
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
-| `PLATO_BUILDER_FIXTURE` | tests only | Builds every request from this e2e fixture course in place of ChatGPT. Refused at start-up without `PLATO_TEST_HOOKS=1`. |
-| `PLATO_BUILDER_CALL_LOG` | tests only | With the fixture builder, appends `<release> <build id> <task>` to this file at each model call, the release being the folder the server runs in. |
 | `PLATO_TUTOR_SILENCE_MS` | tests only | With `PLATO_TEST_HOOKS=1`, how long a tutor call may send nothing before it counts as failed, in ms (default 90000). Refused at start-up without test hooks or if it is not a whole number. |
 | `PLATO_CHATGPT_FAKE_URL` | tests only | Points ChatGPT sign-in and Responses at the fake provider. Must be an `http://127.0.0.1` or `http://localhost` address; ignored, and refused at start-up, otherwise or without `PLATO_TEST_HOOKS=1`. |
 

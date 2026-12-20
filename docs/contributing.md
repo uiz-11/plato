@@ -30,15 +30,13 @@ How Plato takes a task to a pull request.
 |---|---|
 | Always | `npm run typecheck`, `npm run lint`, `npm test` |
 | UI, routes, server | `npm run build`, then `npm run e2e` (or the affected specs first) |
-| `lib/builder/` | `npm run builder:eval` |
-| Content or its tooling | `npm run content:check` |
 | `Dockerfile`, deployment | `docker build -t plato:ci .` and `scripts/docker-drill.sh plato:ci` |
 
-On macOS, two `lib/env.test.ts` `/dev/shm` tests always fail; CI runs on Linux. A real build spends the learner's plan usage: use `npm run build:report` to record it, and run it once.
+On macOS, two `lib/env.test.ts` `/dev/shm` tests always fail; CI runs on Linux. A real tutor call spends the learner's plan usage: run it once.
 
 ## Commits and pull requests
 
-- Commit message: one imperative sentence ending in the task ID, as in `Check in-app builds' display in headless Chromium (T009)`, then a short body.
+- Commit message: one imperative sentence ending in the task ID, as in `Refuse PLATO_TUTOR_SILENCE_MS outside test hooks (T001)`, then a short body.
 - Open the PR against `main`. A code PR needs approvals from two teammates besides the author (the maintainer does not review code) and green CI; then the author merges it. A PR that changes code and docs is a code PR. A push after an approval dismisses it, so push everything before asking for reviews. A review either approves with no comment, or comments without approving; comments name `important` problems only, not nits. After a fix, the reviewer's approval confirms it.
 - A docs PR needs green CI and these approvals:
   - **Spec or wireframes**: every teammate approves, then the maintainer merges it.
@@ -54,7 +52,7 @@ Use these sections, in this order. Write *None* in a section with nothing to say
 1. **Summary**: one or two sentences on what the PR changes, and the task or issue (`T015`, `Fixes #28`). Put any condition on merging here.
 2. **Changes**: one line per change, as the learner or operator sees it, not how the code does it.
 3. **Acceptance**: each Verify/Check sentence of the task, or each requested behaviour of the issue, marked ✅ or ❌ with its evidence: the test or check, and measured numbers. For ❌, say why and what comes next.
-4. **Checks**: one line per command run (`typecheck`, `lint`, `test`, `build`, `e2e`, `builder:eval`, `content:check`, as relevant), with pass and fail counts. Name the failures that are expected, such as the macOS `/dev/shm` tests.
+4. **Checks**: one line per command run (`typecheck`, `lint`, `test`, `build`, `e2e`, as relevant), with pass and fail counts. Name the failures that are expected, such as the macOS `/dev/shm` tests.
 5. **Review**: the budget set before the first round (rounds, effort), one line per round with its `important` and nit counts and what was fixed. Leave out teammates' and the maintainer's reviews: GitHub shows them.
 6. **Known gaps and risks**: what is left unfixed or slips through, the effect on deployed hosts and data (migrations, upgrade steps), and how to roll back.
 

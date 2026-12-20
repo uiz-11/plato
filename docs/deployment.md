@@ -1,6 +1,6 @@
 # Deployment
 
-Plato runs as **one** Docker container, always on, with everything it keeps (the SQLite database, the courses it builds, ChatGPT sign-ins) on a persistent volume mounted at `/data`. SQLite has one writer, so never run two containers on the same volume. The server applies database migrations at start-up.
+Plato runs as **one** Docker container, always on, with everything it keeps (the SQLite database, ChatGPT sign-ins) on a persistent volume mounted at `/data`. SQLite has one writer, so never run two containers on the same volume. The server applies database migrations at start-up.
 
 The same steps deploy Plato on your own computer or on a server. On your own computer you open it at `http://localhost:3000`. On a server you put HTTPS in front of it ([step 6](#6-on-a-server-put-https-in-front)), because the session cookie is sent only over HTTPS.
 
@@ -15,10 +15,8 @@ For every environment variable, see [Environment](../README.md#environment). For
 - **Network access while building**, to these hosts over HTTPS:
   - Docker Hub, for the `node` base image: `registry-1.docker.io`, `auth.docker.io`, `production.cloudflare.docker.com`;
   - the npm registry: `registry.npmjs.org`;
-  - Google Fonts, for the app's fonts: `fonts.googleapis.com`, `fonts.gstatic.com`;
-  - the Debian package mirror: `deb.debian.org` (plain HTTP, port 80);
-  - Playwright's Chromium download: `cdn.playwright.dev`, with `playwright.download.prss.microsoft.com` as its fallback.
-- **At least 1 GB of memory and one CPU core.** Before it publishes a course it built, the app checks the course's display in headless Chromium, one check at a time, for a few seconds. In tests the app used about 90 MB idle and peaked near 410 MB while checking a four-lesson course. Longer courses need more. While a check runs, the app can be slow to respond for up to about two seconds; the browser runs at low CPU priority.
+  - Google Fonts, for the app's fonts: `fonts.googleapis.com`, `fonts.gstatic.com`.
+- **At least 1 GB of memory and one CPU core.** In tests the app used about 90 MB idle.
 - **On a server, also**: a domain name that points at it, ports 80 and 443 open, and SSH access as a user that can run `docker`, such as a member of the `docker` group.
 
 ## 1. Get the code
@@ -57,7 +55,7 @@ It unlocks the app. If you write your own passcode instead, it must be at least 
 docker build -t plato .
 ```
 
-The first build takes several minutes. It installs the dependencies, builds the app, and installs headless Chromium for the display check.
+The first build takes several minutes. It installs the dependencies and builds the app.
 
 ## 4. Start the container
 
@@ -107,8 +105,8 @@ Skip this step on your own computer.
 The session cookie is HTTPS-only, so the app can't be unlocked over plain `http://` from another machine. Run a reverse proxy on the server that terminates HTTPS and forwards to `127.0.0.1:3000`. Whatever proxy you use, it must:
 
 - forward the `Host` header the browser sent, with its port, or the app refuses form submissions;
-- pass `/api/builds/events` through unbuffered. The app sends `X-Accel-Buffering: no`, which nginx honors; configure other proxies not to buffer `text/event-stream`;
-- allow idle reads longer than 15 seconds, the stream's keep-alive interval.
+- pass the event streams, `/api/lessons/<id>/events` and `/api/subjects/events`, through unbuffered. The app sends `X-Accel-Buffering: no`, which nginx honors; configure other proxies not to buffer `text/event-stream`;
+- allow idle reads longer than 60 seconds, the longest gap between a stream's messages.
 
 **Caddy** meets all three with its defaults, gets the certificate itself and redirects port 80 to HTTPS. [Install Caddy](https://caddyserver.com/docs/install), put this in `/etc/caddy/Caddyfile` with your domain, and run `sudo systemctl reload caddy`:
 
@@ -147,11 +145,11 @@ Open the app in a browser:
 - on your own computer, <http://localhost:3000>, in a browser on the same machine. Use Chrome, Edge or Firefox: some browsers drop the HTTPS-only session cookie even on `localhost`, and then the passcode seems to be accepted but the gate keeps coming back;
 - on a server, `https://` and your domain, such as `https://plato.example.com`.
 
-Enter the passcode from `~/plato.env`. Plato opens **Today**, with Today, Library, New request and Settings in the sidebar. On a first visit, a dialog offers to build courses with your ChatGPT plan: choose **Continue with ChatGPT** to connect now (on your own computer), or **Not now** to connect later as in step 8.
+Enter the passcode from `~/plato.env`. Plato opens **Today**, with Today and Settings in the sidebar. On a first visit, a dialog offers to learn with your ChatGPT plan: choose **Continue with ChatGPT** to connect now (on your own computer), or **Not now** to connect later as in step 8.
 
 ## 8. Connect ChatGPT
 
-Plato builds the courses the learner requests with the learner's ChatGPT plan. ChatGPT returns its sign-in only to `http://127.0.0.1` on the browser's own machine, so how you connect depends on where Plato runs.
+Plato's tutor uses the learner's ChatGPT plan. ChatGPT returns its sign-in only to `http://127.0.0.1` on the browser's own machine, so how you connect depends on where Plato runs.
 
 **On your own computer**: in the app opened at `http://localhost:3000`, choose **Continue with ChatGPT** and sign in. It is in Settings, under Connections, and in the offer Today shows on a first visit.
 
@@ -180,7 +178,7 @@ Instead of Docker, a Mac can keep Plato running from a LaunchAgent, which starts
 
 ## Upgrades
 
-New code and the courses in `content/` ship in the image. To upgrade, pull `main` when its CI is green, rebuild, and replace the container. The volume keeps the data, and the server migrates the database at start-up.
+New code ships in the image. To upgrade, pull `main` when its CI is green, rebuild, and replace the container. The volume keeps the data, and the server migrates the database at start-up.
 
 ```bash
 git pull && docker build -t plato .
@@ -229,4 +227,4 @@ docker image prune -f
 - Stop: `docker stop plato`. Start again: `docker start plato`.
 - Logs: `docker logs plato`, or `docker logs -f plato` to follow them.
 - Remove the container but keep the data: `docker rm -f plato`.
-- Remove everything, including all progress and built courses: `docker rm -f plato && docker volume rm plato-data`. Take a [backup](../README.md#backups) first if there is anything to keep.
+- Remove everything, including all progress: `docker rm -f plato && docker volume rm plato-data`. Take a [backup](../README.md#backups) first if there is anything to keep.
