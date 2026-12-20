@@ -11,6 +11,7 @@ import {
 import {
   BOX_H,
   CANVAS_W,
+  HEAD_LEN,
   HEAD_W,
   MAX_TRIES,
   MIN_ARROW,
@@ -331,9 +332,12 @@ describe("the checks (plan: Diagrams; D28, D29)", () => {
   })
 
   it("an arrow is at least 20 px long", () => {
+    // T014, D141: its line, the head not counted.
     const d = base()
-    d.boxes[1].x = 65 + MIN_ARROW + 3
-    d.arrows = [arrow({ x: 65, y: 60 }, { x: 65 + MIN_ARROW, y: 60 })]
+    d.boxes[1].x = 65 + MIN_ARROW + HEAD_LEN + 3
+    d.arrows = [
+      arrow({ x: 65, y: 60 }, { x: 65 + MIN_ARROW + HEAD_LEN, y: 60 }),
+    ]
     expect(brokenRules(d)).toEqual([])
   })
 
