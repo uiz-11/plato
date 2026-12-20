@@ -48,21 +48,6 @@ export const settingsWords: ConnectionWords = {
   disconnectDialog: "Your notes stay.",
 }
 
-/** Settings, Preferences (wireframes F and S8; v2 D59). */
-export const preferencesWords = {
-  heading: "Settings",
-  tabs: { preferences: "Preferences", connections: "Connections" },
-  learner: "What your tutor knows about you",
-  notes: "How your tutor teaches you",
-  empty:
-    "Your tutor writes this after your first lesson. You can write here too.",
-  save: "Save",
-  saved: "Saved",
-  failed: "Couldn't save. Try again.",
-  tooLong: (n: number) =>
-    `Too long by ${n} ${n === 1 ? "character" : "characters"}. Shorten it to save.`,
-} as const
-
 /** Today's blocks, the subject's page and its notes (wireframes C and D; v2 D83). */
 export const subjectWords = {
   today: "Today",

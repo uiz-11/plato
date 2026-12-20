@@ -3,19 +3,19 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
+import { useWords } from "@/components/plato/words"
 import { cn } from "@/lib/utils"
-
-import { preferencesWords as W } from "./words"
 
 /** The two tabs of Settings, each with its own address (wireframes F; v2 D50, D61). */
 export function SettingsTabs() {
   const path = usePathname()
+  const W = useWords()
   const tabs = [
-    { href: "/settings/preferences", label: W.tabs.preferences },
-    { href: "/settings/connections", label: W.tabs.connections },
+    { href: "/settings/preferences", label: W["preferences.preferences"] },
+    { href: "/settings/connections", label: W["preferences.connections"] },
   ]
   return (
-    <nav aria-label="Settings" className="flex gap-1 border-b">
+    <nav aria-label={W["preferences.settings"]} className="flex gap-1 border-b">
       {tabs.map((t) => (
         <Link
           key={t.href}
