@@ -37,16 +37,6 @@ const EXCEPTIONS: { file: string; has?: string; why: string }[] = [
     file: "lib/tutor/web.ts",
     why: "the User-Agent sent to websites; kept whole by the plan",
   },
-  {
-    file: "ios/Plato/PageScript.swift",
-    has: "-",
-    why: "class names the page script hides; the phone app does not change (plan)",
-  },
-  {
-    file: "ios/Plato/SourcesSheet.swift",
-    has: "courses",
-    why: "an address the unused sheet matches; the phone app does not change (plan)",
-  },
 ]
 
 const known = (s: Shown) =>
@@ -134,9 +124,19 @@ describe("the words Plato shows", () => {
       swiftStrings(f, readFileSync(join(ROOT, f), "utf8"))
     )
     expect(some.length).toBeGreaterThan(0)
-    // Without the exceptions the Swift would be caught.
-    expect(some.filter((s) => WORD.test(s.text)).map((s) => s.file)).toContain(
-      "ios/Plato/PageScript.swift"
+    // A word of the app's own that says course is caught (v2.1 D59 took out
+    // the Sources sheet, whose strings were the exceptions here).
+    const words = "ios/Plato/Words.swift"
+    const text = readFileSync(join(ROOT, words), "utf8")
+    expect(text).toContain('en: "Can’t reach Plato"')
+    const course = text.replace(
+      'en: "Can’t reach Plato"',
+      'en: "Can’t reach your course"'
     )
+    expect(
+      swiftStrings(words, course)
+        .filter((s) => WORD.test(s.text))
+        .map((s) => s.file)
+    ).toEqual([words])
   })
 })
