@@ -42,7 +42,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
 
 ### Edge Cases
 
-- The lesson reaches its end while the learner is talking (v2 FR-006): listening stops, and the text still goes into the box. There it can be read and copied but not sent (v2 Edge Cases).
+- The lesson reaches its end while the learner is talking (v2 FR-006): listening stops, and the text still goes into the box. There it can be read and copied but not sent (v2 Edge Cases). The microphone then does nothing.
 - The tutor is still writing when the learner talks: talking works. Sending follows the v2 rules for typed text.
 - The learner leaves the page or the phone app goes to the background while listening: listening stops. What was said so far is turned into text and kept in the box with the other unsent text (v2 Edge Cases).
 - The learner talks on the phone and on the computer at the same time: each device has its own box, and each gets its own text.
@@ -56,8 +56,9 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
   - A tap starts listening; a second tap stops it. While it listens, Plato shows that it is listening and for how long.
   - Listening stops by itself after 2 minutes. The text of those 2 minutes goes into the box.
   - Pressing **Send** while listening first stops listening and adds the text, and sends nothing; the learner sends once more.
+  - While the text is being made, the microphone and **Send** do nothing, so half a sentence is never sent.
 - **FR-002** — What the learner said MUST show in the box as text, and is never sent by itself.
-  - It is added at the end of what the box holds, after one space when the box is not empty.
+  - It is added at the end of what the box holds. A space goes between the two only when both sides are Latin letters or numbers; after Chinese text or Chinese punctuation, none does.
   - It is kept on the device with typed text, also after a reload (v2 Edge Cases).
   - Plato adds the punctuation a sentence needs, in Chinese and in English.
 - **FR-003** — Plato MUST turn speech into text on the learner's own computer, with a speech model kept there.
@@ -88,7 +89,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
 
 The plan names the recorded clips used below: at least 10, each 5 to 30 s, read by the maintainer in Chinese mixed with English terms from a real subject's outline, plus one silent clip. Tests play them in through a test hook, which is off in the real app; one check on each device uses the real microphone.
 
-- **SC-001** — On the computer and in the phone app, each clip played in shows its text in the box, and nothing is sent. With text already in the box, the spoken text follows it after one space. The text stays after a reload. A real-microphone check on each device does the same.
+- **SC-001** — On the computer and in the phone app, each clip played in shows its text in the box, and nothing is sent. With English text already in the box, English spoken text follows it after one space; after Chinese text or a Chinese full stop, with no space. While the text is being made, taps on the microphone and **Send** do nothing. The text stays after a reload. A real-microphone check on each device does the same.
 - **SC-002** — With the outline given, the terms of the outline in the clips are spelled as in the outline in at least 9 of 10 clips; with the outline left out, the plan reports the same count, so the gain is shown. The share of wrong characters over all clips is at most <to be set from the measurement on the maintainer's computer>.
 - **SC-003** — On the maintainer's computer, the text of a 15 s clip shows within <to be set from the measurement> of the second tap, 20 times out of 20, on the computer and in the phone app.
 - **SC-004** — During 20 clips: a ChatGPT fake that records every call sees no call from talking; a search of Plato's data folder, logs, temporary folder and release records for the sound finds none, and finds a copy planted there beforehand; a capture of the computer's network shows no connection outside the phone and the computer.
