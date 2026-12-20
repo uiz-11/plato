@@ -29,24 +29,23 @@ export default async function WholePage(
     : `/subject/${id}`
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 md:p-6">
-      <header className="flex items-center gap-2">
+      <header className="flex flex-col gap-0.5">
         <Link
           href={back}
-          aria-label={W.back}
-          className="-ml-2 inline-flex size-11 items-center justify-center rounded-lg focus-ring"
+          className="relative inline-flex h-6 max-w-full items-center gap-0.5 self-start rounded-sm text-sm text-muted-foreground focus-ring before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-['']"
         >
-          <ChevronLeftIcon aria-hidden className="size-5" />
+          <ChevronLeftIcon aria-hidden className="-ml-1 size-4 shrink-0" />
+          <span className="truncate">
+            {data.noteSaved ? W.note : (data.subjectName ?? words.newSubject)}
+          </span>
         </Link>
-        <span className="truncate font-semibold">
-          {data.noteSaved ? W.note : (data.subjectName ?? words.newSubject)}
-        </span>
+        <div>
+          <h1 className="text-xl font-semibold">{data.title}</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            {W.lessonLine(data.number, data.when)}
+          </p>
+        </div>
       </header>
-      <div>
-        <h1 className="text-xl font-semibold">{data.title}</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          {W.lessonLine(data.number, data.when)}
-        </p>
-      </div>
       <WholeEntries entries={data.entries} cites={data.cites} />
     </div>
   )

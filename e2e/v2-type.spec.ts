@@ -229,3 +229,150 @@ test("paragraphs and lists in the tutor's text keep v1's room and numbers, and p
   expect(Math.round(b1.y + b1.height - (last.y + last.height))).toBe(0)
   expect(Math.round(b2.y - (b1.y + b1.height))).toBe(16)
 })
+
+/** Where an element's box starts and ends, in CSS px. */
+const box = (l: Locator) =>
+  l.evaluate((e) => {
+    const r = e.getBoundingClientRect()
+    return { left: r.left, top: r.top, bottom: r.bottom, height: r.height }
+  })
+
+/** How tall a link is to press: the rows above and below its 24 px line that still land on it. */
+const reach = (l: Locator) =>
+  l.evaluate((e) => {
+    const r = e.getBoundingClientRect()
+    const x = r.left + r.width / 2
+    const on = (y: number) => e.contains(document.elementFromPoint(x, y))
+    let top = r.top
+    while (on(top - 1)) top--
+    let bottom = r.bottom
+    while (on(bottom)) bottom++
+    return bottom - top
+  })
+
+test("the subject's page is a step down too: title 18, headings and outline 14, grey lines 13, and its way back sits above the title at the text's edge @phone", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  const note = JSON.stringify({
+    explanation: "A proxy sits between two programs.",
+  })
+  expect(
+    (
+      await s.seed(
+        s.lessonSeed(
+          { title: "Proxies", ended: true, entries: said, note },
+          {
+            leftOut: "Writing your own proxy.",
+            points: [
+              { id: "p1", text: "Proxies", taughtDay: "2026-12-01" },
+              { id: "p2", text: "Rules" },
+            ],
+          }
+        )
+      )
+    ).status
+  ).toBe(200)
+  await page.goto(`${s.BASE}/subject/s1`)
+  const plan = page.getByRole("button", { name: "Got it" })
+  await plan.click()
+  await expect(plan).toBeHidden()
+
+  const main = page.locator("main")
+  const title = main.getByRole("heading", { level: 1, name: "Istio" })
+  await expect(title).toBeVisible()
+  expect(await type(title)).toEqual({
+    size: "18px",
+    line: "28px",
+    weight: "600",
+  })
+  for (const name of ["Outline", "Notes"])
+    expect(await type(main.getByRole("heading", { level: 2, name }))).toEqual({
+      size: "14px",
+      line: "20px",
+      weight: "600",
+    })
+  const point = main.locator("[data-slot=outline] li").first()
+  expect(await type(point)).toEqual({
+    size: "14px",
+    line: "22.75px",
+    weight: "400",
+  })
+  // The tick sits on the first line's middle: 22.75 / 2 from the item's top.
+  const tick = await box(point.getByLabel("Taught"))
+  const item = await box(point)
+  expect(
+    Math.abs(tick.top + tick.height / 2 - (item.top + 22.75 / 2))
+  ).toBeLessThanOrEqual(0.5)
+  expect(await type(main.getByText("Leaving out:"))).toEqual({
+    size: "13px",
+    line: "20px",
+    weight: "400",
+  })
+  const row = main.locator("[data-slot=notes] a")
+  expect(await type(row.getByText("Proxies"))).toEqual({
+    size: "14px",
+    line: "22.75px",
+    weight: "600",
+  })
+  expect(await type(row.getByText(/^Lesson 1 · /))).toEqual({
+    size: "13px",
+    line: "20px",
+    weight: "400",
+  })
+
+  // The way back: grey 14 px words on a 24 px line above the title, starting
+  // where the title and the outline start, 44 px tall to press; its focus
+  // ring keeps to the line and stays off the title.
+  const back = main.getByRole("link", { name: "Today", exact: true })
+  expect((await type(back)).size).toBe("14px")
+  const b = await box(back)
+  expect(b.height).toBe(24)
+  expect(await reach(back)).toBe(44)
+  expect(b.left).toBe((await box(title)).left)
+  expect(b.left).toBe(
+    (await box(main.getByRole("heading", { name: "Outline" }))).left
+  )
+  // Its 24 px line ends 2 px above the title.
+  expect((await box(title)).top - b.bottom).toBe(2)
+  await back.click()
+  await expect(page).toHaveURL(`${s.BASE}/`)
+})
+
+test("the note and the whole page have the same way back above the title: the subject's name, then Note @phone", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  const note = JSON.stringify({
+    explanation: "A proxy sits between two programs.",
+  })
+  expect(
+    (
+      await s.seed(
+        s.lessonSeed({ title: "Proxies", ended: true, entries: said, note })
+      )
+    ).status
+  ).toBe(200)
+  await page.goto(`${s.BASE}/subject/s1/page/l1`)
+  const plan = page.getByRole("button", { name: "Got it" })
+  await plan.click()
+  await expect(plan).toBeHidden()
+  const main = page.locator("main")
+  for (const [name, next] of [
+    ["Note", "/subject/s1/note/l1"],
+    ["Istio", "/subject/s1"],
+  ]) {
+    const back = main.getByRole("link", { name, exact: true })
+    const title = main.getByRole("heading", { level: 1, name: "Proxies" })
+    await expect(title).toBeVisible()
+    const b = await box(back)
+    expect(b.height).toBe(24)
+    expect(await reach(back)).toBe(44)
+    expect(b.left).toBe((await box(title)).left)
+    expect((await box(title)).top - b.bottom).toBe(2)
+    await back.click()
+    await expect(page).toHaveURL(`${s.BASE}${next}`)
+  }
+})
