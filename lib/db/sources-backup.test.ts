@@ -1,6 +1,5 @@
 import {
   chmodSync,
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -15,20 +14,6 @@ import { dirname, join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import {
-  addFiles,
-  EVERYTHING,
-  LESSONS,
-  PARTIAL_ID,
-  partialRoot,
-  publish,
-  type Target,
-} from "@/test/partial"
-
-import { Workspace } from "../builder/workspace"
-import { removeSources, saveSources } from "../builds/sources"
-import { clearContentCache, loadCourseDir } from "../content/load"
-import { validateCourse } from "../content/validate"
 import { openDb, type Db } from "./client"
 import {
   applyPendingRestore,
@@ -41,11 +26,30 @@ import {
   type CopyStep,
 } from "./files"
 import { migrate, migrationsFolder } from "./migrate"
-import { build, courseRequest } from "./schema"
 
 // Source stores and partial courses in a backup (v1.2 T003; D22–D24).
+//
+// v2 builds no courses (T012), but a v1.6 database and its built courses are
+// still backed up before the upgrade (T010) and can be restored, so this
+// code stays. The course's files are written here as the copy sees them:
+// only their names matter, so each holds a placeholder.
 
+const PARTIAL_ID = "how-encryption-works"
+type Target = { kind: "lesson" | "checkpoint"; id: string }
+const LESSONS: Target[] = [
+  "symmetric-ciphers",
+  "hash-functions",
+  "key-exchange",
+  "signatures",
+].map((id) => ({ kind: "lesson", id }))
+const CHECKPOINTS: Target[] = ["shared-secrets", "public-keys"].map((id) => ({
+  kind: "checkpoint",
+  id,
+}))
+const EVERYTHING = [...LESSONS, ...CHECKPOINTS]
 const [first, second, withFigure] = LESSONS
+const FIGURE = "paint-mixing.svg"
+const figuresOf = (t: Target) => (t === withFigure ? [FIGURE] : [])
 
 let dir: string
 let path: string
@@ -59,23 +63,19 @@ beforeEach(() => {
   migrate(db)
   built = join(dir, "built")
   stores = sourcesDirOf(path)
-  db.insert(courseRequest).values({ id: "r", text: "t", createdAt: 1 }).run()
-  db.insert(build)
-    .values({
-      id: "b",
-      seq: 1,
-      requestId: "r",
-      origin: "app",
-      state: "done",
-      courseId: PARTIAL_ID,
-      createdAt: 1,
-      updatedAt: 1,
-      finishedAt: 1,
-    })
+  // The course tables left schema.ts in v2 (T012): written with SQL.
+  db.$client
+    .prepare(
+      "INSERT INTO course_request (id, text, created_at) VALUES ('r', 't', 1)"
+    )
     .run()
+  db.$client
+    .prepare(
+      "INSERT INTO build (id, seq, request_id, origin, state, course_id, created_at, updated_at, finished_at) VALUES ('b', 1, 'r', 'app', 'done', ?, 1, 1, 1)"
+    )
+    .run(PARTIAL_ID)
 })
 afterEach(() => {
-  clearContentCache()
   if (db.$client.open) db.$client.close()
   rmSync(dir, { recursive: true, force: true })
 })
@@ -88,11 +88,51 @@ function write(file: string, text: string) {
   writeFileSync(file, text)
 }
 
+/** The target's content files, without listing it in `built.json`. */
+function addFiles(root: string, t: Target) {
+  const at = course(root)
+  if (t.kind === "checkpoint")
+    write(join(at, "checkpoints", `${t.id}.yaml`), `id: ${t.id}\n`)
+  else {
+    write(join(at, "lessons", `${t.id}.yaml`), `id: ${t.id}\n`)
+    write(join(at, "lessons", `${t.id}.md`), `# ${t.id}\n`)
+  }
+  for (const name of figuresOf(t)) write(join(at, "assets", name), "<svg/>")
+}
+
+function writeBuilt(root: string, done: Target[]) {
+  write(
+    join(course(root), "built.json"),
+    JSON.stringify({
+      built: done.map((t) => ({
+        ...t,
+        publishedAt: "2026-12-01T00:00:00Z",
+        ...(figuresOf(t).length ? { assets: figuresOf(t) } : {}),
+      })),
+    })
+  )
+}
+
+/** Adds one target's files, audit and listing, as its publication did. */
+function publish(root: string, t: Target, done: Target[]) {
+  addFiles(root, t)
+  const audit = join(course(root), "_audit", `${t.kind}-${t.id}`)
+  for (const name of ["claims.yaml", "blind-solve.yaml", "review.yaml"])
+    write(join(audit, name), "{}\n")
+  writeBuilt(root, done)
+}
+
+/** The in-app course with `targets` published, in that order. */
+function writeCourse(root: string, targets: Target[]) {
+  write(join(course(root), "course.yaml"), `id: ${PARTIAL_ID}\n`)
+  writeBuilt(root, [])
+  for (const [i, t] of targets.entries())
+    publish(root, t, targets.slice(0, i + 1))
+}
+
 /** Publishes the in-app course with `targets` built, and its store. */
 function setUp(targets: Target[]) {
-  const root = partialRoot(targets)
-  cpSync(root, built, { recursive: true })
-  rmSync(root, { recursive: true })
+  writeCourse(built, targets)
   write(
     join(built, "published.json"),
     JSON.stringify({
@@ -105,16 +145,15 @@ function setUp(targets: Target[]) {
       ],
     })
   )
-  const ws = new Workspace(join(dir, "workspace"))
-  ws.write(
-    "stages/sources.json",
+  // The store as the builder saved it: its stages and kept sources.
+  write(
+    join(store(), "stages", "sources.json"),
     JSON.stringify([
       { textPath: "sources/a.txt", notesPath: "sources/a.notes.md" },
     ])
   )
-  ws.write("sources/a.txt", "Kept text.")
-  ws.write("sources/a.notes.md", "Notes.")
-  saveSources(stores, PARTIAL_ID, ws)
+  write(join(store(), "sources", "a.txt"), "Kept text.")
+  write(join(store(), "sources", "a.notes.md"), "Notes.")
   for (const t of targets) if (t.kind === "lesson") passages(t.id)
 }
 const passages = (lesson: string) =>
@@ -127,7 +166,7 @@ function complete(done: Target[]) {
     listed.push(t)
     publish(built, t, listed)
   }
-  removeSources(stores, PARTIAL_ID)
+  rmSync(store(), { recursive: true })
 }
 
 const files = (root: string): string[] =>
@@ -142,11 +181,6 @@ const listed = (root: string) =>
       built: { id: string }[]
     }
   ).built.map((t) => t.id)
-
-const errors = (root: string) =>
-  validateCourse(PARTIAL_ID, { root, publish: true }).findings.filter(
-    (f) => f.level === "error"
-  )
 
 const take = (onStep?: (step: CopyStep) => void) => {
   const dest = join(dir, "backup")
@@ -192,7 +226,9 @@ describe("backing up a partial course", () => {
         "stages/sources.json",
       ].sort()
     )
-    expect(errors(built)).toEqual([])
+    // Was: the restored course passes the publish checks (the checks went
+    // with the builder in T012); now its files are the ones backed up.
+    expect(files(course())).toEqual(before)
   })
 
   it("leaves out what a publication has written but not listed", () => {
@@ -246,7 +282,9 @@ describe("backing up a partial course", () => {
       expect(copy.info).toMatchObject({ stores: 0 })
       expect(existsSync(store(copy.stores))).toBe(false)
       expect(listed(copy.built)).toHaveLength(EVERYTHING.length)
-      expect(errors(copy.built)).toEqual([])
+      // Was: the copy passes the publish checks (gone in T012); now it holds
+      // every file of the complete course.
+      expect(files(course(copy.built))).toEqual(files(course()))
     }
   )
 
@@ -295,10 +333,10 @@ describe("restoring source stores", () => {
   it("moves the live stores aside for a v1.1 backup, whose courses load", () => {
     setUp([first])
     const dest = join(dir, "v11")
-    const root = "e2e/fixtures/content"
-    cpSync(join(root, "courses", PARTIAL_ID), course(join(dest, "built")), {
-      recursive: true,
-    })
+    // A course as v1.1 wrote it: no built list.
+    writeCourse(join(dest, "built"), EVERYTHING)
+    rmSync(join(course(join(dest, "built")), "built.json"))
+    const backedUp = files(course(join(dest, "built")))
     write(
       join(dest, "built", "published.json"),
       JSON.stringify({ courses: [{ id: PARTIAL_ID }] })
@@ -310,7 +348,9 @@ describe("restoring source stores", () => {
     const previous = (result as { sourcesPrevious: string }).sourcesPrevious
     expect(previous).toMatch(/course-sources\.pre-restore-/)
     expect(readdirSync(previous)).toEqual([PARTIAL_ID])
-    expect(loadCourseDir(course(), null, built).lessons).toHaveLength(4)
+    // Was: the restored course loads with its 4 lessons (the loader went in
+    // T012); now its files are the backup's.
+    expect(files(course())).toEqual(backedUp)
   })
 
   it("keeps the restored stores when a start stopped after their swap", () => {
