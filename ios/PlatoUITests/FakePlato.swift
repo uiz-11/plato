@@ -176,6 +176,9 @@ final class FakePlato: @unchecked Sendable {
     let index = log.count
     log.append(request)
     var answer = everything?(request) ?? rules[request.path]?(before)
+    // An event stream never ends, and the forwarding waits for the whole answer: it would hold one of the session's
+    // few connections. These tests need no events, so the stream is held open here, as one with none yet.
+    if answer == nil, forwardTo != nil, headers["accept"]?.contains("text/event-stream") == true { answer = .silent }
     if answer == nil, let forwardTo {
       let length = Int(headers["content-length"] ?? "") ?? 0
       return readBody(connection, start, length) { [weak self] body in
