@@ -86,6 +86,9 @@ final class FakePlato: @unchecked Sendable {
   func on(_ path: String, _ answer: Answer) { on(path) { _ in answer } }
   func on(_ path: String, _ answer: @escaping (Int) -> Answer) { queue.sync { rules[path] = answer } }
 
+  /// No rules: with [forward], every request goes to the real Plato.
+  func forgetRules() { queue.sync { rules = [:] } }
+
   /// What goes before every rule, the check's file included: nil leaves the request to them.
   func first(_ answer: ((Request) -> Answer?)?) { queue.sync { everything = answer } }
 
@@ -236,6 +239,9 @@ final class FakePlato: @unchecked Sendable {
     var outgoing = URLRequest(url: URL(string: request.path, relativeTo: plato)!.absoluteURL)
     outgoing.httpMethod = request.method
     for (name, value) in request.headers where !["host", "connection", "content-length", "accept-encoding"].contains(name) {
+      // Plato's actions refuse a request whose origin is not its own host, as the fake's would be.
+      let own = "127.0.0.1:\(port)", real = "\(plato.host() ?? ""):\(plato.port ?? 80)"
+      let value = ["origin", "referer"].contains(name) ? value.replacingOccurrences(of: own, with: real) : value
       outgoing.setValue(value, forHTTPHeaderField: name)
     }
     if !body.isEmpty { outgoing.httpBody = body }
@@ -247,9 +253,15 @@ final class FakePlato: @unchecked Sendable {
         guard let response = response as? HTTPURLResponse else { return connection.forceCancel() }
         let data = data ?? Data()
         var head = "HTTP/1.1 \(response.statusCode) Forwarded\r\nContent-Length: \(data.count)\r\n"
-        let skipped: Set = ["content-length", "content-encoding", "transfer-encoding", "connection", "set-cookie"]
+        let skipped: Set = [
+          "content-length", "content-encoding", "transfer-encoding", "connection", "keep-alive", "set-cookie",
+        ]
+        if response.value(forHTTPHeaderField: "Content-Type") == nil { head += "Content-Type: text/plain\r\n" }
         for case let (name as String, value as String) in response.allHeaderFields
         where !skipped.contains(name.lowercased()) {
+          // Plato's redirects name its own address: the app must come back to the fake.
+          let base = plato.absoluteString.hasSuffix("/") ? plato.absoluteString : plato.absoluteString + "/"
+          let value = name.lowercased() == "location" ? value.replacingOccurrences(of: base, with: self.url) : value
           head += "\(name): \(value)\r\n"
         }
         // allHeaderFields joins several cookies with commas, which cannot be split back safely.

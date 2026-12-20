@@ -287,24 +287,37 @@ final class LanguageTests: PlatoTestCase {
 
 /// v2.1 D57: rows 1 and 2 against a real Plato, once on a Mac, through the fake, which forwards every request until it
 /// answers 502. Skipped unless `PLATO_TEST_REAL_PLATO` holds that Plato's address: a branch build started with
-/// `PLATO_TEST_HOOKS=1`, a temporary database and a port of its own.
+/// `PLATO_TEST_HOOKS=1`, a temporary database and a port of its own, whose passcode is `PLATO_TEST_REAL_PASSCODE`.
+/// Row 1 runs after row 2 (the names' order), so Plato is in Chinese then.
 final class RealPlatoLanguageTests: PlatoTestCase {
   override func setUpWithError() throws {
     let address = ProcessInfo.processInfo.environment["PLATO_TEST_REAL_PLATO"]
     try XCTSkipIf(address == nil, "no real Plato")
     try super.setUpWithError()
+    plato.forgetRules()  // the pages of PlatoTestCase are fakes
     plato.forward = URL(string: address!)
   }
 
   /// Picks [label] in Settings > Preferences, inside the web view, as the learner does.
   private func pick(_ label: String) {
     app.launch()
+    let passcode = app.webViews.secureTextFields.firstMatch
+    if passcode.waitForExistence(timeout: first) {
+      passcode.tap()
+      passcode.typeText(ProcessInfo.processInfo.environment["PLATO_TEST_REAL_PASSCODE"] ?? "")
+      app.webViews.buttons["Unlock"].tap()
+    }
+    // A new Plato asks to connect ChatGPT first.
+    let notNow = app.webViews.buttons["Not now"]
+    if notNow.waitForExistence(timeout: 15) { notNow.tap() }
     expect(app.webViews.links["Settings"], within: first)
     app.webViews.links["Settings"].tap()
-    let select = app.webViews.popUpButtons["Language"]
+    // WebKit gives the select as an element named by its label, whose value is the item picked.
+    let select = app.webViews.otherElements.matching(NSPredicate(format: "label == 'Language' AND value == 'English'"))
+      .firstMatch
     expect(select, within: 15)
     select.tap()
-    let item = app.buttons[label]
+    let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     expect(item)
     item.tap()
     expect(app.webViews.staticTexts["设置"], within: 15)
