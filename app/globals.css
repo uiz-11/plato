@@ -180,7 +180,25 @@
   @apply rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.85em];
 }
 .plato-prose pre {
-  @apply rounded-md bg-muted p-3 font-mono text-xs leading-relaxed;
+  @apply my-4 rounded-md bg-muted p-3 font-mono text-xs leading-relaxed;
+}
+/* Paragraphs and lists inside one piece, also as on v1's Read page: Tailwind's
+   reset takes away their room and the numbers of a list. The piece's own
+   edges stay at 0, so pieces keep their 16 px apart. */
+.plato-prose p {
+  @apply my-3;
+}
+.plato-prose ol {
+  @apply my-3 list-decimal space-y-1 pl-6;
+}
+.plato-prose ul {
+  @apply my-3 list-disc space-y-1 pl-6;
+}
+.plato-prose > :first-child {
+  margin-top: 0;
+}
+.plato-prose > :last-child {
+  margin-bottom: 0;
 }
 /* A code block wider than the column scrolls sideways inside its block, and a
    long word in a line of text breaks instead of widening the page. */
