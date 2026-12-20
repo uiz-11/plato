@@ -331,12 +331,18 @@ const seedLesson = async () => {
   })
   expect(res.status).toBe(200)
 }
+const HOUR = 60 * 60 * 1000
 const applied = () => readlinkSync(join(home, "current")) === "releases/b"
 
 test("a staged upgrade is held by the work after a lesson, then applied within 2 minutes of its end (D133)", async () => {
   const { set } = await runningWithNext()
   await seedLesson()
-  set("UPDATE lesson SET after_running_at = ? WHERE id = 'l1'", Date.now())
+  // The learner left an hour ago, so only the job holds it.
+  set(
+    "UPDATE lesson SET after_running_at = ?, last_here_at = ? WHERE id = 'l1'",
+    Date.now(),
+    Date.now() - HOUR
+  )
   link("next", "b")
   await sleep(5_000)
   expect(here("next")).toBe(true)
@@ -366,7 +372,7 @@ test("a staged upgrade is held by a learner who said so 20 seconds ago, and appl
 test("a staged upgrade is held by a turn, and applied when it ends (D133)", async ({
   page,
 }) => {
-  await runningWithNext()
+  const { set } = await runningWithNext()
   await seedLesson()
   // Connected through the fake provider's own sign-in, as a learner does.
   await page.goto(`${BASE}/settings/connections`)
@@ -383,12 +389,19 @@ test("a staged upgrade is held by a turn, and applied when it ends (D133)", asyn
   await box.fill("hello")
   await box.press("Enter")
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible()
+  const began = Date.now()
+  // The learner leaves, and long ago as far as the server knows: only the
+  // running call holds the upgrade, and the provider has it open.
+  await page.goto("about:blank")
+  await sleep(1_000)
+  set("UPDATE lesson SET last_here_at = ?", Date.now() - HOUR)
+  expect(fakeOf!.requestsTo("/v1/responses").length).toBeGreaterThan(0)
   link("next", "b")
-  await sleep(5_000)
+  await sleep(4_000)
+  expect(Date.now() - began).toBeLessThan(10_000)
   expect(here("next")).toBe(true)
   expect(applied()).toBe(false)
-  // The turn ends, and the learner leaves: the upgrade is applied.
-  await page.goto("about:blank")
+  // The call ends: the upgrade is applied.
   const end = Date.now() + 120_000
   while (!applied() && Date.now() < end) await sleep(500)
   expect(applied()).toBe(true)
