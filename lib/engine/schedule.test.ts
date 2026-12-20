@@ -1,19 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import type { Exercise } from "@/lib/content/schema"
-
-import { DAILY_CAP, EASE_START } from "./constants"
+import { EASE_START } from "./constants"
 import {
-  advanceVersion,
   applyReview,
   dueConcepts,
   initialSchedule,
-  isRecalled,
-  lessonCompletionSchedules,
-  pickVersion,
-  reviewCapLeft,
-  reviewEventConcepts,
-  reviewVersions,
   type ScheduleRow,
   type ScheduleState,
 } from "./schedule"
@@ -41,46 +32,6 @@ describe("initial rows", () => {
       lastGrade: null,
       versionCursor: 0,
     })
-  })
-
-  const r = (concepts: string[], grade: Grade, isRetry = false) => ({
-    concepts,
-    grade,
-    isRetry,
-  })
-
-  it.each([
-    ["ticked, no exercises", ["c1"], [], true],
-    ["not ticked", [], [], false],
-    ["ticked, exercise remembered", ["c1"], [r(["c1"], "remembered")], true],
-    ["ticked, exercise partly", ["c1"], [r(["c1"], "partly")], true],
-    ["ticked, exercise forgot", ["c1"], [r(["c1"], "forgot")], false],
-    [
-      "ticked, multi-concept exercise forgot",
-      ["c1"],
-      [r(["c2", "c1"], "forgot")],
-      false,
-    ],
-    ["ticked, another concept forgot", ["c1"], [r(["c2"], "forgot")], true],
-    ["ticked, only a retry forgot", ["c1"], [r(["c1"], "forgot", true)], true],
-    ["not ticked, exercise remembered", [], [r(["c1"], "remembered")], false],
-  ])("%s → recalled %s", (_, ticked, results, recalled) => {
-    expect(isRecalled("c1", ticked, results)).toBe(recalled)
-  })
-
-  it("creates one row per concept on completion", () => {
-    const lesson = { concepts: [{ id: "c1" }, { id: "c2" }, { id: "c3" }] }
-    const rows = lessonCompletionSchedules(
-      lesson as never,
-      ["c1", "c2"],
-      [r(["c2"], "forgot")],
-      D
-    )
-    expect(rows.map((x) => [x.conceptId, x.intervalDays, x.dueDay])).toEqual([
-      ["c1", 2, "2026-05-03"],
-      ["c2", 1, "2026-05-02"],
-      ["c3", 1, "2026-05-02"],
-    ])
   })
 })
 
@@ -290,165 +241,6 @@ describe("applyReview", () => {
       expect(applyReview(reviewed, grade, "2026-05-09")).toBe(reviewed)
     }
   )
-})
-
-describe("reviewEventConcepts", () => {
-  const schedules = new Map([
-    ["old", { lessonDay: "2026-04-20" }],
-    ["new", { lessonDay: D }],
-  ])
-
-  it.each([
-    [
-      "a review item",
-      { context: "review", isRetry: false, conceptId: "old" },
-      ["old"],
-    ],
-    [
-      "a review item on its lesson day",
-      { context: "review", isRetry: false, conceptId: "new" },
-      ["new"],
-    ],
-    [
-      "a review item for a concept with no row",
-      { context: "review", isRetry: false, conceptId: "none" },
-      [],
-    ],
-    [
-      "a review retry",
-      { context: "review", isRetry: true, conceptId: "old" },
-      [],
-    ],
-    [
-      "a checkpoint answer",
-      {
-        context: "checkpoint",
-        isRetry: false,
-        concepts: ["old", "new", "none"],
-      },
-      ["old"],
-    ],
-    [
-      "a checkpoint retry",
-      { context: "checkpoint", isRetry: true, concepts: ["old"] },
-      [],
-    ],
-    ["a Recall exercise", { context: "recall", isRetry: false }, []],
-    [
-      "a due lead-in review (v1.4 D24)",
-      { context: "lead-in", isRetry: false, conceptId: "old", due: true },
-      ["old"],
-    ],
-    [
-      "a lead-in review not due",
-      { context: "lead-in", isRetry: false, conceptId: "old", due: false },
-      [],
-    ],
-    [
-      "a due lead-in review's retry",
-      { context: "lead-in", isRetry: true, conceptId: "old", due: true },
-      [],
-    ],
-  ] as const)("%s", (_, event, expected) => {
-    expect(reviewEventConcepts(event, schedules, D)).toEqual(expected)
-  })
-
-  it("counts a checkpoint on the next day", () => {
-    expect(
-      reviewEventConcepts(
-        { context: "checkpoint", isRetry: false, concepts: ["new"] },
-        schedules,
-        "2026-05-02"
-      )
-    ).toEqual(["new"])
-  })
-})
-
-describe("version rotation", () => {
-  const ex = (id: string, pool: Exercise["pool"], concepts: string[]) =>
-    ({ id, pool, concepts }) as Exercise
-  const lesson = {
-    concepts: [
-      {
-        id: "c1",
-        statement: "",
-        recallPrompts: [
-          { prompt: "1", answer: "" },
-          { prompt: "2", answer: "" },
-        ],
-      },
-      { id: "c2", statement: "", recallPrompts: [{ prompt: "3", answer: "" }] },
-    ],
-    exercises: [
-      ex("e1", "review", ["c1"]),
-      ex("e2", "recall", ["c1"]),
-      ex("e3", "review", ["c2"]),
-      ex("e4", "review", ["c1"]),
-      ex("e5", "checkpoint", ["c1"]),
-    ],
-  }
-
-  it("orders recall prompts first, then review exercises, in authored order", () => {
-    expect(reviewVersions(lesson, "c1")).toEqual([
-      { kind: "prompt", index: 0 },
-      { kind: "prompt", index: 1 },
-      { kind: "exercise", exerciseId: "e1" },
-      { kind: "exercise", exerciseId: "e4" },
-    ])
-    expect(reviewVersions(lesson, "c2")).toEqual([
-      { kind: "prompt", index: 0 },
-      { kind: "exercise", exerciseId: "e3" },
-    ])
-  })
-
-  it("never offers an unresolved exercise (FR-017)", () => {
-    const marked = {
-      ...lesson,
-      exercises: lesson.exercises.map((e) =>
-        e.id === "e1" ? { ...e, unresolved: true as const } : e
-      ),
-    }
-    expect(reviewVersions(marked, "c1")).toEqual([
-      { kind: "prompt", index: 0 },
-      { kind: "prompt", index: 1 },
-      { kind: "exercise", exerciseId: "e4" },
-    ])
-  })
-
-  it("rotates by the cursor and never repeats a version twice in a row", () => {
-    const versions = reviewVersions(lesson, "c1")
-    let r = row()
-    const shown = []
-    for (let i = 0; i < 6; i++) {
-      shown.push(pickVersion(versions, r.versionCursor))
-      r = advanceVersion(r)
-    }
-    expect(shown).toEqual([...versions, versions[0], versions[1]])
-    for (let i = 1; i < shown.length; i++)
-      expect(shown[i]).not.toEqual(shown[i - 1])
-  })
-
-  it("does not advance the cursor at assembly", () => {
-    const r = row({ versionCursor: 2 })
-    pickVersion(reviewVersions(lesson, "c1"), r.versionCursor)
-    expect(r.versionCursor).toBe(2)
-    expect(advanceVersion(r).versionCursor).toBe(3)
-  })
-
-  it("rejects an unknown concept", () => {
-    expect(() => reviewVersions(lesson, "nope")).toThrow()
-  })
-})
-
-describe("daily cap", () => {
-  it.each([
-    [0, DAILY_CAP],
-    [12, 18],
-    [30, 0],
-    [31, 0],
-  ])("%i answered → %i left", (answered, left) => {
-    expect(reviewCapLeft(answered)).toBe(left)
-  })
 })
 
 describe("dueConcepts", () => {

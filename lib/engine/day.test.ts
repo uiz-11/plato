@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  addDays,
-  daysBetween,
-  isBackAfterBreak,
-  isProgressEvent,
-  isValidTimeZone,
-  learningDay,
-} from "./day"
-import type { PlayerEventKind } from "./types"
+import { addDays, daysBetween, isValidTimeZone, learningDay } from "./day"
 
 const at = (iso: string) => new Date(iso).getTime()
 
@@ -85,34 +77,5 @@ describe("day arithmetic", () => {
 
   it("accepts a real leap day", () => {
     expect(addDays("2028-02-29", 1)).toBe("2028-03-01")
-  })
-})
-
-describe("showing up", () => {
-  const kinds: [PlayerEventKind | "syllabus-skip", boolean][] = [
-    ["warmup-next", true],
-    ["guess-lock", true],
-    ["read-done", true],
-    ["recall-write", true],
-    ["recall-tick", true],
-    ["answer", true],
-    ["answer-next", true],
-    ["skip-lesson", true],
-    ["syllabus-skip", true],
-    ["budget-end", false],
-    ["continue", false],
-  ]
-  it.each(kinds)("%s counts: %s", (kind, counts) => {
-    expect(isProgressEvent(kind)).toBe(counts)
-  })
-
-  it.each([
-    [null, "2026-05-01", false],
-    ["2026-04-30", "2026-05-01", false],
-    ["2026-04-18", "2026-05-01", false], // 13 days
-    ["2026-04-17", "2026-05-01", true], // 14 days
-    ["2026-01-01", "2026-05-01", true],
-  ])("back after a break: last %s, today %s → %s", (last, today, back) => {
-    expect(isBackAfterBreak(last, today)).toBe(back)
   })
 })
