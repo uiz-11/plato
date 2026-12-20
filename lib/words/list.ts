@@ -154,6 +154,15 @@ export const LIST = {
   ),
   "subject.outline": line("Title", "Outline", "大纲"),
   "subject.notes": line("Title", "Notes", "笔记"),
+  "subject.backToday": line("Button", "‹ Today", "‹ 今天"),
+  "subject.backSubject": fn(
+    "Button",
+    (name: string) => `‹ ${name}`,
+    (name) => `‹ ${name}`,
+    [["Istio"]]
+  ),
+  "subject.backNewSubject": line("Button", "‹ New subject", "‹ 新课程"),
+  "subject.backNote": line("Button", "‹ Note", "‹ 笔记"),
   "subject.lessonDay": fn(
     "State",
     (n: number, when: When) => `Lesson ${n} · ${dayEn(when)}`,
