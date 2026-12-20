@@ -1,3 +1,5 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+
 import Database from "better-sqlite3"
 
 import { V2_TABLES } from "../lib/upgrade/courses"
@@ -87,6 +89,46 @@ export class Seed {
     this.db
       .prepare("UPDATE chatgpt_registration SET state = ?, plan_usage = ?")
       .run(state, planUsage ? 1 : 0)
+    return this
+  }
+
+  /** A saved account that works, with its credential file, as a sign-in leaves it. */
+  connected(path = process.env.PLATO_E2E_DB_PATH!): this {
+    const id = "33333333-3333-4333-8333-333333333333"
+    const t = Date.now()
+    this.db
+      .prepare(
+        `INSERT INTO chatgpt_registration (id, client_id, subject, email, name, state, plan_usage, created_at, updated_at)
+         VALUES (?, 'oaiapp_t', 'sub', 'sam@example.com', 'Sam', 'ready', 1, ?, ?)`
+      )
+      .run(id, t, t)
+    this.db
+      .prepare(
+        "UPDATE chatgpt_connection SET active_registration_id = ?, plan_usage_first_enabled_at = ?, plan_notice_dismissed_at = ?"
+      )
+      .run(id, t, t)
+    const dir = `${path}.credentials`
+    rmSync(dir, { recursive: true, force: true })
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    writeFileSync(
+      `${dir}/${id}.json`,
+      JSON.stringify({
+        issuer: "https://auth.openai.com",
+        subject: "sub",
+        email: "sam@example.com",
+        client_id: "oaiapp_t",
+        ext_agent_host_id: "urn:uuid:00000000-0000-4000-8000-000000000000",
+        id_token: null,
+        access_token: "a",
+        refresh_token: "r",
+        token_type: "Bearer",
+        expires_in: 3600,
+        scopes: [],
+        saved_at: new Date().toISOString(),
+        earliest_refresh_at: null,
+      }),
+      { mode: 0o600 }
+    )
     return this
   }
 }
