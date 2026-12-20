@@ -59,7 +59,6 @@ async function start(service: boolean) {
       HOSTNAME: "127.0.0.1",
       ...(service ? { PLATO_SERVICE: "1" } : {}),
       PLATO_DB_PATH: join(folder, "data/plato.db"),
-      PLATO_CONTENT_DIR: join(import.meta.dirname, "fixtures/content"),
       PLATO_PASSCODE: E2E_PASSCODE,
       PLATO_COOKIE_SECRET: E2E_COOKIE_SECRET,
       PLATO_TIME_ZONE: "UTC",

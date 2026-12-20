@@ -60,7 +60,6 @@ export function serveV2(portOffset: number) {
         PORT: String(PORT),
         HOSTNAME: "127.0.0.1",
         PLATO_DB_PATH: db,
-        PLATO_CONTENT_DIR: join(ROOT, "e2e/fixtures/content"),
         PLATO_BUILT_DIR: `${db}.built`,
         PLATO_PASSCODE: E2E_PASSCODE,
         PLATO_COOKIE_SECRET: E2E_COOKIE_SECRET,

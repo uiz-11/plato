@@ -44,7 +44,6 @@ test.beforeAll(async ({}, info) => {
       HOSTNAME: "127.0.0.1",
       PLATO_SERVICE: "1",
       PLATO_DB_PATH: join(folder, "data/plato.db"),
-      PLATO_CONTENT_DIR: join(import.meta.dirname, "fixtures/content"),
       PLATO_BUILT_DIR: join(folder, "built"),
       PLATO_CREDENTIALS_DIR: join(folder, "credentials"),
       PLATO_PASSCODE: E2E_PASSCODE,

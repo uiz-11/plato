@@ -1,10 +1,4 @@
-import {
-  mkdtempSync,
-  mkdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs"
+import { mkdtempSync, mkdirSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -13,12 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { checkEnvOrExit, startupProblems, startupWarnings } from "./env"
 
 let dir: string
-let content: string
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "plato-env-"))
-  content = join(dir, "content")
-  mkdirSync(content)
-  writeFileSync(join(content, "published.json"), '{ "courses": [] }')
 })
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
@@ -30,7 +20,6 @@ const production = () => ({
   PLATO_DB_PATH: join(dir, "data", "plato.db"),
   PLATO_PASSCODE: "a-passcode-of-twenty-plus",
   PLATO_COOKIE_SECRET: "a-cookie-secret",
-  PLATO_CONTENT_DIR: content,
 })
 
 describe("startupProblems", () => {
@@ -67,10 +56,8 @@ describe("startupProblems", () => {
     ])
   })
 
-  it("passes development with nothing set but content", () => {
-    expect(
-      startupProblems({ NODE_ENV: "development", PLATO_CONTENT_DIR: content })
-    ).toEqual([])
+  it("passes development with nothing set", () => {
+    expect(startupProblems({ NODE_ENV: "development" })).toEqual([])
   })
 
   it("reports every problem at once", () => {
@@ -85,15 +72,6 @@ describe("startupProblems", () => {
       'PLATO_TIME_ZONE is not a known time zone: "Mars/Olympus"',
       "PLATO_DB_PATH is not set",
     ])
-  })
-
-  it("asks nothing of the content folder: v2 has no courses to publish (T011 D132)", () => {
-    expect(
-      startupProblems({
-        ...production(),
-        PLATO_CONTENT_DIR: join(dir, "nowhere"),
-      })
-    ).toEqual([])
   })
 
   it("requires an absolute database path in production", () => {
