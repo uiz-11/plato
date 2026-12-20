@@ -1,11 +1,17 @@
 import "server-only"
 
-import { join } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 
 import { migrate as applyMigrations } from "drizzle-orm/better-sqlite3/migrator"
 
-import { dbPath, getDb, type Db } from "./client"
+import { dbPath, getDb, openDb, type Db } from "./client"
+import { now, timeZone } from "../clock"
 import { builtContentRoot } from "../content/load"
+import {
+  previousRelease,
+  upgradeCourses,
+  type StopPoint,
+} from "../upgrade/courses"
 import { applyPendingRestore } from "./files"
 
 // Traced into the standalone output by next.config.ts. The standalone server
@@ -123,9 +129,79 @@ export function migrateOrExit(): void {
     process.exit(1)
   }
   try {
-    migrate()
+    // The courses of v1.6 are copied, the migrations run, and the courses
+    // go, in this order and only when a complete copy holds them (v2 plan:
+    // Upgrade; D132).
+    const report = upgradeCourses({
+      dataDir: dirname(resolve(dbPath())),
+      dbFile: basename(dbPath()),
+      builtDir: builtContentRoot(),
+      previous: previousRelease(),
+      now,
+      zone: timeZone(),
+      migrate: migrateFile,
+      stop: killAt(),
+    })
+    if (report.copied)
+      console.log(`Copied the courses to backups/${report.copied}.`)
+    if (report.refused.length)
+      console.warn(
+        `Kept, as no complete copy holds them: ${report.refused.join(", ")}.`
+      )
+    if (report.unknown.length)
+      console.warn(
+        `Tables on no list, left alone: ${report.unknown.join(", ")}.`
+      )
   } catch (error) {
-    console.error("Database migration failed at start-up:", error)
+    console.error("The upgrade or the migration failed at start-up:", error)
     process.exit(1)
+  }
+}
+
+const STOP_POINTS: string[] = [
+  "start",
+  "tmp cleared",
+  "db copied",
+  "folder copied",
+  "copy checked",
+  "compare copy made",
+  "copy renamed",
+  "migrated",
+  "table dropped",
+  "tables committed",
+  "folder removed",
+  "end",
+] satisfies StopPoint[]
+
+/** Applies the migrations to the database file at `path`, with its own connection. */
+function migrateFile(path: string): void {
+  const db = openDb(path)
+  try {
+    migrate(db)
+  } finally {
+    db.$client.close()
+  }
+}
+
+/**
+ * A test's kill (v2 D138): `PLATO_UPGRADE_STOP` is a point of the upgrade, or
+ * `<point>:<n>` for the nth time it is reached, and the process kills itself
+ * there, so that no `finally` runs. Read only with test hooks on.
+ */
+export function killAt(
+  env: Record<string, string | undefined> = process.env,
+  kill: () => void = () => process.kill(process.pid, "SIGKILL")
+): ((point: StopPoint) => void) | undefined {
+  if (env.PLATO_TEST_HOOKS !== "1" || !env.PLATO_UPGRADE_STOP) return undefined
+  const [point, n] = env.PLATO_UPGRADE_STOP.split(":")
+  let left = Number(n ?? 1)
+  // A misspelled point would never fire, and the test that set it would pass
+  // without a kill.
+  if (!STOP_POINTS.includes(point) || !Number.isInteger(left) || left < 1)
+    throw new Error(
+      `PLATO_UPGRADE_STOP is not a stop point: ${env.PLATO_UPGRADE_STOP}`
+    )
+  return (at) => {
+    if (at === point && --left === 0) kill()
   }
 }

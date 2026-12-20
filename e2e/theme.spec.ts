@@ -128,12 +128,28 @@ for (const device of ["light", "dark"] as const) {
 
     test(`a look chosen on a ${device} device holds in a lesson, which has no button @phone`, async ({
       page,
+      request,
     }) => {
+      const seeded = await request.post("/api/test/tutor", {
+        data: {
+          reset: true,
+          seed: {
+            subjects: [
+              {
+                id: "s1",
+                name: "Istio",
+                points: [{ id: "p1", text: "Proxies" }],
+                lessons: [{ id: "l1", number: 1, started: true }],
+              },
+            ],
+          },
+        },
+      })
+      expect(seeded.status()).toBe(200)
       await page.goto("/")
       await button(page, chosen).click()
       await expectLook(page, chosen)
-      await page.getByRole("button", { name: "Start Lesson 1" }).click()
-      await expect(page).toHaveURL(/\/session\//)
+      await page.goto("/lesson/l1")
       await expect(page.getByRole("heading").first()).toBeVisible()
       expect(await look(page)).toBe(chosen)
       await page.reload()
@@ -178,8 +194,13 @@ test("the button works by keyboard, and the D key changes nothing @phone", async
   page,
 }) => {
   await page.goto("/")
-  // Beside Settings: before it in the phone's header, after it in the sidebar.
-  await settings(page).focus()
+  // Beside Settings in the sidebar, after it; beside the + in the phone's
+  // header, before it.
+  await (
+    isPhone(test.info().project.name)
+      ? page.getByRole("button", { name: "New subject" })
+      : settings(page)
+  ).focus()
   await page.keyboard.press(
     isPhone(test.info().project.name) ? "Shift+Tab" : "Tab"
   )
@@ -208,19 +229,21 @@ test("the button works by keyboard, and the D key changes nothing @phone", async
   ).toEqual(["d on BODY", "Shift on BODY", "D on BODY"])
 })
 
-test("the button stands next to Settings, as large to touch, in both looks @phone", async ({
+test("the button stands next to Settings on a computer and next to the + on a phone, as large to touch, in both looks @phone", async ({
   page,
 }) => {
   const phone = isPhone(test.info().project.name)
   for (const width of phone ? [390, 320] : [1280, 768]) {
     await page.setViewportSize({ width, height: 800 })
-    for (const path of ["/", "/settings"]) {
+    for (const path of ["/", "/settings/connections"]) {
       await page.goto(path)
       for (const is of ["light", "dark"] as const) {
         await expectLook(page, is)
         expect(await axe(page)).toEqual([])
         const toggle = (await button(page, other(is)).boundingBox())!
-        const link = (await settings(page).boundingBox())!
+        // On a phone the header has the button and the "+"; Settings is a tab.
+        const add = page.getByRole("button", { name: "New subject" })
+        const link = (await (phone ? add : settings(page)).boundingBox())!
         expect(toggle.height).toBe(link.height)
         expect(toggle.y).toBe(link.y)
         if (phone) {
@@ -231,12 +254,9 @@ test("the button stands next to Settings, as large to touch, in both looks @phon
           const mark = (await page
             .locator("[data-slot=phone-header] [data-slot=wordmark]")
             .boundingBox())!
-          const add = (await page
-            .getByRole("link", { name: "New request" })
-            .boundingBox())!
           expect(mark.x + mark.width).toBeLessThanOrEqual(toggle.x)
-          expect([link.width, add.width]).toEqual([44, 44])
-          expect(add.x + add.width).toBeLessThanOrEqual(width)
+          expect([link.width, link.height]).toEqual([44, 44])
+          expect(link.x + link.width).toBeLessThanOrEqual(width)
         } else {
           expect(toggle.x - (link.x + link.width)).toBe(4)
         }

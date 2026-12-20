@@ -11,7 +11,7 @@ import { getChatGPT } from "@/lib/chatgpt/app"
 import { now } from "@/lib/clock"
 import { catalogPublished, catalogRoots, getCourse } from "@/lib/content/load"
 import { dbPath, getDb } from "@/lib/db/client"
-import { backupRunning, checkMs, getDailyBackup } from "@/lib/db/daily-backup"
+import { backupRunning } from "@/lib/db/daily-backup"
 import { build } from "@/lib/db/schema"
 import { sourcesDirOf } from "@/lib/db/files"
 import {
@@ -139,12 +139,6 @@ function fixturePart(workspace: { root: string }) {
       ).built.map((t) => t.id)
     : []
   return { part: { kind: row.kind, id: row.id, built } }
-}
-
-/** The service's daily backup (v1.6 FR-008); a backup that ends pokes the runner. */
-export function startDailyBackup(): void {
-  if (process.env.PLATO_SERVICE !== "1") return
-  getDailyBackup(dbPath(), () => getRunner().poke()).start(checkMs())
 }
 
 /** Recovers interrupted builds and publications, then works the queue. */

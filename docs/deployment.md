@@ -196,6 +196,28 @@ docker run -d --name plato --restart unless-stopped -p 127.0.0.1:3000:3000 -v pl
 
 Then check it as in [step 5](#5-check-that-it-started).
 
+### From v1.6 to v2
+
+The first start of v2 on v1.6 data copies the database and the folders `built/`, `course-sources/` and `builds/` into `/data/backups/before-v2-<time>/` on the volume, checks the copy, applies the migrations, and only then removes the courses (README: _Upgrading from v1.6 to v2_). Nothing of the courses is removed unless a complete copy holds it, and a start that is killed finishes what is left at the next start. Before upgrading, make sure the volume has room for two copies of its data: the copy, and the container's own backups.
+
+Check that it worked: `docker logs plato` shows the copy's name and no error, the container is running, and the copy is whole:
+
+```bash
+docker exec plato sh -c 'C="$(ls -d /data/backups/before-v2-????????-?????? | sort | tail -1)" && ls "$C"'
+```
+
+It lists `built`, `course-sources`, `builds`, `plato.db` and `release.txt` (the last only if the launcher knew the release it came from; a server install has none). Then open Plato, and **Settings** shows ChatGPT as **Connected**.
+
+To go back, stop the container, keep the volume as it is, and start v1.6 on the copy. Build v1.6 again from its tag (`git checkout v1.6`, then the build above under another name), and run it on a new volume made from the copy:
+
+```bash
+docker rm -f plato
+docker volume create plato-data-v16
+docker run --rm -v plato-data:/from -v plato-data-v16:/to alpine sh -c 'C="$(ls -d /from/backups/before-v2-????????-?????? | sort | tail -1)" && cp -R "$C"/. /to/ && rm -f /to/release.txt'
+```
+
+Start the v1.6 image with `-v plato-data-v16:/data` and the same environment file. What the learner did in v2 stays in the old volume, and is not merged. The ChatGPT credentials are not in the copy: connect ChatGPT again in Settings.
+
 Each rebuild leaves the previous image behind, untagged. Remove old ones with:
 
 ```bash

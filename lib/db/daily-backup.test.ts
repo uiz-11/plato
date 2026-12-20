@@ -13,6 +13,8 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { backupNameAt } from "./files"
+import { copyNameAt } from "@/lib/upgrade/courses"
+
 import { checkMs, DailyBackup, type BackupRun } from "./daily-backup"
 
 // The service's daily backup (v1.6 T003, FR-008, D24 to D30), with a fake
@@ -145,6 +147,22 @@ describe("30 days", () => {
         "plato-manual",
       ].sort()
     )
+  })
+
+  it("removes a before-v2 copy of 31 learning days and keeps one of 30, only after a backup that worked (T011 D132)", async () => {
+    const copy = (iso: string) => {
+      mkdirSync(join(dir, "backups", copyNameAt(at(iso))), { recursive: true })
+      return copyNameAt(at(iso))
+    }
+    const kept = copy("2026-11-01T09:00:00Z") // 30 days before Dec 1
+    const old = copy("2026-10-31T09:00:00Z") // 31 days
+    result = { ok: false, output: "no" }
+    await make().check()
+    expect(names()).toContain(old) // a failed backup removes nothing
+    result = { ok: true, output: "" }
+    await make().check()
+    expect(names()).toContain(kept)
+    expect(names()).not.toContain(old)
   })
 
   it("counts days by the learning day: 03:00 on the 31st day is still the 30th", async () => {

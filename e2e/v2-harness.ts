@@ -97,12 +97,12 @@ export function serveV2(portOffset: number) {
     page.setDefaultTimeout(15_000)
     const size = page.viewportSize()
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(`${BASE}/settings`)
+    await page.goto(`${BASE}/settings/connections`)
     // The first visit offers the plan in a dialog; its fade-in can sit over the
     // page's own button for a moment on a slow machine, so it is sent away
     // first, as a learner would.
     const offer = page.getByRole("alertdialog", {
-      name: "Build courses with your ChatGPT plan",
+      name: "Learn with your ChatGPT plan",
     })
     await offer.getByRole("button", { name: "Not now" }).click()
     await expect(offer).toBeHidden()

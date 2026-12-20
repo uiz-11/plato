@@ -22,7 +22,6 @@ export default async function ConnectionsPage({
     <ConnectionSettings
       connection={connection}
       returned={returned}
-      home="/settings/connections"
       words={settingsWords}
     />
   )

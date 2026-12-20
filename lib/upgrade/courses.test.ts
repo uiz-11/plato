@@ -252,6 +252,32 @@ describe("a whole run", () => {
     for (const t of V2_TABLES) expect(tables()).toContain(t)
     expect(tables()).toContain("settings")
   })
+  it("leaves course folders alone when no database sits beside them", () => {
+    rmSync(data, { recursive: true })
+    mkdirSync(join(data, "course-sources"), { recursive: true })
+    writeFileSync(join(data, "course-sources", "a.txt"), "not Plato's")
+    const r = upgradeCourses(opts())
+    expect(r.copied).toBeNull()
+    expect(r.removed).toEqual([])
+    expect(readFileSync(join(data, "course-sources", "a.txt"), "utf8")).toBe(
+      "not Plato's"
+    )
+    expect(existsSync(join(data, "backups"))).toBe(false)
+  })
+  it("leaves folders of those names alone beside a database that never had the course tables, at the first start and the next", () => {
+    rmSync(data, { recursive: true })
+    mkdirSync(join(data, "builds"), { recursive: true })
+    writeFileSync(join(data, "builds", "mine.txt"), "someone else's")
+    for (let i = 0; i < 2; i++) {
+      const r = upgradeCourses(opts())
+      expect(r.copied).toBeNull()
+      expect(r.removed).toEqual([])
+      expect(readFileSync(join(data, "builds", "mine.txt"), "utf8")).toBe(
+        "someone else's"
+      )
+    }
+    expect(existsSync(join(data, "backups"))).toBe(false)
+  })
   it("never drops a table no list names, and reports it", () => {
     const db = new Database(join(data, "plato.db"))
     db.exec(

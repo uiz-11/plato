@@ -196,8 +196,8 @@ test.describe("Preferences", () => {
     await learner(page).fill("BACK-MARK likes tea")
     await save(page).click()
     await expect(page.getByText("Saved", { exact: true })).toBeVisible()
-    await page.getByRole("link", { name: "Library" }).first().click()
-    await expect(page).toHaveURL(/\/library/)
+    await page.getByRole("link", { name: "Today" }).first().click()
+    await expect(page).toHaveURL("/")
     await page.goBack()
     await expect(page).toHaveURL(PREFS)
     await expect(learner(page)).toHaveValue("BACK-MARK likes tea")
@@ -622,13 +622,15 @@ test.describe("Connections", () => {
     )
   })
 
-  test("a return that was not remembered (a restart, or over 15 minutes) lands on v1.6's /settings, the address T011 has to keep ?chatgpt= for", async ({
+  test("a return that was not remembered (a restart, or over 15 minutes) lands on Connections with its message (D51)", async ({
     page,
   }) => {
     await page.goto("/auth/callback?state=never-started&code=x")
     // The callback is on 127.0.0.1, which has no passcode cookie here, so the
     // unlock page follows; what it keeps to return to is the address asked for.
-    await expect(page).toHaveURL(/next=%2Fsettings%3Fchatgpt%3Dexpired$/)
+    await expect(page).toHaveURL(
+      /next=%2Fsettings%2Fconnections%3Fchatgpt%3Dexpired$/
+    )
   })
 
   const returned: Record<string, string> = {

@@ -13,7 +13,7 @@ test("the server applied migrations at start", () => {
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
       .pluck()
       .all()
-    expect(tables).toEqual(expect.arrayContaining(["session", "attempt"]))
+    expect(tables).toEqual(expect.arrayContaining(["subject", "lesson"]))
   } finally {
     db.close()
   }

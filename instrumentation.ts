@@ -18,11 +18,8 @@ export async function register() {
   // Swap in a staged restore, then migrate (§12.2).
   const { migrateOrExit } = await import("./lib/db/migrate")
   migrateOrExit()
-  // Recover interrupted builds and publications, then work the build queue
-  // in the background (plan: Queue, checkpoints, and recovery).
-  const { startDailyBackup, startRunner } = await import("./lib/builds/app")
-  startRunner()
   // The service backs itself up once a day (v1.6 FR-008).
+  const { startDailyBackup } = await import("./lib/db/backup-start")
   startDailyBackup()
   // v2: calls left running by a dead process are marked failed, then the
   // worker looks once a minute (v2 plan: A turn, After the lesson).

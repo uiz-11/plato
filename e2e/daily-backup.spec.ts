@@ -21,7 +21,7 @@ import Database from "better-sqlite3"
 import { expect, test, type Page } from "@playwright/test"
 
 import { E2E_COOKIE_SECRET, E2E_PASSCODE } from "./auth"
-import { ENC, Seed } from "./seed"
+import { Seed } from "./seed"
 
 // The service's daily backup on the built server, with the real child process
 // (v1.6 T003, FR-008, SC-003). The clock is moved through the test route, the
@@ -63,13 +63,8 @@ test.afterEach(() => {
 interface Opts {
   service?: boolean
   zone?: string
-  builder?: boolean
 }
-async function start({
-  service = true,
-  zone = "UTC",
-  builder = false,
-}: Opts = {}) {
+async function start({ service = true, zone = "UTC" }: Opts = {}) {
   child = spawn("node", [".next/standalone/server.js"], {
     cwd: ROOT,
     env: {
@@ -87,7 +82,8 @@ async function start({
       PLATO_BACKUP_CHECK_MS: "500",
       PLATO_CHATGPT_FAKE_URL: FAKE,
       PLATO_CREDENTIALS_DIR: join(data, "credentials"),
-      ...(builder ? { PLATO_BUILDER_FIXTURE: "leap-years" } : {}),
+      // The worker looks every second, so a staged upgrade is applied soon.
+      PLATO_WORKER_TICK_MS: "1000",
     },
     stdio: ["ignore", "pipe", "pipe"],
   })
@@ -108,11 +104,11 @@ async function start({
 const killBackupChild = () =>
   spawnSync("pkill", ["-9", "-f", `db-backup.ts ${data}/backups/`])
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-async function until(f: () => boolean, ms: number, what: string) {
+async function until(f: () => boolean, ms: number, what: string, every = 200) {
   const t0 = Date.now()
   while (Date.now() - t0 < ms) {
     if (f()) return
-    await sleep(200)
+    await sleep(every)
   }
   throw new Error(`timeout: ${what}\n${out.slice(-600)}`)
 }
@@ -136,8 +132,6 @@ async function clock(request: Page["request"], at: number) {
   })
   expect(res.ok()).toBe(true)
 }
-const gate = (request: Page["request"], body: object) =>
-  request.post(`${BASE}/api/test/builder-gate`, { data: body })
 
 async function connect(page: Page) {
   await fetch(`${FAKE}/__test`, {
@@ -145,7 +139,7 @@ async function connect(page: Page) {
     body: JSON.stringify({ reset: true }),
   })
   new Seed(join(data, "plato.db")).chatgpt({ offerSeen: true }).close()
-  await page.goto(`${BASE}/settings`)
+  await page.goto(`${BASE}/settings/connections`)
   await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
   await page
     .getByRole("alertdialog", { name: "You're using your ChatGPT plan" })
@@ -153,8 +147,7 @@ async function connect(page: Page) {
     .click()
 }
 
-test("a backup on each of 3 learning days, not 2 or 4, while a build runs, and it finishes (SC-003); 31 days old goes, 30 stays", async ({
-  page,
+test("a backup on each of 3 learning days, not 2 or 4; 31 days old goes, 30 stays (SC-003)", async ({
   request,
 }) => {
   const t0 = Date.now()
@@ -162,17 +155,7 @@ test("a backup on each of 3 learning days, not 2 or 4, while a build runs, and i
   writeFileSync(join(backups(), stamp(t0 - 30 * DAY), "plato.db"), "x")
   mkdirSync(join(backups(), stamp(t0 - 31 * DAY)), { recursive: true })
   mkdirSync(join(backups(), "mine"), { recursive: true })
-  await start({ builder: true })
-  await connect(page)
-  await gate(request, { hold: "find sources" })
-  await page.goto(`${BASE}/new`)
-  await page
-    .getByLabel("What do you want to learn, and why?")
-    .fill("Course about tides.")
-  await page.getByRole("button", { name: "Build course" }).click()
-  await expect(page).toHaveURL(`${BASE}/`)
-  const seed = new Seed(join(data, "plato.db"))
-  expect(seed.builds().map((b) => b.state)).toContain("building")
+  await start()
 
   const mine = () => done().filter((n) => n >= stamp(t0 - 1000))
   await until(() => mine().length === 1, 60_000, "day 1")
@@ -194,15 +177,6 @@ test("a backup on each of 3 learning days, not 2 or 4, while a build runs, and i
   await sleep(4000)
   expect(mine()).toHaveLength(3)
   expect(tmps()).toEqual([])
-  // The build is still running: backups did not stop it.
-  expect(seed.builds().map((b) => b.state)).toContain("building")
-  await gate(request, { hold: null, release: true })
-  await until(
-    () => seed.builds().every((b) => b.state === "done"),
-    120_000,
-    "build done"
-  )
-  seed.close()
 })
 
 test("the day turns at 04:00 in the learner's time zone", async ({
@@ -305,7 +279,7 @@ test("an upgrade staged while a backup runs is applied after the backup is compl
   await start()
   await until(() => tmps().length === 1, 60_000, "a backup under way")
   symlinkSync("releases/x", join(folder, "next"))
-  await sleep(6000) // more than the runner's 5 s look
+  await sleep(4000) // several of the worker's 1 s looks
   expect(existsSync(join(folder, "next"))).toBe(true)
   expect(await Promise.race([exited, sleep(10)])).not.toBe(0)
   rmSync(join(data, "backup-hold"))
@@ -329,32 +303,16 @@ test("without PLATO_SERVICE no backup is made over the same 3 days", async ({
   expect(list()).toEqual([])
 })
 
-test("a backup restored on a test copy brings back that day's courses and progress, and ChatGPT shows Not connected", async ({
+test("a backup restored on a test copy brings back that day's subjects, and ChatGPT shows Not connected", async ({
   page,
   request,
 }) => {
-  await start({ builder: true })
+  await start()
   await connect(page)
   const seed = new Seed(join(data, "plato.db"))
-  await page.goto(`${BASE}/new`)
-  await page
-    .getByLabel("What do you want to learn, and why?")
-    .fill("Course about dunes.")
-  await page.getByRole("button", { name: "Build course" }).click()
-  await until(
-    () => seed.builds().some((b) => b.state === "done"),
-    120_000,
-    "built"
-  )
-  seed.completeLesson(ENC.id, ENC.lessons[0], 0).close()
-  const db = new Database(join(data, "plato.db"))
-  const count = (t: string) =>
-    (db.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n
-  const before = {
-    requests: count("course_request"),
-    progress: count("lesson_progress"),
-  }
-  db.close()
+  seed.subject("s-dunes", "Dunes").subject("s-tides", "Tides")
+  const before = seed.subjects()
+  seed.close()
   await clock(request, Date.now() + 5 * DAY) // a backup of a later day sees all of it
   await until(() => done().length >= 2, 60_000, "a later backup")
   const backup = join(backups(), done().at(-1)!)
@@ -383,11 +341,11 @@ test("a backup restored on a test copy brings back that day's courses and progre
   })
   expect(
     (
-      restored.prepare("SELECT count(*) AS n FROM course_request").get() as {
+      restored.prepare("SELECT count(*) AS n FROM subject").get() as {
         n: number
       }
     ).n
-  ).toBe(before.requests)
+  ).toBe(before)
   restored.close()
   // The backup holds no credentials. Started on the copy, Plato applies it.
   expect(existsSync(join(backup, "credentials"))).toBe(false)
@@ -397,22 +355,11 @@ test("a backup restored on a test copy brings back that day's courses and progre
   await until(() => out.includes("Restored the database"), 60_000, "restore")
   const after = new Database(join(data, "plato.db"), { readonly: true })
   expect(
-    (
-      after.prepare("SELECT count(*) AS n FROM lesson_progress").get() as {
-        n: number
-      }
-    ).n
-  ).toBe(before.progress)
-  expect(
-    (
-      after
-        .prepare("SELECT count(*) AS n FROM build WHERE state = 'done'")
-        .get() as { n: number }
-    ).n
-  ).toBeGreaterThan(0)
+    (after.prepare("SELECT count(*) AS n FROM subject").get() as { n: number })
+      .n
+  ).toBe(before)
   after.close()
-  expect(readdirSync(join(data, "built", "courses")).length).toBeGreaterThan(0)
-  await page.goto(`${BASE}/settings`)
+  await page.goto(`${BASE}/settings/connections`)
   await expect(page.getByText("Not connected").first()).toBeVisible()
 })
 
@@ -430,7 +377,7 @@ test("a page requested while a backup runs answers within twice its time without
   for (let i = 0; i < 120; i++) insert.run()
   db.close()
   await start()
-  const url = `${BASE}/library`
+  const url = `${BASE}/settings/preferences`
   const timeOne = async () => {
     const t = performance.now()
     const res = await request.get(url)
@@ -447,7 +394,8 @@ test("a page requested while a backup runs answers within twice its time without
   const busy: number[] = []
   for (let day = 1; day <= 6 && busy.length < 20; day++) {
     await clock(request, Date.now() + day * DAY)
-    await until(() => tmps().length > 0, 30_000, "a backup under way")
+    // Looked for every 5 ms: a fast disk finishes the copy in well under 200.
+    await until(() => tmps().length > 0, 30_000, "a backup under way", 5)
     while (busy.length < 20 && tmps().length > 0) {
       const ms = await timeOne()
       if (tmps().length > 0) busy.push(ms)

@@ -4,7 +4,6 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   HouseIcon,
-  LibraryIcon,
   PlusIcon,
   SettingsIcon,
   type LucideIcon,
@@ -24,16 +23,17 @@ import {
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 
-import { BuildIndicator } from "./builds/build-indicator"
+import { useStartSubject } from "./chatgpt/connection-prompts"
+import { navWords } from "./tutor/words"
 import { ThemeButton } from "./theme-button"
 
-// The shell's navigation (§8.1, §9.4, WF-I): a sidebar on desktop, and on
-// phone a header with "+" for New request and bottom tabs for Today and
-// Library. Both are rendered; CSS at the `md` breakpoint (768px, as in
-// `useIsMobile`) shows one, so nothing shifts after hydration.
+// The shell's navigation (v2 D130): a sidebar on desktop, and on phone a
+// header with "+" and bottom tabs for Today and Settings. Both are rendered;
+// CSS at the `md` breakpoint (768px, as in `useIsMobile`) shows one, so
+// nothing shifts after hydration.
 //
-// Today and Library are places; New request is an action, so it is a
-// button outside the nav (WF-A1).
+// Today and Settings are places; a new subject is an action, so it is a
+// button outside the nav.
 
 interface NavItem {
   href: string
@@ -41,29 +41,19 @@ interface NavItem {
   icon: LucideIcon
 }
 
-const TODAY: NavItem = { href: "/", label: "Today", icon: HouseIcon }
-const LIBRARY: NavItem = {
-  href: "/library",
-  label: "Library",
-  icon: LibraryIcon,
-}
-// v1.1: the ChatGPT connection lives here (WF-A).
+const TODAY: NavItem = { href: "/", label: navWords.today, icon: HouseIcon }
 const SETTINGS: NavItem = {
   href: "/settings",
-  label: "Settings",
+  label: navWords.settings,
   icon: SettingsIcon,
 }
-const NEW_REQUEST_HREF = "/new"
-const NEW_REQUEST_LABEL = "New request"
 
 /**
- * Whether `href` is the current section. Course pages belong to Library,
- * where courses are listed.
+ * Whether `href` is the current section. A subject's pages belong to Today,
+ * where the subject is listed; both Settings tabs belong to Settings.
  */
 export function isActive(pathname: string, href: string): boolean {
-  if (href === "/") return pathname === "/"
-  if (href === "/library")
-    return pathname === "/library" || pathname.startsWith("/courses/")
+  if (href === "/") return pathname === "/" || pathname.startsWith("/subject/")
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
@@ -106,12 +96,11 @@ function SidebarLink({ item }: { item: NavItem }) {
 }
 
 /**
- * Desktop sidebar: Today and Library, then "+ New request" (WF-A1), and
- * Settings at the bottom (v1.1 WF-A), with the light and dark button beside it
- * (v1.6 FR-011).
+ * Desktop sidebar: Today, then "+ New subject", and Settings at the bottom,
+ * with the light and dark button beside it (v1.6 FR-011).
  */
 export function AppSidebar() {
-  const newCurrent = useCurrent(NEW_REQUEST_HREF)
+  const start = useStartSubject()
   return (
     <Sidebar
       collapsible="none"
@@ -126,29 +115,22 @@ export function AppSidebar() {
             <nav aria-label="Main">
               <SidebarMenu>
                 <SidebarLink item={TODAY} />
-                <SidebarLink item={LIBRARY} />
               </SidebarMenu>
             </nav>
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          {/* A link styled as a button: Base UI's Button would give it
-              role="button". */}
-          <Link
-            href={NEW_REQUEST_HREF}
-            aria-current={newCurrent ? "page" : undefined}
+          <button
+            type="button"
+            onClick={start}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              // When current, a darker border and weight as well as the shade.
-              "justify-start focus-visible:ring-ring aria-[current=page]:border-foreground aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+              "justify-start focus-visible:ring-ring"
             )}
           >
             <PlusIcon aria-hidden />
-            {NEW_REQUEST_LABEL}
-          </Link>
-          <div className="mt-2">
-            <BuildIndicator variant="sidebar" />
-          </div>
+            {navWords.newSubject}
+          </button>
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
@@ -163,30 +145,13 @@ export function AppSidebar() {
   )
 }
 
-/** A 44px header icon link, with a bar as well as the shade when current. */
-function HeaderLink({ href, label, icon: Icon }: NavItem) {
-  const current = useCurrent(href)
-  return (
-    <Link
-      href={href}
-      aria-label={label}
-      aria-current={current ? "page" : undefined}
-      className={cn(
-        buttonVariants({ variant: "ghost", size: "icon-lg" }),
-        "relative size-11 focus-visible:ring-ring aria-[current=page]:bg-muted aria-[current=page]:before:absolute aria-[current=page]:before:bottom-1 aria-[current=page]:before:left-1/2 aria-[current=page]:before:h-0.5 aria-[current=page]:before:w-4 aria-[current=page]:before:-translate-x-1/2 aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-foreground"
-      )}
-    >
-      <Icon className="size-5" aria-hidden />
-    </Link>
-  )
-}
-
 /**
- * Phone header: the wordmark, the light and dark button (v1.6 FR-011),
- * Settings, and "+" for New request (WF-I1, v1.1 WF-F1). It keeps the
- * wordmark rather than the page title; pages carry their own heading (§9.4).
+ * Phone header: the wordmark, the light and dark button (v1.6 FR-011) and "+"
+ * for a new subject. It keeps the wordmark rather than the page title; pages
+ * carry their own heading (§9.4).
  */
 export function PhoneHeader() {
+  const start = useStartSubject()
   return (
     <header
       data-slot="phone-header"
@@ -195,12 +160,17 @@ export function PhoneHeader() {
       <Wordmark />
       <div className="flex items-center">
         <ThemeButton />
-        <HeaderLink {...SETTINGS} />
-        <HeaderLink
-          href={NEW_REQUEST_HREF}
-          label={NEW_REQUEST_LABEL}
-          icon={PlusIcon}
-        />
+        <button
+          type="button"
+          onClick={start}
+          aria-label={navWords.newSubject}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "icon-lg" }),
+            "size-11 focus-visible:ring-ring"
+          )}
+        >
+          <PlusIcon className="size-5" aria-hidden />
+        </button>
       </div>
     </header>
   )
@@ -227,7 +197,7 @@ function TabLink({ item }: { item: NavItem }) {
   )
 }
 
-/** Phone bottom tabs: Today and Library (WF-I1). */
+/** Phone bottom tabs: Today and Settings (v2 D130). */
 export function PhoneTabs() {
   return (
     <nav
@@ -236,7 +206,7 @@ export function PhoneTabs() {
       className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <TabLink item={TODAY} />
-      <TabLink item={LIBRARY} />
+      <TabLink item={SETTINGS} />
     </nav>
   )
 }

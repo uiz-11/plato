@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { createContext, useContext, useState, useTransition } from "react"
 import { unstable_rethrow, useRouter } from "next/navigation"
 
 import { dismissChatGPTOffer, dismissPlanNotice } from "@/app/actions/settings"
@@ -13,6 +13,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { FixConnectionDialog } from "@/components/plato/tutor/subject-block"
+import { promptWords } from "@/components/plato/tutor/words"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { MANAGE_USAGE_URL } from "@/lib/chatgpt/provider"
 
@@ -21,13 +23,31 @@ import { useConnect } from "./use-connect"
 
 // The shell's two one-time ChatGPT prompts (spec FR-005, SC-001; WF-A3): the
 // plan-usage offer on the first visit, and the notice after plan usage is
-// first enabled. Each is answered once and then never shows again.
+// first enabled. Each is answered once and then never shows again. v2 (D131):
+// the offer opens again when **Start** or **+** is pressed with nothing
+// connected and no subject yet, and "Fix your ChatGPT connection" opens when
+// there is a subject; neither starts anything.
+
+const StartContext = createContext<() => void>(() => {})
+
+/** What **+** and Today's first **Start** do (wireframes C, First visit). */
+export function useStartSubject(): () => void {
+  return useContext(StartContext)
+}
 
 export function ConnectionPrompts({
   offer,
   notice,
   local,
+  connected,
+  hasSubject,
+  children,
 }: {
+  /** Whether a ChatGPT registration is active. */
+  connected: boolean
+  /** Whether the learner has a subject. */
+  hasSubject: boolean
+  children: React.ReactNode
   /** First shell visit and nothing connected yet. */
   offer: boolean
   /** Plan usage was just enabled for the first time. */
@@ -38,6 +58,7 @@ export function ConnectionPrompts({
   const router = useRouter()
   const [offerOpen, setOfferOpen] = useState(offer)
   const [noticeOpen, setNoticeOpen] = useState(notice)
+  const [fixOpen, setFixOpen] = useState(false)
   const [, startTransition] = useTransition()
   const { connect, pending } = useConnect()
 
@@ -61,16 +82,27 @@ export function ConnectionPrompts({
     // A server install connects from the learner's computer (WF-A4).
     setOfferOpen(false)
     run(dismissChatGPTOffer)
-    router.push("/settings")
+    router.push("/settings/connections")
   }
 
   function gotIt() {
     setNoticeOpen(false)
     run(dismissPlanNotice)
+    // Connected from the offer with no subject yet: the first question opens
+    // by itself (wireframes C, First visit).
+    if (connected && !hasSubject) router.push("/lesson/new")
+  }
+
+  function start() {
+    if (connected) router.push("/lesson/new")
+    else if (hasSubject) setFixOpen(true)
+    else setOfferOpen(true)
   }
 
   return (
-    <>
+    <StartContext.Provider value={start}>
+      {children}
+      <FixConnectionDialog open={fixOpen} onClose={() => setFixOpen(false)} />
       <AlertDialog
         open={offerOpen}
         onOpenChange={(open) => {
@@ -79,9 +111,7 @@ export function ConnectionPrompts({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              Build courses with your ChatGPT plan
-            </AlertDialogTitle>
+            <AlertDialogTitle>{promptWords.offerTitle}</AlertDialogTitle>
             <AlertDialogDescription>
               Plato gets your basic account details, such as email and profile,
               and can ask to use your plan. It can&apos;t see your ChatGPT
@@ -91,7 +121,7 @@ export function ConnectionPrompts({
           <AlertDialogFooter className="sm:items-center">
             {/* One size for both (#59); 44px tall on phone (WF-I). */}
             <Button
-              variant="ghost"
+              variant="outline"
               onClick={notNow}
               className="min-h-11 md:min-h-0"
             >
@@ -129,7 +159,7 @@ export function ConnectionPrompts({
               href={MANAGE_USAGE_URL}
               target="_blank"
               rel="noreferrer"
-              className={buttonVariants({ variant: "ghost" })}
+              className={buttonVariants({ variant: "outline" })}
             >
               Manage usage
               <span className="sr-only"> (opens ChatGPT)</span>
@@ -138,6 +168,6 @@ export function ConnectionPrompts({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </StartContext.Provider>
   )
 }

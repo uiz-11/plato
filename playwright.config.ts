@@ -1,3 +1,4 @@
+import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -8,10 +9,15 @@ import { E2E_COOKIE_SECRET, E2E_PASSCODE, STORAGE_STATE } from "./e2e/auth"
 const root = import.meta.dirname
 // Workers re-evaluate this file, so fix the DB path once per run and hand it
 // down through the environment.
-process.env.PLATO_E2E_DB_PATH ??= join(tmpdir(), `plato-e2e-${Date.now()}.db`)
+// Each database has a folder of its own: the upgrade looks beside the database
+// for the folders of v1.6's courses, so a shared temporary folder is not safe.
+process.env.PLATO_E2E_DB_PATH ??= join(
+  mkdtempSync(join(tmpdir(), "plato-e2e-")),
+  "plato.db"
+)
 process.env.PLATO_E2E_EMPTY_DB_PATH ??= join(
-  tmpdir(),
-  `plato-e2e-empty-${Date.now()}.db`
+  mkdtempSync(join(tmpdir(), "plato-e2e-empty-")),
+  "plato.db"
 )
 
 const port = Number(process.env.E2E_PORT ?? 3100)

@@ -96,14 +96,21 @@ describe("startupProblems", () => {
         NODE_ENV: "production",
         PLATO_PASSCODE: "short",
         PLATO_TIME_ZONE: "Mars/Olympus",
-        PLATO_CONTENT_DIR: join(dir, "nowhere"),
       })
     ).toEqual([
       "PLATO_PASSCODE must be at least 20 characters; PLATO_COOKIE_SECRET is not set",
       'PLATO_TIME_ZONE is not a known time zone: "Mars/Olympus"',
       "PLATO_DB_PATH is not set",
-      `PLATO_CONTENT_DIR has no published.json: ${join(dir, "nowhere")}`,
     ])
+  })
+
+  it("asks nothing of the content folder: v2 has no courses to publish (T011 D132)", () => {
+    expect(
+      startupProblems({
+        ...production(),
+        PLATO_CONTENT_DIR: join(dir, "nowhere"),
+      })
+    ).toEqual([])
   })
 
   it("requires an absolute database path in production", () => {

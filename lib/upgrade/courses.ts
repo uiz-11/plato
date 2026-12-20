@@ -95,6 +95,8 @@ export interface Deps {
 export interface Options {
   /** The folder with `plato.db`, the three course folders and `backups/`. */
   dataDir: string
+  /** The database's file name, when it is not `plato.db` (`PLATO_DB_PATH`; v2 D132). */
+  dbFile?: string
   /** Where `built/` is, when it is not `<dataDir>/built` (`PLATO_BUILT_DIR`). */
   builtDir?: string
   /** The v1.6 release `previous` names, or null (see `previousRelease`). */
@@ -271,7 +273,7 @@ export function holds(
   o: Options,
   stop: (p: StopPoint) => void = () => {}
 ): { rows: string[]; folders: string[] } {
-  const dbPath = join(o.dataDir, "plato.db")
+  const dbPath = join(o.dataDir, o.dbFile ?? "plato.db")
   const copyDb = join(copyDir, "plato.db")
   const folders = foldersNotHeld(foldersOf(o), copyDir)
   if (!existsSync(copyDb)) return { rows: ["plato.db"], folders }
@@ -292,18 +294,27 @@ export function holds(
 }
 
 function anyCourseData(o: Options): { rows: boolean; files: boolean } {
-  const dbPath = join(o.dataDir, "plato.db")
+  const dbPath = join(o.dataDir, o.dbFile ?? "plato.db")
   let rows = false
+  let v16 = false
   if (existsSync(dbPath)) {
     const db = new Database(dbPath, { readonly: true, fileMustExist: true })
     try {
       const there = tablesOf(db)
       rows = COURSE_TABLES.some((t) => there.includes(t) && countOf(db, t) > 0)
+      v16 = COURSE_TABLES.some((t) => there.includes(t))
     } finally {
       db.close()
     }
   }
-  const files = Object.values(foldersOf(o)).some((d) => walk(d).length > 0)
+  // The folders are v1.6's only where this database is: it still has the
+  // course tables, or an earlier run of this upgrade began (a copy beside it,
+  // for a kill after the tables went). Folders of those names beside any other
+  // database (a shared folder, a test's) are not Plato's to copy or remove.
+  const began = copiesIn(join(o.dataDir, "backups")).length > 0
+  const files =
+    (v16 || began) &&
+    Object.values(foldersOf(o)).some((d) => walk(d).length > 0)
   return { rows, files }
 }
 
@@ -316,7 +327,7 @@ function anyCourseData(o: Options): { rows: boolean; files: boolean } {
 export function upgradeCourses(o: Options): Report {
   const stop = o.stop ?? (() => {})
   const deps: Deps = { ...defaultDeps, ...o.deps }
-  const dbPath = join(o.dataDir, "plato.db")
+  const dbPath = join(o.dataDir, o.dbFile ?? "plato.db")
   const backups = join(o.dataDir, "backups")
   const report: Report = {
     copied: null,
