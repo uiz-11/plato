@@ -28,7 +28,10 @@ const RULES: { rule: string; broken: (text: string, kind: Kind) => boolean }[] =
     },
     {
       rule: "full-width marks only",
-      broken: (t) => /[,?!:;()"]|\./.test(t.replace(ADDRESS, "")),
+      broken: (t) =>
+        /[,?!:;()"']|\./.test(
+          t.replace(ADDRESS, "").replace(/[A-Za-z]+'[A-Za-z]+/g, "")
+        ),
     },
     {
       rule: "one ellipsis, written as …",

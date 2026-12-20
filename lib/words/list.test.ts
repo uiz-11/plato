@@ -215,6 +215,7 @@ describe("the writing rules (FR-005)", () => {
       line("Title", "x", "ChatGPT ，你好"),
     ],
     ["full-width marks only", "e", line("Message", "x", "失败,请重试")],
+    ["full-width marks only", "f2", line("Title", "x", "点 '设置'")],
     ["full-width marks only", "f", line("Message", "x", "失败(请重试)")],
     ["one ellipsis, written as …", "g", line("State", "x", "加载中...")],
     ["one ellipsis, written as …", "h", line("State", "x", "加载中……")],
@@ -246,6 +247,7 @@ describe("the writing rules (FR-005)", () => {
         a: line("Button", "x", "打开 istio.io"),
         b: line("Sentence", "x", "点“开始学习”，选下一步学什么。"),
         c: line("State", "x", "打字或语音输入…"),
+        d: line("State", "x", "用 don't 的方式"),
       })
     ).toEqual([])
   })

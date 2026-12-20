@@ -211,6 +211,8 @@ function LanguageSelect() {
   const [failed, setFailed] = useState(false)
   const busy = useRef(false)
   const waiting = useRef<Language | null>(null)
+  const current = useRef(language)
+  current.current = language
   // Once the page has the saved language, the select shows it again.
   useEffect(() => {
     if (!busy.current) setShown(null)
@@ -239,8 +241,11 @@ function LanguageSelect() {
       return
     }
     busy.current = false
+    // `shown` goes once the page has the saved language: now if the answer
+    // brought it, else by the effect above when the refresh does, so the
+    // select does not flip back to the old one meanwhile.
     router.refresh()
-    setShown(null)
+    if (current.current === value) setShown(null)
   }
 
   function pick(value: Language) {
