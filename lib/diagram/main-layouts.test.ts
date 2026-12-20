@@ -297,3 +297,53 @@ describe("D146: boxes move only by the space D142 adds", () => {
     )
   })
 })
+
+describe("D143: made-up diagrams lost and gained against main", () => {
+  /** The made-up diagrams main drew and this layout does not, with main's shortest line. */
+  const LOST: Record<string, number> = {
+    "made-up 701": 20.77,
+    "made-up 765": 17.4,
+    "made-up 932": 29.05,
+  }
+  const list = madeUp()
+  const now = list.map((f) => ({ f, l: layoutDiagram(f) }))
+
+  it("loses only the listed ones, each with a line under 20 px in main's drawing", () => {
+    const lost = now.filter(
+      ({ f, l }) => l.kind !== "drawn" && !MAIN_MADE_UP_NOT_DRAWN.has(f.name)
+    )
+    expect(lost.map(({ f }) => f.name)).toEqual(Object.keys(LOST))
+    for (const { f } of lost) {
+      const m = layoutDiagram(f, { test: AS_MAIN }) as Drawn
+      const shortest = Math.min(...m.arrows.map(lineLength))
+      expect(shortest).toBeCloseTo(LOST[f.name], 2)
+      expect(shortest, f.name).toBeLessThan(20)
+    }
+  })
+
+  it("prints the made-up diagrams gained and lost, and the numbers of each kind", () => {
+    const gained = now.filter(
+      ({ f, l }) => l.kind === "drawn" && MAIN_MADE_UP_NOT_DRAWN.has(f.name)
+    )
+    const kinds: [string, (f: (typeof list)[0]) => boolean][] = [
+      ["all", () => true],
+      ["with words on arrows", (f) => f.withWords],
+      ["with small boxes", (f) => f.withSmall],
+      ["of 6 boxes", (f) => f.size === 6],
+    ]
+    const lines = kinds.map(([name, of]) => {
+      const made = list.filter(of)
+      const before = made.filter((f) => !MAIN_MADE_UP_NOT_DRAWN.has(f.name))
+      const after = now.filter(({ f, l }) => of(f) && l.kind === "drawn")
+      return `  ${name}: ${made.length} made, ${before.length} drawn on main, ${after.length} now`
+    })
+    process.stderr.write(
+      [
+        "made-up diagrams (T014, D143):",
+        ...lines,
+        `  gained: ${gained.map(({ f }) => f.name).join(", ")}`,
+      ].join("\n") + "\n"
+    )
+    expect(gained.length).toBeGreaterThan(0)
+  })
+})
