@@ -37,7 +37,11 @@ beforeEach(() => {
   backup = false
   exit = vi.fn<(code: number) => void>()
 })
-afterEach(() => rmSync(folder, { recursive: true, force: true }))
+afterEach(() => {
+  rmSync(folder, { recursive: true, force: true })
+  vi.doUnmock("./ending")
+  vi.resetModules()
+})
 
 const stage = () =>
   symlinkSync(join(folder, "releases", "next-one"), join(folder, "next"))
@@ -130,6 +134,17 @@ describe("applyStaged", () => {
     expect(existsSync(join(folder, "ready"))).toBe(true)
   })
 
+  it("holds, and says why, when the folder cannot be handed over (a ready that is still there)", () => {
+    stage()
+    mkdirSync(join(folder, "ready", "x"), { recursive: true })
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    expect(applyStaged(deps())).toBe("hold")
+    expect(exit).not.toHaveBeenCalled()
+    expect(linked("next")).toBe(true)
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
+  })
+
   it("applies it at the next look after the hold ends", () => {
     stage()
     running = 1
@@ -155,6 +170,27 @@ describe("the worker's look", () => {
     tick(call, { folder, backupRunning: () => false, exit })
     expect(exit).toHaveBeenCalledWith(0)
     expect(linked("ready")).toBe(true)
+  })
+
+  it("looks for a staged upgrade even when the rest of the look throws, and then throws", async () => {
+    vi.resetModules()
+    vi.doMock("./ending", () => ({
+      decideAll: () => {
+        throw new Error("one lesson's decision")
+      },
+    }))
+    const { tick } = await import("./worker")
+    stage()
+    expect(() =>
+      tick(
+        { db, now: () => AT, connection: {} as never, prepare: false },
+        { folder, backupRunning: () => false, exit }
+      )
+    ).toThrow("one lesson's decision")
+    expect(exit).toHaveBeenCalledWith(0)
+    expect(linked("ready")).toBe(true)
+    vi.doUnmock("./ending")
+    vi.resetModules()
   })
 
   it("does not look for a staged upgrade where none is given: a developer's shell", async () => {

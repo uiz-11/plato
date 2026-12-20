@@ -158,6 +158,21 @@ export function migrateOrExit(): void {
   }
 }
 
+const STOP_POINTS: string[] = [
+  "start",
+  "tmp cleared",
+  "db copied",
+  "folder copied",
+  "copy checked",
+  "compare copy made",
+  "copy renamed",
+  "migrated",
+  "table dropped",
+  "tables committed",
+  "folder removed",
+  "end",
+] satisfies StopPoint[]
+
 /** Applies the migrations to the database file at `path`, with its own connection. */
 function migrateFile(path: string): void {
   const db = openDb(path)
@@ -180,6 +195,12 @@ export function killAt(
   if (env.PLATO_TEST_HOOKS !== "1" || !env.PLATO_UPGRADE_STOP) return undefined
   const [point, n] = env.PLATO_UPGRADE_STOP.split(":")
   let left = Number(n ?? 1)
+  // A misspelled point would never fire, and the test that set it would pass
+  // without a kill.
+  if (!STOP_POINTS.includes(point) || !Number.isInteger(left) || left < 1)
+    throw new Error(
+      `PLATO_UPGRADE_STOP is not a stop point: ${env.PLATO_UPGRADE_STOP}`
+    )
   return (at) => {
     if (at === point && --left === 0) kill()
   }

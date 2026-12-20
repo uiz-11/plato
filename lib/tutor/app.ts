@@ -38,7 +38,12 @@ export function startTutorWorker(): void {
   // A test looks more often, to see a staged upgrade applied (v2 D133).
   const every =
     (testHooksEnabled() && Number(process.env.PLATO_WORKER_TICK_MS)) || 60_000
-  tick(tutorDeps(), serviceStaged())
+  try {
+    tick(tutorDeps(), serviceStaged())
+  } catch (error) {
+    // A look that fails must not stop the service from starting.
+    console.error("Tutor worker:", error)
+  }
   g.__platoTutorWorker ??= setInterval(() => {
     try {
       tick(tutorDeps(), serviceStaged())

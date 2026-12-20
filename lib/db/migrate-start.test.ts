@@ -121,6 +121,13 @@ describe("killAt", () => {
     expect(kill).toHaveBeenCalledTimes(1)
   })
 
+  it("refuses a point that does not exist or a count that is not 1 or more", () => {
+    for (const bad of ["table droped", "start:x", "start:0", "start:1.5", ":2"])
+      expect(() =>
+        killAt({ PLATO_TEST_HOOKS: "1", PLATO_UPGRADE_STOP: bad }, vi.fn())
+      ).toThrow(/not a stop point/)
+  })
+
   it("is off without the test hooks, with the variable unset or empty", () => {
     expect(killAt({ PLATO_UPGRADE_STOP: "start" }, vi.fn())).toBeUndefined()
     expect(

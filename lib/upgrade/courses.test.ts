@@ -264,6 +264,20 @@ describe("a whole run", () => {
     )
     expect(existsSync(join(data, "backups"))).toBe(false)
   })
+  it("leaves folders of those names alone beside a database that never had the course tables, at the first start and the next", () => {
+    rmSync(data, { recursive: true })
+    mkdirSync(join(data, "builds"), { recursive: true })
+    writeFileSync(join(data, "builds", "mine.txt"), "someone else's")
+    for (let i = 0; i < 2; i++) {
+      const r = upgradeCourses(opts())
+      expect(r.copied).toBeNull()
+      expect(r.removed).toEqual([])
+      expect(readFileSync(join(data, "builds", "mine.txt"), "utf8")).toBe(
+        "someone else's"
+      )
+    }
+    expect(existsSync(join(data, "backups"))).toBe(false)
+  })
   it("never drops a table no list names, and reports it", () => {
     const db = new Database(join(data, "plato.db"))
     db.exec(

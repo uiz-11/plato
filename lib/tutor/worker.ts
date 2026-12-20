@@ -14,16 +14,20 @@ export function tick(
   deps: CallDeps,
   staged?: Omit<StagedDeps, "db" | "now" | "running">
 ): { repaired: number } {
-  const repaired = failOrphans(deps.db, runningCalls(), deps.now())
-  decideAll(deps)
-  kickAfter(deps)
-  // At every look, whether or not a lesson exists (v2 D133).
-  if (staged)
-    applyStaged({
-      ...staged,
-      db: deps.db,
-      now: deps.now,
-      running: () => runningCalls().size,
-    })
-  return { repaired }
+  try {
+    const repaired = failOrphans(deps.db, runningCalls(), deps.now())
+    decideAll(deps)
+    kickAfter(deps)
+    return { repaired }
+  } finally {
+    // At every look, whether or not a lesson exists, and whatever the rest of
+    // the look did (v2 D133).
+    if (staged)
+      applyStaged({
+        ...staged,
+        db: deps.db,
+        now: deps.now,
+        running: () => runningCalls().size,
+      })
+  }
 }

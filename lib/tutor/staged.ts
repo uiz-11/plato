@@ -60,7 +60,13 @@ export function applyStaged(d: StagedDeps): "none" | "hold" | "exit" {
     )
     .get()
   if (busy) return "hold"
-  renameSync(next, join(d.folder, "ready"))
+  try {
+    renameSync(next, join(d.folder, "ready"))
+  } catch (error) {
+    // A `ready` the launcher has not taken yet, say: ask again at the next look.
+    console.error("Staged upgrade: could not hand the folder over:", error)
+    return "hold"
+  }
   d.exit(0)
   return "exit"
 }

@@ -296,19 +296,24 @@ export function holds(
 function anyCourseData(o: Options): { rows: boolean; files: boolean } {
   const dbPath = join(o.dataDir, o.dbFile ?? "plato.db")
   let rows = false
+  let v16 = false
   if (existsSync(dbPath)) {
     const db = new Database(dbPath, { readonly: true, fileMustExist: true })
     try {
       const there = tablesOf(db)
       rows = COURSE_TABLES.some((t) => there.includes(t) && countOf(db, t) > 0)
+      v16 = COURSE_TABLES.some((t) => there.includes(t))
     } finally {
       db.close()
     }
   }
-  // Course folders with no database beside them are not a v1.6 install's (a
-  // shared folder, a test's): they are not Plato's to copy or remove.
+  // The folders are v1.6's only where this database is: it still has the
+  // course tables, or an earlier run of this upgrade began (a copy beside it,
+  // for a kill after the tables went). Folders of those names beside any other
+  // database (a shared folder, a test's) are not Plato's to copy or remove.
+  const began = copiesIn(join(o.dataDir, "backups")).length > 0
   const files =
-    existsSync(dbPath) &&
+    (v16 || began) &&
     Object.values(foldersOf(o)).some((d) => walk(d).length > 0)
   return { rows, files }
 }
