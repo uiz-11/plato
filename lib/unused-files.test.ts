@@ -106,7 +106,8 @@ function code(f: string, text: string): string {
       .join("\n")
   const scanner = ts.createScanner(
     ts.ScriptTarget.Latest,
-    false,
+    // Skip trivia: comments are trivia, and a name only in one does not count.
+    true,
     ts.LanguageVariant.JSX,
     text
   )
@@ -118,6 +119,19 @@ function code(f: string, text: string): string {
   )
     out += scanner.getTokenText() + " "
   return out
+}
+
+/** Whether `by`'s `text` names `file` outside its comments: path, basename, `@/` path or last two parts. */
+function namedIn(file: string, by: string, text: string): boolean {
+  const bare = file.replace(CODE, "")
+  const names = [
+    file,
+    basename(file),
+    `@/${bare}`,
+    bare.split("/").slice(-2).join("/"),
+  ]
+  const kept = code(by, text)
+  return names.some((n) => kept.includes(n))
 }
 
 /** The commands that run something: `package.json`'s scripts, the image's and CI's steps, the Mac scripts. */
@@ -146,7 +160,7 @@ function runnerTexts(overrides: Overrides): { kind: string; text: string }[] {
           j++
         )
           block.push(lines[j])
-      out.push({ kind: "workflow", text: block.join("\n") })
+      out.push({ kind: "workflow", text: code(wf, block.join("\n")) })
     }
   }
   for (const sh of walk(join(ROOT, "scripts/mac")).filter((f) =>
@@ -341,21 +355,21 @@ describe("unused files (D152)", () => {
   it("lists each file run by path or used only by tests where its runner names it", () => {
     for (const { file, by } of [...RUN_BY_PATH, ...TEST_SUPPORT]) {
       expect(existsSync(join(ROOT, file)), file).toBe(true)
-      const text = code(by, readFileSync(join(ROOT, by), "utf8"))
-      const bare = file.replace(CODE, "")
-      const names = [
-        file,
-        basename(file),
-        bare.replace(/^/, "@/"),
-        bare.split("/").slice(-2).join("/"),
-      ]
-      expect(
-        names.some((n) => text.includes(n)),
-        `${file} in ${by}`
-      ).toBe(true)
+      const text = readFileSync(join(ROOT, by), "utf8")
+      expect(namedIn(file, by, text), `${file} in ${by}`).toBe(true)
     }
     for (const { file } of ASSETS)
       expect(existsSync(join(ROOT, file)), file).toBe(true)
+  })
+
+  it("does not count a runner that names the file only in a comment", () => {
+    const file = "lib/upgrade/kill-child.ts"
+    const by = "lib/upgrade/courses.test.ts"
+    expect(namedIn(file, by, "// spawns kill-child.ts\nexport {}\n")).toBe(
+      false
+    )
+    expect(namedIn(file, by, "/* kill-child.ts */\nexport {}\n")).toBe(false)
+    expect(namedIn(file, by, 'run("kill-child.ts")\n')).toBe(true)
   })
 
   it("starts from the entry points of these kinds only, in these numbers", () => {
