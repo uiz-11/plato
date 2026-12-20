@@ -105,7 +105,7 @@ test.describe("Preferences", () => {
     )
     await save(page).click()
     await expect(page.getByRole("status")).toHaveText(
-      "Couldn't save. Try again."
+      "Couldn’t save. Try again."
     )
     await expect(save(page)).toBeEnabled()
     await expect(learner(page)).toHaveValue("kept")
