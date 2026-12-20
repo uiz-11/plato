@@ -286,6 +286,64 @@ describe("make_release and upgrade.sh", () => {
   })
 })
 
+describe("the README's way to check an upgrade to v2 (T011, D139)", () => {
+  const md = () => readFileSync(join(process.cwd(), "README.md"), "utf8")
+  function block() {
+    const m = md().match(
+      /<!-- upgrade-check:begin -->\n\s*```sh\n([\s\S]*?)```\n\s*<!-- upgrade-check:end -->/
+    )
+    expect(
+      m,
+      "the README's two marker lines and the block between them"
+    ).not.toBeNull()
+    return m![1]
+  }
+  /** The Plato folder after v2's first start, with `curl` answering `code`. */
+  function after(files: string[], code: string) {
+    installed()
+    mkdirSync(join(home, "releases/b"))
+    rmSync(join(home, "current"))
+    symlinkSync("releases/b", join(home, "current"))
+    const copy = join(home, "data/backups/before-v2-20261219-040000")
+    mkdirSync(copy, { recursive: true })
+    for (const f of files) writeFileSync(join(copy, f), "x")
+    writeFileSync(join(bin, "curl"), `#!/bin/bash\necho ${code}\n`)
+    chmodSync(join(bin, "curl"), 0o755)
+    return spawnSync("bash", ["-c", block()], {
+      cwd: home,
+      env: env(),
+      encoding: "utf8",
+    })
+  }
+  const WHOLE = ["plato.db", "built", "course-sources", "builds", "release.txt"]
+
+  it("prints the release, nothing about the copy, and 200 when it worked", () => {
+    const r = after(WHOLE, "200")
+    expect(r.stdout.trim().split("\n")).toEqual(["releases/b", "200"])
+  })
+  it("names what the copy lacks, and shows what Plato answered", () => {
+    const r = after(["plato.db", "built"], "502")
+    expect(r.stdout).toContain("the copy has no release.txt")
+    expect(r.stdout).toContain("the copy has no builds")
+    expect(r.stdout.trim().split("\n").at(-1)).toBe("502")
+  })
+  it("has the three things T011 asks for, here and in the deployment guide", () => {
+    const readme = md()
+    expect(readme).toMatch(/\*\*Upgrading from v1\.6 to v2\.\*\*/)
+    expect(readme).toMatch(/Whoever runs the upgrade checks afterwards/)
+    expect(readme).toMatch(/\*\*Going back to v1\.6 from the copy/)
+    const guide = readFileSync(
+      join(process.cwd(), "docs/deployment.md"),
+      "utf8"
+    )
+    expect(guide).toMatch(/^### From v1\.6 to v2$/m)
+    expect(guide).toMatch(/Check that it worked/)
+    expect(guide).toMatch(/To go back, /)
+    // The tag the way back builds from exists in the repository.
+    expect(guide).toContain("git checkout v1.6")
+  })
+})
+
 describe("the README's steps for going back", () => {
   /** The fenced block, with `<checkout>` a folder whose service.sh logs. */
   function steps() {
