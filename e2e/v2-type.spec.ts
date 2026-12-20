@@ -111,3 +111,121 @@ test("the note and the whole page draw the lesson's text the same: 14 px, bold a
   expect(await type(entries.nth(1).locator("p"))).toEqual(bold)
   expect(await type(entries.nth(2).getByText("To the proxy"))).toEqual(text)
 })
+
+test("code in the tutor's text is Geist Mono on the muted ground: 0.85 of the text in a sentence, 12 px on its own @phone", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  const entries = [
+    {
+      who: "tutor",
+      kind: "text",
+      text: "Run `terraform plan` first.\n\n```\nterraform plan\n```",
+    },
+  ]
+  expect(
+    (await s.seed(s.lessonSeed({ title: "Terraform", entries }))).status
+  ).toBe(200)
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const look = (l: Locator) =>
+    l.evaluate((e) => {
+      const c = getComputedStyle(e)
+      const probe = document.createElement("div")
+      probe.className = "bg-muted"
+      document.body.append(probe)
+      const muted = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return {
+        mono: /Geist Mono/.test(c.fontFamily),
+        size: c.fontSize,
+        line: c.lineHeight,
+        pad: c.padding,
+        muted: c.backgroundColor === muted,
+      }
+    })
+  const inline = page.locator("[data-entry] p code")
+  const block = page.locator("[data-entry] pre")
+  await expect(block).toBeVisible()
+  const grounds = new Set<string>()
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    if (scheme === "dark")
+      await expect(page.locator("html")).toHaveClass(/\bdark\b/)
+    else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/)
+    expect(await look(inline)).toMatchObject({
+      mono: true,
+      size: "11.9px",
+      muted: true,
+    })
+    expect(await look(block)).toEqual({
+      mono: true,
+      size: "12px",
+      line: "19.5px",
+      pad: "12px",
+      muted: true,
+    })
+    expect((await look(block.locator("code"))).size).toBe("12px")
+    grounds.add(
+      await block.evaluate((e) => getComputedStyle(e).backgroundColor)
+    )
+  }
+  // The muted ground follows the theme: light and dark are not the same grey.
+  expect(grounds.size).toBe(2)
+})
+
+test("paragraphs and lists in the tutor's text keep v1's room and numbers, and pieces stay 16 px apart @phone", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  const entries = [
+    {
+      who: "tutor",
+      kind: "text",
+      text: "First paragraph.\n\nSecond paragraph.\n\n1. Plan\n2. Apply\n\n- state\n- lock\n\n```\nterraform plan\n```\n\nLast paragraph.",
+    },
+    { who: "tutor", kind: "text", text: "Next piece." },
+  ]
+  expect(
+    (await s.seed(s.lessonSeed({ title: "Terraform", entries }))).status
+  ).toBe(200)
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const prose = page.locator("[data-entry] .plato-prose")
+  await expect(prose).toHaveCount(2)
+  const box = async (l: Locator) => (await l.boundingBox())!
+  const one = prose.nth(0)
+  const gap = async (a: Locator, b: Locator) =>
+    Math.round((await box(b)).y - ((await box(a)).y + (await box(a)).height))
+
+  // 12 px between paragraphs, 16 px around a code block.
+  const ps = one.locator(":scope > p")
+  expect(await gap(ps.nth(0), ps.nth(1))).toBe(12)
+  expect(await gap(one.locator("ul"), one.locator("pre"))).toBe(16)
+  expect(await gap(one.locator("pre"), ps.nth(2))).toBe(16)
+
+  // Lists show their numbers and bullets, 24 px in, 4 px between items.
+  const list = (l: Locator) =>
+    l.evaluate((e) => {
+      const c = getComputedStyle(e)
+      return { type: c.listStyleType, left: c.paddingLeft }
+    })
+  expect(await list(one.locator("ol"))).toEqual({
+    type: "decimal",
+    left: "24px",
+  })
+  expect(await list(one.locator("ul"))).toEqual({ type: "disc", left: "24px" })
+  const items = one.locator("ol > li")
+  expect(await gap(items.nth(0), items.nth(1))).toBe(4)
+
+  // A piece's first and last blocks add nothing at its edges.
+  const [b1, first, last, b2] = await Promise.all([
+    box(one),
+    box(ps.nth(0)),
+    box(ps.nth(2)),
+    box(prose.nth(1)),
+  ])
+  expect(Math.round(first.y - b1.y)).toBe(0)
+  expect(Math.round(b1.y + b1.height - (last.y + last.height))).toBe(0)
+  expect(Math.round(b2.y - (b1.y + b1.height))).toBe(16)
+})
