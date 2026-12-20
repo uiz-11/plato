@@ -148,13 +148,24 @@ final class PlatoViewController: UIViewController {
     endPill()
     launch.isHidden = true
     cantReach.show(still ? .still : .ready)
+    Trace.add("cantReach", cantReach.said)
     let isNew = cantReach.isHidden
     cantReach.isHidden = false
     paint()
     if isNew { cantReach.focusTitle() }
     if still {
-      let words = "Still can't reach Plato."
-      Trace.add("announce", ["words": words])
+      // In the page's language, so VoiceOver reads it in that voice on a phone set to another (D53).
+      let language = Words.language
+      let words: Any = NSAttributedString(
+        string: Words.still.in(language), attributes: [.accessibilitySpeechLanguage: Words.voice(language)])
+      // What is posted, read back: its words and the language VoiceOver is told to read them in.
+      let attributed = words as? NSAttributedString
+      Trace.add(
+        "announce",
+        [
+          "words": attributed?.string ?? words as? String ?? "",
+          "language": attributed?.attribute(.accessibilitySpeechLanguage, at: 0, effectiveRange: nil) as? String ?? "",
+        ])
       UIAccessibility.post(notification: .announcement, argument: words)
     }
   }
@@ -164,6 +175,7 @@ final class PlatoViewController: UIViewController {
     page.forgetPause()
     phase = .trying
     cantReach.show(.trying)
+    Trace.add("cantReach", cantReach.said)
     run { [self] answered in
       if answered { page.open(page.lastPage ?? home) } else { showCantReach(still: true) }
     }

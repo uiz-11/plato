@@ -564,7 +564,7 @@ final class OpeningTests: PlatoTestCase {
     tryAgain.tap()
     expect(app.buttons["Trying…"], within: 3)
     expect(still, within: 12)
-    XCTAssertEqual(trace.filter { $0["event"] == "announce" }.map { $0["words"] }, ["Still can't reach Plato."])
+    XCTAssertEqual(trace.filter { $0["event"] == "announce" }.map { $0["words"] }, ["Still can’t reach Plato."])
     expect(tryAgain)
     XCTAssertEqual(tryAgain.frame, button, "the button jumped")
     let middle = (cantReach.frame.minY + still.frame.maxY) / 2

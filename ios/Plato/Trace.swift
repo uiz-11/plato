@@ -32,6 +32,15 @@ import WebKit
     static let order = ProcessInfo.processInfo.environment["PLATO_TEST_RETRY_AT_CLICK"].flatMap(Self.init)
   }
 
+  /// v2.1 D54: `PLATO_TEST_FORGET_LANGUAGE=1` removes the language kept from an earlier launch, so a test starts from a
+  /// phone that never showed a Plato page.
+  enum ForgetLanguage {
+    static func run() {
+      guard ProcessInfo.processInfo.environment["PLATO_TEST_FORGET_LANGUAGE"] == "1" else { return }
+      UserDefaults.standard.removeObject(forKey: Words.key)
+    }
+  }
+
   /// v1.6 D53: `PLATO_TEST_LOOK`, `dark` or `light`, gives the app's window that look, whatever the Simulator has. The
   /// notifications `PLATO_TEST_LOOK.dark` and `PLATO_TEST_LOOK.light` change it while the app runs, as the phone can.
   @MainActor

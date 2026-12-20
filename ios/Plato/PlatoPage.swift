@@ -69,6 +69,8 @@ final class PlatoPage: UIView {
     let content = configuration.userContentController
     content.addUserScript(
       WKUserScript(source: PageScript.watchFetch, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    content.addUserScript(
+      WKUserScript(source: PageScript.language, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
     web = WKWebView(frame: .zero, configuration: configuration)
     super.init(frame: .zero)
     content.add(WeakHandler(self), name: PageScript.handler)
@@ -103,7 +105,7 @@ final class PlatoPage: UIView {
   /// D46: the pill 8 pt under [bottom], over the faded page.
   func showPill(under bottom: CGFloat) {
     pillTop.constant = bottom + 8
-    pill.isHidden = false
+    pill.show()
     web.alpha = 0.55
   }
 
@@ -345,7 +347,18 @@ extension PlatoPage: WKNavigationDelegate {
 extension PlatoPage: WKScriptMessageHandler {
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isSameOrigin(as: home) == true else { return }
-    delegate?.pageAsksForCheck(self)
+    // v2.1 D50: a string is about a fetch (D44); an object tells the page's language (D51); anything else is dropped.
+    if message.body is String {
+      delegate?.pageAsksForCheck(self)
+      return
+    }
+    let told = (message.body as? [String: Any])?["language"]
+    guard let language = (told as? String).flatMap(Words.Language.init) else {
+      Trace.add("ignored", ["language": (told as? String) ?? "none"])
+      return
+    }
+    Words.keep(language)
+    Trace.add("language", ["language": language.rawValue])
   }
 }
 

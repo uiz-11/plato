@@ -35,6 +35,21 @@ enum PageScript {
     })()
     """
 
+  /// v2.1 D50: the language of Plato's page, from `data-language` on `<html>` (never `lang`, which a page not Plato's
+  /// can carry too), told once when the page is ready and again each time it changes in place, as Settings' Language
+  /// select does. Told as it is, or null: the app keeps only `en` and `zh`, and the tests see what it dropped.
+  static let language = """
+    (() => {
+      const html = document.documentElement
+      const tell = () => {
+        const language = html.dataset.language ?? null
+        window.webkit.messageHandlers.\(handler).postMessage({ language })
+      }
+      tell()
+      new MutationObserver(tell).observe(html, { attributes: true, attributeFilter: ["data-language"] })
+    })()
+    """
+
   /// D46: the bottom of the header at the top of the page, in points from the web view's top, or null.
   static let headerBottom = """
     (() => {
