@@ -29,7 +29,7 @@ export const LIES_ON_LEN = 12
 export const LIES_ON_MARGIN = 0.5
 /** D29 */
 export const WORDS_CLEAR = 3
-/** plan: an arrow is at least 20 px long. */
+/** plan, D141: an arrow's line, its head not counted, is at least 20 px long. */
 export const MIN_ARROW = 20
 /** D30 */
 export const MAX_TRIES = 20000
@@ -37,7 +37,12 @@ export const MAX_TRIES = 20000
 export const MARGIN = 4
 
 const COLUMN_GAP = 18
-const SAME_LAYER_GAP = 32
+/**
+ * D142: two boxes in one column or row joined by an arrow stand this far
+ * apart, so the straight arrow between them is 35 − 2 × 3 − 9 = 20 px without
+ * its head.
+ */
+export const SAME_LAYER_GAP = 35
 const ROW_GAP = 44
 const ROW_GAP_WORDS = 64
 const ROW_SIDE_GAP = 24
@@ -312,8 +317,12 @@ const ruleChecks: Record<Rule, (d: Drawn) => boolean> = {
         words.every((o, j) => j === i || !rectsMeet(w, o, 1))
     )
   },
+  // D141: the line, from the start to the middle of the head's base as drawn.
   "arrow-too-short": (d) =>
-    d.arrows.every((a) => len(sub(a.tip, a.start)) >= MIN_ARROW),
+    d.arrows.every((a) => {
+      const [s, e] = lineOf(a)
+      return len(sub(e, s)) >= MIN_ARROW
+    }),
 }
 
 export const RULES = Object.keys(ruleChecks) as Rule[]
@@ -460,7 +469,7 @@ function unitOf(box: Box): Unit {
 
 type Side = "left" | "right" | "top" | "bottom"
 
-interface Placed {
+export interface Placed {
   boxes: DrawnBox[]
   /** Where each box's arrows start and end: its small box if it has one. */
   anchor: Map<string, DrawnBox>
@@ -506,7 +515,9 @@ function placeUnit(
 function placeLR(
   order: string[][],
   units: Map<string, Unit>,
-  arrows: Arrow[]
+  arrows: Arrow[],
+  sameLayerGap: number,
+  lowerSingles = false
 ): Placed | null {
   const k = order.length
   const colW = order.map((col) =>
@@ -520,7 +531,7 @@ function placeLR(
   order.forEach((col, i) => col.forEach((id) => layerOf.set(id, i)))
   const colGap = order.map((col) =>
     arrows.some((a) => col.includes(a.from) && col.includes(a.to))
-      ? SAME_LAYER_GAP
+      ? sameLayerGap
       : COLUMN_GAP
   )
   const heights = order.map(
@@ -531,6 +542,8 @@ function placeLR(
   let x = k > 1 ? EDGE : (CANVAS_W - colW[0]) / 2
   order.forEach((col, i) => {
     let y = (H - heights[i]) / 2
+    // D143: a column of one box stands half a place lower, between two boxes of the next.
+    if (lowerSingles && col.length === 1 && k > 1) y += (BOX_H + COLUMN_GAP) / 2
     for (const id of col) {
       const u = units.get(id)!
       const ux =
@@ -558,7 +571,8 @@ function placeLR(
 function placeTB(
   order: string[][],
   units: Map<string, Unit>,
-  arrows: Arrow[]
+  arrows: Arrow[],
+  sameLayerGap: number
 ): Placed | null {
   const room = CANVAS_W - 2 * EDGE
   const wordsOnArrows = arrows.some((a) => a.words)
@@ -572,7 +586,7 @@ function placeTB(
     )
     const need = inRow.length
       ? Math.max(
-          SAME_LAYER_GAP,
+          sameLayerGap,
           ...inRow.map((a) => (a.words ? Math.ceil(pxOf(a.words)) + 4 : 0))
         )
       : ROW_SIDE_GAP
@@ -588,6 +602,96 @@ function placeTB(
     y += BOX_H + (wordsOnArrows ? ROW_GAP_WORDS : ROW_GAP)
   }
   return out
+}
+
+/**
+ * D145: a small box faces its arrows. Each box with a small box counts the
+ * other ends of its arrows, in and out, left or right of it by the centre of
+ * the other box and its small box together against the centre of its own; one
+ * straight above or below counts on neither side. The small box goes to the
+ * side with more; a tie, or none, keeps the side it was placed on (`main`'s).
+ * Decided once from the places given: the span of a box and its small box is
+ * the same on either side, so nothing else moves.
+ */
+export function facing(p: Placed, arrows: Arrow[]): Placed {
+  const spans = new Map<string, { x: number; c: number }>()
+  for (const b of p.boxes) {
+    const s = spans.get(b.id)
+    const x0 = Math.min(b.x, s?.x ?? b.x)
+    const x1 = Math.max(b.x + b.w, s ? 2 * s.c - s.x : b.x + b.w)
+    spans.set(b.id, { x: x0, c: (x0 + x1) / 2 })
+  }
+  const boxes = p.boxes.map((b) => ({ ...b }))
+  const anchor = new Map<string, DrawnBox>()
+  for (const b of boxes) if (b.small || !anchor.has(b.id)) anchor.set(b.id, b)
+  for (const main of boxes) {
+    const small = anchor.get(main.id)!
+    if (main.small || small === main) continue
+    const own = spans.get(main.id)!
+    let left = 0
+    let right = 0
+    for (const a of arrows) {
+      const other = a.from === main.id ? a.to : a.to === main.id ? a.from : null
+      if (other === null) continue
+      const dx = spans.get(other)!.c - own.c
+      if (dx < -1e-6) left++
+      else if (dx > 1e-6) right++
+    }
+    const wasLeft = small.x < main.x
+    const toLeft = left > right ? true : right > left ? false : wasLeft
+    if (toLeft === wasLeft) continue
+    if (toLeft) {
+      small.x = own.x
+      main.x = own.x + small.w + SMALL_GAP
+    } else {
+      main.x = own.x
+      small.x = own.x + main.w + SMALL_GAP
+    }
+  }
+  return { boxes, anchor }
+}
+
+/**
+ * D144: one box over two. A box qualifies when exactly two arrows leave it, to
+ * A and B, and an arrow joins A and B either way; arrows into it do not count.
+ * For each qualifying box in the tutor's order, the orders to try top to
+ * bottom: layers by the shortest way from a start (D27's second), then A and B
+ * both one layer under the box; in their row the box the arrow between them
+ * leaves stands at once on the left of the other (with arrows both ways, the
+ * first of the two in the tutor's order); fewest crossings first.
+ */
+export function overTwo(ids: string[], arrows: Arrow[]): string[][][] {
+  const out: string[][][] = []
+  for (const x of ids) {
+    const outs = arrows.filter((a) => a.from === x).map((a) => a.to)
+    if (outs.length !== 2) continue
+    const [A, B] = outs
+    const ab = arrows.some((a) => a.from === A && a.to === B)
+    const ba = arrows.some((a) => a.from === B && a.to === A)
+    if (!ab && !ba) continue
+    const left =
+      ab && ba ? (ids.indexOf(A) < ids.indexOf(B) ? A : B) : ab ? A : B
+    const right = left === A ? B : A
+    const r = shortestRanks(ids, arrows)
+    r.set(A, r.get(x)! + 1)
+    r.set(B, r.get(x)! + 1)
+    for (const o of ordersOf(layersOf(ids, r), arrows))
+      if (
+        o.some(
+          (l) => l.indexOf(right) === l.indexOf(left) + 1 && l.includes(left)
+        )
+      )
+        out.push(o)
+  }
+  return out
+}
+
+/** D27: every order of the layers, fewest crossings first, then the tutor's order. */
+function ordersOf(layers: string[][], arrows: Arrow[]): string[][][] {
+  return product(layers.map((l) => permutations(l)))
+    .map((o, i) => ({ o, i, c: crossings(o, arrows) }))
+    .sort((a, b) => a.c - b.c || a.i - b.i)
+    .map((x) => x.o)
 }
 
 const centre = (r: Rect): Pt => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
@@ -832,13 +936,38 @@ const BEFORE_WORDS: Rule[] = [
 ]
 
 /**
+ * Tests only: the app never passes these. Unset, the layout is the app's.
+ * (D142, D146, D147)
+ */
+export interface TestOptions {
+  /** D142's gap; the app's is SAME_LAYER_GAP. */
+  sameLayerGap?: number
+  /** `main`'s arrow-too-short, from the start to the tip (before D141). */
+  headCounted?: boolean
+  /** false leaves out D143's last try. */
+  lowerSingles?: boolean
+  /** Replaces D144's `overTwo`. */
+  overTwo?: typeof overTwo
+  /** Replaces D145's `facing`. */
+  facing?: typeof facing
+}
+
+/**
  * plan, Diagrams: tries left to right, then top to bottom, in 340 px, and takes
  * the first layout that passes every check; otherwise the description shows.
+ * D144's layout is tried before the others, and D143's after them.
  */
 export function layoutDiagram(
   d: DiagramInput,
-  opts: { maxTries?: number; trace?: (why: string) => void } = {}
+  opts: {
+    maxTries?: number
+    trace?: (why: string) => void
+    test?: TestOptions
+  } = {}
 ): Layout {
+  const t = opts.test ?? {}
+  const gap = t.sameLayerGap ?? SAME_LAYER_GAP
+  const face = t.facing ?? facing
   const budget = { left: opts.maxTries ?? MAX_TRIES }
   const used = () => (opts.maxTries ?? MAX_TRIES) - budget.left
   const no = (reason: NotDrawn["reason"]): NotDrawn => ({
@@ -846,6 +975,10 @@ export function layoutDiagram(
     reason,
     tries: used(),
   })
+  const passes = (r: Rule, p: Drawn) =>
+    r === "arrow-too-short" && t.headCounted
+      ? p.arrows.every((a) => len(sub(a.tip, a.start)) >= MIN_ARROW)
+      : ruleChecks[r](p)
 
   // D30: shown without trying a layout.
   if (
@@ -864,52 +997,79 @@ export function layoutDiagram(
   const units = new Map(d.boxes.map((b) => [b.id, unitOf(b)]))
   const ids = d.boxes.map((b) => b.id)
 
-  // plan: boxes without any arrow stand in one column, in the order given.
-  // That needs no branch of its own: with no arrows every box has rank 0, so
-  // LR puts them all in one column, and with no crossings the tutor's order
-  // wins.
-  const tried = new Set<string>()
+  /** One order: placed, its small boxes turned (D145), its arrows drawn and checked. */
+  const attempt = (
+    dir: Drawn["direction"],
+    o: string[][],
+    lowerSingles = false
+  ): Drawn | null => {
+    const first =
+      dir === "LR"
+        ? placeLR(o, units, d.arrows, gap, lowerSingles)
+        : placeTB(o, units, d.arrows, gap)
+    if (!first) {
+      opts.trace?.(`${dir} ${JSON.stringify(o)}: too wide`)
+      return null
+    }
+    const placed = face(first, d.arrows)
+    for (const sides of ["facing", "crowded", "exit"] as const) {
+      const arrows = drawArrows(placed, d.arrows, dir, sides)
+      const probe: Drawn = {
+        kind: "drawn",
+        width: CANVAS_W,
+        height: 0,
+        direction: dir,
+        boxes: placed.boxes,
+        arrows,
+        tries: 0,
+      }
+      const broken = BEFORE_WORDS.find((r) => !passes(r, probe))
+      if (broken) {
+        opts.trace?.(`${dir} ${JSON.stringify(o)}: ${broken}`)
+        continue
+      }
+      if (!placeWords(placed.boxes, arrows, d.arrows, budget)) {
+        opts.trace?.(`${dir} ${JSON.stringify(o)}: arrow-words-touch`)
+        continue
+      }
+      return finish(placed.boxes, arrows, dir, used())
+    }
+    return null
+  }
+
   try {
+    // D144: one box over two, first.
+    for (const o of (t.overTwo ?? overTwo)(ids, d.arrows)) {
+      const r = attempt("TB", o)
+      if (r) return r
+    }
+    // plan: boxes without any arrow stand in one column, in the order given.
+    // That needs no branch of its own: with no arrows every box has rank 0, so
+    // LR puts them all in one column, and with no crossings the tutor's order
+    // wins.
+    const tried = new Set<string>()
     for (const dir of ["LR", "TB"] as const)
       for (const ranks of [longestRanks, shortestRanks, distanceRanks]) {
         const layers = layersOf(ids, ranks(ids, d.arrows))
         const key = dir + JSON.stringify(layers)
         if (tried.has(key)) continue
         tried.add(key)
-        const orders = product(layers.map((l) => permutations(l)))
-          .map((o, i) => ({ o, i, c: crossings(o, d.arrows) }))
-          .sort((a, b) => a.c - b.c || a.i - b.i)
-        for (const { o } of orders) {
-          const placed =
-            dir === "LR"
-              ? placeLR(o, units, d.arrows)
-              : placeTB(o, units, d.arrows)
-          if (!placed) {
-            opts.trace?.(`${dir} ${JSON.stringify(o)}: too wide`)
-            continue
-          }
-          for (const sides of ["facing", "crowded", "exit"] as const) {
-            const arrows = drawArrows(placed, d.arrows, dir, sides)
-            const probe: Drawn = {
-              kind: "drawn",
-              width: CANVAS_W,
-              height: 0,
-              direction: dir,
-              boxes: placed.boxes,
-              arrows,
-              tries: 0,
-            }
-            const broken = BEFORE_WORDS.find((r) => !ruleChecks[r](probe))
-            if (broken) {
-              opts.trace?.(`${dir} ${JSON.stringify(o)}: ${broken}`)
-              continue
-            }
-            if (!placeWords(placed.boxes, arrows, d.arrows, budget)) {
-              opts.trace?.(`${dir} ${JSON.stringify(o)}: arrow-words-touch`)
-              continue
-            }
-            return finish(placed.boxes, arrows, dir, used())
-          }
+        for (const o of ordersOf(layers, d.arrows)) {
+          const r = attempt(dir, o)
+          if (r) return r
+        }
+      }
+    // D143: last, left to right with each column of one box half a place lower.
+    if (t.lowerSingles ?? true)
+      for (const ranks of [longestRanks, shortestRanks, distanceRanks]) {
+        const layers = layersOf(ids, ranks(ids, d.arrows))
+        const key = "LR-lower" + JSON.stringify(layers)
+        if (tried.has(key)) continue
+        tried.add(key)
+        if (layers.length < 2 || !layers.some((l) => l.length === 1)) continue
+        for (const o of ordersOf(layers, d.arrows)) {
+          const r = attempt("LR", o, true)
+          if (r) return r
         }
       }
   } catch (e) {

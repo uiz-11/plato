@@ -295,26 +295,27 @@ export function madeUp(seed = MADE_UP_SEED): MadeUp[] {
 
 /**
  * D30: a diagram whose words on arrows are placed only after more than 20,000
- * tries (made-up 914 of seed 4, kept as it was found).
+ * tries (made-up 819 of seed 7, kept as it was found). T014: seed 4's 914,
+ * used before, is drawn at once by D144's one box over two.
  */
 export const SLOW: Fixture = {
   name: "slow",
   boxes: [
-    { id: "b0", words: "是分在" },
-    { id: "b1", words: "可用出于人大不a" },
-    { id: "b2", words: "时人a" },
-    { id: "b3", words: "有a" },
-    { id: "b4", words: "时" },
-    { id: "b5", words: "会a" },
+    { id: "b0", words: "mpnvfvADDhhRda" },
+    { id: "b1", words: "gfdLkLW" },
+    { id: "b2", words: "HaSeEdwbdbWfkHvS" },
+    { id: "b3", words: "HAWwkDDALLc" },
+    { id: "b4", words: "rbnHSrw" },
+    { id: "b5", words: "NepIiL" },
   ],
   arrows: [
-    { from: "b1", to: "b0", words: "作成上a" },
-    { from: "b2", to: "b1", words: "用有们作生就不" },
-    { from: "b3", to: "b0", words: "上有和以分我大" },
-    { from: "b3", to: "b4", words: "一为a" },
-    { from: "b0", to: "b5", words: "对一" },
-    { from: "b5", to: "b3", words: "我就是a" },
-    { from: "b5", to: "b4", words: "在的a" },
+    { from: "b0", to: "b1", words: "Nphnifv" },
+    { from: "b2", to: "b1" },
+    { from: "b3", to: "b0" },
+    { from: "b0", to: "b4", words: "pgNDRTyeLOSwnbo" },
+    { from: "b5", to: "b0" },
+    { from: "b0", to: "b2", words: "gT" },
+    { from: "b0", to: "b3", words: "rmusANHObeya" },
   ],
   description: "A diagram that takes many tries.",
 }
@@ -338,3 +339,91 @@ export const LOOKS: Fixture = {
   ],
   description: "Every look of a box.",
 }
+
+/** D147, One box over two: Billing over Auth and Logs, Auth to Logs, with a fourth box; not F15. */
+export const OVER_TWO: Fixture = {
+  name: "Over two",
+  boxes: boxes(
+    ["x", "Billing"],
+    ["p", "Auth"],
+    ["q", "Logs"],
+    ["s", "Payments"]
+  ),
+  arrows: arrows("x>p x>q p>q s>x"),
+  description:
+    "Payments asks Billing, which asks Auth and Logs; Auth tells Logs.",
+}
+
+/** D147: its mirror, Auth and Logs given in the other order; Auth still stands on the left. */
+export const OVER_TWO_MIRROR: Fixture = {
+  ...OVER_TWO,
+  name: "Over two, mirror",
+  boxes: [0, 2, 1, 3].map((i) => OVER_TWO.boxes[i]),
+}
+
+/**
+ * D144: a box over two whose two are too wide for one row (16 of the widest
+ * lower-case letters each), so another layout draws it.
+ */
+export const OVER_TWO_TOO_WIDE: Fixture = {
+  name: "Over two, too wide",
+  boxes: boxes(["x", "Billing"], ["p", "n".repeat(16)], ["q", "m".repeat(16)]),
+  arrows: arrows("x>p x>q p>q"),
+  description: "Billing asks two wide boxes, and the first tells the second.",
+}
+
+/** D144: diagrams it does not apply to. */
+export const NOT_OVER_TWO: Fixture[] = [
+  {
+    name: "Two arrows into a box",
+    boxes: boxes(["x", "Billing"], ["p", "Auth"], ["q", "Logs"], ["r", "Mail"]),
+    arrows: arrows("p>x q>x p>q p>r"),
+    description: "Auth and Logs tell Billing; Auth tells Logs and Mail.",
+  },
+  {
+    name: "A third arrow out",
+    boxes: boxes(["x", "Billing"], ["p", "Auth"], ["q", "Logs"], ["r", "Mail"]),
+    arrows: arrows("x>p x>q x>r p>q"),
+    description: "Billing asks Auth, Logs and Mail; Auth tells Logs.",
+  },
+  {
+    name: "Joined only through another",
+    boxes: boxes(["x", "Billing"], ["p", "Auth"], ["q", "Logs"], ["r", "Mail"]),
+    arrows: arrows("x>p x>q p>r r>q"),
+    description: "Billing asks Auth and Logs; Auth tells Logs through Mail.",
+  },
+]
+
+/**
+ * D147, A small box faces its arrows, drawn top to bottom: Billing's proxy
+ * faces Mail's, up and to its left, where `main` put it on the right.
+ */
+export const FACING: Fixture = {
+  name: "Facing",
+  boxes: boxes(
+    ["a", "Users"],
+    ["b", "Mail", undefined, "proxy", q],
+    ["c", "Billing", undefined, "proxy", q],
+    ["d", "Queue"],
+    ["e", "Cache"]
+  ),
+  arrows: arrows("b>c a>e a>d a>b e>d"),
+  description: "Users asks Mail, Queue and Cache; Mail's proxy asks Billing's.",
+}
+
+/** D147: its mirror, the arrow between the proxies the other way, so each takes the other side. */
+export const FACING_MIRROR: Fixture = {
+  ...FACING,
+  name: "Facing, mirror",
+  arrows: arrows("c>b a>e a>d a>b e>d"),
+}
+
+/** T014's diagrams, shown on /test/diagrams?set=rules. */
+export const RULE_FIXTURES: Fixture[] = [
+  OVER_TWO,
+  OVER_TWO_MIRROR,
+  OVER_TWO_TOO_WIDE,
+  ...NOT_OVER_TWO,
+  FACING,
+  FACING_MIRROR,
+]

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test"
 import {
   MADE_UP_SEED,
   NAMED,
+  RULE_FIXTURES,
   SLOW,
   madeUp,
   shapes,
@@ -330,6 +331,99 @@ for (const width of [390, 320]) {
     }
     console.log(lines.join("\n"))
     expect(drawn.size).toBeGreaterThanOrEqual(800)
+  })
+}
+
+// v2 T014: lines without their heads (D141), one box over two (D144) and a
+// small box that faces its arrows (D145), measured on the drawn page.
+for (const width of [390, 320]) {
+  test(`T014's diagrams are drawn and pass every check at ${width} px`, async ({
+    page,
+  }) => {
+    await open(page, "rules", width)
+    const seen = await measure(page)
+    expect(seen.map((s) => s.name)).toEqual(RULE_FIXTURES.map((f) => f.name))
+    for (const s of seen)
+      expect(s, s.name).toMatchObject({ kind: "drawn", problems: [] })
+  })
+
+  test(`every arrow's line, its head not counted, is 20 px or more at ${width} px`, async ({
+    page,
+  }) => {
+    for (const set of ["named", "shapes", "rules"]) {
+      await open(page, set, width)
+      const short = await page.evaluate(() => {
+        const out: string[] = []
+        for (const svg of document.querySelectorAll<SVGSVGElement>(
+          "svg[data-diagram=drawn]"
+        )) {
+          const k =
+            svg.getBoundingClientRect().width / svg.viewBox.baseVal.width
+          const ctm = svg.getScreenCTM()!
+          for (const g of svg.querySelectorAll("[data-arrow]")) {
+            const n = (
+              g
+                .querySelector("[data-part=line]")!
+                .getAttribute("d")!
+                .match(/-?\d+(\.\d+)?(e-?\d+)?/g) ?? []
+            ).map(Number)
+            const a = new DOMPoint(n[0], n[1]).matrixTransform(ctm)
+            const b = new DOMPoint(n[2], n[3]).matrixTransform(ctm)
+            const l = Math.hypot(b.x - a.x, b.y - a.y) / k
+            if (l < 20 - 0.05)
+              out.push(
+                `${svg.closest("[data-fixture]")!.getAttribute("data-fixture")} ${g.getAttribute("data-arrow")}: ${l.toFixed(2)}`
+              )
+          }
+        }
+        return out
+      })
+      expect(short, set).toEqual([])
+    }
+  })
+
+  test(`F15 is drawn as the wireframes draw it at ${width} px`, async ({
+    page,
+  }) => {
+    await open(page, "named", width)
+    const f15 = page.locator("[data-fixture=F15]")
+    const svg = f15.locator("svg")
+    const k = await svg.evaluate(
+      (s: SVGSVGElement) =>
+        s.getBoundingClientRect().width / s.viewBox.baseVal.width
+    )
+    const rect = async (sel: string) => {
+      const r = (await f15.locator(`${sel} rect`).boundingBox())!
+      return { x: r.x / k, y: r.y / k, w: r.width / k, h: r.height / k }
+    }
+    const i = await rect("[data-box=i]:not([data-small])")
+    const o = await rect("[data-box=o]:not([data-small])")
+    const m = await rect("[data-box=m]:not([data-small])")
+    const po = await rect("[data-box=o][data-small]")
+    const pm = await rect("[data-box=m][data-small]")
+    // istiod above, Orders and Maps in one row below it, Orders on the left.
+    expect(i.y + i.h).toBeLessThan(o.y)
+    expect(Math.abs(o.y - m.y)).toBeLessThan(0.5)
+    expect(o.x + o.w).toBeLessThan(m.x)
+    // Orders' proxy on its right, Maps' on its left, at one height.
+    expect(po.x).toBeGreaterThan(o.x + o.w)
+    expect(pm.x + pm.w).toBeLessThan(m.x)
+    expect(Math.abs(po.y + po.h / 2 - (pm.y + pm.h / 2))).toBeLessThanOrEqual(
+      0.5
+    )
+    // The arrow between them, 20 px or more without its head.
+    const line = await f15
+      .locator("[data-arrow='o>m'] [data-part=line]")
+      .evaluate((p: SVGPathElement) => {
+        const n = (
+          p.getAttribute("d")!.match(/-?\d+(\.\d+)?(e-?\d+)?/g) ?? []
+        ).map(Number)
+        const ctm = p.ownerSVGElement!.getScreenCTM()!
+        const a = new DOMPoint(n[0], n[1]).matrixTransform(ctm)
+        const b = new DOMPoint(n[2], n[3]).matrixTransform(ctm)
+        return Math.hypot(b.x - a.x, b.y - a.y)
+      })
+    expect(line / k).toBeGreaterThanOrEqual(20)
   })
 }
 

@@ -6,6 +6,7 @@ import { Diagram } from "@/components/plato/tutor/diagram"
 import {
   LOOKS,
   NAMED,
+  RULE_FIXTURES,
   SLOW,
   madeUp,
   shapes,
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: "Diagrams" }
 /**
  * v2 T003, D32: the diagrams the tests measure, drawn by the lesson's own
  * component, test hooks only. `?set=named` (the default: the task's, every look, and one that
- * shows its description), `shapes` or `made`;
+ * shows its description), `shapes`, `made` or `rules` (T014's);
  * `made` takes `from` and `to` to show a part of the 1,000.
  */
 export default async function Page(props: PageProps<"/test/diagrams">) {
@@ -28,6 +29,7 @@ export default async function Page(props: PageProps<"/test/diagrams">) {
   const { set, from, to } = await props.searchParams
   let list: Fixture[]
   if (set === "shapes") list = shapes()
+  else if (set === "rules") list = RULE_FIXTURES
   else if (set === "made") {
     const all = madeUp()
     list = all.slice(
