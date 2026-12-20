@@ -324,6 +324,11 @@ describe("D143: made-up diagrams lost and gained against main", () => {
         const shortest = Math.min(...m.arrows.map(lineLength))
         expect(shortest).toBeCloseTo(why[1], 2)
         expect(shortest, f.name).toBeLessThan(20)
+        // Not D145's loss: with D145 removed it is still not drawn.
+        expect(
+          layoutDiagram(f, { test: { facing: (p) => p } }).kind,
+          f.name
+        ).not.toBe("drawn")
       } else {
         expect(
           layoutDiagram(f, { test: { facing: (p) => p } }).kind,
