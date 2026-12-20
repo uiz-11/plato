@@ -32,12 +32,6 @@ import WebKit
     static let order = ProcessInfo.processInfo.environment["PLATO_TEST_RETRY_AT_CLICK"].flatMap(Self.init)
   }
 
-  /// v1.6 D53: `PLATO_TEST_SHEET_PILL` is the seconds until the pill of an empty Sources sheet, in place of
-  /// [Reach.sheetPillAfter]: on a slow computer no sheet has its page before that.
-  enum SheetPill {
-    static let after = ProcessInfo.processInfo.environment["PLATO_TEST_SHEET_PILL"].flatMap { TimeInterval($0) }
-  }
-
   /// v1.6 D53: `PLATO_TEST_LOOK`, `dark` or `light`, gives the app's window that look, whatever the Simulator has. The
   /// notifications `PLATO_TEST_LOOK.dark` and `PLATO_TEST_LOOK.light` change it while the app runs, as the phone can.
   @MainActor

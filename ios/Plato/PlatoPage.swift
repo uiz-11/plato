@@ -63,13 +63,12 @@ final class PlatoPage: UIView {
     return url
   }
 
-  init(home: URL, scripts: [WKUserScript] = []) {
+  init(home: URL) {
     self.home = home
     let configuration = WKWebViewConfiguration()
     let content = configuration.userContentController
     content.addUserScript(
       WKUserScript(source: PageScript.watchFetch, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    scripts.forEach(content.addUserScript)
     web = WKWebView(frame: .zero, configuration: configuration)
     super.init(frame: .zero)
     content.add(WeakHandler(self), name: PageScript.handler)

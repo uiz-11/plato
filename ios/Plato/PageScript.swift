@@ -45,36 +45,4 @@ enum PageScript {
       return bottoms.length ? Math.max(...bottoms) : null
     })()
     """
-
-  /// D52, in the sheet: only the sources show, and the page moves to the one tapped once its row is drawn, as the
-  /// row comes after the page has looked for its `#`. Without `EventSource`, Plato opens no event stream, so a build's
-  /// notice waits for a page of the main web view and is not taken as seen here.
-  static let onlySources = """
-    (() => {
-      window.EventSource = undefined
-      const style = document.createElement("style")
-      const hidden = ["phone-header", "phone-tabs", "build-line", "course-header", "course-tabs",
-        "connection-notice"].map((slot) => `[data-slot="${slot}"]`)
-      hidden.push('a[href="#main"]')
-      style.textContent = hidden.join() + "{display:none!important} main{padding-bottom:0!important}"
-      document.documentElement.append(style)
-
-      const id = decodeURIComponent(location.hash.slice(1))
-      if (!id) return
-      const end = Date.now() + 10000
-      let moved = false
-      const timer = setInterval(() => {
-        if (Date.now() > end) return clearInterval(timer)
-        const row = document.getElementById(id)
-        // A row still hidden can be the target already, and stops being it when it is moved into the page.
-        if (!row || row.getBoundingClientRect().height === 0) return
-        if (moved && row.matches(":target")) {
-          if (document.readyState === "complete") clearInterval(timer)
-          return
-        }
-        moved = true
-        location.replace(location.hash)
-      }, 50)
-    })()
-    """
 }
