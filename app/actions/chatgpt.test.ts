@@ -94,7 +94,7 @@ describe("connecting on the learner's computer", () => {
 
     const back = await viaChatGPT(result)
     expect(back.toString()).toBe(
-      "http://localhost:3000/settings?chatgpt=connected"
+      "http://localhost:3000/settings/connections?chatgpt=connected"
     )
     expect(chatgpt.status()).toMatchObject({
       state: "connected",
@@ -193,7 +193,7 @@ describe("connecting on the learner's computer", () => {
     )
     const location = new URL(res.headers.get("location")!)
     expect(location.pathname + location.search).toBe(
-      "/settings?chatgpt=expired"
+      "/settings/connections?chatgpt=expired"
     )
     expect(chatgpt.status().registrations).toEqual([])
   })
