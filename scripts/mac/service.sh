@@ -102,7 +102,6 @@ install() {
     commit=$(make_release) || exit 1
     relink "releases/$commit" "$HOME_DIR/current" || die "could not link current"
   fi
-  download_chromium
   plist >"$PLIST"
   start
 }

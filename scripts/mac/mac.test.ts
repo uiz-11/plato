@@ -40,7 +40,7 @@ beforeEach(() => {
   writeFileSync(
     join(bin, "node"),
     `#!/bin/bash
-echo "$(pwd -P) $HOSTNAME $PORT $PLATO_SERVICE $PLATO_DB_PATH $PLAYWRIGHT_BROWSERS_PATH $PLATO_PASSCODE" >> "$PLATO_MAC_HOME/started"
+echo "$(pwd -P) $HOSTNAME $PORT $PLATO_SERVICE $PLATO_DB_PATH $PLATO_PASSCODE" >> "$PLATO_MAC_HOME/started"
 `
   )
   chmodSync(join(bin, "node"), 0o755)
@@ -71,7 +71,6 @@ function env(extra: Record<string, string> = {}) {
     PLATO_MAC_HOME: home,
     PLATO_MAC_SOURCE: repo,
     PLATO_MAC_SKIP_BUILD: "1",
-    PLATO_MAC_SKIP_CHROMIUM: "1",
     PLATO_MAC_PORT: "3999",
     // Never the real label: a test that reached `launchctl` would load a job
     // in the real user's session.
@@ -122,7 +121,7 @@ describe("run.sh", () => {
     expect(start().status).toBe(0)
     const real = join(readlinkSync(join(home, "current")))
     expect(started()).toEqual([
-      `${join(home, "releases/a")} 127.0.0.1 3999 1 ${join(home, "data/plato.db")} ${join(home, "browsers")} pass`,
+      `${join(home, "releases/a")} 127.0.0.1 3999 1 ${join(home, "data/plato.db")} pass`,
     ])
     expect(real).toBe("releases/a")
   })

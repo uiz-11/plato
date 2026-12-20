@@ -5,7 +5,6 @@ set -u
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 [ -L "$HOME_DIR/current" ] || die "no service is installed in $HOME_DIR"
 commit=$(make_release) || exit 1
-download_chromium
 if [ "$(readlink "$HOME_DIR/current")" = "releases/$commit" ]; then
   # A release staged before is not wanted any more.
   if [ -L "$HOME_DIR/next" ]; then

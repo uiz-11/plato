@@ -57,6 +57,5 @@ export PORT=${PLATO_MAC_PORT:-3000}
 export NODE_ENV=production
 export PLATO_SERVICE=1
 export PLATO_DB_PATH="$D/data/plato.db"
-export PLAYWRIGHT_BROWSERS_PATH="$D/browsers"
 cd current || exit 1
 exec "${PLATO_NODE:-/opt/homebrew/bin/node}" server.js
