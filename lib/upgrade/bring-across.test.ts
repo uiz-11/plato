@@ -332,6 +332,21 @@ describe("refusals write nothing (D163)", () => {
     }
   })
 
+  it("the learner's Plato running on its real file, the script given a link to it", () => {
+    mkdirSync(join(dir, "via-link"))
+    const link = join(dir, "via-link", "plato.db")
+    symlinkSync(to, link)
+    const lock = takeLock(to)
+    try {
+      const before = dump(to)
+      expect(() => run({ to: link })).toThrow(/Plato is running/)
+      expect(dump(to)).toEqual(before)
+      expect(backups()).toEqual([])
+    } finally {
+      lock.close()
+    }
+  })
+
   it("the same file twice", () => {
     expect(() => run({ from: to })).toThrow(/same file/)
   })
