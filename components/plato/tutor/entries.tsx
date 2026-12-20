@@ -15,7 +15,7 @@ export function Entry({ entry }: { entry: EntryView }) {
     return (
       <div
         data-entry="learner"
-        className="border-l-[3px] border-foreground/70 pl-3"
+        className="border-l-[3px] border-foreground/70 pl-3 text-sm leading-relaxed"
       >
         <div className="text-xs text-muted-foreground">{words.you}</div>
         <div className="break-words whitespace-pre-wrap">{str(entry.text)}</div>
@@ -25,7 +25,7 @@ export function Entry({ entry }: { entry: EntryView }) {
     case "question":
       return (
         <div data-entry="question">
-          <Prose className="font-bold">{str(entry.text)}</Prose>
+          <Prose className="font-semibold">{str(entry.text)}</Prose>
         </div>
       )
     case "diagram":
@@ -44,7 +44,7 @@ export function Entry({ entry }: { entry: EntryView }) {
     case "outline": {
       const points = Array.isArray(entry.points) ? entry.points : []
       return (
-        <div data-entry="outline">
+        <div data-entry="outline" className="text-sm leading-relaxed">
           <ol className="list-decimal pl-6">
             {points.map((p, i) => (
               <li key={i}>{str(p)}</li>
