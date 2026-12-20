@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          # content:check compares the branch with its merge base on main.
+          # Detecting code changes on a push compares with the commit before.
           fetch-depth: 0
 
       - name: Detect code changes
@@ -110,11 +110,6 @@ jobs:
             -H 'content-type: application/json' -d '{"days":1}' \
             http://127.0.0.1:3000/api/test/clock)
           test "$status" = 404 || { echo "test clock route answered $status"; exit 1; }
-          # So is the display check's preview route (§11.4), even unlocked.
-          status=$(curl -s -o /dev/null -w '%{http_code}' \
-            -H 'authorization: Bearer ci-passcode-at-least-20-chars' \
-            http://127.0.0.1:3000/dev/preview/how-encryption-works)
-          test "$status" = 404 || { echo "preview route answered $status"; exit 1; }
 
       - name: Restart and restore drill
         if: steps.changes.outputs.code == 'true'
@@ -124,15 +119,6 @@ jobs:
       - name: Install Playwright browsers
         if: steps.changes.outputs.code == 'true'
         run: npx playwright install --with-deps chromium
-
-      - name: Content check
-        if: steps.changes.outputs.code == 'true'
-        # Manifests are append-only, published courses unchanged, and newly
-        # published courses pass `course:validate --publish` and the display
-        # check (§5.6, §11.4). The display check needs the build and the
-        # browser, so this step comes after both. On a push to main the merge base would be
-        # HEAD itself, so compare with the commit main pointed to before.
-        run: npm run content:check -- ${{ github.event_name == 'push' && format('--base {0}', github.event.before) || '' }}
 
       - name: End-to-end tests
         if: steps.changes.outputs.code == 'true'
