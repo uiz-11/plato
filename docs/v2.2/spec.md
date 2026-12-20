@@ -54,7 +54,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
 
 ### Functional Requirements
 
-- **FR-001** — Wherever the learner writes to the tutor, on the computer and in the phone app, Plato MUST offer a microphone next to the box.
+- **FR-001** — Wherever the learner writes to the tutor, on the computer and in the phone app, Plato MUST offer a microphone with the box; where it sits is the wireframes'.
   - A tap starts listening; a second tap stops it. While it listens, Plato shows that it is listening and for how long.
   - Listening stops by itself after 2 minutes. The text of those 2 minutes goes into the box.
   - While listening, **Send** can be pressed even when the box is empty. It stops listening and adds the text, and sends nothing; the learner sends once more.
