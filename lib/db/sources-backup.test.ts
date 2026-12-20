@@ -29,8 +29,8 @@ import { migrate, migrationsFolder } from "./migrate"
 
 // Source stores and partial courses in a backup (v1.2 T003; D22–D24).
 //
-// v2 builds no courses (T012), but a v1.6 database and its built courses are
-// still backed up before the upgrade (T010) and can be restored, so this
+// v2 builds no courses (T012), but `db:backup` still copies a v1.6 volume's
+// built courses and source stores, and a restore brings them back, so this
 // code stays. The course's files are written here as the copy sees them:
 // only their names matter, so each holds a placeholder.
 
