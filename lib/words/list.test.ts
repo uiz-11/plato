@@ -196,6 +196,11 @@ describe("the writing rules (FR-005)", () => {
     ],
     [
       "space between Chinese and a Latin word or number",
+      "b2",
+      line("Title", "x", "ChatGPT额度"),
+    ],
+    [
+      "space between Chinese and a Latin word or number",
       "b",
       line("Title", "x", "用ChatGPT"),
     ],

@@ -208,6 +208,10 @@ test.describe("the Language select", () => {
     await expect(select(page)).toHaveValue("en")
     await expect.poll(() => stored()).toBe("en")
     expect((await hooks(request, {})).received).toEqual(["zh", "en"])
+    // The last pick is what a reload shows.
+    await page.reload()
+    await expect(select(page)).toHaveValue("en")
+    await expect(html(page)).toHaveAttribute("lang", "en")
   })
 
   test("two quick picks that end on zh also end on zh", async ({
@@ -225,6 +229,9 @@ test.describe("the Language select", () => {
     await expect(select(page)).toHaveValue("zh")
     expect(stored()).toBe("zh")
     expect((await hooks(request, {})).received).toEqual(["zh"])
+    await page.reload()
+    await expect(select(page)).toHaveValue("zh")
+    await expect(html(page)).toHaveAttribute("lang", "zh-Hans")
   })
 })
 
