@@ -173,6 +173,15 @@
 .plato-prose strong {
   font-weight: 600;
 }
+/* Code in the tutor's text, as v1's Read page drew it (v2 wireframe B1):
+   Geist Mono on the muted ground; in a sentence 0.85 of the text's size, on
+   its own 12 px with 19.5 px lines and 12 px inside on every side. */
+.plato-prose :not(pre) > code {
+  @apply rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.85em];
+}
+.plato-prose pre {
+  @apply rounded-md bg-muted p-3 font-mono text-xs leading-relaxed;
+}
 /* A code block wider than the column scrolls sideways inside its block, and a
    long word in a line of text breaks instead of widening the page. */
 .plato-prose pre {

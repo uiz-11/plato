@@ -111,3 +111,65 @@ test("the note and the whole page draw the lesson's text the same: 14 px, bold a
   expect(await type(entries.nth(1).locator("p"))).toEqual(bold)
   expect(await type(entries.nth(2).getByText("To the proxy"))).toEqual(text)
 })
+
+test("code in the tutor's text is Geist Mono on the muted ground: 0.85 of the text in a sentence, 12 px on its own @phone", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  const entries = [
+    {
+      who: "tutor",
+      kind: "text",
+      text: "Run `terraform plan` first.\n\n```\nterraform plan\n```",
+    },
+  ]
+  expect(
+    (await s.seed(s.lessonSeed({ title: "Terraform", entries }))).status
+  ).toBe(200)
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const look = (l: Locator) =>
+    l.evaluate((e) => {
+      const c = getComputedStyle(e)
+      const probe = document.createElement("div")
+      probe.className = "bg-muted"
+      document.body.append(probe)
+      const muted = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return {
+        mono: /Geist Mono/.test(c.fontFamily),
+        size: c.fontSize,
+        line: c.lineHeight,
+        pad: c.padding,
+        muted: c.backgroundColor === muted,
+      }
+    })
+  const inline = page.locator("[data-entry] p code")
+  const block = page.locator("[data-entry] pre")
+  await expect(block).toBeVisible()
+  const grounds = new Set<string>()
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    if (scheme === "dark")
+      await expect(page.locator("html")).toHaveClass(/\bdark\b/)
+    else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/)
+    expect(await look(inline)).toMatchObject({
+      mono: true,
+      size: "11.9px",
+      muted: true,
+    })
+    expect(await look(block)).toEqual({
+      mono: true,
+      size: "12px",
+      line: "19.5px",
+      pad: "12px",
+      muted: true,
+    })
+    expect((await look(block.locator("code"))).size).toBe("12px")
+    grounds.add(
+      await block.evaluate((e) => getComputedStyle(e).backgroundColor)
+    )
+  }
+  // The muted ground follows the theme: light and dark are not the same grey.
+  expect(grounds.size).toBe(2)
+})
