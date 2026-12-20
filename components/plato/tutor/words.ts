@@ -117,7 +117,6 @@ export const subjectWords = {
   goToSettings: "Go to Settings",
   noSubject: "What do you want to learn?",
   noSubjectSub: "A tutor starts with a few questions",
-  back: "Back",
   outline: "Outline",
   noNotes: "No notes yet.",
   writingNote: "Your tutor is writing this note",

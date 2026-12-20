@@ -929,7 +929,7 @@ test("SC-002, SC-004: the note draws its diagram, code, formulas and sources; th
   await expect(
     main.getByRole("button", { name: /Start|Continue|Send/ })
   ).toHaveCount(0)
-  await main.getByRole("link", { name: "Back" }).click()
+  await main.getByRole("link", { name: "Note" }).click()
   await expect(page).toHaveURL(`${s.BASE}/subject/s1/note/s1l1`)
 
   // Another subject's lesson, an unended one, an unknown subject: not found.
