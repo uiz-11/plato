@@ -20,7 +20,7 @@ import {
   type DoneHook,
 } from "@/lib/builder/store"
 import type { PauseReason } from "@/lib/builder/types"
-import type { FetchedPage } from "@/lib/builder/web"
+import type { FetchedPage } from "@/lib/tutor/web"
 import type { Workspace } from "@/lib/builder/workspace"
 import { pauseReasonOf } from "@/lib/chatgpt/connection"
 import { ProviderError } from "@/lib/chatgpt/errors"

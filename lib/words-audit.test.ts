@@ -36,7 +36,7 @@ const EXCEPTIONS: { file: string; has?: string; why: string }[] = [
   { file: "lib/builder/types.ts", why: "state names of the old builder" },
   { file: "lib/builder/passages.ts", why: "a folder name in the old builder" },
   {
-    file: "lib/builder/web.ts",
+    file: "lib/tutor/web.ts",
     why: "the User-Agent sent to websites; kept whole by the plan",
   },
   {

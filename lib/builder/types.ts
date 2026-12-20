@@ -97,22 +97,8 @@ export function isPartKind(kind: TargetKind): kind is PartKind {
 /** Each gate has at most three attempts, including the first (FR-018). */
 export const MAX_GATE_ATTEMPTS = 3
 
-/** Why a build is *Paused* (FR-011). */
-export const PAUSE_REASONS = [
-  /** Plan or app usage limit. Waits for Continue. */
-  "usage_limit",
-  /** Disconnected, plan usage off, or access lost. Resumes automatically. */
-  "access_lost",
-  /** Account or workspace ineligible. Resumes automatically. */
-  "not_eligible",
-  /** Another account is active. Waits for Continue. */
-  "different_account",
-  /** Extended outage, or an interrupted step that needs approval to repeat. */
-  "interrupted",
-  /** The learner paused the build (v1.4 FR-005). Waits for Continue. */
-  "learner",
-] as const
-export type PauseReason = (typeof PAUSE_REASONS)[number]
+export { PAUSE_REASONS, type PauseReason } from "@/lib/chatgpt/pause"
+import type { PauseReason } from "@/lib/chatgpt/pause"
 
 /**
  * Reasons that wait for the learner's Continue. Changing the active

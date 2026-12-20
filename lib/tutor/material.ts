@@ -5,7 +5,7 @@
 import { eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 
-import { normalizeQuote, quoteFound } from "@/lib/builder/passages"
+import { normalizeQuote, quoteFound } from "@/lib/tutor/quotes"
 import type { Db } from "@/lib/db/client"
 import { lesson, point, source } from "@/lib/db/schema"
 

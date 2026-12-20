@@ -32,7 +32,7 @@ import {
   type BuildStage,
   type PauseReason,
 } from "@/lib/builder/types"
-import type { FetchedPage } from "@/lib/builder/web"
+import type { FetchedPage } from "@/lib/tutor/web"
 import { Workspace } from "@/lib/builder/workspace"
 import { pauseReasonOf } from "@/lib/chatgpt/connection"
 import type { CatalogRoots } from "@/lib/content/load"

@@ -107,7 +107,7 @@ import {
   recordPassages,
   readPassages,
 } from "./passages"
-import { WebError, type FetchedPage } from "./web"
+import { WebError, type FetchedPage } from "@/lib/tutor/web"
 import type { Workspace } from "./workspace"
 
 /** Desktop and phone display checks of a draft (T009 binds the browser). */

@@ -6,7 +6,7 @@
 import { cleanSourceUrl } from "@/lib/chatgpt/responses"
 import type { Tool } from "@/lib/chatgpt/responses"
 
-import { fetchPublic, WebError, type FetchOptions } from "./web"
+import { fetchPublic, WebError, type FetchOptions } from "@/lib/tutor/web"
 import { Workspace, WorkspaceError } from "./workspace"
 
 /** The most text one tool result hands back to the model. */

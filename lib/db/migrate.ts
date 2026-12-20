@@ -6,7 +6,7 @@ import { migrate as applyMigrations } from "drizzle-orm/better-sqlite3/migrator"
 
 import { dbPath, getDb, openDb, type Db } from "./client"
 import { now, timeZone } from "../clock"
-import { builtContentRoot } from "../content/load"
+import { builtContentRoot } from "./files"
 import {
   previousRelease,
   upgradeCourses,

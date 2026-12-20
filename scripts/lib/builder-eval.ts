@@ -24,7 +24,7 @@ import {
 import { applyEvent, createBuild } from "@/lib/builder/store"
 import { BUILD_STAGES, type BuildStage } from "@/lib/builder/types"
 import type { BuildSnapshot } from "@/lib/builder/machine"
-import { WebError } from "@/lib/builder/web"
+import { WebError } from "@/lib/tutor/web"
 import { Workspace } from "@/lib/builder/workspace"
 import { saveSources } from "@/lib/builds/sources"
 import { loadCourseDir, type LoadedCourse } from "@/lib/content/load"

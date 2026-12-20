@@ -53,7 +53,7 @@ export interface CallDeps {
   /** False: no lesson is made or prepared (tests of other things; D113). */
   prepare?: boolean
   /** Fetches a page; a test gives its own. */
-  fetchPage?: typeof import("@/lib/builder/web").fetchPublic
+  fetchPage?: typeof import("@/lib/tutor/web").fetchPublic
 }
 
 interface Running {
