@@ -299,25 +299,37 @@ describe("D146: boxes move only by the space D142 adds", () => {
 })
 
 describe("D143: made-up diagrams lost and gained against main", () => {
-  /** The made-up diagrams main drew and this layout does not, with main's shortest line. */
-  const LOST: Record<string, number> = {
-    "made-up 701": 20.77,
-    "made-up 765": 17.4,
-    "made-up 932": 29.05,
+  /**
+   * The made-up diagrams main drew and this layout does not, and why D143 lets each go: main's drawing has a
+   * line under 20 px without its head ("short", with main's shortest line), or a small box turned by D145 leaves
+   * no layout, and with D145 removed the diagram is drawn again ("facing").
+   */
+  const LOST: Record<string, ["short", number] | ["facing"]> = {
+    "made-up 701": ["facing"],
+    "made-up 765": ["short", 17.4],
+    "made-up 932": ["facing"],
   }
   const list = madeUp()
   const now = list.map((f) => ({ f, l: layoutDiagram(f) }))
 
-  it("loses only the listed ones, each with a line under 20 px in main's drawing", () => {
+  it("loses only the listed ones, each for the reason listed", () => {
     const lost = now.filter(
       ({ f, l }) => l.kind !== "drawn" && !MAIN_MADE_UP_NOT_DRAWN.has(f.name)
     )
     expect(lost.map(({ f }) => f.name)).toEqual(Object.keys(LOST))
     for (const { f } of lost) {
-      const m = layoutDiagram(f, { test: AS_MAIN }) as Drawn
-      const shortest = Math.min(...m.arrows.map(lineLength))
-      expect(shortest).toBeCloseTo(LOST[f.name], 2)
-      expect(shortest, f.name).toBeLessThan(20)
+      const why = LOST[f.name]
+      if (why[0] === "short") {
+        const m = layoutDiagram(f, { test: AS_MAIN }) as Drawn
+        const shortest = Math.min(...m.arrows.map(lineLength))
+        expect(shortest).toBeCloseTo(why[1], 2)
+        expect(shortest, f.name).toBeLessThan(20)
+      } else {
+        expect(
+          layoutDiagram(f, { test: { facing: (p) => p } }).kind,
+          f.name
+        ).toBe("drawn")
+      }
     }
   })
 
