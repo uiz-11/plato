@@ -25,7 +25,7 @@ export function Entry({ entry }: { entry: EntryView }) {
     case "question":
       return (
         <div data-entry="question">
-          <Prose className="font-bold">{str(entry.text)}</Prose>
+          <Prose className="font-semibold">{str(entry.text)}</Prose>
         </div>
       )
     case "diagram":
