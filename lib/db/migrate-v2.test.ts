@@ -118,7 +118,15 @@ it("keeps every row of every older table and adds the v2 tables", () => {
   migrate(db)
 
   const after = snapshot(db)
-  for (const t of older) expect(after[t], t).toEqual(before[t])
+  // v2.1 T001 adds `settings.language`, English for every row (D7).
+  const expected: Record<string, unknown> = {
+    ...before,
+    settings: (before.settings as Record<string, unknown>[]).map((r) => ({
+      ...r,
+      language: "en",
+    })),
+  }
+  for (const t of older) expect(after[t], t).toEqual(expected[t])
   for (const t of V2_TABLES) expect(Object.keys(after)).toContain(t)
   expect(after.subject).toEqual([])
   expect(db.$client.pragma("foreign_key_check")).toEqual([])
