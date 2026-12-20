@@ -273,7 +273,7 @@ The code has both lists, and a table in neither is never dropped.
 | Checking quotes | Keep `htmlToText`, `normalizeQuote`, `quoteFound` and `passageFound`, in a file of their own |
 | Asking the model | Keep `jsonFormat` and `parse` of `model.ts` |
 | Keeping sources | Remove the folder store. The `source` table is in every backup without extra code |
-| Drawing text | Keep the Markdown steps of `render.ts` that [Text, code and formulas](#text-code-and-formulas-fr-003) needs, and the code and math parts of `content.tsx` with `display-math.tsx`. The course directives and `svg.ts` go, since Plato draws the diagrams |
+| Drawing text | [Text, code and formulas](#text-code-and-formulas-fr-003) is drawn by the tutor's own `prose.tsx`, with `display-math.tsx`, which stays. `render.ts`, `content.tsx` and `svg.ts` go, since nothing else uses them and Plato draws the diagrams |
 | Checking the display in Chromium | Remove, and Chromium with it from the image and the Mac service. Diagrams are checked by their layout function |
 
 The upgrade check, the daily backup's start and the type `PauseReason` move out of the builder's folders before those go. `lib/env.ts` stops asking for `content/published.json`, or Plato would not start.
