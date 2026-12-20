@@ -376,9 +376,9 @@ export const OVER_TWO_TOO_WIDE: Fixture = {
 export const NOT_OVER_TWO: Fixture[] = [
   {
     name: "Two arrows into a box",
-    boxes: boxes(["x", "Billing"], ["p", "Auth"], ["q", "Logs"]),
-    arrows: arrows("p>x q>x p>q"),
-    description: "Auth and Logs tell Billing; Auth tells Logs.",
+    boxes: boxes(["x", "Billing"], ["p", "Auth"], ["q", "Logs"], ["r", "Mail"]),
+    arrows: arrows("p>x q>x p>q p>r"),
+    description: "Auth and Logs tell Billing; Auth tells Logs and Mail.",
   },
   {
     name: "A third arrow out",

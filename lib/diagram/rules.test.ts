@@ -285,22 +285,12 @@ describe("D144: one box over two", () => {
   it.each(NOT_OVER_TWO.map((f) => [f.name, f] as const))(
     "does not apply: %s",
     (_, f) => {
-      // Billing (x) is never the box over two; with two arrows into it, Auth
-      // (two arrows out, to Billing and Logs, which are joined) is.
-      for (const o of overTwo(
-        f.boxes.map((b) => b.id),
-        f.arrows
-      )) {
-        const i = o.findIndex((l) => l.includes("x"))
-        expect(o[i + 1] ?? []).not.toEqual(expect.arrayContaining(["p", "q"]))
-      }
-      if (f.name !== "Two arrows into a box")
-        expect(
-          overTwo(
-            f.boxes.map((b) => b.id),
-            f.arrows
-          )
-        ).toEqual([])
+      expect(
+        overTwo(
+          f.boxes.map((b) => b.id),
+          f.arrows
+        )
+      ).toEqual([])
       expect(layoutDiagram(f).kind).toBe("drawn")
     }
   )
