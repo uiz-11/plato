@@ -33,18 +33,20 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
 
 **Why this priority** — Talking fails in ways typing does not: the microphone is refused, the computer is asleep, nothing was heard.
 
-**Independent test** — Refuse the microphone, then stop the computer's Plato while the phone is listening, then stay silent: each time the box says why and keeps its text.
+**Independent test** — Refuse the microphone, then stop the computer's Plato before tapping to stop, then stay silent: each time Plato says why and the typed text stays.
 
 **Acceptance Scenarios**
 
 1. **Given** the learner refused the microphone, **when** they tap it, **then** Plato says where to allow it, and typing works.
-2. **Given** the phone is listening, **when** the computer cannot be reached, **then** listening stops, the box says that what was said was not heard, and the typed text stays.
+2. **Given** the phone is listening, **when** the learner taps to stop and the computer cannot be reached, **then** the app shows its own "can't reach Plato" page, what was said is lost, and the typed text is still in the box after **Try again**.
 
 ### Edge Cases
 
 - The lesson reaches its end while the learner is talking (v2 FR-006): listening stops, and the text still goes into the box. There it can be read and copied but not sent (v2 Edge Cases). The microphone then does nothing.
 - The tutor is still writing when the learner talks: talking works. Sending follows the v2 rules for typed text.
-- The learner leaves the page or the phone app goes to the background while listening: listening stops. What was said so far is turned into text and kept in the box with the other unsent text (v2 Edge Cases).
+- The learner leaves the page, the page reloads, or the phone app goes to the background while listening: listening stops and what was said is dropped. When the learner is back in the lesson, the box's line says that voice input stopped, and the typed text stays.
+- Something else takes the microphone while the app stays open (a call, Siri, another app, the phone locking): it counts as the second tap, and what was said so far goes into the box.
+- The phone's own question for the microphone, Plato's line in it included, is in the phone's language, not in Plato's language.
 - The learner talks on the phone and on the computer at the same time: each device has its own box, and each gets its own text.
 - The phone keyboard's own dictation still works as in v2.
 
@@ -58,19 +60,19 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
   - Pressing **Send** while listening first stops listening and adds the text, and sends nothing; the learner sends once more.
   - While the text is being made, the microphone and **Send** do nothing, so half a sentence is never sent.
 - **FR-002** — What the learner said MUST show in the box as text, and is never sent by itself.
-  - It is added at the end of what the box holds. A space goes between the two only when both sides are Latin letters or numbers; after Chinese text or Chinese punctuation, none does.
+  - It is added at the end of what the box holds. No space goes between the two when either side is a Chinese character or Chinese punctuation, or when the box already ends with a space or a line break; otherwise one space does.
   - It is kept on the device with typed text, also after a reload (v2 Edge Cases).
   - Plato adds the punctuation a sentence needs, in Chinese and in English.
 - **FR-003** — Plato MUST turn speech into text on the learner's own computer, with a speech model kept there.
   - The phone app sends the sound to the computer over the same connection it uses for pages, and gets the text back.
   - The sound is kept only until its text is made. It is written to no file, log or release record, and is never given to ChatGPT.
   - Turning speech into text spends no ChatGPT usage.
-- **FR-004** — Plato MUST give the speech model the subject's title and the points of its outline, so that their terms come out spelled as there. It gives the model nothing else about the learner.
+- **FR-004** — Plato MUST give the speech model the subject's title and, in order, as many points of its outline as the model takes, so that their terms come out spelled as there. It gives the model nothing else about the learner.
 - **FR-005** — Plato MUST hear Chinese, English, and both mixed in one sentence, with no setting to pick.
 - **FR-006** — When talking cannot work, Plato MUST say why in the box's line, keep what the box holds, and leave typing as it was:
   - the microphone is refused: where to allow it, in the browser or in the phone's Settings;
   - the speech model is missing or broken: that talking is not available;
-  - the computer cannot be reached while the phone listens: that what was said was not heard;
+  - the computer cannot be reached when the phone needs the text: the app's own "can't reach Plato" page shows (v1.6), what was said is lost, and the typed text stays;
   - nothing was heard: that nothing was heard.
 - **FR-007** — Plato's new words MUST exist in English and Chinese and follow v2.1 FR-005. The wireframes hold the list.
 
@@ -87,13 +89,13 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
 
 ### Measurable Outcomes
 
-The plan names the recorded clips used below: at least 10, each 5 to 30 s, read by the maintainer in Chinese mixed with English terms from a real subject's outline, plus one silent clip. Tests play them in through a test hook, which is off in the real app; one check on each device uses the real microphone.
+The plan names the recorded clips used below: at least 10, each 5 to 30 s, in Chinese mixed with English terms from a real subject's outline, plus one silent clip. Clips in the maintainer's voice stay on her computer only: they never go into the repository, a test run elsewhere, or a release record, and SC-002 and SC-003 are measured there only. Automated tests use clips made for testing. Tests play clips in through a test hook, which is off in the real app; one check on each device uses the real microphone.
 
-- **SC-001** — On the computer and in the phone app, each clip played in shows its text in the box, and nothing is sent. With English text already in the box, English spoken text follows it after one space; after Chinese text or a Chinese full stop, with no space. While the text is being made, taps on the microphone and **Send** do nothing. The text stays after a reload. A real-microphone check on each device does the same.
+- **SC-001** — On the computer and in the phone app, each clip played in shows its text in the box, and nothing is sent. After "Two ideas." spoken text follows after one space; after Chinese text or a Chinese full stop, and after a box ending with a line break, with none. While the text is being made, taps on the microphone and **Send** do nothing. The text stays after a reload. A real-microphone check on each device does the same.
 - **SC-002** — With the outline given, the terms of the outline in the clips are spelled as in the outline in at least 9 of 10 clips; with the outline left out, the plan reports the same count, so the gain is shown. The share of wrong characters over all clips is at most <to be set from the measurement on the maintainer's computer>.
 - **SC-003** — On the maintainer's computer, the text of a 15 s clip shows within <to be set from the measurement> of the second tap, 20 times out of 20, on the computer and in the phone app.
 - **SC-004** — During 20 clips: a ChatGPT fake that records every call sees no call from talking; a search of Plato's data folder, logs, temporary folder and release records for the sound finds none, and finds a copy planted there beforehand; a capture of the computer's network shows no connection outside the phone and the computer.
-- **SC-005** — Each failure of FR-006 shows its own line, and the box's text is unchanged: the microphone refused on the computer and on the phone, the model removed, the computer's Plato stopped while the phone listens, and the silent clip.
+- **SC-005** — Each failure of FR-006 shows its own line, and the box's text is unchanged: the microphone refused on the computer and on the phone, the model removed, the computer's Plato stopped before the phone's second tap (the app's own page shows, and the typed text is back after **Try again**), and the silent clip. The phone app sent to the background, the page reloaded, and a call taking the microphone are each checked: the first two drop what was said and show that voice input stopped; the call puts what was said so far into the box.
 - **SC-006** — Listening stops by itself at 2 minutes (not before 1:59), and the text of those 2 minutes shows. **Send** while listening adds the text and sends nothing. The lesson reaching its end while listening leaves the text readable and not sendable.
 - **SC-007** — The new words pass v2.1 SC-006's check over the whole list, in both languages.
 
