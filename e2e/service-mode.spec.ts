@@ -63,6 +63,9 @@ async function start(service: boolean) {
       PLATO_PASSCODE: E2E_PASSCODE,
       PLATO_COOKIE_SECRET: E2E_COOKIE_SECRET,
       PLATO_TIME_ZONE: "UTC",
+      // The worker looks every second, so a staged upgrade is soon applied (D133).
+      PLATO_TEST_HOOKS: "1",
+      PLATO_WORKER_TICK_MS: "1000",
     },
     stdio: "ignore",
   })
@@ -80,11 +83,11 @@ async function start(service: boolean) {
   throw new Error("the server did not start")
 }
 
-/** The shell's event stream, open and never read to its end. */
+/** The subjects' event stream, open and never read to its end. */
 async function openStream(cookie: string) {
   await new Promise<void>((resolve, reject) => {
     stream = http.get(
-      `http://127.0.0.1:${PORT}/api/builds/events`,
+      `http://127.0.0.1:${PORT}/api/subjects/events`,
       { headers: { cookie } },
       (res) => {
         expect(res.statusCode).toBe(200)
@@ -102,7 +105,7 @@ const cookieOf = async (context: import("@playwright/test").BrowserContext) =>
 const within = (ms: number) =>
   new Promise<"timeout">((r) => setTimeout(() => r("timeout"), ms))
 
-test("a staged upgrade with no build running ends the service with status 0 and leaves ready, event stream open (D12)", async ({
+test("a staged upgrade with nothing running ends the service with status 0 and leaves ready, event stream open (D12)", async ({
   context,
 }) => {
   await start(true)

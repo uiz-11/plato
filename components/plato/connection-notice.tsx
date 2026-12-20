@@ -24,7 +24,7 @@ export function ConnectionNotice({
         <div>{notice.detail}</div>
         {notice.settings && (
           <Link
-            href="/settings"
+            href="/settings/connections"
             className={cn(
               buttonVariants({ size: "sm" }),
               "mt-2 min-h-11 text-primary-foreground! no-underline! md:min-h-7"

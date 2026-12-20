@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   if (result.outcome === "failed")
     console.warn("ChatGPT sign-in failed:", result.reason, result.diagnostics)
 
-  const target = new URL(back ?? "/settings", request.url)
+  const target = new URL(back ?? "/settings/connections", request.url)
   target.searchParams.set("chatgpt", callbackResult(result))
   const res = NextResponse.redirect(target, 303)
   // The URL carried a one-time code: keep it out of caches and referrers.

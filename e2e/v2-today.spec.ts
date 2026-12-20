@@ -235,7 +235,7 @@ const seedRows = (rows: Row[]) =>
 /** Connects, and sends away the plan's one-time notice that shell pages show after it. */
 async function connect(page: Page) {
   await s.connect(page)
-  await page.goto(`${s.BASE}/today`)
+  await page.goto(`${s.BASE}/`)
   const got = page.getByRole("button", { name: "Got it" })
   await got.click()
   await expect(got).toBeHidden()
@@ -254,7 +254,7 @@ test("each row of the C tables shows its title, words and button on Today, and i
   // The work going on must stay going on while the test reads it.
   s.fake().respondWith({ hang: true }, { hang: true })
   expect((await seedRows(rows)).status).toBe(200)
-  await page.goto(`${s.BASE}/today`)
+  await page.goto(`${s.BASE}/`)
   await expect(page.locator('[data-slot="subject-block"]')).toHaveCount(
     rows.length
   )
@@ -349,7 +349,7 @@ test("SC-009: two subjects; a lesson not prepared yet has no length and no Start
       })
     ).status
   ).toBe(200)
-  await page.goto(`${s.BASE}/today`)
+  await page.goto(`${s.BASE}/`)
   const istio = block(page, "i")
   await expect(block(page, "m").getByRole("heading", { level: 2 })).toHaveText(
     "Reading music"
@@ -374,7 +374,7 @@ test("SC-009: two subjects; a lesson not prepared yet has no length and no Start
   await istio.getByRole("button", { name: "Start" }).click()
   await expect(page).toHaveURL(`${s.BASE}/lesson/il2`)
   await expect.poll(() => s.calls()).toBe(1)
-  await page.goto(`${s.BASE}/today`)
+  await page.goto(`${s.BASE}/`)
   await block(page, "m").getByRole("button", { name: "Continue" }).click()
   await expect(page).toHaveURL(`${s.BASE}/lesson/ml1`)
   expect(s.rows().lesson.find((l) => l.id === "ml1")?.ended_at).toBeNull()
@@ -419,7 +419,7 @@ test("Today changes without a reload when the worker saves a note, and when a le
   const stream = page.waitForResponse((r) =>
     r.url().endsWith("/api/subjects/events")
   )
-  await page.goto(`${s.BASE}/today`)
+  await page.goto(`${s.BASE}/`)
   await stream
   // The refresh made when the stream opens is over before anything changes.
   await sleep(1000)
@@ -454,7 +454,6 @@ test("Today changes without a reload when the worker saves a note, and when a le
     "Your tutor is writing your note and preparing this lesson. You can close Plato."
   )
   expect(await page.evaluate(() => (window as { kept?: number }).kept)).toBe(1)
-
 })
 
 test("the minute's refresh: with nothing woken, a note saved today says Yesterday once the day changes, without a reload @phone", async ({
@@ -569,7 +568,7 @@ test("Try again on Today runs the stopped work again, and opening a subject wher
   await connect(page)
   expect((await stopped()).status).toBe(200)
   s.fake().respondWith(noteOk())
-  await page.goto(`${s.BASE}/today`)
+  await page.goto(`${s.BASE}/`)
   const b = block(page, "s1")
   await expect(b.locator('[data-slot="block-words"]')).toHaveText(
     "Your tutor couldn’t finish your note."
@@ -697,7 +696,7 @@ test("SC-004: Start on two pages at once makes one lesson and both open it, also
     })
   )
   const other = await context.newPage()
-  for (const p of [page, other]) await p.goto(`${s.BASE}/today`)
+  for (const p of [page, other]) await p.goto(`${s.BASE}/`)
   await Promise.all(
     [page, other].map((p) =>
       block(p, "r").getByRole("button", { name: "Start" }).click()
@@ -707,7 +706,7 @@ test("SC-004: Start on two pages at once makes one lesson and both open it, also
     await expect(p).toHaveURL(`${s.BASE}/lesson/rl2`)
   await expect.poll(() => s.calls()).toBe(1)
 
-  for (const p of [page, other]) await p.goto(`${s.BASE}/today`)
+  for (const p of [page, other]) await p.goto(`${s.BASE}/`)
   await Promise.all(
     [page, other].map((p) =>
       block(p, "f").getByRole("button", { name: "Start" }).click()
@@ -729,7 +728,7 @@ test("Start and Continue without ChatGPT open the dialog, and nothing starts @ph
   await s.start()
   page.setDefaultTimeout(15_000)
   // The first visit's offer, sent away as a learner would.
-  await page.goto(`${s.BASE}/settings`)
+  await page.goto(`${s.BASE}/settings/connections`)
   const offer = page.getByRole("alertdialog")
   await offer.getByRole("button", { name: "Not now" }).click()
   await expect(offer).toBeHidden()
@@ -762,7 +761,7 @@ test("Start and Continue without ChatGPT open the dialog, and nothing starts @ph
       })
     ).status
   ).toBe(200)
-  await page.goto(`${s.BASE}/today`)
+  await page.goto(`${s.BASE}/`)
   for (const [id, name] of [
     ["r", "Start"],
     ["e", "Continue"],
@@ -778,7 +777,7 @@ test("Start and Continue without ChatGPT open the dialog, and nothing starts @ph
     ).toHaveAttribute("href", "/settings/connections")
     await dialog.getByRole("button", { name: "Not now" }).click()
     await expect(dialog).toBeHidden()
-    await expect(page).toHaveURL(`${s.BASE}/today`)
+    await expect(page).toHaveURL(`${s.BASE}/`)
   }
   expect(s.rows().lesson.find((l) => l.id === "rl2")?.started_at).toBeNull()
   expect(s.fake().requestsTo("/v1/responses")).toHaveLength(0)

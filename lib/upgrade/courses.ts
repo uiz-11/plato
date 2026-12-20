@@ -95,6 +95,8 @@ export interface Deps {
 export interface Options {
   /** The folder with `plato.db`, the three course folders and `backups/`. */
   dataDir: string
+  /** The database's file name, when it is not `plato.db` (`PLATO_DB_PATH`; v2 D132). */
+  dbFile?: string
   /** Where `built/` is, when it is not `<dataDir>/built` (`PLATO_BUILT_DIR`). */
   builtDir?: string
   /** The v1.6 release `previous` names, or null (see `previousRelease`). */
@@ -271,7 +273,7 @@ export function holds(
   o: Options,
   stop: (p: StopPoint) => void = () => {}
 ): { rows: string[]; folders: string[] } {
-  const dbPath = join(o.dataDir, "plato.db")
+  const dbPath = join(o.dataDir, o.dbFile ?? "plato.db")
   const copyDb = join(copyDir, "plato.db")
   const folders = foldersNotHeld(foldersOf(o), copyDir)
   if (!existsSync(copyDb)) return { rows: ["plato.db"], folders }
@@ -292,7 +294,7 @@ export function holds(
 }
 
 function anyCourseData(o: Options): { rows: boolean; files: boolean } {
-  const dbPath = join(o.dataDir, "plato.db")
+  const dbPath = join(o.dataDir, o.dbFile ?? "plato.db")
   let rows = false
   if (existsSync(dbPath)) {
     const db = new Database(dbPath, { readonly: true, fileMustExist: true })
@@ -303,7 +305,11 @@ function anyCourseData(o: Options): { rows: boolean; files: boolean } {
       db.close()
     }
   }
-  const files = Object.values(foldersOf(o)).some((d) => walk(d).length > 0)
+  // Course folders with no database beside them are not a v1.6 install's (a
+  // shared folder, a test's): they are not Plato's to copy or remove.
+  const files =
+    existsSync(dbPath) &&
+    Object.values(foldersOf(o)).some((d) => walk(d).length > 0)
   return { rows, files }
 }
 
@@ -316,7 +322,7 @@ function anyCourseData(o: Options): { rows: boolean; files: boolean } {
 export function upgradeCourses(o: Options): Report {
   const stop = o.stop ?? (() => {})
   const deps: Deps = { ...defaultDeps, ...o.deps }
-  const dbPath = join(o.dataDir, "plato.db")
+  const dbPath = join(o.dataDir, o.dbFile ?? "plato.db")
   const backups = join(o.dataDir, "backups")
   const report: Report = {
     copied: null,

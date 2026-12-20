@@ -86,13 +86,12 @@ async function start(dbPath: string, build = BUILD): Promise<Server> {
 const running = (s: Server) =>
   s.child.exitCode === null && s.child.signalCode === null
 
-/** The Library, read past the passcode: Plato answers with its data. */
-async function library(s: Server): Promise<string> {
-  const response = await fetch(`${s.url}/library`, {
+/** Today, read past the passcode: Plato answers. */
+async function today(s: Server): Promise<void> {
+  const response = await fetch(`${s.url}/`, {
     headers: { authorization: `Bearer ${E2E_PASSCODE}` },
   })
   expect(response.status).toBe(200)
-  return response.text()
 }
 
 async function untilUp(s: Server, timeout = 60_000): Promise<void> {
@@ -117,12 +116,26 @@ async function kill(s: Server): Promise<void> {
   await exited
 }
 
-function addRequest(dbPath: string, id: string, text: string): void {
+function addSubject(dbPath: string, id: string, name: string): void {
   const db = new Database(dbPath, { fileMustExist: true, timeout: 5000 })
+  const at = Date.now()
   db.prepare(
-    "INSERT INTO course_request (id, text, created_at) VALUES (?, ?, ?)"
-  ).run(id, text, Date.now())
+    "INSERT INTO subject (id, name, left_out, created_at, last_worked_at) VALUES (?, ?, '', ?, ?)"
+  ).run(id, name, at, at)
   db.close()
+}
+
+/** The names of the subjects in a database. */
+function subjects(dbPath: string): string[] {
+  const db = new Database(dbPath, { readonly: true, fileMustExist: true })
+  try {
+    return db
+      .prepare("SELECT name FROM subject ORDER BY name")
+      .pluck()
+      .all() as string[]
+  } finally {
+    db.close()
+  }
 }
 
 /** The schema and every row, WAL included. */
@@ -182,14 +195,14 @@ test("a second server on the same database exits and changes nothing", async () 
   await untilUp(first)
 
   // Backed up and staged with the server running; "After" is not in the backup.
-  addRequest(dbPath, "r-before", "Before the backup")
+  addSubject(dbPath, "r-before", "Before the backup")
   script(dbPath, "db-backup.ts", join(dir, "backup"))
-  addRequest(dbPath, "r-after", "After the backup")
+  addSubject(dbPath, "r-after", "After the backup")
   script(dbPath, "db-restore.ts", join(dir, "backup"))
   const staged = `${dbPath}.restore`
   const stagedBytes = readFileSync(staged)
   const before = contents(dbPath)
-  expect(before.course_request).toHaveLength(2)
+  expect(before.subject).toHaveLength(2)
 
   const started = Date.now()
   const second = await start(dbPath, build)
@@ -207,7 +220,7 @@ test("a second server on the same database exits and changes nothing", async () 
     join(dir, "course-sources.restore"),
   ])
     expect(existsSync(folder), folder).toBe(true)
-  expect(await library(first)).toContain("After the backup")
+  await today(first)
 
   // Alone, the same copy does restore and migrate.
   await kill(first)
@@ -216,12 +229,8 @@ test("a second server on the same database exits and changes nothing", async () 
   expect(existsSync(staged)).toBe(false)
   const after = contents(dbPath)
   expect(after).toHaveProperty("next_release")
-  expect(after.course_request).toEqual([
-    expect.objectContaining({ id: "r-before" }),
-  ])
-  const page = await library(alone)
-  expect(page).toContain("Before the backup")
-  expect(page).not.toContain("After the backup")
+  expect(after.subject).toEqual([expect.objectContaining({ id: "r-before" })])
+  await today(alone)
 })
 
 test("a server starts at once after the one before it is killed", async () => {
@@ -229,14 +238,15 @@ test("a server starts at once after the one before it is killed", async () => {
   const dbPath = join(dir, "plato.db")
   const first = await start(dbPath)
   await untilUp(first)
-  addRequest(dbPath, "r-kept", "Kept through a kill")
+  addSubject(dbPath, "r-kept", "Kept through a kill")
   await kill(first)
   expect(first.child.signalCode).toBe("SIGKILL")
 
   const started = Date.now()
   const next = await start(dbPath)
   await untilUp(next, LIMIT)
-  expect(await library(next)).toContain("Kept through a kill")
+  await today(next)
+  expect(subjects(dbPath)).toEqual(["Kept through a kill"])
   expect(Date.now() - started).toBeLessThan(LIMIT)
 })
 
@@ -246,12 +256,11 @@ test("two servers run on two databases in one folder", async () => {
   const both = [await start(paths[0]), await start(paths[1])]
   for (const [i, server] of both.entries()) {
     await untilUp(server)
-    addRequest(paths[i], "r-own", `Only in ${i}`)
+    addSubject(paths[i], "r-own", `Only in ${i}`)
   }
   for (const [i, server] of both.entries()) {
-    const page = await library(server)
-    expect(page).toContain(`Only in ${i}`)
-    expect(page).not.toContain(`Only in ${1 - i}`)
+    await today(server)
+    expect(subjects(paths[i])).toEqual([`Only in ${i}`])
     expect(running(server)).toBe(true)
   }
 })

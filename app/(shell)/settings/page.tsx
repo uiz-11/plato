@@ -1,26 +1,22 @@
-import type { Metadata } from "next"
+import { redirect } from "next/navigation"
 
-import { ConnectionSettings } from "@/components/plato/chatgpt/connection-settings"
-import { CALLBACK_RESULTS } from "@/lib/chatgpt/callback"
-import { getConnection } from "@/lib/dal/chatgpt"
+import { requireLearner } from "@/lib/auth/learner"
 
-export const metadata: Metadata = { title: "Settings" }
-
-// Settings (WF-A): the ChatGPT connection (spec FR-001–FR-005).
-export default async function SettingsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ chatgpt?: string | string[] }>
-}) {
-  const [connection, { chatgpt }] = await Promise.all([
-    getConnection(),
-    searchParams,
-  ])
-  const returned = CALLBACK_RESULTS.find((r) => r === chatgpt) ?? null
-  return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 md:p-6">
-      <h1 className="text-2xl font-semibold md:text-3xl">Settings</h1>
-      <ConnectionSettings connection={connection} returned={returned} />
-    </div>
+// v1.6's Settings page is gone: Preferences is the first tab (v2 D130). What
+// ChatGPT's return brings is not lost: a return with nothing remembered lands
+// here with its `chatgpt` query, which goes on to Connections, where the
+// message is shown (D51).
+export default async function SettingsPage(props: PageProps<"/settings">) {
+  await requireLearner()
+  const query = await props.searchParams
+  const kept = new URLSearchParams()
+  for (const [k, v] of Object.entries(query))
+    for (const one of Array.isArray(v) ? v : v === undefined ? [] : [v])
+      kept.append(k, one)
+  const tail = kept.size ? `?${kept}` : ""
+  redirect(
+    query.chatgpt === undefined
+      ? `/settings/preferences${tail}`
+      : `/settings/connections${tail}`
   )
 }

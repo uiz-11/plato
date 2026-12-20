@@ -138,9 +138,9 @@ async function openMenu(page: Page) {
 
 const SAYS: Record<Exclude<Shown, "connected">, string | null> = {
   not_connected: null,
-  plan_usage_off: "Plan usage is off. Allow it in ChatGPT to build courses.",
+  plan_usage_off: "Plan usage is off. Allow it in ChatGPT to continue.",
   needs_reconnecting:
-    "ChatGPT no longer accepts this account's session. Reconnect it to build courses.",
+    "ChatGPT no longer accepts this account's session. Reconnect to continue.",
   not_eligible:
     "ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.",
 }
@@ -172,12 +172,10 @@ test.describe("at the private-network address", () => {
       page,
     }) => {
       seed(state)
-      await page.goto("/settings")
+      await page.goto("/settings/connections")
       const c = card(page)
       if (state === "not_connected")
-        await expect(c).toContainText(
-          "Connect to build courses with your ChatGPT plan"
-        )
+        await expect(c).toContainText("Connect to learn with your ChatGPT plan")
       else await expect(c).toContainText("sam@example.com")
       const says = SAYS[state]
       if (says) await expect(c).toContainText(says)
@@ -218,7 +216,7 @@ test.describe("at the private-network address", () => {
     page,
   }) => {
     seed("not_eligible")
-    await page.goto("/settings")
+    await page.goto("/settings/connections")
     const asked = page.waitForResponse(
       (r) => r.request().method() === "POST" && r.url().includes("/settings")
     )
@@ -235,8 +233,8 @@ test.describe("at the private-network address", () => {
     page,
   }) => {
     seed("connected")
-    await page.goto("/settings")
-    await expect(card(page)).toContainText("Using ChatGPT plan")
+    await page.goto("/settings/connections")
+    await expect(card(page)).toContainText("Connected")
     await expect(card(page).locator("[data-slot=mac-line]")).toHaveCount(0)
     await openMenu(page)
     for (const name of ["Switch account", "Continue with ChatGPT"])
@@ -258,11 +256,11 @@ test.describe("at the private-network address", () => {
     await page.goto("/")
     await page
       .getByRole("alertdialog", {
-        name: "Build courses with your ChatGPT plan",
+        name: "Learn with your ChatGPT plan",
       })
       .getByRole("button", { name: /Continue with ChatGPT/ })
       .click()
-    await expect(page).toHaveURL("/settings")
+    await expect(page).toHaveURL("/settings/connections")
     await expect(card(page).locator("[data-slot=mac-line]")).toHaveText(
       MAC_LINE
     )
@@ -274,7 +272,7 @@ test.describe("at the computer's own address", () => {
     page,
   }) => {
     seed("not_connected")
-    await page.goto(`http://127.0.0.1:${PORT}/settings`)
+    await page.goto(`http://127.0.0.1:${PORT}/settings/connections`)
     const c = card(page)
     await expect(c.locator("[data-slot=mac-line]")).toHaveCount(0)
     await expect(c).toContainText("Plato gets your basic account details")

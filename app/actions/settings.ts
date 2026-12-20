@@ -9,30 +9,6 @@ import { getChatGPT, rememberReturn } from "@/lib/chatgpt/app"
 import { ConnectionUnavailable } from "@/lib/chatgpt/connection"
 import { ProviderError } from "@/lib/chatgpt/errors"
 import { appOrigin } from "@/lib/chatgpt/install"
-import { saveHideTimer, saveSessionMinutes } from "@/lib/dal/settings"
-
-const Minutes = z.union([
-  z.literal(10),
-  z.literal(15),
-  z.literal(20),
-  z.literal(30),
-])
-
-/** Today's length menu. The choice saves immediately (§9.4). */
-export async function setSessionMinutes(minutes: unknown): Promise<void> {
-  await requireLearner()
-  await saveSessionMinutes(Minutes.parse(minutes))
-  refresh()
-}
-
-/**
- * The player's *Hide timer* / *Show timer*. The frame updates locally, so
- * nothing is refreshed (§8.3).
- */
-export async function setHideTimer(hide: unknown): Promise<void> {
-  await requireLearner()
-  await saveHideTimer(z.boolean().parse(hide))
-}
 
 // ---------------------------------------------------------------------------
 // ChatGPT connection (spec FR-001–FR-005)
@@ -56,12 +32,8 @@ export type ConnectResult =
   /** A saved account became active without a trip to ChatGPT. */
   | { status: "switched" }
 
-/**
- * Where ChatGPT sends the learner back to: v1.6's Settings page, or v2's
- * Connections tab. Only these two, so nothing can be sent anywhere else (v2
- * D51); T011 removes the first.
- */
-const ReturnTo = z.enum(["/settings", "/settings/connections"])
+/** Where ChatGPT sends the learner back to: the Connections tab (v2 D51, D130). */
+const RETURN_TO = "/settings/connections"
 
 /**
  * Starts a connection from the first-visit offer or Settings. A saved
@@ -71,9 +43,6 @@ const ReturnTo = z.enum(["/settings", "/settings/connections"])
 export async function connectChatGPT(input: unknown): Promise<ConnectResult> {
   await requireLearner()
   const req = Connect.parse(input)
-  const returnTo = ReturnTo.parse(
-    (input as { returnTo?: unknown } | null)?.returnTo ?? "/settings"
-  )
   const chatgpt = getChatGPT()
   chatgpt.markOfferSeen()
 
@@ -104,7 +73,7 @@ export async function connectChatGPT(input: unknown): Promise<ConnectResult> {
     registrationId: reg?.id,
     enablePlanUsage: reg ? !reg.planUsage : undefined,
   })
-  rememberReturn(state, `${origin.origin}${returnTo}`)
+  rememberReturn(state, `${origin.origin}${RETURN_TO}`)
   return { status: "redirect", url }
 }
 

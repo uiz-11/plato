@@ -7,11 +7,23 @@ import { kickAfter } from "./after"
 import { decideAll } from "./ending"
 import { failOrphans } from "./lessons"
 import { runningCalls, type CallDeps } from "./call"
+import { applyStaged, type StagedDeps } from "./staged"
 
 /** One look. Returns how many calls it marked failed. */
-export function tick(deps: CallDeps): { repaired: number } {
+export function tick(
+  deps: CallDeps,
+  staged?: Omit<StagedDeps, "db" | "now" | "running">
+): { repaired: number } {
   const repaired = failOrphans(deps.db, runningCalls(), deps.now())
   decideAll(deps)
   kickAfter(deps)
+  // At every look, whether or not a lesson exists (v2 D133).
+  if (staged)
+    applyStaged({
+      ...staged,
+      db: deps.db,
+      now: deps.now,
+      running: () => runningCalls().size,
+    })
   return { repaired }
 }

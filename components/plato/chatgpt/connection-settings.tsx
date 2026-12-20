@@ -52,12 +52,7 @@ import {
 import type { ConnectionView } from "@/lib/dal/chatgpt"
 import { cn } from "@/lib/utils"
 
-import {
-  ChatGPTLogo,
-  ContinueWithChatGPT,
-  ManageUsageLink,
-  PlanUsage,
-} from "./brand"
+import { ChatGPTLogo, ContinueWithChatGPT, ManageUsageLink } from "./brand"
 import { ServerConnect } from "./server-connect"
 import { useConnect } from "./use-connect"
 
@@ -74,11 +69,7 @@ const LIGHT: Record<ConnectionState, string> = {
   needs_reconnecting: "bg-destructive dark:bg-red-500",
 }
 
-/**
- * The words the wireframes' G changes, and the two things v2's tab does
- * without (v2 D52): the line *Using ChatGPT plan* and the small heading.
- * v1.6's are the default; T011 deletes them.
- */
+/** The words the wireframes' G changes (v2 D52); they are in `tutor/words.ts`. */
 export interface ConnectionWords {
   planUsageOff: string
   needsReconnecting: string
@@ -86,20 +77,10 @@ export interface ConnectionWords {
   connectFromComputer: string
   disconnected: string
   disconnectDialog: string
-  /** The tab's own heading stands in for the small heading, and the card has no plan line. */
-  tab: boolean
 }
-export const V16_WORDS: ConnectionWords = {
-  planUsageOff: "Plan usage is off. Allow it in ChatGPT to build courses.",
-  needsReconnecting:
-    "ChatGPT no longer accepts this account's session. Reconnect it to build courses.",
-  connectHere: "Connect to build courses with your ChatGPT plan",
-  connectFromComputer:
-    "Connect from your computer to build courses with your ChatGPT plan",
-  disconnected: "Disconnected. Your courses stay available.",
-  disconnectDialog: "A running build pauses and your courses stay.",
-  tab: false,
-}
+
+/** This page's own address: where the one-time result is dropped from the URL (D51). */
+const HOME = "/settings/connections"
 
 /** What the row says under the account in each state (FR-002, FR-003). */
 const EXPLAIN: Record<Exclude<ConnectionState, "connected">, string> = {
@@ -172,15 +153,12 @@ function accountName(r: RegistrationView): string {
 export function ConnectionSettings({
   connection,
   returned,
-  home = "/settings",
-  words = V16_WORDS,
+  words,
 }: {
   connection: ConnectionView
   /** `?chatgpt=` after the callback. */
   returned: CallbackResult | null
-  /** This page's own address: where the one-time result is dropped from the URL (D51). */
-  home?: "/settings" | "/settings/connections"
-  words?: ConnectionWords
+  words: ConnectionWords
 }) {
   const { state, active, registrations, local, hostname, atServiceAddress } =
     connection
@@ -202,7 +180,7 @@ export function ConnectionSettings({
   } = useConnect(() => {
     setPicker(false)
     setMessage({ text: "Switched accounts." })
-  }, home)
+  })
   const busy = pending || connecting
 
   // Back from ChatGPT: focus the ChatGPT heading and drop the one-time
@@ -210,8 +188,8 @@ export function ConnectionSettings({
   useEffect(() => {
     if (!returned) return
     heading.current?.focus()
-    router.replace(home, { scroll: false })
-  }, [returned, router, home])
+    router.replace(HOME, { scroll: false })
+  }, [returned, router])
 
   const linked = active !== null
   // Not connected with an account still active (a restore drops tokens):
@@ -318,7 +296,7 @@ export function ConnectionSettings({
         className={cn(
           "text-xs font-medium tracking-wide text-muted-foreground uppercase",
           // The tab stands in for it (wireframes F).
-          words.tab && "sr-only"
+          "sr-only"
         )}
       >
         Connections
@@ -453,9 +431,6 @@ export function ConnectionSettings({
                 ? words.connectHere
                 : words.connectFromComputer}
           </p>
-          {state === "connected" && !words.tab && (
-            <PlanUsage className="col-span-3 col-start-2 md:mt-1" />
-          )}
         </div>
 
         {state !== "connected" &&

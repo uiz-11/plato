@@ -16,10 +16,7 @@ export type ConnectRequest =
  * Starts a connection: opens ChatGPT, or on a server install opens the
  * connect-from-your-computer panel instead (FR-005).
  */
-export function useConnect(
-  onSwitched?: () => void,
-  returnTo?: "/settings" | "/settings/connections"
-) {
+export function useConnect(onSwitched?: () => void) {
   const [pending, startTransition] = useTransition()
   const [serverOpen, setServerOpen] = useState(false)
 
@@ -27,7 +24,7 @@ export function useConnect(
     startTransition(async () => {
       let result
       try {
-        result = await connectChatGPT(returnTo ? { ...req, returnTo } : req)
+        result = await connectChatGPT(req)
       } catch (err) {
         unstable_rethrow(err)
         toast.error("Couldn't start connecting to ChatGPT. Try again.")

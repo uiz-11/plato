@@ -38,12 +38,13 @@ test.describe("locked", () => {
   })
 
   test("returns to the page that was asked for", async ({ page }) => {
-    await page.goto("/library?x=1")
-    await expect(page).toHaveURL("/unlock?next=%2Flibrary%3Fx%3D1")
+    await page.goto("/settings/connections?x=1")
+    await expect(page).toHaveURL(
+      "/unlock?next=%2Fsettings%2Fconnections%3Fx%3D1"
+    )
     await page.getByLabel("Passcode").fill(E2E_PASSCODE)
     await page.getByRole("button", { name: "Unlock" }).click()
-    // /library arrives with T13; reaching it, 404 or not, means it redirected.
-    await expect(page).toHaveURL("/library?x=1")
+    await expect(page).toHaveURL("/settings/connections?x=1")
   })
 
   test("a forged cookie does not unlock", async ({ page, context }) => {

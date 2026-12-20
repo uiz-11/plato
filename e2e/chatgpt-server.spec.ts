@@ -31,11 +31,11 @@ test("the offer leads to connecting from the learner's computer @phone", async (
   await page.goto("/")
   await page
     .getByRole("alertdialog", {
-      name: "Build courses with your ChatGPT plan",
+      name: "Learn with your ChatGPT plan",
     })
     .getByRole("button", { name: /Continue with ChatGPT/ })
     .click()
-  await expect(page).toHaveURL("/settings")
+  await expect(page).toHaveURL("/settings/connections")
   const panel = page.locator("[data-slot=server-connect]")
   await expect(panel).toContainText("Connect from your computer")
   await expect(panel).toContainText("npm run chatgpt:connect -- plato.test")

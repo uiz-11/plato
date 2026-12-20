@@ -20,6 +20,11 @@ export interface TodayData {
   blocks: SubjectBlock[]
 }
 
+/** Whether the learner has a subject: the shell's offer depends on it (D131). */
+export function hasSubject(): boolean {
+  return subjectIds(tutorDeps().db).length > 0
+}
+
 export function getToday(): TodayData {
   const deps = tutorDeps()
   const at = deps.now()

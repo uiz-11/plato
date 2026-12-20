@@ -63,7 +63,7 @@ The server checks the environment at start-up. If something is wrong, it lists e
 
 Only one server can use a database. It holds a lock, `plato.lock` beside `plato.db`, until it exits; a second server on the same database says so and exits with status 1, having changed nothing. Leave the file in place: the lock ends with the process, even when it is killed. `db:backup` and `db:restore` do not need it.
 
-After migrations, the server starts the build runner. It recovers interrupted builds and publications, then builds queued requests one at a time in the background. Each build works in `builds/<build id>/` beside `PLATO_DB_PATH`, which is removed when the build ends. Backups never need that folder. Before an upgrade, finish or cancel every build that has started: a new version may not be able to resume it. Queued builds are kept.
+After a staged restore, the server upgrades what v1.6 left (see _Upgrading from v1.6 to v2_ below), applies the migrations and starts the tutor's worker. The worker looks once a minute: it marks calls left running by a dead process as failed, ends lessons that were left, writes the notes and prepares the next lessons.
 
 ## Always-on service on a Mac
 
@@ -71,7 +71,24 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
 
 - **Install**, from a clean checkout, after `npm ci` (a checkout that was only pulled has an old `node_modules`): `bash scripts/mac/service.sh install`. It builds Plato, copies it to `releases/<commit>/`, downloads the matching Chromium, writes the plist and starts the service. It writes `env` (mode 600) only if there is none. With none, it asks for the passcode before it builds or writes anything: in a terminal it asks twice and shows nothing as it is typed; without a terminal it takes a `PLATO_PASSCODE=` line (and optionally `PLATO_COOKIE_SECRET=`) from its standard input. It refuses a passcode under 20 characters, or none, and never makes one up. The cookie secret is made up, and the time zone comes from `PLATO_TIME_ZONE` or the Mac's own. Nothing secret is in the plist or the log.
 - **Stop, start, status**: `service.sh stop` returns when the old process has really exited; `service.sh start`; `service.sh status`. `service.sh uninstall` stops it and removes the plist, and keeps the folder.
-- **Upgrade**: in a clean checkout of the commit to release, after `npm ci`, `npm run mac:upgrade`. The new release starts when no build is running, with queued and paused builds kept. A checkout with uncommitted changes is refused. If copying fails, run it again.
+- **Upgrade**: in a clean checkout of the commit to release, after `npm ci`, `npm run mac:upgrade`. The new release starts at the worker's next look, once no call, no work after a lesson and no backup is running and no page has said in the last 40 seconds that the learner is there; that is within 2 minutes of the end of whatever held it. A checkout with uncommitted changes is refused. If copying fails, run it again.
+- **Upgrading from v1.6 to v2.** Run the upgrade above from a checkout of the v2 release. The first start of v2 on v1.6 data does four things before Plato answers, and removes nothing unless a complete copy holds it: it copies the database and the folders `built/`, `course-sources/` and `builds/` into `data/backups/before-v2-<time>/` and checks the copy; it applies the migrations; it drops the tables of the courses in one transaction; and it removes the three folders. A start that is killed finishes what is left at the next start. If the copy fails (a full disk, say), Plato logs why and exits, having changed nothing: free the space and start it again, or go back as below. The learner's passcode, light or dark choice and ChatGPT connection are as before, and no page shows a course any more. The copy is kept 30 learning days.
+
+  Whoever runs the upgrade checks afterwards that it worked, from the Plato folder, and tells the learner if it did not. The release that `current` names is the new one, Plato answers, the copy is whole, and ChatGPT is still connected (Settings shows **Connected**):
+
+  <!-- upgrade-check:begin -->
+  ```sh
+  readlink current
+  C="$(ls -d data/backups/before-v2-????????-?????? | sort | tail -1)" &&
+    for f in plato.db built course-sources builds release.txt; do
+      [ -e "$C/$f" ] || echo "the copy has no $f"
+    done
+  curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/unlock
+  ```
+  <!-- upgrade-check:end -->
+
+  The first line prints the release, the loop prints nothing, and the last prints `200`. With any other result, go back with one of the two ways below, and do not start the new release again before the cause is known. A server install (Docker) has no launcher: see [docs/deployment.md](docs/deployment.md#upgrades).
+
 - **Going back** after an upgrade, which stops the service, to the data and the release as they were before it. What was learned since stays in the renamed folder and is not merged. From the Plato folder:
 
   ```sh

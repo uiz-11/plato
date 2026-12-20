@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 
-// The app shell (T12): a sidebar on desktop; on phone, bottom tabs and a "+"
-// in the header (§9.4, WF-I1).
+// The app shell (v2 D130): a sidebar on desktop; on phone, bottom tabs for
+// Today and Settings and a "+" in the header (§9.4, WF-I1).
 test("shows the shell navigation for the viewport @phone", async ({
   page,
   isMobile,
@@ -14,13 +14,17 @@ test("shows the shell navigation for the viewport @phone", async ({
     "aria-current",
     "page"
   )
-  await expect(nav.getByRole("link", { name: "Library" })).toBeVisible()
+  // Settings is under the sidebar on a computer, a tab on a phone.
+  await expect(
+    page.getByRole("link", { name: "Settings", exact: true })
+  ).toBeVisible()
+  await expect(page.getByText("Library")).toHaveCount(0)
 
-  const newRequest = page.getByRole("link", { name: "New request" })
+  const newRequest = page.getByRole("button", { name: "New subject" })
   await expect(newRequest).toBeVisible()
-  // New request is an action, not a nav destination: the header "+" on
+  // A new subject is an action, not a nav destination: the header "+" on
   // phone, a button under the nav on desktop.
-  await expect(nav.getByRole("link", { name: "New request" })).toHaveCount(0)
+  await expect(nav.getByRole("button", { name: "New subject" })).toHaveCount(0)
   const box = await newRequest.boundingBox()
   if (isMobile) {
     expect(box?.width).toBeGreaterThanOrEqual(44)

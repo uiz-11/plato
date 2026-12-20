@@ -24,6 +24,18 @@ export const words = {
   usingPlan: "Using ChatGPT plan",
 } as const
 
+/** The shell's navigation (v2 D130). */
+export const navWords = {
+  today: "Today",
+  settings: "Settings",
+  newSubject: "New subject",
+} as const
+
+/** The two one-time prompts, with the words the wireframes' G changes (v2 D131). */
+export const promptWords = {
+  offerTitle: "Learn with your ChatGPT plan",
+} as const
+
 /** Settings, Connections: what the wireframes' G changes (v2 D52). */
 export const settingsWords: ConnectionWords = {
   planUsageOff: "Plan usage is off. Allow it in ChatGPT to continue.",
@@ -34,7 +46,6 @@ export const settingsWords: ConnectionWords = {
     "Connect from your computer to learn with your ChatGPT plan",
   disconnected: "Disconnected. Your notes stay available.",
   disconnectDialog: "Your notes stay.",
-  tab: true,
 }
 
 /** Settings, Preferences (wireframes F and S8; v2 D59). */

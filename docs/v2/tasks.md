@@ -79,7 +79,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 4 — Getting around
 
-- [ ] T008 [P] [US3] Today, the subject's page and its notes (plan: [Today, the subject and Settings](plan.md#today-the-subject-and-settings-fr-010-fr-012); wireframes C and D). Today's new blocks are at an unlinked address until T011. Verify, on desktop and phone:
+- [x] T008 [P] [US3] Today, the subject's page and its notes (plan: [Today, the subject and Settings](plan.md#today-the-subject-and-settings-fr-010-fr-012); wireframes C and D). Today's new blocks are at an unlinked address until T011. Verify, on desktop and phone:
   - Each row of the wireframes' two C tables shows its title, words and button, on Today and on the subject's page.
   - SC-009: two subjects, and a lesson not prepared yet. A meeting left before its outline shows the subject's name.
   - SC-004: Start pressed on two pages at once.
@@ -92,14 +92,14 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 5 — The switch
 
-- [ ] T010 [P] The copy and the removal (plan: [Upgrade](plan.md#upgrade-fr-013)), run by a test and not yet at start-up. Settle in `decisions.md` before starting how a test stops it at each point, and how the copy tells that `previous` is a v1.6 release. Verify, on a set of v1.6 data made once by the v1.6 release and kept with the tests, so that it outlives T012:
+- [x] T010 [P] The copy and the removal (plan: [Upgrade](plan.md#upgrade-fr-013)), run by a test and not yet at start-up. Settle in `decisions.md` before starting how a test stops it at each point, and how the copy tells that `previous` is a v1.6 release. Verify, on a set of v1.6 data made once by the v1.6 release and kept with the tests, so that it outlives T012:
   - SC-009: the upgrade of the four kinds of course, the backup made to fail, each point where it is killed, and the 30 and 31 days after another upgrade.
   - The README's new steps, followed as written in a temporary folder, bring v1.6 back with all four. The paused build going on is checked once, with a checkout of v1.6 and its fixture builder, and recorded in the PR.
   - Every table of the v1.6 data is in one of the plan's two lists; one more table, in neither, turns the test red and is not dropped.
   - Killed between the migration and the drop, with a migration made by the test that adds a column to a course table and changes its values: no second copy, and v1.6 still reads the first. The same with a restored backup from before v1.5, whose rows the older migrations change.
   - A new database and a v1.6 one without courses: no copy, and no course table left.
   - A daily backup of a v2 database succeeds and restores into v2. A v1.6 backup restores into v2 and is copied before its courses go; that copy names no release.
-- [ ] T011 [US1] [US3] Switch Plato over (plan: [Building it without breaking `main`](plan.md#building-it-without-breaking-main), [Upgrade](plan.md#upgrade-fr-013); wireframes C3, C5 and G). Verify:
+- [x] T011 [US1] [US3] Switch Plato over (plan: [Building it without breaking `main`](plan.md#building-it-without-breaking-main), [Upgrade](plan.md#upgrade-fr-013); wireframes C3, C5 and G). Verify:
   - SC-001: the first visit, not connected and connected. SC-006: the plan line on the lesson's page, and none on Today.
   - SC-009 through the installed service on a test label: the upgrade from v1.6, the pages asked for from each restart on, and a staged upgrade held by a turn, by the work after a lesson and by the learner.
   - The unsent answers and reading places that the player kept in the browser are gone after the first v2 page.

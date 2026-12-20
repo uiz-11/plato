@@ -252,6 +252,18 @@ describe("a whole run", () => {
     for (const t of V2_TABLES) expect(tables()).toContain(t)
     expect(tables()).toContain("settings")
   })
+  it("leaves course folders alone when no database sits beside them", () => {
+    rmSync(data, { recursive: true })
+    mkdirSync(join(data, "course-sources"), { recursive: true })
+    writeFileSync(join(data, "course-sources", "a.txt"), "not Plato's")
+    const r = upgradeCourses(opts())
+    expect(r.copied).toBeNull()
+    expect(r.removed).toEqual([])
+    expect(readFileSync(join(data, "course-sources", "a.txt"), "utf8")).toBe(
+      "not Plato's"
+    )
+    expect(existsSync(join(data, "backups"))).toBe(false)
+  })
   it("never drops a table no list names, and reports it", () => {
     const db = new Database(join(data, "plato.db"))
     db.exec(

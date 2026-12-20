@@ -112,12 +112,12 @@ async function kill() {
 async function connect(page: Page) {
   // No click or wait may stall to the end of the test: each step reports in 15 s.
   page.setDefaultTimeout(15_000)
-  await page.goto(`${BASE}/settings`)
+  await page.goto(`${BASE}/settings/connections`)
   // The first visit offers the plan in a dialog; its fade-in can sit over the
   // page's own button for a moment on a slow machine, so it is sent away
   // first, as a learner would.
   const offer = page.getByRole("alertdialog", {
-    name: "Build courses with your ChatGPT plan",
+    name: "Learn with your ChatGPT plan",
   })
   await offer.getByRole("button", { name: "Not now" }).click()
   await expect(offer).toBeHidden()
