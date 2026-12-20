@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto"
 
 import { and, eq, isNull } from "drizzle-orm"
 
-import type { PauseReason } from "../builder/types"
+import type { PauseReason } from "./pause"
 import type { Db } from "../db/client"
 import { chatgptConnection, chatgptRegistration } from "../db/schema"
 import {

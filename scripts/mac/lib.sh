@@ -43,11 +43,3 @@ make_release() {
   echo "$commit"
 }
 
-# The Chromium that matches the checkout's playwright-core, shared by every
-# release (D20).
-download_chromium() {
-  [ "${PLATO_MAC_SKIP_CHROMIUM:-}" = 1 ] && return 0
-  PLAYWRIGHT_BROWSERS_PATH="$HOME_DIR/browsers" \
-    node "$SOURCE/node_modules/playwright-core/cli.js" install --only-shell chromium >&2 ||
-    die "downloading Chromium failed"
-}

@@ -74,7 +74,6 @@ async function start({ service = true, zone = "UTC" }: Opts = {}) {
       HOSTNAME: "127.0.0.1",
       ...(service ? { PLATO_SERVICE: "1" } : {}),
       PLATO_DB_PATH: join(data, "plato.db"),
-      PLATO_CONTENT_DIR: join(ROOT, "e2e/fixtures/content"),
       PLATO_PASSCODE: E2E_PASSCODE,
       PLATO_COOKIE_SECRET: E2E_COOKIE_SECRET,
       PLATO_TIME_ZONE: zone,

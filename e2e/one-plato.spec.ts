@@ -44,7 +44,6 @@ const envFor = (dbPath: string) => ({
   ...process.env,
   NODE_ENV: "production" as const,
   PLATO_DB_PATH: dbPath,
-  PLATO_CONTENT_DIR: join(root, "e2e/fixtures/content"),
   PLATO_BUILT_DIR: `${dbPath}.built`,
   PLATO_CREDENTIALS_DIR: `${dbPath}.credentials`,
   PLATO_PASSCODE: E2E_PASSCODE,

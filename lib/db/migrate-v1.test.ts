@@ -11,18 +11,9 @@ import { join } from "node:path"
 import { migrate as applyMigrations } from "drizzle-orm/better-sqlite3/migrator"
 import { afterEach, beforeEach, expect, it } from "vitest"
 
-import { requestStatus } from "@/lib/engine/status"
-import { readRequestBuilds, readRequests } from "@/lib/dal/load"
-
 import { openDb, type Db } from "./client"
 import { migrate, migrationsFolder } from "./migrate"
-import {
-  attempt,
-  chatgptConnection,
-  courseRequest,
-  session,
-  settings,
-} from "./schema"
+import { chatgptConnection, settings } from "./schema"
 
 // A v1 database upgrades in place (tasks T002, spec FR-009): its rows survive,
 // the v1.1 tables arrive empty, and v1 outcomes keep their meaning.
@@ -74,18 +65,12 @@ it("upgrades a v1 database and keeps its rows", () => {
       "INSERT INTO session (id, kind, minutes, course_id, position, started_at, ended_at) VALUES ('s1', 'standard', 15, 'leap-years', '{}', 1, 2)"
     )
     .run()
-  db.insert(attempt)
-    .values({
-      id: "a1",
-      sessionId: "s1",
-      context: "review",
-      courseId: "leap-years",
-      conceptId: "c1",
-      exerciseId: "e1",
-      correct: true,
-      day: "2026-11-20",
-      answeredAt: 1,
-    })
+  // The course tables left schema.ts in v2 (T012), so their rows are written
+  // and read with SQL.
+  db.$client
+    .prepare(
+      "INSERT INTO attempt (id, session_id, context, course_id, concept_id, exercise_id, correct, day, answered_at) VALUES ('a1', 's1', 'review', 'leap-years', 'c1', 'e1', 1, '2026-11-20', 1)"
+    )
     .run()
 
   migrate(db)
@@ -94,10 +79,15 @@ it("upgrades a v1 database and keeps its rows", () => {
     expect.arrayContaining(["build", "build_step", "chatgpt_registration"])
   )
   expect(db.select().from(settings).get()?.sessionMinutes).toBe(20)
-  expect(db.select().from(attempt).all()).toHaveLength(1)
+  const rows = (q: string) => db.$client.prepare(q).all()
+  expect(rows("SELECT id FROM attempt")).toHaveLength(1)
   // A session from before the upgrade returns to Today (#28).
-  expect(db.select().from(session).get()?.fromCourseId).toBe(null)
-  expect(db.select().from(courseRequest).all()).toEqual([
+  expect(rows("SELECT from_course_id AS fromCourseId FROM session")).toEqual([
+    { fromCourseId: null },
+  ])
+  expect(
+    rows("SELECT id, text, created_at AS createdAt FROM course_request")
+  ).toEqual([
     { id: "r1", text: "Tides", createdAt: 1 },
     { id: "r2", text: "Wi-Fi", createdAt: 2 },
     { id: "r3", text: "Leap years", createdAt: 3 },
@@ -105,17 +95,4 @@ it("upgrades a v1 database and keeps its rows", () => {
   expect(db.select().from(chatgptConnection).get()?.activeRegistrationId).toBe(
     null
   )
-
-  // A v1 publication keeps its meaning; *Requested* is now *Not started*,
-  // and since v1.5 no `not-built.json` decision is read, so a request v1
-  // declined there is *Not started* too.
-  const published = [{ requestId: "r3" }]
-  const builds = readRequestBuilds(db)
-  expect(
-    readRequests(db).map((r) => requestStatus(r, published, builds))
-  ).toEqual([
-    { status: "not_started" },
-    { status: "not_started" },
-    { status: "published" },
-  ])
 })

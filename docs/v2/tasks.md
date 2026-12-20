@@ -105,7 +105,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The unsent answers and reading places that the player kept in the browser are gone after the first v2 page.
   - Every string of the wireframes' G shows where its table says. Nothing Plato shows says course, build or Library. A script reads every string the app can show, from the source of each route, component, action and error message and of `ios/Plato`, and a browser test reads each page, menu and dialog in each of its states; the list of exceptions is in the test. Putting "course" back into one error message and into one dialog turns it red. No address of a course answers with anything but Plato's not-found page.
   - The README and `docs/deployment.md` say how to upgrade to v2, how to check that it worked, and how to go back.
-- [ ] T012 Remove the courses' code (plan: [What stays of the courses' code](plan.md#what-stays-of-the-courses-code)). Verify:
+- [x] T012 Remove the courses' code (plan: [What stays of the courses' code](plan.md#what-stays-of-the-courses-code)). Verify:
   - No file is left that nothing imports, apart from entry points and tests. The packages, scripts, CI steps and Chromium that only courses used are gone, and the Docker image and the Mac release start without them.
   - A test reads every migration newer than v1.6's and finds none that drops a course table or changes its rows.
   - T010's and T011's tests pass unchanged, and no test of a kept part was dropped: the PR lists each removed test file with what it tested.

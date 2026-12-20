@@ -1,8 +1,8 @@
 // Learning days and showing up (§7.1, R7). Days are `YYYY-MM-DD` strings, so
 // they compare in order as plain strings.
 
-import { BREAK_DAYS, DAY_START_HOUR, DEFAULT_TIME_ZONE } from "./constants"
-import type { Day, PlayerEventKind } from "./types"
+import { DAY_START_HOUR, DEFAULT_TIME_ZONE } from "./constants"
+import type { Day } from "./types"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -82,25 +82,4 @@ export function daysBetween(from: Day, to: Day): number {
 
 export function minDay(a: Day, b: Day): Day {
   return a <= b ? a : b
-}
-
-/**
- * Whether an event counts as showing up (§7.1): every player event except
- * `continue` and `budget-end`, and a skip from the Syllabus. Opening the app
- * and editing notes on the Answers tab do not count.
- */
-export function isProgressEvent(
-  kind: PlayerEventKind | "syllabus-skip"
-): boolean {
-  return kind !== "continue" && kind !== "budget-end"
-}
-
-/**
- * "Back after a break" (§7.4, WF-A2): the latest shown-up day is at least
- * `BREAK_DAYS` before today. Never true before the first shown-up day.
- */
-export function isBackAfterBreak(latestShownUp: Day | null, today: Day) {
-  return (
-    latestShownUp !== null && daysBetween(latestShownUp, today) >= BREAK_DAYS
-  )
 }

@@ -18,7 +18,7 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs"
-import { basename, dirname, join, resolve } from "node:path"
+import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 
 import Database from "better-sqlite3"
 
@@ -154,6 +154,25 @@ export function backupDb(src: string, dest: string): DbFileInfo {
     rmSync(dest, { force: true })
     throw error
   }
+}
+
+/**
+ * `PLATO_BUILT_DIR` as an absolute path: the root the app publishes built
+ * courses into. Defaults to `built/` beside the database, so it shares the
+ * database's persistent volume. In production a set value must be absolute.
+ */
+export function builtContentRoot(
+  env: Record<string, string | undefined> = process.env
+): string {
+  const dir = env.PLATO_BUILT_DIR
+  if (dir) {
+    // As for PLATO_DB_PATH: the standalone server runs inside the build
+    // output, so a relative path would land off the persistent volume.
+    if (env.NODE_ENV === "production" && !isAbsolute(dir))
+      throw new Error(`PLATO_BUILT_DIR must be an absolute path, got "${dir}"`)
+    return resolve(dir)
+  }
+  return join(dirname(resolve(env.PLATO_DB_PATH || "plato.db")), "built")
 }
 
 /**

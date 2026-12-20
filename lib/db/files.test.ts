@@ -17,7 +17,7 @@ import { join } from "node:path"
 import Database from "better-sqlite3"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { builtContentRoot } from "../content/load"
+import { builtContentRoot } from "./files"
 import { openDb, type Db } from "./client"
 import {
   applyPendingRestore,
@@ -31,7 +31,6 @@ import {
   stageRestore,
 } from "./files"
 import { migrate, migrationsFolder } from "./migrate"
-import { build, buildActivity, courseRequest } from "./schema"
 
 let dir: string
 let path: string
@@ -47,16 +46,21 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
+// The course tables left schema.ts in v2 (T012); a v1.6 database still has
+// them, so these tests write and read them with SQL.
 const addRequest = (d: Db, id: string) =>
-  d.insert(courseRequest).values({ id, text: id, createdAt: 1 }).run()
+  d.$client
+    .prepare(
+      "INSERT INTO course_request (id, text, created_at) VALUES (?, ?, 1)"
+    )
+    .run(id, id)
 const requestIds = (p: string) => {
   const d = openDb(p)
   try {
-    return d
-      .select({ id: courseRequest.id })
-      .from(courseRequest)
-      .all()
-      .map((r) => r.id)
+    return d.$client
+      .prepare("SELECT id FROM course_request")
+      .pluck()
+      .all() as string[]
   } finally {
     d.$client.close()
   }
@@ -518,19 +522,21 @@ describe("backup folders (T013)", () => {
   ) => {
     const id = `b${++seq}`
     addRequest(db, `req-${id}`)
-    db.insert(build)
-      .values({
+    db.$client
+      .prepare(
+        "INSERT INTO build (id, seq, request_id, origin, state, created_at, updated_at, pause_reason, course_id, finished_at) VALUES (?, ?, ?, 'app', ?, ?, ?, ?, ?, ?)"
+      )
+      .run(
         id,
         seq,
-        requestId: `req-${id}`,
-        origin: "app",
+        `req-${id}`,
         state,
-        createdAt: seq,
-        updatedAt: seq,
-        ...(state === "paused" ? { pauseReason: "usage_limit" as const } : {}),
-        ...(state === "done" ? { courseId, finishedAt: seq } : {}),
-      })
-      .run()
+        seq,
+        seq,
+        state === "paused" ? "usage_limit" : null,
+        state === "done" ? courseId : null,
+        state === "done" ? seq : null
+      )
     return id
   }
   /** Every file under `root`, relative. */
@@ -544,14 +550,11 @@ describe("backup folders (T013)", () => {
     addBuild("done", "tides-7f3k")
     const running = addBuild("building")
     addBuild("paused")
-    db.insert(buildActivity)
-      .values({
-        buildId: running,
-        at: 1,
-        kind: "step",
-        message: "UNFINISHED-WORK-MARKER",
-      })
-      .run()
+    db.$client
+      .prepare(
+        "INSERT INTO build_activity (build_id, at, kind, message) VALUES (?, 1, 'step', 'UNFINISHED-WORK-MARKER')"
+      )
+      .run(running)
     // `waves-2b9q` committed to the manifest while its build was still at
     // Publish when the database was copied: it stays out with its build.
     publish(built(), "tides-7f3k", "waves-2b9q")
@@ -568,10 +571,9 @@ describe("backup folders (T013)", () => {
     expect(ids(join(dest, "built"))).toEqual(["tides-7f3k"])
     const copy = openDb(join(dest, "plato.db"))
     try {
-      expect(copy.select({ state: build.state }).from(build).all()).toEqual([
-        { state: "done" },
-      ])
-      expect(copy.select().from(buildActivity).all()).toEqual([])
+      const rows = (q: string) => copy.$client.prepare(q).all()
+      expect(rows("SELECT state FROM build")).toEqual([{ state: "done" }])
+      expect(rows("SELECT id FROM build_activity")).toEqual([])
     } finally {
       copy.$client.close()
     }
