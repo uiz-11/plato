@@ -43,7 +43,7 @@ function Body({
       {!sheet && (
         <div className="text-xs text-muted-foreground">Source {cite.n}</div>
       )}
-      <div className="font-bold">{cite.title}</div>
+      <div className="font-semibold">{cite.title}</div>
       {cite.passage && (
         <blockquote className="border-l-2 pl-3 text-sm break-words">
           {cite.passage}

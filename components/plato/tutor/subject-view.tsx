@@ -104,7 +104,7 @@ export function SubjectBlockView({
           </Link>
         )}
       </div>
-      <h3 className="mt-1.5 text-lg font-semibold">{blockTitle(block)}</h3>
+      <h3 className="mt-1.5 text-base font-semibold">{blockTitle(block)}</h3>
       <div className="mt-1.5">
         <BlockWords block={block} where="today" />
       </div>

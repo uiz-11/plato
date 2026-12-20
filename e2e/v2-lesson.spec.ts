@@ -35,7 +35,7 @@ test("a turn on the page: the learner's words, the tutor's pieces, the question 
   await expect(entries.nth(1)).toContainText("A proxy passes messages on.")
   await expect(entries.nth(1).locator("strong")).toHaveText("passes")
   await expect(entries.nth(2)).toHaveText("Why?")
-  await expect(entries.nth(2).locator(".font-bold")).toBeVisible()
+  await expect(entries.nth(2).locator(".font-semibold")).toBeVisible()
   await expect(page.getByText("Using ChatGPT plan")).toBeVisible()
   expect(s.calls()).toBe(1)
 })
