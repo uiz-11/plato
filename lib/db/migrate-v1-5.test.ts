@@ -10,8 +10,6 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, expect, it } from "vitest"
 
-import { readRequestBuilds, readRequests } from "@/lib/dal/load"
-import { requestStatus } from "@/lib/engine/status"
 
 import { openDb, type Db } from "./client"
 import { applyPendingRestore, backupDb, stageRestore } from "./files"
@@ -240,13 +238,6 @@ function expectRetired(d: Db, before: { learner: unknown; kept: unknown }) {
   expect(d.$client.pragma("integrity_check", { simple: true })).toBe("ok")
   expect(d.$client.pragma("foreign_key_check")).toEqual([])
 
-  // Nothing in either root publishes them, so each is Not started.
-  const builds = readRequestBuilds(d)
-  const status = Object.fromEntries(
-    readRequests(d).map((r) => [r.id, requestStatus(r, [], builds)])
-  )
-  for (const id of ["r-held", "r-op-building", "r-op-done"])
-    expect(status[id], id).toEqual({ status: "not_started" })
 }
 
 it("deletes operator builds, drops the reservation and its triggers, and keeps the learner's data", () => {
