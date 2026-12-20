@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { GET as tutorGet, POST as tutorPost } from "./tutor/route"
 import { POST as workerPost } from "./worker/route"
 import { POST as clockPost, GET as clockGet } from "./clock/route"
+import { GET as languageGet, POST as languagePost } from "./language/route"
 
 // v2 D11: each test hook answers the not-found page unless PLATO_TEST_HOOKS is
 // 1, before it reads the request or touches anything. (e2e/v2-turn.spec.ts
@@ -26,6 +27,10 @@ const calls: [string, () => unknown][] = [
   ["clock GET", () => clockGet()],
   ["clock POST ms", () => clockPost(body({ ms: 5 }))],
   ["clock POST freeze", () => clockPost(body({ freeze: 5 }))],
+  // v2.1 D13: the two language hooks, held in one route.
+  ["language GET", () => languageGet()],
+  ["language POST fail", () => languagePost(body({ fail: true }))],
+  ["language POST hold", () => languagePost(body({ hold: true }))],
 ]
 
 describe("hooks that are off", () => {
@@ -47,11 +52,33 @@ describe("hooks that are on", () => {
       await expect(Promise.resolve().then(call), name).rejects.toThrow(
         "A hook touched the database"
       )
-    for (const [name, call] of calls.slice(3)) {
+    for (const [name, call] of calls.slice(3, 6)) {
       const res = (await call()) as Response
       expect(res.status, name).toBe(200)
     }
     clockPost(body({ freeze: null }))
     await clockPost(body({ ms: 0 }))
+  })
+
+  it("the language hooks switch fail and hold, and reset", async () => {
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    const json = async (r: Response) => (await r.json()) as unknown
+    expect(await json(await languagePost(body({ fail: true })))).toMatchObject({
+      fail: true,
+      hold: false,
+    })
+    expect(await json(await languagePost(body({ hold: true })))).toMatchObject({
+      fail: true,
+      hold: true,
+    })
+    expect((await languagePost(body({ fail: "yes" }))).status).toBe(400)
+    expect((await languagePost(body({ nope: true }))).status).toBe(400)
+    expect(await json(await languagePost(body({ reset: true })))).toEqual({
+      fail: false,
+      hold: false,
+      waiting: 0,
+      received: [],
+    })
+    expect(await json(await languageGet())).toMatchObject({ fail: false })
   })
 })

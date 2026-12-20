@@ -23,7 +23,8 @@ const rel = (path: string) => relative(APP, path)
 
 /** Files that render no learner data, with the reason. */
 const UNGATED: Record<string, string> = {
-  "layout.tsx": "root html, fonts and theme",
+  "layout.tsx":
+    "root html, fonts and theme; reads the saved language only (v2.1 D8)",
   "(player)/layout.tsx": "a full-window wrapper",
   "(shell)/[...missing]/page.tsx": "calls notFound()",
   "unlock/page.tsx": "the gate itself",

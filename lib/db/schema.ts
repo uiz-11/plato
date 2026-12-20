@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm/sqlite-core"
 
 import { REGISTRATION_STATES, type RegistrationState } from "../chatgpt/state"
+import { LANGUAGES, type Language } from "../words/languages"
 // Relative, not `@/`: these are values, and drizzle-kit resolves only relative
 // imports. Type-only `@/` imports are erased before it runs.
 import type { Grade, SessionMinutes } from "@/lib/engine/types"
@@ -36,6 +37,8 @@ export const settings = sqliteTable(
       .notNull()
       .default(15),
     hideTimer: bool("hide_timer").notNull().default(false),
+    // v2.1 D7: the language of every word Plato shows.
+    language: text("language").$type<Language>().notNull().default("en"),
     updatedAt: ms("updated_at").notNull(),
   },
   (t) => [
@@ -44,6 +47,7 @@ export const settings = sqliteTable(
       "settings_session_minutes",
       sql`${t.sessionMinutes} IN (10, 15, 20, 30)`
     ),
+    check("settings_language", oneOf(t.language, LANGUAGES)),
   ]
 )
 
