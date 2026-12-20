@@ -43,7 +43,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
 ### Edge Cases
 
 - The lesson reaches its end while the learner is talking (v2 FR-006): listening stops, and the text still goes into the box. There it can be read and copied but not sent (v2 Edge Cases). The microphone then does nothing.
-- While the tutor is writing, the box takes no text (v2), and the microphone does nothing either.
+- While the tutor is writing, the box takes no text (v2), and the microphone does nothing either. If the tutor starts writing while the learner is already talking, listening goes on, and the text goes into the box once the tutor has finished.
 - The learner leaves the page, the page reloads, or the phone app goes to the background, the phone locking included, while listening: listening stops and what was said is dropped. When the learner is back in the lesson, the box's line says that voice input stopped, and the typed text stays.
 - Something else takes the microphone while the app stays open (a call, Siri, another app): it counts as the second tap, and what was said so far goes into the box.
 - The phone's own question for the microphone, Plato's line in it included, is in the phone's language, not in Plato's language.
@@ -60,7 +60,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
   - While listening, **Send** can be pressed even when the box is empty. It stops listening and adds the text, and sends nothing; the learner sends once more.
   - While the text is being made, the microphone and **Send** do nothing, so half a sentence is never sent.
 - **FR-002** — What the learner said MUST show in the box as text, and is never sent by itself.
-  - It is added at the end of what the box holds. No space goes between the two when either side is a Chinese character or Chinese punctuation, or when the box already ends with a space or a line break; otherwise one space does.
+  - It is added at the end of what the box holds. No space goes between the two when either side is a Chinese character or Chinese punctuation, or when the box is empty or already ends with a space or a line break; otherwise one space does.
   - It is kept on the device with typed text, also after a reload (v2 Edge Cases).
   - Plato adds the punctuation a sentence needs, in Chinese and in English.
 - **FR-003** — Plato MUST turn speech into text on the learner's own computer, with a speech model kept there.
