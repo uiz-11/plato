@@ -40,6 +40,110 @@ export type Piece =
       point?: string
     }
 
+/**
+ * What the `page` tool tells the model about a piece (D151). `checkPiece` is
+ * the one that decides, so the two are written side by side and a test reads
+ * one against the other: a field is named, typed and required here exactly as
+ * it is checked below. The model is given no other name for a field.
+ */
+const WORDS = { type: "string", description: "Plain words, no markup" }
+const LOOK = { type: "string", enum: ["focus", "quiet"] }
+const POINT = {
+  type: "string",
+  description: "The id of the point of the subject this piece is about",
+}
+export const PIECE_SCHEMAS = [
+  {
+    type: "object",
+    description: "Words to the learner",
+    properties: {
+      type: { const: "text" },
+      text: { ...WORDS, description: `At most ${MAX_TEXT} characters` },
+      point: POINT,
+    },
+    required: ["type", "text"],
+  },
+  {
+    type: "object",
+    description: "The one question that ends the turn",
+    properties: {
+      type: { const: "question" },
+      text: { ...WORDS, description: `At most ${MAX_TEXT} characters` },
+      point: POINT,
+    },
+    required: ["type", "text"],
+  },
+  {
+    type: "object",
+    description: "The points to teach, in order, with what is left out",
+    properties: {
+      type: { const: "outline" },
+      points: {
+        type: "array",
+        minItems: 1,
+        maxItems: MAX_POINTS,
+        items: {
+          type: "string",
+          description: `One short line, at most ${MAX_POINT_TEXT} characters`,
+        },
+      },
+      left_out: {
+        type: "string",
+        description: "One string (not a list) saying what is not taught",
+      },
+      minutes: { type: "number", description: "The lesson's length" },
+      point: POINT,
+    },
+    required: ["type", "points", "left_out", "minutes"],
+  },
+  {
+    type: "object",
+    description: "Boxes and arrows",
+    properties: {
+      type: { const: "diagram" },
+      boxes: {
+        type: "array",
+        minItems: 1,
+        maxItems: MAX_BOXES,
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "Unique in the diagram" },
+            words: WORDS,
+            look: LOOK,
+            small: {
+              type: "object",
+              description: "A smaller line under the box's words",
+              properties: { words: WORDS, look: LOOK },
+              required: ["words"],
+            },
+          },
+          required: ["id", "words"],
+        },
+      },
+      arrows: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            from: { type: "string", description: "A box id" },
+            to: { type: "string", description: "A box id" },
+            words: WORDS,
+          },
+          required: ["from", "to"],
+        },
+      },
+      description: {
+        type: "string",
+        description:
+          "The diagram told in words, for a reader who cannot see it",
+      },
+      point: POINT,
+    },
+    required: ["type", "boxes", "description"],
+  },
+] as const
+
 export type Checked = { ok: true; piece: Piece } | { ok: false; reason: string }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -71,24 +175,28 @@ export function checkPiece(raw: unknown, points: ReadonlySet<string>): Checked {
     case "question": {
       const text = raw.text
       if (typeof text !== "string" || blank(text))
-        return refuse(`A ${raw.type} piece has no words`)
+        return refuse(`A ${raw.type} piece needs text (string, not empty)`)
       if (countText(text) > MAX_TEXT)
-        return refuse(`A ${raw.type} piece is over ${MAX_TEXT} characters`)
+        return refuse(
+          `A ${raw.type} piece's text (string) is over ${MAX_TEXT} characters`
+        )
       return { ok: true, piece: { type: raw.type, text, ...about } }
     }
     case "outline": {
       const list = raw.points
       if (!Array.isArray(list) || list.length < 1 || list.length > MAX_POINTS)
-        return refuse(`An outline has 1 to ${MAX_POINTS} points`)
+        return refuse(
+          `An outline needs points (array of 1 to ${MAX_POINTS} strings)`
+        )
       for (const p of list)
         if (typeof p !== "string" || blank(p) || countText(p) > MAX_POINT_TEXT)
           return refuse(
-            `Each point of an outline is words of at most ${MAX_POINT_TEXT} characters`
+            `Each of an outline's points (strings) is words of at most ${MAX_POINT_TEXT} characters`
           )
       if (typeof raw.left_out !== "string")
-        return refuse("An outline says what is left out")
+        return refuse("An outline needs left_out (string)")
       if (typeof raw.minutes !== "number" || !Number.isFinite(raw.minutes))
-        return refuse("An outline gives the lesson's length in minutes")
+        return refuse("An outline needs minutes (number)")
       return {
         ok: true,
         piece: {
@@ -101,35 +209,40 @@ export function checkPiece(raw: unknown, points: ReadonlySet<string>): Checked {
       }
     }
     case "diagram": {
-      if (!Array.isArray(raw.boxes) || raw.boxes.length < 1)
-        return refuse("A diagram has 1 to 6 boxes")
-      if (raw.boxes.length > MAX_BOXES)
-        return refuse("A diagram has 1 to 6 boxes")
+      if (
+        !Array.isArray(raw.boxes) ||
+        raw.boxes.length < 1 ||
+        raw.boxes.length > MAX_BOXES
+      )
+        return refuse(`A diagram needs boxes (array of 1 to ${MAX_BOXES})`)
       const boxes: Box[] = []
       const ids = new Set<string>()
       for (const b of raw.boxes) {
         if (!isRecord(b) || typeof b.id !== "string" || !b.id)
-          return refuse("A box has an id")
+          return refuse("A box needs id (string)")
         if (ids.has(b.id)) return refuse("Two boxes have the same id")
         ids.add(b.id)
         if (typeof b.words !== "string" || blank(b.words))
-          return refuse("A box has no words")
-        if (!look(b.look)) return refuse("A box's look is focus or quiet")
+          return refuse("A box needs words (string)")
+        if (!look(b.look)) return refuse('A box\'s look is "focus" or "quiet"')
         const box: Box = { id: b.id, words: b.words as string }
         if (b.look) box.look = b.look
         if (b.small !== undefined) {
-          if (!isRecord(b.small)) return refuse("A small box is an object")
+          if (!isRecord(b.small))
+            return refuse("A box's small is an object with words (string)")
           if (typeof b.small.words !== "string" || blank(b.small.words))
-            return refuse("A small box has no words")
+            return refuse("A box's small needs words (string)")
           if (!look(b.small.look))
-            return refuse("A small box's look is focus or quiet")
+            return refuse('A small box\'s look is "focus" or "quiet"')
           box.small = { words: b.small.words as string }
           if (b.small.look) box.small.look = b.small.look
         }
         boxes.push(box)
       }
+      if (raw.arrows !== undefined && !Array.isArray(raw.arrows))
+        return refuse("A diagram's arrows is an array")
       const arrows: Arrow[] = []
-      for (const a of Array.isArray(raw.arrows) ? raw.arrows : []) {
+      for (const a of raw.arrows ?? []) {
         if (
           !isRecord(a) ||
           typeof a.from !== "string" ||
@@ -137,17 +250,19 @@ export function checkPiece(raw: unknown, points: ReadonlySet<string>): Checked {
           !ids.has(a.from) ||
           !ids.has(a.to)
         )
-          return refuse("An arrow goes between two boxes of the diagram")
+          return refuse(
+            "An arrow needs from and to (strings): ids of boxes of the diagram"
+          )
         const arrow: Arrow = { from: a.from, to: a.to }
         if (a.words !== undefined) {
           if (typeof a.words !== "string" || blank(a.words))
-            return refuse("An arrow's words are words")
+            return refuse("An arrow's words is a string")
           arrow.words = a.words as string
         }
         arrows.push(arrow)
       }
       if (typeof raw.description !== "string" || blank(raw.description))
-        return refuse("A diagram has a description")
+        return refuse("A diagram needs description (string)")
       return {
         ok: true,
         piece: {
@@ -160,7 +275,9 @@ export function checkPiece(raw: unknown, points: ReadonlySet<string>): Checked {
       }
     }
     default:
-      return refuse("A piece is text, question, diagram or outline")
+      return refuse(
+        'A piece needs type: "text", "question", "outline" or "diagram"'
+      )
   }
 }
 

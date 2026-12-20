@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import { checkPiece, PieceScanner } from "./pieces"
+import { readInstructions } from "./instructions"
+
+import { checkPiece, PIECE_SCHEMAS, PieceScanner } from "./pieces"
+import realOutlines from "./real-outlines.json"
 import { countText } from "./text-count"
 
 const none = new Set<string>()
@@ -163,5 +166,114 @@ describe("PieceScanner", () => {
     expect(s.push('{"pieces":[{"type":"text","text":oops}]}')).toEqual([
       { unreadable: '{"type":"text","text":oops}' },
     ])
+  })
+})
+
+// The tool's definition of a piece against the check (D151). A value is made
+// from the definition alone; the check must take it, and must refuse it when
+// a required field is taken out or given the wrong type.
+type Schema = {
+  type?: string
+  const?: string
+  enum?: readonly string[]
+  properties?: Record<string, Schema>
+  required?: readonly string[]
+  items?: Schema
+  minItems?: number
+}
+const sample = (s: Schema, ids: string[] = []): unknown => {
+  if (s.const) return s.const
+  if (s.enum) return s.enum[0]
+  switch (s.type) {
+    case "string":
+      return "words"
+    case "number":
+      return 30
+    case "array":
+      return Array.from({ length: s.minItems ?? 0 }, () =>
+        sample(s.items!, ids)
+      )
+    default:
+      return Object.fromEntries(
+        Object.entries(s.properties ?? {})
+          .filter(([k]) => k !== "point")
+          .map(([k, v]) => [k, sample(v, ids)])
+      )
+  }
+}
+const wrong = (s: Schema): unknown => (s.type === "number" ? "7" : 7)
+
+describe("the tool's definition of a piece", () => {
+  for (const def of PIECE_SCHEMAS as readonly Schema[]) {
+    const kind = def.properties!.type.const!
+    // A diagram's arrows are checked against the ids of its boxes.
+    const made = () => {
+      const v = sample(def) as Record<string, unknown>
+      if (kind === "diagram") {
+        v.boxes = [{ id: "a", words: "A" }]
+        v.arrows = [{ from: "a", to: "a" }]
+      }
+      return v
+    }
+    it(`${kind}: a piece made from the definition passes`, () => {
+      expect(checkPiece(made(), none)).toMatchObject({ ok: true })
+      for (const f of def.required!) expect(made()).toHaveProperty(f)
+    })
+    for (const field of def.required!.filter((f) => f !== "type"))
+      it(`${kind}: ${field} is required by the check, as the definition says`, () => {
+        const v = made()
+        delete v[field]
+        const r = checkPiece(v, none)
+        expect(r.ok).toBe(false)
+        if (!r.ok) expect(r.reason).toContain(field)
+      })
+    for (const [field, fs] of Object.entries(def.properties!).filter(
+      ([f]) => f !== "type" && f !== "point"
+    ))
+      it(`${kind}: ${field} of another type is refused, as the definition says`, () => {
+        const r = checkPiece({ ...made(), [field]: wrong(fs) }, none)
+        expect(r.ok).toBe(false)
+      })
+    it(`${kind}: every field the check reads is in the definition`, () => {
+      // A field the definition does not name is dropped by the check.
+      const r = checkPiece({ ...made(), invented: 1 }, none)
+      expect(r).toMatchObject({ ok: true })
+      if (r.ok) expect("invented" in r.piece).toBe(false)
+    })
+  }
+
+  it("names point as a field of every kind", () => {
+    for (const def of PIECE_SCHEMAS as readonly Schema[])
+      expect(Object.keys(def.properties!)).toContain("point")
+  })
+})
+
+describe("the outlines a real tutor sent in SC-010 (D151)", () => {
+  it("are still refused, and the reason names left_out and its type", () => {
+    expect(realOutlines).toHaveLength(7)
+    for (const { piece } of realOutlines) {
+      const r = checkPiece(piece, none)
+      expect(r.ok).toBe(false)
+      if (!r.ok) expect(r.reason).toBe("An outline needs left_out (string)")
+    }
+  })
+  it("pass once the one field is spelled and typed as defined", () => {
+    for (const { piece } of realOutlines) {
+      const { leftOut, ...rest } = piece as Record<string, unknown>
+      const left =
+        typeof leftOut === "string" ? leftOut : (leftOut as string[]).join("; ")
+      expect(
+        checkPiece({ ...rest, left_out: left, leftOut: undefined }, none)
+      ).toMatchObject({ ok: true })
+    }
+  })
+})
+
+describe("the first word of a turn that shows an outline (D152)", () => {
+  it("is asked of the tutor in the meeting and in the lesson", () => {
+    for (const kind of ["meeting", "lesson"] as const)
+      expect(readInstructions(kind)).toMatch(
+        /one short `text` piece[^.]*never make the outline the first piece of a turn/
+      )
   })
 })

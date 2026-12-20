@@ -17,6 +17,7 @@ import { createTestDb } from "@/test/db"
 
 import { here, retry, say, start, stop } from "./actions"
 import { failureOf, idle, type CallDeps } from "./call"
+import { PIECE_SCHEMAS } from "./pieces"
 import { silenceMs, silenceProblem, SILENCE_MS } from "./silence"
 import { readState } from "./lessons"
 import { dump, seedV2 } from "./seed"
@@ -118,6 +119,49 @@ describe("a turn", () => {
     expect(tutorTexts()).toEqual(["one", "two?"])
     expect(turns()[0]).toMatchObject({ state: "done" })
     expect(turns()[0].firstPieceMs).toBeGreaterThanOrEqual(500)
+  })
+
+  it("sends the definition of each piece in the page tool (D151)", async () => {
+    fake.respondWith(tutor({ pieces: [question("one?")] }))
+    say1("m-0000003")
+    await idle()
+    const sent = fake.requestsTo("/v1/responses")[0].body as unknown as {
+      tools: { parameters: unknown }[]
+    }
+    const items = (
+      sent.tools[0].parameters as {
+        properties: { pieces: { items: { oneOf: unknown } } }
+      }
+    ).properties.pieces.items.oneOf
+    expect(items).toEqual(JSON.parse(JSON.stringify(PIECE_SCHEMAS)))
+  })
+
+  it("counts the first word from the short text before an outline, not from the outline (D152)", async () => {
+    fake.respondWith(
+      tutor({
+        pieces: [
+          text("Here is the plan."),
+          {
+            type: "outline",
+            points: ["What a proxy does", "Rules"],
+            left_out: "Nothing else",
+            minutes: 30,
+          },
+          question("Does it look right?"),
+        ],
+        holdMs: 300,
+      })
+    )
+    say1("m-0000002")
+    await idle()
+    const [row] = turns()
+    expect(row).toMatchObject({ state: "done", refused: "[]" })
+    expect(tutorTexts()).toContain("Here is the plan.")
+    // The text is whole after 2 holds; the outline needs 2 more.
+    expect(row.firstPieceMs).toBeGreaterThanOrEqual(500)
+    expect(row.firstPieceMs).toBeLessThan(
+      (row.endedAt as number) - (row.startedAt as number) - 400
+    )
   })
 
   it("ends at the question and drops what follows it, unchecked", async () => {
