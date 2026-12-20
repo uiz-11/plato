@@ -96,7 +96,7 @@ export function NoteView({
         )}
         <section className="flex flex-col gap-2">
           <h2 className="text-base font-semibold">{W.think}</h2>
-          <Prose className="font-bold">{question}</Prose>
+          <Prose className="font-semibold">{question}</Prose>
         </section>
       </div>
     </CitesContext.Provider>

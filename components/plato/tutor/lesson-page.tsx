@@ -231,7 +231,7 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
           data-slot="lesson-entries"
           className="relative min-h-0 flex-1 overflow-y-auto"
         >
-          <div className="mx-auto flex max-w-2xl flex-col gap-4 px-5 py-5 text-sm leading-relaxed [&_strong]:font-semibold">
+          <div className="mx-auto flex max-w-2xl flex-col gap-4 px-5 py-5">
             {page.entries.map((e) => (
               <Entry key={e.id} entry={e} />
             ))}
