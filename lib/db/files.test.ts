@@ -17,7 +17,7 @@ import { join } from "node:path"
 import Database from "better-sqlite3"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { builtContentRoot } from "../content/load"
+import { builtContentRoot } from "./files"
 import { openDb, type Db } from "./client"
 import {
   applyPendingRestore,

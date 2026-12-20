@@ -5,7 +5,6 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "dev:fixtures": "PLATO_CONTENT_DIR=e2e/fixtures/content next dev",
     "build": "next build && tsx scripts/prepare-standalone.ts",
     "start": "node .next/standalone/server.js",
     "lint": "eslint",
@@ -18,12 +17,7 @@
     "db:backup": "node scripts/db-backup.ts",
     "mac:upgrade": "bash scripts/mac/upgrade.sh",
     "db:restore": "node scripts/db-restore.ts",
-    "course:validate": "tsx scripts/course-validate.ts",
-    "content:check": "tsx scripts/content-check.ts",
-    "chatgpt:connect": "tsx --conditions=react-server scripts/chatgpt-connect.ts",
-    "course:display-check": "tsx scripts/course-display-check.ts",
-    "builder:eval": "tsx --conditions=react-server scripts/builder-eval.ts",
-    "build:report": "tsx --conditions=react-server scripts/build-report.ts"
+    "chatgpt:connect": "tsx --conditions=react-server scripts/chatgpt-connect.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -13,7 +13,6 @@ import {
   it,
 } from "vitest"
 
-import { connectionModel } from "@/lib/builder/model"
 import { ChatGPTConnection } from "@/lib/chatgpt/connection"
 import { CredentialStore } from "@/lib/chatgpt/credentials"
 import { FakeChatGPT, serveFake } from "@/lib/chatgpt/fake"
@@ -183,11 +182,10 @@ describe("connectServer", { timeout: 30_000 }, () => {
 
     // A build's model request on the server, with the transferred session.
     server.assertUsable(reg.id)
-    const model = connectionModel(server, reg.id, false)
-    await model.respond("brief", { input: [] }, {})
+    await server.respond(reg.id, { input: [] }, {})
     // The access token expires: only the server refreshes, rotating it.
     fake.expireAccessTokens()
-    await model.respond("brief", { input: [] }, {})
+    await server.respond(reg.id, { input: [] }, {})
     const refreshes = fake
       .requestsTo("/api/accounts/oauth/token")
       .filter((r) => r.body?.grant_type === "refresh_token")
