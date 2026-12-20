@@ -37,6 +37,11 @@ const RUN_BY_PATH: { file: string; by: string }[] = [
   { file: "lib/upgrade/kill-child.ts", by: "lib/upgrade/courses.test.ts" },
   // Bundled by the build into the image's scripts, run there over SSH (v1.2).
   { file: "scripts/chatgpt-import.ts", by: "scripts/prepare-standalone.ts" },
+  // Run by hand to write the v1.6 fixture's manifest (v2 T010).
+  {
+    file: "test/fixtures/v1.6/make-manifest.mjs",
+    by: "test/fixtures/v1.6/README.md",
+  },
   // Run by hand to write the glyph table (v2 T003, D26).
   { file: "scripts/diagram-glyphs.ts", by: "docs/v2/decisions.md" },
 ]
@@ -148,19 +153,23 @@ function runnerTexts(overrides: Overrides): { kind: string; text: string }[] {
     f.endsWith(".sh")
   ))
     out.push({ kind: "mac", text: code(sh, read(sh, overrides)) })
-  // Playwright runs its set-up, tear-down and the servers it starts.
-  const pw = ts.createSourceFile(
-    "p.ts",
-    read("playwright.config.ts", overrides),
-    ts.ScriptTarget.Latest,
-    true
-  )
-  const visit = (n: ts.Node) => {
-    if (ts.isStringLiteralLike(n))
-      out.push({ kind: "playwright", text: n.text })
-    ts.forEachChild(n, visit)
+  // The configs name files by path: Playwright's set-up, tear-down and the
+  // servers it starts, Vitest's stand-in for `server-only`.
+  for (const f of CONFIGS) {
+    if (!overrides.has(f) && !existsSync(join(ROOT, f))) continue
+    const src = ts.createSourceFile(
+      f,
+      read(f, overrides),
+      ts.ScriptTarget.Latest,
+      true
+    )
+    const visit = (n: ts.Node) => {
+      if (ts.isStringLiteralLike(n))
+        out.push({ kind: "config", text: n.text.replace(/^\.\//, "") })
+      ts.forEachChild(n, visit)
+    }
+    visit(src)
   }
-  visit(pw)
   return out
 }
 
@@ -233,7 +242,10 @@ export function audit(overrides: Overrides = new Map()) {
   const kinds = entries(overrides)
   const starts = [...kinds.values()].flat()
   const live = reach(starts, overrides)
-  const withTests = reach([...starts, ...files.filter(isTest)], overrides)
+  // Only the tests themselves start the second walk: a helper under `test/`
+  // or `e2e/` is kept only when a test or an entry point imports it.
+  const specs = files.filter((f) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f))
+  const withTests = reach([...starts, ...specs], overrides)
   const support = new Set(TEST_SUPPORT.map((s) => s.file))
   const codeFiles = files.filter((f) => CODE.test(f))
   const unused = codeFiles.filter(
@@ -352,12 +364,11 @@ describe("unused files (D152)", () => {
     )
     expect(counts).toMatchInlineSnapshot(`
       {
-        "by path": 3,
-        "config": 6,
+        "by path": 4,
+        "config": 11,
         "mac": 3,
         "next": 32,
-        "package.json": 9,
-        "playwright": 3,
+        "package.json": 4,
       }
     `)
   })
@@ -370,6 +381,10 @@ describe("unused files (D152)", () => {
     )
     expect(dead.unused.filter((f) => !result.unused.includes(f))).toEqual([
       "lib/made-up-dead.ts",
+    ])
+    const helper = audit(new Map([["test/made-up-helper.ts", "export {}\n"]]))
+    expect(helper.helpers.filter((f) => !result.helpers.includes(f))).toEqual([
+      "test/made-up-helper.ts",
     ])
     const orphan = audit(new Map([["lib/orphan.json", "{}\n"]]))
     expect(orphan.unnamed.filter((f) => !result.unnamed.includes(f))).toEqual([
