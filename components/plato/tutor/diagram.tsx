@@ -1,12 +1,9 @@
 import { useMemo } from "react"
 
 import type { Arrow, Box, Look } from "@/lib/tutor/pieces"
-import {
-  BOX_H,
-  WORDS_H,
-  layoutDiagram,
-  lineOf,
-} from "@/lib/diagram/layout"
+import { BOX_H, WORDS_H, layoutDiagram, lineOf } from "@/lib/diagram/layout"
+
+import { Prose } from "./prose"
 
 // v2 T003: a diagram on the page (plan: Diagrams; wireframes details, B).
 // The layout is a pure function, so the server draws the same picture as the
@@ -48,11 +45,13 @@ export function Diagram({
     () => layoutDiagram({ boxes, arrows }),
     [boxes, arrows]
   )
+  // D159: a diagram that is not drawn shows its description as the lesson's
+  // text does, at its size, with [fN] as a source number.
   if (layout.kind === "description")
     return (
-      <p data-diagram="description" data-reason={layout.reason}>
-        {description}
-      </p>
+      <div data-diagram="description" data-reason={layout.reason}>
+        <Prose>{description}</Prose>
+      </div>
     )
   return (
     <svg

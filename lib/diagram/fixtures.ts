@@ -203,13 +203,20 @@ export function shape(
   }
 }
 
+/**
+ * D160: the widths sure to fit, as [box words, small box words]: every chain
+ * and star below is drawn with them. `tutor/lesson.md` and `meeting.md` give
+ * the tutor these numbers.
+ */
+export const SURE_FIT = [
+  [16, 0],
+  [8, 5],
+] as const
+
 /** Every shape the Verify of T003 and D27 name. */
 export function shapes(): Fixture[] {
   const out: Fixture[] = []
-  for (const [words, small] of [
-    [16, 0],
-    [8, 5],
-  ])
+  for (const [words, small] of SURE_FIT)
     for (const kind of ["chain", "out", "in"] as const)
       for (let n = 2; n <= 6; n++)
         for (const chinese of [false, true])
