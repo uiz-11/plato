@@ -97,17 +97,22 @@ main{width:1228px}body{padding-left:16px;padding-right:16px}.row{column-gap:14px
 .type.on{white-space:normal;height:auto;min-height:44px;line-height:24px;padding:9px 12px;align-items:flex-start;display:block}
 .phone .bar{height:auto!important;min-height:78px;padding-bottom:12px}.bar{align-items:flex-end}.bar .pu{align-self:auto}
 .type.on.ro{color:#777;border-color:#999}
+.cbox{flex:1;min-width:0;border:1.5px solid #999;border-radius:10px;display:flex;flex-direction:column;background:#fff}
+.cbox .ct{display:block;padding:10px 12px 4px;line-height:24px;font-size:16px;white-space:normal;color:#111}.cbox .ph{color:#777}.cbox.ro .ct{color:#777}
+.cbox .strip{display:flex;justify-content:flex-end;align-items:center;gap:4px;padding:0 4px 4px}
+.cbox .btn.mic{border:none;height:40px;width:44px;background:transparent}.cbox .btn.mic svg{stroke:#555}.cbox .btn.mic.off svg{stroke:#bbb}
+.cbox .btn.snd{height:36px;min-width:60px;padding:0 12px;justify-content:center;font-size:15px}
 .shade{position:absolute;inset:0;background:rgba(0,0,0,.18);z-index:6;border-radius:26px}
 </style></head><body><main>
 <h1>Plato v2.2: say it into the microphone, and it is written in the box</h1>
-<p class="lead">Read left to right, top to bottom; each frame is one step on from the one before. The lesson page has a microphone next to the box: tap it to start listening, tap again to stop, and what you said is written into the box as text. It is never sent by itself; fix it if you like, then press Send. The words are worked out on your computer, so talking spends no ChatGPT usage. The phone app and the computer work the same. Not built yet; the lesson is made up, the same Istio lesson as in v2.1. Every word in both languages, and the rules, are on the details page.</p>
+<p class="lead">Read left to right, top to bottom; each frame is one step on from the one before. The lesson page has a microphone inside the box, next to Send on the box’s bottom strip: tap it to start listening, tap again to stop, and what you said is written into the box as text. It is never sent by itself; fix it if you like, then press Send. The words are worked out on your computer, so talking spends no ChatGPT usage. The phone app and the computer work the same. Not built yet; the lesson is made up, the same Istio lesson as in v2.1. Every word in both languages, and the rules, are on the details page.</p>
 <div class="key"><span><i class="k2"></i>Dashed ring: where you tapped</span></div>
 <h2>On the phone</h2><div class="row" id="s1"></div>
 <h2>Typing first, Send while talking, talking too long</h2><div class="row" id="s2"></div>
 <h2>When talking cannot work</h2><div class="row" id="s3"></div>
 <h2>On a computer</h2><div id="s4"></div>
 </main><script>
-const W={"titleTag": "Plato v2.2 Wireframes: voice input", "h1": "Plato v2.2: say it into the microphone, and it is written in the box", "lead": "Read left to right, top to bottom; each frame is one step on from the one before. The lesson page has a microphone next to the box: tap it to start listening, tap again to stop, and what you said is written into the box as text. It is never sent by itself; fix it if you like, then press Send. The words are worked out on your computer, so talking spends no ChatGPT usage. The phone app and the computer work the same. Not built yet; the lesson is made up, the same Istio lesson as in v2.1. Every word in both languages, and the rules, are on the details page.", "key": "Dashed ring: where you tapped", "s1": "On the phone", "s2": "Typing first, Send while talking, talking too long", "s3": "When talking cannot work", "s4": "On a computer", "ph": "Say it or type it…", "send": "Send", "listening": "Listening", "converting": "Transcribing…", "heard": "Write one shared library and have every team install it.", "typed": "Two ideas.", "joined": "Two ideas. One: write one shared library and have every team install it.", "title": "Istio · Lesson 1", "osAsk": "“Plato” Would Like to Access the Microphone", "why": "Plato uses the microphone to turn what you say into text. The sound is handled only on your computer.", "osNo": "Don’t Allow", "osOk": "OK", "blockedPhone": "Microphone blocked. Allow it in Settings.", "blockedComputer": "Microphone blocked. Allow it in your browser.", "unavailable": "Voice input isn’t available.", "nothing": "Nothing was heard.", "ended": "This lesson has ended.", "writing": "Writing…", "stop": "Stop", "stopped": "Voice input stopped.", "b10t": "Can’t reach Plato", "b10s": "Plato runs on your computer. Check that it’s on and awake, and that this phone is on your private network.", "retry": "Try again"};
+const W={"titleTag": "Plato v2.2 Wireframes: voice input", "h1": "Plato v2.2: say it into the microphone, and it is written in the box", "lead": "Read left to right, top to bottom; each frame is one step on from the one before. The lesson page has a microphone inside the box, next to Send on the box’s bottom strip: tap it to start listening, tap again to stop, and what you said is written into the box as text. It is never sent by itself; fix it if you like, then press Send. The words are worked out on your computer, so talking spends no ChatGPT usage. The phone app and the computer work the same. Not built yet; the lesson is made up, the same Istio lesson as in v2.1. Every word in both languages, and the rules, are on the details page.", "key": "Dashed ring: where you tapped", "s1": "On the phone", "s2": "Typing first, Send while talking, talking too long", "s3": "When talking cannot work", "s4": "On a computer", "ph": "Say it or type it…", "send": "Send", "listening": "Listening", "converting": "Transcribing…", "heard": "Write one shared library and have every team install it.", "typed": "Two ideas.", "joined": "Two ideas. One: write one shared library and have every team install it.", "title": "Istio · Lesson 1", "osAsk": "“Plato” Would Like to Access the Microphone", "why": "Plato uses the microphone to turn what you say into text. The sound is handled only on your computer.", "osNo": "Don’t Allow", "osOk": "OK", "blockedPhone": "Microphone blocked. Allow it in Settings.", "blockedComputer": "Microphone blocked. Allow it in your browser.", "unavailable": "Voice input isn’t available.", "nothing": "Nothing was heard.", "ended": "This lesson has ended.", "writing": "Writing…", "stop": "Stop", "stopped": "Voice input stopped.", "b10t": "Can’t reach Plato", "b10s": "Plato runs on your computer. Check that it’s on and awake, and that this phone is on your private network.", "retry": "Try again"};
 
 
 const box=(x,y,w,t,c='b')=>`<rect class="${c}" x="${x}" y="${y}" width="${w}" height="40" rx="8"/><text x="${x+w/2}" y="${y+25}">${t}</text>`;
@@ -209,7 +214,11 @@ const spin='<svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 0 7 7"/></svg>';
 const PH=`<span class="type">${W.ph}</span>`;
 const tb=t=>t?`<span class="type on">${t}${car}</span>`:PH;
 // the bar: box, microphone, Send, and the one line under them
-const B=(t,m,s,line)=>tb(t)+`<span class="btn mic${m=='on'?' k':m=='off'?' off':''}">${m=='on'?sq:m=='off'?spin:mic}</span>`+`<span class="btn${s?' k':' off'}">${W.send}</span>`+(line?st(line):'');
+// B layout (the maintainer's pick): text on top, microphone and Send on a strip inside the box's bottom
+const MB=m=>`<span class="btn mic${m=='on'?' k':m=='off'||m=='grey'?' off':''}">${m=='on'?sq:m=='off'?spin:mic}</span>`;
+const BX=(inner,cls,m,btn)=>`<span class="cbox${cls}"><span class="ct">${inner}</span><span class="strip">${MB(m)}${btn}</span></span>`;
+const SND=s=>`<span class="btn snd${s?' k':' off'}">${W.send}</span>`;
+const B=(t,m,s,line)=>BX(t?t+car:`<span class="ph">${W.ph}</span>`,'',m,SND(s))+(line?st(line):'');
 const IDLE=B('', '', 0), LIS=(t,typed='')=>B(typed,'on',1,`<span class="lv"></span>${W.listening} ${t}`), CONV=(typed='')=>B(typed,'off',0,W.converting);
 const HEARD=W.heard;
 // the page: v2.1's first lesson, up to the tutor's question in frame 6
@@ -225,7 +234,7 @@ function fit(f,wide){const ph=f.querySelector('.phone'),bar=ph.querySelector('.b
 function V(root,bar,tap,extra,wide){lesson(root,base,base.length,bar,TITLE,0,wide);const f=root.lastElementChild;fit(f,wide);if(tap)ring(f,tap);if(extra)f.querySelector('.phone').insertAdjacentHTML('beforeend',extra);return f}
 const ALERT='<div class="shade"></div><div class="alert"><b>'+W.osAsk+'</b><p>'+W.why+'</p><div><span>'+W.osNo+'</span><span>'+W.osOk+'</span></div></div>';
 const C={
-1:['A microphone next to the box','You are in a lesson. The tutor asks: the same code, written three times; how would you avoid that?','Between the box and Send there is now a microphone. Everything else is as today.'],
+1:['A microphone in the box','You are in a lesson. The tutor asks: the same code, written three times; how would you avoid that?','The microphone and Send now sit inside the box, on a strip along its bottom, at the right. The text runs the box’s full width; with more text the box grows upward and the buttons stay at its bottom.'],
 2:['The first time, the phone asks','You tap the microphone.','The first time, the phone asks whether Plato may use the microphone, and only once. The sentence in the middle is Plato’s, in the phone’s language; the title and both buttons are the phone’s own.'],
 3:['Listening','You tap OK and start talking.','The microphone shows a small square: tap it again to stop. The line under the box says Listening, and for how long. Send works too: it only stops and puts the text in the box, and sends nothing (frame 8).'],
 4:['Turned into text','You have finished, and tap the microphone again.','The line says Transcribing… for a few seconds. Meanwhile the microphone and Send are grey and do nothing. The sound is turned into text on your computer, with no ChatGPT usage.'],
@@ -234,7 +243,7 @@ const C={
 7:['What you said comes after it','You finish, tap the microphone again and wait a few seconds.','What you said follows the typed text, after one space; no space when either side is Chinese text or a Chinese mark.'],
 8:['Send while talking','While you talk, you press Send instead of the microphone.','Nothing is sent: listening stops and the text is worked out, as in frame 4. Once it is in the box, you press Send again to send it.'],
 9:['Two minutes, then it stops','You keep talking and tap nothing; it has listened for 1:59.','At 2 minutes it stops by itself and turns those 2 minutes into text, as in frame 4; the text goes into the box. There is no warning before.'],
-10:['While the tutor writes','You sent it, and the tutor is writing.','As today, the box says Writing…, with Stop beside it. The microphone is grey until the tutor has finished.'],
+10:['While the tutor writes','You sent it, and the tutor is writing.','As today, the box says Writing…, with Stop at its bottom. The microphone is grey: listening can’t start until the tutor has finished. If you were already talking when the tutor started, listening goes on, and Stop stops only the tutor; a tap on the microphone still stops listening.'],
 11:['The microphone was refused','You press Don’t Allow in frame 2.','Listening doesn’t start, and the line says at once: Microphone blocked. Allow it in Settings. Every later tap shows the same. The box keeps its text, and typing works.'],
 12:['The computer can’t be reached','You finish and tap the microphone; as the text is about to be made, the computer at home goes to sleep.','The app shows its own Can’t reach Plato page, as today. What you just said is lost; Try again takes you back to the lesson, with your typed text still there.'],
 13:['Voice input can’t work','The program on the computer that turns speech into text is missing or broken. You tap the microphone.','It doesn’t start listening; the line says: Voice input isn’t available. Typing works as before.'],
@@ -253,13 +262,13 @@ V(s2,LIS('0:05',W.typed),'mic');
 V(s2,B(W.joined,'',1));
 V(s2,CONV(),'send');
 V(s2,LIS('1:59'));
-V(s2,`<span class="type">${W.writing}</span><span class="btn mic off">${mic}</span><span class="btn">${W.stop}</span>`);
+V(s2,BX(`<span class="ph">${W.writing}</span>`,'','grey',`<span class="btn snd">${W.stop}</span>`));
 V(s3,B('','',0,W.blockedPhone),'mic');
 page(s3,'',`<div style="padding-top:170px;text-align:center"><h3>${W.b10t}</h3><div class="sub" style="margin:10px 8px 0">${W.b10s}</div><span class="btn k" style="margin-top:22px">${W.retry}</span></div>`);
 V(s3,B('','',0,W.unavailable),'mic');
 V(s3,B('','',0,W.nothing),'mic');
 V(s3,B(W.typed,'',1,W.stopped));
-{const f=V(s3,`<span class="type on ro">${HEARD}</span>`+`<span class="btn mic off">${mic}</span><span class="btn off">${W.send}</span>`+st(W.ended));}
+V(s3,BX(HEARD,' ro','grey',SND(0))+st(W.ended));
 V(s4,LIS('0:08'),'mic',0,true);
 V(s4,B('','',0,W.blockedComputer),'mic',0,true);
 
