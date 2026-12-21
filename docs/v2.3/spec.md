@@ -40,7 +40,7 @@ As a learner, I want to delete a subject I no longer want, such as one I started
 ### Functional Requirements
 
 - **FR-001** — Each subject's page MUST offer **Delete**, on the computer and in the phone app. Plato deletes only after the learner confirms a question that names the subject and says what goes and that it cannot be brought back.
-- **FR-002** — Deleting MUST remove the subject and everything Plato keeps only for it: its outline and points, the first meeting, every lesson's page and note, the learner's answers and unsent text, its material and sources, and its prepared or unfinished work.
+- **FR-002** — Deleting MUST remove the subject and everything Plato keeps only for it: its outline and points with their review schedule (v2 Changes to the Baseline, v1 FR-019), the first meeting, every lesson's page and note, the learner's answers and unsent text, its material and sources, and its prepared or unfinished work.
   - It first stops that subject's work in progress (v2 FR-007, FR-008), so no usage is spent on it afterwards.
   - It keeps what Plato knows about the learner and the tutor's notes (v2 FR-010), the ChatGPT connection, and every other subject.
   - Either all of it goes, or none of it does.
