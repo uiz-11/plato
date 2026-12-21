@@ -243,7 +243,7 @@ const C={
 7:['What you said comes after it','You finish, tap the microphone again and wait a few seconds.','What you said follows the typed text, after one space; no space when either side is Chinese text or a Chinese mark.'],
 8:['Send while talking','While you talk, you press Send instead of the microphone.','Nothing is sent: listening stops and the text is worked out, as in frame 4. Once it is in the box, you press Send again to send it.'],
 9:['Two minutes, then it stops','You keep talking and tap nothing; it has listened for 1:59.','At 2 minutes it stops by itself and turns those 2 minutes into text, as in frame 4; the text goes into the box. There is no warning before.'],
-10:['While the tutor writes','You sent it, and the tutor is writing.','As today, the box says Writing…, with Stop at its bottom. The microphone is grey: listening can’t start until the tutor has finished. If you were already talking when the tutor started, listening goes on, and Stop stops only the tutor; a tap on the microphone still stops listening.'],
+10:['While the tutor writes','You sent it, and the tutor is writing. You type a few words, then tap the microphone.','The box still takes typing and the microphone still works; spoken text goes into the box at once. Only sending waits: Stop stays at the box’s bottom, and Send comes back when the tutor finishes, you press Stop, or it fails. Stop stops only the tutor, never listening.'],
 11:['The microphone was refused','You press Don’t Allow in frame 2.','Listening doesn’t start, and the line says at once: Microphone blocked. Allow it in Settings. Every later tap shows the same. The box keeps its text, and typing works.'],
 12:['The computer can’t be reached','You finish and tap the microphone; as the text is about to be made, the computer at home goes to sleep.','The app shows its own Can’t reach Plato page, as today. What you just said is lost; Try again takes you back to the lesson, with your typed text still there.'],
 13:['Voice input can’t work','The program on the computer that turns speech into text is missing or broken. You tap the microphone.','It doesn’t start listening; the line says: Voice input isn’t available. Typing works as before.'],
@@ -262,7 +262,7 @@ V(s2,LIS('0:05',W.typed),'mic');
 V(s2,B(W.joined,'',1));
 V(s2,CONV(),'send');
 V(s2,LIS('1:59'));
-V(s2,BX(`<span class="ph">${W.writing}</span>`,'','grey',`<span class="btn snd">${W.stop}</span>`));
+V(s2,BX(W.typed+car,'','on',`<span class="btn snd">${W.stop}</span>`)+st(`<span class="lv"></span>${W.listening} 0:02`),'mic');
 V(s3,B('','',0,W.blockedPhone),'mic');
 page(s3,'',`<div style="padding-top:170px;text-align:center"><h3>${W.b10t}</h3><div class="sub" style="margin:10px 8px 0">${W.b10s}</div><span class="btn k" style="margin-top:22px">${W.retry}</span></div>`);
 V(s3,B('','',0,W.unavailable),'mic');
