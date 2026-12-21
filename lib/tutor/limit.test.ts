@@ -221,6 +221,54 @@ describe("the limit", () => {
     expect(requests()).toHaveLength(3)
   })
 
+  it("follows a lesson that the limit ended to its note, its marks and one prepared next lesson, and makes no second one a day later", async () => {
+    const first = lessonSeed(600)
+    first.subjects[0].points!.push({ id: "p2", text: "Two" })
+    seed(first)
+    db.update(lesson)
+      .set({ hereMs: 1000 * MIN })
+      .where(eq(lesson.id, "l1"))
+      .run()
+    deps = { ...deps, prepare: true }
+    fake.respondWith(
+      tutor({
+        pieces: [
+          { type: "text", text: "One is a proxy.", point: "p1" },
+          q("bye?"),
+        ],
+        taught: ["p1"],
+      }),
+      tutor({
+        tool: "after",
+        rawArguments: JSON.stringify({
+          question: "Where next?",
+          explanation: "It was a proxy.",
+        }),
+      }),
+      { text: JSON.stringify({ pages: [] }) }
+    )
+    await send(1)
+    expect(row().endedAt).not.toBeNull()
+    expect(row().closedAt).toBeNull()
+    await afterIdle()
+    expect(row().noteSavedAt).not.toBeNull()
+    expect(JSON.parse(row().note!).question).toBe("Where next?")
+    expect(db.select().from(point).get()!.taughtDay).not.toBeNull()
+    const next = db
+      .select()
+      .from(lesson)
+      .all()
+      .filter((l) => l.id !== "l1")
+    expect(next).toHaveLength(1)
+    expect(next[0].preparedAt).not.toBeNull()
+    const calls = requests().length
+    clock += 24 * 60 * MIN
+    tick(deps)
+    await afterIdle()
+    expect(db.select().from(lesson).all()).toHaveLength(2)
+    expect(requests()).toHaveLength(calls)
+  })
+
   it("does not end the lesson when its last turn fails, and Try again repeats it", async () => {
     seed(lessonSeed(600))
     db.update(lesson)
@@ -498,9 +546,15 @@ describe("how a lesson ends", () => {
         entries: [{ who: "tutor", kind: "question", text: "Ready?" }],
       })
     )
+    // The premise: the lesson is begun, with the tutor's first question on it.
+    expect(db.select().from(entry).all()).toHaveLength(1)
+    expect(row().startedAt).not.toBeNull()
     leave(deps, "l1")
     await idle()
     await afterIdle()
+    // It is taken away, as the rule says, and then nothing is called.
+    expect(db.select().from(entry).all()).toHaveLength(0)
+    expect(row()).toMatchObject({ startedAt: null, endedAt: null })
     expect(requests()).toHaveLength(0)
     expect(row().noteSavedAt).toBeNull()
   })
@@ -511,11 +565,14 @@ describe("how a lesson ends", () => {
         entries: [{ who: "tutor", kind: "question", text: "Ready?" }],
       })
     )
+    expect(db.select().from(entry).all()).toHaveLength(1)
     clock += 31 * MIN
     decide(deps, "l1")
     tick(deps)
     await idle()
     await afterIdle()
+    expect(db.select().from(entry).all()).toHaveLength(0)
+    expect(row()).toMatchObject({ startedAt: null, endedAt: null })
     expect(requests()).toHaveLength(0)
     expect(row().noteSavedAt).toBeNull()
   })
