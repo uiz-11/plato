@@ -102,6 +102,11 @@ test("the plan line is on a lesson's page and nowhere on Today (SC-006) @phone",
   await expect(page.getByText("Using ChatGPT plan")).toHaveCount(0)
   await page.goto("/lesson/l1")
   await expect(page.getByText("Using ChatGPT plan")).toBeVisible()
+  // The line also has the link to ChatGPT's usage settings, in a new tab.
+  const manage = page.getByRole("link", { name: /^Manage usage/ })
+  await expect(manage).toBeVisible()
+  await expect(manage).toHaveAttribute("target", "_blank")
+  await expect(manage).toHaveAttribute("href", /chatgpt\.com/)
 })
 
 test("every address of a course answers with Plato's not-found page, and the API's with 404 (D137)", async ({

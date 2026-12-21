@@ -888,6 +888,80 @@ for (const colorScheme of ["light", "dark"] as const)
     })
   })
 
+// SC-004: a lesson open on two pages shows what is sent from either one.
+test("two pages open on one lesson: what one sends and the tutor answers shows once on the other", async ({
+  page,
+  context,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  const other = await context.newPage()
+  s.fake().respondWith(
+    tutor({ pieces: [text("reply one"), question("Next?")], holdMs: 100 })
+  )
+  for (const p of [page, other]) await p.goto(`${s.BASE}/lesson/l1`)
+  const box = (p: typeof page) =>
+    p.getByRole("textbox", { name: "Your message" })
+  await box(page).fill("from the first page")
+  await page.getByRole("button", { name: "Send" }).click()
+  for (const p of [page, other]) {
+    await expect(p.getByText("Next?")).toBeVisible()
+    await expect(
+      p.locator("[data-entry]").filter({ hasText: "from the first page" })
+    ).toHaveCount(1)
+    await expect(
+      p.locator("[data-entry]").filter({ hasText: "reply one" })
+    ).toHaveCount(1)
+  }
+  // And the other way round.
+  s.fake().respondWith(tutor({ pieces: [question("Again?")], holdMs: 100 }))
+  await box(other).fill("from the second page")
+  await other.getByRole("button", { name: "Send" }).click()
+  for (const p of [page, other]) {
+    await expect(p.getByText("Again?")).toBeVisible()
+    await expect(
+      p.locator("[data-entry]").filter({ hasText: "from the second page" })
+    ).toHaveCount(1)
+  }
+  expect(s.calls()).toBe(2)
+})
+
+// SC-002: whatever the tutor sends, the learner's words stay as they were,
+// also after a reload.
+test("a script that edits and deletes the learner's words changes nothing on the page, live or after a reload", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  await s.seed(s.lessonSeed())
+  s.fake().respondWith(
+    tutor({
+      pieces: [
+        { type: "edit", entry: 1, text: "changed by the tutor" },
+        { type: "delete", entry: 1 },
+        question("ok?"),
+      ],
+    })
+  )
+  await page.goto(`${s.BASE}/lesson/l1`)
+  await page.getByRole("textbox", { name: "Your message" }).fill("my own words")
+  await page.getByRole("button", { name: "Send" }).click()
+  const mine = page.locator("[data-entry]").filter({ hasText: "my own words" })
+  await expect(page.getByText("ok?")).toBeVisible()
+  await expect(mine).toHaveCount(1)
+  await expect(page.getByText("changed by the tutor")).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText("ok?")).toBeVisible()
+  await expect(mine).toHaveCount(1)
+  await expect(page.getByText("changed by the tutor")).toHaveCount(0)
+  const rows = s.rows().entry as { who: string; body: string }[]
+  expect(
+    rows.filter((r) => r.who === "learner").map((r) => JSON.parse(r.body).text)
+  ).toContain("my own words")
+  expect(JSON.stringify(rows)).not.toContain("changed by the tutor")
+})
+
 // D169: the area gets shorter, as when the phone app's keyboard comes up. At
 // rest it keeps its bottom edge, so the tutor's last question stays in view;
 // while the tutor writes and the page follows, it stays where D21 puts it.

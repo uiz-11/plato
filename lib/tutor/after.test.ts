@@ -15,7 +15,7 @@ import { clearJwksCache } from "@/lib/chatgpt/id-token"
 import { clearDiscoveryCache } from "@/lib/chatgpt/oauth"
 import { callbackUri } from "@/lib/chatgpt/provider"
 import type { Db } from "@/lib/db/client"
-import { lesson, point, tutorMemory } from "@/lib/db/schema"
+import { entry, lesson, point, subject, tutorMemory } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 
 import { afterIdle, kickAfter, retryAfter } from "./after"
@@ -253,6 +253,32 @@ describe("the note and the records", () => {
     expect(pt("p4").taughtDay).toBeNull()
   })
 
+  it("marks nothing before the note is saved: while the call is answered and not yet used, the point is not taught, the grade is empty and the next lesson does not exist; all of it is there when it is saved", async () => {
+    seed(ended())
+    const during: unknown[] = []
+    around(() => {
+      during.push({
+        taughtDay: pt("p1").taughtDay,
+        lastGrade: pt("p1").lastGrade,
+        noteSavedAt: row().noteSavedAt,
+        lessons: db.select().from(lesson).all().length,
+      })
+    })
+    fake.respondWith(
+      afterScript({
+        question: "q?",
+        grades: [{ point: "p1", grade: "remembered", quote: "fingerprint" }],
+      })
+    )
+    await run()
+    expect(during).toEqual([
+      { taughtDay: null, lastGrade: null, noteSavedAt: null, lessons: 1 },
+    ])
+    expect(row().noteSavedAt).not.toBeNull()
+    expect(pt("p1").taughtDay).toBe("2026-12-18")
+    expect(pt("p1").lastGrade).toBe("remembered")
+  })
+
   it("keeps the grade of a two-character answer, and drops one whose words come before the piece about the point", async () => {
     const s = ended()
     // Move the learner's "I think..." before any tutor piece: entry 3 stays after p1's piece (1),
@@ -386,6 +412,93 @@ describe("the note and the records", () => {
     await afterIdle()
     expect(requests()).toHaveLength(1)
     expect(JSON.parse(row().note!).question).toBe("q?")
+  })
+})
+
+describe("two subjects", () => {
+  it("leave each other as they were: a lesson in one, its end, its note and the next lesson change no row of the other's points, lessons, entries or subject", async () => {
+    const s = ended()
+    // The first lesson's page also has a piece about the other subject's point
+    // and words after it, so only the subject keeps that grade out.
+    s.subjects[0].lessons![0].entries!.push(
+      {
+        who: "tutor",
+        kind: "question",
+        text: "What are notes?",
+        point: "o1",
+        turn: "t1",
+      },
+      { who: "learner", text: "notes are marks" }
+    )
+    s.subjects.push({
+      id: "s2",
+      name: "Music",
+      leftOut: "theory",
+      minutes: 20,
+      points: [
+        {
+          id: "o1",
+          text: "Notes",
+          taughtDay: "2026-12-10",
+          dueDay: "2026-12-17",
+          lastGrade: "partly",
+          intervalDays: 3,
+          lastEventDay: "2026-12-10",
+          lessonDay: "2026-12-10",
+        },
+        { id: "o2", text: "Rhythm" },
+      ],
+      lessons: [
+        {
+          id: "m1",
+          number: 1,
+          started: true,
+          ended: true,
+          note: '{"question":"Why?"}',
+          entries: [{ who: "learner", text: "OTHER-WORDS" }],
+        },
+        { id: "m2", number: 2, title: "Rhythm", agreed: true },
+      ],
+    })
+    seed(s)
+    const of = (id: string) =>
+      JSON.stringify({
+        subject: db.select().from(subject).where(eq(subject.id, id)).all(),
+        points: db.select().from(point).where(eq(point.subjectId, id)).all(),
+        lessons: db.select().from(lesson).where(eq(lesson.subjectId, id)).all(),
+        entries: db
+          .select()
+          .from(entry)
+          .all()
+          .filter((e) =>
+            db
+              .select()
+              .from(lesson)
+              .where(eq(lesson.id, e.lessonId))
+              .all()
+              .some((l) => l.subjectId === id)
+          ),
+      })
+    const before = of("s2")
+    // The next lesson of the first subject is made and prepared too.
+    deps = { ...deps, prepare: true }
+    fake.respondWith(
+      afterScript({
+        question: "q?",
+        grades: [
+          { point: "p1", grade: "remembered", quote: "fingerprint" },
+          { point: "o1", grade: "forgot", quote: "marks" },
+        ],
+      }),
+      { text: JSON.stringify({ pages: [] }) }
+    )
+    await run()
+    await afterIdle()
+    expect(row().noteSavedAt).not.toBeNull()
+    expect(
+      db.select().from(lesson).where(eq(lesson.subjectId, "s1")).all()
+    ).toHaveLength(2)
+    expect(of("s2")).toBe(before)
   })
 })
 
