@@ -266,11 +266,7 @@ export const LIST = {
     "What your tutor knows about you",
     "老师对你的了解"
   ),
-  "preferences.notes": line(
-    "Title",
-    "How your tutor teaches you",
-    "教学方式"
-  ),
+  "preferences.notes": line("Title", "How your tutor teaches you", "教学方式"),
   "preferences.empty": line(
     "Sentence",
     "Your tutor writes this after your first lesson. You can write here too.",
@@ -300,6 +296,11 @@ export const LIST = {
   ),
   "connections.notEligible": line("State", "Not eligible", "该账号暂不支持"),
   "connections.manageUsage": line("Button", "Manage usage", "管理用量"),
+  "connections.chatgptAccount": line(
+    "Title",
+    "ChatGPT account",
+    "ChatGPT 账号"
+  ),
   "connections.switchAccount": line("Button", "Switch account", "切换账号"),
   "connections.disconnect": line("Button", "Disconnect", "断开连接"),
   "connections.reconnect": line("Button", "Reconnect", "重新连接"),
@@ -588,6 +589,7 @@ export const LIST = {
   ),
   "names.opensChatgpt": line("Message", "(opens ChatGPT)", "（打开 ChatGPT）"),
   "names.loading": line("State", "Loading…", "加载中…"),
+  "names.notifications": line("Title", "Notifications", "通知"),
   "names.leaveTheLesson": line("Button", "Leave the lesson", "离开这节课"),
   "names.chatgptActions": line("Button", "ChatGPT actions", "ChatGPT 操作"),
   "names.yourMessage": line("Title", "Your message", "你的消息"),
