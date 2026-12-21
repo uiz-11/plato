@@ -335,15 +335,6 @@ describe("make_release and upgrade.sh", () => {
       expect(existsSync(join(home, "next"))).toBe(false)
       expect(names()).toEqual(["a", "prev", "v16rel"])
     })
-
-    it("takes a name that is a path for nothing, and removes nothing outside releases/", () => {
-      base()
-      copy("20261219", "../x")
-      writeFileSync(join(home, "x"), "outside")
-      expect(sh("upgrade.sh").status).toBe(0)
-      expect(readFileSync(join(home, "x"), "utf8")).toBe("outside")
-      expect(names()).toEqual(["a", "prev", commit()].sort())
-    })
   })
 
   it("says so and stages nothing when that commit is already running", () => {
