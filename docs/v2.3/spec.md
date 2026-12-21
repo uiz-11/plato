@@ -30,7 +30,7 @@ As a learner, I want to delete a subject I no longer want, such as one I started
 ### Edge Cases
 
 - The tutor is preparing the subject's next lesson, or doing its end-of-lesson work (v2 FR-007), when the learner deletes it: that work stops and is not tried again. A ChatGPT call already sent still runs to its end; its answer is dropped.
-- The subject is open in a lesson or its first meeting on another device or tab: that page ends at its next action, says the subject was deleted on another device, and opens Today. Its unsent text goes with the subject, and text sent from it later is dropped.
+- The subject is open in a lesson or its first meeting on another device or tab: that page ends at its next action, says the subject was deleted elsewhere (on another device or tab), and opens Today. Its unsent text goes with the subject, and text sent from it later is dropped.
 - Deleting fails partway: the subject stays, whole, and Plato says so with a way to try again.
 - The subject is the only one: Today then has no subject, and a new one can be started (v2 FR-001).
 - The daily backups made before the deletion still hold the subject for their 30 days (v1.6 FR-008). Restoring one brings it back.
