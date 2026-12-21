@@ -13,7 +13,7 @@ import {
   type LessonFailure,
 } from "@/lib/db/schema"
 
-import { subjectWords as W } from "@/components/plato/tutor/words"
+import type { Words } from "@/lib/words"
 
 import { taughtIn } from "./note"
 
@@ -210,11 +210,65 @@ export function subjectIds(db: Db): string[] {
 /** What a block's link goes to (D83). */
 export type BlockLink = "manageUsage" | "openSettings"
 
+type Cell = "both" | "next" | "note"
+type Kind = "going" | LessonFailure
+
+/**
+ * The 20 sentences after a lesson (v2.1 D22): what is left × what stopped it
+ * × Today or the bar. The bar's lessons have a number, so its `both` and
+ * `next` cells are functions; its note-only ones are Today's. Each is a line
+ * of the list that ends with its link's words (D23).
+ */
+const TODAY_WORDS = {
+  going: {
+    both: "afterLesson.yourTutorIsWritingYour",
+    next: "afterLesson.yourTutorIsPreparingThis",
+    note: "afterLesson.yourTutorIsWritingYour2",
+  },
+  usage_limit: {
+    both: "afterLesson.chatgptUsageLimitReachedBefore",
+    next: "afterLesson.chatgptUsageLimitReachedBefore2",
+    note: "afterLesson.chatgptUsageLimitReachedBefore3",
+  },
+  cannot_use: {
+    both: "afterLesson.platoCantUseYourChatgpt",
+    next: "afterLesson.platoCantUseYourChatgpt2",
+    note: "afterLesson.platoCantUseYourChatgpt3",
+  },
+  could_not_finish: {
+    both: "afterLesson.yourTutorCouldntFinishYour",
+    next: "afterLesson.yourTutorCouldntPrepareThis",
+    note: "afterLesson.yourTutorCouldntFinishYour2",
+  },
+} as const satisfies Record<Kind, Record<Cell, keyof Words>>
+
+const BAR_WORDS = {
+  going: {
+    both: "subject.yourTutorIsWritingYour",
+    next: "subject.yourTutorIsPreparingLesson",
+  },
+  usage_limit: {
+    both: "subject.chatgptUsageLimitReachedBefore",
+    next: "subject.chatgptUsageLimitReachedBefore2",
+  },
+  cannot_use: {
+    both: "subject.platoCantUseYourChatgpt",
+    next: "subject.platoCantUseYourChatgpt2",
+  },
+  could_not_finish: {
+    both: "subject.yourTutorCouldntFinishYour",
+    next: "subject.yourTutorCouldntPrepareLesson",
+  },
+} as const
+
 /**
  * The words below the title (wireframes C, both tables). On the subject's bar
- * there is no title, so "this lesson" is "lesson N" (wireframes D).
+ * there is no title, so "this lesson" is "lesson N" (wireframes D). The
+ * link's own words end the list's line; they are cut off here and the page
+ * draws them as the link (D23).
  */
 export function blockWords(
+  w: Words,
   b: SubjectBlock,
   where: "today" | "bar" = "today"
 ): { text: string; link: BlockLink | null } {
@@ -223,44 +277,67 @@ export function blockWords(
     case "talk":
     case "usage":
     case "waiting":
-      return plain(b.failure === "usage_limit" ? W.usageReached : W.leftPartway)
+      return plain(
+        b.failure === "usage_limit"
+          ? w["today.chatgptUsageLimitReached"]
+          : w["today.youLeftPartway"]
+      )
     case "finished":
-      return plain(W.chooseNext)
+      return plain(w["today.startToChooseWhatsNext"])
     case "ready":
-      return plain(W.about(b.minutes ?? 15))
+      return plain(w["today.about"](b.minutes ?? 15))
   }
-  const lesson = where === "bar" ? W.lessonN(b.number) : W.thisLesson
-  const kind = b.row === "going" ? "going" : (b.failure ?? "could_not_finish")
-  return {
-    text: W.work[kind][b.left!](lesson),
-    link:
-      kind === "usage_limit"
-        ? "manageUsage"
-        : kind === "cannot_use"
-          ? "openSettings"
-          : null,
+  const kind: Kind =
+    b.row === "going" ? "going" : (b.failure ?? "could_not_finish")
+  const cell = b.left!
+  const line =
+    where === "bar" && cell !== "note"
+      ? (w[BAR_WORDS[kind][cell]] as (n: number) => string)(b.number)
+      : (w[TODAY_WORDS[kind][cell]] as string)
+  const link: BlockLink | null =
+    kind === "usage_limit"
+      ? "manageUsage"
+      : kind === "cannot_use"
+        ? "openSettings"
+        : null
+  if (!link) return plain(line)
+  const ending =
+    link === "manageUsage"
+      ? w["connections.manageUsage"]
+      : w["underBox.openSettings"]
+  if (!line.endsWith(ending))
+    throw new Error(`A sentence with a link must end with the link's words`)
+  return { text: line.slice(0, -ending.length).trimEnd(), link }
+}
+
+/** The block's title as shown: the lesson's own, or a line of the list (wireframes C). */
+export function blockTitle(w: Words, b: SubjectBlock): string {
+  switch (b.title.kind) {
+    case "lesson":
+      return b.title.text
+    case "firstMeeting":
+      return w["today.firstMeeting"]
+    case "whatsNext":
+      return w["today.whatsNext"]
+    case "finished":
+      return w["today.finished"]
   }
 }
 
-/** The block's title as shown (wireframes C). */
-export function blockTitle(b: SubjectBlock): string {
-  return b.title.kind === "lesson" ? b.title.text : W[b.title.kind]
-}
-
-/** The button: Continue, Try again, Start or none (wireframes C). */
+/** The button: Continue, Try again, Start or none, as the list's key (D25). */
 export function blockButton(
   b: SubjectBlock
-): "Continue" | "Try again" | "Start" | null {
+): "continue" | "tryAgain" | "start" | null {
   switch (b.row) {
     case "talk":
     case "usage":
     case "waiting":
-      return W.continue
+      return "continue"
     case "stopped":
-      return W.tryAgain
+      return "tryAgain"
     case "going":
       return null
     default:
-      return W.start
+      return "start"
   }
 }

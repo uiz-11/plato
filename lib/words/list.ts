@@ -202,46 +202,64 @@ export const LIST = {
     "课后思考"
   ),
   "subject.seeTheWholePage": line("Button", "See the whole page", "查看全文"),
-  "subject.lesson3": line("Title", "Lesson 3", "第 3 课"),
-  "subject.yourTutorIsWritingYour": line(
-    "Sentence",
-    "Your tutor is writing your note and preparing lesson 2. You can close Plato.",
-    "老师正在整理笔记、准备第 2 课，你可以先去忙别的。"
+  "subject.lesson3": fn(
+    "Title",
+    (n: number) => `Lesson ${n}`,
+    (n) => `第 ${n} 课`,
+    [[3]]
   ),
-  "subject.yourTutorIsPreparingLesson": line(
+  "subject.yourTutorIsWritingYour": fn(
     "Sentence",
-    "Your tutor is preparing lesson 2. You can close Plato.",
-    "老师正在准备第 2 课，你可以先去忙别的。"
+    (n: number) =>
+      `Your tutor is writing your note and preparing lesson ${n}. You can close Plato.`,
+    (n) => `老师正在整理笔记、准备第 ${n} 课，你可以先去忙别的。`,
+    [[2]]
   ),
-  "subject.chatgptUsageLimitReachedBefore": line(
+  "subject.yourTutorIsPreparingLesson": fn(
     "Sentence",
-    "ChatGPT usage limit reached before your tutor finished your note and lesson 2. Manage usage",
-    "ChatGPT 额度已用完，笔记和第 2 课还没准备好。管理用量"
+    (n: number) => `Your tutor is preparing lesson ${n}. You can close Plato.`,
+    (n) => `老师正在准备第 ${n} 课，你可以先去忙别的。`,
+    [[2]]
   ),
-  "subject.chatgptUsageLimitReachedBefore2": line(
+  "subject.chatgptUsageLimitReachedBefore": fn(
     "Sentence",
-    "ChatGPT usage limit reached before your tutor finished preparing lesson 2. Manage usage",
-    "ChatGPT 额度已用完，第 2 课还没准备好。管理用量"
+    (n: number) =>
+      `ChatGPT usage limit reached before your tutor finished your note and lesson ${n}. Manage usage`,
+    (n) => `ChatGPT 额度已用完，笔记和第 ${n} 课还没准备好。管理用量`,
+    [[2]]
   ),
-  "subject.platoCantUseYourChatgpt": line(
+  "subject.chatgptUsageLimitReachedBefore2": fn(
     "Sentence",
-    "Plato can’t use your ChatGPT account, so your note and lesson 2 aren’t finished. Open Settings",
-    "ChatGPT 连接异常，笔记和第 2 课还没准备好。去设置"
+    (n: number) =>
+      `ChatGPT usage limit reached before your tutor finished preparing lesson ${n}. Manage usage`,
+    (n) => `ChatGPT 额度已用完，第 ${n} 课还没准备好。管理用量`,
+    [[2]]
   ),
-  "subject.platoCantUseYourChatgpt2": line(
+  "subject.platoCantUseYourChatgpt": fn(
     "Sentence",
-    "Plato can’t use your ChatGPT account, so lesson 2 isn’t prepared. Open Settings",
-    "ChatGPT 连接异常，第 2 课还没准备好。去设置"
+    (n: number) =>
+      `Plato can’t use your ChatGPT account, so your note and lesson ${n} aren’t finished. Open Settings`,
+    (n) => `ChatGPT 连接异常，笔记和第 ${n} 课还没准备好。去设置`,
+    [[2]]
   ),
-  "subject.yourTutorCouldntFinishYour": line(
+  "subject.platoCantUseYourChatgpt2": fn(
     "Sentence",
-    "Your tutor couldn’t finish your note and lesson 2.",
-    "笔记和第 2 课没能准备好。"
+    (n: number) =>
+      `Plato can’t use your ChatGPT account, so lesson ${n} isn’t prepared. Open Settings`,
+    (n) => `ChatGPT 连接异常，第 ${n} 课还没准备好。去设置`,
+    [[2]]
   ),
-  "subject.yourTutorCouldntPrepareLesson": line(
+  "subject.yourTutorCouldntFinishYour": fn(
     "Sentence",
-    "Your tutor couldn’t prepare lesson 2.",
-    "第 2 课没能准备好。"
+    (n: number) => `Your tutor couldn’t finish your note and lesson ${n}.`,
+    (n) => `笔记和第 ${n} 课没能准备好。`,
+    [[2]]
+  ),
+  "subject.yourTutorCouldntPrepareLesson": fn(
+    "Sentence",
+    (n: number) => `Your tutor couldn’t prepare lesson ${n}.`,
+    (n) => `第 ${n} 课没能准备好。`,
+    [[2]]
   ),
   "source.number": fn(
     "Title",

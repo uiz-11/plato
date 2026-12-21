@@ -1,53 +1,12 @@
-import { readFileSync } from "node:fs"
-import { join } from "node:path"
-
 import { describe, expect, it } from "vitest"
 
 import { LIST, words } from "@/lib/words"
 import { fn, line } from "@/lib/words/kinds"
 import { checkList, texts, type Entry } from "@/test/word-rules"
+import { rowsOfB, type Row } from "@/test/wireframe-b"
 
 // v2.1 T001 (SC-006, D1 to D6, D14): the list in code and the wireframes' B
 // are the same lines, both ways; and each line keeps the writing rules.
-
-const PAGE = join(process.cwd(), "docs/v2.1/wireframes/details.html")
-
-type Row = { section: string; kind: string; en: string; zh: string }
-
-const strip = (s: string) =>
-  s
-    .replace(/<span class="n">[\s\S]*?<\/span>/g, "")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .trim()
-
-/** Every row of B1 to B15 on the page. */
-function rowsOfB(): Row[] {
-  const html = readFileSync(PAGE, "utf8")
-  const rows: Row[] = []
-  for (const part of html
-    .split(/<h3 id="(B\d+)">/)
-    .slice(1)
-    .reduce<[string, string][]>(
-      (acc, x, i, all) => (i % 2 === 0 ? [...acc, [x, all[i + 1]]] : acc),
-      []
-    )) {
-    const [section, body] = part
-    const table = body.split(/<h[23]/)[0]
-    for (const tr of table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)) {
-      const cells = [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map(
-        (c) => strip(c[1])
-      )
-      if (cells[0] === "English") continue
-      rows.push({ section, en: cells[0], zh: cells[1], kind: cells[2] ?? "" })
-    }
-  }
-  return rows
-}
 
 /** Rows that are not lines: a rule, or what stays as it is (D4). */
 const NOT_LINES = [

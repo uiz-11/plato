@@ -6,18 +6,19 @@ import type { Arrow, Box } from "@/lib/tutor/pieces"
 
 import { Diagram } from "./diagram"
 import { Prose } from "./prose"
-import { words } from "./words"
+import { useWords } from "@/components/plato/words"
 
 const str = (v: unknown) => (typeof v === "string" ? v : "")
 
 export function Entry({ entry }: { entry: EntryView }) {
+  const w = useWords()
   if (entry.who === "learner")
     return (
       <div
         data-entry="learner"
         className="border-l-[3px] border-foreground/70 pl-3 text-sm leading-relaxed"
       >
-        <div className="text-xs text-muted-foreground">{words.you}</div>
+        <div className="text-xs text-muted-foreground">{w["lesson.you"]}</div>
         <div className="break-words whitespace-pre-wrap">{str(entry.text)}</div>
       </div>
     )
@@ -25,7 +26,9 @@ export function Entry({ entry }: { entry: EntryView }) {
     case "question":
       return (
         <div data-entry="question">
-          <Prose className="font-semibold">{str(entry.text)}</Prose>
+          <Prose className="font-semibold">
+            {entry.own === true ? w["today.whatDoYouWantTo"] : str(entry.text)}
+          </Prose>
         </div>
       )
     case "diagram":
@@ -52,7 +55,7 @@ export function Entry({ entry }: { entry: EntryView }) {
           </ol>
           {str(entry.left_out) && (
             <p className="mt-2">
-              {words.leftOut} {str(entry.left_out)}
+              {w["lesson.leavingOut"](str(entry.left_out))}
             </p>
           )}
         </div>

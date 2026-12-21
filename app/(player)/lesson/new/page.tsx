@@ -34,6 +34,7 @@ export default async function Page() {
           kind: "question",
           clientId: null,
           text: FIRST_QUESTION,
+          own: true,
         },
       ]}
       state={{
