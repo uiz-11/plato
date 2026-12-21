@@ -1008,6 +1008,10 @@ test("a shorter window keeps the last question at the bottom, and D21's place wh
   await page.setViewportSize({ width: 360, height: 420 })
   await expect.poll(top).toBeGreaterThan(before)
   await expect.poll(under).toBe(rest)
+  // Shorter again from there, as when the emoji keyboard replaces the
+  // letters: measured from 420, not from the first height.
+  await page.setViewportSize({ width: 360, height: 340 })
+  await expect.poll(under).toBe(rest)
   // Back to the full height, and the learner's scroll is not counted: the
   // next answer is still followed (D21).
   await page.setViewportSize({ width: 360, height: 760 })
