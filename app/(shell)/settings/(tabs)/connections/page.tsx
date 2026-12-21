@@ -4,8 +4,14 @@ import { ConnectionSettings } from "@/components/plato/chatgpt/connection-settin
 import { settingsWords } from "@/components/plato/tutor/words"
 import { CALLBACK_RESULTS } from "@/lib/chatgpt/callback"
 import { getConnection } from "@/lib/dal/chatgpt"
+import { words } from "@/lib/words"
+import { getLanguage } from "@/lib/words/saved"
 
-export const metadata: Metadata = { title: "Settings · Connections" }
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: { absolute: words(getLanguage())["tabTitle.settingsPlato"] },
+  }
+}
 
 // Connections: today's ChatGPT card with v2's words and no plan line (v2 D52).
 export default async function ConnectionsPage({

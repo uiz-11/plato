@@ -9,8 +9,14 @@ import { WholeEntries } from "@/components/plato/tutor/note-view"
 import { subjectWords as W, words } from "@/components/plato/tutor/words"
 import { requireLearner } from "@/lib/auth/learner"
 import { getWholePage } from "@/lib/dal/subjects"
+import { words as listWords } from "@/lib/words"
+import { getLanguage } from "@/lib/words/saved"
 
-export const metadata: Metadata = { title: "Lesson" }
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: { absolute: listWords(getLanguage())["tabTitle.lessonPlato"] },
+  }
+}
 
 // The whole page of an ended lesson, without the box: nothing can be added
 // and nothing starts it (wireframes D2; decisions D80, D88).

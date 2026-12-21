@@ -11,6 +11,8 @@ import {
   SESSION_MAX_AGE_S,
   signSession,
 } from "@/lib/auth/session"
+import { words } from "@/lib/words"
+import { getLanguage } from "@/lib/words/saved"
 
 export type UnlockState = { error: string | null }
 
@@ -31,12 +33,12 @@ export async function unlock(
 
   const passcode = formData.get("passcode")
   if (typeof passcode !== "string" || passcode.length === 0)
-    return { error: "Enter your passcode." }
+    return { error: words(getLanguage())["unlock.enterYourPasscode"] }
   if (
     passcode.length > MAX_PASSCODE_INPUT ||
     !passcodeMatches(passcode, config.passcode)
   )
-    return { error: "That passcode isn't right." }
+    return { error: words(getLanguage())["unlock.thatPasscodeIsntRight"] }
 
   const cookieStore = await cookies()
   cookieStore.set(

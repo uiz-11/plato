@@ -1,13 +1,9 @@
-import type { Metadata } from "next"
-
 import { SubjectsLive } from "@/components/plato/tutor/subject-block"
 import { SubjectBlockView } from "@/components/plato/tutor/subject-view"
 import { subjectWords as W } from "@/components/plato/tutor/words"
 import { StartButton } from "@/components/plato/tutor/start-button"
 import { requireLearner } from "@/lib/auth/learner"
 import { getToday } from "@/lib/dal/subjects"
-
-export const metadata: Metadata = { title: "Today" }
 
 // Today's blocks (wireframes C; decisions D80 to D87, D130).
 export const dynamic = "force-dynamic"
