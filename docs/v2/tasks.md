@@ -112,7 +112,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 6 — Release
 
-- [ ] T013 Release checks.
+- [x] T013 Release checks.
   - CI passes, with a test for every case of SC-001 to SC-009; QA lists which test covers which case. On a test copy of the release, with the clock hook turned on in its own `env` as in v1.6's T011, QA goes by hand through the three user stories and the Edge Cases, on desktop and phone. No case waits 30 minutes for real.
   - SC-010, on a second test copy, without test hooks, beside the maintainer's own Plato. It starts on the build with T011 and T014 merged, since T012 only removes code. She opens it in Safari on her phone, on another port of the private network: the phone app has one address, her own Plato's. Two lessons, at least a day apart. The one who runs it asks her first, with T007's numbers as the cost; a line that fails is brought to her and not run again.
   - In the phone app on the Simulator, a Debug build pointed at QA's test copy with `PLATO_TEST_ADDRESS`: a lesson with the keyboard open, locked and unlocked while the tutor writes; the pinyin keyboard, where Return picks a word and sends nothing; no zoom when the box is pressed; and a source's link, which opens Safari.
