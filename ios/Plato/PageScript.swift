@@ -35,6 +35,21 @@ enum PageScript {
     })()
     """
 
+  /// v2.1 D50: the language of Plato's page, from `data-language` on `<html>` (never `lang`, which a page not Plato's
+  /// can carry too), told once when the page is ready and again each time it changes in place, as Settings' Language
+  /// select does. Told as it is, or null: the app keeps only `en` and `zh`, and the tests see what it dropped.
+  static let language = """
+    (() => {
+      const html = document.documentElement
+      const tell = () => {
+        const language = html.dataset.language ?? null
+        window.webkit.messageHandlers.\(handler).postMessage({ language })
+      }
+      tell()
+      new MutationObserver(tell).observe(html, { attributes: true, attributeFilter: ["data-language"] })
+    })()
+    """
+
   /// D46: the bottom of the header at the top of the page, in points from the web view's top, or null.
   static let headerBottom = """
     (() => {
@@ -43,38 +58,6 @@ enum PageScript {
         .filter((box) => box.height > 0 && box.top < 1 && box.bottom > 0)
         .map((box) => box.bottom)
       return bottoms.length ? Math.max(...bottoms) : null
-    })()
-    """
-
-  /// D52, in the sheet: only the sources show, and the page moves to the one tapped once its row is drawn, as the
-  /// row comes after the page has looked for its `#`. Without `EventSource`, Plato opens no event stream, so a build's
-  /// notice waits for a page of the main web view and is not taken as seen here.
-  static let onlySources = """
-    (() => {
-      window.EventSource = undefined
-      const style = document.createElement("style")
-      const hidden = ["phone-header", "phone-tabs", "build-line", "course-header", "course-tabs",
-        "connection-notice"].map((slot) => `[data-slot="${slot}"]`)
-      hidden.push('a[href="#main"]')
-      style.textContent = hidden.join() + "{display:none!important} main{padding-bottom:0!important}"
-      document.documentElement.append(style)
-
-      const id = decodeURIComponent(location.hash.slice(1))
-      if (!id) return
-      const end = Date.now() + 10000
-      let moved = false
-      const timer = setInterval(() => {
-        if (Date.now() > end) return clearInterval(timer)
-        const row = document.getElementById(id)
-        // A row still hidden can be the target already, and stops being it when it is moved into the page.
-        if (!row || row.getBoundingClientRect().height === 0) return
-        if (moved && row.matches(":target")) {
-          if (document.readyState === "complete") clearInterval(timer)
-          return
-        }
-        moved = true
-        location.replace(location.hash)
-      }, 50)
     })()
     """
 }

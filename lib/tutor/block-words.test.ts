@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { words } from "@/lib/words"
-import { rowsOfB } from "@/test/wireframe-b"
+import { rowsOfB } from "@/test/wireframes-b"
 
 import { blockWords, type SubjectBlock } from "./today"
 

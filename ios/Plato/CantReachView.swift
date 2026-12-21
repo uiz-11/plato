@@ -1,6 +1,7 @@
 import UIKit
 
-/// Wireframes A2–A4: "Can't reach Plato", drawn by the app (v1.6 D48).
+/// Wireframes A2–A4: "Can't reach Plato", drawn by the app (v1.6 D48), in the language of the last Plato page shown
+/// (v2.1 D51–D53).
 final class CantReachView: UIScrollView {
   enum Look { case ready, trying, still }
 
@@ -8,6 +9,8 @@ final class CantReachView: UIScrollView {
   private let title = UILabel()
   private let button = UIButton(configuration: .filled())
   private let still = UILabel()
+  private let text = UILabel()
+  private let lines = NSMutableParagraphStyle()
 
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -19,19 +22,11 @@ final class CantReachView: UIScrollView {
     contentInsetAdjustmentBehavior = .always
 
     Self.style(title, size: 20, weight: .bold, color: "Ink")
-    title.text = "Can't reach Plato"
     title.accessibilityTraits = .header
-    let text = UILabel()
     Self.style(text, size: 14, weight: .regular, color: "Muted")
     // 14 pt text on 21 pt lines, as the wireframes draw it.
-    let lines = NSMutableParagraphStyle()
     lines.lineSpacing = UIFontMetrics.default.scaledValue(for: 21 - UIFont.systemFont(ofSize: 14).lineHeight)
-    text.attributedText = NSAttributedString(
-      string:
-        "Plato runs on your computer. Check that it's on and awake, and that this phone is on your private network.",
-      attributes: [.paragraphStyle: lines])
     Self.style(still, size: 13, weight: .regular, color: "Ink")
-    still.text = "Still can't reach Plato."
     still.textAlignment = .center
 
     button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -58,9 +53,16 @@ final class CantReachView: UIScrollView {
 
   required init?(coder: NSCoder) { fatalError("not from a storyboard") }
 
+  /// Draws [look] in the language kept now (D51): each time, as a page may have told another since the last.
   func show(_ look: Look) {
+    let language = Words.language
+    title.text = Words.cantReach.in(language)
+    text.attributedText = NSAttributedString(
+      string: Words.sentence.in(language), attributes: [.paragraphStyle: lines])
+    still.text = Words.still.in(language)
+    for view in [title, text, still, button] { view.accessibilityLanguage = Words.voice(language) }
     var configuration = UIButton.Configuration.filled()
-    configuration.title = look == .trying ? "Trying…" : "Try again"
+    configuration.title = (look == .trying ? Words.trying : Words.tryAgain).in(language)
     configuration.showsActivityIndicator = look == .trying
     configuration.imagePadding = 8
     configuration.baseBackgroundColor = UIColor(named: "Button")
@@ -80,6 +82,15 @@ final class CantReachView: UIScrollView {
     still.isAccessibilityElement = look == .still
   }
 
+  /// What VoiceOver is given, read back from the views (D53), for `Trace`.
+  var said: [String: String] {
+    [
+      "title": title.accessibilityLanguage ?? "", "sentence": text.accessibilityLanguage ?? "",
+      "still": still.accessibilityLanguage ?? "", "button": button.accessibilityLanguage ?? "",
+      "buttonTitle": button.configuration?.title ?? "",
+    ]
+  }
+
   func focusTitle() { UIAccessibility.post(notification: .screenChanged, argument: title) }
 
   static func font(size: CGFloat, weight: UIFont.Weight) -> UIFont {
@@ -96,10 +107,10 @@ final class CantReachView: UIScrollView {
 
 /// Wireframes A5: the pill "Checking connection…".
 final class PillView: UIView {
+  private let label = UILabel()
+
   override init(frame: CGRect) {
     super.init(frame: frame)
-    let label = UILabel()
-    label.text = "Checking connection…"
     label.font = CantReachView.font(size: 12, weight: .regular)
     label.adjustsFontForContentSizeCategory = true
     label.textColor = UIColor(named: "ButtonText")
@@ -116,6 +127,14 @@ final class PillView: UIView {
   }
 
   required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+  /// In the language kept now (D51), each time the pill shows.
+  func show() {
+    let language = Words.language
+    label.text = Words.checking.in(language)
+    label.accessibilityLanguage = Words.voice(language)
+    isHidden = false
+  }
 
   override func layoutSubviews() {
     super.layoutSubviews()

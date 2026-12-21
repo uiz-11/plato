@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
-// The rows of the wireframes' B tables (docs/v2.1/wireframes/details.html),
-// read by the tests that keep the list and the code equal to them.
+// v2.1 B of the wireframes' details page, read the same way by every test that
+// checks words against it (T001's list test, T004's phone words test).
 
 const PAGE = join(process.cwd(), "docs/v2.1/wireframes/details.html")
 
 export type Row = { section: string; kind: string; en: string; zh: string }
 
-export const strip = (s: string) =>
+const strip = (s: string) =>
   s
     .replace(/<span class="n">[\s\S]*?<\/span>/g, "")
     .replace(/<[^>]+>/g, "")

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { words } from "@/lib/words"
-import { rowsOfB } from "@/test/wireframe-b"
+import { rowsOfB } from "@/test/wireframes-b"
 
 import { underBoxLine, type Control, type UnderBoxKey } from "./under-box"
 

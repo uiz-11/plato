@@ -12,6 +12,8 @@ class PlatoTestCase: XCTestCase {
     plato.on("/next", .page("Reading a tide table"))
     try plato.start()
     app.launchEnvironment["PLATO_TEST_ADDRESS"] = plato.url
+    // v2.1 D54: each test starts from a phone that never showed a Plato page. A test that launches again unsets it.
+    app.launchEnvironment["PLATO_TEST_FORGET_LANGUAGE"] = "1"
   }
 
   override func tearDown() {
@@ -20,9 +22,9 @@ class PlatoTestCase: XCTestCase {
     plato.stop()
   }
 
-  var cantReach: XCUIElement { app.staticTexts["Can't reach Plato"] }
+  var cantReach: XCUIElement { app.staticTexts["Can’t reach Plato"] }
   var tryAgain: XCUIElement { app.buttons["Try again"] }
-  var still: XCUIElement { app.staticTexts["Still can't reach Plato."] }
+  var still: XCUIElement { app.staticTexts["Still can’t reach Plato."] }
   var pill: XCUIElement { app.staticTexts["Checking connection…"] }
 
   func page(_ title: String) -> XCUIElement { app.webViews.staticTexts[title] }
@@ -43,8 +45,12 @@ class PlatoTestCase: XCTestCase {
     let value = app.otherElements["plato-test-trace"].value as? String ?? "[]"
     return (try? JSONSerialization.jsonObject(with: Data(value.utf8))) as? [[String: String]] ?? []
   }
-  /// The steps of a load are left out: they are there for [printTimes].
-  var events: [String] { trace.compactMap { $0["event"] }.filter { !$0.hasPrefix("load.") } }
+  /// The steps of a load are left out: they are there for [printTimes]. So are the records of the language (v2.1 D53,
+  /// D56), which the tests of v1.6's phases do not count.
+  var events: [String] {
+    trace.compactMap { $0["event"] }.filter { !$0.hasPrefix("load.") && !Self.wordsEvents.contains($0) }
+  }
+  static let wordsEvents: Set = ["cantReach", "language", "ignored"]
 
   /// Puts the last launch's times in the log, in seconds from its start, so that a slow computer can be told from a
   /// wrong app: what the app did, and when the fake got each request and sent its answer.

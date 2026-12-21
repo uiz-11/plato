@@ -1,9 +1,10 @@
+
 import { describe, expect, it } from "vitest"
 
 import { LIST, words } from "@/lib/words"
 import { fn, line } from "@/lib/words/kinds"
 import { checkList, texts, type Entry } from "@/test/word-rules"
-import { rowsOfB, type Row } from "@/test/wireframe-b"
+import { rowsOfB, type Row } from "@/test/wireframes-b"
 
 // v2.1 T001 (SC-006, D1 to D6, D14): the list in code and the wireframes' B
 // are the same lines, both ways; and each line keeps the writing rules.
