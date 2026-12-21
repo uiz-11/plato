@@ -410,6 +410,61 @@ The cases behind each line of the spec's Success Criteria. With the scripted tut
 - With two subjects, Today shows both, the one last worked on first, each with its own start. A lesson not prepared yet shows its title and what the tutor is doing, with no length and no Start; once it is prepared, the length and Start show. With one left partway, that one is continued and the other starts its own lesson. A lesson in one leaves the outline and notes of the other as they were.
 - With every point taught and the last note saved, no call is made in a day. Started, the first thing asked is what to learn next, the points agreed join the outline, and the lesson begins on the same page. Left before anything is agreed, it goes on from the same question a day later.
 
+## Release check results (T013)
+
+Recorded from QA's and the iOS tester's records and the tech lead's run on the maintainer's computer. Lesson text is not quoted. Times are the computer's (Pacific).
+
+### CI and the cases
+
+CI passes on `main`. QA's map of which test covers which case of SC-001 to SC-009 is in [case-map.md](case-map.md). Of its 128 clauses, 114 are covered and 14 in part; none has no test. Each partial one says what its tests leave out (for example, no long formula at 320 px, and no **Stop** pressed on two pages at once). They are not run by hand again here. The map is checked against the test names on `main` at `5b2a55f`, not by a new run.
+
+### By hand, on a test copy
+
+QA walked the three user stories and the Edge Cases on release `4830d10`, on a test copy of its own (own database and passcode, test hooks on, the clock hook moving time, a scripted tutor on a local port, no ChatGPT usage). Layouts: desktop 1280 × 900 and phone 390 × 844 for everything, and 320 × 640 for user stories 1 and 2. No step failed. The cases not walked by hand are covered by tests only: not connected (the offer, **Not now**, and **Start** or **+** opening it again), a lesson with no sources found, the source panel, a locked phone at 29 and 31 minutes, and a killed Plato starting again. On the same build: Vitest 1416 passed and 2 failed (`lib/env.test.ts`, the warnings about mounted volumes on macOS, known), Playwright 276 passed and 1 skipped.
+
+### The phone app on the Simulator
+
+A Debug build on the iPhone 17e Simulator (iOS 27.2), pointed with `PLATO_TEST_ADDRESS` at a test copy with a scripted tutor. No ChatGPT usage.
+
+| Check | Result |
+| --- | --- |
+| Locked and unlocked while the tutor writes | Passed on `cfa2e79`. Locked after the first piece, with **Stop** showing, for 6 s. After unlocking, the rest of the answer came, **Send** came back, the learner's message is on the page once, and "Can't reach Plato" never showed. The page did not reload. |
+| The pinyin keyboard: Return picks a word and sends nothing | Passed on `cfa2e79`. Return put the typed letters in the box; no call was made. |
+| No zoom when the box is pressed | Passed on `cfa2e79`. The question's frame was 339 × 21 pt before and after a 0.6 s press. |
+| A source's link opens Safari | Passed on `cfa2e79`. |
+| A lesson with the keyboard open | Failed on `cfa2e79`: the box was pushed up with an empty half screen above the keyboard. Fixed by D169 (#290) and passed on `c28550d`: with the keyboard up (letters, then pinyin) the page is 400 pt tall and ends at the keyboard's bar, the box sits on it, the title stays at the top and the last question is just above the box; switching keyboards keeps this, and closing the keyboard brings back 763 pt. |
+
+### SC-010
+
+On a second test copy (port 3190, build `139303f`, no test hooks), beside her own Plato, on one subject she learned herself. Counted by QA from the copy's database.
+
+| Lesson | Started | Ended | Turns |
+| --- | --- | --- | --- |
+| 1 | 2026-12-19 20:48 | 21:13 | 37 |
+| 2 | 2026-12-19 21:14 | 21:41 | 31 |
+| 3 | 2026-12-19 21:44 | 22:03 | 39 |
+| 4 | 2026-12-20 14:32 | not ended | 2 |
+
+| Line of SC-010 | Result |
+| --- | --- |
+| The first piece within 5 s of **Send** in at least 90 % of turns | **Not met.** Of the 105 turns of lessons 1 to 3 started by a **Send**, 87 (82.9 %) had their first piece within 5 s of it, and 91 (86.7 %) counted from the start of the tutor's call. The median was 3.9 s. Of the 18 that missed, 4 wrote no piece (two only agreed; in two the tutor's pieces were refused three times for naming a point not in the subject), 5 waited behind an earlier turn started by the same entry (up to 18.4 s), and 11 had a call that took 5 to 7 s. The maintainer judged the speed acceptable: this line is recorded as not met, v2 was not held for it, and it was not run again (her decision). |
+| A stop that names what was just explained in each lesson; no turn with two questions waiting; the learner's language throughout | Met. QA read every lesson's stops on the pages of lessons 1 to 3; no turn of the four lessons has more than one question; the text is Chinese, except Plato's own first question (English until v2.1), English sample answers she practised, and code. |
+| The second lesson starts with something from the first, without being told | Met on the opening, which is all there is to read: lesson 4's first sentence recalls the end of lesson 3, and its first question offers what lesson 3 left open. "At least a day apart" is met by the calendar day and not by 24 hours: lesson 4 was opened 16 h 29 min after lesson 3 ended, and 17 h 44 min after lesson 1 began. Whether that counts is the maintainer's to say, and she has not said. |
+| She learned something and would open it again tomorrow; at least one answer dictated on the phone | **Not asked yet** whether she learned something and would open it again tomorrow. One answer dictated on the phone rests on her word: the database cannot tell dictation from typing, and QA found the sentence she named among lesson 1's entries. |
+
+### The upgrade of her own Plato (2026-12-20)
+
+She was not in a lesson and agreed to the time. Free space before: 684 GB; her Plato's folder was 425 MB and the test copy's 374 MB.
+
+1. 16:56: the test copy was upgraded to release `4830d1071ce3` (migrations 17 to 19), answering on it at 16:57:29.
+2. 16:57:42: her Plato was upgraded to the same release and answered on it at 16:57:53 (migrations 12 to 19). The `before-v2-` copy was made (it names release `e3b991402cd2`; `integrity_check` ok; 12 migrations). Her `env` holds no test hook; her login and her ChatGPT connection were there.
+3. 16:58: both were stopped. At 16:58:53 the script brought the subject across in 0.14 s, after its backup: 2 subjects (the one she learned, and one she began on the test copy and left at its first meeting), 10 points, 5 lessons, 120 turns, 411 entries, 7 sources and the 2 memory texts. Its checks passed (rows equal to the source in every table, `foreign_key_check` and `integrity_check` clean).
+4. QA compared the database before Plato started: what was there before is unchanged, and the brought rows match the test copy's.
+5. 16:59:29: her Plato was started and answered. She opened the lessons on her computer and her phone and reported them as she expected. Lesson 4 is as it was on the test copy, waiting for her answer about what comes next; nothing new was written there, so writing on her own Plato after the move has not been seen.
+6. The test copy was then deleted with its credentials. Nobody chose **Disconnect** on it.
+
+Two leftovers were found and fixed. The upgrade's cleanup did not keep the v1.6 release that her `before-v2-` copy names, so a second upgrade would have removed it (#281, fixed by #282 before any second upgrade). A diagram whose words were too wide was shown in a larger size (#277). Her Plato was upgraded again at 17:48 to `cfa2e79`, which has both: release `e3b991402cd2` is still there.
+
 ## Open points
 
 1. **What the search uses** — Measured in T007, with the maintainer's agreement asked for then.
