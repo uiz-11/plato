@@ -370,11 +370,18 @@ test("SC-001: the language and the words come from the server, with no script ru
     expect(none.status(), path).toBe(404)
     expect(await none.text(), path).toContain("找不到")
   }
+  // Once its scripts run, the page marks itself (SC-001's exception).
+  for (const path of ["/lesson/no-such-lesson", "/nowhere"]) {
+    await page.goto(`${s.BASE}${path}`)
+    await expect(page.locator("html"), path).toHaveAttribute("lang", "zh-Hans")
+  }
   await bare.close()
   // English saved: the same pages say so.
   en()
   const back = await (await request.get(`${s.BASE}/subject/s1`)).text()
   expect(back).toMatch(/<html[^>]*lang="en"/)
+  await page.goto(`${s.BASE}/nowhere`)
+  await expect(page.locator("html")).toHaveAttribute("lang", "en")
 })
 
 test("SC-002: the tab title of each route is B13's, and the names a screen reader says are B14's", async ({
