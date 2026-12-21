@@ -99,6 +99,7 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
 }) {
+  const w = useWords()
   return (
     <div
       data-slot="dialog-footer"
@@ -111,7 +112,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>
-          Close
+          {w["names.close"]}
         </DialogPrimitive.Close>
       )}
     </div>
