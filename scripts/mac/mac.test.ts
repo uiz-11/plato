@@ -19,6 +19,7 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { MIN_PASSCODE_LENGTH } from "@/lib/auth/config"
+import { removeOldCopies } from "@/lib/upgrade/courses"
 
 // The launcher and the release and upgrade scripts (v1.6 T002, D10 to D22),
 // without launchd: `run.sh` runs once per "start", as launchd would restart
@@ -40,6 +41,12 @@ beforeEach(() => {
   writeFileSync(
     join(bin, "node"),
     `#!/bin/bash
+# keep-releases.ts is real (D168); a test makes it fail with KEEP_FAILS.
+case "$1" in
+  *keep-releases.ts)
+    [ -n "$KEEP_FAILS" ] && { echo "boom" >&2; exit 1; }
+    exec "$REAL_NODE" "$@" ;;
+esac
 echo "$(pwd -P) $HOSTNAME $PORT $PLATO_SERVICE $PLATO_DB_PATH $PLATO_PASSCODE" >> "$PLATO_MAC_HOME/started"
 `
   )
@@ -76,6 +83,7 @@ function env(extra: Record<string, string> = {}) {
     // in the real user's session.
     PLATO_MAC_LABEL: "local.plato.mactest",
     PLATO_NODE: join(bin, "node"),
+    REAL_NODE: process.execPath,
     HOME: dir,
     NODE_ENV: "test" as const,
     ...extra,
@@ -273,6 +281,69 @@ describe("make_release and upgrade.sh", () => {
     expect(readdirSync(join(home, "releases")).sort()).toEqual(
       ["a", "prev", "rdy", commit()].sort()
     )
+  })
+
+  describe("keeps the releases a before-v2- copy names (D168, #281)", () => {
+    const copy = (day: string, name: string) => {
+      const d = join(home, "data/backups", `before-v2-${day}-040000`)
+      mkdirSync(d, { recursive: true })
+      writeFileSync(join(d, "release.txt"), `${name}\n`)
+    }
+    const names = () => readdirSync(join(home, "releases")).sort()
+    function base() {
+      installed()
+      for (const r of ["v16rel", "prev"]) mkdirSync(join(home, "releases", r))
+      writeFileSync(join(home, "previous"), "prev\n")
+    }
+
+    it("keeps the release a copy names, though previous is another", () => {
+      base()
+      copy("20261219", "v16rel")
+      expect(sh("upgrade.sh").status).toBe(0)
+      expect(names()).toEqual(["a", "prev", "v16rel", commit()].sort())
+    })
+
+    it("removes it when no copy names it", () => {
+      base()
+      expect(sh("upgrade.sh").status).toBe(0)
+      expect(names()).toEqual(["a", "prev", commit()].sort())
+    })
+
+    it("removes it once the daily clean-up has removed the copy (30 stay, 31 go)", () => {
+      base()
+      copy("20261219", "v16rel")
+      expect(removeOldCopies(join(home, "data/backups"), "2027-01-18")).toEqual(
+        []
+      )
+      expect(sh("upgrade.sh").status).toBe(0)
+      expect(names()).toContain("v16rel")
+      rmSync(join(home, "releases", commit()), { recursive: true })
+      rmSync(join(home, "next"))
+      expect(removeOldCopies(join(home, "data/backups"), "2027-01-19")).toEqual(
+        ["before-v2-20261219-040000"]
+      )
+      expect(sh("upgrade.sh").status).toBe(0)
+      expect(names()).toEqual(["a", "prev", commit()].sort())
+    })
+
+    it("stops with nothing built, linked or removed when it cannot read the copies", () => {
+      base()
+      copy("20261219", "v16rel")
+      const r = sh("upgrade.sh", { KEEP_FAILS: "1" })
+      expect(r.status).toBe(1)
+      expect(r.stderr).toMatch(/could not read which releases/)
+      expect(existsSync(join(home, "next"))).toBe(false)
+      expect(names()).toEqual(["a", "prev", "v16rel"])
+    })
+
+    it("takes a name that is a path for nothing, and removes nothing outside releases/", () => {
+      base()
+      copy("20261219", "../x")
+      writeFileSync(join(home, "x"), "outside")
+      expect(sh("upgrade.sh").status).toBe(0)
+      expect(readFileSync(join(home, "x"), "utf8")).toBe("outside")
+      expect(names()).toEqual(["a", "prev", commit()].sort())
+    })
   })
 
   it("says so and stages nothing when that commit is already running", () => {
