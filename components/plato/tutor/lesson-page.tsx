@@ -18,7 +18,7 @@ import {
 
 import { draftKey, idFor, type SendId } from "@/lib/tutor/draft"
 import { draftStore } from "@/lib/tutor/draft-store"
-import { followTarget, stopsFollowing } from "@/lib/tutor/follow"
+import { followTarget, keepOnShrink, stopsFollowing } from "@/lib/tutor/follow"
 import {
   boxView,
   hasText,
@@ -191,6 +191,38 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
     lastTop.current = target
     el.scrollTop = target
   }, [page.entries, learnerCount])
+  // A shorter area, as when the phone's keyboard comes up, keeps its bottom
+  // edge, or D21's place while it follows the writing (D169).
+  const writing = useRef(false)
+  const isWriting = view.row === "writing"
+  useEffect(() => {
+    writing.current = isWriting
+  }, [isWriting])
+  useEffect(() => {
+    const el = area.current
+    if (!el) return
+    let height = el.clientHeight
+    const observer = new ResizeObserver(() => {
+      const now = el.clientHeight
+      if (now < height) {
+        const mine = el.querySelectorAll<HTMLElement>('[data-entry="learner"]')
+        const last = mine[mine.length - 1]
+        const target = keepOnShrink({
+          before: height,
+          after: now,
+          content: el.scrollHeight,
+          scrollTop: el.scrollTop,
+          lastMessageTop: last ? last.offsetTop : el.scrollHeight,
+          following: writing.current && following.current,
+        })
+        lastTop.current = target
+        el.scrollTop = target
+      }
+      height = now
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const onScroll = () => {
     const el = area.current
     if (!el) return
