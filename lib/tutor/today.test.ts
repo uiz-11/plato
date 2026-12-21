@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import type { Db } from "@/lib/db/client"
 import type { LessonFailure } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
+import { words } from "@/lib/words"
 
 import { seedV2, type Seed } from "./seed"
 import {
@@ -16,6 +17,14 @@ import {
 // v2 T008, D89: every combination of what `subjectBlock` reads, against the
 // wireframes' two C tables as they are written there (not derived from the
 // function). Each combination lands on exactly one row.
+
+const EN = words("en")
+/** The button's key, as the English the table has it. */
+const BUTTON_TEXT: Record<string, string> = {
+  continue: "Continue",
+  tryAgain: "Try again",
+  start: "Start",
+}
 
 let t: ReturnType<typeof createTestDb>
 let db: Db
@@ -222,9 +231,12 @@ describe("subjectBlock after a lesson has ended", () => {
       const b = subjectBlock(db, `s${i}`, AT)!
       const at = JSON.stringify(c)
       expect(b.row, at).toBe(rows[0])
-      expect(blockTitle(b), at).toBe(want.title)
-      expect(blockWords(b), at).toEqual({ text: want.words, link: want.link })
-      expect(blockButton(b), at).toBe(BUTTON[rows[0]])
+      expect(blockTitle(EN, b), at).toBe(want.title)
+      expect(blockWords(EN, b), at).toEqual({
+        text: want.words,
+        link: want.link,
+      })
+      expect(BUTTON_TEXT[blockButton(b)!] ?? null, at).toBe(BUTTON[rows[0]])
       seen.add(b.row)
       // Try again acts on the job that shows as stopped (D84).
       if (b.row === "stopped")
@@ -265,7 +277,7 @@ describe("subjectBlock after a lesson has ended", () => {
       AT
     )
     const b = subjectBlock(db, "s0", AT)!
-    expect(blockWords(b, "bar").text).toBe(
+    expect(blockWords(EN, b, "bar").text).toBe(
       "Your tutor is writing your note and preparing lesson 2. You can close Plato."
     )
   })
@@ -390,9 +402,9 @@ describe("subjectBlock with a lesson that has not ended", () => {
     )
     const b = subjectBlock(db, "s1", AT)!
     expect(b.row).toBe(c.row)
-    expect(blockTitle(b)).toBe(c.title)
-    expect(blockWords(b).text).toBe(c.words)
-    expect(blockButton(b)).toBe(BUTTON[c.row])
+    expect(blockTitle(EN, b)).toBe(c.title)
+    expect(blockWords(EN, b).text).toBe(c.words)
+    expect(BUTTON_TEXT[blockButton(b)!] ?? null).toBe(BUTTON[c.row])
     expect(b.stopped).toEqual(
       c.stopped ? { kind: "prepare", lessonId: c.stopped } : null
     )

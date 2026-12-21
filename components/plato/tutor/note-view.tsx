@@ -12,7 +12,7 @@ import type { Cite, EntryView } from "@/lib/tutor/page-state"
 import { Entry } from "./entries"
 import { Prose } from "./prose"
 import { CitesContext } from "./source-mark"
-import { subjectWords as W } from "./words"
+import { useWords } from "@/components/plato/words"
 
 /** The lesson's entries as its page drew them, without the box (D88). */
 export function WholeEntries({
@@ -51,6 +51,7 @@ export function NoteView({
   question,
   cites,
 }: NoteViewProps) {
+  const w = useWords()
   const [open, setOpen] = useState(false)
   const saidId = useId()
   return (
@@ -60,7 +61,9 @@ export function NoteView({
         {(explanation || said.length > 0) && (
           <section className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold">{W.explanation}</h2>
+              <h2 className="text-base font-semibold">
+                {w["subject.yourExplanation"]}
+              </h2>
               {said.length > 0 && (
                 <button
                   type="button"
@@ -69,7 +72,7 @@ export function NoteView({
                   onClick={() => setOpen((o) => !o)}
                   className="inline-flex min-h-11 items-center gap-1 rounded-sm text-sm text-muted-foreground focus-ring md:min-h-0"
                 >
-                  {W.said}
+                  {w["subject.whatYouSaid"]}
                   {open ? (
                     <ChevronUpIcon aria-hidden className="size-3.5" />
                   ) : (
@@ -90,12 +93,16 @@ export function NoteView({
         )}
         {stuck && (
           <section className="flex flex-col gap-2">
-            <h2 className="text-base font-semibold">{W.stuck}</h2>
+            <h2 className="text-base font-semibold">
+              {w["subject.whereYouGotStuck"]}
+            </h2>
             <Prose>{stuck}</Prose>
           </section>
         )}
         <section className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold">{W.think}</h2>
+          <h2 className="text-base font-semibold">
+            {w["subject.thinkAboutItUntilNext"]}
+          </h2>
           <Prose className="font-semibold">{question}</Prose>
         </section>
       </div>

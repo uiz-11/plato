@@ -34,7 +34,7 @@ import { useLessonStream } from "./use-lesson-stream"
 import { usePresence } from "./use-presence"
 import { lessonTitle } from "@/lib/tutor/title"
 import { CitesContext } from "./source-mark"
-import { words } from "./words"
+import { useWords } from "@/components/plato/words"
 
 export interface LessonPageProps {
   lessonId: string
@@ -62,6 +62,7 @@ async function post(lessonId: string, action: string, body: unknown) {
 }
 
 export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
+  const w = useWords()
   const router = useRouter()
   const [page, dispatch] = useReducer(pageReducer, {
     entries,
@@ -243,7 +244,7 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
         <header className="flex h-[54px] shrink-0 items-center gap-3 border-b px-4">
           <button
             type="button"
-            aria-label={words.leave}
+            aria-label={w["names.leaveTheLesson"]}
             onClick={leave}
             className="inline-flex size-11 items-center justify-center rounded-lg focus-ring"
           >
@@ -251,6 +252,7 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
           </button>
           <h1 className="truncate text-base font-semibold">
             {lessonTitle(
+              w,
               page.state.subjectName,
               page.state.number,
               page.state.started

@@ -141,7 +141,7 @@ async function connect(page: Page) {
   await page.goto(`${BASE}/settings/connections`)
   await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
   await page
-    .getByRole("alertdialog", { name: "You're using your ChatGPT plan" })
+    .getByRole("alertdialog", { name: "You’re using your ChatGPT plan" })
     .getByRole("button", { name: "Got it" })
     .click()
 }

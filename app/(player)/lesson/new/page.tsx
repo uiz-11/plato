@@ -7,8 +7,13 @@ import { requireLearner } from "@/lib/auth/learner"
 import { LessonPage } from "@/components/plato/tutor/lesson-page"
 import { FIRST_QUESTION } from "@/lib/tutor/actions"
 import { tutorDeps } from "@/lib/tutor/app"
+import { words } from "@/lib/words"
+import { getLanguage } from "@/lib/words/saved"
 
-export const metadata: Metadata = { title: "New subject" }
+export async function generateMetadata(): Promise<Metadata> {
+  const w = words(getLanguage())
+  return { title: { absolute: w["tabTitle.subject"](w["lesson.newSubject"]) } }
+}
 
 // The first meeting of a new subject (v2 plan: The meeting and the outline;
 // decision D69). The tutor's first question is Plato's own words, and nothing
@@ -29,6 +34,7 @@ export default async function Page() {
           kind: "question",
           clientId: null,
           text: FIRST_QUESTION,
+          own: true,
         },
       ]}
       state={{

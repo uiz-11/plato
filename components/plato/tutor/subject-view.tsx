@@ -13,8 +13,10 @@ import {
   type SubjectBlock,
 } from "@/lib/tutor/today"
 
+import { words } from "@/lib/words"
+import { getLanguage } from "@/lib/words/saved"
+
 import { BlockButton } from "./subject-block"
-import { words, subjectWords as W } from "./words"
 
 const linkClass = "rounded-sm underline underline-offset-4 focus-ring"
 
@@ -25,23 +27,24 @@ export function BlockWords({
   block: SubjectBlock
   where: "today" | "bar"
 }) {
-  const w = blockWords(block, where)
+  const w = words(getLanguage())
+  const b = blockWords(w, block, where)
   return (
     <p data-slot="block-words" className="text-sm text-muted-foreground">
-      {w.text}
-      {w.link === "manageUsage" && (
+      {b.text}
+      {b.link === "manageUsage" && (
         <>
           {" "}
           <ManageUsageLink className={linkClass}>
-            {W.manageUsage}
+            {w["connections.manageUsage"]}
           </ManageUsageLink>
         </>
       )}
-      {w.link === "openSettings" && (
+      {b.link === "openSettings" && (
         <>
           {" "}
           <Link href="/settings/connections" className={linkClass}>
-            {W.openSettings}
+            {w["underBox.openSettings"]}
           </Link>
         </>
       )}
@@ -84,7 +87,8 @@ export function SubjectBlockView({
   first: boolean
   connected: boolean
 }) {
-  const name = block.name ?? words.newSubject
+  const w = words(getLanguage())
+  const name = block.name ?? w["lesson.newSubject"]
   return (
     <section
       data-slot="subject-block"
@@ -99,12 +103,12 @@ export function SubjectBlockView({
             href={`/subject/${block.subjectId}`}
             className="inline-flex min-h-11 items-center gap-0.5 rounded-sm text-sm focus-ring md:min-h-0"
           >
-            {W.notes}
+            {w["today.notes"].replace(/\s*›$/, "")}
             <ChevronRightIcon aria-hidden className="size-4" />
           </Link>
         )}
       </div>
-      <h3 className="mt-1.5 text-base font-semibold">{blockTitle(block)}</h3>
+      <h3 className="mt-1.5 text-base font-semibold">{blockTitle(w, block)}</h3>
       <div className="mt-1.5">
         <BlockWords block={block} where="today" />
       </div>

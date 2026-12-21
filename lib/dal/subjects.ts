@@ -6,14 +6,14 @@ import "server-only"
 
 import { asc, desc, eq } from "drizzle-orm"
 
-import { today } from "@/lib/clock"
 import { lesson, point, subject } from "@/lib/db/schema"
-import { daysBetween } from "@/lib/engine/day"
 import { tutorDeps } from "@/lib/tutor/app"
 import { entriesAfter, readState, type EntryEvent } from "@/lib/tutor/lessons"
 import { NO_QUESTION, type Note } from "@/lib/tutor/note"
 import type { Cite } from "@/lib/tutor/page-state"
 import { subjectBlock, subjectIds, type SubjectBlock } from "@/lib/tutor/today"
+import { titleOf, whenOf } from "@/lib/tutor/when"
+import type { When } from "@/lib/words/format"
 
 export interface TodayData {
   connected: boolean
@@ -38,10 +38,11 @@ export function getToday(): TodayData {
 
 export interface NoteRow {
   lessonId: string
-  title: string
+  /** The tutor's title, null until it has written one (the page says "Lesson N"). */
+  title: string | null
   number: number
-  /** "Today", "Yesterday" or the date it ended. */
-  when: string
+  /** When it ended; the page makes the words (D26). */
+  when: When
   saved: boolean
   /** The note's work stopped (D111). */
   failed: boolean
@@ -54,21 +55,6 @@ export interface SubjectPageData {
   leftOut: string
   notes: NoteRow[]
 }
-
-/** When a lesson ended, as the notes list says it (wireframes D). */
-function whenLabel(endedAt: number, now: number): string {
-  const days = daysBetween(today(endedAt), today(now))
-  if (days === 0) return "Today"
-  if (days === 1) return "Yesterday"
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${today(endedAt)}T00:00:00Z`))
-}
-
-const lessonName = (l: { title: string | null; number: number }) =>
-  l.title ?? `Lesson ${l.number}`
 
 export function getSubjectPage(subjectId: string): SubjectPageData | null {
   const deps = tutorDeps()
@@ -93,9 +79,9 @@ export function getSubjectPage(subjectId: string): SubjectPageData | null {
     .filter((l) => l.endedAt !== null)
     .map((l) => ({
       lessonId: l.id,
-      title: lessonName(l),
+      title: titleOf(l.title),
       number: l.number,
-      when: whenLabel(l.endedAt!, at),
+      when: whenOf(l.endedAt!, at),
       saved: l.noteSavedAt !== null,
       failed: l.afterFailure !== null,
     }))
@@ -128,9 +114,9 @@ function endedLesson(subjectId: string, lessonId: string) {
 
 export interface WholePageData {
   subjectName: string | null
-  title: string
+  title: string | null
   number: number
-  when: string
+  when: When
   noteSaved: boolean
   entries: EntryEvent[]
   cites: Record<string, Cite>
@@ -145,9 +131,9 @@ export function getWholePage(
   const { deps, l, name } = found
   return {
     subjectName: name,
-    title: lessonName(l),
+    title: titleOf(l.title),
     number: l.number,
-    when: whenLabel(l.endedAt!, deps.now()),
+    when: whenOf(l.endedAt!, deps.now()),
     noteSaved: l.noteSavedAt !== null,
     entries: entriesAfter(deps.db, lessonId, 0),
     cites: readState(deps.db, lessonId)!.cites,
@@ -156,7 +142,8 @@ export function getWholePage(
 
 export interface NotePageData {
   subjectName: string | null
-  title: string
+  title: string | null
+  number: number
   diagram: EntryEvent | null
   explanation: string | null
   stuck: string | null
@@ -188,7 +175,8 @@ export function getNotePage(
     .filter((e): e is EntryEvent => e?.who === "learner")
   return {
     subjectName: name,
-    title: lessonName(l),
+    title: titleOf(l.title),
+    number: l.number,
     diagram: diagram?.kind === "diagram" ? diagram : null,
     explanation: note.explanation || null,
     stuck: note.stuck || null,

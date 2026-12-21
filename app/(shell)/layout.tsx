@@ -9,6 +9,8 @@ import { SidebarProvider } from "@/components/ui/sidebar"
 import { getConnection } from "@/lib/dal/chatgpt"
 import { hasSubject } from "@/lib/dal/subjects"
 import { tutorDeps } from "@/lib/tutor/app"
+import { words } from "@/lib/words"
+import { getLanguage } from "@/lib/words/saved"
 
 // Shell chrome (§8.1): the sidebar on desktop; on phone, a header with "+"
 // for a new subject and bottom tabs for Today and Settings (v2 D130). Every
@@ -17,6 +19,7 @@ export default async function ShellLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const connection = await getConnection()
+  const w = words(getLanguage())
   return (
     // The sidebar never collapses, so Cmd/Ctrl+B stays the browser's.
     <SidebarProvider keyboardShortcut={false}>
@@ -35,7 +38,7 @@ export default async function ShellLayout({
           href="#main"
           className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm focus-ring focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
         >
-          Skip to content
+          {w["names.skipToContent"]}
         </a>
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col bg-background">

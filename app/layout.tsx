@@ -16,7 +16,7 @@ const fontMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: { default: "Plato", template: "%s · Plato" },
+  title: "Plato",
 }
 
 // The saved language is read for every request, so the build never fixes one

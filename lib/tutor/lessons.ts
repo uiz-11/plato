@@ -87,10 +87,19 @@ export function lastFailedTurn(db: Db, lessonId: string): string | null {
   return last?.state === "failed" ? last.id : null
 }
 
-function toEvent(row: typeof entry.$inferSelect): EntryEvent {
+/**
+ * An entry as the page gets it. The tutor's first question of a subject is
+ * saved in English, as a question with no turn (v2 D68); `own` marks it, so
+ * the page shows it from the word list in the page's language (v2.1 D33).
+ * The saved text and what the tutor is given are not touched.
+ */
+export function toEvent(row: typeof entry.$inferSelect): EntryEvent {
   const body = JSON.parse(row.body) as Record<string, unknown>
+  const own =
+    row.who === "tutor" && row.kind === "question" && row.turnId === null
   return {
     ...body,
+    ...(own ? { own: true } : {}),
     id: row.id,
     who: row.who,
     kind: row.kind,
