@@ -284,11 +284,7 @@ export const LIST = {
     "What your tutor knows about you",
     "老师对你的了解"
   ),
-  "preferences.notes": line(
-    "Title",
-    "How your tutor teaches you",
-    "教学方式"
-  ),
+  "preferences.notes": line("Title", "How your tutor teaches you", "教学方式"),
   "preferences.empty": line(
     "Sentence",
     "Your tutor writes this after your first lesson. You can write here too.",

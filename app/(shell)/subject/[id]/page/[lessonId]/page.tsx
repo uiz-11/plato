@@ -6,15 +6,15 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 
 import { WholeEntries } from "@/components/plato/tutor/note-view"
-import { subjectWords as W, words } from "@/components/plato/tutor/words"
 import { requireLearner } from "@/lib/auth/learner"
 import { getWholePage } from "@/lib/dal/subjects"
-import { words as listWords } from "@/lib/words"
+import { words } from "@/lib/words"
+import { withoutChevron } from "@/lib/words/format"
 import { getLanguage } from "@/lib/words/saved"
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: { absolute: listWords(getLanguage())["tabTitle.lessonPlato"] },
+    title: { absolute: words(getLanguage())["tabTitle.lessonPlato"] },
   }
 }
 
@@ -29,6 +29,7 @@ export default async function WholePage(
   const { id, lessonId } = await props.params
   const data = getWholePage(id, lessonId)
   if (!data) notFound()
+  const w = words(getLanguage())
   // ‹ goes back to the note, or to the subject while there is none.
   const back = data.noteSaved
     ? `/subject/${id}/note/${lessonId}`
@@ -42,13 +43,21 @@ export default async function WholePage(
         >
           <ChevronLeftIcon aria-hidden className="-ml-1 size-4 shrink-0" />
           <span className="truncate">
-            {data.noteSaved ? W.note : (data.subjectName ?? words.newSubject)}
+            {withoutChevron(
+              data.noteSaved
+                ? w["subject.backNote"]
+                : data.subjectName
+                  ? w["subject.backSubject"](data.subjectName)
+                  : w["subject.backNewSubject"]
+            )}
           </span>
         </Link>
         <div>
-          <h1 className="text-xl font-semibold">{data.title}</h1>
+          <h1 className="text-xl font-semibold">
+            {data.title ?? w["subject.lesson3"](data.number)}
+          </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            {W.lessonLine(data.number, data.when)}
+            {w["subject.lessonDay"](data.number, data.when)}
           </p>
         </div>
       </header>

@@ -8,15 +8,28 @@ import {
   SubjectsLive,
 } from "@/components/plato/tutor/subject-block"
 import { BlockAction, BlockWords } from "@/components/plato/tutor/subject-view"
-import {
-  navWords,
-  subjectWords as W,
-  words,
-} from "@/components/plato/tutor/words"
 import { requireLearner } from "@/lib/auth/learner"
 import { getSubjectPage } from "@/lib/dal/subjects"
+import { words } from "@/lib/words"
+import { withoutChevron } from "@/lib/words/format"
+import { getLanguage } from "@/lib/words/saved"
 
-export const metadata: Metadata = { title: "Subject" }
+// A subject's tab title is its own name, "New subject" until it has one (D27).
+export async function generateMetadata(
+  props: PageProps<"/subject/[id]">
+): Promise<Metadata> {
+  const { id } = await props.params
+  const w = words(getLanguage())
+  const data = getSubjectPage(id)
+  if (!data) return { title: { absolute: w["tabTitle.pageNotFoundPlato"] } }
+  return {
+    title: {
+      absolute: w["tabTitle.subject"](
+        data.block.name ?? w["lesson.newSubject"]
+      ),
+    },
+  }
+}
 
 // The subject's page: its outline, its notes, and at the bottom the bar with
 // the block's words and button (wireframes D; decisions D80, D84, D88).
@@ -28,6 +41,7 @@ export default async function SubjectPage(props: PageProps<"/subject/[id]">) {
   const data = getSubjectPage(id)
   if (!data) notFound()
   const { block } = data
+  const w = words(getLanguage())
   return (
     <div className="flex flex-1 flex-col">
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 md:p-6">
@@ -37,16 +51,16 @@ export default async function SubjectPage(props: PageProps<"/subject/[id]">) {
             className="relative inline-flex h-6 max-w-full items-center gap-0.5 self-start rounded-sm text-sm text-muted-foreground focus-ring before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-['']"
           >
             <ChevronLeftIcon aria-hidden className="-ml-1 size-4 shrink-0" />
-            {navWords.today}
+            {withoutChevron(w["subject.backToday"])}
           </Link>
           <h1 className="truncate text-lg font-semibold">
-            {block.name ?? words.newSubject}
+            {block.name ?? w["lesson.newSubject"]}
           </h1>
         </header>
         {data.points.length > 0 && (
           <section aria-labelledby="outline" className="flex flex-col gap-2">
             <h2 id="outline" className="text-sm font-semibold">
-              {W.outline}
+              {w["subject.outline"]}
             </h2>
             <ol data-slot="outline" className="flex flex-col gap-1">
               {data.points.map((p, i) => (
@@ -57,7 +71,10 @@ export default async function SubjectPage(props: PageProps<"/subject/[id]">) {
                 >
                   <span className="inline-flex w-4 shrink-0 justify-center pt-[3px]">
                     {p.taught && (
-                      <CheckIcon aria-label="Taught" className="size-4" />
+                      <CheckIcon
+                        aria-label={w["names.taught"]}
+                        className="size-4"
+                      />
                     )}
                   </span>
                   <span>
@@ -68,17 +85,19 @@ export default async function SubjectPage(props: PageProps<"/subject/[id]">) {
             </ol>
             {data.leftOut && (
               <p className="mt-2 text-[13px] leading-5 text-muted-foreground">
-                {words.leftOut} {data.leftOut}
+                {w["lesson.leavingOut"](data.leftOut)}
               </p>
             )}
           </section>
         )}
         <section aria-labelledby="notes" className="flex flex-col gap-2">
           <h2 id="notes" className="text-sm font-semibold">
-            {W.notes}
+            {w["subject.notes"]}
           </h2>
           {data.notes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{W.noNotes}</p>
+            <p className="text-sm text-muted-foreground">
+              {w["subject.noNotesYet"]}
+            </p>
           ) : (
             <ul data-slot="notes" className="flex flex-col">
               {data.notes.map((n) => (
@@ -89,17 +108,16 @@ export default async function SubjectPage(props: PageProps<"/subject/[id]">) {
                   >
                     <span className="flex flex-col">
                       <span className="text-sm leading-relaxed font-semibold">
-                        {n.title}
+                        {n.title ?? w["subject.lesson3"](n.number)}
                       </span>
                       <span className="text-[13px] leading-5 text-muted-foreground">
-                        {W.lessonLine(
-                          n.number,
-                          n.saved
-                            ? n.when
-                            : n.failed
-                              ? W.noteNotFinished
-                              : W.writingNote
-                        )}
+                        {n.saved
+                          ? w["subject.lessonDay"](n.number, n.when)
+                          : `${w["subject.lesson3"](n.number)} · ${
+                              n.failed
+                                ? w["subject.noteNotFinished"]
+                                : w["subject.yourTutorIsWritingThis"]
+                            }`}
                       </span>
                     </span>
                     <ChevronRightIcon aria-hidden className="size-4 shrink-0" />
