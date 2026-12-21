@@ -337,13 +337,14 @@ test("a piece reaches the stream while the tutor writes, and Stop ends the call 
   expect(typeof callId).toBe("string")
   const stopped = await post("/api/lessons/l1/stop", { callId })
   expect(stopped.status).toBe(200)
-  const at = Date.now()
+  // SC-002: Stop ends the writing within 1 s, counted from the answer to the
+  // press; the poll gives up at 1 s and looks every 25 ms.
   await expect
     .poll(async () => (rows().turn as { state: string }[])[0].state, {
-      timeout: 5_000,
+      timeout: 1_000,
+      intervals: [25],
     })
     .toBe("stopped")
-  expect(Date.now() - at).toBeLessThan(1_500)
   await sleep(1_500)
   expect(
     (rows().entry as { who: string; body: string }[]).map(
