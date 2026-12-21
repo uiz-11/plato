@@ -45,7 +45,10 @@ final class PlatoViewController: UIViewController {
     page.web.accessibilityIdentifier = "plato"
 
     let safe = view.safeAreaLayoutGuide
-    place(page, in: [safe.topAnchor, safe.bottomAnchor, safe.leadingAnchor, safe.trailingAnchor])
+    // The page ends where the keyboard begins, so it is laid out in the space above it and its box sits on the
+    // keyboard; with no keyboard the guide's top is the safe area's bottom (D169). Pinned to the safe area, the web
+    // view kept its height and WebKit pushed the page up, leaving the top of the screen empty.
+    place(page, in: [safe.topAnchor, view.keyboardLayoutGuide.topAnchor, safe.leadingAnchor, safe.trailingAnchor])
     for full in [cantReach, launch] {
       place(full, in: [view.topAnchor, view.bottomAnchor, view.leadingAnchor, view.trailingAnchor])
     }
