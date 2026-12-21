@@ -259,7 +259,8 @@ final class LanguageTests: PlatoTestCase {
   /// "Can't reach Plato", Try again, Trying… and "Still can't reach Plato.", drawn and announced in [language], with
   /// what VoiceOver is given read back by the app (D53). Plato must not answer.
   private func expectCantReach(_ language: Language, file: StaticString = #filePath, line: UInt = #line) throws {
-    let voice = Words.voice(language)
+    // The language VoiceOver is told, written out: the app's own function would agree with itself.
+    let voice = language == .zh ? "zh-Hans" : "en"
     expect(app.staticTexts[Words.cantReach.in(language)], within: 15, file: file, line: line)
     let drawn = try XCTUnwrap(trace.last { $0["event"] == "cantReach" }, file: file, line: line)
     for label in ["title", "sentence", "still", "button"] {
