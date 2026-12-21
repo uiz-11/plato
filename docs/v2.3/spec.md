@@ -24,13 +24,13 @@ As a learner, I want to delete a subject I no longer want, such as one I started
 
 1. **Given** a subject's page, **when** the learner chooses **Delete**, **then** Plato names the subject and says that its outline, lessons, notes and sources are deleted and cannot be brought back.
 2. **Given** that question, **when** the learner cancels, **then** nothing changes.
-3. **Given** that question, **when** the learner confirms, **then** Today opens without the subject, and the other subjects are as before.
+3. **Given** that question, **when** the learner confirms, **then** Today opens without the subject and says it was deleted, naming it, and the other subjects are as before.
 4. **Given** a subject is deleted, **when** the learner opens Settings, **then** what Plato knows about them and the tutor's notes are as before.
 
 ### Edge Cases
 
 - The tutor is preparing the subject's next lesson, or doing its end-of-lesson work (v2 FR-007), when the learner deletes it: that work stops and is not tried again. A ChatGPT call already sent still runs to its end; its answer is dropped.
-- The subject is open in a lesson or its first meeting on another device or tab: that page ends at its next action, says the subject was deleted, and opens Today. Text sent from it later is dropped.
+- The subject is open in a lesson or its first meeting on another device or tab: that page ends at its next action, says the subject was deleted on another device, and opens Today. Its unsent text goes with the subject, and text sent from it later is dropped.
 - Deleting fails partway: the subject stays, whole, and Plato says so with a way to try again.
 - The subject is the only one: Today then has no subject, and a new one can be started (v2 FR-001).
 - The daily backups made before the deletion still hold the subject for their 30 days (v1.6 FR-008). Restoring one brings it back.
@@ -40,6 +40,8 @@ As a learner, I want to delete a subject I no longer want, such as one I started
 ### Functional Requirements
 
 - **FR-001** — Each subject's page MUST offer **Delete**, on the computer and in the phone app. Plato deletes only after the learner confirms a question that names the subject and says what goes and that it cannot be brought back.
+  - While deleting, Plato shows that it is deleting, and a second press does nothing.
+  - Afterwards Today opens and says which subject was deleted.
 - **FR-002** — Deleting MUST remove the subject and everything Plato keeps only for it: its outline and points with their review schedule (v2 Changes to the Baseline, v1 FR-019), the first meeting, every lesson's page and note, the learner's answers and unsent text, its material and sources, and its prepared or unfinished work.
   - It first stops that subject's work in progress (v2 FR-007, FR-008), so no usage is spent on it afterwards.
   - It keeps what Plato knows about the learner and the tutor's notes (v2 FR-010), the ChatGPT connection, and every other subject.
@@ -60,7 +62,7 @@ Tests use made-up data with three subjects: one with two lessons, notes, sources
 - **SC-002** — Deleting while its next lesson is being prepared makes no further call for that subject within 5 minutes; a call held open when **Delete** is confirmed ends, and its answer changes nothing.
 - **SC-003** — Cancelling the question changes nothing. With the deletion made to fail at each step through a test hook, off in the real app, the subject is whole afterwards and Plato offers to try again; trying again deletes it.
 - **SC-004** — With the subject open in a lesson in a second tab and in the phone app, deleting it makes each page say so and open Today at its next action, and text sent from it afterwards is stored nowhere.
-- **SC-005** — On the computer and in the phone app, **Delete** is on each subject's page, the question names the subject, and the new words pass v2.1 SC-006's check in both languages.
+- **SC-005** — On the computer and in the phone app, **Delete** is on each subject's page, the question names the subject, a second press while deleting starts nothing more, Today then names the deleted subject, and the new words pass v2.1 SC-006's check in both languages.
 
 ## Assumptions
 
