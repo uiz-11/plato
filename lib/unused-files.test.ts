@@ -44,6 +44,13 @@ const RUN_BY_PATH: { file: string; by: string }[] = [
   },
   // Run by hand to write the glyph table (v2 T003, D26).
   { file: "scripts/diagram-glyphs.ts", by: "docs/v2/decisions.md" },
+  // Run by hand once on the upgrade day (v2 T013, D162).
+  { file: "scripts/bring-across.ts", by: "docs/v2/decisions.md" },
+  // T013's tests start it as a child process that kills itself (D166).
+  {
+    file: "lib/upgrade/bring-child.ts",
+    by: "lib/upgrade/bring-across.test.ts",
+  },
 ]
 
 /** Files outside `test/` and `e2e/` that only tests use, each with one of them. */
@@ -378,7 +385,7 @@ describe("unused files (D152)", () => {
     )
     expect(counts).toMatchInlineSnapshot(`
       {
-        "by path": 4,
+        "by path": 6,
         "config": 11,
         "mac": 3,
         "next": 34,
