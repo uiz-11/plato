@@ -479,7 +479,10 @@ export function previousRelease(
 export function releasesToKeep(backupsDir: string): string[] {
   return copiesIn(backupsDir).flatMap((c) => {
     const f = join(backupsDir, c, RELEASE_FILE)
-    return existsSync(f) ? [readFileSync(f, "utf8").trim()] : []
+    if (!existsSync(f)) return []
+    const name = readFileSync(f, "utf8").trim()
+    // A name is one folder of `releases/`, never a path (D168).
+    return name && !/[\\/]/.test(name) ? [name] : []
   })
 }
 

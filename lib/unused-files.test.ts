@@ -46,6 +46,8 @@ const RUN_BY_PATH: { file: string; by: string }[] = [
   { file: "scripts/diagram-glyphs.ts", by: "docs/v2/decisions.md" },
   // Run by hand once on the upgrade day (v2 T013, D162).
   { file: "scripts/bring-across.ts", by: "docs/v2/decisions.md" },
+  // Run by `mac:upgrade` with node, to learn which releases to keep (v2 D168).
+  { file: "scripts/mac/keep-releases.ts", by: "scripts/mac/upgrade.sh" },
   // T013's tests start it as a child process that kills itself (D166).
   {
     file: "lib/upgrade/bring-child.ts",
@@ -385,7 +387,7 @@ describe("unused files (D152)", () => {
     )
     expect(counts).toMatchInlineSnapshot(`
       {
-        "by path": 6,
+        "by path": 7,
         "config": 11,
         "mac": 3,
         "next": 34,

@@ -315,6 +315,15 @@ describe("a whole run", () => {
     expect(after.registration).toEqual(before.registration)
     expect(after.connection).toEqual(before.connection)
   })
+  it("leaves out a release.txt name that is empty or is a path (D168)", () => {
+    const backups = join(data, "backups")
+    for (const [i, name] of ["", "../x", "a/b", "a\\b", "ok123"].entries()) {
+      const d = join(backups, `before-v2-2026121${i}-040000`)
+      mkdirSync(d, { recursive: true })
+      writeFileSync(join(d, "release.txt"), `${name}\n`)
+    }
+    expect(releasesToKeep(backups)).toEqual(["ok123"])
+  })
   it("a second run makes no new copy and changes nothing", () => {
     upgradeCourses(opts())
     const once = state()
