@@ -8,7 +8,7 @@
 
 **Baseline:** [Plato v2.1 specification](../v2.1/spec.md), on [v2](../v2/spec.md)
 
-**Input** — The learner can talk to the tutor instead of typing, on the computer and in the phone app. A tap on the microphone starts listening and a second tap stops it. What the learner said then shows as text in the box, to fix and send. The words are worked out on the learner's own computer by a speech model that Plato keeps there. It hears Chinese mixed with English terms better than the phone's own dictation, and it is given the subject's own words, so that terms such as `provider` come out right. No sound leaves the computer, and talking spends no ChatGPT usage.
+**Input** — The learner can talk to the tutor instead of typing, on the computer and in the phone app. A tap on the microphone starts listening and a second tap stops it. What the learner said then shows as text in the box, to fix and send. The words are worked out on the learner's own computer by a speech model that Plato keeps there. It hears Chinese mixed with English terms better than the phone's own dictation, and it is given the subject's own words, so that terms such as `provider` come out right. No sound leaves the computer, and talking spends no ChatGPT usage. The learner can also type and talk while the tutor is still writing; only sending waits until it stops.
 
 ## User Scenarios & Testing
 
@@ -43,7 +43,6 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
 ### Edge Cases
 
 - The lesson reaches its end while the learner is talking (v2 FR-006): listening stops, and the text still goes into the box. There it can be read and copied but not sent (v2 Edge Cases). The microphone then does nothing.
-- While the tutor is writing, the learner can type in the box and can start and stop talking, and spoken text goes into the box as soon as it is ready (FR-008). Only sending waits: **Stop** stays where **Send** is, and **Send** comes back once the tutor stops writing for any reason: it finished, the learner pressed **Stop**, or it failed. **Stop** stops the tutor only, never listening, and the tutor finishing does not stop listening either.
 - The learner leaves the page, the page reloads, or the phone app goes to the background, the phone locking included, while listening: listening stops and what was said is dropped. When the learner is back in the lesson, the box's line says that voice input stopped, and the typed text stays.
 - Something else takes the microphone while the app stays open (a call, Siri, another app): it counts as the second tap, and what was said so far goes into the box.
 - The phone's own question for the microphone, Plato's line in it included, is in the phone's language, not in Plato's language.
@@ -57,7 +56,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
 - **FR-001** — Wherever the learner writes to the tutor, on the computer and in the phone app, Plato MUST offer a microphone with the box; where it sits is the wireframes'.
   - A tap starts listening; a second tap stops it. While it listens, Plato shows that it is listening and for how long.
   - Listening stops by itself after 2 minutes. The text of those 2 minutes goes into the box.
-  - While listening, **Send** can be pressed even when the box is empty. It stops listening and adds the text, and sends nothing; the learner sends once more.
+  - While listening, and the tutor is not writing, **Send** can be pressed even when the box is empty. It stops listening and adds the text, and sends nothing; the learner sends once more.
   - While the text is being made, the microphone and **Send** do nothing, so half a sentence is never sent.
 - **FR-002** — What the learner said MUST show in the box as text, and is never sent by itself.
   - It is added at the end of what the box holds. No space goes between the two when either side is a Chinese character or Chinese punctuation, or when the box is empty or already ends with a space or a line break; otherwise one space does.
@@ -75,7 +74,10 @@ As a learner, I want to know at once when Plato cannot hear me, so that I type i
   - the computer cannot be reached when the phone needs the text: the app's own "can't reach Plato" page shows (v1.6), what was said is lost, and the typed text stays;
   - nothing was heard: that nothing was heard.
 - **FR-007** — Plato's new words MUST exist in English and Chinese and follow v2.1 FR-005. The wireframes hold the list.
-- **FR-008** — While the tutor is writing, the learner MUST be able to type in the box and to talk, as at any other time in the lesson. Nothing can be sent until the tutor stops writing (v2 FR-004).
+- **FR-008** — While the tutor is writing, the learner MUST be able to type in the box and to talk. Only sending waits.
+  - Spoken text goes into the box as soon as it is ready, as at any other time.
+  - **Stop** stays where **Send** is. **Send** comes back when the tutor stops writing: it finished, the learner pressed **Stop**, or it failed.
+  - **Stop** stops the tutor only. Listening goes on, also when the tutor finishes.
 
 ### Changes to the Baseline
 
@@ -98,8 +100,9 @@ The plan names the recorded clips used below: at least 10, each 5 to 30 s with o
 - **SC-003** — On the maintainer's computer, the text of a 15 s clip shows within <to be set from the measurement> of the second tap, 20 times out of 20, on the computer and in the phone app.
 - **SC-004** — While 20 clips are played (the list played twice): a ChatGPT fake that records every call sees no call from talking; a search of Plato's data folder, logs, temporary folder and release records for the sound finds none, and finds a copy planted there beforehand; a capture of the computer's network shows no connection outside the phone and the computer.
 - **SC-005** — Each failure of FR-006 shows its own line, and the box's text is unchanged: the microphone refused on the computer and on the phone, the model removed, the computer's Plato stopped before the phone's second tap (the app's own page shows, and the typed text is back after **Try again**), and the silent clip. The phone app sent to the background, the page reloaded, and a call taking the microphone are each checked: the first two drop what was said and show that voice input stopped; the call puts what was said so far into the box.
-- **SC-006** — Listening stops by itself at 2 minutes (not before 1:59), and the text of those 2 minutes shows. **Send** while listening, with the box empty and with text in it, adds the text and sends nothing. While the tutor is writing, typing goes into the box, a tap on the microphone starts listening, the second tap stops it, and the text shows in the box at once, while **Send** is not offered. With listening started before the tutor starts writing: **Stop** stops the tutor and listening goes on, and the tutor finishing leaves listening on. **Send** comes back once the tutor stops, checked once each for the tutor finishing, **Stop**, and a failed reply, and the typed and spoken text is then sent as it stands. The lesson reaching its end while listening leaves the text readable and not sendable.
+- **SC-006** — Listening stops by itself at 2 minutes (not before 1:59), and the text of those 2 minutes shows. **Send** while listening, with the box empty and with text in it, adds the text and sends nothing. The lesson reaching its end while listening leaves the text readable and not sendable.
 - **SC-007** — The new words pass v2.1 SC-006's check over the whole list, in both languages.
+- **SC-008** — While the tutor is writing, on the computer and in the phone app: typed letters show in the box; a tap on the microphone starts listening, the second tap stops it, and the text shows in the box before the tutor stops; **Send** is not offered. With listening started before the tutor starts writing, **Stop** stops the tutor and listening goes on, and the tutor finishing leaves listening on. **Send** comes back once the tutor stops, checked once each for the tutor finishing, **Stop**, and a failed reply; pressing it sends the typed and spoken text as it stands. As a control, the same steps with the tutor not writing give the same box.
 
 ## Assumptions
 
