@@ -117,14 +117,12 @@ describe("the words Plato shows", () => {
       expect.stringContaining("lib/words/list.ts:"),
     ])
     const dialog = changed(
-      "components/plato/chatgpt/connection-settings.tsx",
-      "ChatGPT account",
-      "ChatGPT build account"
+      "lib/words/list.ts",
+      '"ChatGPT account",',
+      '"ChatGPT build account",'
     )
     expect(where(offenders(dialog))).toEqual([
-      expect.stringContaining(
-        "components/plato/chatgpt/connection-settings.tsx:"
-      ),
+      expect.stringContaining("lib/words/list.ts:"),
     ])
   })
 

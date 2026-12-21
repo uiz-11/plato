@@ -2,6 +2,7 @@
 
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { useWords } from "@/components/plato/words"
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -12,10 +13,12 @@ import {
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
+  const w = useWords()
 
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
+      containerAriaLabel={w["names.notifications"]}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

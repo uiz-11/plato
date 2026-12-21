@@ -150,10 +150,9 @@ export function UsageLimitMessage() {
   )
 }
 
-// A registration with neither an address nor a name has no words in the list
-// (B8 has none): it keeps v1.6's, and the audit lists it as an exception.
-const accountName = (r: RegistrationView): string =>
-  r.email ?? r.name ?? "ChatGPT account"
+// A registration with neither an address nor a name is shown by the list's line.
+const accountName = (w: Words, r: RegistrationView): string =>
+  r.email ?? r.name ?? w["connections.chatgptAccount"]
 
 export function ConnectionSettings({
   connection,
@@ -429,7 +428,7 @@ export function ConnectionSettings({
           {/* Under the status, up to the ⋯, so an address has the room. */}
           <p className="col-span-2 col-start-2 -mt-2 text-sm wrap-anywhere text-muted-foreground max-[390px]:mt-1 md:mt-1">
             {active
-              ? accountName(active)
+              ? accountName(w, active)
                   .split("@")
                   .map((part, i) => (
                     <Fragment key={i}>
@@ -563,7 +562,7 @@ function AccountPicker({
                   onClick={() => onPick(r)}
                   className="h-auto min-h-11 w-full justify-between gap-3 py-2"
                 >
-                  <span className="truncate">{accountName(r)}</span>
+                  <span className="truncate">{accountName(w, r)}</span>
                   {r.state !== "connected" && (
                     <span className="text-xs font-normal text-muted-foreground">
                       {w[STATE_KEY[r.state]]}

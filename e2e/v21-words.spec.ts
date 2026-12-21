@@ -54,9 +54,15 @@ async function foreign(page: Page, owned: string[] = []): Promise<string[]> {
     }
     for (const a of ["aria-label", "title", "placeholder", "alt"])
       for (const el of document.querySelectorAll(`[${a}]`)) {
-        // The toast library's own region name; B14 has no line for it (a gap
-        // the task's report names), so it is the one exception.
-        if (el.matches("section[aria-label^='Notifications']")) continue
+        // The toast region's name is B14's line, and the library appends the
+        // name of its shortcut (alt+T), which is the one exception.
+        if (el.matches("section[aria-label$=' alt+T']")) {
+          check(
+            `${a} of the toasts`,
+            el.getAttribute(a)!.replace(/ alt\+T$/, "")
+          )
+          continue
+        }
         check(`${a} of ${el.tagName.toLowerCase()}`, el.getAttribute(a))
       }
     return found

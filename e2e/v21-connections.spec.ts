@@ -47,3 +47,25 @@ test("in English it reads as before", async ({ page }) => {
     page.getByRole("menuitem", { name: "Switch account" })
   ).toBeVisible()
 })
+
+// B8's line for an account with neither an address nor a name, and B14's name
+// of the toast region (the library adds its shortcut after it).
+for (const [lang, account, region] of [
+  ["zh", "ChatGPT 账号", "通知 alt+T"],
+  ["en", "ChatGPT account", "Notifications alt+T"],
+] as const)
+  test(`an account with no address or name is "${account}", and the toast region is "${region}"`, async ({
+    page,
+  }) => {
+    new Seed().connected().close()
+    const db = new Database(process.env.PLATO_E2E_DB_PATH!)
+    db.pragma("busy_timeout = 5000")
+    db.prepare(
+      "UPDATE chatgpt_registration SET email = NULL, name = NULL"
+    ).run()
+    db.close()
+    setStored(lang)
+    await page.goto("/settings/connections")
+    await expect(page.getByText(account, { exact: true }).first()).toBeVisible()
+    await expect(page.locator(`section[aria-label="${region}"]`)).toHaveCount(1)
+  })
