@@ -303,6 +303,25 @@ describe("make_release and upgrade.sh", () => {
       expect(names()).toEqual(["a", "prev", "v16rel", commit()].sort())
     })
 
+    it("keeps what two copies name, one each", () => {
+      base()
+      mkdirSync(join(home, "releases", "second"))
+      copy("20261219", "v16rel")
+      copy("20261220", "second")
+      expect(sh("upgrade.sh").status).toBe(0)
+      expect(names()).toEqual(
+        ["a", "prev", "second", "v16rel", commit()].sort()
+      )
+    })
+
+    it("keeps a name and not a release whose name is only a part of it", () => {
+      base()
+      mkdirSync(join(home, "releases", "v16"))
+      copy("20261219", "v16rel")
+      expect(sh("upgrade.sh").status).toBe(0)
+      expect(names()).toEqual(["a", "prev", "v16rel", commit()].sort())
+    })
+
     it("removes it when no copy names it", () => {
       base()
       expect(sh("upgrade.sh").status).toBe(0)
