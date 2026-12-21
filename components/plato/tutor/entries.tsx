@@ -1,3 +1,5 @@
+"use client"
+
 // The entries of a lesson, as the page shows them (wireframes B). The
 // learner's words stay exactly as sent and are never drawn as Markdown.
 

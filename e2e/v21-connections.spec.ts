@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test"
 import Database from "better-sqlite3"
 
+import { Seed } from "./seed"
+
 // v2.1 T002: Settings → Connections in Chinese (v2.1 D29, B8), not connected.
 
 function setStored(language: string) {
@@ -9,6 +11,8 @@ function setStored(language: string) {
   db.prepare("UPDATE settings SET language = ?").run(language)
   db.close()
 }
+// Not connected, whatever an earlier spec left.
+test.beforeEach(() => new Seed().reset().close())
 test.afterEach(() => setStored("en"))
 
 test("the card, its menu and the disconnect dialog are in Chinese @phone", async ({

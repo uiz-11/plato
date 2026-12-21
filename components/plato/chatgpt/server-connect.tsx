@@ -1,3 +1,5 @@
+"use client"
+
 import { useWords } from "@/components/plato/words"
 import { CHATGPT_SETTINGS_URL } from "@/lib/chatgpt/provider"
 import { aroundLink } from "@/lib/words/link"

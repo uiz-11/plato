@@ -1,6 +1,20 @@
 import { aboutEn, aboutZh, dayEn, dayZh, type When } from "./format"
 import { fn, line } from "./kinds"
 
+/**
+ * The tutor's description of a diagram: its own text, whichever language it is
+ * in. The wireframes' example has it in both, so a pair stands for that.
+ */
+export type Described = string | { en: string; zh: string }
+const said = (d: Described, language: "en" | "zh") =>
+  typeof d === "string" ? d : d[language]
+
+/** A blue box of a diagram, or a small one inside the box named `at`. */
+export interface Blue {
+  words: string
+  at?: string
+}
+
 // Every word Plato shows, in English and Chinese: the wireframes' details
 // page, section B (v2.1 T001, D1, D2). A test keeps this list and that page
 // equal. Code asks for a line by its key, never by its English text.
@@ -608,9 +622,27 @@ export const LIST = {
   "names.main": line("Title", "Main", "主导航"),
   "names.skipToContent": line("Button", "Skip to content", "跳到正文"),
   "names.taught": line("State", "Taught", "已讲过"),
-  "names.trafficEntersTheMeshIn": line(
+  // A diagram's name: its description, then its blue boxes in the tutor's
+  // order; a small box is said "small at box" ("box 里的 small").
+  "names.trafficEntersTheMeshIn": fn(
     "Sentence",
-    "Traffic enters the mesh. In blue: Gateway, Policy at Sidecar.",
-    "流量进入网格。蓝色部分：Gateway、Sidecar 里的 Policy。"
+    (description: Described, blue: Blue[]) =>
+      blue.length
+        ? `${said(description, "en")} In blue: ${blue
+            .map((b) => (b.at ? `${b.words} at ${b.at}` : b.words))
+            .join(", ")}.`
+        : said(description, "en"),
+    (description, blue) =>
+      blue.length
+        ? `${said(description, "zh")}蓝色部分：${blue
+            .map((b) => (b.at ? `${b.at} 里的 ${b.words}` : b.words))
+            .join("、")}。`
+        : said(description, "zh"),
+    [
+      [
+        { en: "Traffic enters the mesh.", zh: "流量进入网格。" },
+        [{ words: "Gateway" }, { words: "Policy", at: "Sidecar" }],
+      ],
+    ]
   ),
 }
