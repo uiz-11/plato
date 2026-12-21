@@ -57,6 +57,7 @@ export const LIST = {
     "This lesson has ended.",
     "这节课已结束"
   ),
+  "underBox.openSettings": line("Button", "Open Settings", "去设置"),
   "today.today": line("Title", "Today", "今天"),
   "today.notes": line("Button", "Notes ›", "笔记 ›"),
   "today.start": line("Button", "Start", "开始学习"),
@@ -154,6 +155,15 @@ export const LIST = {
   ),
   "subject.outline": line("Title", "Outline", "大纲"),
   "subject.notes": line("Title", "Notes", "笔记"),
+  "subject.backToday": line("Button", "‹ Today", "‹ 今天"),
+  "subject.backSubject": fn(
+    "Button",
+    (name: string) => `‹ ${name}`,
+    (name) => `‹ ${name}`,
+    [["Istio"]]
+  ),
+  "subject.backNewSubject": line("Button", "‹ New subject", "‹ 新课程"),
+  "subject.backNote": line("Button", "‹ Note", "‹ 笔记"),
   "subject.lessonDay": fn(
     "State",
     (n: number, when: When) => `Lesson ${n} · ${dayEn(when)}`,
@@ -192,6 +202,47 @@ export const LIST = {
     "课后思考"
   ),
   "subject.seeTheWholePage": line("Button", "See the whole page", "查看全文"),
+  "subject.lesson3": line("Title", "Lesson 3", "第 3 课"),
+  "subject.yourTutorIsWritingYour": line(
+    "Sentence",
+    "Your tutor is writing your note and preparing lesson 2. You can close Plato.",
+    "老师正在整理笔记、准备第 2 课，你可以先去忙别的。"
+  ),
+  "subject.yourTutorIsPreparingLesson": line(
+    "Sentence",
+    "Your tutor is preparing lesson 2. You can close Plato.",
+    "老师正在准备第 2 课，你可以先去忙别的。"
+  ),
+  "subject.chatgptUsageLimitReachedBefore": line(
+    "Sentence",
+    "ChatGPT usage limit reached before your tutor finished your note and lesson 2. Manage usage",
+    "ChatGPT 额度已用完，笔记和第 2 课还没准备好。管理用量"
+  ),
+  "subject.chatgptUsageLimitReachedBefore2": line(
+    "Sentence",
+    "ChatGPT usage limit reached before your tutor finished preparing lesson 2. Manage usage",
+    "ChatGPT 额度已用完，第 2 课还没准备好。管理用量"
+  ),
+  "subject.platoCantUseYourChatgpt": line(
+    "Sentence",
+    "Plato can’t use your ChatGPT account, so your note and lesson 2 aren’t finished. Open Settings",
+    "ChatGPT 连接异常，笔记和第 2 课还没准备好。去设置"
+  ),
+  "subject.platoCantUseYourChatgpt2": line(
+    "Sentence",
+    "Plato can’t use your ChatGPT account, so lesson 2 isn’t prepared. Open Settings",
+    "ChatGPT 连接异常，第 2 课还没准备好。去设置"
+  ),
+  "subject.yourTutorCouldntFinishYour": line(
+    "Sentence",
+    "Your tutor couldn’t finish your note and lesson 2.",
+    "笔记和第 2 课没能准备好。"
+  ),
+  "subject.yourTutorCouldntPrepareLesson": line(
+    "Sentence",
+    "Your tutor couldn’t prepare lesson 2.",
+    "第 2 课没能准备好。"
+  ),
   "source.number": fn(
     "Title",
     (n: number) => `Source ${n}`,
@@ -422,12 +473,12 @@ export const LIST = {
   "connections.chatgptCantReturnToA": line(
     "Sentence",
     "ChatGPT can’t return to a server, so sign in on your computer and send the session here. From your Plato folder on your computer, run:",
-    "ChatGPT 无法跳转回服务器，请在电脑上登录，再把登录信息发到这里。在电脑上的 Plato 文件夹里运行："
+    "无法在此设备登录 ChatGPT。请在电脑上登录，并在 Plato 文件夹中运行以下命令："
   ),
   "connections.chatgptCantShowUsageOr": line(
     "Sentence",
     "ChatGPT can’t show usage or revoke access for this server separately. To remove access, disconnect here, then remove Plato in ChatGPT settings.",
-    "ChatGPT 无法单独显示这台服务器的用量，也无法单独撤销授权。要撤销，先在这里断开连接，再到 ChatGPT 设置中移除 Plato。"
+    "此设备的用量和授权在 ChatGPT 中统一管理。如需撤销授权，请先断开连接，再前往 ChatGPT 设置移除 Plato。"
   ),
   "dialogs.learnWithYourChatgptPlan": line(
     "Title",
@@ -505,6 +556,11 @@ export const LIST = {
     "Session not found",
     "找不到这节课"
   ),
+  "notFound.theresNoSessionAtThis": line(
+    "Sentence",
+    "There’s no session at this address.",
+    "这个地址没有这节课，可能是链接错了。"
+  ),
   "tabTitle.settingsPlato": line("Title", "Settings · Plato", "设置 · Plato"),
   "tabTitle.lessonPlato": line("Title", "Lesson · Plato", "上课 · Plato"),
   "tabTitle.unlockPlato": line("Title", "Unlock · Plato", "解锁 · Plato"),
@@ -532,4 +588,15 @@ export const LIST = {
   ),
   "names.opensChatgpt": line("Message", "(opens ChatGPT)", "（打开 ChatGPT）"),
   "names.loading": line("State", "Loading…", "加载中…"),
+  "names.leaveTheLesson": line("Button", "Leave the lesson", "离开这节课"),
+  "names.chatgptActions": line("Button", "ChatGPT actions", "ChatGPT 操作"),
+  "names.yourMessage": line("Title", "Your message", "你的消息"),
+  "names.main": line("Title", "Main", "主导航"),
+  "names.skipToContent": line("Button", "Skip to content", "跳到正文"),
+  "names.taught": line("State", "Taught", "已讲过"),
+  "names.trafficEntersTheMeshIn": line(
+    "Sentence",
+    "Traffic enters the mesh. In blue: Gateway, Policy at Sidecar.",
+    "流量进入网格。蓝色部分：Gateway、Sidecar 里的 Policy。"
+  ),
 }

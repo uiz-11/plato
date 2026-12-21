@@ -690,3 +690,93 @@ test("typing in the box does not lay out the lesson's diagrams again", async ({
   )
   expect(ms as number).toBeLessThan(500)
 })
+
+// D159: a diagram whose words are too wide shows its description as the
+// lesson's text: its size and leading, and [f1] as a source number that opens
+// f1's source. A drawn diagram on the same page stays a picture.
+test("a diagram with words too wide shows its description as the lesson's text, with its source number @phone", async ({
+  page,
+}) => {
+  const f15 = NAMED.find((f) => f.name === "F15")!
+  const material = "A proxy passes traffic between programs."
+  await s.start()
+  await s.connect(page)
+  expect(
+    (
+      await s.seed(
+        s.lessonSeed({
+          material,
+          entries: [
+            {
+              who: "tutor",
+              kind: "text",
+              text: "Envoy is the proxy beside each program [f1].",
+            },
+            {
+              who: "tutor",
+              kind: "diagram",
+              body: {
+                // 17 wide: one over a box's 16.
+                boxes: [
+                  { id: "a", words: "n".repeat(17) },
+                  { id: "b", words: "Maps" },
+                ],
+                arrows: [{ from: "a", to: "b" }],
+                description: "Orders asks Maps through two proxies [f1].",
+              },
+            },
+            {
+              who: "tutor",
+              kind: "diagram",
+              body: {
+                boxes: f15.boxes,
+                arrows: f15.arrows,
+                description: f15.description,
+              },
+            },
+            { who: "tutor", kind: "question", text: "Clear?" },
+          ],
+        })
+      )
+    ).status
+  ).toBe(200)
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const fallback = page.locator(
+    "[data-entry=diagram] [data-diagram=description]"
+  )
+  await expect(fallback).toHaveCount(1)
+  await expect(fallback).toHaveAttribute("data-reason", "words-too-wide")
+  await expect(fallback).toContainText("Orders asks Maps through two proxies")
+  await expect(fallback).not.toContainText("[f1]")
+  // The positive control: the other diagram is still drawn.
+  await expect(
+    page.locator("[data-entry=diagram]").getByRole("img")
+  ).toHaveCount(1)
+
+  // The description's paragraph has the size and leading of the text entry's.
+  const look = (sel: string) =>
+    page
+      .locator(sel)
+      .first()
+      .evaluate((p) => {
+        const c = getComputedStyle(p)
+        return { size: c.fontSize, leading: c.lineHeight }
+      })
+  const textLook = await look("[data-entry=text] p")
+  expect(textLook.size).toBe("14px")
+  expect(
+    await look("[data-entry=diagram] [data-diagram=description] p")
+  ).toEqual(textLook)
+
+  // [f1] is a source number that opens f1's source.
+  const mark = fallback.getByRole("button", { name: "Source 1" })
+  await expect(mark).toBeVisible()
+  await mark.click()
+  const panel = page.getByRole("dialog")
+  await expect(panel).toBeVisible()
+  await expect(panel).toContainText("Source of l1")
+  await expect(panel).toContainText(`Quote of ${material}`)
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(mark).toBeFocused()
+})
