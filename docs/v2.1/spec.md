@@ -8,7 +8,7 @@
 
 **Baseline:** [Plato v2 specification](../v2/spec.md)
 
-**Input** — Plato's own words can be shown in Chinese: buttons, titles, messages, Today, Settings, the unlock page and the phone app's "can't reach Plato" page. The learner picks English or Chinese in Settings, and the choice holds on every device. Plato starts in English. The tutor already writes in the learner's language (v2 FR-003), so lessons, outlines and notes do not change. The Chinese reads like an app written in Chinese, not like a translation. Separately, the tutor stops to check once per point of the outline, not after every explanation.
+**Input** — Plato's own words can be shown in Chinese: buttons, titles, messages, Today, Settings, the unlock page and the phone app's "can't reach Plato" page. The learner picks English or Chinese in Settings, and the choice holds on every device. Plato starts in English. The tutor already writes in the learner's language (v2 FR-003), so lessons, outlines and notes do not change. The Chinese reads like an app written in Chinese, not like a translation. Separately, the tutor explains a whole point of the outline before it asks anything, not a short piece at a time.
 
 ## User Scenarios & Testing
 
@@ -54,7 +54,7 @@ As a learner who reads Chinese more easily, I want Plato's buttons and messages 
   - A Latin word is not split across two lines, unless it is wider than the line, such as a long path the tutor wrote.
   - In Plato's own titles, the last line never holds one Chinese character alone, or one followed only by punctuation. In titles the tutor writes, such as an outline point or a note's title, Plato avoids it but cannot promise it. A one-character title is not counted.
 - **FR-008** — Dates and lengths that Plato writes MUST follow the language: 今天, 昨天, 12 月 3 日 (2025 年 12 月 3 日 in another year), 约 15 分钟. Today, yesterday and this year are counted by Plato's learning day, as in English. The 2,000-character limit in Settings keeps v2's count: every Chinese character counts as one, including rare ones like 𠮷 that computers store as two units.
-- **FR-009** — Plato MUST ask the tutor to stop once, when it has finished explaining a point of the outline, and ask whether the learner has questions. Within a point it goes on from one explanation to the next without stopping. The stop still names what was explained and asks nothing else (v2 FR-005).
+- **FR-009** — Plato MUST ask the tutor to explain a whole point of the outline in one turn, asking nothing on the way, and to end that turn by asking whether the learner has questions. The question still names what was explained and asks nothing else (v2 FR-005). A turn can be longer than before to hold the whole point.
 
 ### Changes to the Baseline
 
@@ -83,7 +83,7 @@ As a learner who reads Chinese more easily, I want Plato's buttons and messages 
   - with the clock moved by a test hook, dates read 今天, 昨天, 12 月 3 日 and, for another year, 2025 年 12 月 3 日, across midnight of the learning day and the turn of the year; plan.md lists the lengths to check;
   - the page is marked as Simplified Chinese, and the fonts asked for put PingFang SC and Microsoft YaHei first for Chinese characters and punctuation, and Plato's own font for Latin letters and numbers; no Chinese font file is loaded. On the phone, the Chinese, "…" and quotation marks are seen drawn in PingFang.
 - **SC-006** — Every line of the word list passes a check over the whole list: one space between Chinese and a Latin word or number, none between a mark and the Latin word or number next to it, full-width marks only, one "…", no 订阅 and no 您, and a full stop exactly on the lines marked as sentences. The text Plato shows equals the list's Chinese column, line for line, both ways. The maintainer approves the list when she merges the wireframes.
-- **SC-007** — With a scripted tutor that records what it is given, every lesson turn asks for one stop at the end of each point, and none asks for a stop after each explanation; a copy of the v2 request planted in the instructions makes this fail. In the maintainer's first real lesson after the release, QA reading its page finds at most one "any questions" stop per point taught, each naming what was explained. No lesson is run for this check alone.
+- **SC-007** — With a scripted tutor that records what it is given, every lesson turn asks for a whole point in one turn with the question at its end, and none asks for a stop after each explanation or for a short turn; a copy of the v2 request planted in the instructions makes this fail. In the maintainer's first real lesson after the release, QA reading its page finds one question per point taught, at the end of the turn that explains it and naming what was explained, and no question inside that turn. No lesson is run for this check alone.
 
 ## Assumptions
 
