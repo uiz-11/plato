@@ -16,7 +16,7 @@ The note is what the learner reads next time. It has these parts, each separate:
 - memory.learner is what you know about the learner: who they are, what they already know, how they like to be taught. memory.notes is your own notes on how to teach them.
 - Each is a list of lines to add and lines to replace. A line is one short sentence of its own. To replace a line, give the line as it is now and the new one. You can replace only lines you wrote; a line the learner wrote or changed is theirs. You are told how much room each text has left; when it is full, your oldest lines go first.
 - Add only what is new and lasting. Do not repeat what is there.
-- Write only what would still hold if the learner took up a different subject. What they learned in a subject, the plan for the next lesson and the record of what you checked do not belong in these two texts: the grades and the notes already hold them. The names of the learner's own company and products do.
+- Write only what would still hold if the learner took up a different subject. What they learned in a subject, the plan for the next lesson and the record of what you checked do not belong in these two texts: the grades and each lesson's note (# The note) already hold them. The names of the learner's own company and products do.
 
 # The entries
 The lesson is given with each entry's number. Entries marked learner are the learner's own words.
