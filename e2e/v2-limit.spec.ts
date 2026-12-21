@@ -178,6 +178,15 @@ test("a lesson the tutor closed ends when the learner leaves, and its address sh
   await page
     .getByRole("textbox", { name: "Your message" })
     .fill("one more thing")
+  // The draft is kept in the browser while the lesson is open.
+  const drafts = () =>
+    page.evaluate(
+      () =>
+        Object.keys(localStorage).filter(
+          (k) => localStorage.getItem(k) === "one more thing"
+        ).length
+    )
+  await expect.poll(drafts).toBe(1)
   await page.getByRole("button", { name: "Leave the lesson" }).click()
   await expect.poll(() => s.rows().lesson[0].ended_at).not.toBeNull()
   await page.goto(`${s.BASE}/lesson/l1`)
@@ -185,6 +194,8 @@ test("a lesson the tutor closed ends when the learner leaves, and its address sh
   await expect(page.getByRole("textbox", { name: "Your message" })).toHaveCount(
     0
   )
+  // And it is gone once the lesson has ended.
+  expect(await drafts()).toBe(0)
 })
 
 test("a locked phone: after 29 minutes the lesson goes on, after 31 it has ended, and the text not sent is still there, also after a reload, and cannot be sent @phone", async ({

@@ -12,7 +12,7 @@ import { clearJwksCache } from "@/lib/chatgpt/id-token"
 import { clearDiscoveryCache } from "@/lib/chatgpt/oauth"
 import { callbackUri } from "@/lib/chatgpt/provider"
 import type { Db } from "@/lib/db/client"
-import { lesson, source } from "@/lib/db/schema"
+import { lesson, point, source } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 
 import { afterIdle, kickAfter, retryPrepare } from "./after"
@@ -487,6 +487,58 @@ describe("the lesson to prepare", () => {
     await afterIdle()
     expect(db.select().from(lesson).all()).toHaveLength(2)
     expect(requests()).toHaveLength(calls)
+  })
+
+  it("takes the point a lesson broke off in, which was talked about and not marked taught, as the next lesson's title and what it prepares", async () => {
+    seed(
+      subjectSeed({
+        points: [
+          { id: "p1", text: "One", taughtDay: "2026-12-10" },
+          { id: "p2", text: "Two" },
+          { id: "p3", text: "Three" },
+        ],
+        lessons: [
+          {
+            id: "l1",
+            number: 1,
+            started: true,
+            ended: true,
+            note: "{}",
+            turns: [{ id: "t1", state: "done", taught: [] }],
+            entries: [
+              {
+                who: "tutor",
+                kind: "question",
+                text: "What is two?",
+                point: "p2",
+                turn: "t1",
+              },
+              { who: "learner", text: "no idea" },
+            ],
+          },
+        ],
+      })
+    )
+    fake.respondWith(
+      search("https://docs.test/a"),
+      json({ facts: [], cautions: [] })
+    )
+    await run()
+    const next = db
+      .select()
+      .from(lesson)
+      .all()
+      .find((l) => l.number === 2)!
+    expect(next.title).toBe("Two")
+    expect(next.preparedAt).not.toBeNull()
+    expect(
+      db
+        .select()
+        .from(point)
+        .all()
+        .find((p) => p.id === "p2")!.taughtDay
+    ).toBeNull()
+    expect(JSON.stringify(requests()[0].body)).toContain("Two")
   })
 
   it("makes nothing and calls nothing in a day when every point is taught; with one left it is prepared", async () => {
