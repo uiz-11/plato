@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 
 import { ConnectionSettings } from "@/components/plato/chatgpt/connection-settings"
-import { settingsWords } from "@/components/plato/tutor/words"
 import { CALLBACK_RESULTS } from "@/lib/chatgpt/callback"
 import { getConnection } from "@/lib/dal/chatgpt"
 import { words } from "@/lib/words"
@@ -24,11 +23,5 @@ export default async function ConnectionsPage({
     searchParams,
   ])
   const returned = CALLBACK_RESULTS.find((r) => r === chatgpt) ?? null
-  return (
-    <ConnectionSettings
-      connection={connection}
-      returned={returned}
-      words={settingsWords}
-    />
-  )
+  return <ConnectionSettings connection={connection} returned={returned} />
 }

@@ -17,9 +17,11 @@ export default async function NotFound() {
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         <EmptyIllustration icon={CompassIcon} />
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold">Page not found</h1>
+          <h1 className="text-2xl font-semibold">
+            {w["notFound.pageNotFound"]}
+          </h1>
           <p className="text-sm text-muted-foreground">
-            There&apos;s nothing at this address.
+            {w["notFound.theresNothingAtThisAddress"]}
           </p>
         </div>
         <Link
@@ -29,7 +31,7 @@ export default async function NotFound() {
             "min-h-11 focus-visible:ring-ring md:min-h-9"
           )}
         >
-          Back to Today
+          {w["notFound.backToToday"]}
         </Link>
       </div>
     </>

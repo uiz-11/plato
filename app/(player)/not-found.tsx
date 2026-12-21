@@ -18,16 +18,18 @@ export default async function NotFound() {
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         <EmptyIllustration icon={CompassIcon} />
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold">Session not found</h1>
+          <h1 className="text-2xl font-semibold">
+            {w["notFound.sessionNotFound"]}
+          </h1>
           <p className="text-sm text-muted-foreground">
-            There&apos;s no session at this address.
+            {w["notFound.theresNoSessionAtThis"]}
           </p>
         </div>
         <Link
           href="/"
           className={cn(buttonVariants(), "min-h-11 focus-visible:ring-ring")}
         >
-          Back to Today
+          {w["notFound.backToToday"]}
         </Link>
       </div>
     </>

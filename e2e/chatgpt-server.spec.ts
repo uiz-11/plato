@@ -39,7 +39,7 @@ test("the offer leads to connecting from the learner's computer @phone", async (
   const panel = page.locator("[data-slot=server-connect]")
   await expect(panel).toContainText("Connect from your computer")
   await expect(panel).toContainText("npm run chatgpt:connect -- plato.test")
-  await expect(panel).toContainText("can't show usage or revoke access")
+  await expect(panel).toContainText("can’t show usage or revoke access")
   await expect(page.locator("[data-slot=connection-status]")).toHaveText(
     "Not connected"
   )

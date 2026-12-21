@@ -81,7 +81,7 @@ describe("the words Plato shows", () => {
   it("reads the files of every route, and follows every kind of import", () => {
     const files = [...liveFiles(ROOT, new Map(), false).files.keys()]
     expect(files).toContain("app/(shell)/(today)/page.tsx")
-    expect(files).toContain("components/plato/tutor/words.ts")
+    expect(files).toContain("lib/words/list.ts")
     expect(files).toContain("lib/tutor/failure.ts")
     // A removed route's component is nobody's.
     expect(files).not.toContain("components/plato/course-card.tsx")
@@ -108,21 +108,21 @@ describe("the words Plato shows", () => {
 
   it("is red when an error message says course, and when a dialog says build", () => {
     const message = changed(
-      "components/plato/tutor/words.ts",
+      "lib/words/list.ts",
       "Can’t reach Plato.",
       "Can’t reach your course."
     )
     expect(where(offenders(message))).toEqual([
-      expect.stringContaining("components/plato/tutor/words.ts:"),
+      expect.stringContaining("lib/words/list.ts:"),
     ])
     const dialog = changed(
-      "components/plato/chatgpt/connection-prompts.tsx",
-      "Got it",
-      "Got it, build"
+      "components/plato/chatgpt/connection-settings.tsx",
+      "ChatGPT account",
+      "ChatGPT build account"
     )
     expect(where(offenders(dialog))).toEqual([
       expect.stringContaining(
-        "components/plato/chatgpt/connection-prompts.tsx:"
+        "components/plato/chatgpt/connection-settings.tsx:"
       ),
     ])
   })

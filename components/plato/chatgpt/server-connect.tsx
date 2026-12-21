@@ -1,4 +1,6 @@
+import { useWords } from "@/components/plato/words"
 import { CHATGPT_SETTINGS_URL } from "@/lib/chatgpt/provider"
+import { aroundLink } from "@/lib/words/link"
 
 // Plato on a server (spec FR-005, Assumptions; WF-A4): ChatGPT returns only to
 // the browser's machine, so the learner signs in on their computer and
@@ -17,29 +19,36 @@ export function ServerConnect({
   /** The dialog supplies the title. */
   inDialog?: boolean
 }) {
+  const w = useWords()
+  const [before, after] = aroundLink(
+    w["connections.chatgptCantShowUsageOr"],
+    w["connections.chatgptSettings"]
+  )
   return (
     <div data-slot="server-connect" className="flex flex-col gap-2 text-sm">
-      {!inDialog && <h3 className="font-medium">Connect from your computer</h3>}
+      {!inDialog && (
+        <h3 className="font-medium">
+          {w["connections.connectFromYourComputer"]}
+        </h3>
+      )}
       <p className="text-muted-foreground">
-        ChatGPT can&apos;t return to a server, so sign in on your computer and
-        send the session here. From your Plato folder on your computer, run:
+        {w["connections.chatgptCantReturnToA"]}
       </p>
       <pre className="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">
         <code>{serverCommand(hostname)}</code>
       </pre>
       <p className="text-muted-foreground">
-        ChatGPT can&apos;t show usage or revoke access for this server
-        separately. To remove access, disconnect here, then remove Plato in{" "}
+        {before}
         <a
           href={CHATGPT_SETTINGS_URL}
           target="_blank"
           rel="noreferrer"
           className="rounded-sm text-foreground underline underline-offset-4 focus-ring"
         >
-          ChatGPT settings
-          <span className="sr-only"> (opens ChatGPT)</span>
+          {w["connections.chatgptSettings"]}
+          <span className="sr-only"> {w["names.opensChatgpt"]}</span>
         </a>
-        .
+        {after}
       </p>
     </div>
   )

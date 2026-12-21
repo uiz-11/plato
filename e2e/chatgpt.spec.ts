@@ -53,7 +53,7 @@ async function menu(page: Page, item: string) {
 }
 
 const notice = (page: Page) =>
-  page.getByRole("alertdialog", { name: "You're using your ChatGPT plan" })
+  page.getByRole("alertdialog", { name: "You’re using your ChatGPT plan" })
 
 /**
  * Back from ChatGPT: Settings, with focus on the ChatGPT heading (WF-G), or
@@ -106,7 +106,7 @@ test("first visit: cancelled consent, then connected with the notice once @phone
   const offer = page.getByRole("alertdialog", {
     name: "Learn with your ChatGPT plan",
   })
-  await expect(offer).toContainText("can't see your ChatGPT conversations")
+  await expect(offer).toContainText("can’t see your ChatGPT conversations")
 
   await onChatGPT({ consent: "deny" })
   await offer.getByRole("button", { name: /Continue with ChatGPT/ }).click()
@@ -175,7 +175,7 @@ test("a cancelled switch keeps the active account", async ({ page }) => {
   await picker.getByRole("button", { name: /Continue with ChatGPT/ }).click()
   await returned(
     page,
-    "Plan usage wasn't allowed, so your current account stays active."
+    "Plan usage wasn’t allowed, so your current account stays active."
   )
   await expect(connections(page)).toContainText("learner@example.com")
 })
