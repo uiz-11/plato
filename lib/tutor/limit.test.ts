@@ -166,6 +166,61 @@ describe("the limit", () => {
     expect((await send(2)).status).toBe(409)
   })
 
+  it("holds a script that closes at the limit and keeps answering: every piece of that turn is written, the lesson ends, and the next message is refused with no call", async () => {
+    seed(lessonSeed(600))
+    db.update(lesson)
+      .set({ hereMs: 1000 * MIN })
+      .where(eq(lesson.id, "l1"))
+      .run()
+    fake.respondWith(
+      tutor({
+        pieces: [
+          { type: "text", text: "one" },
+          { type: "text", text: "two" },
+          q("three?"),
+        ],
+        close: true,
+      }),
+      // A second call that would answer more, if Plato made one.
+      tutor({ pieces: [q("more?")] })
+    )
+    await send(1)
+    expect(row().closedAt).not.toBeNull()
+    expect(row().endedAt).not.toBeNull()
+    expect(
+      db
+        .select()
+        .from(entry)
+        .all()
+        .filter((e) => e.who === "tutor")
+        .map((e) => JSON.parse(e.body).text)
+    ).toEqual(["one", "two", "three?"])
+    expect(requests()).toHaveLength(1)
+    expect((await send(2)).status).toBe(409)
+    expect(requests()).toHaveLength(1)
+  })
+
+  it("holds a script that neither closes nor asks at the limit: it is asked to go on at most twice, told to close each time, and the lesson ends after the last of them", async () => {
+    seed(lessonSeed(600))
+    db.update(lesson)
+      .set({ hereMs: 1000 * MIN })
+      .where(eq(lesson.id, "l1"))
+      .run()
+    fake.respondWith(
+      tutor({ pieces: [{ type: "text", text: "a" }] }),
+      tutor({ pieces: [{ type: "text", text: "b" }] }),
+      tutor({ pieces: [{ type: "text", text: "c" }] }),
+      tutor({ pieces: [{ type: "text", text: "never" }] })
+    )
+    await send(1)
+    expect(requests()).toHaveLength(3)
+    for (let n = 0; n < 3; n++)
+      expect(devTexts(n).join("\n")).toContain(CLOSE_NOW)
+    expect(row().endedAt).not.toBeNull()
+    expect((await send(2)).status).toBe(409)
+    expect(requests()).toHaveLength(3)
+  })
+
   it("does not end the lesson when its last turn fails, and Try again repeats it", async () => {
     seed(lessonSeed(600))
     db.update(lesson)
@@ -334,6 +389,59 @@ describe("a lesson that begins on a meeting's page", () => {
   })
 })
 
+describe("the meeting about what to learn next", () => {
+  it("is counted from the agreement too: 20 minutes and 10 messages before it change nothing, the 29th message after it goes on and the 30th is the last", async () => {
+    seed({
+      subjects: [
+        {
+          id: "s1",
+          points: [
+            { id: "p1", text: "One", taughtDay: "2026-12-10" },
+            { id: "p2", text: "Two", taughtDay: "2026-12-11" },
+          ],
+          lessons: [
+            { id: "l0", number: 1, started: true, ended: true, note: "{}" },
+            { id: "l1", number: 2, agreed: false },
+          ],
+        },
+      ],
+    })
+    fake.respondWith(
+      tutor({
+        pieces: [
+          { type: "outline", points: ["Three"], left_out: "", minutes: 10 },
+          q("right?"),
+        ],
+      })
+    )
+    await send(1, "more about three")
+    here(deps, "l1")
+    present(20 * MIN)
+    for (let i = 2; i <= 10; i++) {
+      fake.respondWith(tutor({ pieces: [q()] }))
+      await send(i)
+    }
+    expect(row().hereMs).toBeGreaterThan(19 * MIN)
+    expect(row().endedAt).toBeNull()
+    fake.respondWith(
+      tutor({ pieces: [], agreed: "yes" }),
+      tutor({ pieces: [q("go?")] })
+    )
+    await send(11, "yes")
+    expect(row()).toMatchObject({ hereMs: 0, endedAt: null })
+    expect(devTexts(11).join("\n")).not.toContain(CLOSE_NOW)
+    for (let i = 1; i <= 29; i++) {
+      fake.respondWith(tutor({ pieces: [q()] }))
+      await send(100 + i, `after ${i}`)
+    }
+    expect(row().endedAt).toBeNull()
+    fake.respondWith(tutor({ pieces: [q("bye?")] }))
+    await send(200, "after 30")
+    expect(devTexts(requests().length - 1).join("\n")).toContain(CLOSE_NOW)
+    expect(row().endedAt).not.toBeNull()
+  })
+})
+
 describe("how a lesson ends", () => {
   const said = (extra: object = {}) =>
     seed(
@@ -351,6 +459,65 @@ describe("how a lesson ends", () => {
     clock += 2 * MIN
     tick(deps)
     expect(row().endedAt).not.toBeNull()
+  })
+
+  it("goes on after 29 minutes away and has ended after 31 also when the tutor had closed it and the learner never left the page, and then its note is written", async () => {
+    said({
+      closed: true,
+      turns: [{ id: "t1", state: "done", taught: ["p1"] }],
+      entries: [
+        { who: "tutor", kind: "question", text: "What is it?", turn: "t1" },
+        { who: "learner", text: "a middleman" },
+      ],
+    })
+    clock += 29 * MIN
+    decide(deps, "l1")
+    tick(deps)
+    expect(row().closedAt).not.toBeNull()
+    expect(row().endedAt).toBeNull()
+    expect(row().noteSavedAt).toBeNull()
+    clock += 2 * MIN
+    fake.respondWith(
+      tutor({
+        tool: "after",
+        rawArguments: JSON.stringify({
+          question: "Where would it hurt?",
+          explanation: "A proxy sits between two programs.",
+        }),
+      })
+    )
+    tick(deps)
+    expect(row().endedAt).not.toBeNull()
+    await afterIdle()
+    expect(row().noteSavedAt).not.toBeNull()
+  })
+
+  it("makes no call after a lesson with nothing said when the learner leaves it", async () => {
+    seed(
+      lessonSeed(10, {
+        entries: [{ who: "tutor", kind: "question", text: "Ready?" }],
+      })
+    )
+    leave(deps, "l1")
+    await idle()
+    await afterIdle()
+    expect(requests()).toHaveLength(0)
+    expect(row().noteSavedAt).toBeNull()
+  })
+
+  it("makes no call after a lesson with nothing said that is left for 31 minutes, by the action or the worker", async () => {
+    seed(
+      lessonSeed(10, {
+        entries: [{ who: "tutor", kind: "question", text: "Ready?" }],
+      })
+    )
+    clock += 31 * MIN
+    decide(deps, "l1")
+    tick(deps)
+    await idle()
+    await afterIdle()
+    expect(requests()).toHaveLength(0)
+    expect(row().noteSavedAt).toBeNull()
   })
 
   it("is decided before Try again: after 31 minutes away it makes no call, after 29 it does", async () => {

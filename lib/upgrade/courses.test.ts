@@ -19,7 +19,13 @@ import Database from "better-sqlite3"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { openDb } from "../db/client"
-import { applyPendingRestore, backupDb, stageRestore } from "../db/files"
+import {
+  applyPendingRestore,
+  backup,
+  backupDb,
+  backupNameAt,
+  stageRestore,
+} from "../db/files"
 import { migrate, migrationsFolder } from "../db/migrate"
 import {
   COURSE_FOLDERS,
@@ -219,6 +225,95 @@ describe("a whole run", () => {
       false
     )
     expect(releasesToKeep(join(data, "backups"))).toEqual([])
+  })
+  it("is not satisfied by a daily backup, which lacks the unfinished builds: its own copy is made first, holds them, and the daily backup is left as it was", () => {
+    // The daily backup of a v1.6 database, as the daily job writes it.
+    const daily = join(data, "backups", backupNameAt(NOW - 3_600_000))
+    mkdirSync(join(data, "backups"), { recursive: true })
+    backup(join(data, "plato.db"), join(data, "built"), daily)
+    const dailyDb = join(daily, "plato.db")
+    // The premise: the backup lacks rows of the database.
+    expect(
+      tablesNotHeld(join(data, "plato.db"), dailyDb).length
+    ).toBeGreaterThan(0)
+    const dailyState = walk(daily)
+      .filter((f) => !f.includes("-wal") && !f.includes("-shm"))
+      .map((f) => `${relative(daily, f)} ${sha(f)}`)
+    const r = upgradeCourses(opts())
+    expect(r.copied).toBe("before-v2-20261220-100000")
+    expect(
+      tablesNotHeld(
+        join(FIXTURE, "plato.db"),
+        join(data, "backups", r.copied!, "plato.db")
+      )
+    ).toEqual([])
+    for (const t of COURSE_TABLES) expect(tables()).not.toContain(t)
+    expect(
+      walk(daily)
+        .filter((f) => !f.includes("-wal") && !f.includes("-shm"))
+        .map((f) => `${relative(daily, f)} ${sha(f)}`)
+    ).toEqual(dailyState)
+    expect(copies()).toEqual(["before-v2-20261220-100000"])
+  })
+  it("with only a daily backup and the copy made to fail, nothing of the courses is removed", () => {
+    const daily = join(data, "backups", backupNameAt(NOW - 3_600_000))
+    mkdirSync(join(data, "backups"), { recursive: true })
+    backup(join(data, "plato.db"), join(data, "built"), daily)
+    const rows = Object.fromEntries(tables().map((t) => [t, count(t)]))
+    expect(() =>
+      upgradeCourses(
+        opts({
+          stop: (p) => {
+            if (p === "db copied") throw new Error("stop")
+          },
+        })
+      )
+    ).toThrow("stop")
+    expect(Object.fromEntries(tables().map((t) => [t, count(t)]))).toEqual(rows)
+    for (const t of COURSE_TABLES) expect(tables()).toContain(t)
+    for (const d of ["built", "course-sources", "builds"])
+      expect(existsSync(join(data, d))).toBe(true)
+    expect(copies()).toEqual([])
+  })
+  it("does not go on with a paused build: no table of builds is left to resume from, and the copy keeps both paused builds as they were", () => {
+    const paused = (path: string) => {
+      const db = new Database(path, { readonly: true })
+      try {
+        return db
+          .prepare("SELECT * FROM build WHERE state = 'paused' ORDER BY id")
+          .all()
+      } finally {
+        db.close()
+      }
+    }
+    const before = paused(join(data, "plato.db"))
+    expect(before).toHaveLength(2)
+    const r = upgradeCourses(opts())
+    expect(tables().filter((t) => t.startsWith("build"))).toEqual([])
+    const kept = paused(join(data, "backups", r.copied!, "plato.db"))
+    expect(kept).toEqual(before)
+  })
+  it("keeps every value of the learner's settings, not only their count", () => {
+    const rowsOf = () => {
+      const db = new Database(join(data, "plato.db"), { readonly: true })
+      try {
+        return {
+          settings: db.prepare("SELECT * FROM settings").all(),
+          registration: db.prepare("SELECT * FROM chatgpt_registration").all(),
+          connection: db.prepare("SELECT * FROM chatgpt_connection").all(),
+        }
+      } finally {
+        db.close()
+      }
+    }
+    const before = rowsOf()
+    expect(before.settings.length).toBeGreaterThan(0)
+    upgradeCourses(opts())
+    const after = rowsOf()
+    // The migrations may add a column; every value that was there stays.
+    expect(after.settings).toMatchObject(before.settings)
+    expect(after.registration).toEqual(before.registration)
+    expect(after.connection).toEqual(before.connection)
   })
   it("a second run makes no new copy and changes nothing", () => {
     upgradeCourses(opts())
