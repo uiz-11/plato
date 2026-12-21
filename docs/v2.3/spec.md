@@ -1,0 +1,68 @@
+# Feature Specification: Plato v2.3
+
+**Feature Branch:** Unassigned
+
+**Created:** 2026-12-20
+
+**Status:** Draft
+
+**Baseline:** [Plato v2.2 specification](../v2.2/spec.md), on [v2.1](../v2.1/spec.md) and [v2](../v2/spec.md)
+
+**Input** — The learner can delete a subject, on the computer and in the phone app. v1.4 let them delete a course; v2 replaced courses with subjects and left this out. Plato names the subject and says what goes with it, and deletes only after the learner confirms. What Plato knows about the learner, which they can read and correct in Settings, stays.
+
+## User Scenarios & Testing
+
+### User Story 1 - Delete a subject (Priority: P1)
+
+As a learner, I want to delete a subject I no longer want, such as one I started twice, so that Today shows only what I am learning.
+
+**Why this priority** — It is the whole release.
+
+**Independent test** — With two subjects, delete one that has lessons, notes and a prepared next lesson, then check Today, the other subject and Settings.
+
+**Acceptance Scenarios**
+
+1. **Given** a subject's page, **when** the learner chooses **Delete**, **then** Plato names the subject and says that its outline, lessons, notes and sources are deleted and cannot be brought back.
+2. **Given** that question, **when** the learner cancels, **then** nothing changes.
+3. **Given** that question, **when** the learner confirms, **then** Today opens without the subject, and the other subjects are as before.
+4. **Given** a subject is deleted, **when** the learner opens Settings, **then** what Plato knows about them and the tutor's notes are as before.
+
+### Edge Cases
+
+- The tutor is preparing the subject's next lesson, or doing its end-of-lesson work (v2 FR-007), when the learner deletes it: that work stops and is not tried again. A ChatGPT call already sent still runs to its end; its answer is dropped.
+- The subject is open in a lesson or its first meeting on another device or tab: that page ends at its next action, says the subject was deleted, and opens Today. Text sent from it later is dropped.
+- Deleting fails partway: the subject stays, whole, and Plato says so with a way to try again.
+- The subject is the only one: Today then has no subject, and a new one can be started (v2 FR-001).
+- The daily backups made before the deletion still hold the subject for their 30 days (v1.6 FR-008). Restoring one brings it back.
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001** — Each subject's page MUST offer **Delete**, on the computer and in the phone app. Plato deletes only after the learner confirms a question that names the subject and says what goes and that it cannot be brought back.
+- **FR-002** — Deleting MUST remove the subject and everything Plato keeps only for it: its outline and points, the first meeting, every lesson's page and note, the learner's answers and unsent text, its material and sources, and its prepared or unfinished work.
+  - It first stops that subject's work in progress (v2 FR-007, FR-008), so no usage is spent on it afterwards.
+  - It keeps what Plato knows about the learner and the tutor's notes (v2 FR-010), the ChatGPT connection, and every other subject.
+  - Either all of it goes, or none of it does.
+- **FR-003** — Plato's new words MUST exist in English and Chinese and follow v2.1 FR-005. The wireframes hold the list.
+
+### Changes to the Baseline
+
+- v2 FR-012: a subject's page gains **Delete** (FR-001).
+
+## Success Criteria
+
+### Measurable Outcomes
+
+Tests use made-up data with three subjects: one with two lessons, notes, sources and a prepared next lesson; one in its first meeting; one untouched. ChatGPT is a fake that records every call.
+
+- **SC-001** — After the first subject is deleted, a search of Plato's database and data folder for values planted in it (its title, an answer, a source address, six digits found nowhere else) finds none, and a copy planted in the untouched subject is still found. The other two subjects, what Plato knows about the learner and the tutor's notes are unchanged, byte for byte.
+- **SC-002** — Deleting while its next lesson is being prepared makes no further call for that subject within 5 minutes; a call held open when **Delete** is confirmed ends, and its answer changes nothing.
+- **SC-003** — Cancelling the question changes nothing. With the deletion made to fail at each step through a test hook, off in the real app, the subject is whole afterwards and Plato offers to try again; trying again deletes it.
+- **SC-004** — With the subject open in a lesson in a second tab and in the phone app, deleting it makes each page say so and open Today at its next action, and text sent from it afterwards is stored nowhere.
+- **SC-005** — On the computer and in the phone app, **Delete** is on each subject's page, the question names the subject, and the new words pass v2.1 SC-006's check in both languages.
+
+## Assumptions
+
+- The learner deletes their own subjects only; there is no undo, apart from restoring a backup.
+- Out of scope: archiving or hiding a subject, deleting a single lesson or note, and deleting what Plato knows about the learner (Settings already lets them change it).
