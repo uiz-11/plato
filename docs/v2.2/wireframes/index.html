@@ -98,10 +98,11 @@ main{width:1228px}body{padding-left:16px;padding-right:16px}.row{column-gap:14px
 .phone .bar{height:auto!important;min-height:78px;padding-bottom:12px}.bar{align-items:flex-end}.bar .pu{align-self:auto}
 .type.on.ro{color:#777;border-color:#999}
 .cbox{flex:1;min-width:0;border:1.5px solid #999;border-radius:10px;display:flex;flex-direction:column;background:#fff}
-.cbox .ct{display:block;padding:10px 12px 4px;line-height:24px;font-size:16px;white-space:normal;color:#111}.cbox .ph{color:#777}.cbox.ro .ct{color:#777}
-.cbox .strip{display:flex;justify-content:flex-end;align-items:center;gap:4px;padding:0 4px 4px}
-.cbox .btn.mic{border:none;height:40px;width:44px;background:transparent}.cbox .btn.mic svg{stroke:#555}.cbox .btn.mic.off svg{stroke:#bbb}
+.cbox .ct{display:block;box-sizing:border-box;min-height:44px;padding:10px 12px 4px;line-height:24px;font-size:16px;white-space:normal;color:#111}.cbox .ph{color:#777}.cbox.ro .ct{color:#777}
+.cbox .strip{display:flex;justify-content:flex-end;align-items:center;gap:0;padding:0 8px 8px}
+.cbox .btn.mic{border:none;height:36px;width:36px;background:transparent}.cbox .btn.mic svg{stroke:#555}.cbox .btn.mic.off svg{stroke:#bbb}
 .cbox .btn.snd{height:36px;min-width:60px;padding:0 12px;justify-content:center;font-size:15px}
+.bar{padding-top:16px!important;padding-bottom:16px!important;min-height:0!important;row-gap:8px!important}
 .shade{position:absolute;inset:0;background:rgba(0,0,0,.18);z-index:6;border-radius:26px}
 </style></head><body><main>
 <h1>Plato v2.2: say it into the microphone, and it is written in the box</h1>
@@ -218,7 +219,8 @@ const tb=t=>t?`<span class="type on">${t}${car}</span>`:PH;
 const MB=m=>`<span class="btn mic${m=='on'?' k':m=='off'||m=='grey'?' off':''}">${m=='on'?sq:m=='off'?spin:mic}</span>`;
 const BX=(inner,cls,m,btn)=>`<span class="cbox${cls}"><span class="ct">${inner}</span><span class="strip">${MB(m)}${btn}</span></span>`;
 const SND=s=>`<span class="btn snd${s?' k':' off'}">${W.send}</span>`;
-const B=(t,m,s,line)=>BX(t?t+car:`<span class="ph">${W.ph}</span>`,'',m,SND(s))+(line?st(line):'');
+const PL=pu('<b class="type"></b>').replace('<b class="type"></b>','');
+const B=(t,m,s,line)=>BX(t?t+car:`<span class="ph">${W.ph}</span>`,'',m,SND(s))+(line?st(line):PL);
 const IDLE=B('', '', 0), LIS=(t,typed='')=>B(typed,'on',0,`<span class="lv"></span>${W.listening} ${t}`), CONV=(typed='')=>B(typed,'off',0,W.converting);
 const HEARD=W.heard;
 // the page: v2.1's first lesson, up to the tutor's question in frame 6
@@ -226,7 +228,9 @@ const base=[...flat(L1[0][1]),...flat(L1[1][1]),...flat(L1[2][1]),...flat(L1[3][
 const TITLE=W.title;
 // ring where you tapped: 'mic' or 'send', on the phone (pbox scale .8) or wide
 function ring(f,what){const ph=f.querySelector('.phone'),b=ph.querySelector(what=='mic'?'.btn.mic':'.bar .btn:not(.mic)'),r=b.getBoundingClientRect(),p=ph.getBoundingClientRect(),s=p.width/ph.offsetWidth;
- const c=document.createElement('div');c.className='tap';c.style.left=((r.left+r.width/2-p.left)/s-26)+'px';c.style.top=((r.top+r.height/2-p.top)/s-26)+'px';ph.append(c)}
+ const c=document.createElement('div');c.className='tap';const x=(r.left-p.left)/s,y=(r.top-p.top)/s,w=r.width/s,h=r.height/s;
+ if(what=='mic'){const d=26;Object.assign(c.style,{left:x+w/2-d/2-2+'px',top:y+h/2-d/2-2+'px',width:d+'px',height:d+'px'})}
+ else Object.assign(c.style,{left:x-5+'px',top:y-5+'px',width:w+6+'px',height:h+6+'px',borderRadius:'13px'});ph.append(c)}
 // the box grows with its text (as today, up to five lines): the page above gets shorter, its end stays in view
 function fit(f,wide){const ph=f.querySelector('.phone'),bar=ph.querySelector('.bar'),v=ph.querySelector('.view'),pa=v.firstChild;v.style.bottom=bar.offsetHeight+'px';
  const H=pa.offsetHeight,vh=v.offsetHeight,off=Math.max(0,H-vh);pa.style.top=-off+'px';ph.querySelectorAll('.new').forEach(e=>e.remove());
