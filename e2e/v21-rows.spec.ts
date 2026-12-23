@@ -119,8 +119,12 @@ function measureNow(
         }
       }
       // The skip link waits off the window until it is focused.
-      if (el.tagName === "A" && el.getAttribute("href")!.startsWith("#"))
+      if (el.tagName === "A" && el.getAttribute("href")!.startsWith("#")) {
+        skipped.push(
+          `a:${(el.textContent ?? "").trim().slice(0, 12)} (off the window until focused)`
+        )
         continue
+      }
       const field = ["TEXTAREA", "INPUT", "SELECT"].includes(el.tagName)
       items.push({
         what: `${el.tagName.toLowerCase()}:${(el.textContent ?? "").trim().slice(0, 12)}`,
