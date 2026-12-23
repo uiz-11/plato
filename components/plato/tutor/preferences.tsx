@@ -268,7 +268,7 @@ function LanguageSelect() {
         onChange={(e) => pick(e.target.value as Language)}
         aria-invalid={failed || undefined}
         aria-describedby={failed ? `${id}-failed` : undefined}
-        className="min-h-11 w-full rounded-lg border bg-background px-3 text-base focus-ring md:min-h-9 md:text-sm"
+        className="h-11 w-full rounded-lg border bg-background px-3 text-base focus-ring md:h-9 md:text-sm"
       >
         <option value="en" lang="en">
           {W["preferences.english"]}

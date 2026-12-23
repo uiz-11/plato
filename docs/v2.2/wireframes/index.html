@@ -215,7 +215,7 @@ const spin='<svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 0 7 7"/></svg>';
 const PH=`<span class="type">${W.ph}</span>`;
 const tb=t=>t?`<span class="type on">${t}${car}</span>`:PH;
 // the bar: box, microphone, Send, and the one line under them
-// B layout (the maintainer's pick): text on top, microphone and Send on a strip inside the box's bottom
+// B layout: text on top, microphone and Send on a strip inside the box's bottom
 const MB=m=>`<span class="btn mic${m=='on'?' k':m=='off'||m=='grey'?' off':''}">${m=='on'?sq:m=='off'?spin:mic}</span>`;
 const BX=(inner,cls,m,btn)=>`<span class="cbox${cls}"><span class="ct">${inner}</span><span class="strip">${MB(m)}${btn}</span></span>`;
 const SND=s=>`<span class="btn snd${s?' k':' off'}">${W.send}</span>`;
