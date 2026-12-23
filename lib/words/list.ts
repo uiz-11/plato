@@ -77,6 +77,12 @@ export const LIST = {
   "today.start": line("Button", "Start", "开始学习"),
   "today.continue": line("Button", "Continue", "继续学习"),
   "today.tryAgain": line("Button", "Try again", "重试"),
+  // v2.3 D47: on Today, after a page learns its subject was deleted elsewhere.
+  "today.deletedElsewhere": line(
+    "Message",
+    "This subject was deleted on another device or tab.",
+    "这门课程已在其他设备或标签页删除"
+  ),
   "today.about": fn(
     "State",
     (minutes: number) => aboutEn(minutes),

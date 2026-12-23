@@ -5,7 +5,8 @@
 // an answer such as 502, and the phone app does not reload a finished page,
 // so the page opens a new stream every 3 s while it has none, and at once
 // when it comes back into view. A stream silent for 25 s counts as lost: the
-// server sends a sign of life every 10 s.
+// server sends a sign of life every 10 s. A `deleted` event ends it for good:
+// the subject was deleted (v2.3 D41, D42).
 
 import { useEffect, useRef, type Dispatch } from "react"
 
@@ -17,14 +18,17 @@ export const SILENT_MS = 25_000
 export function useLessonStream(
   lessonId: string,
   lastId: () => number,
-  dispatch: Dispatch<PageAction>
+  dispatch: Dispatch<PageAction>,
+  onDeleted: () => void = () => {}
 ): void {
   // The newest of these, read when a stream opens, not when the effect runs.
   const last = useRef(lastId)
   const send = useRef(dispatch)
+  const deleted = useRef(onDeleted)
   useEffect(() => {
     last.current = lastId
     send.current = dispatch
+    deleted.current = onDeleted
   })
 
   useEffect(() => {
@@ -85,6 +89,13 @@ export function useLessonStream(
         })
       })
       es.addEventListener("ping", heard)
+      es.addEventListener("deleted", () => {
+        // No retry and no other state: the page leaves (D42).
+        gone = true
+        clear()
+        close()
+        deleted.current()
+      })
       es.addEventListener("error", lose)
     }
     const shown = () => {

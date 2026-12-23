@@ -18,6 +18,8 @@ import {
 
 import { draftKey, idFor, type SendId } from "@/lib/tutor/draft"
 import { draftStore } from "@/lib/tutor/draft-store"
+import { forgetLesson, isGone, markOpen } from "@/lib/tutor/gone"
+import { goToToday } from "@/lib/tutor/today-message"
 import { followTarget, keepOnShrink, stopsFollowing } from "@/lib/tutor/follow"
 import {
   boxView,
@@ -74,15 +76,34 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
   useEffect(() => {
     pageRef.current = page
   })
+
+  // The subject was deleted elsewhere (v2.3 D44): once, this device forgets the
+  // lesson's text, and the page goes to Today with the message. Keys typed
+  // after that write nothing back.
+  const left = useRef(false)
+  const onDeleted = useCallback(() => {
+    if (left.current) return
+    left.current = true
+    forgetLesson(lessonId)
+    goToToday(router, w["today.deletedElsewhere"])
+  }, [lessonId, router, w])
+
+  // This tab had the lesson open: its not-found page, on a reload after the
+  // delete, shows the message instead (v2.3 D45, D46).
+  useEffect(() => {
+    if (lessonId !== "new") markOpen(lessonId)
+  }, [lessonId])
+
   useLessonStream(
     lessonId,
     useCallback(() => lastEntryId(pageRef.current.entries), []),
-    dispatch
+    dispatch,
+    onDeleted
   )
 
   // The learner is there: signs go to the server while they do things (D92),
   // and a move to another page of Plato leaves the lesson (D96).
-  const markActive = usePresence(lessonId, !page.state.ended)
+  const markActive = usePresence(lessonId, !page.state.ended, onDeleted)
 
   // Gone from an ended lesson, or one the tutor closed, the unsent text is gone
   // too (D18, D96). A reload is not leaving: it runs no cleanup, so the text stays.
@@ -97,6 +118,12 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
   // Text not sent is kept on this device for this lesson (D18).
   const store = useMemo(() => draftStore(lessonId), [lessonId])
   const draft = useSyncExternalStore(store.subscribe, store.get, () => "")
+  const setDraft = useCallback(
+    (text: string) => {
+      if (!left.current) store.set(text)
+    },
+    [store]
+  )
   const [sending, setSending] = useState(false)
 
   const view = boxView({
@@ -118,6 +145,7 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
     setSending(true)
     try {
       const res = await post(lessonId, "say", { id: sid.id, text })
+      if (await isGone(res)) return onDeleted()
       // Emptied only once the server has saved it, and only if it is still
       // the text that was sent.
       if (res.ok) {
@@ -140,15 +168,23 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
     } finally {
       setSending(false)
     }
-  }, [lessonId, router, sending, store])
+  }, [lessonId, onDeleted, router, sending, store])
 
   const callId = page.state.callId
   const stop = useCallback(() => {
-    void post(lessonId, "stop", { callId }).catch(() => {})
-  }, [lessonId, callId])
+    void post(lessonId, "stop", { callId })
+      .then(async (res) => {
+        if (await isGone(res)) onDeleted()
+      })
+      .catch(() => {})
+  }, [lessonId, callId, onDeleted])
   const tryAgain = useCallback(() => {
-    void post(lessonId, "retry", { callId }).catch(() => {})
-  }, [lessonId, callId])
+    void post(lessonId, "retry", { callId })
+      .then(async (res) => {
+        if (await isGone(res)) onDeleted()
+      })
+      .catch(() => {})
+  }, [lessonId, callId, onDeleted])
 
   // Following the writing, never past the learner's last message (D21).
   const area = useRef<HTMLDivElement>(null)
@@ -285,7 +321,7 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
             <LessonBox
               view={view}
               draft={draft}
-              onChange={store.set}
+              onChange={setDraft}
               onSend={send}
               onStop={stop}
               onTryAgain={tryAgain}

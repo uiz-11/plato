@@ -1,10 +1,11 @@
 // The lesson's event stream (v2 decisions D1–D3): `entry` events with the
-// entry's id, `state` events, and a named `ping` every 10 s.
+// entry's id, `state` events, and a named `ping` every 10 s; and `deleted`,
+// then the end, once the lesson is gone (v2.3 D41).
 
 import type { Db } from "@/lib/db/client"
 
 import { onLessonChange } from "./events"
-import { entriesAfter, readState } from "./lessons"
+import { entriesAfter, getLesson, readState } from "./lessons"
 
 export interface LessonStreamOptions {
   db: Db
@@ -61,6 +62,12 @@ export function lessonEventStream(
       const flush = () => {
         if (closed) return
         try {
+          // Lessons go only with their subject (v2.3 D40, D41).
+          if (!getLesson(db, lessonId)) {
+            send("event: deleted\ndata: {}\n\n")
+            close()
+            return
+          }
           for (const e of entriesAfter(db, lessonId, last)) {
             send(`id: ${e.id}\nevent: entry\ndata: ${JSON.stringify(e)}\n\n`)
             last = e.id

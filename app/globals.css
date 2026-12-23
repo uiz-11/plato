@@ -301,3 +301,9 @@
     scroll-margin-bottom: var(--player-bar-h, 0px);
   }
 }
+
+/* A tab whose lesson was deleted elsewhere: hidden on its way to Today, not
+   painted as the not-found page (v2.3 D46). */
+html[data-plato-gone] body {
+  visibility: hidden;
+}
