@@ -1,0 +1,482 @@
+import { randomUUID } from "node:crypto"
+import { readdirSync, readFileSync, statSync } from "node:fs"
+import { join } from "node:path"
+
+import { expect, test, type Page } from "@playwright/test"
+
+import { STORAGE_STATE } from "./auth"
+import { question, serveV2, text, tutor } from "./v2-harness"
+
+// v2.3 T003: a subject deleted while it is open on another page or device
+// (spec Edge Cases, SC-004; plan: Other pages and devices; decisions D40 to
+// D50). The lessons have UUID ids, as Plato makes them: the clean-up of drafts
+// takes only keys of that shape (D48, D49).
+
+test.setTimeout(120_000)
+const s = serveV2(22)
+
+const MESSAGE = "This subject was deleted on another device or tab."
+const NOT_FOUND = "Session not found"
+const FAILURE = "Your tutor couldn’t finish"
+
+/** One subject with an ended first lesson and an open second, one in its first meeting, one other. */
+function ids() {
+  return {
+    a: randomUUID(),
+    a1: randomUUID(),
+    a2: randomUUID(),
+    b: randomUUID(),
+    b1: randomUUID(),
+    c: randomUUID(),
+    c1: randomUUID(),
+  }
+}
+type Ids = ReturnType<typeof ids>
+
+function seedOf(i: Ids, a2: object = {}) {
+  return {
+    reset: true,
+    seed: {
+      subjects: [
+        {
+          id: i.a,
+          name: "Istio",
+          points: [{ id: "p1", text: "Proxies" }],
+          lessons: [
+            { id: i.a1, number: 1, ended: true, note: "A note" },
+            { id: i.a2, number: 2, started: true, ...a2 },
+          ],
+        },
+        {
+          id: i.b,
+          name: null,
+          lessons: [{ id: i.b1, number: 1, agreed: false, started: true }],
+        },
+        {
+          id: i.c,
+          name: "Sourdough",
+          points: [{ id: "q1", text: "Starters" }],
+          lessons: [{ id: i.c1, number: 1, started: true }],
+        },
+      ],
+    },
+  }
+}
+
+async function ready(page: Page, i: Ids, a2: object = {}) {
+  await s.start()
+  await s.connect(page)
+  // The plan's one-time notice, seen: it would cover the page.
+  s.write("UPDATE chatgpt_connection SET plan_notice_dismissed_at = 1")
+  expect((await s.seed(seedOf(i, a2))).status).toBe(200)
+}
+
+/** The delete, through T001's route. */
+async function deleteSubject(id: string) {
+  const res = await s.post(`/api/subjects/${id}/delete`)
+  expect(res.status).toBe(200)
+}
+
+/** The subject's rows gone with no page woken, as if deleted where no stream hears it. */
+function deleteQuietly(subjectId: string) {
+  s.write("DELETE FROM lesson WHERE subject_id = ?", subjectId)
+  s.write("DELETE FROM subject WHERE id = ?", subjectId)
+}
+
+type Frame = { t: string; v: boolean; u: string }
+
+/**
+ * Records, on every animation frame and DOM change, the page's text and
+ * whether it is visible: its text nodes' text outside scripts (as `textContent`, not `innerText`), and the computed
+ * `visibility` of <html> and <body> (D49). Frames go to the test as they are
+ * seen, so a document the page leaves keeps its frames.
+ */
+async function record(page: Page): Promise<Frame[]> {
+  const frames: Frame[] = []
+  await page.exposeBinding("__frame", (_src, f: Frame) => void frames.push(f))
+  await page.addInitScript(() => {
+    const send = (window as unknown as { __frame: (f: unknown) => void })
+      .__frame
+    let last = ""
+    const rec = () => {
+      const b = document.body
+      if (!b) return
+      const v =
+        getComputedStyle(document.documentElement).visibility === "visible" &&
+        getComputedStyle(b).visibility === "visible"
+      // The text of the page, not of its scripts (the data React draws from).
+      let t = ""
+      const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) {
+        const tag = walk.currentNode.parentElement?.tagName
+        if (tag !== "SCRIPT" && tag !== "STYLE" && tag !== "TEMPLATE")
+          t += walk.currentNode.nodeValue
+      }
+      const key = `${v}${t}`
+      if (key === last) return
+      last = key
+      void send({ t, v, u: location.pathname })
+    }
+    new MutationObserver(rec).observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    })
+    const loop = () => {
+      rec()
+      requestAnimationFrame(loop)
+    }
+    requestAnimationFrame(loop)
+  })
+  return frames
+}
+const shown = (frames: Frame[], words: string) =>
+  frames.filter((f) => f.v && f.t.includes(words))
+
+/** Every key of both storages that names the lesson's draft or last send. */
+const draftKeys = (page: Page, lessonId: string) =>
+  page.evaluate((id) => {
+    const out: string[] = []
+    for (const st of [localStorage, sessionStorage])
+      for (let k = 0; k < st.length; k++) {
+        const key = st.key(k)!
+        if (key.startsWith(`plato.v2.draft.${id}`)) out.push(key)
+      }
+    return out
+  }, lessonId)
+
+async function onTodayWithMessage(page: Page) {
+  await expect(page).toHaveURL(`${s.BASE}/`, { timeout: 5_000 })
+  await expect(page.getByText(MESSAGE)).toBeVisible({ timeout: 5_000 })
+}
+
+/**
+ * Opens a lesson and waits for the answer to its first `here`, so a delete
+ * made after this is learned of by the path under test and not by that `here`.
+ */
+async function openLesson(page: Page, id: string) {
+  const here = page.waitForResponse((r) => r.url().endsWith(`/${id}/here`))
+  await page.goto(`${s.BASE}/lesson/${id}`)
+  await here
+}
+
+/** The page gets no stream, so only the request under test can tell it (D49). */
+const noStream = (page: Page) => page.route("**/events?**", (r) => r.abort())
+
+const today = (page: Page) => page.locator("h1", { hasText: "Today" })
+
+const box = (page: Page) => page.getByRole("textbox", { name: "Your message" })
+
+test("a send on a lesson that is not the subject's first goes to Today with the message, and its text is gone @phone", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  await openLesson(page, i.a2)
+  await box(page).fill("text not sent")
+  expect(await draftKeys(page, i.a2)).toEqual([`plato.v2.draft.${i.a2}`])
+  deleteQuietly(i.a)
+  await page.getByRole("button", { name: "Send" }).click()
+  await onTodayWithMessage(page)
+  expect(await draftKeys(page, i.a2)).toEqual([])
+})
+
+test("a reload on a first meeting goes to Today with the message, and no frame shows the not-found page @phone", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  const rec = await record(page)
+  await openLesson(page, i.b1)
+  await box(page).fill("first words not sent")
+  deleteQuietly(i.b)
+  await page.reload()
+  await onTodayWithMessage(page)
+  expect(await draftKeys(page, i.b1)).toEqual([])
+  // The recorder is alive: it saw the message (the positive control).
+  expect(shown(rec, MESSAGE).length).toBeGreaterThan(0)
+  expect(shown(rec, NOT_FOUND)).toEqual([])
+})
+
+test("a deleted lesson in a fresh tab, and an id that never existed, show v2.1's not-found page and no message", async ({
+  page,
+  browser,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  await openLesson(page, i.a2)
+  await expect(box(page)).toBeVisible()
+  await deleteSubject(i.a)
+  await onTodayWithMessage(page)
+
+  const fresh = await browser.newContext({ storageState: STORAGE_STATE })
+  for (const id of [i.a2, randomUUID()]) {
+    const tab = await fresh.newPage()
+    const rec = await record(tab)
+    const res = await tab.goto(`${s.BASE}/lesson/${id}`)
+    expect(res?.status()).toBe(404)
+    await expect(tab.getByRole("heading", { name: NOT_FOUND })).toBeVisible()
+    await expect(tab.getByText(MESSAGE)).toHaveCount(0)
+    // The same recorder sees the not-found page when it is shown.
+    expect(shown(rec, NOT_FOUND).length).toBeGreaterThan(0)
+    await tab.close()
+  }
+  await fresh.close()
+})
+
+for (const where of [
+  "a lesson that is not the subject's first",
+  "a first meeting",
+])
+  test(`the tutor writing on ${where}: Today with the message within 5 s, never the failure line @phone`, async ({
+    page,
+  }) => {
+    const i = ids()
+    const first = where === "a first meeting"
+    await ready(page, i)
+    const rec = await record(page)
+    const lessonId = first ? i.b1 : i.a2
+    s.fake().respondWith(
+      tutor({ pieces: [text("One piece."), question("Two?")], holdMs: 30_000 })
+    )
+    await openLesson(page, lessonId)
+    await box(page).fill("go on")
+    await page.getByRole("button", { name: "Send" }).click()
+    await expect(page.getByRole("button", { name: "Stop" })).toBeVisible()
+    await deleteSubject(first ? i.b : i.a)
+    await onTodayWithMessage(page)
+    expect(shown(rec, MESSAGE).length).toBeGreaterThan(0)
+    expect(shown(rec, FAILURE)).toEqual([])
+    expect(shown(rec, "Try again")).toEqual([])
+  })
+
+test("a stream opened after the delete answers deleted, and the page goes to Today", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  // The page's stream is cut, so it learns only when it opens a new one.
+  await page.route("**/events?**", (r) => r.abort())
+  await openLesson(page, i.a2)
+  await expect(box(page)).toBeVisible()
+  await deleteSubject(i.a)
+  await page.unroute("**/events?**")
+  // The page tries again every 3 s.
+  await expect(page).toHaveURL(`${s.BASE}/`, { timeout: 8_000 })
+  await expect(page.getByText(MESSAGE)).toBeVisible()
+})
+
+test("with no stream, the page's sign that the learner is there learns of it within 20 s", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  await noStream(page)
+  await page.clock.install()
+  await openLesson(page, i.a2)
+  await expect(box(page)).toBeVisible()
+  await box(page).fill("x")
+  deleteQuietly(i.a)
+  await page.clock.fastForward(21_000)
+  await onTodayWithMessage(page)
+})
+
+test("Stop and Try again pressed after the delete go to Today with the message", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i, {
+    failure: "could_not_finish",
+    turns: [{ id: "t1", state: "failed" }],
+  })
+  await openLesson(page, i.a2)
+  const retry = page.getByRole("button", { name: "Try again" })
+  await expect(retry).toBeVisible()
+  deleteQuietly(i.a)
+  await retry.click()
+  await onTodayWithMessage(page)
+
+  // Stop, on another subject's lesson while the tutor writes.
+  s.fake().respondWith(
+    tutor({ pieces: [text("One piece."), question("Two?")], holdMs: 30_000 })
+  )
+  await openLesson(page, i.c1)
+  await box(page).fill("go on")
+  await page.getByRole("button", { name: "Send" }).click()
+  const stop = page.getByRole("button", { name: "Stop" })
+  await expect(stop).toBeVisible()
+  deleteQuietly(i.c)
+  await stop.click()
+  await onTodayWithMessage(page)
+})
+
+test("a bare 404 from the server keeps the text and the page", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  await page.route("**/say", (r) =>
+    r.fulfill({ status: 404, body: "Not Found" })
+  )
+  await openLesson(page, i.a2)
+  await box(page).fill("kept")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(box(page)).toHaveValue("kept")
+  await expect(page).toHaveURL(`${s.BASE}/lesson/${i.a2}`)
+  expect(await draftKeys(page, i.a2)).toContain(`plato.v2.draft.${i.a2}`)
+})
+
+test("text still being typed as the page leaves is not written back", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  await openLesson(page, i.a2)
+  await box(page).click()
+  const typing = page.keyboard.type("x".repeat(200), { delay: 15 })
+  await page.waitForTimeout(300)
+  await deleteSubject(i.a)
+  await onTodayWithMessage(page)
+  await typing
+  expect(await draftKeys(page, i.a2)).toEqual([])
+})
+
+test("the text sent before the delete is in no row and no file", async ({
+  page,
+}) => {
+  const i = ids()
+  const SENT = `Sent before"删除前 ${randomUUID().slice(0, 8)}`
+  await ready(page, i)
+  s.fake().respondWith(tutor({ pieces: [text("Noted."), question("More?")] }))
+  await openLesson(page, i.a2)
+  await box(page).fill(SENT)
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(box(page)).toHaveValue("")
+  await expect(page.getByText("More?")).toBeVisible()
+  const forms = [SENT, JSON.stringify(SENT).slice(1, -1)].map((f) =>
+    Buffer.from(f, "utf8")
+  )
+  const files = (dir: string): string[] =>
+    readdirSync(dir).flatMap((n) => {
+      const p = join(dir, n)
+      if (n === "backups") return []
+      return statSync(p).isDirectory() ? files(p) : [p]
+    })
+  const hits = () =>
+    files(s.folder()).filter((f) => {
+      const bytes = readFileSync(f)
+      return forms.some((b) => bytes.includes(b))
+    })
+  // It is there before (the search works).
+  expect(JSON.stringify(s.rows())).toContain(SENT.slice(-8))
+  await deleteSubject(i.a)
+  await onTodayWithMessage(page)
+  await expect.poll(hits, { timeout: 10_000 }).toEqual([])
+  expect(JSON.stringify(s.rows())).not.toContain(SENT.slice(-8))
+})
+
+test("a phone closed before the delete drops the subject's drafts on its next load, and keeps the rest", async ({
+  page,
+  browser,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  await openLesson(page, i.a2)
+  await box(page).fill("the deleted subject's text")
+  await openLesson(page, i.c1)
+  await box(page).fill("another subject's text")
+  await page.goto(`${s.BASE}/lesson/new`)
+  await box(page).fill("a new subject's text")
+  const saved = await page.context().storageState()
+  await page.close()
+
+  await deleteSubject(i.a)
+  const later = await browser.newContext({ storageState: saved })
+  const tab = await later.newPage()
+  await tab.goto(`${s.BASE}/`)
+  const keys = () =>
+    tab.evaluate(() =>
+      Object.keys(localStorage).filter((k) => k.startsWith("plato.v2.draft."))
+    )
+  await expect
+    .poll(async () => (await keys()).sort(), { timeout: 5_000 })
+    .toEqual([`plato.v2.draft.${i.c1}`, "plato.v2.draft.new"].sort())
+  await later.close()
+})
+
+test("the message on Today shows once: not after a reload, another page or Back, and one at a time", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  await openLesson(page, i.a2)
+  await expect(box(page)).toBeVisible()
+  await deleteSubject(i.a)
+  await onTodayWithMessage(page)
+
+  // Two in a row: the second replaces the first.
+  await openLesson(page, i.c1)
+  await expect(box(page)).toBeVisible()
+  await deleteSubject(i.c)
+  await onTodayWithMessage(page)
+  await expect(page.getByText(MESSAGE)).toHaveCount(1)
+
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("plato.v2.today-message"))
+  ).toBeNull()
+  await page.reload()
+  await expect(today(page)).toBeVisible()
+  await expect(page.getByText(MESSAGE)).toHaveCount(0)
+  await page.locator(`a[href="/settings"]:visible`).first().click()
+  await expect(page).toHaveURL(/\/settings/)
+  await page.goBack()
+  await expect(today(page)).toBeVisible()
+  await expect(page.getByText(MESSAGE)).toHaveCount(0)
+})
+
+test("a lesson reset in place opens as before in the tab that had it", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  await openLesson(page, i.c1)
+  await expect(box(page)).toBeVisible()
+  // Nothing said: leaving resets it in place, with the same id.
+  await page.getByRole("button", { name: "Leave the lesson" }).click()
+  await expect(page).toHaveURL(`${s.BASE}/`)
+  await openLesson(page, i.c1)
+  await expect(box(page)).toBeVisible()
+  await expect(page.getByText(MESSAGE)).toHaveCount(0)
+})
+
+test("the unlock page renders no lesson id; Today's does (the control)", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  const unlock = await (await fetch(`${s.BASE}/unlock`)).text()
+  expect(unlock).toContain("<html")
+  const todayHtml = (await (await page.goto(`${s.BASE}/`))?.text()) ?? ""
+  for (const id of [i.a1, i.a2, i.b1, i.c1]) expect(unlock).not.toContain(id)
+  expect(todayHtml).toContain(i.a2)
+})
+
+test("ten reloads after ten deletes: each goes to Today with the message, and no frame shows the not-found page", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  s.write("UPDATE chatgpt_connection SET plan_notice_dismissed_at = 1")
+  const rec = await record(page)
+  for (let k = 0; k < 10; k++) {
+    const i = ids()
+    expect((await s.seed(seedOf(i))).status).toBe(200)
+    await openLesson(page, i.a2)
+    await expect(box(page)).toBeVisible()
+    deleteQuietly(i.a)
+    await page.reload()
+    await onTodayWithMessage(page)
+    expect(shown(rec, NOT_FOUND), `run ${k + 1}`).toEqual([])
+  }
+})

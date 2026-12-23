@@ -17,7 +17,7 @@ export default async function NotFound() {
   return (
     <>
       <title>{w["tabTitle.subject"](w["notFound.sessionNotFound"])}</title>
-      {/* First, so a tab with the lesson's mark never paints this page (v2.3 D46). */}
+      {/* A tab with the lesson's mark goes to Today before this page paints (v2.3 D46). */}
       <GoneCheck />
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         <EmptyIllustration icon={CompassIcon} />

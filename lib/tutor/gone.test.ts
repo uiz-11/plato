@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { clearGoneDrafts, isGone, openMarkKey } from "./gone"
-import { goToToday, takeTodayMessage } from "./today-message"
+import { goToToday, takeTodayMessage, TODAY_MESSAGE_KEY } from "./today-message"
 
 // v2.3 D43, D45, D47, D48.
 
@@ -83,12 +83,20 @@ describe("clearGoneDrafts (D48)", () => {
 
 describe("the message on Today (D47)", () => {
   it("is taken once, and the last one wins", () => {
+    const kept = new Map<string, string>()
+    globalThis.sessionStorage = {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    } as Storage
     const went: string[] = []
     const router = { replace: (href: string) => void went.push(href) }
     goToToday(router, "first")
     goToToday(router, "second")
     expect(went).toEqual(["/", "/"])
+    expect([...kept]).toEqual([[TODAY_MESSAGE_KEY, "second"]])
     expect(takeTodayMessage()).toBe("second")
     expect(takeTodayMessage()).toBeNull()
+    expect(kept.size).toBe(0)
   })
 })

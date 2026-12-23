@@ -2,46 +2,32 @@
 
 // On the player's not-found page: a tab that had this lesson open learns its
 // subject was deleted, and goes to Today with the message instead (v2.3 D46).
-// The inline script runs as the page is parsed, before the first paint, and
-// hides the page when the tab has the mark; the effect does the rest after
-// hydration, and alone on a client navigation, where the script does not run
-// (node_modules/next/dist/docs/01-app/02-guides/preventing-flash-before-hydration.md).
+// The server's HTML of a 404 holds no page, only the data React draws it from,
+// so nothing is painted before this runs: a layout effect hides the page before
+// its first paint, and a full load goes to Today (a client navigation started
+// here was dropped one time in three).
 
-import { useRouter } from "next/navigation"
-import { useEffect } from "react"
+import { useLayoutEffect } from "react"
 
-import { GONE_ATTRIBUTE } from "@/components/plato/today-message"
 import { useWords } from "@/components/plato/words"
-import { forgetLesson, hasOpenMark, openMarkKey } from "@/lib/tutor/gone"
-import { goToToday } from "@/lib/tutor/today-message"
+import { forgetLesson, hasOpenMark } from "@/lib/tutor/gone"
+import { leaveTodayMessage } from "@/lib/tutor/today-message"
+
+/** Hides the page (app/globals.css) on its way to Today. */
+const GONE_ATTRIBUTE = "data-plato-gone"
 
 const LESSON_PATH = /^\/lesson\/([^/]+)\/?$/
 
-/** After 5 s the page shows again, so a tab whose scripts never load is not blank. */
-export const GONE_FALLBACK_MS = 5_000
-
-const SCRIPT = `(function(){try{var m=location.pathname.match(${LESSON_PATH});if(!m)return;if(sessionStorage.getItem(${JSON.stringify(openMarkKey(""))}+decodeURIComponent(m[1]))===null)return;var h=document.documentElement;h.setAttribute(${JSON.stringify(GONE_ATTRIBUTE)},"");setTimeout(function(){h.removeAttribute(${JSON.stringify(GONE_ATTRIBUTE)})},${GONE_FALLBACK_MS})}catch(e){}})()`
-
-function lessonIdOf(pathname: string): string | null {
-  const m = LESSON_PATH.exec(pathname)
-  return m ? decodeURIComponent(m[1]) : null
-}
-
 export function GoneCheck() {
-  const router = useRouter()
   const w = useWords()
-  useEffect(() => {
-    const id = lessonIdOf(window.location.pathname)
+  useLayoutEffect(() => {
+    const m = LESSON_PATH.exec(window.location.pathname)
+    const id = m ? decodeURIComponent(m[1]) : null
     if (!id || !hasOpenMark(id)) return
+    document.documentElement.setAttribute(GONE_ATTRIBUTE, "")
     forgetLesson(id)
-    goToToday(router, w["today.deletedElsewhere"])
-  }, [router, w])
-  return (
-    <script
-      // Run on the server's HTML only; React does not run it again (the guide above).
-      type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
-      suppressHydrationWarning
-      dangerouslySetInnerHTML={{ __html: SCRIPT }}
-    />
-  )
+    leaveTodayMessage(w["today.deletedElsewhere"])
+    window.location.replace("/")
+  }, [w])
+  return null
 }

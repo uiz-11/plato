@@ -302,8 +302,8 @@
   }
 }
 
-/* A tab whose lesson was deleted elsewhere: hidden on its way to Today, not
-   painted as the not-found page (v2.3 D46). */
+/* A tab whose lesson was deleted elsewhere: the not-found page is hidden on
+   its way to Today (components/plato/gone-check.tsx, v2.3 D46). */
 html[data-plato-gone] body {
   visibility: hidden;
 }

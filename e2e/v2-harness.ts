@@ -178,6 +178,8 @@ export function serveV2(portOffset: number) {
 
   return {
     BASE,
+    /** The server's data folder, for a search of its files (v2.3 D49). */
+    folder: () => folder,
     start,
     connect,
     post,
