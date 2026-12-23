@@ -1,5 +1,4 @@
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -171,7 +170,7 @@ afterEach(async () => {
 })
 
 const dataDir = () => dirname(t.path)
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const tutor = (s: TutorScript) => ({ tutor: s })
 const text = (s: string) => ({ type: "text", text: s })
 const question = (s: string) => ({ type: "question", text: s })
@@ -736,5 +735,260 @@ describe("SC-003: stopped partway", () => {
     expect(kill).toHaveBeenCalledWith(process.pid, "SIGKILL")
     vi.stubEnv("PLATO_DELETE_STOP", "nowhere")
     expect(() => stopAt("after-commit")).toThrow('no such point "nowhere"')
+  })
+})
+
+describe("SC-002: the subject's work stops", () => {
+  const WORKER_MS = 60_000
+  interface Seen {
+    subject: "s1" | "s3" | "?"
+    signal?: AbortSignal
+    outcome?: "answered" | "aborted" | "failed"
+  }
+  let seen: Seen[]
+  let release: () => void
+
+  /** The subjects of SC-002, with no memory, so a call names one subject only. */
+  function seedWork(o: {
+    noteDue: "s1" | "s3" | null
+    s1Prepared: boolean
+  }): void {
+    seedV2(
+      db,
+      {
+        subjects: [
+          {
+            id: "s1",
+            name: A.name,
+            lastWorkedAt: -1000,
+            points: [{ id: "p3", text: A.point }],
+            lessons: [
+              {
+                id: "a1",
+                number: 1,
+                ended: true,
+                note: o.noteDue === "s1" ? undefined : A.note,
+              },
+              { id: "a2", number: 2, started: true, prepared: o.s1Prepared },
+            ],
+          },
+          {
+            id: "s3",
+            name: C.name,
+            lastWorkedAt: -3000,
+            points: [{ id: "q1", text: C.point }],
+            lessons: [
+              {
+                id: "c1",
+                number: 1,
+                ended: true,
+                note: o.noteDue === "s3" ? undefined : C.note,
+              },
+              { id: "c2", number: 2, started: false, prepared: false },
+            ],
+          },
+        ],
+      },
+      clock
+    )
+  }
+
+  /** Records every call with its subject; the first is held until `release`. */
+  function holdFirst(): void {
+    seen = []
+    let gate: Promise<void> | null = new Promise<void>((r) => (release = r))
+    const respond = chatgpt.respond.bind(chatgpt)
+    deps = {
+      ...deps,
+      connection: {
+        activeRegistrationId: () => chatgpt.activeRegistrationId(),
+        clearUsageLimit: (r: string) => chatgpt.clearUsageLimit(r),
+        respond: async (
+          reg: string,
+          req: unknown,
+          opts?: { signal?: AbortSignal }
+        ) => {
+          const body = JSON.stringify(req)
+          const s: Seen = {
+            subject: body.includes(DIGITS)
+              ? "s1"
+              : body.includes("731245")
+                ? "s3"
+                : "?",
+            signal: opts?.signal,
+          }
+          seen.push(s)
+          const g = gate
+          gate = null
+          if (g) await g
+          try {
+            const r = await respond(reg, req as never, opts as never)
+            s.outcome = "answered"
+            return r
+          } catch (error) {
+            s.outcome =
+              (error as { kind?: string }).kind === "aborted"
+                ? "aborted"
+                : "failed"
+            throw error
+          }
+        },
+      } as unknown as CallDeps["connection"],
+    }
+  }
+
+  /** Every lesson of s1 is listened to from here on. */
+  function listen(): string[] {
+    const woken: string[] = []
+    for (const id of ["a1", "a2"]) onLessonChange(id, () => woken.push(id))
+    return woken
+  }
+
+  /** Five minutes on the test's clock, in the worker's steps, with its tick. */
+  async function fiveMinutes(): Promise<void> {
+    for (let at = 0; at <= 5 * MIN; at += WORKER_MS) {
+      clock += WORKER_MS
+      tick(deps)
+      await sleep(30)
+      await afterIdle()
+      await idle()
+    }
+  }
+
+  // An answer that names neither subject, so whoever takes it is still known.
+  const late = () => fake.respondWith(search("https://docs.test/two"))
+
+  async function deleteHeld(): Promise<string[]> {
+    expect(seen[0].subject).toBe("s1")
+    expect(seen[0].signal?.aborted).toBe(false)
+    const answer = deleteSubject(deps, "s1")
+    expect(answer.status).toBe(200)
+    expect(seen[0].signal?.aborted).toBe(true)
+    const woken = listen()
+    late()
+    release()
+    await until(() => seen[0].outcome !== undefined)
+    await answer.cleaned
+    return woken
+  }
+
+  async function noMoreForS1(woken: string[]): Promise<void> {
+    const before = seen.length
+    await fiveMinutes()
+    // The other subject's call was made on this clock, after the delete.
+    expect(seen.slice(1).some((s) => s.subject === "s3")).toBe(true)
+    expect(seen.filter((s) => s.subject === "s1")).toHaveLength(1)
+    expect(seen.length).toBeGreaterThanOrEqual(before)
+    expect(seen[0].outcome).toBe("aborted")
+    expect(woken).toEqual([])
+    expect(
+      logs.filter((l) => /After the lesson|failed|lesson call/i.test(l))
+    ).toEqual([])
+    expect(inLogs([...deletedValues, ...keptValues])).toEqual([])
+  }
+
+  it("preparing held: its call sees the abort, writes nothing, and no call for the subject follows", async () => {
+    seedWork({ noteDue: null, s1Prepared: false })
+    holdFirst()
+    kickAfter(deps)
+    await until(() => seen.length === 1)
+    expect(afterRunning("a2")).toBe(true)
+    await noMoreForS1(await deleteHeld())
+  })
+
+  it("the note held: the same", async () => {
+    seedWork({ noteDue: "s1", s1Prepared: true })
+    holdFirst()
+    kickAfter(deps)
+    await until(() => seen.length === 1)
+    expect(afterRunning("a1")).toBe(true)
+    await noMoreForS1(await deleteHeld())
+  })
+
+  it("a lesson turn held: the same, and no piece or failure is saved", async () => {
+    seedWork({ noteDue: null, s1Prepared: true })
+    holdFirst()
+    fake.respondWith(tutor({ pieces: [text(A.piece), question("Clear?")] }))
+    const said = say({ ...deps, prepare: false }, "a2", {
+      id: "u-held-001",
+      text: A.answer,
+    })
+    expect(said.status).toBe(200)
+    await until(() => seen.length === 1)
+    // The scripted turn is still queued: the held call has not taken it.
+    expect(seen[0].subject).toBe("s1")
+    expect(seen[0].signal?.aborted).toBe(false)
+    const answer = deleteSubject(deps, "s1")
+    expect(seen[0].signal?.aborted).toBe(true)
+    const woken = listen()
+    release()
+    await until(() => seen[0].outcome !== undefined)
+    await idle()
+    await answer.cleaned
+    await noMoreForS1(woken)
+  })
+
+  it("a lesson that was due and not started is not started after the delete", async () => {
+    // s3's note runs first and is held; s1's preparing waits behind it.
+    seedWork({ noteDue: "s3", s1Prepared: false })
+    holdFirst()
+    kickAfter(deps)
+    await until(() => seen.length === 1)
+    expect(seen[0].subject).toBe("s3")
+    expect(afterRunning("c1")).toBe(true)
+    expect(afterRunning("a2")).toBe(false)
+    const answer = deleteSubject(deps, "s1")
+    await answer.cleaned
+    const woken = listen()
+    release()
+    await afterIdle()
+    await fiveMinutes()
+    expect(seen.some((s) => s.subject === "s1")).toBe(false)
+    expect(seen.filter((s) => s.subject === "s3").length).toBeGreaterThan(0)
+    expect(woken).toEqual([])
+  })
+
+  it("a page fetch held: it is aborted and the next page is not fetched", async () => {
+    seedWork({ noteDue: null, s1Prepared: false })
+    holdFirst()
+    release()
+    let fetchHeld: AbortSignal | undefined
+    const plain = deps.fetchPage!
+    deps = {
+      ...deps,
+      fetchPage: (url, opts) =>
+        url === A.url
+          ? new Promise((_, reject) => {
+              fetchHeld = opts?.signal
+              opts?.signal?.addEventListener("abort", () =>
+                reject(new Error("fetch aborted"))
+              )
+            })
+          : plain(url, opts),
+    }
+    fake.respondWith(search(A.url, "https://docs.test/two"))
+    kickAfter(deps)
+    await until(() => fetchHeld !== undefined)
+    const answer = deleteSubject(deps, "s1")
+    expect(fetchHeld?.aborted).toBe(true)
+    await afterIdle()
+    await answer.cleaned
+    expect(fetched).not.toContain("https://docs.test/two")
+    expect(seen.filter((s) => s.subject === "s1")).toHaveLength(1)
+  })
+})
+
+describe("D18: the log check", () => {
+  it("is red on a planted value that Plato's own path logs (positive control)", async () => {
+    const plain = deps.fetchPage!
+    deps = {
+      ...deps,
+      fetchPage: async (url, opts) => {
+        console.error(`fetching ${A.page}`)
+        return plain(url, opts)
+      },
+    }
+    await seedThroughPlato()
+    expect(inLogs(deletedValues)).toContain(A.page)
   })
 })
