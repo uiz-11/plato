@@ -281,6 +281,8 @@ function threeSubjects(): Seed {
             note: C.note,
             material: C.material,
           },
+          // Its next lesson already prepared, so no job of its own runs.
+          { id: "c2", number: 2, started: false },
         ],
       },
     ],
@@ -350,8 +352,8 @@ async function seedThroughPlato(): Promise<void> {
   expect(a2.preparedAt).not.toBeNull()
   expect(a2.material).not.toBeNull()
   fake.respondWith(tutor({ pieces: [text(A.piece), question("Clear?")] }))
-  const said = await say({ ...deps, prepare: false }, "a2", {
-    id: "u1",
+  const said = say({ ...deps, prepare: false }, "a2", {
+    id: "u-planted-1",
     text: A.answer,
   })
   expect(said.status).toBe(200)
