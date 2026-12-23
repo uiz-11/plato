@@ -8,7 +8,7 @@ import { deleteSubject } from "./delete-subject.ts"
 const [path] = process.argv.slice(2)
 const db = openDb(path)
 const answer = deleteSubject(
-  { db, now: () => Date.now() } as unknown as CallDeps,
+  { db, now: () => Date.now() } as unknown as CallDeps, // real clock: a test child with no clock of its own
   "s1"
 )
 void answer.cleaned.then((done) => {
