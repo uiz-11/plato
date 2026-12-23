@@ -25,9 +25,9 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-005, and SC-003's cancel and failure lines through the page.
   - The question, the menu and the message in both languages on desktop and phone, with screenshots in the PR.
 
-- [ ] T003 [P] [US1] Other pages and devices (plan: [Other pages and devices](plan.md#other-pages-and-devices-spec-edge-cases-sc-004)). Needs T001. Settle in `decisions.md` before starting: the stream's `deleted` event, the redirect of a missing lesson's render, the list of lesson ids the layouts render and where, and the message after a reload (plan, Open points). Verify:
+- [ ] T003 [P] [US1] Other pages and devices (plan: [Other pages and devices](plan.md#other-pages-and-devices-spec-edge-cases-sc-004)). Needs T001. Settle in `decisions.md` before starting: the stream's `deleted` event, the tab's mark (its key, and when it is written and removed), the list of lesson ids the layouts render and where. Verify:
   - SC-004, including the Simulator's cold start, recorded in the PR.
-  - A lesson reset in place by `leaveLesson` still opens as before, and an id that never existed shows not-found, not the deleted message.
+  - A lesson reset in place by `leaveLesson` still opens as before. An id that never existed, and a deleted lesson opened in a new tab, show v2.1's not-found page, not the message; v2.1's not-found tests pass unchanged.
   - The unlock page renders no lesson ids.
 
 ## Phase 3 — Release

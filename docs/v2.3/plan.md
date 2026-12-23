@@ -8,7 +8,7 @@
 
 ## Summary
 
-Deleting a subject is one database transaction that deletes its `subject` row; every table that holds something of the subject already cascades from it. Before the transaction, Plato aborts the subject's running calls (the tutor writing, preparing, the note), so nothing comes back into it and no usage is spent on it afterwards. The deleted rows are overwritten in the database file and its log, so a search of the data folder finds nothing. Plato keeps no file per subject in v2, so the only "file" step is that overwrite, which the next start finishes if Plato was stopped. The page that deleted goes to Today with a one-time message. Other pages learn of it when their lesson answers "not found", or at once from the lesson's event stream while the tutor writes. Every page of Plato drops the unsent text of lessons that no longer exist when it loads.
+Deleting a subject is one database transaction that deletes its `subject` row; every table that holds something of the subject already cascades from it. Before the transaction, Plato aborts the subject's running calls (the tutor writing, preparing, the note), so nothing comes back into it and no usage is spent on it afterwards. The deleted rows are overwritten in the database file and its log, so a search of the data folder finds nothing. Plato keeps no file per subject in v2, so the only "file" step is that overwrite, which the next start finishes if Plato was stopped. The page that deleted goes to Today with a one-time message. Other pages learn of it when their lesson answers "not found" to a send, when a tab that had the lesson open reloads it, or at once from the lesson's event stream while the tutor writes. Every page of Plato drops the unsent text of lessons that no longer exist when it loads.
 
 ## Technical Context
 
@@ -64,6 +64,8 @@ What stays: `tutor_memory` (both rows), `settings`, `chatgpt_registration`, `cha
 
 Plato keeps no file per subject: in v2 the sources' text is in `source.text`, and the only files Plato writes are the database and its backups (`lib/db/files.ts`), the ChatGPT credentials (`lib/chatgpt/credentials.ts`), a staged upgrade (`lib/tutor/staged.ts`) and v1 course stores that v2's upgrade already moved (`lib/upgrade/courses.ts`). The service's log, `plato.log` in the Plato folder (`scripts/mac/service.sh:26`), is written by `console`: T001 checks that no line Plato logs holds a subject's title, the learner's words or a page's text, and SC-001's search covers that log.
 
+So FR-002's second step, "the subject's files go next; if Plato is stopped before they are gone, the next start removes them", is in v2 the overwrite of the next section: the deleted content left in the database file and its log. If Plato is stopped before it is done, the next start finishes it.
+
 ### Leaving nothing in the file (FR-002, SC-001)
 
 SQLite keeps deleted content in freed pages of the database file and in the write-ahead log until those are reused or checkpointed, so a search of the data folder would still find the title.
@@ -99,9 +101,9 @@ A second press while deleting does nothing on the page (FR-001); a second reques
 
 The storyboard's design: a "more" button after the subject's title opens a menu with one item, **Delete subject…**, in the destructive style, as Settings' ChatGPT card does. It is the same on the computer and in the phone app, which shows the web page. The menu button is waiting for the maintainer's look; the plan does not depend on where the button sits, only on the question below.
 
-- **The question** — `AlertDialog`, naming the subject and saying that its outline, lessons, notes and sources are deleted and cannot be brought back. **Cancel** has the focus first. **Delete** is destructive.
+- **The question** — `AlertDialog`, naming the subject and saying that its outline, lessons, notes and sources are deleted and cannot be brought back. **Cancel** has the focus first. **Delete subject** is destructive.
 - **While deleting** — "Deleting…" on the button, both buttons disabled; a second press starts nothing.
-- **Failure** — The question stays open with one line, "Couldn't delete. Try again."; pressing **Delete** again is the retry. No separate button.
+- **Failure** — The question stays open with one line, "Couldn't delete. Try again."; pressing **Delete subject** again is the retry. No separate button.
 - **Done** — The page goes to Today and shows the message "Deleted ‘<name>’" with `sonner`, in its usual place. The name is the page's own, held in memory and passed with the client-side navigation; nothing is stored, so a reload or another page shows no message. After two deletions in a row, the second navigation carries the second name.
 - **A subject with no name yet** (the tutor has not named it) is named as Today names it ("New subject").
 
@@ -109,9 +111,12 @@ The words are the wireframes' list, in both languages, following v2.1 FR-005 (FR
 
 ### Other pages and devices (spec Edge Cases, SC-004)
 
-Lesson rows are never deleted in v2 except by this release: a lesson with nothing said is reset in place (`leaveLesson`, `lib/tutor/ending.ts:25-47`), not removed. So a "No such lesson" answer to a page that has its lesson id means its subject was deleted.
+Lesson rows are never deleted in v2 except by this release: a lesson with nothing said is reset in place (`leaveLesson`, `lib/tutor/ending.ts:25-47`), not removed. So a "No such lesson" answer to a page that has its lesson id means its subject was deleted. The server alone cannot tell a deleted lesson from an id that never existed (v2.1's not-found pages and their tests use such ids, `e2e/v21-notfound-title.spec.ts:75`, `e2e/v21-notfound-nojs.spec.ts:24`), and it keeps nothing of a deleted subject to tell them apart. The page decides from what it holds.
 
-- **At send or reload** — `say` and the other lesson actions answer 404 for a missing lesson (`lib/tutor/actions.ts:65`), and the lesson page's server render calls `notFound()` (`app/(player)/lesson/[id]/page.tsx:24`). The lesson page treats a 404 from its own actions as deleted; the server render of a missing lesson redirects to Today with the deleted-elsewhere message instead of the not-found page. Both show "‘<name>’ was deleted on another device or tab", with the name the page holds, or, after a reload, with none ("This subject was deleted on another device or tab"). T003 settles which, with the designer.
+The deleted-elsewhere message is one sentence with no name, at send and at reload alike: "This subject was deleted on another device or tab" / 这门课程已在其他设备或标签页删除 (the wireframes' list).
+
+- **At send** — `say` and the other lesson actions answer 404 for a missing lesson (`lib/tutor/actions.ts:65`). The lesson page treats a 404 from its own actions as deleted: it goes to Today with the message.
+- **At reload** — The lesson page's server render still calls `notFound()` for a missing lesson (`app/(player)/lesson/[id]/page.tsx:24`), so the status and the server's page are v2.1's. Each lesson page keeps a mark in the tab's `sessionStorage` that this tab had that lesson open (an id only, no text); `sessionStorage` lives through a reload of the tab. The player's not-found page, once its script runs, looks for that mark: with it, the tab goes to Today with the message and the mark is removed; without it (an id that never existed, or a deleted lesson opened in a new tab), it stays the not-found page. With scripts off it stays the not-found page, as v2.1 D35 allows.
 - **While the tutor writes** — The lesson's stream (`app/api/lessons/[id]/events/route.ts`, `lessonEventStream`) sends a `deleted` event when it is woken and the lesson is gone, then closes. The page then does what a 404 does, at once, without the failure line or **Try again**. The call was aborted with the `deleted` reason, so nothing writes a failure.
 - **The first meeting** is a lesson page too (lesson 1 before it is agreed), so it behaves the same. `lesson/new` has no lesson yet and is not affected.
 - **Unsent text** — The draft is `localStorage` `plato.v2.draft.<lessonId>` (`lib/tutor/draft.ts:5`), and the last send's id and text are `sessionStorage` `plato.v2.draft.<lessonId>.send` (`components/plato/tutor/lesson-page.tsx:45`). The page that learns of the deletion removes both for its lesson before it leaves.
@@ -137,21 +142,21 @@ Lesson rows are never deleted in v2 except by this release: a lesson with nothin
 ### SC-003 — Cancel, failure, stop partway
 
 - Cancel: the database and the page equal their state before.
-- The hook makes the transaction throw: the subject is whole, the question shows its failure line, and pressing **Delete** again deletes it. Hook off: a request to the hook's route answers not-found and the delete runs.
+- The hook makes the transaction throw: the subject is whole, the question shows its failure line, and pressing **Delete subject** again deletes it. Hook off: a request to the hook's route answers not-found and the delete runs.
 - Killed after the transaction and before the checkpoint (a hook that exits the process there): the next start leaves nothing, and SC-001's search passes. There is no file per subject to kill between (Implementation Details, What goes); the PR says so.
 
 ### SC-004 — Other pages
 
 - Tabs 2 and 3 on a lesson and a first meeting of the subject, each with unsent text; the phone layout in a third context. After the delete, a send on one and a reload on another: each shows the deleted-elsewhere message on Today, and neither storage holds a `plato.v2.draft.<id>` key for the subject. The text sent before the delete is in no row and no file (SC-001's search with it planted).
+- A deleted lesson's address opened in a fresh tab, and an id that never existed, show v2.1's not-found page and no message; the same address reloaded in the tab that had it open shows the message (positive control). Mutation: with the mark not written, the reload must show not-found and the test must fail.
 - Tab 4 with the fake holding the tutor's answer: within 5 s of the delete it is on Today with the message, and the page never showed the failure line or **Try again** (an observer records every state the page shows).
 - Cold start: a browser context with a draft for the subject's lesson and one for another subject's, closed before the delete and opened on Today after it: within 5 s the first key is gone and the second is there. On the Simulator, the app with unsent text in a lesson, ended by the test before the delete and launched after it: it opens Today.
 
 ### SC-005 — The page and the words
 
-- On the computer and the phone layouts: the menu and **Delete** on each subject's page; the question names the subject; while deleting, a second press sends no second request (the test counts them); Today names the subject, and after a reload does not; after two deletions, it names the second.
+- On the computer and the phone layouts: the menu and **Delete subject…** on each subject's page; the question names the subject; while deleting, a second press sends no second request (the test counts them); Today names the subject, and after a reload does not; after two deletions, it names the second.
 - The new words pass v2.1 SC-006's check in both languages.
 
 ## Open points
 
 1. **The menu button** — Waiting for the maintainer's look at the storyboard. The plan holds either way; T002 starts after the wireframes' details and word list are merged.
-2. **The message after a reload** — A page that reloads after the delete no longer has the subject's name. T003 settles with the designer whether the message names it (carried from the page's memory, so only at send) or uses the nameless form.
