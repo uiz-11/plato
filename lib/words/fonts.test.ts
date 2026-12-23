@@ -34,6 +34,27 @@ describe("the face for Chinese marks (D40, D41)", () => {
     }
   })
 
+  it("has one face for each weight Plato uses, naming PostScript and full names before the family (D40)", () => {
+    const byWeight = new Map(
+      faces.map((f) => [/font-weight:\s*(\d+)/.exec(f)?.[1], f])
+    )
+    expect([...byWeight.keys()].sort()).toEqual(["400", "500", "600"])
+    const names = { "400": "Regular", "500": "Medium", "600": "Semibold" }
+    for (const [w, n] of Object.entries(names)) {
+      const src = /src:\s*([^;]*);/.exec(byWeight.get(w)!)![1]
+      const list = [...src.matchAll(/local\("([^"]+)"\)/g)].map((m) => m[1])
+      expect(list.slice(0, 3)).toEqual([
+        `PingFangSC-${n}`,
+        `PingFang SC ${n}`,
+        "PingFang SC",
+      ])
+    }
+    // Windows: Bold serves 600, Regular the other two.
+    expect(/src:\s*([^;]*);/.exec(byWeight.get("600")!)![1]).toMatch(
+      /local\("Microsoft YaHei Bold"\)/
+    )
+  })
+
   it("covers the marks of the plan and leaves Geist's alone", () => {
     for (const f of faces) {
       const rs = ranges(/unicode-range:\s*([^;]*);/.exec(f)![1])

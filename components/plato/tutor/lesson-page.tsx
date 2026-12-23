@@ -257,12 +257,14 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
           >
             <XIcon className="size-5" />
           </button>
-          <h1 className="flex min-w-0 text-base font-semibold">
+          <h1 className="flex min-w-0 gap-x-1 text-base font-semibold">
             <span lang={langOf(head.name)} className="min-w-0 truncate">
               {head.name}
             </span>
             {head.rest && (
-              <span className="shrink-0 whitespace-nowrap">{head.rest}</span>
+              <span className="shrink-0 whitespace-nowrap">
+                {head.rest.trimStart()}
+              </span>
             )}
           </h1>
         </header>

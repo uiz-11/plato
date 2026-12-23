@@ -8,9 +8,32 @@
    font for "…", the curly quotes, CJK punctuation and full-width forms; no
    file is loaded and no weight is set, so the family's real weights are used.
    Letters, digits, "·" and "—" stay in Geist. */
+/* D40: Chrome matches local() by full or PostScript name only, so each weight
+   names those first and the family last. YaHei has Regular and Bold: 500 draws
+   Regular there. */
 @font-face {
   font-family: "Plato Chinese marks";
-  src: local("PingFang SC"), local("Microsoft YaHei");
+  font-weight: 400;
+  src:
+    local("PingFangSC-Regular"), local("PingFang SC Regular"),
+    local("PingFang SC"), local("MicrosoftYaHei"), local("Microsoft YaHei");
+  unicode-range: U+2018-201D, U+2026, U+3000-303F, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "Plato Chinese marks";
+  font-weight: 500;
+  src:
+    local("PingFangSC-Medium"), local("PingFang SC Medium"),
+    local("PingFang SC"), local("MicrosoftYaHei"), local("Microsoft YaHei");
+  unicode-range: U+2018-201D, U+2026, U+3000-303F, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "Plato Chinese marks";
+  font-weight: 600;
+  src:
+    local("PingFangSC-Semibold"), local("PingFang SC Semibold"),
+    local("PingFang SC"), local("MicrosoftYaHei-Bold"),
+    local("Microsoft YaHei Bold");
   unicode-range: U+2018-201D, U+2026, U+3000-303F, U+FF00-FFEF;
 }
 

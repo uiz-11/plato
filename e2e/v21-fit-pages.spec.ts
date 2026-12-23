@@ -52,9 +52,24 @@ for (const [language, name, lesson] of [
       const n = await whole(page, "header h1 span:nth-child(2)")
       expect(n.right).toBeLessThanOrEqual(box + 0.5)
       expect(n.natural).toBeLessThanOrEqual(Math.ceil(n.width))
+      // The dot does not touch the "…" (D46): a space at the start of the
+      // number's element would be dropped and leave 0 px.
+      const dot = await h1.evaluate((el) => {
+        const [name, num] = el.querySelectorAll("span")
+        const r = document.createRange()
+        r.setStart(num.firstChild!, 0)
+        r.setEnd(num.firstChild!, 1)
+        return {
+          char: r.toString(),
+          gap:
+            r.getBoundingClientRect().left - name.getBoundingClientRect().right,
+        }
+      })
+      expect(dot.char).toBe("·")
+      expect(dot.gap).toBeGreaterThanOrEqual(3)
       // One h1 holds both, and its name is the whole title.
       await expect(page.locator("h1")).toHaveCount(1)
-      await expect(h1).toHaveText(`${name} · ${lesson}`)
+      await expect(h1).toHaveAccessibleName(`${name} · ${lesson}`)
       expect(await cut.getAttribute("lang")).toBe(
         language === "zh" ? "zh-Hans" : "en"
       )
