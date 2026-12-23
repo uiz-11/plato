@@ -373,6 +373,7 @@ describe("the instruction files", () => {
     "End that turn with exactly one question: name what you just explained and ask whether the learner has questions about it, and ask nothing else.",
     "This is not for a turn that answers the learner's own question, or a turn that only asks about points taught before.",
     "Write your whole turn in one `page` call: as many pieces as the point needs, in reading order.",
+    "Bring in one new name at a time, each after its plain words.",
   ]
   const V1 =
     "Stop after each thing you explain, name what you just explained, and ask whether the learner has questions about it."
@@ -380,7 +381,8 @@ describe("the instruction files", () => {
     "A turn is at most about 90 words, or 180 Chinese characters, plus a diagram."
   const V3 = "Let the learner guess before you explain."
   const V4 = "A point can take several explanations, and more than one lesson."
-  const OLD = [V1, V2, V3, V4]
+  const V5 = "Bring in at most one new name in a turn."
+  const OLD = [V1, V2, V3, V4, V5]
 
   const lessonRequest = async (tutorDir?: string) => {
     seed({
@@ -420,6 +422,7 @@ describe("the instruction files", () => {
     ["V2", V2],
     ["V3", V3],
     ["V4", V4],
+    ["V5", V5],
   ])(
     "the same check turns red with %s put back alone into the file (v2.1 SC-007)",
     async (_name, put) => {
@@ -434,7 +437,7 @@ describe("the instruction files", () => {
     cpSync("tutor", own, { recursive: true })
     writeFileSync(
       join(own, "lesson.md"),
-      [V1, V2, V3, V4, ...LESSON.slice(1)].join("\n")
+      [V1, V2, V3, V4, V5, ...LESSON.slice(1)].join("\n")
     )
     const first = await lessonRequest(own)
     expect(STOP.every((line) => first.includes(line))).toBe(false)
