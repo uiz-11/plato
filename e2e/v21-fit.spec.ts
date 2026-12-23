@@ -2,12 +2,12 @@ import Database from "better-sqlite3"
 import { expect, test, type Page } from "@playwright/test"
 
 // v2.1 T003, SC-005: Chinese fits where English fits, in Chromium and in
-// Playwright's WebKit (tagged @webkit), drawn on one page (app/test-fit) at the
+// Playwright's WebKit (tagged @webkit), drawn on one page (app/test/fit) at the
 // widths of a phone and a little more (300 to 430 px). D49: the runner draws
 // Chinese in one known CJK font, and each sweep records which one and fails
 // when it is not a CJK font, after two positive controls.
 
-const PAGE = "/test-fit"
+const PAGE = "/test/fit"
 const WIDTHS = Array.from({ length: 27 }, (_, i) => 300 + i * 5)
 const SIZES = [14, 16]
 

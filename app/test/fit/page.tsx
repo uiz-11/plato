@@ -117,8 +117,7 @@ export default function TestFit() {
           style={box}
           className="text-sm break-words"
         >
-          /Users/learner/Library/Application
-          Support/Plato/built/course-sources/a-very-long-folder-name/file.json
+          /Users/learner/Documents/Plato/notes/a-very-long-folder-name/lesson-notes-2026.json
         </p>
       </section>
       <section id="fonts">

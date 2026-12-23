@@ -1,6 +1,7 @@
-import type { Element, Nodes } from "hast"
+import type { Element, Nodes, Root } from "hast"
 import { describe, expect, it } from "vitest"
 
+import { langBlocks } from "./rehype-lang"
 import { proseTree } from "@/components/plato/tutor/prose"
 
 // v2.1 T003, D43: every block of the tutor's Markdown carries its language.
@@ -45,5 +46,32 @@ describe("langBlocks", () => {
   })
   it("fixes today's behaviour: a Latin word in a Chinese block takes its language", () => {
     expect(blocks("Plato’s 入门")[0][1]).toBe("zh-Hans")
+  })
+})
+
+describe("langBlocks on a tree that has a lang already", () => {
+  it("does not override it", () => {
+    const tree: Root = {
+      type: "root",
+      children: [
+        {
+          type: "element",
+          tagName: "p",
+          properties: { lang: "fr" },
+          children: [{ type: "text", value: "你好" }],
+        },
+        {
+          type: "element",
+          tagName: "p",
+          properties: {},
+          children: [{ type: "text", value: "你好" }],
+        },
+      ],
+    }
+    langBlocks()(tree)
+    expect((tree.children as Element[]).map((e) => e.properties.lang)).toEqual([
+      "fr",
+      "zh-Hans",
+    ])
   })
 })

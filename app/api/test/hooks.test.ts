@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { GET as tutorGet, POST as tutorPost } from "./tutor/route"
 import { POST as workerPost } from "./worker/route"
 import { POST as clockPost, GET as clockGet } from "./clock/route"
-import TestFit from "@/app/test-fit/page"
+import TestFit from "@/app/test/fit/page"
 import { GET as languageGet, POST as languagePost } from "./language/route"
 
 // v2 D11: each test hook answers the not-found page unless PLATO_TEST_HOOKS is
