@@ -25,7 +25,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-002: each line of the plan's cases.
   - SC-004: both lines of the plan's cases.
   - The string script of v2's T011 fails on an English word put back in one page and in one server message outside the list.
-- [ ] T003 [US1] Dates, fonts and line breaks (plan: [Fonts](plan.md#fonts-fr-006), [Fitting](plan.md#fitting-fr-007), [Dates and lengths](plan.md#dates-and-lengths-fr-008)). Settle in `decisions.md` before starting the faces of the font for Chinese marks at each weight Plato uses, checked first in WebKit on the Simulator, and the lengths v2 can show. Opens the Language select to everyone. Verify:
+- [x] T003 [US1] Dates, fonts and line breaks (plan: [Fonts](plan.md#fonts-fr-006), [Fitting](plan.md#fitting-fr-007), [Dates and lengths](plan.md#dates-and-lengths-fr-008)). Settle in `decisions.md` before starting the faces of the font for Chinese marks at each weight Plato uses, checked first in WebKit on the Simulator, and the lengths v2 can show. Opens the Language select to everyone. Verify:
   - SC-005: each line of the plan's cases, the sweeps in Chromium and Playwright's WebKit in CI.
   - The sweep of titles and the 这次先不讲 line, once in the phone app on the Simulator, recorded in the PR.
   - The width of `（…）“”，。` in the face for Chinese marks equals the system's PingFang at weights 400, 500 and 600, in Chrome on the Mac and on the Simulator, recorded in the PR.
