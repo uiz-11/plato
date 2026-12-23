@@ -206,7 +206,7 @@ The phone app's build was not written down on days 1 and 2. The maintainer repor
 | Opens with no browser bar; a lesson step and a review answered on the phone | Passed. On the computer both were in the database within 1.5 s (_computer_). |
 | Connection cut and **Try again** mid-lesson | Passed (her report). |
 | Opening from scratch, switching back, dark mode | No anomaly (her report); one cold-start time was given for the three cases, so it is not a measure of each. |
-| VoiceOver reads the failing page | **Not tested, and will not be: the maintainer's decision.** She could not operate VoiceOver on day 1 and skipped the step; the rule in T006's Verify and D48 stays as it is, and the app's tests only see the announcement sent (T006, D48). |
+| VoiceOver reads the failing page | **Not tested, and will not be.** She could not operate VoiceOver on day 1 and skipped the step; the rule in T006's Verify and D48 stays as it is, and the app's tests only see the announcement sent (T006, D48). |
 | Sleep of under a minute | Passed (_computer_: slept 20:26:12 to 20:26:53, woken by a key; a first try was woken early and redone). |
 | Sleep of at least 10 minutes, fixture build held inside a step | Passed (_computer_). Held build count 1 before sleep. `Entering Sleep` 20:28:26, one `DarkWake` at 20:38:21 (not a key), `Wake` by key 20:50:50: 22 min 24 s. After waking the build was still building, and finished once released. The builder's call log has 17 calls for each of the 2 builds, the same counts as an uninterrupted run, no step twice. |
 | Log out and in | Passed (_computer_). Login 20:55:42; the service answered at 20:55:53, 11 s later (limit 60 s). `kill -9` of its process: answering again after 1 s (limit 30 s). |
@@ -238,7 +238,7 @@ The test copy, its folder and its worktree were removed after, and the address w
 
 No log on the computer records a launch: the service writes no request log, and `plato.db` was last changed at 21:00 on 2026-12-17, before the first launch. So both launch times and the missing passcode rest on her word; this row cannot be checked on the computer.
 
-**SC-002, in sum.** On her own Plato three launches were made (the first with the passcode; the second on day 1 and the third on day 2, each after quitting the app, asked for nothing), all by her report. This is the maintainer's decision: one launch on day 2 instead of three, so SC-002 now says 2 more launches, the last at least 24 hours after the first.
+**SC-002, in sum.** On her own Plato three launches were made (the first with the passcode; the second on day 1 and the third on day 2, each after quitting the app, asked for nothing), all by her report. It was agreed: one launch on day 2 instead of three, so SC-002 now says 2 more launches, the last at least 24 hours after the first.
 
 **Day 2 (2026-12-18), the Sources sheet, on the phone (T007)**
 
@@ -252,7 +252,7 @@ On 1.6 (2). Each row is her short report; nothing here was seen on the computer.
 | Plato following the phone, the phone switched between light and dark with the sheet open: the bar, the sheet and the page change together (D52) | Passed (her report): they changed together. The direction or directions she switched are not recorded. |
 | The loading pill (D46) in the looks above | **Not seen.** She did not mention it. It shows only when the sheet is still empty after 2 s, which a fast connection may never do. Not counted as checked here; T006's tests cover it. |
 
-**Closing v1.6.** T007 is ticked on this record. T011 is ticked on the maintainer's decision to accept as passed what had no direct check: the two SC-001 checks with test evidence only, and the public-address result on her word. Also her decision: VoiceOver reading "Still can't reach Plato." is not tested (above). The loading pill and the parts of the sheet she did not name are written as not seen or not named, above.
+**Closing v1.6.** T007 is ticked on this record. T011 is ticked on the agreement to accept as passed what had no direct check: the two SC-001 checks with test evidence only, and the public-address result on her word. Also agreed: VoiceOver reading "Still can't reach Plato." is not tested (above). The loading pill and the parts of the sheet she did not name are written as not seen or not named, above.
 
 ## Open questions
 

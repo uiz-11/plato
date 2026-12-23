@@ -8,7 +8,7 @@
 
 **Baseline:** [Plato v1.3 specification](../v1.3/spec.md)
 
-**Input** — v1.4 makes a lesson shorter and gives the learner more control over their courses. A lesson drops from about 13 to about 11 minutes: the warm-up becomes part of the reviews, notes move to the _Answers_ tab, and Recall asks fewer, simpler follow-ups. The learner can also pause one course build or all builds, rebuild a build from an earlier step, and delete a course. Resolves [#63](https://github.com/uiz-11/plato/issues/63), [#65](https://github.com/uiz-11/plato/issues/65), and items R1–R3 of the [v1.4 learning flow review](research/flow/index.html) as the maintainer decided them (R1 B, R2 C, R3 B; R4 and R5 keep v1.3).
+**Input** — v1.4 makes a lesson shorter and gives the learner more control over their courses. A lesson drops from about 13 to about 11 minutes: the warm-up becomes part of the reviews, notes move to the _Answers_ tab, and Recall asks fewer, simpler follow-ups. The learner can also pause one course build or all builds, rebuild a build from an earlier step, and delete a course. Resolves [#63](https://github.com/uiz-11/plato/issues/63), [#65](https://github.com/uiz-11/plato/issues/65), and items R1–R3 of the [v1.4 learning flow review](research/flow/index.html) as decided (R1 B, R2 C, R3 B; R4 and R5 keep v1.3).
 
 ## User Scenarios & Testing
 
