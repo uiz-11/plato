@@ -205,6 +205,9 @@ test("a send on a lesson that is not the subject's first goes to Today with the 
   const i = ids()
   await ready(page, i)
   await openLesson(page, i.a2)
+  // The open stream stays; a new one (after the failed send) cannot answer
+  // `deleted`, so only the send's own answer can tell the page.
+  await noStream(page)
   await box(page).fill("text not sent")
   expect(await draftKeys(page, i.a2)).toEqual([`plato.v2.draft.${i.a2}`])
   deleteQuietly(i.a)
