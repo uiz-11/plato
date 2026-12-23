@@ -14,7 +14,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 1 — User Story 1 · Use Plato in Chinese (Priority: P1)
 
-- [ ] T001 [US1] The language and the word list (plan: [Language](plan.md#language-fr-001), [Words](plan.md#words-fr-002-fr-005)). Includes the column and its migration, the list with every line of the wireframes' B, `lang` and `data-language` on the root layout, the Language select in Preferences, shown only with test hooks ([Building it after v2](plan.md#building-it-after-v2)), and the two test hooks. Only Settings uses the list yet. Settle in `decisions.md` before starting the shape of the list in code, and how the test that compares it with B matches the lines that hold two words or a placeholder. Verify:
+- [x] T001 [US1] The language and the word list (plan: [Language](plan.md#language-fr-001), [Words](plan.md#words-fr-002-fr-005)). Includes the column and its migration, the list with every line of the wireframes' B, `lang` and `data-language` on the root layout, the Language select in Preferences, shown only with test hooks ([Building it after v2](plan.md#building-it-after-v2)), and the two test hooks. Only Settings uses the list yet. Settle in `decisions.md` before starting the shape of the list in code, and how the test that compares it with B matches the lines that hold two words or a placeholder. Verify:
   - SC-001 on Settings: each line of the plan's SC-001 cases, the second browser, the boxes, the fail hook, the two quick picks, the defaults and the way back to English.
   - SC-006: both lines of the plan's cases.
   - [Hooks](plan.md#hooks) for the two new hooks and the clock hook.
