@@ -129,6 +129,41 @@ describe("the limit", () => {
     expect(row().endedAt).not.toBeNull()
   })
 
+  // v2.1 SC-007: the lesson's limit counts a long turn like any other.
+  const longAnswer = () =>
+    tutor({
+      pieces: [
+        ...Array.from({ length: 8 }, (_, i) => ({
+          type: "text",
+          text: `piece ${i + 1}`,
+        })),
+        q("Any questions about this?"),
+      ],
+    })
+
+  it.each([
+    [19_000, false],
+    [20_000, true],
+  ])(
+    "counts a long turn by the same limit: a message %i ms on is told to close = %s, and all nine pieces are kept (v2.1 SC-007)",
+    async (after, closes) => {
+      seed(lessonSeed(10))
+      here(deps, "l1")
+      present(14 * MIN + 40_000)
+      fake.respondWith(longAnswer())
+      clock += after
+      await send(1)
+      expect(devTexts(0).join("\n").includes(CLOSE_NOW)).toBe(closes)
+      expect(row().endedAt !== null).toBe(closes)
+      const pieces = db
+        .select()
+        .from(entry)
+        .all()
+        .filter((e) => e.who === "tutor")
+      expect(pieces).toHaveLength(9)
+    }
+  )
+
   it("makes the 30th message the last and lets the 29th go on", async () => {
     seed(lessonSeed(600))
     for (let i = 1; i <= 29; i++) {

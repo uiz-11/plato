@@ -313,6 +313,56 @@ describe("Stop", () => {
     ).toContain("stopped you after these pieces")
   })
 
+  // v2.1 FR-009 / SC-007: a turn holds a whole point, so it can be long.
+  // Eight text pieces of 2 x 250 ms each, then the question.
+  const longTurn = () =>
+    tutor({
+      pieces: [
+        ...Array.from({ length: 8 }, (_, i) => text(`piece ${i + 1}`)),
+        question("Any questions about this?"),
+      ],
+      holdMs: 250,
+    })
+
+  it("a long turn shows its first piece before the second is ready, and ends within 1 s of Stop with the finished pieces kept (v2.1 SC-007)", async () => {
+    fake.respondWith(longTurn())
+    say1("m-0000001")
+    await vi.waitFor(() => expect(tutorTexts()).toEqual(["piece 1"]), {
+      timeout: 1500,
+    })
+    expect(readState(db, "l1")).toMatchObject({ writing: true })
+    await vi.waitFor(
+      () => expect(tutorTexts().length).toBeGreaterThanOrEqual(3),
+      {
+        timeout: 3000,
+      }
+    )
+    const kept = tutorTexts().length
+    const id = readState(db, "l1")!.callId!
+    const at = Date.now()
+    stop(deps, "l1", id)
+    await idle()
+    expect(Date.now() - at).toBeLessThan(1000)
+    expect(turns()[0]).toMatchObject({ state: "stopped", failure: null })
+    // Everything finished before Stop stays; at most the piece in flight too.
+    const after = tutorTexts()
+    expect(after.length).toBeGreaterThanOrEqual(kept)
+    expect(after.length).toBeLessThan(9)
+    expect(after).toEqual(
+      Array.from({ length: after.length }, (_, i) => `piece ${i + 1}`)
+    )
+  })
+
+  it("a long turn that is left alone saves all eight pieces and ends at its one question (v2.1 SC-007)", async () => {
+    fake.respondWith(longTurn())
+    say1("m-0000001")
+    await idle()
+    expect(tutorTexts()).toHaveLength(9)
+    expect(tutorTexts().at(-1)).toBe("Any questions about this?")
+    expect(turns()[0]).toMatchObject({ state: "done" })
+    expect(calls()).toBe(1)
+  })
+
   it("a late Stop, naming a call that is not running, does nothing", async () => {
     fake.respondWith(
       tutor({ pieces: [question("one?")] }),
