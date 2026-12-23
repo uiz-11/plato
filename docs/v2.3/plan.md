@@ -99,7 +99,7 @@ A second press while deleting does nothing on the page (FR-001); a second reques
 
 ### The subject's page (FR-001, FR-003)
 
-The storyboard's design: a "more" button after the subject's title opens a menu with one item, **Delete subject…**, in the destructive style, as Settings' ChatGPT card does. It is the same on the computer and in the phone app, which shows the web page. The menu button is waiting for the maintainer's look; the plan does not depend on where the button sits, only on the question below.
+The storyboard's design: a "more" button after the subject's title opens a menu with one item, **Delete subject…**, in the destructive style, as Settings' ChatGPT card does. It is the same on the computer and in the phone app, which shows the web page. The maintainer chose this design.
 
 - **The question** — `AlertDialog`, naming the subject and saying that its outline, lessons, notes and sources are deleted and cannot be brought back. **Cancel** has the focus first. **Delete subject** is destructive.
 - **While deleting** — "Deleting…" on the button, both buttons disabled; a second press starts nothing.
@@ -159,4 +159,4 @@ The deleted-elsewhere message is one sentence with no name, at send and at reloa
 
 ## Open points
 
-1. **The menu button** — Waiting for the maintainer's look at the storyboard. The plan holds either way; T002 starts after the wireframes' details and word list are merged.
+None. The menu button follows the storyboard (the maintainer's pick); T002 starts once the wireframes' details and word list are merged.
