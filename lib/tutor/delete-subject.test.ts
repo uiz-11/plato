@@ -7,6 +7,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs"
+import { spawnSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { format } from "node:util"
@@ -328,8 +329,12 @@ function keptRows(): string {
 async function seedThroughPlato(): Promise<void> {
   seedV2(db, threeSubjects(), clock)
   const { setName } = await import("./meeting")
+  // Named, then renamed, by a release before this one: `secure_delete` was
+  // off, so the first name sits in freed space only VACUUM removes (D16).
+  db.$client.pragma("secure_delete = OFF")
   setName(db, "s1", A.firstName)
   setName(db, "s1", A.name)
+  db.$client.pragma("secure_delete = ON")
   fake.respondWith(
     search(A.url),
     json({
@@ -697,6 +702,42 @@ describe("D10: the start", () => {
 })
 
 describe("SC-003: stopped partway", () => {
+  for (const point of ["after-commit", "after-vacuum"] as const)
+    it(`killed with SIGKILL ${point}, the next start leaves nothing (D14)`, async () => {
+      await seedThroughPlato()
+      db.$client.close()
+      const r = spawnSync(
+        "node",
+        [
+          "--conditions=react-server",
+          "--import",
+          "tsx",
+          join(process.cwd(), "lib/tutor/delete-kill-child.ts"),
+          t.path,
+        ],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            NODE_OPTIONS: "",
+            PLATO_TEST_HOOKS: "1",
+            PLATO_DELETE_STOP: point,
+          },
+        }
+      )
+      expect(r.signal, r.stderr).toBe("SIGKILL")
+      expect(r.stdout).toBe("")
+      // The delete committed, and the files still hold the subject.
+      const check = new Database(t.path, { readonly: true })
+      expect(
+        check.prepare("SELECT count(*) AS n FROM subject WHERE id = 's1'").get()
+      ).toEqual({ n: 0 })
+      check.close()
+      expect(inFiles(deletedInFiles).length).toBeGreaterThan(0)
+      cleanAtStart(t.path)
+      expect(inFiles(deletedInFiles)).toEqual([])
+    }, 30_000)
+
   it("after the commit and before VACUUM, the next start leaves nothing", async () => {
     await seedThroughPlato()
     // A clean-up that never starts is a Plato stopped after the commit.
@@ -953,18 +994,21 @@ describe("SC-002: the subject's work stops", () => {
     holdFirst()
     release()
     let fetchHeld: AbortSignal | undefined
+    const tried: string[] = []
     const plain = deps.fetchPage!
     deps = {
       ...deps,
-      fetchPage: (url, opts) =>
-        url === A.url
+      fetchPage: (url, opts) => {
+        tried.push(url)
+        return url === A.url
           ? new Promise((_, reject) => {
               fetchHeld = opts?.signal
               opts?.signal?.addEventListener("abort", () =>
                 reject(new Error("fetch aborted"))
               )
             })
-          : plain(url, opts),
+          : plain(url, opts)
+      },
     }
     fake.respondWith(search(A.url, "https://docs.test/two"))
     kickAfter(deps)
@@ -973,7 +1017,8 @@ describe("SC-002: the subject's work stops", () => {
     expect(fetchHeld?.aborted).toBe(true)
     await afterIdle()
     await answer.cleaned
-    expect(fetched).not.toContain("https://docs.test/two")
+    // Not even tried: the loop stops at the aborted page (D4).
+    expect(tried).toEqual([A.url])
     expect(seen.filter((s) => s.subject === "s1")).toHaveLength(1)
   })
 })
