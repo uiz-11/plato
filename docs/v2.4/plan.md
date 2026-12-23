@@ -151,7 +151,7 @@ With the scripted tutor and fakes unless a line says otherwise. Each check that 
 
 ### SC-005 — Words
 
-- The two rows of the wireframes' word list (C), English and Chinese, pass v2.1 SC-006's check, added to `lib/words/list.ts`. `test/wireframes-b.ts` reads each release's word list by name: v2.1's B, v2.3's D (added by v2.3's T003) and v2.4's C. The list test compares `list.ts` with the union, and its mutation (a line in none of them) still fails.
+- The two rows of the wireframes' word list (C), English and Chinese, pass v2.1 SC-006's check, added to `lib/words/list.ts`. `test/wireframes-b.ts` reads each release's word list by name: v2.1's B, v2.3's D (added by v2.3's T003) and v2.4's C. The list test compares `list.ts` with the union, and its mutation (a line in none of them) still fails. D and C are `<h2>` sections with English, 中文 and Kind columns, not B's `<h3 id="B…">`; the test asserts each list gave at least one row, so a list read as empty cannot pass.
 
 ### SC-006 — Addresses
 
