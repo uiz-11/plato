@@ -167,6 +167,21 @@ export function serveV2(portOffset: number) {
     }
   }
 
+  /**
+   * Deletes a subject as step 2 of T001's `deleteSubject` does, one statement
+   * with its cascade, and none of the steps after it: no page is woken and no
+   * clean-up runs (v2.3 D49).
+   */
+  const deleteSubjectRow = (subjectId: string) => {
+    const d = new Database(db)
+    try {
+      d.pragma("foreign_keys = ON")
+      d.prepare("DELETE FROM subject WHERE id = ?").run(subjectId)
+    } finally {
+      d.close()
+    }
+  }
+
   const toolCalls = (tool: string) =>
     fake
       .requestsTo("/v1/responses")
@@ -187,6 +202,7 @@ export function serveV2(portOffset: number) {
     lessonSeed,
     rows,
     write,
+    deleteSubjectRow,
     fake: () => fake,
     /** The lesson's own calls (the `page` tool); the work after a lesson is `afterCalls`. */
     calls: () => toolCalls("page"),

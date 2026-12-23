@@ -77,17 +77,23 @@ async function deleteSubject(id: string) {
   expect(res.status).toBe(200)
 }
 
-/** The subject's rows gone with no page woken, as if deleted where no stream hears it. */
+/**
+ * The subject deleted with no page woken: T001's delete statement and its
+ * cascade, without the wake-up or the clean-up (D49). Nothing of it is left.
+ */
 function deleteQuietly(subjectId: string) {
-  s.write("DELETE FROM lesson WHERE subject_id = ?", subjectId)
-  s.write("DELETE FROM subject WHERE id = ?", subjectId)
+  s.deleteSubjectRow(subjectId)
+  const r = s.rows()
+  expect(r.subject.filter((x) => x.id === subjectId)).toEqual([])
+  expect(r.lesson.filter((x) => x.subject_id === subjectId)).toEqual([])
+  expect(r.point.filter((x) => x.subject_id === subjectId)).toEqual([])
 }
 
 type Frame = { t: string; v: boolean; u: string }
 
 /**
  * Records, on every animation frame and DOM change, the page's text and
- * whether it is visible: its text nodes' text outside scripts (as `textContent`, not `innerText`), and the computed
+ * whether it is visible: the text it lays out (text nodes outside scripts and display:none ancestors; not `innerText`, which also drops hidden text), and the computed
  * `visibility` of <html> and <body> (D49). Frames go to the test as they are
  * seen, so a document the page leaves keeps its frames.
  */
@@ -104,12 +110,14 @@ async function record(page: Page): Promise<Frame[]> {
       const v =
         getComputedStyle(document.documentElement).visibility === "visible" &&
         getComputedStyle(b).visibility === "visible"
-      // The text of the page, not of its scripts (the data React draws from).
+      // The text the page lays out: not its scripts (the data React draws
+      // from) and nothing under a display:none ancestor, such as the 404's
+      // <div hidden>. `checkVisibility()` leaves `visibility` to `v` below.
       let t = ""
       const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT)
       while (walk.nextNode()) {
-        const tag = walk.currentNode.parentElement?.tagName
-        if (tag !== "SCRIPT" && tag !== "STYLE" && tag !== "TEMPLATE")
+        const el = walk.currentNode.parentElement
+        if (el && el.tagName !== "SCRIPT" && el.checkVisibility())
           t += walk.currentNode.nodeValue
       }
       const key = `${v}${t}`
