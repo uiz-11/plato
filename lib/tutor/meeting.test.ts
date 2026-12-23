@@ -23,6 +23,7 @@ import { createTestDb } from "@/test/db"
 
 import { FIRST_QUESTION, retry, say, sayNew, start, stop } from "./actions"
 import { idle, type CallDeps } from "./call"
+import { CLOSE_NOW } from "./limits"
 import { MATERIAL_CHARS, MEMORY_CHARS, outlineText } from "./context"
 import { openNextLesson } from "./meeting"
 import { readState } from "./lessons"
@@ -361,11 +362,134 @@ describe("the instruction files", () => {
     "Write in the language the learner writes in, and keep proper names and technical names as they are.",
   ]
   const LESSON = [
-    "Stop after each thing you explain, name what you just explained, and ask whether the learner has questions about it.",
+    "Explain a whole point of the outline in one turn, and ask nothing while you explain it.",
     "When the material does not cover what you are asked, say plainly that you have not checked it.",
     "Where experts disagree, say so.",
     "In each turn you are told how many minutes of the lesson the learner has been here and how many are left. Plan what you teach to the time left, and keep the end of the lesson for a short goodbye when little is left.",
   ]
+
+  // v2.1 FR-009 (T006): the rest of the stop's sentences, and the v2 ones that go.
+  const STOP = [
+    "End that turn with exactly one question: name what you just explained and ask whether the learner has questions about it, and ask nothing else.",
+    "This is not for a turn that answers the learner's own question, or a turn that only asks about points taught before.",
+    "Write your whole turn in one `page` call: as many pieces as the point needs, in reading order.",
+    "Bring in one new name at a time, each after its plain words.",
+  ]
+  const V1 =
+    "Stop after each thing you explain, name what you just explained, and ask whether the learner has questions about it."
+  const V2 =
+    "A turn is at most about 90 words, or 180 Chinese characters, plus a diagram."
+  const V3 = "Let the learner guess before you explain."
+  const V4 = "A point can take several explanations, and more than one lesson."
+  const V5 = "Bring in at most one new name in a turn."
+  const OLD = [V1, V2, V3, V4, V5]
+
+  const lessonRequest = async (tutorDir?: string) => {
+    seed({
+      subjects: [
+        { id: "s1", lessons: [{ id: "l1", number: 1, started: true }] },
+      ],
+    })
+    if (tutorDir) vi.stubEnv("PLATO_TUTOR_DIR", tutorDir)
+    fake.respondWith(tutor({ pieces: [question("ok?")] }))
+    sayTo("l1", "m-0000001", "hi")
+    await idle()
+    return devTexts(0)[0]
+  }
+  /** v2's file, copied to its own folder, with `put` added back to it. */
+  const withPlant = (put?: string) => {
+    const own = join(dir, "tutor")
+    cpSync("tutor", own, { recursive: true })
+    const file = join(own, "lesson.md")
+    const text = readFileSync(file, "utf8")
+    writeFileSync(file, put === undefined ? text : `${text}\n${put}\n`)
+    return own
+  }
+
+  it("a lesson's request holds each new sentence of the stop and none of v2's four (v2.1 SC-007)", async () => {
+    const first = await lessonRequest()
+    // The request is a lesson's, and holds the new file, before anything is absent.
+    for (const line of [...LESSON, ...STOP, ...BOTH])
+      expect(first).toContain(line)
+    expect(first).toContain("You are the tutor in Plato")
+    for (const old of OLD) expect(first).not.toContain(old)
+    // The words that stay are not what is checked for absence.
+    expect(first).toContain("one or two short sentences")
+  })
+
+  it.each([
+    ["V1", V1],
+    ["V2", V2],
+    ["V3", V3],
+    ["V4", V4],
+    ["V5", V5],
+  ])(
+    "the same check turns red with %s put back alone into the file (v2.1 SC-007)",
+    async (_name, put) => {
+      const first = await lessonRequest(withPlant(put))
+      expect(first).toContain(put) // the plant reached the request
+      expect(OLD.every((old) => !first.includes(old))).toBe(false)
+    }
+  )
+
+  it("the same check turns red with v2's whole lesson.md in place of the file (v2.1 SC-007)", async () => {
+    const own = join(dir, "tutor")
+    cpSync("tutor", own, { recursive: true })
+    writeFileSync(
+      join(own, "lesson.md"),
+      [V1, V2, V3, V4, V5, ...LESSON.slice(1)].join("\n")
+    )
+    const first = await lessonRequest(own)
+    expect(STOP.every((line) => first.includes(line))).toBe(false)
+    expect(OLD.every((old) => !first.includes(old))).toBe(false)
+  })
+
+  it("each new sentence of the stop is a sentence of the file: with it gone the request lacks it (v2.1 SC-007)", async () => {
+    const own = join(dir, "tutor")
+    cpSync("tutor", own, { recursive: true })
+    const file = join(own, "lesson.md")
+    let text = readFileSync(file, "utf8")
+    for (const line of [LESSON[0], ...STOP]) {
+      expect(text).toContain(line)
+      text = text.replace(line, "")
+    }
+    writeFileSync(file, text)
+    const first = await lessonRequest(own)
+    for (const line of [LESSON[0], ...STOP]) expect(first).not.toContain(line)
+  })
+
+  it("the first meeting's request holds none of the stop's sentences or v2's (v2.1 SC-007)", async () => {
+    seed({
+      subjects: [
+        { id: "s1", lessons: [{ id: "l1", number: 1, agreed: false }] },
+      ],
+    })
+    fake.respondWith(tutor({ pieces: [question("why?")] }))
+    sayTo("l1", "m-0000001", "Istio")
+    await idle()
+    const first = devTexts(0)[0]
+    expect(first).toContain(MEETING[0]) // it is the meeting's request
+    for (const line of [LESSON[0], ...STOP, ...OLD])
+      expect(first).not.toContain(line)
+  })
+
+  it("the closing turn's request holds CLOSE_NOW as in v2, with the new file as its instructions (v2.1 SC-007)", async () => {
+    seed({
+      subjects: [
+        { id: "s1", lessons: [{ id: "l1", number: 1, started: true }] },
+      ],
+    })
+    db.update(lesson).set({ finalTurn: true }).where(eq(lesson.id, "l1")).run()
+    fake.respondWith(tutor({ pieces: [text("Bye.")], close: true }))
+    sayTo("l1", "m-0000001", "hi")
+    await idle()
+    const dev = devTexts(0)
+    expect(dev[0]).toContain(STOP[0])
+    expect(dev.join("\n")).toContain(CLOSE_NOW)
+    expect(CLOSE_NOW).toBe(
+      "The lesson has reached its limit. This is your last turn: close the lesson now. Say in a sentence or two what the learner did and what is left for next time, set `close` to true, and do not ask a question."
+    )
+  })
 
   it("the meeting's request holds the four questions, asking again, and no advice on health, law, money, safety; a lesson's does not", async () => {
     seed({

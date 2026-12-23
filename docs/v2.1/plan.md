@@ -113,7 +113,7 @@ Only `tutor/lesson.md` changes; no code under `lib/tutor/` does. The closing tur
 
 - **Stops** says: explain a whole point of the outline in one turn, ask nothing on the way, and end that turn with one question that names what was explained and asks whether the learner has questions about it, nothing else. It names the turns this is not for: answering the learner's own question, and a turn that only asks about points taught before (v2 User Story 2).
 - **Each time it is your turn** loses the cap of about 90 words or 180 Chinese characters, so the turn can hold the whole point. It keeps "one or two short sentences" for the first piece: that is what makes the first piece show quickly (v2 SC-002), not a short turn. The cap on pieces per turn ("one to four") goes or grows; T006 settles which.
-- **How to teach** loses "Let the learner guess before you explain", which asks a question on the way. The rest stays.
+- **How to teach** loses "Let the learner guess before you explain", which asks a question on the way, and "Bring in at most one new name in a turn" becomes "Bring in one new name at a time, each after its plain words": a turn now holds a whole point, which may need two names (D73). The rest stays.
 - **Points** keeps `taught` when the explanation of a point is complete; "A point can take several explanations" goes, since one turn holds it. Whether "and more than one lesson" stays is settled with the other sentences: a point cut off by the lesson's limit or by **Stop** is not marked taught, as in v2.
 - The exact new sentences are settled in `decisions.md` before the file changes, and each one the tests look for is a whole sentence of the file, as in v2's SC-008 test.
 - The v2 sentences that go, word for word as in v2's `tutor/lesson.md`:
