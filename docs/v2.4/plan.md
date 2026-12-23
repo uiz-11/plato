@@ -2,13 +2,13 @@
 
 **Branch** — `docs/v2.4-plan` | **Date** — 2026-12-22 | **Spec** — [Plato v2.4](spec.md)
 
-**Input** — [Feature specification](spec.md) and the v2.4 wireframes (storyboard and details in review)
+**Input** — [Feature specification](spec.md) and the [v2.4 wireframes](wireframes/index.html) (storyboard and details)
 
-**Baseline** — Plato v2.1 on `main` at `7625f0b`, with v2.2 and v2.3 planned beside it. Line references are to that commit.
+**Baseline** — `main` at `dd7cc83`: Plato v2.1 and v2.3's T001, with the rest of v2.3 and v2.2 planned beside it. Line references are to that commit.
 
 ## Summary
 
-A lesson turn today is one model call that must answer through the `page` tool (`lib/tutor/call.ts:250-260`). In v2.4 a turn is a loop of at most 10 steps, run by the OpenAI Agents SDK over Plato's own connection. Each step is one call; the tutor answers through `page` as before, or asks for lookups through four new tools: look in the kept passages, search the web, read a page, and keep a fact. Plato runs every lookup itself, so it can time it, cancel it on **Stop**, refuse it, record it, and show **Looking it up…**. A search is a separate model call with the hosted web search, whose results Plato cuts to a fixed number; a page read is the fetch preparing already uses, with its address checks. A fact the tutor keeps is checked against the page as preparing checks it, saved as a source of the subject and added to the lesson's material with a fact id, which the tutor then cites as it cites any fact. Every step and lookup is a row in a new table, deleted with the subject.
+A lesson turn today is one model call that must answer through the `page` tool (`lib/tutor/call.ts:270-280`). In v2.4 a turn is a loop of at most 10 steps, run by the OpenAI Agents SDK over Plato's own connection. Each step is one call; the tutor answers through `page` as before, or asks for lookups through four new tools: look in the kept passages, search the web, read a page, and keep a fact. Plato runs every lookup itself, so it can time it, cancel it on **Stop**, refuse it, record it, and show **Looking it up…**. A search is a separate model call with the hosted web search, whose results Plato cuts to a fixed number; a page read is the fetch preparing already uses, with its address checks. A fact the tutor keeps is checked against the page as preparing checks it, saved as a source of the subject and added to the lesson's material with a fact id, which the tutor then cites as it cites any fact. Every step and lookup is a row in a new table, deleted with the subject.
 
 ## Technical Context
 
@@ -57,9 +57,9 @@ components/plato/tutor/   # the Looking it up… line
 
 ### A turn is a run of steps (FR-002)
 
-- `startCall` and `run` (`call.ts:102-386`) keep their jobs: one running call per turn, its `AbortController`, Stop, the silence limit, the success transaction, follow-ups and the closing turn. Inside `run`, the one `respond` becomes `Runner.run` of the agent with `maxTurns: 10` and the call's abort signal.
+- `startCall` and `run` (`call.ts:119-409`) keep their jobs: one running call per turn, its `AbortController`, Stop, the silence limit, the success transaction, follow-ups and the closing turn. Inside `run`, the one `respond` becomes `Runner.run` of the agent with `maxTurns: 10` and the call's abort signal.
 - Plato's model for the SDK sends each step through `connection.respond` with `store: false`, `stream: true` (as `requestBody` already forces), `include: ["reasoning.encrypted_content"]`, `parallel_tool_calls: true`, and `reasoning` and `text.verbosity` set to what the SDK sends by default today, written out so an SDK update cannot change them. The next step's input is the whole run so far, with the reasoning items carried back; Plato never sends `previous_response_id`. The probe showed plan usage accepts a step with two function calls at once and a next step that carries them back with their ids and `store: false` (Probe). It did not show reasoning items: at low effort the model returned none. If the plan refuses a step for a reasoning item, Plato drops reasoning items from that turn's later steps and sends it again once; T001's decisions settle how that refusal is recognised, and SC-004's real run is where it is first seen.
-- Each step's argument deltas of `page` go to the same `PieceScanner` as today (`call.ts:217-228`), so pieces are saved and shown as they stream. A step may hold a `page` call and lookups at once; pieces are saved, then the lookups run.
+- Each step's argument deltas of `page` go to the same `PieceScanner` as today (`call.ts:237-248`), so pieces are saved and shown as they stream. A step may hold a `page` call and lookups at once; pieces are saved, then the lookups run.
 - The turn ends when a step asks for no lookup, or when a question is saved (v2 D7), as today. The 10th step is sent with the `page` tool only and `tool_choice` set to it, with a developer line: nothing more can be looked up in this turn; write with what you have, and say what you could not check.
 - The first meeting, the closing turn of v2 FR-006 and the follow-up that asks for a question go on with `page` only, as one step. A turn Plato starts again (after a failure, after ChatGPT reconnects, the follow-up of `MAX_FOLLOW_UPS`) is a new run with its own 10 steps.
 - Usage: `turn.input_tokens` and `output_tokens` become the sums over the turn's steps and its searches, so v2's per-turn reading and the record agree.
@@ -70,12 +70,12 @@ The tutor's lesson file (`tutor/lesson.md`) gains a short section in FR-001's or
 
 - **`look_in_kept(query)`** — Searches the passages of the subject's `source` rows that are not in this lesson's material, and returns the passages that match with their source's title and address. The match rule (words, case, Chinese without spaces) is settled in T002's decisions from a case list QA writes first, because it is a rule that guesses. It shows nothing on the page (FR-005).
 - **`search_web(query)`** — Runs one search (Search) and returns at most `SEARCH_RESULTS` results, each an address and a title.
-- **`read_page(url)`** — Allowed only for an address that a search of this turn returned, compared by the same-page rule; anything else is refused and recorded (FR-003, FR-008's last sentence). A page already kept for the subject is not fetched: its kept text is returned. Otherwise `fetchPublic` (`web.ts`) fetches it with the turn's signal, `htmlToText` reads it, and the first `PAGE_CHARS` characters go to the tutor, as preparing gives (`prepare.ts:285-301`). The fetched text is saved as a `source` of the subject only when a fact from it is kept.
+- **`read_page(url)`** — Allowed only for an address that a search of this turn returned, compared by the same-page rule; anything else is refused and recorded (FR-003, FR-008's last sentence). A page already kept for the subject is not fetched: its kept text is returned. Otherwise `fetchPublic` (`web.ts`) fetches it with the turn's signal, `htmlToText` (`quotes.ts`) reads it, and the first `PAGE_CHARS` characters go to the tutor, as preparing gives (`prepare.ts:285-316`). The fetched text is saved as a `source` of the subject only when a fact from it is kept.
 - **`keep_fact(url, quote, text)`** — For a page read in this turn. The quote is checked with `quoteFound` against that page's text as preparing checks (`material.ts`, v2 FR-008); a quote that is not found is refused and gets no id. A found one saves the page as a `source` row (once per page, `source_url` is unique per subject), adds the passage to its `passages`, and adds a fact to the lesson's material with the next free fact id, which is returned. The tutor cites it in a later step as `[fN]`, and the page shows its source number as for any fact (v2 D125). A fact has no point; how a pointless fact is shown in the material lines is settled in T002's decisions.
 
 ### Search (FR-003, FR-008)
 
-- A search is one `connection.respond` call with `tools: [{ type: "web_search" }]` and `include: ["web_search_call.action.sources"]`, as preparing's first step uses (`prepare.ts:233-241`). Plato reads the sources of the `web_search_call` items, drops duplicates by the same-page rule, keeps the first `SEARCH_RESULTS`, and gives only those to the tutor: the cut is Plato's, not a parameter it hopes the tool obeys.
+- A search is one `connection.respond` call with `tools: [{ type: "web_search" }]` and `include: ["web_search_call.action.sources"]`, as preparing's first step uses (`prepare.ts:243-254`). Plato reads the sources of the `web_search_call` items, drops duplicates by the same-page rule, keeps the first `SEARCH_RESULTS`, and gives only those to the tutor: the cut is Plato's, not a parameter it hopes the tool obeys.
 - `SEARCH_RESULTS` = 13: the number of sources one hosted search returned by default in the probe (Probe), written as a constant. A search that returns more is cut to 13; fewer are given as they are.
 - A search has its own time limit, `SEARCH_MS` = 30 s. The probe's search finished within a few seconds (read from the response ids' clock, not timed), so 30 s is several times that and still under v2's 90 s silence. When it passes, the call is aborted and the lookup fails. A search the account refuses (`refusedSearch` in `prepare.ts:51-57`) is recorded as refused, and the tutor is told search is not available.
 - The search's usage is added to the turn's (A turn is a run of steps). One search cost 8,384 input tokens in the probe, half of them cached: the hosted search reads its pages into its own call. The tutor's own step gets only the 13 addresses and titles.
@@ -95,6 +95,7 @@ One function, used for the search results, the kept sources and every `read_page
 
 - The lookups of one step run at the same time, at most `PARALLEL_LOOKUPS` = 8 at once; more wait for a free place, in the order asked. Eight is above SC-003's six held reads, so all six are in flight.
 - Every lookup takes the turn's abort signal. **Stop** aborts the run, the step's model call and every lookup in flight; queued ones never start. After Stop, facts kept in this turn whose fact id no saved piece cites are removed from the material, and a source row added in this turn that no remaining fact names is deleted (spec Edge Cases).
+- A server that stops during a turn: at the next start v2 D13 marks the turn `failed` with `restart`, as today. In the same pass, its `lookup` rows with no `ended_at` get `failed` with `restart`, and Stop's clean-up runs for it (facts no saved piece cites and the sources they alone named are removed), so a half-kept fact is never left in the material.
 - v2's silence limit (`SILENCE_MS`, D8) counts only while Plato waits for the model: the timer is cleared when a step's lookups start, and set again when the next step is sent. A lookup is bounded by its own limit instead (`WEB_LIMITS.timeoutMs` for a page, `SEARCH_MS` for a search).
 
 ### Looking it up… (FR-005)
@@ -134,6 +135,7 @@ With the scripted tutor and fakes unless a line says otherwise. Each check that 
 
 - As the spec's lines, in Playwright on two tabs and after a reload, with the fake search held open by the test. Mutations: `looking` not sent on a reload; the gap between two lookups not covered; the abort not passed to one of the six reads (it is still in flight after 1 s).
 - Stop after one kept fact and during a second read: the cited source stays, nothing from the second is in `source` or the material.
+- A server killed while a page read is held open, then started: the turn is `failed` with `restart`, its open `lookup` row is `failed`, and a fact kept earlier in that turn but not cited is gone from the material and `source`; the fake's record shows no new call after the start.
 - The silence hook at 2 s and a page held 5 s within a 10 s page limit: the turn is written. Mutation: the timer not cleared during lookups (the turn fails as silent).
 
 ### SC-004 — The real tutor
@@ -152,7 +154,7 @@ With the scripted tutor and fakes unless a line says otherwise. Each check that 
 
 ## Probe
 
-Run once on 2026-12-23 with the maintainer's agreement, on a login separate from her own Plato, model `gpt-6.3-astra` (the account's first). Three requests, 8,817 input and 132 output tokens in all:
+Run once on 2026-12-22 with the maintainer's agreement, on a login separate from her own Plato, model `gpt-6.3-astra` (the account's first). Three requests, 8,817 input and 132 output tokens in all:
 
 - A step with two function tools and `parallel_tool_calls: true`, asked to search twice at once: two `function_call` items in one response; no reasoning item (0 reasoning tokens).
 - The next step with those calls and their outputs carried back, ids kept, `store: false`, `include: ["reasoning.encrypted_content"]`: accepted, answered with a message.

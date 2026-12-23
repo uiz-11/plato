@@ -25,6 +25,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 - [ ] T002 [US1] The four tools, search and the same page (plan: [The tools](plan.md#the-tools-fr-001-fr-003-fr-004), [Search](plan.md#search-fr-003-fr-008), [The same page](plan.md#the-same-page-fr-003), Stop's clean-up in [Lookups at once, Stop and silence](plan.md#lookups-at-once-stop-and-silence-fr-002-fr-005-spec-edge-cases)). Needs T001. Before its decisions, QA writes the case list for `look_in_kept`'s match rule (English and Chinese, full-width forms, words split across a line). Settle in `decisions.md` before starting: the match rule from that list, the lesson file's new section, a fact with no point in the material lines, the order of saving pieces and running lookups in one step, and what each refusal tells the tutor. Verify:
   - SC-001 and SC-006, and SC-002's lines on results per search and addresses no search returned.
   - SC-003's Stop clean-up line, at the database: the cited source and fact stay, nothing else of the turn.
+  - The restart line of SC-003's cases, at the database.
   - Mutations: the cut to `SEARCH_RESULTS`; the same-page rule bypassed for one variant; `quoteFound` skipped in `keep_fact`; the turn's signal not passed to the page fetch.
 
 ## Phase 3 — The page
