@@ -446,6 +446,19 @@ describe("SC-001: what is left", () => {
     ).toBeUndefined()
   })
 
+  it("a failure that quotes the subject logs only the fixed line (D12)", async () => {
+    seedV2(db, threeSubjects(), clock)
+    // A real error from SQLite, its message holding a planted value.
+    db.$client.exec(
+      `CREATE TRIGGER planted BEFORE DELETE ON subject BEGIN SELECT RAISE(ABORT, '${A.name}'); END`
+    )
+    const failed = deleteSubject(deps, "s1")
+    expect(failed.status).toBe(500)
+    expect(logs).toContain("Deleting a subject failed; it is left whole.")
+    expect(inLogs(deletedValues)).toEqual([])
+    db.$client.exec("DROP TRIGGER planted")
+  })
+
   it("the hook is not read with test hooks off (D13)", async () => {
     vi.stubEnv("PLATO_TEST_HOOKS", "0")
     seedV2(db, threeSubjects(), clock)
@@ -626,6 +639,51 @@ describe("D9: the clean-up after a delete", () => {
   }, 15_000)
 })
 
+describe("D9: VACUUM busy while another connection writes", () => {
+  async function heldWriter(
+    releaseAfterMs: number
+  ): Promise<{ cleaned: boolean; ms: number }> {
+    seedV2(db, threeSubjects(), clock)
+    db.insert(point)
+      .values({ id: "planted", subjectId: "s1", text: OLD, position: 99 })
+      .run()
+    const answer = deleteSubject(deps, "s1")
+    // Taken before the clean-up's first try, which waits for setImmediate.
+    const writer = new Database(t.path)
+    writer.prepare("BEGIN IMMEDIATE").run()
+    // It really is busy: VACUUM with no wait is refused.
+    db.$client.pragma("busy_timeout = 0")
+    expect(() => db.$client.exec("VACUUM")).toThrow(/SQLITE_BUSY|locked/)
+    db.$client.pragma("busy_timeout = 5000")
+    const started = Date.now()
+    setTimeout(() => {
+      writer.prepare("ROLLBACK").run()
+      writer.close()
+    }, releaseAfterMs)
+    const cleaned = await answer.cleaned
+    const ms = Date.now() - started
+    await sleep(Math.max(0, releaseAfterMs - ms) + 50)
+    return { cleaned, ms }
+  }
+
+  it("released within 5 s, VACUUM is tried again and finishes, and the value is gone", async () => {
+    const { cleaned } = await heldWriter(1000)
+    expect(cleaned).toBe(true)
+    expect(db.$client.pragma("busy_timeout", { simple: true })).toBe(5000)
+    expect(inFiles([OLD])).toEqual([])
+  }, 15_000)
+
+  it("held past 5 s, it gives up and leaves it to the next start", async () => {
+    const { cleaned, ms } = await heldWriter(6500)
+    expect(cleaned).toBe(false)
+    expect(ms).toBeGreaterThanOrEqual(5000)
+    expect(db.$client.pragma("busy_timeout", { simple: true })).toBe(5000)
+    db.$client.close()
+    cleanAtStart(t.path)
+    expect(inFiles([OLD])).toEqual([])
+  }, 20_000)
+})
+
 describe("D11: the clean-up and the daily backup never run together", () => {
   it("the clean-up waits while a backup runs", async () => {
     let backup = true
@@ -701,11 +759,33 @@ describe("D10: the start", () => {
     expect(at("cleanAtStart(dbPath())")).toBeLessThan(at("startTutorWorker()"))
   })
 
+  it("checkpoints even when VACUUM fails, and logs one fixed line", () => {
+    seedV2(db, threeSubjects(), clock)
+    db.$client.pragma("wal_checkpoint(TRUNCATE)")
+    db.insert(point)
+      .values({ id: "planted", subjectId: "s1", text: OLD, position: 99 })
+      .run()
+    expect(inFiles([OLD], [`${t.path}-wal`]).length).toBeGreaterThan(0)
+    const lines: string[] = []
+    cleanAtStart(
+      t.path,
+      { error: (...a: unknown[]) => lines.push(format(...a)) },
+      () => {
+        // The error quotes the subject; the log line must not (D10).
+        throw new Error(`VACUUM made to fail: ${A.name}`)
+      }
+    )
+    expect(statSync(`${t.path}-wal`).size).toBe(0)
+    expect(lines).toEqual([
+      "Plato could not tidy its database at start; it will try again.",
+    ])
+  })
+
   it("logs a fixed line when it cannot run, and the start goes on", () => {
     const lines: string[] = []
     writeFileSync(join(dataDir(), "broken.db"), "not a database " + A.name)
     cleanAtStart(join(dataDir(), "broken.db"), {
-      error: (l: string) => lines.push(l),
+      error: (...a: unknown[]) => lines.push(format(...a)),
     })
     expect(lines).toEqual([
       "Plato could not tidy its database at start; it will try again.",
@@ -724,7 +804,7 @@ describe("SC-003: stopped partway", () => {
           "--conditions=react-server",
           "--import",
           "tsx",
-          join(process.cwd(), "lib/tutor/delete-kill-child.ts"),
+          join(process.cwd(), "test/delete-kill-child.ts"),
           t.path,
         ],
         {
@@ -999,6 +1079,74 @@ describe("SC-002: the subject's work stops", () => {
     expect(seen.some((s) => s.subject === "s1")).toBe(false)
     expect(seen.filter((s) => s.subject === "s3").length).toBeGreaterThan(0)
     expect(woken).toEqual([])
+  })
+
+  it("a delete that fails leaves the held turn and preparation running, and both save (D7)", async () => {
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    seedWork({ noteDue: null, s1Prepared: false })
+    const releases: (() => void)[] = []
+    const signals: (AbortSignal | undefined)[] = []
+    const respond = chatgpt.respond.bind(chatgpt)
+    deps = {
+      ...deps,
+      connection: {
+        activeRegistrationId: () => chatgpt.activeRegistrationId(),
+        clearUsageLimit: (r: string) => chatgpt.clearUsageLimit(r),
+        respond: async (
+          reg: string,
+          req: unknown,
+          opts?: { signal?: AbortSignal }
+        ) => {
+          // The first two calls are held: the preparation's, then the turn's.
+          if (releases.length < 2) {
+            signals.push(opts?.signal)
+            await new Promise<void>((r) => releases.push(r))
+          }
+          return respond(reg, req as never, opts as never)
+        },
+      } as unknown as CallDeps["connection"],
+    }
+    kickAfter(deps)
+    await until(() => releases.length === 1)
+    expect(afterRunning("a2")).toBe(true)
+    expect(say(deps, "a2", { id: "u-held-002", text: A.answer }).status).toBe(
+      200
+    )
+    await until(() => releases.length === 2)
+
+    setDeleteHooks({ failOnce: true })
+    expect(deleteSubject(deps, "s1").status).toBe(500)
+    expect(signals.map((x) => x?.aborted)).toEqual([false, false])
+
+    // The turn first, then the preparation, each with its own answer.
+    fake.respondWith(tutor({ pieces: [text(A.piece), question("Clear?")] }))
+    releases[1]()
+    await idle()
+    fake.respondWith(
+      search(A.url),
+      json({
+        facts: [
+          {
+            point: "p3",
+            text: "A gateway is a door.",
+            page: "Page 1",
+            quote: A.quote,
+          },
+        ],
+        cautions: [],
+      })
+    )
+    releases[0]()
+    await afterIdle()
+
+    const a2 = db.select().from(lesson).where(eq(lesson.id, "a2")).get()!
+    expect(a2.failure).toBeNull()
+    expect(a2.prepareFailure).toBeNull()
+    expect(a2.preparedAt).not.toBeNull()
+    expect(a2.material).not.toBeNull()
+    const turns = db.select().from(turn).where(eq(turn.lessonId, "a2")).all()
+    expect(turns.map((x) => x.state)).toEqual(["done"])
+    expect(inRows([A.piece]).length).toBeGreaterThan(0)
   })
 
   it("a page fetch held: it is aborted and the next page is not fetched", async () => {

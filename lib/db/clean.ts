@@ -111,20 +111,30 @@ export async function cleanUp(
  */
 export function cleanAtStart(
   path: string,
-  log: Pick<Console, "error"> = console
+  log: Pick<Console, "error"> = console,
+  // A test seam, as `CleanDeps.vacuum` is.
+  vacuumStep: (sqlite: Sqlite) => void = vacuum
 ): void {
   if (!existsSync(path)) return
   let sqlite: Sqlite | undefined
+  let tidy = true
   try {
     sqlite = new Database(path)
     sqlite.pragma("busy_timeout = 5000")
     sqlite.pragma("secure_delete = ON")
-    vacuum(sqlite)
-    checkpoint(sqlite)
+    // The checkpoint runs whether or not VACUUM did, as after a delete (D9).
+    try {
+      vacuumStep(sqlite)
+    } catch {
+      tidy = false
+    }
+    if (!checkpoint(sqlite)) tidy = false
   } catch {
-    // A fixed line: the error could quote the file's content.
-    log.error("Plato could not tidy its database at start; it will try again.")
+    tidy = false
   } finally {
     sqlite?.close()
   }
+  // A fixed line: the error could quote the file's content.
+  if (!tidy)
+    log.error("Plato could not tidy its database at start; it will try again.")
 }

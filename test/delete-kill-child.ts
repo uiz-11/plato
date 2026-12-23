@@ -1,9 +1,9 @@
-// A child process for delete-subject.test.ts: deletes subject `s1` from the
+// A child process for lib/tutor/delete-subject.test.ts: deletes subject `s1` from the
 // database at the given path, with `PLATO_DELETE_STOP` set by the test, so it
 // kills itself with SIGKILL at that point (v2.3 D14, SC-003).
-import { openDb } from "../db/client.ts"
-import type { CallDeps } from "./call.ts"
-import { deleteSubject } from "./delete-subject.ts"
+import { openDb } from "../lib/db/client.ts"
+import type { CallDeps } from "../lib/tutor/call.ts"
+import { deleteSubject } from "../lib/tutor/delete-subject.ts"
 
 const [path] = process.argv.slice(2)
 const db = openDb(path)

@@ -22,7 +22,7 @@ export interface DeleteAnswer {
 
 /**
  * Deletes `subjectId`. Steps 1 to 3 run without an `await`, so no call or job
- * of the subject can start between reading its lessons and the commit (D7).
+ * of the subject can start between reading its lessons and the abort (D7).
  */
 export function deleteSubject(
   deps: CallDeps,
@@ -42,7 +42,7 @@ export function deleteSubject(
       cleaned: Promise.resolve(true),
     }
 
-  // 1. Its lessons, read before they are gone, and their work stopped.
+  // 1. Its lessons, read before they are gone.
   const lessonIds = new Set(
     db
       .select({ id: lesson.id })
@@ -51,8 +51,6 @@ export function deleteSubject(
       .all()
       .map((l) => l.id)
   )
-  abortLessons(lessonIds)
-  abortJobs(lessonIds)
 
   // 2. One transaction; the rest goes by ON DELETE CASCADE.
   try {
@@ -69,6 +67,10 @@ export function deleteSubject(
       cleaned: Promise.resolve(true),
     }
   }
+  // Its work is stopped only once the delete has committed, so a delete that
+  // failed leaves it running. Nothing here awaits, so nothing starts between.
+  abortLessons(lessonIds)
+  abortJobs(lessonIds)
   stopAt("after-commit")
 
   // 3. Its open pages learn of it; Today's stream drops the block.
