@@ -26,7 +26,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-001 and SC-006, and SC-002's lines on results per search and addresses no search returned.
   - SC-003's Stop clean-up line, at the database: the cited source and fact stay, nothing else of the turn.
   - The restart line of SC-003's cases, at the database.
-  - SC-002's line on the record holding no page text; SC-003's lines on the same address in one step and on nine reads with Stop.
+  - SC-002's line on a delete during a held read, again with `read_page` and `keep_fact` (no source or fact left); SC-002's line on the record holding no page text; SC-003's lines on the same address in one step and on nine reads with Stop.
   - Mutations: the cut to `SEARCH_RESULTS`; the same-page rule bypassed for one variant; `quoteFound` skipped in `keep_fact`; the turn's signal not passed to the page fetch; SC-006's three.
 
 ## Phase 3 — The page
