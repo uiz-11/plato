@@ -35,7 +35,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 2 — The tutor's stops
 
-- [ ] T006 [P] One stop per point (plan: [One stop per point](plan.md#one-stop-per-point-fr-009)). Changes `tutor/lesson.md` only, and the tests that read it. Settle in `decisions.md` before starting the new sentences of Stops, Points and Each time it is your turn, which of them the test looks for, and what happens to "one to four short pieces". Verify:
+- [ ] T006 [P] One stop per point (plan: [One stop per point](plan.md#one-stop-per-point-fr-009)). Changes `tutor/lesson.md` only, and the tests that read it. Settle in `decisions.md` before starting the new sentences of Stops, Points and Each time it is your turn, which of them the test looks for, whether "and more than one lesson" stays in Points, and what happens to "one to four short pieces". Verify:
   - SC-007: each line of the plan's cases but the last.
   - v2's SC-008 test of the lesson's sentences reads the new list, and still fails with one sentence taken out of the file.
 
@@ -45,7 +45,11 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - CI passes, with a test for every case of the plan's Cases to run except those on the Simulator and by hand; QA lists which test covers which case. The Simulator cases (SC-003, and the sweep in the phone app) are recorded in T003's and T004's PRs; the cases by hand are the lines below.
   - On a test copy of the release, QA goes through User Story 1 and the Edge Cases by hand, on desktop and on the phone with a build of the new app.
   - On the phone: the Chinese, "…" and the quotes are seen drawn in PingFang, and VoiceOver reads the "can't reach Plato" page in Chinese with the phone set to English. Who looked is recorded.
-  - SC-007's last line: QA reads the page of the maintainer's first real lesson after the release and counts, for each point taught, one question at the end of the turn that explains it, naming what was explained, and none inside that turn; turns that were stopped, failed or cut by the limit are left out. No lesson is run for this alone, and the record says which lesson was read.
+  - SC-007's last line: QA reads the page of the maintainer's first real lesson after the release. No lesson is run for this alone, and the record says which lesson was read.
+    - Counted turns: turns that explain a point of the outline (their pieces carry its id in `point`). Turns that were stopped, failed or cut by the limit are left out, and so are the closing turn, answers to the learner's own questions and turns that only ask about points taught before.
+    - A pass needs at least 3 counted turns, and each one ends with a `question` piece that names what was explained and asks nothing else, has no question inside it, and holds the whole point: a point marked `taught` was explained in one counted turn, not spread over several. A question inside a turn is a sentence in a `text` piece that asks the learner to answer; the record lists every "?" or "？" in the counted turns' `text` pieces and says which ones were counted. A question the explanation answers itself is not counted.
+    - Fewer than 3 counted turns: the line is recorded as "not read", not passed, with what was missing, and QA reads the next real lesson the same way.
+    - A fail: QA records the turns that failed and tells the Tech Lead and the PM; the fix to `tutor/lesson.md` is its own PR, as below, and the next real lesson is read again.
   - The maintainer looks at the 12 px text on her phone (spec, Assumptions). If she finds it hard to read, the size is brought to her before anything changes.
   - A bug found here is fixed in its own PR, and QA runs again only the cases the fix touches.
   - When she agrees to the day: her Plato is backed up and updated, and the new phone app is uploaded once. Whoever does it checks which release answers and that her Plato opens in English. Her `env` has no test hook.

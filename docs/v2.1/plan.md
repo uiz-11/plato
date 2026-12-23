@@ -114,8 +114,12 @@ Only `tutor/lesson.md` changes; no code under `lib/tutor/` does. The closing tur
 - **Stops** says: explain a whole point of the outline in one turn, ask nothing on the way, and end that turn with one question that names what was explained and asks whether the learner has questions about it, nothing else. It names the turns this is not for: answering the learner's own question, and a turn that only asks about points taught before (v2 User Story 2).
 - **Each time it is your turn** loses the cap of about 90 words or 180 Chinese characters, so the turn can hold the whole point. It keeps "one or two short sentences" for the first piece: that is what makes the first piece show quickly (v2 SC-002), not a short turn. The cap on pieces per turn ("one to four") goes or grows; T006 settles which.
 - **How to teach** loses "Let the learner guess before you explain", which asks a question on the way. The rest stays.
-- **Points** keeps `taught` when the explanation of a point is complete; "a point can take several explanations" goes, since one turn holds it. A point cut off by the lesson's limit or by **Stop** is not marked taught, as in v2.
-- The exact sentences are settled in `decisions.md` before the file changes, and each one the tests look for is a whole sentence of the file, as in v2's SC-008 test.
+- **Points** keeps `taught` when the explanation of a point is complete; "A point can take several explanations" goes, since one turn holds it. Whether "and more than one lesson" stays is settled with the other sentences: a point cut off by the lesson's limit or by **Stop** is not marked taught, as in v2.
+- The exact new sentences are settled in `decisions.md` before the file changes, and each one the tests look for is a whole sentence of the file, as in v2's SC-008 test.
+- The v2 sentences that go, word for word as in v2's `tutor/lesson.md`:
+  - V1: "Stop after each thing you explain, name what you just explained, and ask whether the learner has questions about it."
+  - V2: "A turn is at most about 90 words, or 180 Chinese characters, plus a diagram."
+  - V3: "Let the learner guess before you explain."
 
 Nothing in Plato counts words in a turn. As in v2, Plato keeps nothing after the turn's question and asks again when a turn has none (`lib/tutor/call.ts`); that stays as it is, so a question in the middle of a turn still ends it there.
 
@@ -175,10 +179,10 @@ The same scripted lesson, starting a new subject so that v2 D68's first question
 
 ### SC-007 — One stop per point
 
-- The scripted tutor records what it is given. In a lesson turn, the request holds each sentence of FR-009 that `decisions.md` lists, and none of v2's: "Stop after each thing you explain…", the 90-word cap, and "Let the learner guess before you explain". A first-meeting turn's request holds none of FR-009's sentences, and the closing turn's request holds `CLOSE_NOW` exactly as in v2 (its instructions are the new file; `CLOSE_NOW` is what makes it the closing turn, and it asks for no question).
-- The same test with v2's `tutor/lesson.md` copied into the tutor folder (`PLATO_TUTOR_DIR`) fails, and so does one with only v2's Stops sentence put back.
+- The scripted tutor records what it is given. In a lesson turn, the test first asserts that the request is a lesson request and holds each sentence of FR-009 that `decisions.md` lists; only then does it assert that the request holds none of V1, V2 and V3. The absence checks are on those whole sentences, never on a word: "short" stays in the file ("one or two short sentences"). A first-meeting turn's request holds none of FR-009's sentences, and the closing turn's request holds `CLOSE_NOW` exactly as in v2 (its instructions are the new file; `CLOSE_NOW` is what makes it the closing turn, and it asks for no question).
+- The same test fails with v2's `tutor/lesson.md` copied into the tutor folder (`PLATO_TUTOR_DIR`), and fails with each of V1, V2 and V3 put back alone into the new file: four plants, each red on its own.
 - A long scripted turn (eight text pieces, each held 1 s, then the question) shows its first piece before the second is ready, ends within 1 s of **Stop** with the finished pieces kept, and its time is counted by the lesson's limit: the existing tests of v2 SC-002 and FR-006 are run with this turn as their scripted answer.
-- The maintainer's first real lesson after the release is read by QA at T005 (one question per point taught, at the end of the turn that explains it). No lesson is run for this check alone.
+- The maintainer's first real lesson after the release is read by QA at T005, by the rules in T005. No lesson is run for this check alone.
 
 ## Open points
 
