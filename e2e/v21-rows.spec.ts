@@ -34,8 +34,20 @@ interface Item {
   counted: boolean
 }
 
+type Drawn = Awaited<ReturnType<typeof measureNow>>
+
 /** Every button, link, field and the line under the box that is drawn now. */
-function measure(
+async function measure(page: Page): Promise<Drawn> {
+  // A dialog zooms in from 95 % while it opens, and a box drawn then is 5 % smaller.
+  await page.evaluate(() =>
+    Promise.all(
+      document.getAnimations().map((a) => a.finished.catch(() => null))
+    )
+  )
+  return measureNow(page)
+}
+
+function measureNow(
   page: Page
 ): Promise<{ items: Item[]; skipped: string[]; page: number }> {
   return page.evaluate(() => {
@@ -136,8 +148,6 @@ function measure(
     }
   })
 }
-
-type Drawn = Awaited<ReturnType<typeof measure>>
 
 /**
  * Rows that really are more than one line, named with the reason; every other
@@ -485,6 +495,7 @@ test("every row and every line under the box in Chinese is one line, inside, as 
   page,
 }) => {
   await s.start()
+  await plain(page)
   await s.connect(page)
   await page.waitForLoadState("networkidle")
   await go("/")(page)
@@ -541,6 +552,7 @@ test("a row that holds 30 Chinese characters, or loses its padding, or breaks on
   page,
 }) => {
   await s.start()
+  await plain(page)
   await s.connect(page)
   const scene = GROUP_A[4]
   const width = 320
