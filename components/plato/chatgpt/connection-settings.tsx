@@ -51,6 +51,7 @@ import type { Words } from "@/lib/words"
 import { ChatGPTLogo, ContinueWithChatGPT, ManageUsageLink } from "./brand"
 import { ServerConnect } from "./server-connect"
 import { useConnect } from "./use-connect"
+import { keepEnd } from "@/lib/words/fit"
 
 // Settings → Connections → ChatGPT (spec FR-001–FR-005, WF-A1–A4): one row
 // with the account, a status light and its word, and a ⋯ menu that keeps the
@@ -441,8 +442,8 @@ export function ConnectionSettings({
                     </Fragment>
                   ))
               : local || atServiceAddress
-                ? w["connections.connectToLearnWithYour"]
-                : w["connections.connectFromYourComputerTo"]}
+                ? keepEnd(w["connections.connectToLearnWithYour"])
+                : keepEnd(w["connections.connectFromYourComputerTo"])}
           </p>
         </div>
 
@@ -484,7 +485,7 @@ export function ConnectionSettings({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {w["connections.connectFromYourComputer"]}
+              {keepEnd(w["connections.connectFromYourComputer"])}
             </DialogTitle>
           </DialogHeader>
           <ServerConnect hostname={hostname} inDialog />
@@ -495,7 +496,7 @@ export function ConnectionSettings({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {w["connections.disconnectChatgpt"]}
+              {keepEnd(w["connections.disconnectChatgpt"])}
             </AlertDialogTitle>
             <AlertDialogDescription>
               <WithSettingsLink
@@ -544,7 +545,7 @@ function AccountPicker({
           <DialogTitle>
             {switching
               ? w["connections.switchAccount"]
-              : w["connections.chooseAChatgptAccount"]}
+              : keepEnd(w["connections.chooseAChatgptAccount"])}
           </DialogTitle>
           {switching && (
             <DialogDescription>
@@ -575,7 +576,7 @@ function AccountPicker({
         )}
         <div className="flex flex-col items-start gap-2">
           <p className="text-sm text-muted-foreground">
-            {w["connections.orAddAnotherAccountOr"]}
+            {keepEnd(w["connections.orAddAnotherAccountOr"])}
           </p>
           <ContinueWithChatGPT onClick={onAdd} disabled={busy} />
         </div>

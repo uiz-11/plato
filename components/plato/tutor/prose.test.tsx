@@ -14,7 +14,7 @@ const hasNo = (h: string, ...bad: string[]) => {
 describe("the tutor's Markdown (D19, D20)", () => {
   it("keeps a dollar sign a dollar sign", () => {
     expect(html("5% of $100 is $5")).toBe(
-      '<div class="plato-prose"><p>5% of $100 is $5</p></div>'
+      '<div class="plato-prose"><p lang="en">5% of $100 is $5</p></div>'
     )
     expect(html("$5 and $6, and $x$")).not.toContain("katex")
   })
@@ -30,7 +30,7 @@ describe("the tutor's Markdown (D19, D20)", () => {
     expect(bad).toContain("\\frac{1}{")
     expect(bad).toContain("color:inherit")
     expect(bad).not.toContain("$$")
-    expect(bad).toMatch(/^<div class="plato-prose"><p>a .* b<\/p><\/div>$/)
+    expect(bad).toMatch(/^<div class="plato-prose"><p lang="en">a .* b<\/p><\/div>$/)
   })
 
   it("shows raw HTML, pictures and links as words", () => {

@@ -12,3 +12,19 @@ export function lessonTitle(
   if (name === null) return w["lesson.newSubject"]
   return started ? w["lesson.subjectLesson"](name, number) : name
 }
+
+/**
+ * The header as two parts (v2.1 D46): the subject's name, which the page cuts
+ * with "…" when it is long, and the rest (" · 第 1 课"), which stays whole.
+ * `name + rest` is `lessonTitle`.
+ */
+export function lessonHeader(
+  w: Words,
+  name: string | null,
+  number: number,
+  started: boolean
+): { name: string; rest: string } {
+  const all = lessonTitle(w, name, number, started)
+  if (name === null || !started) return { name: all, rest: "" }
+  return { name, rest: all.slice(name.length) }
+}

@@ -32,7 +32,8 @@ import { Entry } from "./entries"
 import { LessonBox } from "./lesson-box"
 import { useLessonStream } from "./use-lesson-stream"
 import { usePresence } from "./use-presence"
-import { lessonTitle } from "@/lib/tutor/title"
+import { lessonHeader } from "@/lib/tutor/title"
+import { langOf } from "@/lib/words/lang"
 import { CitesContext } from "./source-mark"
 import { useWords } from "@/components/plato/words"
 
@@ -238,6 +239,12 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
     router.push("/")
   }
 
+  const head = lessonHeader(
+    w,
+    page.state.subjectName,
+    page.state.number,
+    page.state.started
+  )
   return (
     <CitesContext.Provider value={page.state.cites}>
       <div className="flex h-svh flex-col overflow-hidden">
@@ -250,12 +257,12 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
           >
             <XIcon className="size-5" />
           </button>
-          <h1 className="truncate text-base font-semibold">
-            {lessonTitle(
-              w,
-              page.state.subjectName,
-              page.state.number,
-              page.state.started
+          <h1 className="flex min-w-0 text-base font-semibold">
+            <span lang={langOf(head.name)} className="min-w-0 truncate">
+              {head.name}
+            </span>
+            {head.rest && (
+              <span className="shrink-0 whitespace-nowrap">{head.rest}</span>
             )}
           </h1>
         </header>

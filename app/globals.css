@@ -4,9 +4,24 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The face for Chinese marks (v2.1 T003, D40, D41): the system's own Chinese
+   font for "…", the curly quotes, CJK punctuation and full-width forms; no
+   file is loaded and no weight is set, so the family's real weights are used.
+   Letters, digits, "·" and "—" stay in Geist. */
+@font-face {
+  font-family: "Plato Chinese marks";
+  src: local("PingFang SC"), local("Microsoft YaHei");
+  unicode-range: U+2018-201D, U+2026, U+3000-303F, U+FF00-FFEF;
+}
+
+/* `font-sans` reads this one variable, which next/font's Geist sets as
+   --font-geist-sans (app/layout.tsx). */
+@theme static {
+  --font-sans: var(--font-geist-sans);
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -146,6 +161,20 @@
 }
 
 @layer base {
+  /* The font list of text by language (v2.1 T003, D42). Every element that
+     has a `lang` (the root, and the blocks D43 marks) reads its own, so an
+     English block in a Chinese page keeps Geist's quotes. */
+  :lang(zh-Hans) {
+    --font-sans:
+      "Plato Chinese marks", var(--font-geist-sans), "PingFang SC",
+      "Microsoft YaHei", sans-serif;
+  }
+  :lang(en) {
+    --font-sans: var(--font-geist-sans);
+  }
+  [lang] {
+    font-family: var(--font-sans);
+  }
   * {
     @apply border-border outline-ring/50;
   }

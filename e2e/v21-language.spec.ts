@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -14,8 +14,7 @@ import {
 import { E2E_COOKIE_SECRET, E2E_PASSCODE, locked } from "./auth"
 
 // The language and the word list on Settings (v2.1 T001; plan: Language;
-// decisions D7 to D13). The choice is reached by address only, and only with
-// test hooks on, until T003.
+// decisions D7 to D13, D48). The select is open to everyone (T003).
 
 const ROOT = join(import.meta.dirname, "..")
 const PREFS = "/settings/preferences"
@@ -235,28 +234,10 @@ test.describe("the Language select", () => {
   })
 })
 
-// Without test hooks (D11, D13): no select, the action refuses, the address is
-// not found and no table changes. A server of its own with the hooks off.
+// Without test hooks (D48, D13): the select shows and saves, and the hooks'
+// address is not found. A server of its own with the hooks off.
 const PORT = Number(process.env.E2E_PORT ?? 3100) + 20
 const BASE = `http://127.0.0.1:${PORT}`
-
-/** The id Next gave the action, from the built server's manifest. */
-function actionId(): string {
-  const m = JSON.parse(
-    readFileSync(
-      join(
-        ROOT,
-        ".next/standalone/.next/server/server-reference-manifest.json"
-      ),
-      "utf8"
-    )
-  ) as { node: Record<string, { exportedName: string; filename: string }> }
-  const id = Object.entries(m.node).find(
-    ([, v]) => v.exportedName === "saveLanguage"
-  )?.[0]
-  if (!id) throw new Error("saveLanguage is not in the manifest")
-  return id
-}
 
 for (const value of [undefined, "0"]) {
   test.describe(`with PLATO_TEST_HOOKS ${value ?? "unset"}`, () => {
@@ -303,7 +284,7 @@ for (const value of [undefined, "0"]) {
       rmSync(folder, { recursive: true, force: true })
     })
 
-    test("Preferences has no Language select, the action changes nothing, the hooks are not found", async ({
+    test("Preferences shows the Language select, a pick saves, the hooks are not found", async ({
       page,
     }) => {
       const db = join(folder, "plato.db")
@@ -313,25 +294,24 @@ for (const value of [undefined, "0"]) {
       await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible(
         { timeout: 20_000 }
       )
-      await expect(page.locator("select")).toHaveCount(0)
-      await expect(page.getByLabel("Language")).toHaveCount(0)
-      const tables = () => {
-        const d = new Database(db, { readonly: true })
-        const r = JSON.stringify(d.prepare("SELECT * FROM settings").all())
-        d.close()
-        return r
-      }
-      const before = tables()
-      const call = await page.request.post(`${BASE}${PREFS}`, {
-        headers: {
-          "Next-Action": actionId(),
-          "Content-Type": "text/plain;charset=UTF-8",
-        },
-        data: '["zh"]',
-      })
-      expect(call.status()).not.toBe(200)
+      await expect(select(page)).toBeVisible()
+      await expect(select(page)).toHaveValue("en")
+      // Text typed in both boxes and not saved survives the change (FR-001).
+      await page.getByLabel("What your tutor knows about you").fill("one")
+      await page.getByLabel("How your tutor teaches you").fill("two")
+      await select(page).selectOption("zh")
+      await expect(page.getByRole("heading", { name: "设置" })).toBeVisible()
+      await expect(page.getByLabel("老师对你的了解")).toHaveValue("one")
+      await expect(page.getByLabel("教学方式")).toHaveValue("two")
+      expect(stored(db)).toBe("zh")
+      await page.reload()
+      await expect(select(page)).toHaveValue("zh")
+      await expect(html(page)).toHaveAttribute("lang", "zh-Hans")
+      await select(page).selectOption("en")
+      await expect(
+        page.getByRole("heading", { name: "Settings" })
+      ).toBeVisible()
       expect(stored(db)).toBe("en")
-      expect(tables()).toBe(before)
       for (const method of ["GET", "POST"] as const) {
         const r = await page.request.fetch(`${BASE}${HOOKS}`, {
           method,
@@ -339,9 +319,6 @@ for (const value of [undefined, "0"]) {
         })
         expect(r.status(), method).toBe(404)
       }
-      expect(tables()).toBe(before)
-      await page.goto(`${BASE}${PREFS}`)
-      await expect(html(page)).toHaveAttribute("lang", "en")
     })
   })
 }

@@ -3,6 +3,7 @@
 import { useWords } from "@/components/plato/words"
 import { CHATGPT_SETTINGS_URL } from "@/lib/chatgpt/provider"
 import { aroundLink } from "@/lib/words/link"
+import { keepEnd } from "@/lib/words/fit"
 
 // Plato on a server (spec FR-005, Assumptions; WF-A4): ChatGPT returns only to
 // the browser's machine, so the learner signs in on their computer and
@@ -30,7 +31,7 @@ export function ServerConnect({
     <div data-slot="server-connect" className="flex flex-col gap-2 text-sm">
       {!inDialog && (
         <h3 className="font-medium">
-          {w["connections.connectFromYourComputer"]}
+          {keepEnd(w["connections.connectFromYourComputer"])}
         </h3>
       )}
       <p className="text-muted-foreground">

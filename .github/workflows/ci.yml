@@ -132,9 +132,15 @@ jobs:
         # Data survives a restart and a new container, and a backup restores (§12.2).
         run: scripts/docker-drill.sh plato:ci
 
+      # v2.1 T003 (D49): the fit sweeps draw Chinese in one known font and run
+      # in Chromium and WebKit.
+      - name: Install a Chinese font for the fit sweeps
+        if: steps.changes.outputs.code == 'true'
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+
       - name: Install Playwright browsers
         if: steps.changes.outputs.code == 'true'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
 
       - name: End-to-end tests
         if: steps.changes.outputs.code == 'true'
