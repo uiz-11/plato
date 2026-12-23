@@ -35,7 +35,9 @@ interface Item {
 }
 
 /** Every button, link, field and the line under the box that is drawn now. */
-function measure(page: Page): Promise<{ items: Item[]; page: number }> {
+function measure(
+  page: Page
+): Promise<{ items: Item[]; skipped: string[]; page: number }> {
   return page.evaluate(() => {
     const SEL = [
       "button",
@@ -82,13 +84,28 @@ function measure(page: Page): Promise<{ items: Item[]; page: number }> {
       return set.size
     }
     const items = []
+    const skipped: string[] = []
     for (const el of document.querySelectorAll(SEL)) {
       const b = el.getBoundingClientRect()
       const style = getComputedStyle(el)
       if (b.width === 0 || b.height === 0 || style.visibility === "hidden")
         continue
-      // A link inside a sentence wraps with the sentence, in English too.
-      if (el.tagName === "A" && el.closest("p, li")) continue
+      // A link inside a sentence wraps with the sentence, in English too: it
+      // is left out only when its block holds words besides links. A link that
+      // is all of its list item (the navigation) is a row.
+      if (el.tagName === "A") {
+        const block = el.closest("p, li")
+        if (block) {
+          const copy = block.cloneNode(true) as Element
+          copy.querySelectorAll("a, button").forEach((x) => x.remove())
+          if ((copy.textContent ?? "").trim()) {
+            skipped.push(
+              `a:${(el.textContent ?? "").trim().slice(0, 12)} (in a sentence)`
+            )
+            continue
+          }
+        }
+      }
       // The skip link waits off the window until it is focused.
       if (el.tagName === "A" && el.getAttribute("href")!.startsWith("#"))
         continue
@@ -112,6 +129,7 @@ function measure(page: Page): Promise<{ items: Item[]; page: number }> {
     }
     return {
       items,
+      skipped,
       page:
         document.documentElement.scrollWidth -
         document.documentElement.clientWidth,
@@ -120,6 +138,17 @@ function measure(page: Page): Promise<{ items: Item[]; page: number }> {
 }
 
 type Drawn = Awaited<ReturnType<typeof measure>>
+
+/**
+ * Rows that really are more than one line, named with the reason; every other
+ * counted row must be one line in Chinese, whatever English does.
+ */
+const TWO_LINES: [string, string][] = [
+  [
+    "a:Proxies",
+    "a note's link on a subject page is its title and, under it, its day line: two lines by design, in English too",
+  ],
+]
 
 /** What is wrong with the Chinese drawing of a scene against its English one. */
 export function problems(width: number, en: Drawn, zh: Drawn): string[] {
@@ -133,7 +162,8 @@ export function problems(width: number, en: Drawn, zh: Drawn): string[] {
     const e = en.items[i]
     if (!e) return
     const at = `${z.what} (${e.what})`
-    if (z.counted && z.lines > Math.max(1, e.lines))
+    const named = TWO_LINES.some(([what]) => z.what.startsWith(what))
+    if (z.counted && (named ? z.lines !== e.lines : z.lines > 1))
       out.push(`${at}: ${z.lines} lines, English ${e.lines}`)
     if (z.over) out.push(`${at}: overflows its own box`)
     if (z.right > width + 0.5 || z.left < -0.5)
@@ -465,6 +495,8 @@ test("every row and every line under the box in Chinese is one line, inside, as 
     for (const width of WIDTHS) {
       const { en, zh } = await drawn(page, scene, width)
       rows += zh.items.length
+      if (zh.skipped.length)
+        console.log(`SKIPPED ${scene.name} @${width}: ${zh.skipped.join(", ")}`)
       for (const p of problems(width, en, zh))
         bad.push(`${scene.name} @${width}: ${p}`)
     }
