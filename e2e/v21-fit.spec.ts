@@ -52,6 +52,13 @@ const HELPERS = `
 `
 
 async function open(page: Page) {
+  // WebKit on Linux does not send a Secure cookie to http://127.0.0.1 (Chromium
+  // and WebKit on macOS do), so the learner's cookie is set again without it;
+  // the server does not look at the flag.
+  const ctx = page.context()
+  await ctx.addCookies(
+    (await ctx.cookies()).map((c) => ({ ...c, secure: false }))
+  )
   await page.goto(PAGE)
   await page.addScriptTag({ content: HELPERS })
   await page.evaluate(() => document.fonts.ready)
