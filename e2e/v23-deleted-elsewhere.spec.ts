@@ -169,6 +169,29 @@ async function openLesson(page: Page, id: string) {
   await here
 }
 
+/**
+ * Holds the page's way to Today (the document or the data of `/`, not a
+ * prefetch) until `release`, so the test can look at the lesson page as it
+ * leaves: `reached` resolves when the page asks for Today.
+ */
+async function holdToday(page: Page) {
+  let release!: () => void
+  const held = new Promise<void>((r) => (release = r))
+  let asked!: () => void
+  const reached = new Promise<void>((r) => (asked = r))
+  await page.route(
+    (u) => u.pathname === "/",
+    async (route) => {
+      if (route.request().headers()["next-router-prefetch"])
+        return route.continue()
+      asked()
+      await held
+      await route.continue().catch(() => {})
+    }
+  )
+  return { reached, release }
+}
+
 /** The page gets no stream, so only the request under test can tell it (D49). */
 const noStream = (page: Page) => page.route("**/events?**", (r) => r.abort())
 
@@ -185,9 +208,19 @@ test("a send on a lesson that is not the subject's first goes to Today with the 
   await box(page).fill("text not sent")
   expect(await draftKeys(page, i.a2)).toEqual([`plato.v2.draft.${i.a2}`])
   deleteQuietly(i.a)
+  const hold = await holdToday(page)
   await page.getByRole("button", { name: "Send" }).click()
+  // As it leaves, before Today's own clean-up: no draft and no last send (D44).
+  await hold.reached
+  expect(page.url()).toBe(`${s.BASE}/lesson/${i.a2}`)
+  expect(await draftKeys(page, i.a2)).toEqual([])
+  hold.release()
   await onTodayWithMessage(page)
   expect(await draftKeys(page, i.a2)).toEqual([])
+  // By replace: Back goes to the page before the lesson (connect's Settings
+  // page), not to the lesson's address, which would come back to Today (D47).
+  await page.goBack()
+  await expect(page).toHaveURL(`${s.BASE}/settings/connections`)
 })
 
 test("a reload on a first meeting goes to Today with the message, and no frame shows the not-found page @phone", async ({
@@ -329,7 +362,11 @@ test("a bare 404 from the server keeps the text and the page", async ({
   )
   await openLesson(page, i.a2)
   await box(page).fill("kept")
+  const said = page.waitForResponse((r) => r.url().endsWith("/say"))
   await page.getByRole("button", { name: "Send" }).click()
+  expect((await said).status()).toBe(404)
+  // Time to leave, had it taken the 404 for a deleted lesson (the send case leaves at once).
+  await page.waitForTimeout(1_500)
   await expect(box(page)).toHaveValue("kept")
   await expect(page).toHaveURL(`${s.BASE}/lesson/${i.a2}`)
   expect(await draftKeys(page, i.a2)).toContain(`plato.v2.draft.${i.a2}`)
@@ -341,12 +378,17 @@ test("text still being typed as the page leaves is not written back", async ({
   const i = ids()
   await ready(page, i)
   await openLesson(page, i.a2)
-  await box(page).click()
-  const typing = page.keyboard.type("x".repeat(200), { delay: 15 })
-  await page.waitForTimeout(300)
+  await box(page).fill("before")
+  const hold = await holdToday(page)
   await deleteSubject(i.a)
+  // The page has learned of it (through its stream) and is on its way to Today.
+  await hold.reached
+  expect(await draftKeys(page, i.a2)).toEqual([])
+  await box(page).press("End")
+  await page.keyboard.type("more keys", { delay: 20 })
+  expect(await draftKeys(page, i.a2)).toEqual([])
+  hold.release()
   await onTodayWithMessage(page)
-  await typing
   expect(await draftKeys(page, i.a2)).toEqual([])
 })
 
@@ -400,17 +442,23 @@ test("a phone closed before the delete drops the subject's drafts on its next lo
   await page.close()
 
   await deleteSubject(i.a)
-  const later = await browser.newContext({ storageState: saved })
-  const tab = await later.newPage()
-  await tab.goto(`${s.BASE}/`)
-  const keys = () =>
-    tab.evaluate(() =>
-      Object.keys(localStorage).filter((k) => k.startsWith("plato.v2.draft."))
-    )
-  await expect
-    .poll(async () => (await keys()).sort(), { timeout: 5_000 })
-    .toEqual([`plato.v2.draft.${i.c1}`, "plato.v2.draft.new"].sort())
-  await later.close()
+  // Opened on Today (the shell's layout) and on another lesson (the player's).
+  for (const first of ["/", `/lesson/${i.c1}`]) {
+    const later = await browser.newContext({ storageState: saved })
+    const tab = await later.newPage()
+    await tab.goto(`${s.BASE}${first}`)
+    const keys = () =>
+      tab.evaluate(() =>
+        Object.keys(localStorage).filter((k) => k.startsWith("plato.v2.draft."))
+      )
+    await expect
+      .poll(async () => (await keys()).sort(), {
+        timeout: 5_000,
+        message: first,
+      })
+      .toEqual([`plato.v2.draft.${i.c1}`, "plato.v2.draft.new"].sort())
+    await later.close()
+  }
 })
 
 test("the message on Today shows once: not after a reload, another page or Back, and one at a time", async ({
@@ -422,6 +470,17 @@ test("the message on Today shows once: not after a reload, another page or Back,
   await expect(box(page)).toBeVisible()
   await deleteSubject(i.a)
   await onTodayWithMessage(page)
+
+  // A second message while the first still shows: one toast, the second (D47).
+  await page.locator(`a[href="/settings"]:visible`).first().click()
+  await expect(page).toHaveURL(/\/settings/)
+  await page.evaluate(() =>
+    sessionStorage.setItem("plato.v2.today-message", "A second message")
+  )
+  await expect(page.getByText(MESSAGE)).toBeVisible()
+  await page.goBack()
+  await expect(page.getByText("A second message")).toBeVisible()
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(1)
 
   // Two in a row: the second replaces the first.
   await openLesson(page, i.c1)
