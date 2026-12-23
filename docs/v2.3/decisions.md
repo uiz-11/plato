@@ -37,6 +37,7 @@ T003's line references are to `main` at `3deac0b`.
   - in the player layout (`app/(player)/layout.tsx`), which has no check today and renders it only when `isLearner()` is true. The proxy already sends a locked page to `/unlock`.
 
   On mount, in `localStorage` and `sessionStorage`, it removes every key matching `^plato\.v2\.draft\.([0-9a-f-]{36})(\.send)?$` whose id is not in the list. `plato.v2.draft.new` (`app/(player)/lesson/new/page.tsx`), the marks (D45) and every other key are left. The list is ids only. The unlock page (`app/unlock/page.tsx`) is outside both layouts and renders no list. A lesson made in another tab between this page's render and its effect, a few milliseconds, could lose a draft typed in that window; the PR records it.
+
 - **D49** (T003) SC-004's browser tests: one spec, `e2e/v23-deleted-elsewhere.spec.ts`. The delete goes through T001's route (`POST /api/subjects/<id>/delete`) from the test's own request context. It covers:
   - Tabs 2 and 3: a lesson that is not the subject's first, and a first meeting, each with text typed and not sent. The phone layout runs in a third context. After the delete, the first sends and the second reloads. Each is on Today with the message within 5 s, and neither storage holds a `plato.v2.draft.<id>` key, or its `.send`, for the subject.
   - The text sent before the delete is planted. SC-001's file and row search (T001 D15) is run for it with the test's data folder.
@@ -54,6 +55,7 @@ T003's line references are to `main` at `3deac0b`.
   - Cold start: the app ended with text typed in a lesson, the subject deleted, and the app launched. It opens Today, since `lastPage` lives in memory only (`PlatoPage.swift:58-63`, `PlatoViewController.swift:63`). Within 5 s no `plato.v2.draft.` key of the subject is left, and another subject's draft typed the same way is.
 
   The test runs once; its result and screenshots go in the PR. The app needs no change: a 404 is not a "can't reach" status (`ios/Plato/Reach.swift:13`).
+
 - **D52** (T003) The mutations, each turned red and pasted in the PR:
   - the `deleted` event not sent from `flush`;
   - the route's 404 kept at open;
