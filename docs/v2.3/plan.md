@@ -165,4 +165,4 @@ The deleted-elsewhere message is one sentence with no name, at send and at reloa
 
 ## Open points
 
-None. The menu button follows the storyboard (the maintainer's pick); T002 starts once the wireframes' details and word list are merged.
+None. The menu button follows the storyboard; T002 starts once the wireframes' details and word list are merged.
