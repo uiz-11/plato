@@ -253,7 +253,7 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
             type="button"
             aria-label={w["names.leaveTheLesson"]}
             onClick={leave}
-            className="inline-flex size-11 items-center justify-center rounded-lg focus-ring"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg focus-ring"
           >
             <XIcon className="size-5" />
           </button>

@@ -52,6 +52,13 @@ for (const [language, name, lesson] of [
       const n = await whole(page, "header h1 span:nth-child(2)")
       expect(n.right).toBeLessThanOrEqual(box + 0.5)
       expect(n.natural).toBeLessThanOrEqual(Math.ceil(n.width))
+      // A long name never squeezes the leave button below its 44 px target,
+      // and the title starts after it (WF-I).
+      const leave = await page
+        .locator("header button")
+        .first()
+        .evaluate((el) => el.getBoundingClientRect().width)
+      expect(leave).toBeGreaterThanOrEqual(44)
       // The dot does not touch the "…" (D46): a space at the start of the
       // number's element would be dropped and leave 0 px.
       const dot = await h1.evaluate((el) => {
