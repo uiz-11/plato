@@ -18,6 +18,10 @@ export async function register() {
   // Swap in a staged restore, then migrate (§12.2).
   const { migrateOrExit } = await import("./lib/db/migrate")
   migrateOrExit()
+  // Nothing of a deleted subject left in the files, before anything else uses
+  // the database (v2.3 D10).
+  const { cleanAtStart } = await import("./lib/db/clean")
+  cleanAtStart(dbPath())
   // The service backs itself up once a day (v1.6 FR-008).
   const { startDailyBackup } = await import("./lib/db/backup-start")
   startDailyBackup()

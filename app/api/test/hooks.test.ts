@@ -5,6 +5,7 @@ import { POST as workerPost } from "./worker/route"
 import { POST as clockPost, GET as clockGet } from "./clock/route"
 import TestFit from "@/app/test/fit/page"
 import { GET as languageGet, POST as languagePost } from "./language/route"
+import { GET as deleteGet, POST as deletePost } from "./delete/route"
 
 // v2 D11: each test hook answers the not-found page unless PLATO_TEST_HOOKS is
 // 1, before it reads the request or touches anything. (e2e/v2-turn.spec.ts
@@ -34,6 +35,9 @@ const calls: [string, () => unknown][] = [
   ["language POST hold", () => languagePost(body({ hold: true }))],
   // v2.1 T003: the page the fit sweeps draw into.
   ["fit sweep page", () => TestFit()],
+  // v2.3 D13: the delete's transaction made to fail once.
+  ["delete GET", () => deleteGet()],
+  ["delete POST failOnce", () => deletePost(body({ failOnce: true }))],
 ]
 
 describe("hooks that are off", () => {
@@ -83,5 +87,20 @@ describe("hooks that are on", () => {
       received: [],
     })
     expect(await json(await languageGet())).toMatchObject({ fail: false })
+  })
+})
+
+describe("the delete hook (v2.3 D13)", () => {
+  it("sets failOnce, refuses other keys, and resets", async () => {
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    const json = async (r: Response) => (await r.json()) as unknown
+    expect(await json(await deletePost(body({ failOnce: true })))).toEqual({
+      failOnce: true,
+    })
+    expect((await deletePost(body({ failOnce: "yes" }))).status).toBe(400)
+    expect((await deletePost(body({ nope: true }))).status).toBe(400)
+    expect(await json(await deletePost(body({ reset: true })))).toEqual({
+      failOnce: false,
+    })
   })
 })

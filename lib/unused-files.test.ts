@@ -53,6 +53,8 @@ const RUN_BY_PATH: { file: string; by: string }[] = [
     file: "lib/upgrade/bring-child.ts",
     by: "lib/upgrade/bring-across.test.ts",
   },
+  // v2.3 T001's tests start it as a child process that kills itself (D14).
+  { file: "test/delete-kill-child.ts", by: "lib/tutor/delete-subject.test.ts" },
 ]
 
 /** Files outside `test/` and `e2e/` that only tests use, each with one of them. */
@@ -387,10 +389,10 @@ describe("unused files (D152)", () => {
     )
     expect(counts).toMatchInlineSnapshot(`
       {
-        "by path": 7,
+        "by path": 8,
         "config": 11,
         "mac": 3,
-        "next": 35,
+        "next": 36,
         "package.json": 4,
       }
     `)

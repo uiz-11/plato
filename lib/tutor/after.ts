@@ -28,12 +28,32 @@ export const MAX_RUNS = 3
 const SLEEP_LATE_MS = 60_000
 const TICK_MS = 10_000
 
-const g = globalThis as { __platoAfter?: Map<string, Promise<void>> }
+/** A running job: its end, and how a delete stops it (v2.3 D3). */
+interface Job {
+  done: Promise<void>
+  abort: AbortController
+}
+
+const g = globalThis as { __platoAfter?: Map<string, Job> }
 const jobs = () => (g.__platoAfter ??= new Map())
 
 /** Resolves when the work after a lesson that this process runs has ended (for tests). */
 export async function afterIdle(): Promise<void> {
-  while (jobs().size) await Promise.all([...jobs().values()])
+  while (jobs().size) await Promise.all([...jobs().values()].map((j) => j.done))
+}
+
+/**
+ * Stops the job of any lesson in `lessonIds`, for a subject being deleted
+ * (v2.3 D3, D5): it ends without writing anything. How many it stopped.
+ */
+export function abortJobs(lessonIds: ReadonlySet<string>): number {
+  let n = 0
+  for (const [lessonId, job] of jobs()) {
+    if (!lessonIds.has(lessonId)) continue
+    job.abort.abort()
+    n++
+  }
+  return n
 }
 
 /** Whether this process is running the work of `lessonId`. */
@@ -148,7 +168,8 @@ export function kickAfter(deps: CallDeps): void {
       .set({ [c.running]: deps.now() })
       .where(eq(lesson.id, l.id))
       .run()
-    const done = run(deps, l.id, kind)
+    const abort = new AbortController()
+    const done = run(deps, l.id, kind, abort.signal)
       .catch((error) => console.error("After the lesson:", error))
       .finally(() => {
         jobs().delete(l.id)
@@ -158,7 +179,7 @@ export function kickAfter(deps: CallDeps): void {
           console.error("After the lesson:", error)
         }
       })
-    jobs().set(l.id, done)
+    jobs().set(l.id, { done, abort })
     return
   }
 }
@@ -166,7 +187,9 @@ export function kickAfter(deps: CallDeps): void {
 /** Counts a run cut off. True when that was the last one and the job is failed. */
 function cutOff(deps: CallDeps, lessonId: string, kind: Kind): boolean {
   const c = COLS[kind]
-  const l = deps.db.select().from(lesson).where(eq(lesson.id, lessonId)).get()!
+  const l = deps.db.select().from(lesson).where(eq(lesson.id, lessonId)).get()
+  // The lesson's subject was deleted: nothing to count, move on (v2.3 D5).
+  if (!l) return true
   const runs = l[c.runs] + 1
   const failed = runs >= MAX_RUNS
   deps.db
@@ -237,17 +260,26 @@ function restart(
 }
 
 /** One run of the note's call, saved in one transaction. */
-async function noteBody(deps: CallDeps, lessonId: string): Promise<void> {
+async function noteBody(
+  deps: CallDeps,
+  lessonId: string,
+  signal: AbortSignal
+): Promise<void> {
   const { db } = deps
   const registration = deps.connection.activeRegistrationId()
   if (!registration) throw new ConnectionUnavailable("not_connected")
   const request = buildAfterRequest(db, lessonId, today(deps.now()))
-  const done = await deps.connection.respond(registration, {
-    ...request,
-    tools: [AFTER_TOOL],
-    tool_choice: { type: "function", name: AFTER_TOOL_NAME },
-    parallel_tool_calls: false,
-  })
+  const done = await deps.connection.respond(
+    registration,
+    {
+      ...request,
+      tools: [AFTER_TOOL],
+      tool_choice: { type: "function", name: AFTER_TOOL_NAME },
+      parallel_tool_calls: false,
+    },
+    { signal }
+  )
+  signal.throwIfAborted()
   const call = done.output.find(
     (o) => o.type === "function_call" && o.name === AFTER_TOOL_NAME
   )
@@ -270,7 +302,8 @@ async function noteBody(deps: CallDeps, lessonId: string): Promise<void> {
 async function run(
   deps: CallDeps,
   lessonId: string,
-  kind: Kind
+  kind: Kind,
+  signal: AbortSignal
 ): Promise<void> {
   const { db } = deps
   const c = COLS[kind]
@@ -284,9 +317,11 @@ async function run(
       last = at
     }, tickMs)
     try {
-      await (kind === "note" ? noteBody : prepareBody)(deps, lessonId)
+      await (kind === "note" ? noteBody : prepareBody)(deps, lessonId, signal)
       return
     } catch (error) {
+      // The subject was deleted: end quietly, write nothing (v2.3 D5).
+      if (signal.aborted) return
       const failure = failureOf(error)
       if (failure === "could_not_finish" && slept) {
         // The computer slept: a cut-off run, not a failure of the job (D105).
