@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { languageHooks, setLanguageHooks } from "@/lib/language-hooks"
 
-// v2.1 D11, D12, D13: the action refuses without test hooks, takes only en and
-// zh, and answers as the two hooks say.
+// v2.1 D12, D13, D48: the action saves with test hooks off, takes only en and
+// zh, and answers as the two hooks say when they are on.
 
 const write = vi.fn()
 vi.mock("@/lib/auth/learner", () => ({ requireLearner: async () => {} }))
@@ -21,12 +21,19 @@ afterEach(() => vi.unstubAllEnvs())
 
 describe("saveLanguage with test hooks off", () => {
   for (const value of [undefined, "", "0", "true"])
-    it(`refuses and writes nothing with PLATO_TEST_HOOKS ${JSON.stringify(value)}`, async () => {
+    it(`saves for the learner with PLATO_TEST_HOOKS ${JSON.stringify(value)}`, async () => {
       vi.stubEnv("PLATO_TEST_HOOKS", value as unknown as string)
-      await expect(saveLanguage("zh")).rejects.toThrow("Not available")
-      expect(write).not.toHaveBeenCalled()
+      expect(await saveLanguage("zh")).toEqual({ ok: true })
+      expect(await saveLanguage("en")).toEqual({ ok: true })
+      expect(write.mock.calls).toEqual([["zh"], ["en"]])
       expect(languageHooks().received).toEqual([])
     })
+
+  it("ignores a fail hook left on", async () => {
+    vi.stubEnv("PLATO_TEST_HOOKS", undefined as unknown as string)
+    setLanguageHooks({ fail: true })
+    expect(await saveLanguage("zh")).toEqual({ ok: true })
+  })
 })
 
 describe("saveLanguage with test hooks on", () => {

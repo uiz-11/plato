@@ -10,6 +10,8 @@ import { requireLearner } from "@/lib/auth/learner"
 import { getWholePage } from "@/lib/dal/subjects"
 import { words } from "@/lib/words"
 import { withoutChevron } from "@/lib/words/format"
+import { keepEnd, splitDots } from "@/lib/words/fit"
+import { langOf } from "@/lib/words/lang"
 import { getLanguage } from "@/lib/words/saved"
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -53,11 +55,14 @@ export default async function WholePage(
           </span>
         </Link>
         <div>
-          <h1 className="text-xl font-semibold">
-            {data.title ?? w["subject.lesson3"](data.number)}
+          <h1
+            lang={data.title === null ? undefined : langOf(data.title)}
+            className="text-xl font-semibold"
+          >
+            {keepEnd(data.title ?? w["subject.lesson3"](data.number))}
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            {w["subject.lessonDay"](data.number, data.when)}
+            {splitDots(w["subject.lessonDay"](data.number, data.when))}
           </p>
         </div>
       </header>

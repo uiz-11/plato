@@ -29,6 +29,8 @@ const UNGATED: Record<string, string> = {
   "(shell)/[...missing]/page.tsx": "calls notFound()",
   "unlock/page.tsx": "the gate itself",
   "test/diagrams/page.tsx": "test hooks only; draws fixed diagrams (v2 D32)",
+  "test/fit/page.tsx":
+    "test hooks only; draws the list's lines for the fit sweeps (v2.1 D49)",
 }
 
 const GATED = /requireLearner\(\)|from "@\/lib\/dal\//

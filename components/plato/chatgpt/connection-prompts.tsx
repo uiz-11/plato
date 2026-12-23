@@ -20,6 +20,7 @@ import { MANAGE_USAGE_URL } from "@/lib/chatgpt/provider"
 
 import { ContinueWithChatGPT } from "./brand"
 import { useConnect } from "./use-connect"
+import { keepEnd } from "@/lib/words/fit"
 
 // The shell's two one-time ChatGPT prompts (spec FR-005, SC-001; WF-A3): the
 // plan-usage offer on the first visit, and the notice after plan usage is
@@ -113,7 +114,7 @@ export function ConnectionPrompts({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {w["dialogs.learnWithYourChatgptPlan"]}
+              {keepEnd(w["dialogs.learnWithYourChatgptPlan"])}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {w["connections.platoGetsYourBasicAccount"]}
@@ -148,7 +149,7 @@ export function ConnectionPrompts({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {w["dialogs.youreUsingYourChatgptPlan"]}
+              {keepEnd(w["dialogs.youreUsingYourChatgptPlan"])}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {w["dialogs.eligibleUsageInPlatoCounts"]}

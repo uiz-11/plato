@@ -868,7 +868,8 @@ test("SC-002, SC-004: the note draws its diagram, code, formulas and sources; th
   s.fake().respondWith({ hang: true })
   const html = await (await page.goto(`${s.BASE}/subject/s1`))!.text()
   // Lesson 2's note stopped (opening the page then runs it again, D84).
-  expect(html).toContain("Lesson 2 · Note not finished")
+  // (The number sits in its own no-wrap span since v2.1 T003, so read the text.)
+  expect(html.replace(/<[^>]*>/g, "")).toContain("Lesson 2 · Note not finished")
   // The outline ticks the points taught; notes newest first.
   await expect(page.locator('[data-slot="outline"] li')).toHaveCount(2)
   await expect(

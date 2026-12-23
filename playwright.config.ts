@@ -37,6 +37,12 @@ export default defineConfig({
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     {
+      // v2.1 T003 (D49): the fit sweeps also run in WebKit. Tag them @webkit.
+      name: "webkit",
+      grep: /@webkit/,
+      use: { ...devices["Desktop Safari"] },
+    },
+    {
       // Journeys 2, 4 and 7 and the axe spec also run on a phone. Tag them @phone.
       name: "phone",
       grep: /@phone/,

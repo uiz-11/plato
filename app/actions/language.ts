@@ -11,15 +11,14 @@ import { LANGUAGES } from "@/lib/words/languages"
 export type LanguageResult = { ok: true } | { ok: false }
 
 /**
- * Saves the language chosen in Preferences (v2.1 D11, D12). Until T003 opens
- * the setting, only a server with test hooks on can change it: with them off
- * this refuses, whoever calls it.
+ * Saves the language chosen in Preferences for the signed-in learner (v2.1
+ * D12, D48). Test hooks only make the save fail (D13).
  */
 export async function saveLanguage(input: unknown): Promise<LanguageResult> {
-  if (!testHooksEnabled()) throw new Error("Not available")
   await requireLearner()
   const language = z.enum(LANGUAGES).parse(input)
-  if (await underLanguageHooks(language)) return { ok: false }
+  if (testHooksEnabled() && (await underLanguageHooks(language)))
+    return { ok: false }
   writeLanguage(language)
   return { ok: true }
 }

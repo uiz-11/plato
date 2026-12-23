@@ -17,6 +17,8 @@ import { words } from "@/lib/words"
 import { getLanguage } from "@/lib/words/saved"
 
 import { BlockButton } from "./subject-block"
+import { keepEnd, Nowrap } from "@/lib/words/fit"
+import { langOf } from "@/lib/words/lang"
 
 const linkClass = "rounded-sm underline underline-offset-4 focus-ring"
 
@@ -31,7 +33,7 @@ export function BlockWords({
   const b = blockWords(w, block, where)
   return (
     <p data-slot="block-words" className="text-sm text-muted-foreground">
-      {b.text}
+      {block.row === "ready" ? <Nowrap>{b.text}</Nowrap> : b.text}
       {b.link === "manageUsage" && (
         <>
           {" "}
@@ -97,7 +99,12 @@ export function SubjectBlockView({
       className="flex flex-col items-start border-b pb-6 last:border-b-0"
     >
       <div className="flex w-full items-center justify-between gap-3">
-        <h2 className="text-sm font-medium text-muted-foreground">{name}</h2>
+        <h2
+          lang={langOf(name)}
+          className="min-w-0 truncate text-sm font-medium text-muted-foreground"
+        >
+          {name}
+        </h2>
         {block.notes && (
           <Link
             href={`/subject/${block.subjectId}`}
@@ -108,7 +115,14 @@ export function SubjectBlockView({
           </Link>
         )}
       </div>
-      <h3 className="mt-1.5 text-base font-semibold">{blockTitle(w, block)}</h3>
+      <h3
+        lang={
+          block.title.kind === "lesson" ? langOf(block.title.text) : undefined
+        }
+        className="mt-1.5 text-base font-semibold"
+      >
+        {keepEnd(blockTitle(w, block))}
+      </h3>
       <div className="mt-1.5">
         <BlockWords block={block} where="today" />
       </div>

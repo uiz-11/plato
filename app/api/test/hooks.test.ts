@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { GET as tutorGet, POST as tutorPost } from "./tutor/route"
 import { POST as workerPost } from "./worker/route"
 import { POST as clockPost, GET as clockGet } from "./clock/route"
+import TestFit from "@/app/test/fit/page"
 import { GET as languageGet, POST as languagePost } from "./language/route"
 import { GET as deleteGet, POST as deletePost } from "./delete/route"
 
@@ -32,6 +33,8 @@ const calls: [string, () => unknown][] = [
   ["language GET", () => languageGet()],
   ["language POST fail", () => languagePost(body({ fail: true }))],
   ["language POST hold", () => languagePost(body({ hold: true }))],
+  // v2.1 T003: the page the fit sweeps draw into.
+  ["fit sweep page", () => TestFit()],
   // v2.3 D13: the delete's transaction made to fail once.
   ["delete GET", () => deleteGet()],
   ["delete POST failOnce", () => deletePost(body({ failOnce: true }))],
