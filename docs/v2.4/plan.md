@@ -107,7 +107,9 @@ One function, used for the search results, the kept sources and every `read_page
 
 ### The record (FR-007)
 
-A `lookup` table: `id`, `turn_id` (cascade), `step`, `kind` (`write`, `kept`, `search`, `page`, `keep`), `query` (the query, or the address asked for), `outcome` (`ok`, `failed`, `refused`, `refused_room`), `reason` (a fixed word, no page text), `started_at`, `ended_at`. A step that asks for no lookup has one `write` row, so a turn's steps can be counted. No page text and no search result is stored in it. It is deleted with its turn, so with the lesson and the subject (v2.3); v2.3's schema test gains it on its cascading list.
+A `lookup` table: `id`, `turn_id` (cascade), `step`, `kind` (`write`, `kept`, `search`, `page`, `keep`), `query` (the query, or the address asked for), `outcome` (`ok`, `failed`, `refused`, `refused_room`), `reason` (a fixed word, no page text), `started_at`, `ended_at`. A step that asks for no lookup has one `write` row, so a turn's steps can be counted. No page text and no search result is stored in it. It is deleted with its turn, so with the lesson and the subject (v2.3); v2.3's schema test finds it through its foreign key, with no change to the test. `query` is text from the lesson, so v2.3's SC-001 test (`delete-subject.test.ts`) seeds a `lookup` row with a marker in `query` and searches the rows, the database files and the log for it.
+
+A subject deleted while a lookup runs: v2.3 aborts the lesson's work right after the delete commits (`delete-subject.ts:72`), but a lookup that ended just before may still be about to write. Every write of a lookup (its `lookup` row, a kept source, a fact in the material) checks the turn's signal in the same synchronous block as the write and writes nothing once it is aborted. A write that fails anyway logs one fixed line, with no query or address.
 
 ### Bounds (spec Assumptions)
 
@@ -128,7 +130,8 @@ With the scripted tutor and fakes unless a line says otherwise. Each check that 
 ### SC-002 — Steps, room and the record
 
 - Each line of SC-002, counting the fake's calls and the record's rows, not the pieces: 3 searches and 5 reads, one a step, failures included, write in step 9; 2 searches then 6 reads in one step, all 8 with the same step number; the hook's small limit with more pages than fit, the first ones in asking order given, the rest `refused_room`, the turn written; `SEARCH_RESULTS` + 5 results from the fake search, the tutor given `SEARCH_RESULTS`; a tutor that keeps asking gets the 10th step with `page` only; the next message, and a run started again after a failure at step 4, start at step 1.
-- After deleting the subject (v2.3's path), no `lookup` row of it is left; v2.3's schema test passes with the table on its list.
+- After deleting the subject (v2.3's path), no `lookup` row of it is left; v2.3's SC-001 test, with a marker `query` seeded, finds the marker in no row, database file or log line.
+- A page read held open, the subject deleted through its route, then the read let go: no `lookup`, `source` or material change is left, the fake page server gets no further request, and the log holds no query. Control: the same read let go without the delete writes its row. Mutation: the signal check before the write removed.
 - A `read_page` for an address no search of the turn returned makes no request; one the search returned in an earlier turn makes none either. Control: an address this turn's search returned is fetched.
 - The record holds no page text and no search result: a page and a search result each carry a marker string; after the turn, no column of any `lookup` row of the turn, nor of `turn`, holds either (control: the marker is in the fake page server's response and in the fake search's).
 - A 10-step turn with 12 lookups counts as one message; the message at the limit gets the closing turn with no lookup; nor does the first meeting.

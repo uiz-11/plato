@@ -17,7 +17,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 - [ ] T001 [US1] A turn is a run of steps (plan: [A turn is a run of steps](plan.md#a-turn-is-a-run-of-steps-fr-002), [Room in the input](plan.md#room-in-the-input-fr-002), [The record](plan.md#the-record-fr-007), and the silence rule of [Lookups at once, Stop and silence](plan.md#lookups-at-once-stop-and-silence-fr-002-fr-005-spec-edge-cases)). Settle in `decisions.md` before starting: the SDK's version and how Plato's model hands it each step's events, what the scripted tutor learns (tool calls, several at once, reasoning items), the 10th step's request, the record's columns and indexes, `FALLBACK_CONTEXT`, the hook's checks, and how a lookup tool plugs in (T002 and T003 build on it). Verify:
   - SC-002's lines on steps, the restarts, the message count, the closing turn and the first meeting, with a stand-in lookup tool that only records its calls; SC-002's room lines with the hook.
   - Every v2, v2.1 and v2.3 lesson test passes unchanged: a turn that looks nothing up is one step, with one `write` row.
-  - The record is deleted with its subject; v2.3's schema test has the table on its cascading list.
+  - The record is deleted with its subject; v2.3's schema test finds the table, and its SC-001 test searches a marker `query`; SC-002's line on a delete during a held read, with the stand-in tool.
   - Both hooks (`PLATO_TUTOR_INPUT_LIMIT`, `PLATO_TUTOR_USAGE_CAP`) answer as v2's silence hook does when `PLATO_TEST_HOOKS` is unset or `0`, and stop Plato's start as `silenceProblem` does; SC-002's room and hook lines and SC-004's cap test with the fake.
 
 ## Phase 2 — Lookups
