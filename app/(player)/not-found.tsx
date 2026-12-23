@@ -5,6 +5,7 @@ import { EmptyIllustration } from "@/components/plato/empty-illustration"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { words } from "@/lib/words"
+import { keepEnd } from "@/lib/words/fit"
 import { getLanguage } from "@/lib/words/saved"
 
 // An unknown session (§8.1): full-window like the player, with a way back.
@@ -19,7 +20,7 @@ export default async function NotFound() {
         <EmptyIllustration icon={CompassIcon} />
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold">
-            {w["notFound.sessionNotFound"]}
+            {keepEnd(w["notFound.sessionNotFound"])}
           </h1>
           <p className="text-sm text-muted-foreground">
             {w["notFound.theresNoSessionAtThis"]}

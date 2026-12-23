@@ -9,6 +9,8 @@ import type { Arrow, Box } from "@/lib/tutor/pieces"
 import { Diagram } from "./diagram"
 import { Prose } from "./prose"
 import { useWords } from "@/components/plato/words"
+import { keepEnd } from "@/lib/words/fit"
+import { langOf } from "@/lib/words/lang"
 
 const str = (v: unknown) => (typeof v === "string" ? v : "")
 
@@ -20,8 +22,15 @@ export function Entry({ entry }: { entry: EntryView }) {
         data-entry="learner"
         className="border-l-[3px] border-foreground/70 pl-3 text-sm leading-relaxed"
       >
-        <div className="text-xs text-muted-foreground">{w["lesson.you"]}</div>
-        <div className="break-words whitespace-pre-wrap">{str(entry.text)}</div>
+        <div className="text-xs text-muted-foreground">
+          {keepEnd(w["lesson.you"])}
+        </div>
+        <div
+          lang={langOf(str(entry.text))}
+          className="break-words whitespace-pre-wrap"
+        >
+          {str(entry.text)}
+        </div>
       </div>
     )
   switch (entry.kind) {
@@ -52,12 +61,14 @@ export function Entry({ entry }: { entry: EntryView }) {
         <div data-entry="outline" className="text-sm leading-relaxed">
           <ol className="list-decimal pl-6">
             {points.map((p, i) => (
-              <li key={i}>{str(p)}</li>
+              <li key={i} lang={langOf(str(p))}>
+                {keepEnd(str(p))}
+              </li>
             ))}
           </ol>
           {str(entry.left_out) && (
             <p className="mt-2">
-              {w["lesson.leavingOut"](str(entry.left_out))}
+              {keepEnd(w["lesson.leavingOut"](str(entry.left_out)))}
             </p>
           )}
         </div>

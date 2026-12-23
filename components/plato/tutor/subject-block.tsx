@@ -21,6 +21,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import { useWords } from "@/components/plato/words"
+import { keepEnd } from "@/lib/words/fit"
 
 async function post(subjectId: string, action: string) {
   const res = await fetch(
@@ -107,7 +108,7 @@ export function FixConnectionDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {w["dialogs.fixYourChatgptConnection"]}
+            {keepEnd(w["dialogs.fixYourChatgptConnection"])}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {w["dialogs.platoNeedsItToContinue"]}

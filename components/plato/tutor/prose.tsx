@@ -16,6 +16,7 @@ import { visit } from "unist-util-visit"
 
 import { DisplayMath } from "@/components/plato/display-math"
 import { cn } from "@/lib/utils"
+import { langBlocks } from "@/lib/words/rehype-lang"
 
 import { SourceMark } from "./source-mark"
 
@@ -89,6 +90,9 @@ const processor = unified()
   .use(remarkRehype)
   // A formula KaTeX cannot read stays as its source, in the text's colour.
   .use(rehypeKatex, { throwOnError: false, errorColor: "inherit" })
+  // Each block carries its language, so Chinese marks and English ones are
+  // drawn in their own face (v2.1 D43).
+  .use(langBlocks)
 
 /** The tree of a piece's Markdown. */
 export function proseTree(markdown: string): HastRoot {

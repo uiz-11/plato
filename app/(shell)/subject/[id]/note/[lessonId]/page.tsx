@@ -10,6 +10,8 @@ import { requireLearner } from "@/lib/auth/learner"
 import { getNotePage } from "@/lib/dal/subjects"
 import { words } from "@/lib/words"
 import { withoutChevron } from "@/lib/words/format"
+import { keepEnd } from "@/lib/words/fit"
+import { langOf } from "@/lib/words/lang"
 import { getLanguage } from "@/lib/words/saved"
 
 // The tab title is the note's own title, "Lesson N" while the tutor has none (D27).
@@ -55,8 +57,11 @@ export default async function NotePage(
               : withoutChevron(w["subject.backNewSubject"])}
           </span>
         </Link>
-        <h1 className="text-xl font-semibold">
-          {data.title ?? w["subject.lesson3"](data.number)}
+        <h1
+          lang={data.title === null ? undefined : langOf(data.title)}
+          className="text-xl font-semibold"
+        >
+          {keepEnd(data.title ?? w["subject.lesson3"](data.number))}
         </h1>
       </header>
       <NoteView

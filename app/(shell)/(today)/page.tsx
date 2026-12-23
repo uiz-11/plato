@@ -5,6 +5,7 @@ import { requireLearner } from "@/lib/auth/learner"
 import { getToday } from "@/lib/dal/subjects"
 import { words } from "@/lib/words"
 import { getLanguage } from "@/lib/words/saved"
+import { keepEnd } from "@/lib/words/fit"
 
 // Today's blocks (wireframes C; decisions D80 to D87, D130).
 export const dynamic = "force-dynamic"
@@ -15,12 +16,14 @@ export default async function TodayV2Page() {
   const w = words(getLanguage())
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 md:p-6">
-      <h1 className="text-2xl font-semibold md:text-3xl">{w["today.today"]}</h1>
+      <h1 className="text-2xl font-semibold md:text-3xl">
+        {keepEnd(w["today.today"])}
+      </h1>
       {blocks.length === 0 ? (
         // No subject yet (C3): Start does the same as + (wireframes C).
         <section className="flex flex-col items-start">
           <h2 className="text-lg font-semibold">
-            {w["today.whatDoYouWantTo"]}
+            {keepEnd(w["today.whatDoYouWantTo"])}
           </h2>
           <p className="mt-1.5 text-sm text-muted-foreground">
             {w["today.aTutorStartsWithA"]}
