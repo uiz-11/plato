@@ -124,7 +124,7 @@ As a learner, I want to understand why a lesson wasn't built and what I can do, 
 
 #### Light and dark
 
-- **FR-011** — Plato MUST have a button next to Settings, on the phone and on the computer, that switches between light and dark in one press. A screen reader says what the press will do, such as "Switch to dark". The place and look are the maintainer's pick.
+- **FR-011** — Plato MUST have a button next to Settings, on the phone and on the computer, that switches between light and dark in one press. A screen reader says what the press will do, such as "Switch to dark". The wireframes set the place and look.
   - Until it is pressed, Plato follows the device, as today, also when the device changes while a page is open. After that it stays as chosen, also after a reload and when the device changes. A page never shows the other look first.
   - When a press brings back what the device shows at that moment, Plato follows the device again.
   - Each browser, and the phone app, keeps its own choice, one for each address Plato is opened at (FR-007). It applies to every page of Plato; the player has no button, and the phone app's own "can't be reached" page (FR-006) always follows the device.

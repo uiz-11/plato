@@ -961,3 +961,86 @@ test("a script that edits and deletes the learner's words changes nothing on the
   ).toContain("my own words")
   expect(JSON.stringify(rows)).not.toContain("changed by the tutor")
 })
+
+// D169: the area gets shorter, as when the phone app's keyboard comes up. At
+// rest it keeps its bottom edge, so the tutor's last question stays in view;
+// while the tutor writes and the page follows, it stays where D21 puts it.
+test("a shorter window keeps the last question at the bottom, and D21's place while the tutor writes @phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 760 })
+  await s.start()
+  await s.connect(page)
+  const long = (word: string) =>
+    Array.from(
+      { length: 10 },
+      (_, i) => `${word} line ${i} of a long answer.`
+    ).join("\n\n")
+  await s.seed(
+    s.lessonSeed({
+      entries: [
+        { who: "tutor", text: long("earlier") },
+        { who: "learner", text: "a question of mine" },
+        { who: "tutor", text: long("later") },
+        { who: "tutor", kind: "question", text: "The last question?" },
+      ],
+    })
+  )
+  await page.goto(`${s.BASE}/lesson/l1`)
+  const area = page.locator("[data-slot=lesson-entries]")
+  const last = page.locator('[data-entry="question"]').last()
+  await expect(last).toBeVisible()
+  // How far the question's bottom is above the area's bottom.
+  const under = () =>
+    page.evaluate(() => {
+      const a = document.querySelector("[data-slot=lesson-entries]")!
+      const q = [...a.querySelectorAll('[data-entry="question"]')].pop()!
+      return Math.round(
+        a.getBoundingClientRect().bottom - q.getBoundingClientRect().bottom
+      )
+    })
+  const top = () => area.evaluate((e) => Math.round(e.scrollTop))
+  const rest = await under()
+  expect(rest).toBeGreaterThanOrEqual(0)
+  expect(rest).toBeLessThan(100)
+  const before = await top()
+  expect(before).toBeGreaterThan(0)
+  await page.setViewportSize({ width: 360, height: 420 })
+  await expect.poll(top).toBeGreaterThan(before)
+  await expect.poll(under).toBe(rest)
+  // Shorter again from there, as when the emoji keyboard replaces the
+  // letters: measured from 420, not from the first height.
+  await page.setViewportSize({ width: 360, height: 340 })
+  await expect.poll(under).toBe(rest)
+  // Back to the full height, and the learner's scroll is not counted: the
+  // next answer is still followed (D21).
+  await page.setViewportSize({ width: 360, height: 760 })
+
+  // While the tutor writes a long answer, the page holds the learner's
+  // message at its top (D21); a shorter window leaves it there.
+  s.fake().respondWith(
+    tutor({
+      pieces: [text(long("next")), text(long("more")), question("Why?")],
+      holdMs: 1_500,
+    })
+  )
+  const box = page.getByRole("textbox", { name: "Your message" })
+  await box.fill("my answer")
+  await page.getByRole("button", { name: "Send" }).click()
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible()
+  await expect(page.locator("[data-entry]")).toHaveCount(7, { timeout: 15_000 })
+  const gap = () =>
+    page.evaluate(() => {
+      const a = document.querySelector("[data-slot=lesson-entries]")!
+      const mine = a.querySelectorAll('[data-entry="learner"]')
+      const m = mine[mine.length - 1] as HTMLElement
+      return Math.round(
+        m.getBoundingClientRect().top - a.getBoundingClientRect().top
+      )
+    })
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(24)
+  await page.setViewportSize({ width: 360, height: 420 })
+  await sleep(300)
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(24)
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible()
+})

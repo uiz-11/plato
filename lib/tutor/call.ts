@@ -58,8 +58,10 @@ export interface CallDeps {
 
 interface Running {
   abort: AbortController
-  why: "stop" | "silent" | null
+  /** Why it was aborted: Stop, silence, or its subject deleted (v2.3 D1). */
+  why: "stop" | "silent" | "deleted" | null
   done: Promise<void>
+  lessonId: string
 }
 
 const g = globalThis as {
@@ -76,6 +78,21 @@ export function runningCalls(): ReadonlySet<string> {
 export async function idle(): Promise<void> {
   while (calls().size)
     await Promise.all([...calls().values()].map((c) => c.done))
+}
+
+/**
+ * Aborts every running call of a lesson in `lessonIds`, for a subject being
+ * deleted: it saves nothing and asks nothing more (v2.3 D1, D2). How many.
+ */
+export function abortLessons(lessonIds: ReadonlySet<string>): number {
+  let n = 0
+  for (const r of calls().values()) {
+    if (!lessonIds.has(r.lessonId)) continue
+    r.why = "deleted"
+    r.abort.abort()
+    n++
+  }
+  return n
 }
 
 /** Ends the running call `callId` with Stop; false if it is not running (D10). */
@@ -145,6 +162,7 @@ export function startCall(
     abort: new AbortController(),
     why: null,
     done: Promise.resolve(),
+    lessonId,
   }
   calls().set(id, running)
   running.done = run(deps, lessonId, id, running, opts)
@@ -191,6 +209,8 @@ async function run(
     if (silence) clearTimeout(silence)
     // The real clock, so a frozen test clock does not freeze it (D8).
     silence = setTimeout(() => {
+      // A delete that came first stays a delete (v2.3 D2).
+      if (self.why === "deleted") return
       self.why = "silent"
       self.abort.abort()
     }, limit)
@@ -260,7 +280,8 @@ async function run(
     )
     if (silence) clearTimeout(silence)
     // Stop that landed after the last chunk still ends the turn as stopped (D10).
-    if (self.why === "stop") throw new DOMException("Stopped", "AbortError")
+    if (self.why === "stop" || self.why === "deleted")
+      throw new DOMException("Stopped", "AbortError")
     if (restartedAfterPiece)
       throw new Error("The stream started again after a piece was saved")
     // A provider that sent no argument deltas still gave the whole call.
@@ -351,6 +372,8 @@ async function run(
       kickAfter(deps)
   } catch (error) {
     if (silence) clearTimeout(silence)
+    // The subject was deleted: no turn, no failure, no follow-up (v2.3 D2).
+    if (self.why === "deleted") return
     if (self.why === "stop") {
       endTurn(
         deps,

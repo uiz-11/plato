@@ -20,7 +20,8 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-import { subjectWords } from "./words"
+import { useWords } from "@/components/plato/words"
+import { keepEnd } from "@/lib/words/fit"
 
 async function post(subjectId: string, action: string) {
   const res = await fetch(
@@ -96,6 +97,7 @@ export function FixConnectionDialog({
   open: boolean
   onClose: () => void
 }) {
+  const w = useWords()
   return (
     <AlertDialog
       open={open}
@@ -105,21 +107,23 @@ export function FixConnectionDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{subjectWords.fixTitle}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {keepEnd(w["dialogs.fixYourChatgptConnection"])}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {subjectWords.fixText}
+            {w["dialogs.platoNeedsItToContinue"]}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <Button variant="outline" onClick={onClose}>
-            {subjectWords.notNow}
+            {w["dialogs.notNow"]}
           </Button>
           <Link
             href="/settings/connections"
             className={buttonVariants()}
             onClick={onClose}
           >
-            {subjectWords.goToSettings}
+            {w["dialogs.goToSettings"]}
           </Link>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -131,7 +135,8 @@ export interface BlockButtonProps {
   subjectId: string
   /** The unended lesson, for Continue. */
   lessonId: string | null
-  label: "Continue" | "Start" | "Try again"
+  /** The action, as the list's key (D25). */
+  label: "continue" | "start" | "tryAgain"
   /** Only the first block's Start or Continue is black (D87). */
   black: boolean
   connected: boolean
@@ -146,6 +151,7 @@ export function BlockButton({
   connected,
   className,
 }: BlockButtonProps) {
+  const w = useWords()
   const router = useRouter()
   const [fix, setFix] = useState(false)
   const busy = useRef(false)
@@ -155,18 +161,18 @@ export function BlockButton({
     if (busy.current) return
     // Without ChatGPT, Start and Continue open the dialog and nothing starts;
     // Try again runs the job, which then stops as not connected (D85).
-    if (label !== "Try again" && !connected) {
+    if (label !== "tryAgain" && !connected) {
       setFix(true)
       return
     }
-    if (label === "Continue" && lessonId) {
+    if (label === "continue" && lessonId) {
       router.push(`/lesson/${lessonId}`)
       return
     }
     busy.current = true
     setPending(true)
     try {
-      if (label === "Start") {
+      if (label === "start") {
         const r = await post(subjectId, "start")
         if (r.lessonId) router.push(`/lesson/${r.lessonId}`)
         else router.refresh()
@@ -185,12 +191,12 @@ export function BlockButton({
   return (
     <>
       <Button
-        variant={black && label !== "Try again" ? "default" : "outline"}
+        variant={black && label !== "tryAgain" ? "default" : "outline"}
         onClick={onClick}
         disabled={pending}
         className={cn("h-11 px-4 text-sm md:h-9", className)}
       >
-        {label}
+        {w[`today.${label}`]}
       </Button>
       <FixConnectionDialog open={fix} onClose={() => setFix(false)} />
     </>

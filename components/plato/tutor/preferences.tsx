@@ -19,6 +19,7 @@ import { useLanguage, useWords } from "@/components/plato/words"
 import { Button } from "@/components/ui/button"
 import { MEMORY_LIMIT, countText } from "@/lib/tutor/text-count"
 import type { Language } from "@/lib/words"
+import { keepEnd } from "@/lib/words/fit"
 
 // The Preferences tab (v2 T009; wireframes F, S8; decisions D54 to D60). The
 // two texts live in a provider in the tabs' layout so that changing tabs
@@ -168,7 +169,7 @@ function Box({
   return (
     <div className="flex flex-col">
       <label htmlFor={id} className="mb-2 text-base font-medium">
-        {label}
+        {keepEnd(label)}
       </label>
       <textarea
         id={id}
@@ -259,7 +260,7 @@ function LanguageSelect() {
   return (
     <div className="flex flex-col">
       <label htmlFor={id} className="mb-2 text-base font-medium">
-        {W["preferences.language"]}
+        {keepEnd(W["preferences.language"])}
       </label>
       <select
         id={id}
@@ -267,7 +268,7 @@ function LanguageSelect() {
         onChange={(e) => pick(e.target.value as Language)}
         aria-invalid={failed || undefined}
         aria-describedby={failed ? `${id}-failed` : undefined}
-        className="min-h-11 w-full rounded-lg border bg-background px-3 text-base focus-ring md:min-h-9 md:text-sm"
+        className="h-11 w-full rounded-lg border bg-background px-3 text-base focus-ring md:h-9 md:text-sm"
       >
         <option value="en" lang="en">
           {W["preferences.english"]}
@@ -289,12 +290,7 @@ function LanguageSelect() {
   )
 }
 
-export function PreferencesForm({
-  languageSelect = false,
-}: {
-  /** Draws the Language select: only with test hooks, until T003 (D11). */
-  languageSelect?: boolean
-}) {
+export function PreferencesForm() {
   const s = useStore()
   const W = useWords()
   const learner = useRef<HTMLTextAreaElement>(null)
@@ -316,7 +312,7 @@ export function PreferencesForm({
         if (first) focusBox(first)
       }}
     >
-      {languageSelect && <LanguageSelect />}
+      <LanguageSelect />
       <Box kind="learner" label={W["preferences.learner"]} boxRef={learner} />
       <Box kind="notes" label={W["preferences.notes"]} boxRef={notes} />
       <div className="flex items-center gap-3">

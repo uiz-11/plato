@@ -22,6 +22,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
+import { useWords } from "@/components/plato/words"
 import type { Cite } from "@/lib/tutor/page-state"
 import { cn } from "@/lib/utils"
 
@@ -38,10 +39,13 @@ function Body({
   cite: Cite
   sheet?: boolean
 }): ReactNode {
+  const w = useWords()
   return (
     <>
       {!sheet && (
-        <div className="text-xs text-muted-foreground">Source {cite.n}</div>
+        <div className="text-xs text-muted-foreground">
+          {w["source.number"](cite.n)}
+        </div>
       )}
       <div className="font-semibold">{cite.title}</div>
       {cite.passage && (
@@ -55,7 +59,7 @@ function Body({
         rel="noopener noreferrer"
         className="text-sm underline underline-offset-2"
       >
-        Open {cite.site}
+        {w["source.open"](cite.site)}
       </a>
     </>
   )
@@ -64,8 +68,9 @@ function Body({
 /** The number of one fact's source; nothing when the fact is not in this lesson's material. */
 export function SourceMark({ fact }: { fact: string }): ReactNode {
   const cite = useContext(CitesContext)[fact]
+  const w = useWords()
   if (!cite) return null
-  const label = `Source ${cite.n}`
+  const label = w["source.number"](cite.n)
   return (
     <>
       <span className="md:hidden">
@@ -103,7 +108,7 @@ export function SourceMark({ fact }: { fact: string }): ReactNode {
             className="w-[360px] max-w-[calc(100vw-2rem)] gap-2 p-4"
           >
             <PopoverPrimitive.Close
-              aria-label="Close"
+              aria-label={w["names.close"]}
               className="absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded-md hover:bg-muted"
             >
               <XIcon className="size-4" />

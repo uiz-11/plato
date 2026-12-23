@@ -18,7 +18,7 @@ import {
 
 import { draftKey, idFor, type SendId } from "@/lib/tutor/draft"
 import { draftStore } from "@/lib/tutor/draft-store"
-import { followTarget, stopsFollowing } from "@/lib/tutor/follow"
+import { followTarget, keepOnShrink, stopsFollowing } from "@/lib/tutor/follow"
 import {
   boxView,
   hasText,
@@ -32,9 +32,10 @@ import { Entry } from "./entries"
 import { LessonBox } from "./lesson-box"
 import { useLessonStream } from "./use-lesson-stream"
 import { usePresence } from "./use-presence"
-import { lessonTitle } from "@/lib/tutor/title"
+import { lessonHeader } from "@/lib/tutor/title"
+import { langOf } from "@/lib/words/lang"
 import { CitesContext } from "./source-mark"
-import { words } from "./words"
+import { useWords } from "@/components/plato/words"
 
 export interface LessonPageProps {
   lessonId: string
@@ -62,6 +63,7 @@ async function post(lessonId: string, action: string, body: unknown) {
 }
 
 export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
+  const w = useWords()
   const router = useRouter()
   const [page, dispatch] = useReducer(pageReducer, {
     entries,
@@ -190,6 +192,38 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
     lastTop.current = target
     el.scrollTop = target
   }, [page.entries, learnerCount])
+  // A shorter area, as when the phone's keyboard comes up, keeps its bottom
+  // edge, or D21's place while it follows the writing (D169).
+  const writing = useRef(false)
+  const isWriting = view.row === "writing"
+  useEffect(() => {
+    writing.current = isWriting
+  }, [isWriting])
+  useEffect(() => {
+    const el = area.current
+    if (!el) return
+    let height = el.clientHeight
+    const observer = new ResizeObserver(() => {
+      const now = el.clientHeight
+      if (now < height) {
+        const mine = el.querySelectorAll<HTMLElement>('[data-entry="learner"]')
+        const last = mine[mine.length - 1]
+        const target = keepOnShrink({
+          before: height,
+          after: now,
+          content: el.scrollHeight,
+          scrollTop: el.scrollTop,
+          lastMessageTop: last ? last.offsetTop : el.scrollHeight,
+          following: writing.current && following.current,
+        })
+        lastTop.current = target
+        el.scrollTop = target
+      }
+      height = now
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const onScroll = () => {
     const el = area.current
     if (!el) return
@@ -205,23 +239,32 @@ export function LessonPage({ lessonId, entries, state }: LessonPageProps) {
     router.push("/")
   }
 
+  const head = lessonHeader(
+    w,
+    page.state.subjectName,
+    page.state.number,
+    page.state.started
+  )
   return (
     <CitesContext.Provider value={page.state.cites}>
       <div className="flex h-svh flex-col overflow-hidden">
         <header className="flex h-[54px] shrink-0 items-center gap-3 border-b px-4">
           <button
             type="button"
-            aria-label={words.leave}
+            aria-label={w["names.leaveTheLesson"]}
             onClick={leave}
-            className="inline-flex size-11 items-center justify-center rounded-lg focus-ring"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg focus-ring"
           >
             <XIcon className="size-5" />
           </button>
-          <h1 className="truncate text-base font-semibold">
-            {lessonTitle(
-              page.state.subjectName,
-              page.state.number,
-              page.state.started
+          <h1 className="flex min-w-0 gap-x-1 text-base font-semibold">
+            <span lang={langOf(head.name)} className="min-w-0 truncate">
+              {head.name}
+            </span>
+            {head.rest && (
+              <span className="shrink-0 whitespace-nowrap">
+                {head.rest.trimStart()}
+              </span>
             )}
           </h1>
         </header>

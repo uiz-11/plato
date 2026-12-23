@@ -8,6 +8,7 @@ import { now as clockNow, timeZone } from "@/lib/clock"
 import { addDays, learningDay } from "@/lib/engine/day"
 import { removeOldCopies } from "@/lib/upgrade/courses"
 
+import { cleanUpPending } from "./clean"
 import { backupNameAt, backupTimeOf } from "./files"
 
 // The daily backup of the always-on service (v1.6 FR-008, D24 to D30): at
@@ -102,7 +103,8 @@ export class DailyBackup {
 
   /** One look: starts today's backup if there is none and none was tried. */
   async check(): Promise<void> {
-    if (this.active) return
+    // The clean-up after a delete comes first; the next check tries (v2.3 D11).
+    if (this.active || cleanUpPending()) return
     const { now, zone, log } = this.deps
     const at = now()
     const day = learningDay(at, zone())

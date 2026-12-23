@@ -13,8 +13,12 @@ import {
   type SubjectBlock,
 } from "@/lib/tutor/today"
 
+import { words } from "@/lib/words"
+import { getLanguage } from "@/lib/words/saved"
+
 import { BlockButton } from "./subject-block"
-import { words, subjectWords as W } from "./words"
+import { keepEnd, Nowrap } from "@/lib/words/fit"
+import { langOf } from "@/lib/words/lang"
 
 const linkClass = "rounded-sm underline underline-offset-4 focus-ring"
 
@@ -25,23 +29,24 @@ export function BlockWords({
   block: SubjectBlock
   where: "today" | "bar"
 }) {
-  const w = blockWords(block, where)
+  const w = words(getLanguage())
+  const b = blockWords(w, block, where)
   return (
     <p data-slot="block-words" className="text-sm text-muted-foreground">
-      {w.text}
-      {w.link === "manageUsage" && (
+      {block.row === "ready" ? <Nowrap>{b.text}</Nowrap> : b.text}
+      {b.link === "manageUsage" && (
         <>
           {" "}
           <ManageUsageLink className={linkClass}>
-            {W.manageUsage}
+            {w["connections.manageUsage"]}
           </ManageUsageLink>
         </>
       )}
-      {w.link === "openSettings" && (
+      {b.link === "openSettings" && (
         <>
           {" "}
           <Link href="/settings/connections" className={linkClass}>
-            {W.openSettings}
+            {w["underBox.openSettings"]}
           </Link>
         </>
       )}
@@ -84,7 +89,8 @@ export function SubjectBlockView({
   first: boolean
   connected: boolean
 }) {
-  const name = block.name ?? words.newSubject
+  const w = words(getLanguage())
+  const name = block.name ?? w["lesson.newSubject"]
   return (
     <section
       data-slot="subject-block"
@@ -93,18 +99,30 @@ export function SubjectBlockView({
       className="flex flex-col items-start border-b pb-6 last:border-b-0"
     >
       <div className="flex w-full items-center justify-between gap-3">
-        <h2 className="text-sm font-medium text-muted-foreground">{name}</h2>
+        <h2
+          lang={langOf(name)}
+          className="min-w-0 truncate text-sm font-medium text-muted-foreground"
+        >
+          {name}
+        </h2>
         {block.notes && (
           <Link
             href={`/subject/${block.subjectId}`}
             className="inline-flex min-h-11 items-center gap-0.5 rounded-sm text-sm focus-ring md:min-h-0"
           >
-            {W.notes}
+            {w["today.notes"].replace(/\s*›$/, "")}
             <ChevronRightIcon aria-hidden className="size-4" />
           </Link>
         )}
       </div>
-      <h3 className="mt-1.5 text-base font-semibold">{blockTitle(block)}</h3>
+      <h3
+        lang={
+          block.title.kind === "lesson" ? langOf(block.title.text) : undefined
+        }
+        className="mt-1.5 text-base font-semibold"
+      >
+        {keepEnd(blockTitle(w, block))}
+      </h3>
       <div className="mt-1.5">
         <BlockWords block={block} where="today" />
       </div>

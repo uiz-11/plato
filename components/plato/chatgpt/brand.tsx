@@ -1,8 +1,11 @@
+"use client"
+
 import type { ComponentProps } from "react"
 import Image from "next/image"
 
 import { MANAGE_USAGE_URL } from "@/lib/chatgpt/provider"
 import { cn } from "@/lib/utils"
+import { useWords } from "@/components/plato/words"
 
 // OpenAI's approved Sign in with ChatGPT branding (spec FR-005; research:
 // Branding): the vendored logo, the Continue with ChatGPT button and the
@@ -63,6 +66,7 @@ export function ContinueWithChatGPT({
   opensChatGPT?: boolean
   size?: "default" | "sm"
 }) {
+  const w = useWords()
   return (
     <button
       type="button"
@@ -78,8 +82,10 @@ export function ContinueWithChatGPT({
     >
       <ChatGPTLogo invert className={size === "sm" ? "size-4" : undefined} />
       <span>
-        Continue with ChatGPT
-        {opensChatGPT && <span className="sr-only"> (opens ChatGPT)</span>}
+        {w["connections.continueWithChatgpt"]}
+        {opensChatGPT && (
+          <span className="sr-only"> {w["names.opensChatgpt"]}</span>
+        )}
       </span>
     </button>
   )
@@ -88,11 +94,12 @@ export function ContinueWithChatGPT({
 /** A link to ChatGPT usage settings, in a new tab (FR-005, FR-012). */
 export function ManageUsageLink({
   className,
-  children = "Manage usage",
+  children,
 }: {
   className?: string
   children?: React.ReactNode
 }) {
+  const w = useWords()
   return (
     <a
       href={MANAGE_USAGE_URL}
@@ -103,8 +110,8 @@ export function ManageUsageLink({
         className
       )}
     >
-      {children}
-      <span className="sr-only"> (opens ChatGPT)</span>
+      {children ?? w["connections.manageUsage"]}
+      <span className="sr-only"> {w["names.opensChatgpt"]}</span>
     </a>
   )
 }
@@ -116,6 +123,7 @@ export function ManageUsageLink({
  * and is clipped; 4 px are left for the link's focus ring.
  */
 export function PlanUsage({ className }: { className?: string }) {
+  const w = useWords()
   return (
     <span
       data-slot="plan-usage"
@@ -124,7 +132,7 @@ export function PlanUsage({ className }: { className?: string }) {
       <span className="flex min-w-0 flex-wrap items-center gap-x-[14.4px] [clip-path:inset(-4px)]">
         <span className="inline-flex items-center gap-1.5">
           <ChatGPTLogo className="size-3.5" />
-          Using ChatGPT plan
+          {w["underBox.usingChatgptPlanManageUsage"].split(" · ")[0]}
         </span>
         {/* 44 px to tap on a phone; a sentence's link keeps its size (#189).
             The dot has no words for a screen reader. */}

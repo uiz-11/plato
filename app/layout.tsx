@@ -5,10 +5,11 @@ import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { LanguageProvider } from "@/components/plato/words"
+import { htmlLang } from "@/lib/words/lang"
 import { getLanguage } from "@/lib/words/saved"
 import { cn } from "@/lib/utils"
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" })
 
 const fontMono = Geist_Mono({
   subsets: ["latin"],
@@ -16,7 +17,7 @@ const fontMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: { default: "Plato", template: "%s · Plato" },
+  title: "Plato",
 }
 
 // The saved language is read for every request, so the build never fixes one
@@ -31,7 +32,7 @@ export default function RootLayout({
   const language = getLanguage()
   return (
     <html
-      lang={language === "zh" ? "zh-Hans" : "en"}
+      lang={htmlLang(language)}
       data-language={language}
       suppressHydrationWarning
       className={cn(
