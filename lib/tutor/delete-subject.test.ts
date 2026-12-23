@@ -68,6 +68,8 @@ const MIN = 60_000
 const DIGITS = "482913"
 const A = {
   firstName: `Mesh"网格 one`,
+  // A point once long enough for pages of its own, then shortened.
+  oldPoint: `An old long point"旧要点 ${DIGITS}`,
   name: `Mesh"网格 ${DIGITS}`,
   point: `Gateways"入口 ${DIGITS}`,
   answer: `My answer"答案 ${DIGITS}`,
@@ -334,6 +336,15 @@ async function seedThroughPlato(): Promise<void> {
   db.$client.pragma("secure_delete = OFF")
   setName(db, "s1", A.firstName)
   setName(db, "s1", A.name)
+  // Its overflow pages go to the free list unzeroed; only VACUUM drops them.
+  db.update(point)
+    .set({ text: `${A.oldPoint} ${"x".repeat(12_000)}` })
+    .where(eq(point.id, "p2"))
+    .run()
+  db.update(point)
+    .set({ text: "Routing rules" })
+    .where(eq(point.id, "p2"))
+    .run()
   db.$client.pragma("secure_delete = ON")
   fake.respondWith(
     search(A.url),
@@ -368,11 +379,12 @@ describe("SC-001: what is left", () => {
   it("leaves no planted value of the subject in any row or file, and the rest byte for byte", async () => {
     await seedThroughPlato()
     // Every planted value is there before, in a row (the search works).
-    // The first name is only in freed space by now: no row holds it.
+    // The first name and the old point are only in freed space by now.
+    const freed = [A.firstName, A.oldPoint]
     expect(
       new Set(inRows(deletedValues).map((h) => h.split(" in ")[0]))
-    ).toEqual(new Set(deletedValues.filter((v) => v !== A.firstName)))
-    expect(inFiles([A.firstName]).length).toBeGreaterThan(0)
+    ).toEqual(new Set(deletedValues.filter((v) => !freed.includes(v))))
+    for (const v of freed) expect(inFiles([v]).length, v).toBeGreaterThan(0)
     const backup = join(
       dataDir(),
       "backups",
