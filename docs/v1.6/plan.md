@@ -252,7 +252,7 @@ On 1.6 (2). Each row is her short report; nothing here was seen on the computer.
 | Plato following the phone, the phone switched between light and dark with the sheet open: the bar, the sheet and the page change together (D52) | Passed (her report): they changed together. The direction or directions she switched are not recorded. |
 | The loading pill (D46) in the looks above | **Not seen.** She did not mention it. It shows only when the sheet is still empty after 2 s, which a fast connection may never do. Not counted as checked here; T006's tests cover it. |
 
-**Closing v1.6.** T007 is ticked on this record. T011 is ticked on the agreement to accept as passed what had no direct check: the two SC-001 checks with test evidence only, and the public-address result on her word. Also her decision: VoiceOver reading "Still can't reach Plato." is not tested (above). The loading pill and the parts of the sheet she did not name are written as not seen or not named, above.
+**Closing v1.6.** T007 is ticked on this record. T011 is ticked on the agreement to accept as passed what had no direct check: the two SC-001 checks with test evidence only, and the public-address result on her word. Also agreed: VoiceOver reading "Still can't reach Plato." is not tested (above). The loading pill and the parts of the sheet she did not name are written as not seen or not named, above.
 
 ## Open questions
 

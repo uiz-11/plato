@@ -99,7 +99,7 @@ A second press while deleting does nothing on the page (FR-001); a second reques
 
 ### The subject's page (FR-001, FR-003)
 
-The storyboard's design: a "more" button after the subject's title opens a menu with one item, **Delete subject…**, in the destructive style, as Settings' ChatGPT card does. It is the same on the computer and in the phone app, which shows the web page. The maintainer chose this design.
+The storyboard's design: a "more" button after the subject's title opens a menu with one item, **Delete subject…**, in the destructive style, as Settings' ChatGPT card does. It is the same on the computer and in the phone app, which shows the web page.
 
 - **The question** — `AlertDialog`, naming the subject and saying that its outline, lessons, notes and sources are deleted and cannot be brought back. **Cancel** has the focus first. **Delete subject** is destructive.
 - **While deleting** — "Deleting…" on the button, both buttons disabled; a second press starts nothing.

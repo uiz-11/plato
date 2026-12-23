@@ -46,7 +46,7 @@ As a learner, I want to change what I asked for after seeing where the build wen
 
 As a learner, I want Plato to stop rating how well I know each concept, so that I'm not misled by a number that doesn't match what I know.
 
-**Why this priority** — The maintainer decided mastery should not be a visible concept: it is worked out from the review schedule and cannot accurately show what a learner knows.
+**Why this priority** — Mastery is not a visible concept: it is worked out from the review schedule and cannot accurately show what a learner knows.
 
 **Independent test** — Open Syllabus for a course with completed lessons and reviewed concepts, and check no mastery shows, then check the next review dates are as before.
 
@@ -73,7 +73,7 @@ As the maintainer, I want one way to build a course, so that the product has no 
 - A correction found while the learner is partway through the corrected lesson shows the next time the passage is shown.
 - Editing while the build is _Building_ is not offered; the learner pauses it first (v1.4 FR-005).
 - Deleting a course deletes its corrections with the rest of its content (v1.4 FR-009).
-- Upgrade: errors already in a course audit before v1.5 stay there and get no correction, as the maintainer decided; correcting them would spend plan usage on every course.
+- Upgrade: errors already in a course audit before v1.5 stay there and get no correction; correcting them would spend plan usage on every course.
 
 ## Requirements
 
