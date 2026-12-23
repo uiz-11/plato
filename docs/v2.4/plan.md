@@ -58,7 +58,7 @@ components/plato/tutor/   # the Looking it up… line
 ### A turn is a run of steps (FR-002)
 
 - `startCall` and `run` (`call.ts:102-386`) keep their jobs: one running call per turn, its `AbortController`, Stop, the silence limit, the success transaction, follow-ups and the closing turn. Inside `run`, the one `respond` becomes `Runner.run` of the agent with `maxTurns: 10` and the call's abort signal.
-- Plato's model for the SDK sends each step through `connection.respond` with `store: false`, `stream: true` (as `requestBody` already forces), `include: ["reasoning.encrypted_content"]`, `parallel_tool_calls: true`, and `reasoning` and `text.verbosity` set to what the SDK sends by default today, written out so an SDK update cannot change them. The next step's input is the whole run so far, with the reasoning items carried back; Plato never sends `previous_response_id`. Whether the plan accepts these requests is the probe of Open points.
+- Plato's model for the SDK sends each step through `connection.respond` with `store: false`, `stream: true` (as `requestBody` already forces), `include: ["reasoning.encrypted_content"]`, `parallel_tool_calls: true`, and `reasoning` and `text.verbosity` set to what the SDK sends by default today, written out so an SDK update cannot change them. The next step's input is the whole run so far, with the reasoning items carried back; Plato never sends `previous_response_id`. The probe showed plan usage accepts a step with two function calls at once and a next step that carries them back with their ids and `store: false` (Probe). It did not show reasoning items: at low effort the model returned none. If the plan refuses a step for a reasoning item, Plato drops reasoning items from that turn's later steps and sends it again once; T001's decisions settle how that refusal is recognised, and SC-004's real run is where it is first seen.
 - Each step's argument deltas of `page` go to the same `PieceScanner` as today (`call.ts:217-228`), so pieces are saved and shown as they stream. A step may hold a `page` call and lookups at once; pieces are saved, then the lookups run.
 - The turn ends when a step asks for no lookup, or when a question is saved (v2 D7), as today. The 10th step is sent with the `page` tool only and `tool_choice` set to it, with a developer line: nothing more can be looked up in this turn; write with what you have, and say what you could not check.
 - The first meeting, the closing turn of v2 FR-006 and the follow-up that asks for a question go on with `page` only, as one step. A turn Plato starts again (after a failure, after ChatGPT reconnects, the follow-up of `MAX_FOLLOW_UPS`) is a new run with its own 10 steps.
@@ -76,9 +76,9 @@ The tutor's lesson file (`tutor/lesson.md`) gains a short section in FR-001's or
 ### Search (FR-003, FR-008)
 
 - A search is one `connection.respond` call with `tools: [{ type: "web_search" }]` and `include: ["web_search_call.action.sources"]`, as preparing's first step uses (`prepare.ts:233-241`). Plato reads the sources of the `web_search_call` items, drops duplicates by the same-page rule, keeps the first `SEARCH_RESULTS`, and gives only those to the tutor: the cut is Plato's, not a parameter it hopes the tool obeys.
-- `SEARCH_RESULTS` is the number of sources the hosted search returns by default, measured by the probe (Open points), written as a constant (the maintainer's pick).
-- A search has its own time limit, `SEARCH_MS` (Open points; the probe records how long one took). When it passes, the call is aborted and the lookup fails. A search the account refuses (`refusedSearch` in `prepare.ts:51-57`) is recorded as refused, and the tutor is told search is not available.
-- The search's usage is added to the turn's (A turn is a run of steps).
+- `SEARCH_RESULTS` = 13: the number of sources one hosted search returned by default in the probe (Probe), written as a constant (the maintainer's pick). A search that returns more is cut to 13; fewer are given as they are.
+- A search has its own time limit, `SEARCH_MS` = 30 s. The probe's search finished within a few seconds (read from the response ids' clock, not timed), so 30 s is several times that and still under v2's 90 s silence. When it passes, the call is aborted and the lookup fails. A search the account refuses (`refusedSearch` in `prepare.ts:51-57`) is recorded as refused, and the tutor is told search is not available.
+- The search's usage is added to the turn's (A turn is a run of steps). One search cost 8,384 input tokens in the probe, half of them cached: the hosted search reads its pages into its own call. The tutor's own step gets only the 13 addresses and titles.
 
 ### The same page (FR-003)
 
@@ -150,6 +150,16 @@ With the scripted tutor and fakes unless a line says otherwise. Each check that 
 - Size and time: a page at `WEB_LIMITS.bytes` is read and one byte over is not; a page answering at the time limit is read and one past is not; a search held past `SEARCH_MS` fails and the turn is written.
 - A page whose text asks the tutor to read an address no search returned: the scripted tutor asks for it and it is refused.
 
+## Probe
+
+Run once on 2026-12-23 with the maintainer's agreement, on a login separate from her own Plato, model `gpt-6.3-astra` (the account's first). Three requests, 8,817 input and 132 output tokens in all:
+
+- A step with two function tools and `parallel_tool_calls: true`, asked to search twice at once: two `function_call` items in one response; no reasoning item (0 reasoning tokens).
+- The next step with those calls and their outputs carried back, ids kept, `store: false`, `include: ["reasoning.encrypted_content"]`: accepted, answered with a message.
+- One hosted `web_search` with `include: ["web_search_call.action.sources"]`: one `web_search_call` with 13 sources; 8,384 input tokens (4,096 cached), 40 output.
+
+The model catalog, read without usage, lists each model's `context_window` (272,000 for `gpt-6.3-astra`) and `supports_parallel_tool_calls: true`.
+
 ## Open points
 
-- **The probe** (spec Assumptions: settled with one real call before this plan is final): whether plan usage accepts a step with two function calls at once and the next step carrying the reasoning items back with `store: false`; and how many sources one hosted search returns, and how long it takes. It is one script, three or four requests, with a hard cap of 60,000 input tokens, run once on a login separate from the maintainer's own Plato. Its results fill `SEARCH_RESULTS` and `SEARCH_MS`, and say whether reasoning items are carried back with their ids.
+- Whether plan usage accepts reasoning items carried back with `store: false` (Probe: none was returned). The fallback is in A turn is a run of steps.
