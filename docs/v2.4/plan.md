@@ -76,7 +76,7 @@ The tutor's lesson file (`tutor/lesson.md`) gains a short section in FR-001's or
 ### Search (FR-003, FR-008)
 
 - A search is one `connection.respond` call with `tools: [{ type: "web_search" }]` and `include: ["web_search_call.action.sources"]`, as preparing's first step uses (`prepare.ts:243-254`). Plato reads the sources of the `web_search_call` items, drops duplicates by the same-page rule, keeps the first `SEARCH_RESULTS`, and gives only those to the tutor: the cut is Plato's, not a parameter it hopes the tool obeys.
-- `SEARCH_RESULTS` = 13: the number of sources one hosted search returned by default in the probe (Probe), written as a constant. A search that returns more is cut to 13; fewer are given as they are.
+- `SEARCH_RESULTS` = 13: the number of sources one hosted search returned by default in the probe (Probe), written as a constant. It is an upper bound from one sample: a search that returns more is cut to 13, and one that returns fewer is given as it is and is not a failure.
 - A search has its own time limit, `SEARCH_MS` = 30 s. The probe's search finished within a few seconds (read from the response ids' clock, not timed), so 30 s is several times that and still under v2's 90 s silence. When it passes, the call is aborted and the lookup fails. A search the account refuses (`refusedSearch` in `prepare.ts:51-57`) is recorded as refused, and the tutor is told search is not available.
 - The search's usage is added to the turn's (A turn is a run of steps). One search cost 8,384 input tokens in the probe, half of them cached: the hosted search reads its pages into its own call. The tutor's own step gets only the 13 addresses and titles.
 
@@ -88,21 +88,22 @@ One function, used for the search results, the kept sources and every `read_page
 
 - **The input limit** — `listModels` (`responses.ts:117`) also reads each model's `context_window` from the catalog, which lists it today (272,000 for the first model of the account used in the probe). The input limit of a step is that number minus `OUTPUT_ROOM`. A model with no `context_window` uses `FALLBACK_CONTEXT`, the smallest window in the catalog at the time of T001, written in the decisions.
 - **`OUTPUT_ROOM`** — 32,000 tokens, kept for the step's reasoning and its writing. A lesson call writes about 2,600 tokens today (v2's trial), so this is more than ten times that.
-- **Counting** — Plato counts one token per character of everything the step will send. That never undercounts (Chinese is about one token a character, English about four characters a token), so a request Plato lets through always fits, at the cost of refusing English pages somewhat early.
-- **Refusal** — Before a step's lookups are given to the tutor, Plato adds their results in the order the tutor asked for them while they fit; each one that does not is recorded as refused for room, and the tutor gets one line naming them. The turn goes on to write. A test hook, `PLATO_TUTOR_INPUT_LIMIT`, read only with `PLATO_TEST_HOOKS=1` like v2's silence hook (`lib/tutor/silence.ts`), sets a smaller limit so SC-002 can fill it with fake pages.
+- **Counting** — Plato counts the UTF-8 bytes of what the step will send, JSON escaping included. A token covers at least one byte, so this never undercounts, rare characters and emoji included; Chinese is counted about three times over and English about four. To keep that from eating the room, the part already sent in the previous step counts as that step's reported `input_tokens` plus `output_tokens`, and bytes are counted only for what is new (the lookups' results, the developer lines, the learner's message). With no reported usage (the first step of a lesson, or a step that failed), everything is counted in bytes. In the probe's second step the rule gives 691 (209 reported for the first step, 482 bytes of tool results) where 291 were reported.
+- **Refusal** — Before a step's lookups are given to the tutor, Plato goes through their results in the order the tutor asked for them and adds each one that still fits; one that does not is recorded as refused for room and skipped, and a smaller one after it is still added if it fits (the spec's "those that fit"). The tutor gets one line naming the refused ones. The turn goes on to write.
+- **The hook** — `PLATO_TUTOR_INPUT_LIMIT` sets a smaller input limit so SC-002 can fill it with fake pages. It has the whole contract of v2's silence hook (`lib/tutor/silence.ts`): read only with `PLATO_TEST_HOOKS=1`; set without it, or not a whole number, Plato does not start and says why (as `silenceProblem`). The limit used is the smaller of the hook and the model's own.
 
 ### Lookups at once, Stop and silence (FR-002, FR-005, spec Edge Cases)
 
-- The lookups of one step run at the same time, at most `PARALLEL_LOOKUPS` = 8 at once; more wait for a free place, in the order asked. Eight is above SC-003's six held reads, so all six are in flight.
+- The lookups of one step run at the same time, at most `PARALLEL_LOOKUPS` = 8 at once; more wait for a free place, in the order asked. The same address asked twice in one step, or while the first read is in flight, is read once and both get its result. Eight is above SC-003's six held reads, so all six are in flight.
 - Every lookup takes the turn's abort signal. **Stop** aborts the run, the step's model call and every lookup in flight; queued ones never start. After Stop, facts kept in this turn whose fact id no saved piece cites are removed from the material, and a source row added in this turn that no remaining fact names is deleted (spec Edge Cases).
 - A server that stops during a turn: at the next start v2 D13 marks the turn `failed` with `restart`, as today. In the same pass, its `lookup` rows with no `ended_at` get `failed` with `restart`, and Stop's clean-up runs for it (facts no saved piece cites and the sources they alone named are removed), so a half-kept fact is never left in the material.
 - v2's silence limit (`SILENCE_MS`, D8) counts only while Plato waits for the model: the timer is cleared when a step's lookups start, and set again when the next step is sent. A lookup is bounded by its own limit instead (`WEB_LIMITS.timeoutMs` for a page, `SEARCH_MS` for a search).
 
 ### Looking it up… (FR-005)
 
-- The turn row gains no column: the running call holds `looking`, the number of searches and page reads in flight. The stream's `state` event (`StateView`, `page-state.ts:28`) gains `looking: boolean`, true while that number is above 0 or between the end of one lookup and the next step's first piece or the turn's end, so two lookups in a row leave no gap. `wakeLesson` is called when it changes, so every tab sees it, and a reload reads it from the same running call.
+- `looking` is not stored: the running call holds it, as, the number of searches and page reads in flight. The stream's `state` event (`StateView`, `page-state.ts:28`) gains `looking: boolean`, true while that number is above 0 or between the end of one lookup and the next step's first piece or the turn's end, so two lookups in a row leave no gap. `wakeLesson` is called when it changes, so every tab sees it, and a reload reads it from the same running call.
 - The page draws the line where the tutor's next piece goes, as the wireframes' details say; `look_in_kept` never sets it.
-- v2 SC-010's first-piece time: a turn that made a web lookup records the time to its first `looking` instead, in a new field of the turn's record, so SC-010 can be read from it.
+- v2 SC-010's first-piece time: a turn that made a web lookup records the time to its first `looking` instead, stored with the turn; where (a column of `turn`, beside today's first-piece time) is settled in T003's decisions. SC-010 is read from it.
 
 ### The record (FR-007)
 
@@ -111,6 +112,7 @@ A `lookup` table: `id`, `turn_id` (cascade), `step`, `kind` (`write`, `kept`, `s
 ### Bounds (spec Assumptions)
 
 - Each step sends at most the input limit, so a lesson's input is at most 30 turns × 10 steps × the input limit: with today's first model, 30 × 10 × 240,000 = 72 million tokens. The closing turn and follow-ups each add one step of at most the same.
+- **SC-004's cap** — `PLATO_TUTOR_USAGE_CAP`, a hook with the same contract as the input limit's, makes the run stop the lesson as **Stop** does before any step or search whose counted input would take the lesson's recorded input plus output tokens over it. It is set only for SC-004's run.
 - For comparison, the spec's one-lookup-per-step case is about 29 million, and the costliest lesson so far about 240,000 (spec Assumptions).
 
 ## Cases to run
@@ -120,35 +122,40 @@ With the scripted tutor and fakes unless a line says otherwise. Each check that 
 ### SC-001 — Where an answer comes from
 
 - The three questions of SC-001 with a subject whose kept passages hold one fact not in the lesson's material: the scripted tutor's request holds the material fact; the kept fact comes from `look_in_kept` with no search or page request (the fake search and page server record zero requests, beside a run where they record one); the new fact makes one search and one page request, `keep_fact` with a quote on the page gives an id whose source number opens the kept source, and a quote not on the page is refused with no id and no number.
-- A later lesson asks for the same fact: no page request. In one turn, the same address asked twice, and each variant of the same-page rule, make one page request.
+- A later lesson asks for the same fact: no page request. In one turn, the same address asked twice, and each variant of the same-page rule, make one page request; so does the same address asked twice in one step at the same time, with the first read held open (control: two different addresses make two).
 - A scripted tutor that searches first gets its search.
 
 ### SC-002 — Steps, room and the record
 
 - Each line of SC-002, counting the fake's calls and the record's rows, not the pieces: 3 searches and 5 reads, one a step, failures included, write in step 9; 2 searches then 6 reads in one step, all 8 with the same step number; the hook's small limit with more pages than fit, the first ones in asking order given, the rest `refused_room`, the turn written; `SEARCH_RESULTS` + 5 results from the fake search, the tutor given `SEARCH_RESULTS`; a tutor that keeps asking gets the 10th step with `page` only; the next message, and a run started again after a failure at step 4, start at step 1.
 - After deleting the subject (v2.3's path), no `lookup` row of it is left; v2.3's schema test passes with the table on its list.
-- A `read_page` for an address no search of the turn returned makes no request; one the search returned in an earlier turn makes none either.
+- A `read_page` for an address no search of the turn returned makes no request; one the search returned in an earlier turn makes none either. Control: an address this turn's search returned is fetched.
+- The record holds no page text and no search result: a page and a search result each carry a marker string; after the turn, no column of any `lookup` row of the turn, nor of `turn`, holds either (control: the marker is in the fake page server's response and in the fake search's).
 - A 10-step turn with 12 lookups counts as one message; the message at the limit gets the closing turn with no lookup; nor does the first meeting.
-- Mutations: the step count not checked (an 11th step is sent); the cut to `SEARCH_RESULTS` removed; the room check removed (the request goes over the hook's limit).
+- Room: a big result then a small one, with room for the small one only: the big one is `refused_room`, the small one given. A fake page of rare four-byte characters that fits by characters and not by bytes is refused for room. The hook: set without `PLATO_TEST_HOOKS=1`, or not a whole number, Plato does not start (one test per case, as silence's); a hook above the model's limit leaves the model's.
+- Mutations: the step count not checked (an 11th step is sent); the cut to `SEARCH_RESULTS` removed; the room check removed (the request goes over the hook's limit); bytes counted as characters (the rare-character page is given); the `PLATO_TEST_HOOKS === "1"` gate removed from the hook.
 
 ### SC-003 — Looking it up…, Stop and silence
 
 - As the spec's lines, in Playwright on two tabs and after a reload, with the fake search held open by the test. Mutations: `looking` not sent on a reload; the gap between two lookups not covered; the abort not passed to one of the six reads (it is still in flight after 1 s).
+- `look_in_kept` shows no **Looking it up…**; control: a web lookup in the same lesson shows it.
+- Nine reads in one step and Stop at once: the ninth never starts; control: without Stop it starts when one of the first eight ends. Mutations: no cap on lookups at once; the queue not cleared on Stop.
+- A lookup turn's time to its first `looking` is recorded for v2 SC-010, and a turn with no web lookup keeps its first-piece time.
 - Stop after one kept fact and during a second read: the cited source stays, nothing from the second is in `source` or the material.
-- A server killed while a page read is held open, then started: the turn is `failed` with `restart`, its open `lookup` row is `failed`, and a fact kept earlier in that turn but not cited is gone from the material and `source`; the fake's record shows no new call after the start.
+- A server killed while a page read is held open, then started: the turn is `failed` with `restart`, its open `lookup` row is `failed`, and a fact kept earlier in that turn but not cited is gone from the material and `source`; the fake's record shows no new call after the start, and held the turn's earlier calls before the kill.
 - The silence hook at 2 s and a page held 5 s within a 10 s page limit: the turn is written. Mutation: the timer not cleared during lookups (the turn fails as silent).
 
 ### SC-004 — The real tutor
 
-- Once, after the maintainer agrees to its usage, on a copy of a subject with kept passages, run by QA. The cap is 1,000,000 input tokens for the run, about four times the costliest lesson; reaching it is a fail. Read from the record and the page as the spec says; report the usage and the record.
+- Once, after the maintainer agrees to its usage, on a copy of a subject with kept passages, run by QA. The cap is 1,000,000 tokens, input and output, for the run, about four times the costliest lesson, enforced by `PLATO_TUTOR_USAGE_CAP` (Bounds); reaching it is a fail, and nothing is run again without the maintainer. Before the run, the cap is tested with the fake: it stops a lesson at a small cap, and does not stop one under it. Read from the record and the page as the spec says; report the usage and the record.
 
 ### SC-005 — Words
 
-- **Looking it up…** and 正在查资料… pass v2.1 SC-006's check, with the word list's rows added to `lib/words/list.ts`.
+- The two rows of the wireframes' word list (C), English and Chinese, pass v2.1 SC-006's check, added to `lib/words/list.ts`. `test/wireframes-b.ts` reads each release's word list by name: v2.1's B, v2.3's D (added by v2.3's T003) and v2.4's C. The list test compares `list.ts` with the union, and its mutation (a line in none of them) still fails.
 
 ### SC-006 — Addresses
 
-- Each address of SC-006 through `read_page`, from a fake search: none fetched (the local server records no request), each refusal in the record; a public address is fetched as the control. Most of these are already refused by `checkUrl` and the connect-time lookup of `web.ts`; T002 adds a test for each address form of the spec.
+- Each address of SC-006 through `read_page`, from a fake search: none fetched (the local server records no request), each refusal in the record; a public address is fetched as the control. Most of these are already refused by `checkUrl` and the connect-time lookup of `web.ts`; T002 adds a test for each address form of the spec. The refusal rows run with `fetchPublic`'s production `permitted` and real checks; only the control row widens `permitted`, for its own address. The two DNS rows (public when checked and private when connected; a redirect to a name that resolves to a private address) use a scripted `lookup` that counts calls and answers differently on the second, and assert it was called twice. Mutations: `permitted` widened for every address; `isPublicAddress` always true; one lookup trusted for the connection.
 - Size and time: a page at `WEB_LIMITS.bytes` is read and one byte over is not; a page answering at the time limit is read and one past is not; a search held past `SEARCH_MS` fails and the turn is written.
 - A page whose text asks the tutor to read an address no search returned: the scripted tutor asks for it and it is refused.
 

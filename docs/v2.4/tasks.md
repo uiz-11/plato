@@ -18,7 +18,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-002's lines on steps, the restarts, the message count, the closing turn and the first meeting, with a stand-in lookup tool that only records its calls; SC-002's room lines with the hook.
   - Every v2, v2.1 and v2.3 lesson test passes unchanged: a turn that looks nothing up is one step, with one `write` row.
   - The record is deleted with its subject; v2.3's schema test has the table on its cascading list.
-  - The hook answers as v2's silence hook does when `PLATO_TEST_HOOKS` is unset or `0`.
+  - Both hooks (`PLATO_TUTOR_INPUT_LIMIT`, `PLATO_TUTOR_USAGE_CAP`) answer as v2's silence hook does when `PLATO_TEST_HOOKS` is unset or `0`, and stop Plato's start as `silenceProblem` does; SC-002's room and hook lines and SC-004's cap test with the fake.
 
 ## Phase 2 — Lookups
 
@@ -26,16 +26,17 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-001 and SC-006, and SC-002's lines on results per search and addresses no search returned.
   - SC-003's Stop clean-up line, at the database: the cited source and fact stay, nothing else of the turn.
   - The restart line of SC-003's cases, at the database.
-  - Mutations: the cut to `SEARCH_RESULTS`; the same-page rule bypassed for one variant; `quoteFound` skipped in `keep_fact`; the turn's signal not passed to the page fetch.
+  - SC-002's line on the record holding no page text; SC-003's lines on the same address in one step and on nine reads with Stop.
+  - Mutations: the cut to `SEARCH_RESULTS`; the same-page rule bypassed for one variant; `quoteFound` skipped in `keep_fact`; the turn's signal not passed to the page fetch; SC-006's three.
 
 ## Phase 3 — The page
 
-- [ ] T003 [P] [US1] Looking it up… (plan: [Looking it up…](plan.md#looking-it-up-fr-005), and the waiting and abort rules of [Lookups at once, Stop and silence](plan.md#lookups-at-once-stop-and-silence-fr-002-fr-005-spec-edge-cases)). Needs T001 and the wireframes' details and word list; can run beside T002 with T001's stand-in tool held open. Settle in `decisions.md` before starting: when `looking` turns off between two lookups, the field for SC-010's time, and where the line sits in the page's text. Verify:
-  - SC-003 and SC-005, on the computer and the phone's layout, with keyboard and axe on the changed screen.
-  - v2's SC-010 test reads a lookup turn's time to `looking`.
+- [ ] T003 [P] [US1] Looking it up… (plan: [Looking it up…](plan.md#looking-it-up-fr-005), and the waiting and abort rules of [Lookups at once, Stop and silence](plan.md#lookups-at-once-stop-and-silence-fr-002-fr-005-spec-edge-cases)). Needs T001 and the wireframes' details and word list; can run beside T002 with T001's stand-in tool held open. Settle in `decisions.md` before starting: the column for SC-010's time, and how the code keeps `looking` on between two lookups and puts the line where the plan and the wireframes' details say. Verify:
+  - SC-003 and SC-005, on the computer and the phone's layout at 390 and 320 px wide, with keyboard and axe on the changed screen; at 320 px the line is one line in English and in Chinese.
+  - SC-003's line on SC-010's time; v2's SC-010 test reads a lookup turn's time to `looking`.
 
 ## Phase 4 — Release
 
 - [ ] T004 [US1] The real run and the release. Needs T002 and T003. Verify:
-  - SC-004, once, after the maintainer agrees to the usage; QA reports the usage and the record. A fail is the maintainer's call; nothing is run again without her.
+  - SC-004, once, after the maintainer agrees to the usage, with `PLATO_TUTOR_USAGE_CAP` at 1,000,000; QA reports the usage and the record. A fail is the maintainer's call; nothing is run again without her.
   - Every case of the plan passes on the merged `main`.
