@@ -67,6 +67,7 @@ async function ask<T>(
   name: string,
   input: string,
   schema: z.ZodType<T>,
+  signal: AbortSignal,
   extra: { tools?: Tool[]; include?: string[] } = {}
 ): Promise<T> {
   const { db } = deps
@@ -79,12 +80,18 @@ async function ask<T>(
     throw new OverTheCap(`Preparing used ${used} tokens, over its cap`)
   const registration = deps.connection.activeRegistrationId()
   if (!registration) throw new ConnectionUnavailable("not_connected")
-  const done = await deps.connection.respond(registration, {
-    instructions: readInstructions("prepare"),
-    input: [{ role: "user", content: input }],
-    text: jsonFormat(name, schema),
-    ...extra,
-  })
+  const done = await deps.connection.respond(
+    registration,
+    {
+      instructions: readInstructions("prepare"),
+      input: [{ role: "user", content: input }],
+      text: jsonFormat(name, schema),
+      ...extra,
+    },
+    { signal }
+  )
+  // The subject was deleted while the call ran: write nothing (v2.3 D4).
+  signal.throwIfAborted()
   const u = (done.usage ?? {}) as Record<string, unknown>
   const spent = Number(u.input_tokens ?? 0) + Number(u.output_tokens ?? 0)
   db.update(lesson)
@@ -121,7 +128,8 @@ function chosenPages(
  */
 export async function prepareBody(
   deps: CallDeps,
-  lessonId: string
+  lessonId: string,
+  signal: AbortSignal
 ): Promise<void> {
   const { db } = deps
   const l = db.select().from(lesson).where(eq(lesson.id, lessonId)).get()!
@@ -153,7 +161,8 @@ export async function prepareBody(
         lessonId,
         "facts_from_passages",
         `Task: facts from the passages kept.\nSubject: ${s.name ?? ""}\nPoints:\n${pointLines(points)}\nPassages:\n${passageLines.join("\n")}`,
-        Step1
+        Step1,
+        signal
       ),
       ids,
       named
@@ -168,7 +177,8 @@ export async function prepareBody(
       lessonId,
       s.name ?? "",
       lacking,
-      fetchedHere
+      fetchedHere,
+      signal
     )
     facts = [...facts, ...found.facts]
     cautions = found.cautions
@@ -216,7 +226,8 @@ async function searchAndRead(
   lessonId: string,
   subjectName: string,
   lacking: { id: string; text: string }[],
-  fetchedHere: Set<string>
+  fetchedHere: Set<string>,
+  signal: AbortSignal
 ): Promise<{ facts: Kept[]; cautions: string[] }> {
   const { db } = deps
   const none = { facts: [] as Kept[], cautions: [] as string[] }
@@ -235,6 +246,7 @@ async function searchAndRead(
         "find_pages",
         `Task: find pages.\nSubject: ${subjectName}\nPoints that need facts:\n${pointLines(lacking)}\nSearch the web and return at most ${MAX_PAGES} pages.`,
         Pages,
+        signal,
         {
           tools: [{ type: "web_search" }],
           include: ["web_search_call.action.sources"],
@@ -270,10 +282,13 @@ async function searchAndRead(
     if (!row) {
       let page
       try {
-        page = await (deps.fetchPage ?? fetchPublic)(p.url)
+        page = await (deps.fetchPage ?? fetchPublic)(p.url, { signal })
       } catch {
+        // A deleted subject stops here, not at the next page (v2.3 D4).
+        signal.throwIfAborted()
         continue
       }
+      signal.throwIfAborted()
       // Readable text first, then the cut, as in v1 (D15, D120): the first
       // 24,000 characters of a page's HTML are its menu and scripts.
       let text = page.text
@@ -307,7 +322,8 @@ async function searchAndRead(
     lessonId,
     "facts_from_pages",
     `Task: facts from pages.\nSubject: ${subjectName}\nPoints:\n${pointLines(lacking)}\n\n${lines.join("\n\n")}`,
-    Step3
+    Step3,
+    signal
   )
   return checkStep3(
     got,

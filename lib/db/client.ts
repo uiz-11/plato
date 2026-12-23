@@ -19,6 +19,9 @@ export function openDb(path: string): Db {
   const sqlite = new Database(path)
   sqlite.pragma("journal_mode = WAL")
   sqlite.pragma("foreign_keys = ON")
+  // Freed content is overwritten with zeros, so a deleted subject is not left
+  // in the file's free space (v2.3 D8).
+  sqlite.pragma("secure_delete = ON")
   // One process, but a backup or a second connection may hold the lock briefly.
   sqlite.pragma("busy_timeout = 5000")
   return immediateByDefault(drizzle({ client: sqlite, schema }))
