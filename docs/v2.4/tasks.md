@@ -1,0 +1,40 @@
+# Tasks: Plato v2.4
+
+**Input** — [v2.4 design documents](plan.md#documentation-this-feature)
+
+**Prerequisites** — [Specification](spec.md) and [implementation plan](plan.md) merged, with the probe's numbers in the plan; for T003, the wireframes' details and word list merged.
+
+**Tests** — The cases are in the plan's [Cases to run](plan.md#cases-to-run); a task names the ones it makes pass. Each new test fails when the behaviour it covers is removed, including its call site. A test that something did not happen first shows that its cause did. No task but T004 spends ChatGPT usage.
+
+**Organization** — The loop of steps comes first, with the record and the room check; then the lookups; then what the page shows. The real run and the release close the work.
+
+## Format
+
+Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 from D60.
+
+## Phase 1 — Steps
+
+- [ ] T001 [US1] A turn is a run of steps (plan: [A turn is a run of steps](plan.md#a-turn-is-a-run-of-steps-fr-002), [Room in the input](plan.md#room-in-the-input-fr-002), [The record](plan.md#the-record-fr-007), and the silence rule of [Lookups at once, Stop and silence](plan.md#lookups-at-once-stop-and-silence-fr-002-fr-005-spec-edge-cases)). Settle in `decisions.md` before starting: the SDK's version and how Plato's model hands it each step's events, what the scripted tutor learns (tool calls, several at once, reasoning items), the 10th step's request, the record's columns and indexes, `FALLBACK_CONTEXT`, the hook's checks, and how a lookup tool plugs in (T002 and T003 build on it). Verify:
+  - SC-002's lines on steps, the restarts, the message count, the closing turn and the first meeting, with a stand-in lookup tool that only records its calls; SC-002's room lines with the hook.
+  - Every v2, v2.1 and v2.3 lesson test passes unchanged: a turn that looks nothing up is one step, with one `write` row.
+  - The record is deleted with its subject; v2.3's schema test has the table on its cascading list.
+  - The hook answers as v2's silence hook does when `PLATO_TEST_HOOKS` is unset or `0`.
+
+## Phase 2 — Lookups
+
+- [ ] T002 [US1] The four tools, search and the same page (plan: [The tools](plan.md#the-tools-fr-001-fr-003-fr-004), [Search](plan.md#search-fr-003-fr-008), [The same page](plan.md#the-same-page-fr-003), Stop's clean-up in [Lookups at once, Stop and silence](plan.md#lookups-at-once-stop-and-silence-fr-002-fr-005-spec-edge-cases)). Needs T001. Before its decisions, QA writes the case list for `look_in_kept`'s match rule (English and Chinese, full-width forms, words split across a line). Settle in `decisions.md` before starting: the match rule from that list, the lesson file's new section, a fact with no point in the material lines, the order of saving pieces and running lookups in one step, and what each refusal tells the tutor. Verify:
+  - SC-001 and SC-006, and SC-002's lines on results per search and addresses no search returned.
+  - SC-003's Stop clean-up line, at the database: the cited source and fact stay, nothing else of the turn.
+  - Mutations: the cut to `SEARCH_RESULTS`; the same-page rule bypassed for one variant; `quoteFound` skipped in `keep_fact`; the turn's signal not passed to the page fetch.
+
+## Phase 3 — The page
+
+- [ ] T003 [P] [US1] Looking it up… (plan: [Looking it up…](plan.md#looking-it-up-fr-005), and the waiting and abort rules of [Lookups at once, Stop and silence](plan.md#lookups-at-once-stop-and-silence-fr-002-fr-005-spec-edge-cases)). Needs T001 and the wireframes' details and word list; can run beside T002 with T001's stand-in tool held open. Settle in `decisions.md` before starting: when `looking` turns off between two lookups, the field for SC-010's time, and where the line sits in the page's text. Verify:
+  - SC-003 and SC-005, on the computer and the phone's layout, with keyboard and axe on the changed screen.
+  - v2's SC-010 test reads a lookup turn's time to `looking`.
+
+## Phase 4 — Release
+
+- [ ] T004 [US1] The real run and the release. Needs T002 and T003. Verify:
+  - SC-004, once, after the maintainer agrees to the usage; QA reports the usage and the record. A fail is the maintainer's call; nothing is run again without her.
+  - Every case of the plan passes on the merged `main`.
