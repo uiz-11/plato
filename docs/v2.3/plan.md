@@ -68,12 +68,12 @@ So FR-002's second step, "the subject's files go next; if Plato is stopped befor
 
 ### Leaving nothing in the file (FR-002, SC-001)
 
-SQLite keeps deleted content in freed pages of the database file and in the write-ahead log until those are reused or checkpointed, so a search of the data folder would still find the title.
+SQLite keeps deleted content in freed pages of the database file and in the write-ahead log until those are reused or checkpointed, so a search of the data folder would still find the title. Older copies are there too: a subject renamed, a note rewritten or a turn's output updated before this release left earlier text in pages freed while nothing overwrote them.
 
-- The delete runs on a connection with `PRAGMA secure_delete = ON`, which overwrites the deleted content with zeros in the pages it frees and in the cells it removes.
-- After the commit, `PRAGMA wal_checkpoint(TRUNCATE)` writes the log into the database and empties the log file. A reader holding the log (an event stream mid-read) can make it return busy; it is tried again until it succeeds or 5 s pass, and whatever is left is done at the next start.
-- At every start, before anything else uses the database, `wal_checkpoint(TRUNCATE)` runs once. So a Plato stopped between the commit and the checkpoint leaves nothing after it starts again (FR-002's "the next start removes them").
-- `secure_delete` stays on for that connection's lifetime or is set only around the delete: T001 settles which, and measures the cost on a copy of the largest database at hand.
+- The delete runs with `PRAGMA secure_delete = ON`, so the content it frees is overwritten with zeros, also in the log's new frames.
+- After the commit, `VACUUM` rewrites the database file from its live rows only, which drops every older copy, then `PRAGMA wal_checkpoint(TRUNCATE)` writes the log into the database and empties the log file. A reader holding the log (an event stream mid-read) can make the checkpoint return busy; it is tried again until it succeeds or 5 s pass, and whatever is left is done at the next start.
+- At every start, before anything else uses the database, the same `VACUUM` and checkpoint run, so a Plato stopped between the commit and either of them leaves nothing after it starts again. This is FR-002's "the next start removes them" (What goes).
+- T001 measures `VACUUM` on a copy of the largest database at hand, after a delete and at a start, and settles in `decisions.md` whether the start runs it every time or only when `PRAGMA freelist_count` is above 0, with the numbers.
 
 ### Stopping the subject's work (FR-002, spec Edge Cases, SC-002)
 
@@ -88,10 +88,10 @@ Today only the tutor's lesson calls can be aborted: `call.ts` keeps them in a ma
 
 `deleteSubject(deps, subjectId)` in `lib/tutor/delete-subject.ts`, reached through `POST /api/subjects/<id>/delete` (`app/api/subjects/[id]/[action]/route.ts`, which already checks the passcode).
 
-1. Abort the subject's calls and jobs (above).
+1. Read the ids of the subject's lessons (they are gone after step 2), and abort the subject's calls and jobs (above).
 2. One transaction: `DELETE FROM subject WHERE id = ?`. An unknown id answers 404; the database failing answers 500 and leaves the subject whole.
-3. Wake every lesson that was the subject's (`wakeLesson`, `lib/tutor/events.ts:34`) so open streams send `deleted` and Today's stream (`lib/tutor/subjects-stream.ts`) drops the block.
-4. The checkpoint (above). Its failure does not fail the delete: the rows are gone and the next start finishes it.
+3. Wake every lesson read in step 1 (`wakeLesson`, `lib/tutor/events.ts:34`) so open streams send `deleted` and Today's stream (`lib/tutor/subjects-stream.ts`) drops the block.
+4. `VACUUM` and the checkpoint (above). Their failure does not fail the delete: the rows are gone and the next start finishes them.
 
 A second press while deleting does nothing on the page (FR-001); a second request for the same id answers 404, which the page treats as done.
 
@@ -104,7 +104,9 @@ The storyboard's design: a "more" button after the subject's title opens a menu 
 - **The question** — `AlertDialog`, naming the subject and saying that its outline, lessons, notes and sources are deleted and cannot be brought back. **Cancel** has the focus first. **Delete subject** is destructive.
 - **While deleting** — "Deleting…" on the button, both buttons disabled; a second press starts nothing.
 - **Failure** — The question stays open with one line, "Couldn't delete. Try again."; pressing **Delete subject** again is the retry. No separate button.
-- **Done** — The page goes to Today and shows the message "Deleted ‘<name>’" with `sonner`, in its usual place. The name is the page's own, held in memory and passed with the client-side navigation; nothing is stored, so a reload or another page shows no message. After two deletions in a row, the second navigation carries the second name.
+- **Done** — The page goes to Today and shows the message "Deleted ‘<name>’", through the message on Today below. The name is the page's own.
+
+**The message on Today** — One carrier for both messages of this release, built in T003 and used by T002: a client-side navigation to Today that holds the message in memory, shown once with `sonner` in its usual place. Nothing is stored, so a reload, another page, or Back to Today after leaving it shows none. Today shows at most one message: the last navigation's. After two deletions in a row, it names the second subject.
 - **A subject with no name yet** (the tutor has not named it) is named as Today names it ("New subject").
 
 The words are the wireframes' list, in both languages, following v2.1 FR-005 (FR-003).
@@ -121,6 +123,7 @@ The deleted-elsewhere message is one sentence with no name, at send and at reloa
 - **The first meeting** is a lesson page too (lesson 1 before it is agreed), so it behaves the same. `lesson/new` has no lesson yet and is not affected.
 - **Unsent text** — The draft is `localStorage` `plato.v2.draft.<lessonId>` (`lib/tutor/draft.ts:5`), and the last send's id and text are `sessionStorage` `plato.v2.draft.<lessonId>.send` (`components/plato/tutor/lesson-page.tsx:45`). The page that learns of the deletion removes both for its lesson before it leaves.
 - **On every load** — `ClearOldPlayer` (`components/plato/clear-old-player.tsx`), already in the shell's layout (`app/(shell)/layout.tsx:57`), and a twin in the player's layout, get the ids of the lessons that exist from the server render and remove every `plato.v2.draft.<id>` key (and its `.send`), in both storages, whose id has a lesson id's shape (a UUID) and is not among them. Other keys are left: the new subject's page keeps its text under `plato.v2.draft.new` (`app/(player)/lesson/new/page.tsx:29`), and the clean-up must not take it. The list is a set of ids only, rendered for an unlocked learner; the unlock page has no such list. This is how a phone that was closed before the delete drops the text (spec Edge Cases). The tab's mark (At reload) is not under `plato.v2.draft.`, so this clean-up never removes it before the not-found page reads it.
+- **The phone app's web content ended** — If iOS ends the web view's content process while the app stays open, the app reloads the page. Whether the tab's `sessionStorage` survives that is WebKit's to decide; T003 checks it on the Simulator. If it does not, that reload shows the not-found page instead of the message, and the PR records it as a known limit: the spec's line is then met for a tab, a live page and a send.
 - **The phone app after a cold start** — The app keeps its last page in memory only (`lastPage`, `ios/Plato/PlatoPage.swift:57-62`), so a phone that closed it opens Plato's home, which is Today. No app change is needed; T003 checks it on the Simulator.
 - **Today and the subject's own pages in other tabs** — Today's stream drops the block when woken. A subject page or a lesson's page under it (`app/(shell)/subject/[id]/…`) that reloads finds no subject and shows not-found, as for any unknown id; the spec asks the message only of lessons and first meetings.
 
@@ -128,14 +131,16 @@ The deleted-elsewhere message is one sentence with no name, at send and at reloa
 
 ### SC-001 — What is left
 
-- Seed the spec's three subjects with planted values: a title, an answer, a source address and six digits found nowhere else, in every table the subject reaches (point text, lesson title, material, note, entry body, turn output, source text and passages, preparing pages), and the same kinds of values in the untouched subject.
+- Seed the spec's three subjects with planted values: a title, an answer, a source address and six digits found nowhere else, in every table the subject reaches (point text, lesson title, material, note, entry body, turn output, source text and passages, preparing pages), and the same kinds of values in the untouched subject. The seed goes through Plato's own paths, so older copies exist as on a real database: the subject is named twice, the note written twice, and a turn's piece saved and then updated, all with the scripted tutor.
 - Delete the first. Search every row of every table (`sqlite_master`'s list, not a fixed list) and every file under the Plato folder, including `plato.db`, `plato.db-wal` and the log, for the planted values of the first: none found outside `tutor_memory`, `backups/` and the copies kept before an upgrade. The untouched subject's values are found (positive control). A backup made just before still holds them.
 - `tutor_memory`'s two rows and the other two subjects' rows equal their copies from before, byte for byte; Today lists the two in the same order.
-- Mutation: with `secure_delete` off, the search of `plato.db` must find the title; with the checkpoint removed, `plato.db-wal` must.
+- Mutation: with `secure_delete` off and with `VACUUM` removed, each alone, the search of `plato.db` or `plato.db-wal` must find a planted value (the first name or note at least, for `VACUUM`); with the checkpoint removed, `plato.db-wal` must.
+- Schema: every table with a foreign key path to `subject`, read from `PRAGMA foreign_key_list` for each table in `sqlite_master`, reaches it only through `ON DELETE CASCADE`. The tables that may hold subject text with no such path are listed in the test (`tutor_memory`, `settings`), so a table added later either cascades or is added to that list on purpose. Mutation: a table added in the test with a plain foreign key to `subject` must fail it.
+- The log: the run captures what Plato writes to `stdout` and `stderr` (every `console` method), and none of it holds a planted value. Positive control: the same run logs one planted value on purpose through a test path, and the check is red on it.
 
 ### SC-002 — Work that stops
 
-- The fake records each call with its lesson. Seed the first subject with its next lesson due for preparing and a second subject with work due too. Hold the preparing call open, delete, then release it with an answer: no entry, source or lesson is written for the subject, the held call saw its abort, and within 5 minutes (the test clock) no call for the subject is made while the other subject's call is.
+- The fake records each call with its lesson. Seed the first subject with its next lesson due for preparing and a second subject with work due too. Hold the preparing call open, delete, then release it with an answer: no entry, source or lesson is written for the subject, the held call saw its abort, and within 5 minutes no call for the subject is made while the other subject's call is. The 5 minutes are on the clock the test advances, which the worker's and the jobs' timers run on (`PLATO_WORKER_TICK_MS` and the jobs' `afterTickMs`); a real timer that never fires in the test would let the case pass, so the test first sees the other subject's call made on that clock.
 - The same with the note held, and with the tutor writing a lesson turn.
 - Mutation: without the job's abort signal the held call must complete and its write must fail the test.
 
@@ -143,7 +148,7 @@ The deleted-elsewhere message is one sentence with no name, at send and at reloa
 
 - Cancel: the database and the page equal their state before.
 - The hook makes the transaction throw: the subject is whole, the question shows its failure line, and pressing **Delete subject** again deletes it. Hook off: a request to the hook's route answers not-found and the delete runs.
-- Killed after the transaction and before the checkpoint (a hook that exits the process there): the next start leaves nothing, and SC-001's search passes. There is no file per subject to kill between (Implementation Details, What goes); the PR says so.
+- Killed after the transaction and before `VACUUM`, and again after `VACUUM` and before the checkpoint (a hook that exits the process at each point): the next start leaves nothing, and SC-001's search passes. There is no file per subject to kill between (Implementation Details, What goes); the PR says so.
 
 ### SC-004 — Other pages
 
@@ -155,6 +160,7 @@ The deleted-elsewhere message is one sentence with no name, at send and at reloa
 ### SC-005 — The page and the words
 
 - On the computer and the phone layouts: the menu and **Delete subject…** on each subject's page; the question names the subject; while deleting, a second press sends no second request (the test counts them); Today names the subject, and after a reload does not; after two deletions, it names the second.
+- Delete, Today shows the message, open another page, press Back to Today: no message. A deleted-elsewhere message and a deletion's message arriving together: Today shows one, the last.
 - The new words pass v2.1 SC-006's check in both languages.
 
 ## Open points
