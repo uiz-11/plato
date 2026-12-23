@@ -14,7 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { FixConnectionDialog } from "@/components/plato/tutor/subject-block"
-import { promptWords } from "@/components/plato/tutor/words"
+import { useWords } from "@/components/plato/words"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { MANAGE_USAGE_URL } from "@/lib/chatgpt/provider"
 
@@ -55,6 +55,7 @@ export function ConnectionPrompts({
   /** ChatGPT can return to this Plato; otherwise Settings explains. */
   local: boolean
 }) {
+  const w = useWords()
   const router = useRouter()
   const [offerOpen, setOfferOpen] = useState(offer)
   const [noticeOpen, setNoticeOpen] = useState(notice)
@@ -111,11 +112,11 @@ export function ConnectionPrompts({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{promptWords.offerTitle}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {w["dialogs.learnWithYourChatgptPlan"]}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Plato gets your basic account details, such as email and profile,
-              and can ask to use your plan. It can&apos;t see your ChatGPT
-              conversations.
+              {w["connections.platoGetsYourBasicAccount"]}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:items-center">
@@ -125,7 +126,7 @@ export function ConnectionPrompts({
               onClick={notNow}
               className="min-h-11 md:min-h-0"
             >
-              Not now
+              {w["dialogs.notNow"]}
             </Button>
             <ContinueWithChatGPT
               size="sm"
@@ -147,11 +148,10 @@ export function ConnectionPrompts({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              You&apos;re using your ChatGPT plan
+              {w["dialogs.youreUsingYourChatgptPlan"]}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Eligible usage in Plato counts toward your ChatGPT plan. You can
-              manage it in ChatGPT settings.
+              {w["dialogs.eligibleUsageInPlatoCounts"]}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -161,10 +161,12 @@ export function ConnectionPrompts({
               rel="noreferrer"
               className={buttonVariants({ variant: "outline" })}
             >
-              Manage usage
-              <span className="sr-only"> (opens ChatGPT)</span>
+              {w["connections.manageUsage"]}
+              <span className="sr-only"> {w["names.opensChatgpt"]}</span>
             </a>
-            <AlertDialogAction onClick={gotIt}>Got it</AlertDialogAction>
+            <AlertDialogAction onClick={gotIt}>
+              {w["dialogs.gotIt"]}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

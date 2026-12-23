@@ -12,7 +12,7 @@ test.describe("locked", () => {
     const passcode = page.getByLabel("Passcode")
     await passcode.fill("not the passcode")
     await page.getByRole("button", { name: "Unlock" }).click()
-    await expect(page.getByText("That passcode isn't right.")).toBeVisible()
+    await expect(page.getByText("That passcode isn’t right.")).toBeVisible()
     await expect(page).toHaveURL("/unlock")
 
     await passcode.fill(E2E_PASSCODE)

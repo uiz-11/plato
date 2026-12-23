@@ -46,3 +46,8 @@ export function dayZh(w: When): string {
   const d = `${w.month} 月 ${w.day} 日`
   return w.year === undefined ? d : `${w.year} 年 ${d}`
 }
+
+/** A back link's line without its leading ‹: the page draws the chevron as an icon (B5). */
+export function withoutChevron(line: string): string {
+  return line.replace(/^‹\s*/, "")
+}

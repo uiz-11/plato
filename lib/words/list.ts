@@ -1,6 +1,20 @@
 import { aboutEn, aboutZh, dayEn, dayZh, type When } from "./format"
 import { fn, line } from "./kinds"
 
+/**
+ * The tutor's description of a diagram: its own text, whichever language it is
+ * in. The wireframes' example has it in both, so a pair stands for that.
+ */
+export type Described = string | { en: string; zh: string }
+const said = (d: Described, language: "en" | "zh") =>
+  typeof d === "string" ? d : d[language]
+
+/** A blue box of a diagram, or a small one inside the box named `at`. */
+export interface Blue {
+  words: string
+  at?: string
+}
+
 // Every word Plato shows, in English and Chinese: the wireframes' details
 // page, section B (v2.1 T001, D1, D2). A test keeps this list and that page
 // equal. Code asks for a line by its key, never by its English text.
@@ -202,46 +216,64 @@ export const LIST = {
     "课后思考"
   ),
   "subject.seeTheWholePage": line("Button", "See the whole page", "查看全文"),
-  "subject.lesson3": line("Title", "Lesson 3", "第 3 课"),
-  "subject.yourTutorIsWritingYour": line(
-    "Sentence",
-    "Your tutor is writing your note and preparing lesson 2. You can close Plato.",
-    "老师正在整理笔记、准备第 2 课，你可以先去忙别的。"
+  "subject.lesson3": fn(
+    "Title",
+    (n: number) => `Lesson ${n}`,
+    (n) => `第 ${n} 课`,
+    [[3]]
   ),
-  "subject.yourTutorIsPreparingLesson": line(
+  "subject.yourTutorIsWritingYour": fn(
     "Sentence",
-    "Your tutor is preparing lesson 2. You can close Plato.",
-    "老师正在准备第 2 课，你可以先去忙别的。"
+    (n: number) =>
+      `Your tutor is writing your note and preparing lesson ${n}. You can close Plato.`,
+    (n) => `老师正在整理笔记、准备第 ${n} 课，你可以先去忙别的。`,
+    [[2]]
   ),
-  "subject.chatgptUsageLimitReachedBefore": line(
+  "subject.yourTutorIsPreparingLesson": fn(
     "Sentence",
-    "ChatGPT usage limit reached before your tutor finished your note and lesson 2. Manage usage",
-    "ChatGPT 额度已用完，笔记和第 2 课还没准备好。管理用量"
+    (n: number) => `Your tutor is preparing lesson ${n}. You can close Plato.`,
+    (n) => `老师正在准备第 ${n} 课，你可以先去忙别的。`,
+    [[2]]
   ),
-  "subject.chatgptUsageLimitReachedBefore2": line(
+  "subject.chatgptUsageLimitReachedBefore": fn(
     "Sentence",
-    "ChatGPT usage limit reached before your tutor finished preparing lesson 2. Manage usage",
-    "ChatGPT 额度已用完，第 2 课还没准备好。管理用量"
+    (n: number) =>
+      `ChatGPT usage limit reached before your tutor finished your note and lesson ${n}. Manage usage`,
+    (n) => `ChatGPT 额度已用完，笔记和第 ${n} 课还没准备好。管理用量`,
+    [[2]]
   ),
-  "subject.platoCantUseYourChatgpt": line(
+  "subject.chatgptUsageLimitReachedBefore2": fn(
     "Sentence",
-    "Plato can’t use your ChatGPT account, so your note and lesson 2 aren’t finished. Open Settings",
-    "ChatGPT 连接异常，笔记和第 2 课还没准备好。去设置"
+    (n: number) =>
+      `ChatGPT usage limit reached before your tutor finished preparing lesson ${n}. Manage usage`,
+    (n) => `ChatGPT 额度已用完，第 ${n} 课还没准备好。管理用量`,
+    [[2]]
   ),
-  "subject.platoCantUseYourChatgpt2": line(
+  "subject.platoCantUseYourChatgpt": fn(
     "Sentence",
-    "Plato can’t use your ChatGPT account, so lesson 2 isn’t prepared. Open Settings",
-    "ChatGPT 连接异常，第 2 课还没准备好。去设置"
+    (n: number) =>
+      `Plato can’t use your ChatGPT account, so your note and lesson ${n} aren’t finished. Open Settings`,
+    (n) => `ChatGPT 连接异常，笔记和第 ${n} 课还没准备好。去设置`,
+    [[2]]
   ),
-  "subject.yourTutorCouldntFinishYour": line(
+  "subject.platoCantUseYourChatgpt2": fn(
     "Sentence",
-    "Your tutor couldn’t finish your note and lesson 2.",
-    "笔记和第 2 课没能准备好。"
+    (n: number) =>
+      `Plato can’t use your ChatGPT account, so lesson ${n} isn’t prepared. Open Settings`,
+    (n) => `ChatGPT 连接异常，第 ${n} 课还没准备好。去设置`,
+    [[2]]
   ),
-  "subject.yourTutorCouldntPrepareLesson": line(
+  "subject.yourTutorCouldntFinishYour": fn(
     "Sentence",
-    "Your tutor couldn’t prepare lesson 2.",
-    "第 2 课没能准备好。"
+    (n: number) => `Your tutor couldn’t finish your note and lesson ${n}.`,
+    (n) => `笔记和第 ${n} 课没能准备好。`,
+    [[2]]
+  ),
+  "subject.yourTutorCouldntPrepareLesson": fn(
+    "Sentence",
+    (n: number) => `Your tutor couldn’t prepare lesson ${n}.`,
+    (n) => `第 ${n} 课没能准备好。`,
+    [[2]]
   ),
   "source.number": fn(
     "Title",
@@ -266,11 +298,7 @@ export const LIST = {
     "What your tutor knows about you",
     "老师对你的了解"
   ),
-  "preferences.notes": line(
-    "Title",
-    "How your tutor teaches you",
-    "教学方式"
-  ),
+  "preferences.notes": line("Title", "How your tutor teaches you", "教学方式"),
   "preferences.empty": line(
     "Sentence",
     "Your tutor writes this after your first lesson. You can write here too.",
@@ -300,6 +328,11 @@ export const LIST = {
   ),
   "connections.notEligible": line("State", "Not eligible", "该账号暂不支持"),
   "connections.manageUsage": line("Button", "Manage usage", "管理用量"),
+  "connections.chatgptAccount": line(
+    "Title",
+    "ChatGPT account",
+    "ChatGPT 账号"
+  ),
   "connections.switchAccount": line("Button", "Switch account", "切换账号"),
   "connections.disconnect": line("Button", "Disconnect", "断开连接"),
   "connections.reconnect": line("Button", "Reconnect", "重新连接"),
@@ -588,15 +621,34 @@ export const LIST = {
   ),
   "names.opensChatgpt": line("Message", "(opens ChatGPT)", "（打开 ChatGPT）"),
   "names.loading": line("State", "Loading…", "加载中…"),
+  "names.notifications": line("Title", "Notifications", "通知"),
   "names.leaveTheLesson": line("Button", "Leave the lesson", "离开这节课"),
   "names.chatgptActions": line("Button", "ChatGPT actions", "ChatGPT 操作"),
   "names.yourMessage": line("Title", "Your message", "你的消息"),
   "names.main": line("Title", "Main", "主导航"),
   "names.skipToContent": line("Button", "Skip to content", "跳到正文"),
   "names.taught": line("State", "Taught", "已讲过"),
-  "names.trafficEntersTheMeshIn": line(
+  // A diagram's name: its description, then its blue boxes in the tutor's
+  // order; a small box is said "small at box" ("box 里的 small").
+  "names.trafficEntersTheMeshIn": fn(
     "Sentence",
-    "Traffic enters the mesh. In blue: Gateway, Policy at Sidecar.",
-    "流量进入网格。蓝色部分：Gateway、Sidecar 里的 Policy。"
+    (description: Described, blue: Blue[]) =>
+      blue.length
+        ? `${said(description, "en")} In blue: ${blue
+            .map((b) => (b.at ? `${b.words} at ${b.at}` : b.words))
+            .join(", ")}.`
+        : said(description, "en"),
+    (description, blue) =>
+      blue.length
+        ? `${said(description, "zh")}蓝色部分：${blue
+            .map((b) => (b.at ? `${b.at} 里的 ${b.words}` : b.words))
+            .join("、")}。`
+        : said(description, "zh"),
+    [
+      [
+        { en: "Traffic enters the mesh.", zh: "流量进入网格。" },
+        [{ words: "Gateway" }, { words: "Policy", at: "Sidecar" }],
+      ],
+    ]
   ),
 }

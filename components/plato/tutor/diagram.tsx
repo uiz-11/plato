@@ -1,7 +1,13 @@
+"use client"
+
 import { useMemo } from "react"
 
 import type { Arrow, Box, Look } from "@/lib/tutor/pieces"
 import { BOX_H, WORDS_H, layoutDiagram, lineOf } from "@/lib/diagram/layout"
+
+import { useWords } from "@/components/plato/words"
+import type { Words } from "@/lib/words"
+import type { Blue } from "@/lib/words/list"
 
 import { Prose } from "./prose"
 
@@ -10,15 +16,18 @@ import { Prose } from "./prose"
 // browser. D33: one picture to a screen reader, so what is inside is hidden.
 
 /** D33: the description, then the words of each blue box in the tutor's order. */
-export function diagramName(description: string, boxes: Box[]): string {
-  const blue: string[] = []
+export function diagramName(
+  w: Words,
+  description: string,
+  boxes: Box[]
+): string {
+  const blue: Blue[] = []
   for (const b of boxes) {
-    if (b.look === "focus") blue.push(b.words)
-    if (b.small?.look === "focus") blue.push(`${b.small.words} at ${b.words}`)
+    if (b.look === "focus") blue.push({ words: b.words })
+    if (b.small?.look === "focus")
+      blue.push({ words: b.small.words, at: b.words })
   }
-  return blue.length
-    ? `${description} In blue: ${blue.join(", ")}.`
-    : description
+  return w["names.trafficEntersTheMeshIn"](description, blue)
 }
 
 const fill = (look?: Look) =>
@@ -39,6 +48,7 @@ export function Diagram({
   arrows: Arrow[]
   description: string
 }) {
+  const w = useWords()
   // The lesson's page renders again on every key typed in its box; a layout
   // can take hundreds of ms (D30), so it runs only when the diagram changes.
   const layout = useMemo(
@@ -57,7 +67,7 @@ export function Diagram({
     <svg
       data-diagram="drawn"
       role="img"
-      aria-label={diagramName(description, boxes)}
+      aria-label={diagramName(w, description, boxes)}
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       width={layout.width}
       height={layout.height}

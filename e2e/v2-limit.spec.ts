@@ -20,11 +20,15 @@ const watch = (page: Page, action: string) => {
   return seen
 }
 
+// The tutor's question has a turn, as every one the tutor writes does; only the
+// first question of a subject has none, and the page draws that one from the
+// list (v2.1 D33).
 const started = (extra: object = {}) =>
   s.lessonSeed({
+    turns: [{ id: "t1", state: "done" }],
     entries: [
       { who: "learner", text: "hello" },
-      { who: "tutor", kind: "question", text: "Ready?" },
+      { who: "tutor", kind: "question", text: "Ready?", turn: "t1" },
     ],
     ...extra,
   })

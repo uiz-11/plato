@@ -564,7 +564,7 @@ final class OpeningTests: PlatoTestCase {
     tryAgain.tap()
     expect(app.buttons["Trying…"], within: 3)
     expect(still, within: 12)
-    XCTAssertEqual(trace.filter { $0["event"] == "announce" }.map { $0["words"] }, ["Still can't reach Plato."])
+    XCTAssertEqual(trace.filter { $0["event"] == "announce" }.map { $0["words"] }, ["Still can’t reach Plato."])
     expect(tryAgain)
     XCTAssertEqual(tryAgain.frame, button, "the button jumped")
     let middle = (cantReach.frame.minY + still.frame.maxY) / 2
@@ -656,14 +656,20 @@ final class OpeningTests: PlatoTestCase {
     XCTAssertEqual(plato.requests(to: "/send").map(\.method), ["POST"])
   }
 
-  /// D52: only a course's sources open in the sheet; any other new tab opens in the page.
-  func testAnotherNewTabOpensInThePage() throws {
-    plato.on("/", .page("Today", "<a target=_blank href='/next'>Next lesson</a>"))
-    app.launch()
-    expect(link("Next lesson"), within: first)
-    link("Next lesson").tap()
-    expect(page("Reading a tide table"))
-    XCTAssertFalse(app.navigationBars["Sources"].exists)
+  /// v2.1 D59: every new tab opens in the page, a course's sources too: there is no Sources sheet.
+  func testANewTabOpensInThePage() throws {
+    plato.on("/courses/c/sources", .page("Course sources", "<p id=s1>Paper 1</p>"))
+    for (label, href, title) in [
+      ("Next lesson", "/next", "Reading a tide table"), ("Source 1", "/courses/c/sources#s1", "Course sources"),
+    ] {
+      plato.on("/", .page("Today", "<a target=_blank rel=noopener href='\(href)'>\(label)</a>"))
+      app.launch()
+      expect(link(label), within: first)
+      link(label).tap()
+      // In the app's own web view: the sheet had one of its own.
+      expect(app.webViews["plato"].staticTexts[title])
+      app.terminate()
+    }
   }
 
   /// D48: at the largest text size the page scrolls, and its button can be used.

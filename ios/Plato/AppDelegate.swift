@@ -20,6 +20,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     _ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions
   ) {
     guard let scene = scene as? UIWindowScene else { return }
+    #if DEBUG
+      ForgetLanguage.run()
+    #endif
     let plato = PlatoViewController(home: PlatoAddress.home)
     let window = UIWindow(windowScene: scene)
     #if DEBUG

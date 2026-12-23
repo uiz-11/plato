@@ -30,7 +30,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The sweep of titles and the 这次先不讲 line, once in the phone app on the Simulator, recorded in the PR.
   - The width of `（…）“”，。` in the face for Chinese marks equals the system's PingFang at weights 400, 500 and 600, in Chrome on the Mac and on the Simulator, recorded in the PR.
   - Without test hooks, the Language select shows.
-- [ ] T004 [P] [US1] The phone app (plan: [The phone app](plan.md#the-phone-app-fr-003)). Includes removing `SourcesSheet`. Verify:
+- [x] T004 [P] [US1] The phone app (plan: [The phone app](plan.md#the-phone-app-fr-003)). Includes removing `SourcesSheet`. Verify:
   - SC-003: each row of the plan's cases on the Simulator, from a cold start and from the background, two of them once against a real Plato, recorded in the PR.
   - The test of the app's words against the list's B10 fails when one Chinese word in the Swift file is changed.
 

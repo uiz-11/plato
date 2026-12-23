@@ -29,3 +29,34 @@ export function followTarget(h: Heights): number {
 export function stopsFollowing(previous: number, now: number): boolean {
   return now < previous - 1
 }
+
+/** The scrolled area as it was and is when it got shorter (D169). */
+export interface Shrink {
+  /** Its visible height before and after. */
+  before: number
+  after: number
+  /** Its whole height, the scroll position before, and where the learner's last message starts. */
+  content: number
+  scrollTop: number
+  lastMessageTop: number
+  /** The tutor is writing and the page follows it (D21). */
+  following: boolean
+}
+
+/**
+ * Where the area scrolls to when it gets shorter, as when the keyboard comes
+ * up: what was at its bottom stays there, or, while it follows the writing,
+ * where D21 puts it for the new height.
+ */
+export function keepOnShrink(s: Shrink): number {
+  const end = Math.max(0, s.content - s.after)
+  const target = s.following
+    ? followTarget({
+        window: s.after,
+        content: s.content,
+        lastMessageTop: s.lastMessageTop,
+        scrollTop: s.scrollTop,
+      })
+    : s.scrollTop + Math.max(0, s.before - s.after)
+  return Math.min(end, Math.max(0, target))
+}

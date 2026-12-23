@@ -12,11 +12,7 @@ import { unstable_rethrow, useRouter } from "next/navigation"
 import { EllipsisIcon, ExternalLinkIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import {
-  checkEligibility,
-  disconnectChatGPT,
-  type EligibilityResult,
-} from "@/app/actions/settings"
+import { checkEligibility, disconnectChatGPT } from "@/app/actions/settings"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,12 +41,12 @@ import {
 import type { CallbackResult } from "@/lib/chatgpt/callback"
 import type { RegistrationView } from "@/lib/chatgpt/connection"
 import { CHATGPT_SETTINGS_URL, MANAGE_USAGE_URL } from "@/lib/chatgpt/provider"
-import {
-  CONNECTION_STATE_LABEL,
-  type ConnectionState,
-} from "@/lib/chatgpt/state"
+import { type ConnectionState } from "@/lib/chatgpt/state"
 import type { ConnectionView } from "@/lib/dal/chatgpt"
 import { cn } from "@/lib/utils"
+import { useWords } from "@/components/plato/words"
+import { aroundLink, beforeEndLink } from "@/lib/words/link"
+import type { Words } from "@/lib/words"
 
 import { ChatGPTLogo, ContinueWithChatGPT, ManageUsageLink } from "./brand"
 import { ServerConnect } from "./server-connect"
@@ -69,28 +65,25 @@ const LIGHT: Record<ConnectionState, string> = {
   needs_reconnecting: "bg-destructive dark:bg-red-500",
 }
 
-/** The words the wireframes' G changes (v2 D52); they are in `tutor/words.ts`. */
-export interface ConnectionWords {
-  planUsageOff: string
-  needsReconnecting: string
-  connectHere: string
-  connectFromComputer: string
-  disconnected: string
-  disconnectDialog: string
-}
+/** Each state's status word, by the list's key (FR-003). */
+const STATE_KEY = {
+  not_connected: "connections.notConnected",
+  connected: "connections.connected",
+  plan_usage_off: "connections.planUsageOff",
+  needs_reconnecting: "connections.needsReconnecting",
+  not_eligible: "connections.notEligible",
+} as const satisfies Record<ConnectionState, keyof Words>
 
 /** This page's own address: where the one-time result is dropped from the URL (D51). */
 const HOME = "/settings/connections"
 
 /** What the row says under the account in each state (FR-002, FR-003). */
-const EXPLAIN: Record<Exclude<ConnectionState, "connected">, string> = {
-  not_connected:
-    "Plato gets your basic account details, such as email and profile, and can ask to use your plan. It can't see your ChatGPT conversations.",
-  plan_usage_off: "",
-  needs_reconnecting: "",
-  not_eligible:
-    "ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.",
-}
+const EXPLAIN = {
+  not_connected: "connections.platoGetsYourBasicAccount",
+  plan_usage_off: "connections.planUsageIsOffAllow",
+  needs_reconnecting: "connections.chatgptNoLongerAcceptsThis",
+  not_eligible: "connections.chatgptRefusedPlanUsageFor",
+} as const satisfies Record<Exclude<ConnectionState, "connected">, keyof Words>
 
 /**
  * A message under the row. A `quiet` one only restates the header's status,
@@ -99,22 +92,24 @@ const EXPLAIN: Record<Exclude<ConnectionState, "connected">, string> = {
 type Message = { text: ReactNode; quiet?: boolean }
 
 /** The message after returning from ChatGPT (`/auth/callback`). */
-const RETURNED: Record<CallbackResult, string> = {
-  connected: "Connected to ChatGPT.",
-  plan_usage_off: "Signed in. Plan usage stays off until you allow it.",
-  kept: "Plan usage wasn't allowed, so your current account stays active.",
-  declined: "ChatGPT sign-in was cancelled. Nothing changed.",
-  different_account:
-    "ChatGPT signed in a different account. To add it, choose Continue with ChatGPT.",
-  expired: "That sign-in expired. Try again.",
-  failed: "Couldn't connect to ChatGPT. Try again.",
-}
+const RETURNED = {
+  connected: "connections.connectedToChatgpt",
+  plan_usage_off: "connections.signedInPlanUsageStays",
+  kept: "connections.planUsageWasntAllowedSo",
+  declined: "connections.chatgptSignInWasCancelled",
+  different_account: "connections.chatgptSignedInADifferent",
+  expired: "connections.thatSignInExpiredTry",
+  failed: "connections.couldntConnectToChatgptTry",
+} as const satisfies Record<CallbackResult, keyof Words>
 
-/** At the service's private-network address: where to connect instead. */
-const MAC_LINE =
-  "Open the Plato app on your Mac and set up ChatGPT in its Settings."
+const ELIGIBILITY = {
+  eligible: "connections.chatgptAcceptedThisAccountYoure",
+  not_eligible: "connections.chatgptStillRefusesPlanUsage",
+  unavailable: "connections.couldntReachChatgptTryAgain",
+} as const
 
 function SettingsLink() {
+  const w = useWords()
   return (
     <a
       href={CHATGPT_SETTINGS_URL}
@@ -122,51 +117,59 @@ function SettingsLink() {
       rel="noreferrer"
       className="rounded-sm underline underline-offset-4 focus-ring"
     >
-      ChatGPT settings
-      <span className="sr-only"> (opens ChatGPT)</span>
+      {w["connections.chatgptSettings"]}
+      <span className="sr-only"> {w["names.opensChatgpt"]}</span>
     </a>
+  )
+}
+
+/** A sentence of the list with the ChatGPT settings link where its words are. */
+function WithSettingsLink({ sentence }: { sentence: string }) {
+  const w = useWords()
+  const [before, after] = aroundLink(sentence, w["connections.chatgptSettings"])
+  return (
+    <>
+      {before}
+      <SettingsLink />
+      {after}
+    </>
   )
 }
 
 /** The same usage-limit message at every entry point (FR-012). */
 export function UsageLimitMessage() {
+  const w = useWords()
   return (
     <>
-      You&apos;ve reached a usage limit. It may be your ChatGPT plan&apos;s or
-      one set for Plato. <ManageUsageLink />
+      {beforeEndLink(
+        w["connections.youveReachedAUsageLimit"],
+        w["connections.manageUsage"]
+      )}
+      <ManageUsageLink />
     </>
   )
 }
 
-const ELIGIBILITY: Record<EligibilityResult, ReactNode> = {
-  eligible: "ChatGPT accepted this account. You're connected.",
-  not_eligible:
-    "ChatGPT still refuses plan usage for this account. Try another account.",
-  usage_limit: <UsageLimitMessage />,
-  unavailable: "Couldn't reach ChatGPT. Try again.",
-}
-
-function accountName(r: RegistrationView): string {
-  return r.email ?? r.name ?? "ChatGPT account"
-}
+// A registration with neither an address nor a name is shown by the list's line.
+const accountName = (w: Words, r: RegistrationView): string =>
+  r.email ?? r.name ?? w["connections.chatgptAccount"]
 
 export function ConnectionSettings({
   connection,
   returned,
-  words,
 }: {
   connection: ConnectionView
   /** `?chatgpt=` after the callback. */
   returned: CallbackResult | null
-  words: ConnectionWords
 }) {
+  const w = useWords()
   const { state, active, registrations, local, hostname, atServiceAddress } =
     connection
   const router = useRouter()
   const heading = useRef<HTMLHeadingElement>(null)
   const [message, setMessage] = useState<Message | null>(
     returned
-      ? { text: RETURNED[returned], quiet: returned === "connected" }
+      ? { text: w[RETURNED[returned]], quiet: returned === "connected" }
       : null
   )
   const [picker, setPicker] = useState(false)
@@ -179,7 +182,7 @@ export function ConnectionSettings({
     setServerOpen,
   } = useConnect(() => {
     setPicker(false)
-    setMessage({ text: "Switched accounts." })
+    setMessage({ text: w["connections.switchedAccounts"] })
   })
   const busy = pending || connecting
 
@@ -218,10 +221,18 @@ export function ConnectionSettings({
   function check() {
     startTransition(async () => {
       try {
-        setMessage({ text: ELIGIBILITY[await checkEligibility()] })
+        const result = await checkEligibility()
+        setMessage({
+          text:
+            result === "usage_limit" ? (
+              <UsageLimitMessage />
+            ) : (
+              w[ELIGIBILITY[result]]
+            ),
+        })
       } catch (err) {
         unstable_rethrow(err)
-        setMessage({ text: ELIGIBILITY.unavailable })
+        setMessage({ text: w[ELIGIBILITY.unavailable] })
       }
     })
   }
@@ -231,7 +242,7 @@ export function ConnectionSettings({
     startTransition(async () => {
       try {
         const { revoked } = await disconnectChatGPT()
-        const done = words.disconnected
+        const done = w["connections.disconnectedYourNotesStayAvailable"]
         setMessage(
           revoked && local
             ? { text: done, quiet: true }
@@ -239,14 +250,16 @@ export function ConnectionSettings({
                 text: (
                   <>
                     <span className="sr-only">{done} </span>
-                    To fully revoke access, remove Plato in <SettingsLink />.
+                    <WithSettingsLink
+                      sentence={w["connections.toFullyRevokeAccessRemove"]}
+                    />
                   </>
                 ),
               }
         )
       } catch (err) {
         unstable_rethrow(err)
-        toast.error("Couldn't disconnect ChatGPT. Try again.")
+        toast.error(w["connections.couldntDisconnectChatgptTryAgain"])
       }
     })
   }
@@ -263,7 +276,7 @@ export function ConnectionSettings({
         onClick={() => connect({ kind: "allow" })}
         disabled={busy}
       >
-        Allow plan usage
+        {w["connections.allowPlanUsage"]}
       </Button>
     ),
     needs_reconnecting: atServiceAddress ? null : (
@@ -272,7 +285,7 @@ export function ConnectionSettings({
         onClick={() => connect({ kind: "reconnect" })}
         disabled={busy}
       >
-        Reconnect
+        {w["connections.reconnect"]}
       </Button>
     ),
     not_eligible: (
@@ -282,7 +295,7 @@ export function ConnectionSettings({
         onClick={check}
         disabled={busy}
       >
-        Check again
+        {w["connections.checkAgain"]}
       </Button>
     ),
   }[state]
@@ -299,7 +312,7 @@ export function ConnectionSettings({
           "sr-only"
         )}
       >
-        Connections
+        {w["preferences.connections"]}
       </h2>
       <div className="flex flex-col gap-4 rounded-xl border p-4">
         {/* Under 390 px "Needs reconnecting" has no room beside the title, so
@@ -323,7 +336,7 @@ export function ConnectionSettings({
               aria-hidden
               className={cn("size-2 rounded-full", LIGHT[state])}
             />
-            {CONNECTION_STATE_LABEL[state]}
+            {w[STATE_KEY[state]]}
           </span>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -332,7 +345,7 @@ export function ConnectionSettings({
                   variant="ghost"
                   size="icon"
                   disabled={busy}
-                  aria-label="ChatGPT actions"
+                  aria-label={w["names.chatgptActions"]}
                   className="-my-1 size-11 shrink-0 max-[390px]:col-start-4 max-[390px]:row-span-2 max-[390px]:row-start-1 md:size-8"
                 />
               }
@@ -356,12 +369,12 @@ export function ConnectionSettings({
                 }
               >
                 <span>
-                  Manage usage
+                  {w["connections.manageUsage"]}
                   <ExternalLinkIcon
                     aria-hidden
                     className="ml-1 inline size-3 align-baseline"
                   />
-                  <span className="sr-only"> (opens ChatGPT)</span>
+                  <span className="sr-only"> {w["names.opensChatgpt"]}</span>
                 </span>
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -369,7 +382,7 @@ export function ConnectionSettings({
                 disabled={!can.switch}
                 onClick={() => setPicker(true)}
               >
-                Switch account
+                {w["connections.switchAccount"]}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -378,28 +391,28 @@ export function ConnectionSettings({
                 onClick={continueWithChatGPT}
               >
                 <ChatGPTLogo className="size-4" />
-                Continue with ChatGPT
+                {w["connections.continueWithChatgpt"]}
               </DropdownMenuItem>
               <DropdownMenuItem
                 className={item}
                 disabled={!can.allow}
                 onClick={() => connect({ kind: "allow" })}
               >
-                Allow plan usage
+                {w["connections.allowPlanUsage"]}
               </DropdownMenuItem>
               <DropdownMenuItem
                 className={item}
                 disabled={!can.reconnect}
                 onClick={() => connect({ kind: "reconnect" })}
               >
-                Reconnect
+                {w["connections.reconnect"]}
               </DropdownMenuItem>
               <DropdownMenuItem
                 className={item}
                 disabled={!can.check}
                 onClick={check}
               >
-                Check eligibility
+                {w["connections.checkEligibility"]}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -408,14 +421,14 @@ export function ConnectionSettings({
                 disabled={!can.disconnect}
                 onClick={() => setConfirm(true)}
               >
-                Disconnect
+                {w["connections.disconnect"]}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           {/* Under the status, up to the ⋯, so an address has the room. */}
           <p className="col-span-2 col-start-2 -mt-2 text-sm wrap-anywhere text-muted-foreground max-[390px]:mt-1 md:mt-1">
             {active
-              ? accountName(active)
+              ? accountName(w, active)
                   .split("@")
                   .map((part, i) => (
                     <Fragment key={i}>
@@ -428,25 +441,19 @@ export function ConnectionSettings({
                     </Fragment>
                   ))
               : local || atServiceAddress
-                ? words.connectHere
-                : words.connectFromComputer}
+                ? w["connections.connectToLearnWithYour"]
+                : w["connections.connectFromYourComputerTo"]}
           </p>
         </div>
 
         {state !== "connected" &&
           (local || state !== "not_connected") &&
           !(atServiceAddress && state === "not_connected") && (
-            <p className="text-sm text-muted-foreground">
-              {state === "plan_usage_off"
-                ? words.planUsageOff
-                : state === "needs_reconnecting"
-                  ? words.needsReconnecting
-                  : EXPLAIN[state]}
-            </p>
+            <p className="text-sm text-muted-foreground">{w[EXPLAIN[state]]}</p>
           )}
         {atServiceAddress && state !== "connected" && (
           <p data-slot="mac-line" className="text-sm text-muted-foreground">
-            {MAC_LINE}
+            {w["connections.openThePlatoAppOn"]}
           </p>
         )}
         {!local && !atServiceAddress && state === "not_connected" && (
@@ -476,7 +483,9 @@ export function ConnectionSettings({
       <Dialog open={serverOpen} onOpenChange={setServerOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Connect from your computer</DialogTitle>
+            <DialogTitle>
+              {w["connections.connectFromYourComputer"]}
+            </DialogTitle>
           </DialogHeader>
           <ServerConnect hostname={hostname} inDialog />
         </DialogContent>
@@ -485,16 +494,21 @@ export function ConnectionSettings({
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Disconnect ChatGPT?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {w["connections.disconnectChatgpt"]}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {words.disconnectDialog} To fully revoke access, also remove Plato
-              in <SettingsLink />.
+              <WithSettingsLink
+                sentence={w["connections.yourNotesStayToFully"]}
+              />
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep connected</AlertDialogCancel>
+            <AlertDialogCancel>
+              {w["connections.keepConnected"]}
+            </AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={disconnect}>
-              Disconnect
+              {w["connections.disconnect"]}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -522,17 +536,19 @@ function AccountPicker({
   onPick: (r: RegistrationView) => void
   onAdd: () => void
 }) {
+  const w = useWords()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {switching ? "Switch account" : "Choose a ChatGPT account"}
+            {switching
+              ? w["connections.switchAccount"]
+              : w["connections.chooseAChatgptAccount"]}
           </DialogTitle>
           {switching && (
             <DialogDescription>
-              Your current account stays active until the new one allows plan
-              usage.
+              {w["connections.yourCurrentAccountStaysActive"]}
             </DialogDescription>
           )}
         </DialogHeader>
@@ -546,10 +562,10 @@ function AccountPicker({
                   onClick={() => onPick(r)}
                   className="h-auto min-h-11 w-full justify-between gap-3 py-2"
                 >
-                  <span className="truncate">{accountName(r)}</span>
+                  <span className="truncate">{accountName(w, r)}</span>
                   {r.state !== "connected" && (
                     <span className="text-xs font-normal text-muted-foreground">
-                      {CONNECTION_STATE_LABEL[r.state]}
+                      {w[STATE_KEY[r.state]]}
                     </span>
                   )}
                 </Button>
@@ -559,7 +575,7 @@ function AccountPicker({
         )}
         <div className="flex flex-col items-start gap-2">
           <p className="text-sm text-muted-foreground">
-            Or add another account or workspace:
+            {w["connections.orAddAnotherAccountOr"]}
           </p>
           <ContinueWithChatGPT onClick={onAdd} disabled={busy} />
         </div>

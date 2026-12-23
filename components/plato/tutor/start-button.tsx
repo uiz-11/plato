@@ -1,7 +1,7 @@
 "use client"
 
 import { useStartSubject } from "@/components/plato/chatgpt/connection-prompts"
-import { subjectWords as W } from "@/components/plato/tutor/words"
+import { useWords } from "@/components/plato/words"
 import { Button } from "@/components/ui/button"
 
 /**
@@ -10,9 +10,10 @@ import { Button } from "@/components/ui/button"
  */
 export function StartButton() {
   const start = useStartSubject()
+  const w = useWords()
   return (
     <Button onClick={start} className="mt-4 h-11 px-4 md:h-9">
-      {W.start}
+      {w["today.start"]}
     </Button>
   )
 }

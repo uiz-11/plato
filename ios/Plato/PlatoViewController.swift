@@ -9,8 +9,6 @@ final class PlatoViewController: UIViewController {
 
   private let home: URL
   private let page: PlatoPage
-  /// The Sources sheet, while one is open (D52).
-  private weak var sheet: SourcesSheet?
   private let launch = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController()!.view!
   private let cantReach = CantReachView()
   private var observations: [NSKeyValueObservation] = []
@@ -45,7 +43,10 @@ final class PlatoViewController: UIViewController {
     page.web.accessibilityIdentifier = "plato"
 
     let safe = view.safeAreaLayoutGuide
-    place(page, in: [safe.topAnchor, safe.bottomAnchor, safe.leadingAnchor, safe.trailingAnchor])
+    // The page ends where the keyboard begins, so it is laid out in the space above it and its box sits on the
+    // keyboard; with no keyboard the guide's top is the safe area's bottom (D169). Pinned to the safe area, the web
+    // view kept its height and WebKit pushed the page up, leaving the top of the screen empty.
+    place(page, in: [safe.topAnchor, view.keyboardLayoutGuide.topAnchor, safe.leadingAnchor, safe.trailingAnchor])
     for full in [cantReach, launch] {
       place(full, in: [view.topAnchor, view.bottomAnchor, view.leadingAnchor, view.trailingAnchor])
     }
@@ -79,7 +80,6 @@ final class PlatoViewController: UIViewController {
     didSet {
       if look != oldValue { Trace.add("load.look", ["look": look == .dark ? "dark" : "light"]) }
       page.look = look
-      sheet?.look = look
     }
   }
 
@@ -130,7 +130,6 @@ final class PlatoViewController: UIViewController {
 
   private func block(_ on: Bool) {
     page.block(on)
-    sheet?.block(on)
   }
 
   // MARK: The phases
@@ -148,19 +147,28 @@ final class PlatoViewController: UIViewController {
     stopEverything()
     phase = .lost
     page.forgetPause()
-    sheet?.dismiss(animated: false)
-    sheet = nil
     block(true)
     endPill()
     launch.isHidden = true
     cantReach.show(still ? .still : .ready)
+    Trace.add("cantReach", cantReach.said)
     let isNew = cantReach.isHidden
     cantReach.isHidden = false
     paint()
     if isNew { cantReach.focusTitle() }
     if still {
-      let words = "Still can't reach Plato."
-      Trace.add("announce", ["words": words])
+      // In the page's language, so VoiceOver reads it in that voice on a phone set to another (D53).
+      let language = Words.language
+      let words: Any = NSAttributedString(
+        string: Words.still.in(language), attributes: [.accessibilitySpeechLanguage: Words.voice(language)])
+      // What is posted, read back: its words and the language VoiceOver is told to read them in.
+      let attributed = words as? NSAttributedString
+      Trace.add(
+        "announce",
+        [
+          "words": attributed?.string ?? words as? String ?? "",
+          "language": attributed?.attribute(.accessibilitySpeechLanguage, at: 0, effectiveRange: nil) as? String ?? "",
+        ])
       UIAccessibility.post(notification: .announcement, argument: words)
     }
   }
@@ -170,6 +178,7 @@ final class PlatoViewController: UIViewController {
     page.forgetPause()
     phase = .trying
     cantReach.show(.trying)
+    Trace.add("cantReach", cantReach.said)
     run { [self] answered in
       if answered { page.open(page.lastPage ?? home) } else { showCantReach(still: true) }
     }
@@ -187,7 +196,6 @@ final class PlatoViewController: UIViewController {
       guard answered else { return showCantReach() }
       if reportedMeanwhile { return checkQuietly() }
       page.resume()
-      sheet?.page.resume()
     }
   }
 
@@ -210,7 +218,6 @@ final class PlatoViewController: UIViewController {
     check = nil
     reportedMeanwhile = false
     page.stop()
-    sheet?.page.stop()
   }
 
   // MARK: Leaving and coming back (D45)
@@ -222,7 +229,6 @@ final class PlatoViewController: UIViewController {
     inBackground = true
     block(true)
     page.pause()
-    sheet?.page.pause()
     stopEverything()
     endPill()
     traceBlocked("background")
@@ -243,7 +249,7 @@ final class PlatoViewController: UIViewController {
 
   func becomeActive() { traceBlocked("active") }
 
-  private func traceBlocked(_ event: String) { Trace.addState(of: sheet?.page ?? page, event) }
+  private func traceBlocked(_ event: String) { Trace.addState(of: page, event) }
 
   private func comeBack() {
     phase = .returning
@@ -254,14 +260,13 @@ final class PlatoViewController: UIViewController {
     run { [self] answered in
       guard answered else { return showCantReach() }
       page.resume()
-      sheet?.page.resume()
       showPageWhenLoaded()
     }
   }
 
   /// The page stays blocked, under the pill's rules, until a load that the background stopped is here.
   private func showPageWhenLoaded() {
-    if !page.isLoading && sheet?.page.isLoading != true { showPage() }
+    if !page.isLoading { showPage() }
   }
 
   /// D46: 8 pt under the page's header; 69 pt down, as under the player's, when the page does not say.
@@ -270,7 +275,7 @@ final class PlatoViewController: UIViewController {
     let show = { [weak self] (bottom: CGFloat) in
       guard let self, !shown, phase == .returning, !inBackground else { return }
       shown = true
-      if let sheet { sheet.showPill() } else { page.showPill(under: bottom) }
+      page.showPill(under: bottom)
       Trace.add("pill")
     }
     page.web.evaluateJavaScript(PageScript.headerBottom) { bottom, _ in
@@ -282,7 +287,6 @@ final class PlatoViewController: UIViewController {
   private func endPill() {
     pillTimer?.invalidate()
     page.endPill()
-    sheet?.page.endPill()
   }
 }
 
@@ -299,9 +303,7 @@ extension PlatoViewController: PlatoPageDelegate {
     case .returning: if check == nil { showPageWhenLoaded() }
     case .opening: showPage()
     case .trying: if check == nil { showPage() }  // else the page moved by itself: the check decides
-    case .open:
-      if shown === sheet?.page { endPill() }
-      paint()
+    case .open: paint()
     case .lost: break
     }
   }
@@ -327,27 +329,6 @@ extension PlatoViewController: PlatoPageDelegate {
     }
   }
 
-  func page(_ source: PlatoPage, opensNewTab url: URL) {
-    guard SourcesSheet.opens(url) else { return source.open(url) }
-    guard source === page, sheet == nil, phase == .open else { return }
-    let sheet = SourcesSheet(home: home, url: url)
-    sheet.page.delegate = self
-    self.sheet = sheet
-    sheet.look = look
-    present(sheet, animated: true)
-    checkQuietly()  // the sheet's web view starts now, which can take longer than Plato gets (D43)
-    // The sheet is empty until its first page begins to draw: the pill says why (D52).
-    var pillAfter = Reach.sheetPillAfter
-    #if DEBUG
-      pillAfter = SheetPill.after ?? pillAfter
-    #endif
-    pillTimer?.invalidate()
-    pillTimer = Timer.scheduledTimer(withTimeInterval: pillAfter, repeats: false) { [weak self] _ in
-      MainActor.assumeIsolated {
-        guard let self, self.phase == .open, !self.inBackground, let sheet = self.sheet else { return }
-        sheet.showPill()
-        Trace.add("pill")
-      }
-    }
-  }
+  /// A link that opens a new tab opens in the page: v2 has no Sources sheet (v2.1 D59).
+  func page(_ source: PlatoPage, opensNewTab url: URL) { source.open(url) }
 }

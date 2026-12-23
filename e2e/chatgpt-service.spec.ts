@@ -139,7 +139,7 @@ const SAYS: Record<Exclude<Shown, "connected">, string | null> = {
   not_connected: null,
   plan_usage_off: "Plan usage is off. Allow it in ChatGPT to continue.",
   needs_reconnecting:
-    "ChatGPT no longer accepts this account's session. Reconnect to continue.",
+    "ChatGPT no longer accepts this account’s session. Reconnect to continue.",
   not_eligible:
     "ChatGPT refused plan usage for this account or workspace. Check again or switch accounts.",
 }
