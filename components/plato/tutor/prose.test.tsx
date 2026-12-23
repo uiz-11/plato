@@ -30,7 +30,9 @@ describe("the tutor's Markdown (D19, D20)", () => {
     expect(bad).toContain("\\frac{1}{")
     expect(bad).toContain("color:inherit")
     expect(bad).not.toContain("$$")
-    expect(bad).toMatch(/^<div class="plato-prose"><p lang="en">a .* b<\/p><\/div>$/)
+    expect(bad).toMatch(
+      /^<div class="plato-prose"><p lang="en">a .* b<\/p><\/div>$/
+    )
   })
 
   it("shows raw HTML, pictures and links as words", () => {
