@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { expect, test, type Page } from "@playwright/test"
 
 import { STORAGE_STATE } from "./auth"
-import { question, serveV2, text, tutor } from "./v2-harness"
+import { question, serveV2, sleep, text, tutor } from "./v2-harness"
 
 // v2.3 T003: a subject deleted while it is open on another page or device
 // (spec Edge Cases, SC-004; plan: Other pages and devices; decisions D40 to
@@ -213,8 +213,15 @@ test("a send on a lesson that is not the subject's first goes to Today with the 
   deleteQuietly(i.a)
   const hold = await holdToday(page)
   await page.getByRole("button", { name: "Send" }).click()
+  // At once, from the send's own answer: not from the next sign of presence,
+  // 20 s later.
+  await Promise.race([
+    hold.reached,
+    sleep(5_000).then(() => {
+      throw new Error("the send's answer did not take the page to Today")
+    }),
+  ])
   // As it leaves, before Today's own clean-up: no draft and no last send (D44).
-  await hold.reached
   expect(page.url()).toBe(`${s.BASE}/lesson/${i.a2}`)
   expect(await draftKeys(page, i.a2)).toEqual([])
   hold.release()
