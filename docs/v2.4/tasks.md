@@ -19,12 +19,12 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Every v2, v2.1 and v2.3 lesson test passes unchanged: a turn that looks nothing up is one step, with one `write` row.
   - SC-002's lines on `tool_choice`, pieces by step, the end of a turn, and no trace.
   - The record is deleted with its subject; v2.3's schema test finds the table, and its SC-001 test searches a marker `query`; SC-002's line on a delete during a held read, with the stand-in tool.
-  - Both hooks (`PLATO_TUTOR_INPUT_LIMIT`, `PLATO_TUTOR_USAGE_CAP`) answer as v2's silence hook does when `PLATO_TEST_HOOKS` is unset or `0`, and stop Plato's start as `silenceProblem` does; SC-002's room and hook lines and SC-004's cap test with the fake.
+  - Both hooks (`PLATO_TUTOR_INPUT_LIMIT`, `PLATO_TUTOR_USAGE_CAP`) answer as v2's silence hook does when `PLATO_TEST_HOOKS` is unset or `0`, and stop Plato's start as `silenceProblem` does; SC-002's room and hook lines and SC-004's cap test with the fake, but its search line (T002).
 
 ## Phase 2 — Lookups
 
 - [ ] T002 [US1] The four tools, search and the same page (plan: [The tools](plan.md#the-tools-fr-001-fr-003-fr-004), [Search](plan.md#search-fr-003-fr-008), [The same page](plan.md#the-same-page-fr-003), [Facts found in a lesson](plan.md#facts-found-in-a-lesson-fr-004-spec-edge-cases)). Needs T001. Before its decisions, QA writes the case list for `look_in_kept`'s match rule (English and Chinese, full-width forms, words split across a line). Settle in `decisions.md` before starting: the match rule from that list, the lesson file's new section, a fact with no point in the material lines, the order of saving pieces and running lookups in one step, and what each refusal tells the tutor. The words of `INSTRUCTIONS` and `tutor/lesson.md` that name the tools change here. Verify:
-  - SC-001 and SC-006, and SC-002's lines on results per search and addresses no search returned.
+  - SC-001 and SC-006, SC-002's lines on results per search and addresses no search returned, and the search line of SC-004's cap test.
   - SC-003's line on Stop after a kept fact, at the database.
   - v2's tests of preparing pass unchanged.
   - The restart line of SC-003's cases, at the database.
