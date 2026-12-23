@@ -3,6 +3,7 @@
 import { MoonIcon, SunIcon } from "lucide-react"
 import { useTheme } from "next-themes"
 
+import { useWords } from "@/components/plato/words"
 import { Button } from "@/components/ui/button"
 
 /**
@@ -11,6 +12,7 @@ import { Button } from "@/components/ui/button"
  * the server doesn't know which the browser has.
  */
 export function ThemeButton() {
+  const w = useWords()
   const { resolvedTheme, systemTheme, setTheme } = useTheme()
   function toggle() {
     const next = resolvedTheme === "dark" ? "light" : "dark"
@@ -26,8 +28,10 @@ export function ThemeButton() {
     >
       <MoonIcon aria-hidden className="size-5 md:size-4 dark:hidden" />
       <SunIcon aria-hidden className="hidden size-5 md:size-4 dark:block" />
-      <span className="sr-only dark:hidden">Switch to dark</span>
-      <span className="sr-only hidden dark:inline">Switch to light</span>
+      <span className="sr-only dark:hidden">{w["names.switchToDark"]}</span>
+      <span className="sr-only hidden dark:inline">
+        {w["names.switchToLight"]}
+      </span>
     </Button>
   )
 }

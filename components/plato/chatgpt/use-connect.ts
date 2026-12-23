@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation"
 import { toast } from "sonner"
 
 import { connectChatGPT } from "@/app/actions/settings"
+import { useWords } from "@/components/plato/words"
 
 export type ConnectRequest =
   | { kind: "new" }
@@ -17,6 +18,7 @@ export type ConnectRequest =
  * connect-from-your-computer panel instead (FR-005).
  */
 export function useConnect(onSwitched?: () => void) {
+  const w = useWords()
   const [pending, startTransition] = useTransition()
   const [serverOpen, setServerOpen] = useState(false)
 
@@ -27,7 +29,7 @@ export function useConnect(onSwitched?: () => void) {
         result = await connectChatGPT(req)
       } catch (err) {
         unstable_rethrow(err)
-        toast.error("Couldn't start connecting to ChatGPT. Try again.")
+        toast.error(w["connections.couldntStartConnectingToChatgpt"])
         return
       }
       if (result.status === "redirect") window.location.assign(result.url)

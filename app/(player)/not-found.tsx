@@ -4,24 +4,34 @@ import { CompassIcon } from "lucide-react"
 import { EmptyIllustration } from "@/components/plato/empty-illustration"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { words } from "@/lib/words"
+import { getLanguage } from "@/lib/words/saved"
 
 // An unknown session (§8.1): full-window like the player, with a way back.
-export default function NotFound() {
+// Next 16 takes no title from a group's not-found file (the e2e of D28), so
+// the page renders its own <title>, which React puts in the head.
+export default async function NotFound() {
+  const w = words(await getLanguage())
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <EmptyIllustration icon={CompassIcon} />
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Session not found</h1>
-        <p className="text-sm text-muted-foreground">
-          There&apos;s no session at this address.
-        </p>
+    <>
+      <title>{w["tabTitle.subject"](w["notFound.sessionNotFound"])}</title>
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+        <EmptyIllustration icon={CompassIcon} />
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold">
+            {w["notFound.sessionNotFound"]}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {w["notFound.theresNoSessionAtThis"]}
+          </p>
+        </div>
+        <Link
+          href="/"
+          className={cn(buttonVariants(), "min-h-11 focus-visible:ring-ring")}
+        >
+          {w["notFound.backToToday"]}
+        </Link>
       </div>
-      <Link
-        href="/"
-        className={cn(buttonVariants(), "min-h-11 focus-visible:ring-ring")}
-      >
-        Back to Today
-      </Link>
-    </div>
+    </>
   )
 }

@@ -24,7 +24,7 @@ import {
 import { cn } from "@/lib/utils"
 
 import { useStartSubject } from "./chatgpt/connection-prompts"
-import { navWords } from "./tutor/words"
+import { useWords } from "./words"
 import { ThemeButton } from "./theme-button"
 
 // The shell's navigation (v2 D130): a sidebar on desktop, and on phone a
@@ -37,14 +37,15 @@ import { ThemeButton } from "./theme-button"
 
 interface NavItem {
   href: string
-  label: string
+  /** The list key of its name. */
+  label: "today.today" | "names.settings"
   icon: LucideIcon
 }
 
-const TODAY: NavItem = { href: "/", label: navWords.today, icon: HouseIcon }
+const TODAY: NavItem = { href: "/", label: "today.today", icon: HouseIcon }
 const SETTINGS: NavItem = {
   href: "/settings",
-  label: navWords.settings,
+  label: "names.settings",
   icon: SettingsIcon,
 }
 
@@ -76,6 +77,7 @@ function Wordmark() {
 }
 
 function SidebarLink({ item }: { item: NavItem }) {
+  const w = useWords()
   const current = useCurrent(item.href)
   const Icon = item.icon
   return (
@@ -89,7 +91,7 @@ function SidebarLink({ item }: { item: NavItem }) {
         }
       >
         <Icon aria-hidden />
-        <span>{item.label}</span>
+        <span>{w[item.label]}</span>
       </SidebarMenuButton>
     </SidebarMenuItem>
   )
@@ -100,6 +102,7 @@ function SidebarLink({ item }: { item: NavItem }) {
  * with the light and dark button beside it (v1.6 FR-011).
  */
 export function AppSidebar() {
+  const w = useWords()
   const start = useStartSubject()
   return (
     <Sidebar
@@ -112,7 +115,7 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
-            <nav aria-label="Main">
+            <nav aria-label={w["names.main"]}>
               <SidebarMenu>
                 <SidebarLink item={TODAY} />
               </SidebarMenu>
@@ -129,7 +132,7 @@ export function AppSidebar() {
             )}
           >
             <PlusIcon aria-hidden />
-            {navWords.newSubject}
+            {w["names.newSubject"]}
           </button>
         </SidebarGroup>
       </SidebarContent>
@@ -151,6 +154,7 @@ export function AppSidebar() {
  * carry their own heading (§9.4).
  */
 export function PhoneHeader() {
+  const w = useWords()
   const start = useStartSubject()
   return (
     <header
@@ -163,7 +167,7 @@ export function PhoneHeader() {
         <button
           type="button"
           onClick={start}
-          aria-label={navWords.newSubject}
+          aria-label={w["names.newSubject"]}
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon-lg" }),
             "size-11 focus-visible:ring-ring"
@@ -177,6 +181,7 @@ export function PhoneHeader() {
 }
 
 function TabLink({ item }: { item: NavItem }) {
+  const w = useWords()
   const current = useCurrent(item.href)
   const Icon = item.icon
   return (
@@ -192,16 +197,17 @@ function TabLink({ item }: { item: NavItem }) {
       )}
     >
       <Icon className="size-5" aria-hidden />
-      {item.label}
+      {w[item.label]}
     </Link>
   )
 }
 
 /** Phone bottom tabs: Today and Settings (v2 D130). */
 export function PhoneTabs() {
+  const w = useWords()
   return (
     <nav
-      aria-label="Main"
+      aria-label={w["names.main"]}
       data-slot="phone-tabs"
       className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >

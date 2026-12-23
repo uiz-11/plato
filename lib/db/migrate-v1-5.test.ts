@@ -10,7 +10,6 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, expect, it } from "vitest"
 
-
 import { openDb, type Db } from "./client"
 import { applyPendingRestore, backupDb, stageRestore } from "./files"
 import { migrate, migrationsFolder } from "./migrate"
@@ -237,7 +236,6 @@ function expectRetired(d: Db, before: { learner: unknown; kept: unknown }) {
   expect(kept(d)).toEqual(before.kept)
   expect(d.$client.pragma("integrity_check", { simple: true })).toBe("ok")
   expect(d.$client.pragma("foreign_key_check")).toEqual([])
-
 }
 
 it("deletes operator builds, drops the reservation and its triggers, and keeps the learner's data", () => {

@@ -517,7 +517,7 @@ test.describe("Connections", () => {
     not_connected: /Connect to learn with your ChatGPT plan/,
     plan_usage_off: /Plan usage is off\. Allow it in ChatGPT to continue\./,
     needs_reconnecting:
-      /ChatGPT no longer accepts this account's session\. Reconnect to continue\./,
+      /ChatGPT no longer accepts this account’s session\. Reconnect to continue\./,
     not_eligible: null,
     connected: null,
   }
@@ -598,7 +598,7 @@ test.describe("Connections", () => {
     await page.goto(CONN)
     await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
     await page
-      .getByRole("alertdialog", { name: "You're using your ChatGPT plan" })
+      .getByRole("alertdialog", { name: "You’re using your ChatGPT plan" })
       .getByRole("button", { name: "Got it" })
       .click()
       .catch(() => {})
@@ -636,12 +636,12 @@ test.describe("Connections", () => {
   const returned: Record<string, string> = {
     connected: "Connected to ChatGPT.",
     plan_usage_off: "Signed in. Plan usage stays off until you allow it.",
-    kept: "Plan usage wasn't allowed, so your current account stays active.",
+    kept: "Plan usage wasn’t allowed, so your current account stays active.",
     declined: "ChatGPT sign-in was cancelled. Nothing changed.",
     different_account:
       "ChatGPT signed in a different account. To add it, choose Continue with ChatGPT.",
     expired: "That sign-in expired. Try again.",
-    failed: "Couldn't connect to ChatGPT. Try again.",
+    failed: "Couldn’t connect to ChatGPT. Try again.",
   }
   for (const [result, text] of Object.entries(returned)) {
     test(`back from ChatGPT with ${result}: its message, and the address loses the query`, async ({

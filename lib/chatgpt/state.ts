@@ -48,15 +48,6 @@ export function connectionState(
   return active.planUsage ? "connected" : "plan_usage_off"
 }
 
-/** Each state's status word, shown beside its light (FR-003). */
-export const CONNECTION_STATE_LABEL: Record<ConnectionState, string> = {
-  not_connected: "Not connected",
-  connected: "Connected",
-  plan_usage_off: "Plan usage off",
-  needs_reconnecting: "Needs reconnecting",
-  not_eligible: "Not eligible",
-}
-
 /**
  * Why ChatGPT cannot build now (v1.2 FR-003): a connection that is not
  * *Connected*, or an observed usage limit. Null when it can.
