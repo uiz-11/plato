@@ -504,6 +504,41 @@ describe("long answers (D29)", () => {
     expect((await ask("look_back", { before: 2 })).text).toContain("first")
   })
 
+  it("keeps a search of long lines under the limit, and cuts each", async () => {
+    const lines = Array.from({ length: 100 }, () => "cat " + "z".repeat(1500))
+    writeFileSync(join(base, "classroom/wide.md"), lines.join("\n"))
+    const { text } = await ask("memory_search", { words: "cat" })
+    expect(text.length).toBeLessThanOrEqual(MAX_ANSWER)
+    const shown = text.match(/^\S+:\d+: .*…$/gm)!
+    // The first line shown is in learner.md; 100 more hold the word.
+    expect(text).toContain(`${100 - shown.length} more lines are left out`)
+    expect(shown.length).toBeGreaterThan(10)
+    for (const l of shown) expect(l.length).toBeLessThan(1_100)
+  })
+
+  it("lists more files than fit in one answer, in parts", async () => {
+    const names = Array.from(
+      { length: 400 },
+      (_, i) => `${"long-name-".repeat(6)}${i}.md`
+    )
+    for (const n of names) writeFileSync(join(base, "classroom", n), "x")
+    let all = ""
+    let parts = 0
+    for (let from: number | undefined = 0; from !== undefined; parts++) {
+      const { text } = await ask("memory_list", { from })
+      expect(text.length).toBeLessThanOrEqual(MAX_ANSWER)
+      const more = /\n\[There is more: call again with from: (\d+)\]$/.exec(
+        text
+      )
+      all += more ? text.slice(0, more.index) : text
+      from = more ? Number(more[1]) : undefined
+    }
+    expect(parts).toBeGreaterThan(1)
+    expect(all.split("\n").map((l) => l.replace(/ \(.*/, ""))).toEqual(
+      [...names, "learner.md"].sort()
+    )
+  })
+
   it("says how many lines of a search it left out", async () => {
     writeFileSync(
       join(base, "classroom/many.md"),
