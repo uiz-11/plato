@@ -20,7 +20,9 @@ import { BlockButton } from "./subject-block"
 import { keepEnd, Nowrap } from "@/lib/words/fit"
 import { langOf } from "@/lib/words/lang"
 
-const linkClass = "rounded-sm underline underline-offset-4 focus-ring"
+// A link never breaks inside: with no room it goes to the next line whole.
+const linkClass =
+  "rounded-sm whitespace-nowrap underline underline-offset-4 focus-ring"
 
 export function BlockWords({
   block,
@@ -108,7 +110,7 @@ export function SubjectBlockView({
         {block.notes && (
           <Link
             href={`/subject/${block.subjectId}`}
-            className="inline-flex min-h-11 items-center gap-0.5 rounded-sm text-sm focus-ring md:min-h-0"
+            className="inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-sm text-sm focus-ring md:min-h-0"
           >
             {w["today.notes"].replace(/\s*›$/, "")}
             <ChevronRightIcon aria-hidden className="size-4" />
