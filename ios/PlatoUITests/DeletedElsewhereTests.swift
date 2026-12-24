@@ -46,6 +46,7 @@ final class DeletedElsewhereTests: PlatoTestCase {
       ]}}
       """
     XCTAssertEqual(try post("/api/test/tutor", seed), 200, "not a Plato with test hooks")
+    unlock()
   }
 
   /// A request straight to the real Plato, with the passcode, as the e2e specs make.
@@ -65,21 +66,31 @@ final class DeletedElsewhereTests: PlatoTestCase {
     return status
   }
 
-  /// Launches the app with [path] as its address (Plato's own, through the fake), unlocking Plato first if it asks.
+  /// Launches the app with [path] as its address (Plato's own, through the fake).
   private func launch(at path: String) {
     app.terminate()
     app.launchEnvironment["PLATO_TEST_ADDRESS"] = plato.url + path.dropFirst()
     app.launch()
+    app.launchEnvironment["PLATO_TEST_FORGET_LANGUAGE"] = nil
+  }
+
+  /// Opens Today once, as a learner does before anything else: unlocks Plato if it asks, and answers the offer to
+  /// connect ChatGPT that a new Plato opens over Today, which hides the page behind it from the test. Plato keeps both.
+  private func unlock() {
+    launch(at: "/")
     let field = app.webViews.secureTextFields.firstMatch
-    if field.waitForExistence(timeout: 10) {
+    if field.waitForExistence(timeout: first) {
       field.tap()
       field.typeText(passcode)
       app.webViews.buttons["Unlock"].tap()
-      expect(app.webViews.staticTexts["Today"], within: first)
-      app.launchEnvironment["PLATO_TEST_FORGET_LANGUAGE"] = nil
-      launch(at: path)
     }
-    app.launchEnvironment["PLATO_TEST_FORGET_LANGUAGE"] = nil
+    let notNow = app.webViews.buttons["Not now"]
+    if notNow.waitForExistence(timeout: 15) {
+      notNow.tap()
+      // The answer reaches Plato before the app is ended.
+      sleep(2)
+    }
+    expect(app.webViews.staticTexts["Today"], within: first)
   }
 
   private func type(_ text: String) {
