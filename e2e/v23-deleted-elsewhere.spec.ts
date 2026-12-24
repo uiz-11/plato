@@ -471,6 +471,59 @@ test("a phone closed before the delete drops the subject's drafts on its next lo
   }
 })
 
+/** Starts a subject on /lesson/new, then types text and does not send it. */
+async function newSubjectWithDraft(page: Page) {
+  s.fake().respondWith(
+    tutor({ pieces: [question("Did it come up at work?")], name: "Rust" })
+  )
+  await box(page).fill("I want to learn Rust")
+  await box(page).press("Enter")
+  await expect(page).toHaveURL(/\/lesson\/[0-9a-f-]{36}$/)
+  await expect(page.getByText("Did it come up at work?")).toBeVisible()
+  const id = page.url().split("/").at(-1)!
+  await box(page).fill("unsent words")
+  await expect.poll(() => draftKeys(page, id)).toContain(`plato.v2.draft.${id}`)
+  return id
+}
+
+/** Back to Today, whose layout comes from the router's cache; its text is still there after the page has settled. */
+async function backToTodayKeeps(page: Page, id: string) {
+  // The refresh Today asks for once its stream is open: its effects have run.
+  const settled = page.waitForResponse((r) =>
+    r.url().endsWith("/api/subjects/events")
+  )
+  await page.goBack()
+  await expect(today(page)).toBeVisible()
+  await settled
+  await page.waitForTimeout(1_000)
+  expect(await draftKeys(page, id)).toContain(`plato.v2.draft.${id}`)
+}
+
+test("Back to Today keeps the unsent text of a lesson made since Today was drawn @phone", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  await page.goto(`${s.BASE}/`)
+  await page.getByRole("button", { name: "New subject" }).first().click()
+  await expect(page).toHaveURL(`${s.BASE}/lesson/new`)
+  await backToTodayKeeps(page, await newSubjectWithDraft(page))
+})
+
+test("Back to Today keeps the unsent text of a lesson made in another tab", async ({
+  page,
+}) => {
+  const i = ids()
+  await ready(page, i)
+  await page.goto(`${s.BASE}/`)
+  await page.getByRole("button", { name: "Continue" }).first().click()
+  await expect(page).toHaveURL(/\/lesson\/[0-9a-f-]{36}$/)
+  const other = await page.context().newPage()
+  await other.goto(`${s.BASE}/lesson/new`)
+  const id = await newSubjectWithDraft(other)
+  await backToTodayKeeps(page, id)
+})
+
 test("the message on Today shows once: not after a reload, another page or Back, and one at a time", async ({
   page,
 }) => {
