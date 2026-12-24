@@ -225,42 +225,48 @@ describe("editing", () => {
 })
 
 describe("what a kill leaves (D34)", () => {
-  it("is the old file or the new one, whole", async () => {
-    // Two texts of 150 KB, written in turn by a program that is then killed.
-    const [a, b] = ["a", "b"].map((c) => c.repeat(150_000))
-    writeFileSync(at("big.md"), a)
+  it.each([
+    ["in the middle of writing", "old", 1],
+    ["before the rename", "old", 1],
+    ["after the rename", "new", 0],
+  ])("is the old file or the new one, whole: %s", async (when, left, over) => {
+    // A program that kills itself at that point of an edit.
     const code = `
-      const { editMemory } = await import(process.argv[1])
-      const texts = ["a", "b"].map((c) => c.repeat(150_000))
-      console.log("on")
-      for (let i = 0; ; i++)
-        editMemory(process.argv[2], "big.md", { old: texts[i % 2], text: texts[(i + 1) % 2] })`
-    const seen = new Set<string>()
-    let halves = 0
-    for (let i = 0; i < 40; i++) {
-      writeFileSync(at("big.md"), a)
-      const p = spawn(process.execPath, [
-        "--input-type=module",
-        "-e",
-        code,
-        join(import.meta.dirname, "memory-files.ts"),
-        root,
-      ])
-      const ended = new Promise((r) => p.on("close", r))
-      await new Promise((r) => p.stdout.once("data", r))
-      await new Promise((r) => setTimeout(r, i % 7))
-      p.kill("SIGKILL")
-      await ended
-      const now = text("big.md")
-      expect(now === a || now === b).toBe(true)
-      seen.add(now[0])
-      halves += readdirSync(root).filter((f) => f.endsWith(".tmp")).length
-      for (const f of readdirSync(root)) if (f.endsWith(".tmp")) rmSync(at(f))
-    }
-    // The kills did fall in the middle of writing.
-    expect(seen).toEqual(new Set(["a", "b"]))
-    expect(halves).toBeGreaterThan(0)
-  }, 60_000)
+      import fs, { syncBuiltinESMExports } from "node:fs"
+      const [file, root, when] = process.argv.slice(1)
+      const { writeFileSync: write, renameSync: rename } = fs
+      const die = () => process.kill(process.pid, "SIGKILL")
+      fs.writeFileSync = (path, text, how) => {
+        if (when !== "in the middle of writing") return write(path, text, how)
+        write(path, text.slice(0, text.length / 2), how)
+        die()
+      }
+      fs.renameSync = (from, to) => {
+        if (when === "before the rename") die()
+        rename(from, to)
+        die()
+      }
+      syncBuiltinESMExports()
+      const { editMemory } = await import(file)
+      editMemory(root, "learner.md", { old: "a cat", text: "two cats" })
+      console.log("not killed")`
+    const p = spawn(process.execPath, [
+      ...["--input-type=module", "-e", code],
+      ...[join(import.meta.dirname, "memory-files.ts"), root, when],
+    ])
+    let out = ""
+    p.stdout.on("data", (d) => (out += d))
+    const signal = await new Promise((r) => p.on("close", (_, s) => r(s)))
+    expect([signal, out]).toEqual(["SIGKILL", ""])
+    expect(text("learner.md")).toBe(
+      left === "old"
+        ? "She has a cat.\nShe writes Rust.\n"
+        : "She has two cats.\nShe writes Rust.\n"
+    )
+    expect(readdirSync(root).filter((f) => f.endsWith(".tmp"))).toHaveLength(
+      over
+    )
+  })
 
   it("is not listed, and goes at a start once it is old", () => {
     mkdirSync(at("subjects"))
