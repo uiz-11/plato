@@ -350,9 +350,7 @@ export function audit(overrides: Overrides = new Map()) {
   }
 }
 
-// Two of these read every file of the repository, which took CI's machine up to
-// the default 5 s and once past it.
-describe("unused files (D152)", { timeout: 30_000 }, () => {
+describe("unused files (D152)", () => {
   const result = audit()
 
   it("leaves no file that nothing imports", () => {
@@ -400,24 +398,30 @@ describe("unused files (D152)", { timeout: 30_000 }, () => {
     `)
   })
 
-  it("reaches the tutor and Today, and not a file nothing imports", () => {
-    expect(result.live.has("lib/tutor/call.ts")).toBe(true)
-    expect(result.live.has("app/(shell)/(today)/page.tsx")).toBe(true)
-    const dead = audit(
-      new Map([["lib/made-up-dead.ts", "export const dead = 1\n"]])
-    )
-    expect(dead.unused.filter((f) => !result.unused.includes(f))).toEqual([
-      "lib/made-up-dead.ts",
-    ])
-    const helper = audit(new Map([["test/made-up-helper.ts", "export {}\n"]]))
-    expect(helper.helpers.filter((f) => !result.helpers.includes(f))).toEqual([
-      "test/made-up-helper.ts",
-    ])
-    const orphan = audit(new Map([["lib/orphan.json", "{}\n"]]))
-    expect(orphan.unnamed.filter((f) => !result.unnamed.includes(f))).toEqual([
-      "lib/orphan.json",
-    ])
-  })
+  // It reads the whole repository again, which takes CI's machine close to the
+  // default 5 s, and once took it past.
+  it(
+    "reaches the tutor and Today, and not a file nothing imports",
+    { timeout: 30_000 },
+    () => {
+      expect(result.live.has("lib/tutor/call.ts")).toBe(true)
+      expect(result.live.has("app/(shell)/(today)/page.tsx")).toBe(true)
+      const dead = audit(
+        new Map([["lib/made-up-dead.ts", "export const dead = 1\n"]])
+      )
+      expect(dead.unused.filter((f) => !result.unused.includes(f))).toEqual([
+        "lib/made-up-dead.ts",
+      ])
+      const helper = audit(new Map([["test/made-up-helper.ts", "export {}\n"]]))
+      expect(helper.helpers.filter((f) => !result.helpers.includes(f))).toEqual(
+        ["test/made-up-helper.ts"]
+      )
+      const orphan = audit(new Map([["lib/orphan.json", "{}\n"]]))
+      expect(orphan.unnamed.filter((f) => !result.unnamed.includes(f))).toEqual(
+        ["lib/orphan.json"]
+      )
+    }
+  )
 
   it("does not count a script named only in a comment", () => {
     const pkg = read("package.json", new Map())
