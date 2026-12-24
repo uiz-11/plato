@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   editMemory,
@@ -24,6 +24,23 @@ import {
   sweepMemory,
   writeMemory,
 } from "./memory-files"
+
+// Another program that writes while Plato does (D33).
+const meanwhile = vi.hoisted(() => ({ act: null as (() => void) | null }))
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>()
+  return {
+    ...fs,
+    writeFileSync: (...a: Parameters<typeof fs.writeFileSync>) => {
+      fs.writeFileSync(...a)
+      const act = String(a[0]).endsWith(".tmp") && meanwhile.act
+      if (act) {
+        meanwhile.act = null
+        act()
+      }
+    },
+  }
+})
 
 const SECRET = "PLANTED-SECRET"
 let base: string
@@ -185,6 +202,17 @@ describe("editing", () => {
     expect(() =>
       editMemory(root, "learner.md", { old: "a cat", text: "a dog" })
     ).toThrow(/read it again/)
+  })
+
+  it("keeps what another program wrote at the same moment", () => {
+    meanwhile.act = () => writeFileSync(at("learner.md"), "Hers.\n")
+    expect(() => editMemory(root, "learner.md", { text: "Mine." })).toThrow(
+      /just changed/
+    )
+    expect(text("learner.md")).toBe("Hers.\n")
+    meanwhile.act = () => writeFileSync(at("new.md"), "Hers.\n")
+    expect(() => writeMemory(root, "new.md", "Mine.")).toThrow(/just changed/)
+    expect(text("new.md")).toBe("Hers.\n")
   })
 
   it("says there is no such file", () => {

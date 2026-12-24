@@ -81,12 +81,14 @@ function locate(
   return { path, at }
 }
 
-/** The Mac's disk takes `Lesson-Rules.md` for the same file. */
+/**
+ * The Mac's disk takes `Lesson-Rules.md` for the same file, so a file that is
+ * there is compared as a file, and only one that is not by its name.
+ */
 function isRules(root: string, name: string, at: Stats | null): boolean {
-  const plain = (s: string) => s.normalize("NFC").toUpperCase().toLowerCase()
-  if (plain(name) === RULES_FILE) return true
   const rules = at && look(join(realpathSync(root), RULES_FILE))
-  return !!rules && rules.ino === at.ino && rules.dev === at.dev
+  if (rules) return rules.ino === at.ino && rules.dev === at.dev
+  return name.normalize("NFC").toUpperCase().toLowerCase() === RULES_FILE
 }
 
 function readAt(path: string): string {
