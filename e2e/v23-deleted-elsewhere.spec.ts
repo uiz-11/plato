@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { STORAGE_STATE } from "./auth"
 import { record, shown } from "./frames"
+import { notShown } from "./not-shown"
 import { question, serveV2, sleep, text, tutor } from "./v2-harness"
 
 // v2.3 T003: a subject deleted while it is open on another page or device
@@ -216,7 +217,7 @@ test("a deleted lesson in a fresh tab, and an id that never existed, show v2.1's
     const res = await tab.goto(`${s.BASE}/lesson/${id}`)
     expect(res?.status()).toBe(404)
     await expect(tab.getByRole("heading", { name: NOT_FOUND })).toBeVisible()
-    await expect(tab.getByText(MESSAGE)).toHaveCount(0)
+    await notShown(tab.getByText(MESSAGE))
     // The same recorder sees the not-found page when it is shown.
     expect(shown(rec, NOT_FOUND).length).toBeGreaterThan(0)
     await tab.close()
@@ -506,12 +507,12 @@ test("the message on Today shows once: not after a reload, another page or Back,
   ).toBeNull()
   await page.reload()
   await expect(today(page)).toBeVisible()
-  await expect(page.getByText(MESSAGE)).toHaveCount(0)
+  await notShown(page.getByText(MESSAGE))
   await page.locator(`a[href="/settings"]:visible`).first().click()
   await expect(page).toHaveURL(/\/settings/)
   await page.goBack()
   await expect(today(page)).toBeVisible()
-  await expect(page.getByText(MESSAGE)).toHaveCount(0)
+  await notShown(page.getByText(MESSAGE))
 })
 
 test("a lesson reset in place opens as before in the tab that had it", async ({
@@ -526,7 +527,7 @@ test("a lesson reset in place opens as before in the tab that had it", async ({
   await expect(page).toHaveURL(`${s.BASE}/`)
   await openLesson(page, i.c1)
   await expect(box(page)).toBeVisible()
-  await expect(page.getByText(MESSAGE)).toHaveCount(0)
+  await notShown(page.getByText(MESSAGE))
 })
 
 test("the unlock page renders no lesson id; Today's does (the control)", async ({

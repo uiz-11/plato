@@ -11,6 +11,7 @@ import {
 import { axe } from "./audit"
 import { STORAGE_STATE } from "./auth"
 import { record, shown } from "./frames"
+import { notShown } from "./not-shown"
 import { serveV2 } from "./v2-harness"
 
 // v2.3 T002: deleting a subject from its page (FR-001, FR-003, SC-003, SC-005;
@@ -380,8 +381,7 @@ test("Today names the subject once, without it and with the others in order; aft
 
   await page.reload()
   await expect(today(page)).toBeVisible()
-  await page.waitForTimeout(500)
-  await expect(toasts(page)).toHaveCount(0)
+  await notShown(toasts(page))
 
   // The last subject, while the first message would still show.
   expect((await s.seed(seedOf(i))).status).toBe(200)
@@ -402,8 +402,7 @@ test("Today names the subject once, without it and with the others in order; aft
   await page.waitForLoadState("networkidle")
   await page.goBack()
   await expect(today(page)).toBeVisible()
-  await page.waitForTimeout(500)
-  await expect(toasts(page)).toHaveCount(0)
+  await notShown(toasts(page))
 })
 
 test("a deleted-elsewhere message just before: Today shows one, the deletion's", async ({
@@ -598,7 +597,7 @@ test("Back after the delete: the lesson is not found, with no message and nothin
   await expect(
     page.getByRole("heading", { name: "Session not found" })
   ).toBeVisible()
-  await expect(page.getByText(ELSEWHERE)).toHaveCount(0)
+  await notShown(page.getByText(ELSEWHERE))
 
   await expect(other.getByText(ELSEWHERE)).toBeVisible()
   await other.context().close()
@@ -686,7 +685,7 @@ test("the learner left before the answer: Today shows the message at once, anoth
     else {
       await page.waitForTimeout(1_000)
       await expect(page).toHaveURL(`${s.BASE}/settings/preferences`)
-      await expect(toasts(page)).toHaveCount(0)
+      await notShown(toasts(page))
       // Back to Today, not from the cache: the subject is not there.
       await page.goBack()
       await expect(
@@ -708,7 +707,6 @@ test("the learner left before the answer: Today shows the message at once, anoth
     await page.goto(`${s.BASE}/settings`)
     await page.locator(`a[href="/"]:visible`).first().click()
     await expect(today(page)).toBeVisible()
-    await page.waitForTimeout(500)
-    await expect(toasts(page)).toHaveCount(0)
+    await notShown(toasts(page))
   }
 })
