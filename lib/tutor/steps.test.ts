@@ -71,6 +71,7 @@ const standIn = (name: string, kind: "search" | "page"): Lookup => ({
   web: true,
   parse: (args) =>
     typeof (args as { q?: unknown }).q === "string" ? args : null,
+  query: (parsed) => (parsed as { q: string }).q,
   async run(parsed, context) {
     const { q } = parsed as { q: string }
     asked.push(`${name} ${q}`)
@@ -81,8 +82,8 @@ const standIn = (name: string, kind: "search" | "page"): Lookup => ({
         held.set(q, [...(held.get(q) ?? []), resolve])
       )
     if (q === "fails")
-      return { query: q, outcome: "failed", reason: "status", output: "No." }
-    return { query: q, outcome: "ok", output: answers.get(q) ?? `found ${q}` }
+      return { outcome: "failed", reason: "status", output: "No." }
+    return { outcome: "ok", output: answers.get(q) ?? `found ${q}` }
   },
 })
 const letGo = () => {
@@ -181,6 +182,13 @@ const rows = () =>
     .orderBy(lookup.id)
     .all()
     .map((r) => [r.step, r.kind, r.outcome, r.reason])
+const queries = () =>
+  db
+    .select()
+    .from(lookup)
+    .orderBy(lookup.id)
+    .all()
+    .map((r) => [r.query, r.outcome, r.reason])
 const turns = () => db.select().from(turn).orderBy(turn.seq).all()
 const texts = () =>
   db
@@ -300,6 +308,36 @@ describe("a turn with lookup tools", () => {
     ])
   })
 
+  it("records what each lookup asked, however it ended", async () => {
+    script(
+      step([search("tides"), search("fails")]),
+      step([read("asked late")], { pieces: [question("Why?")] })
+    )
+    await send()
+    expect(queries()).toEqual([
+      ["tides", "ok", null],
+      ["fails", "failed", "status"],
+      ["asked late", "refused", "turn_over"],
+    ])
+  })
+
+  it.each(["stop", "restart", "throws"] as const)(
+    "has the address of a read that a %s leaves unfinished",
+    async (how) => {
+      holding.add("slow")
+      script(step([read("slow"), ...(how === "throws" ? [search(how)] : [])]))
+      say(deps, "l1", { id: "m-unfinished", text: "hello" })
+      if (how !== "throws") {
+        await vi.waitFor(() => expect(asked).toHaveLength(1))
+        if (how === "restart") failOrphans(db, new Set(), 99)
+        else stop(deps, "l1", turns()[0].id)
+      }
+      await vi.waitFor(() => expect(queries()[0]?.[1]).toBe("failed"))
+      expect(queries()[0][0]).toBe("slow")
+      if (how === "restart") stop(deps, "l1", turns()[0].id)
+    }
+  )
+
   it("gives the lookups of one step one step number", async () => {
     script(
       step([search("a"), search("b")]),
@@ -409,6 +447,28 @@ describe("a turn with lookup tools", () => {
       state: "failed",
       reason: "The stream started again after a piece was saved",
     })
+  })
+
+  it("does not fail a second step that starts again before it saved a piece", async () => {
+    const respond = chatgpt.respond.bind(chatgpt)
+    let n = 0
+    deps.connection = Object.assign(Object.create(chatgpt), {
+      respond: (...[id, request, opts]: Parameters<typeof respond>) => {
+        const second = ++n === 2
+        return respond(id, request, {
+          ...opts,
+          onEvent: (event) => {
+            opts!.onEvent!(event)
+            if (second && event.type === "response.created")
+              opts!.onEvent!(event)
+          },
+        })
+      },
+    }) as ChatGPTConnection
+    script(step([search("a")], { pieces: [text("one")] }), write())
+    await send()
+    expect(texts()).toEqual(["one", "And you?"])
+    expect(turns()[0]).toMatchObject({ state: "done" })
   })
 
   it("ends at a step with only `page`", async () => {
@@ -606,6 +666,38 @@ describe("a turn with lookup tools", () => {
   })
 })
 
+describe("reading the model list (D5)", () => {
+  it("stops at once on Stop", async () => {
+    let signal: AbortSignal | undefined
+    deps.connection = Object.assign(Object.create(chatgpt), {
+      models: (_: string, opts: { signal: AbortSignal }) => {
+        signal = opts.signal
+        return new Promise((_, reject) =>
+          opts.signal.addEventListener("abort", () =>
+            reject(opts.signal.reason)
+          )
+        )
+      },
+    }) as ChatGPTConnection
+    say(deps, "l1", { id: "m-models01", text: "hello" })
+    await vi.waitFor(() => expect(signal).toBeDefined())
+    stop(deps, "l1", turns()[0].id)
+    await idle()
+    expect(turns()[0].state).toBe("stopped")
+    expect(sent()).toHaveLength(0)
+  })
+
+  it("is `not_eligible` when it is empty", async () => {
+    fake.models = []
+    await send()
+    expect(turns()[0]).toMatchObject({
+      state: "failed",
+      failure: failureOf(new ProviderError("not_eligible", emptyDiagnostics())),
+    })
+    expect(sent()).toHaveLength(0)
+  })
+})
+
 describe("the record of an aborted turn", () => {
   it("takes no write, and does while the turn runs", () => {
     db.insert(turn)
@@ -619,7 +711,7 @@ describe("the record of an aborted turn", () => {
     const id = record.add({ step: 1, kind: "page" })
     expect(id).not.toBeNull()
     abort.abort()
-    record.end(id, { query: "q", outcome: "ok" })
+    record.end(id, { outcome: "ok" })
     expect(record.add({ step: 1, kind: "search" })).toBeNull()
     expect(rows()).toEqual([[1, "page", null, null]])
   })
@@ -779,6 +871,19 @@ describe("the usage cap (SC-004)", () => {
     })
   })
 
+  it("counts the running turn's earlier steps", async () => {
+    cap(60_000)
+    const usage = { input: 25_000, output: 5 }
+    script(
+      step([search("a")], { usage }),
+      step([search("b")], { usage }),
+      write()
+    )
+    await send()
+    expect(sent()).toHaveLength(2)
+    expect(turns()[0].state).toBe("stopped")
+  })
+
   it("counts the lesson's ended turns", async () => {
     cap(60_000)
     script(write({ usage: { input: 59_000, output: 5 } }), write())
@@ -806,8 +911,10 @@ describe("the usage cap (SC-004)", () => {
     await send()
     const counted = turns()[0]
     expect(counted.state).toBe("failed")
-    const one = Buffer.byteLength(JSON.stringify(sent()[0].input))
-    cap(one + 1000)
+    // The next step alone fits this cap, as the test above shows; with the
+    // cut-off one it does not.
+    const one = Buffer.byteLength(JSON.stringify(sent()[0]))
+    cap(Math.round(one * 1.5))
     await send()
     expect(sent()).toHaveLength(1)
     expect(turns()[1].state).toBe("stopped")
@@ -822,6 +929,10 @@ describe("no trace leaves the process (D19)", () => {
   })
 
   it("records none for a turn with a lookup, and would without the setting", async () => {
+    const { setTracingDisabled } = await import("@openai/agents-core")
+    // Tracing is off under a test runner by itself: turn it on, so that only
+    // Plato's own setting can keep the turn untraced.
+    setTracingDisabled(false)
     const spans: unknown[] = []
     addTraceProcessor({
       onTraceStart: async (x) => void spans.push(x),
@@ -835,8 +946,6 @@ describe("no trace leaves the process (D19)", () => {
     await send()
     expect(asked).toEqual(["search a"])
     expect(spans).toEqual([])
-    const { setTracingDisabled } = await import("@openai/agents-core")
-    setTracingDisabled(false)
     const agent = new Agent({
       name: "control",
       model: {
