@@ -48,6 +48,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Every rule of the wireframes' A and B that names a size, a place or a state, but those on Subjects and pictures.
   - SC-007's line on unsent text, also on a page that was only hidden and shown again.
   - A connection cut without a sign shows within 25 s, and a **Send** that gets no answer shows it after 5 s; a message that did arrive shows once, and the box is empty.
+  - In WebKit too: scrolling up through messages of mixed height, loading earlier ones, and doing so after the width changed, does not move the message being read.
   - In an open chat, the title changes to the subject's name when the teacher gives it.
   - Keyboard and axe on each state. The box's distance from the bottom, with the phone app's number and without it.
 - [ ] T005 [P] [US1] Code colours and **Copy** (plan: [The chat page](plan.md#the-chat-page); wireframes C). Settle in `decisions.md` before starting: the library, and what it adds to the page's size. It is used by the chat only, so lessons look as today. Verify: SC-003's lines on code; each language and short name of the wireframes; a block with no language and one with an unknown name; a line wider than 320 px, which scrolls and fades inside its block while the page does not; the contrast of each colour, light and dark; **Copy** by keyboard, "Copied" for 2 s and then **Copy** again, and when the browser refuses it the button never says "Copied".
@@ -59,7 +60,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - 4 pictures of 1 MB at 5 Mbit/s arrive with no line about the connection. An answer to **Send** is lost, a picture is changed and the message sent again: both messages are there, each with its own picture.
   - The server refuses, by itself, a file that is not a picture, one over 1 MB, one over 2,000 px and a 5th. Nothing of a refused message is saved.
   - SC-002's checks at phone speed, on the Mac, with the numbers in the pull request; in CI, that no picture far from the screen is fetched.
-- [ ] T007 [P] [US3] The phone app's two changes (plan: [The phone app](plan.md#the-phone-app)). The words of the camera's reason are in the wireframes' list (F) before it starts. Settle in `decisions.md` before starting: the name of the CSS variable. Verify, in the Simulator: the built app holds the reason for the camera in both languages; the variable is right on a phone with a home bar and on one without, with the keyboard open and closed, and after a page change; against v2.3 every UI test passes and the screenshots at both widths equal the present app's.
+- [ ] T007 [P] [US3] The phone app's two changes (plan: [The phone app](plan.md#the-phone-app)). The words of the camera's reason are in the wireframes' list (F) before it starts. Settle in `decisions.md` before starting: the name of the CSS variable. Verify, in the Simulator: the Debug and the Release build both hold the reason for the camera in both languages; the variable is 0 on a phone with a home bar and 16 on one without, on the first page after a cold start, with the keyboard open and closed, and after a page change; against v2.3 every UI test passes and the screenshots at both widths equal the present app's.
 - [ ] T008 [US1] Subjects, Settings and deleting (plan: [Upgrade and switching over](plan.md#upgrade-and-switching-over); wireframes B for Subjects, and G). Needs T004. Behind the gate, beside Today and today's Settings. Verify: SC-001's lines on the Subjects page; every rule of the wireframes' G, and of B on Subjects, on the computer and at 390 and 320 px: a long name is cut and the time is not, the order, the last message and the time of each kind of row, the menu and the question before deleting. Settings holds the language only, and one that cannot be saved shows its line. "Page not found" leads back to Subjects.
 
 ## Phase 3 — Switching over
@@ -73,8 +74,8 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 4 — What goes, and the release
 
-- [ ] T010 [P] The old code (plan: [Removing the old code](plan.md#removing-the-old-code)). Needs T009. Verify: the behaviours the plan names have a test of the chat; nothing imports what is gone; no folder is called `tutor`; the upgrade of T009 still passes from a copy of v2.3 data.
-- [ ] T011 [P] The Docker install (plan: [Removing the Docker install](plan.md#removing-the-docker-install)). Needs T009. Verify: each check the plan names runs in CI against the built server, and fails when what it checks is broken.
+- [ ] T010 The old code (plan: [Removing the old code](plan.md#removing-the-old-code)). Needs T009 and T011, whose Docker steps use some of it. Verify: the behaviours the plan names have a test of the chat; nothing imports what is gone; no folder is called `tutor`; the upgrade of T009 still passes from a copy of v2.3 data.
+- [ ] T011 The Docker install (plan: [Removing the Docker install](plan.md#removing-the-docker-install)). Needs T009. Verify: each check the plan names runs in CI against the built server, and fails when what it checks is broken.
 - [ ] T012 The release (plan: [Verification](plan.md#verification)). Needs T001–T011, and days the maintainer agrees to. In this order:
   - SC-006 and SC-002's checks at phone speed again, on the merged `main`; the phone app against v2.3 and v3 in the Simulator, with SC-005's lines on it.
   - The trial with the real teacher (plan: A trial before the upgrade), after the maintainer agrees to the usage. If something fails, it is fixed and the upgrade waits; another trial needs a new yes.
@@ -94,6 +95,6 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | T007 | none                                     |
 | T008 | T004                                     |
 | T009 | T005, T006, T008                         |
-| T010 | T009                                     |
+| T010 | T009, T011                               |
 | T011 | T009                                     |
 | T012 | T001–T011, days the maintainer agrees to |
