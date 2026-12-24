@@ -455,6 +455,7 @@ describe("long answers (D29)", () => {
       for (let from: number | undefined = 0; from !== undefined; parts++) {
         const r = await ask("memory_read", { path: "long.md", from })
         expect(r.text.length).toBeLessThanOrEqual(MAX_ANSWER)
+        expect(r.text).not.toMatch(/\p{Surrogate}/u)
         const more = /\n\[There is more: call again with from: (\d+)\]$/.exec(
           r.text
         )
