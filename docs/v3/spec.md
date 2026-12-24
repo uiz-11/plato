@@ -60,7 +60,7 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
 - The chat is open on two devices: both show the same messages, and a press on both counts once (v2 Edge Cases).
 - The tutor's agent is busy with other work: the learner's message does not wait for that work to finish.
 - The learner deletes a subject while the tutor writes in it: the tutor is stopped, and v2.3 FR-002 holds.
-- A picture is too large, of a kind Plato cannot read, or one too many: Plato says which, keeps the text and the other pictures, and sends nothing.
+- A file is not a picture, a picture cannot be read, or there is one too many: Plato says which, keeps the text and the other pictures, and sends nothing.
 
 ## Requirements
 
