@@ -178,7 +178,8 @@ export async function runSteps(o: StepsOptions): Promise<void> {
       const result = results.get(callId)
       if (result === undefined) return callOutput(callId, NO_SUCH_TOOL)
       const item = callOutput(callId, result)
-      found.add(item)
+      // Only a lookup that ran is measured: a refusal's fixed line is given.
+      if (rows.has(callId)) found.add(item)
       return item
     })
     // Every result starts as refused; each that fits is put back, in order.
@@ -195,7 +196,8 @@ export async function runSteps(o: StepsOptions): Promise<void> {
     answers.forEach((answer, i) => {
       if (!found.has(answer)) return
       const more = bytes(answer) - bytes(stubbed[i])
-      if (counted + more <= limit) {
+      // One no longer than the line that would replace it always fits.
+      if (more <= 0 || counted + more <= limit) {
         counted += more
         stubbed[i] = answer
       } else {
@@ -342,7 +344,12 @@ export async function runSteps(o: StepsOptions): Promise<void> {
         answer = await read()
       }
     } catch (error) {
-      o.cap.cutOff(counted)
+      // A request refused outright spent nothing; any other end may have.
+      if (
+        !(error instanceof ProviderError) ||
+        (error.diagnostics.status ?? 0) < 400
+      )
+        o.cap.cutOff(counted)
       throw error
     }
     const { done, args } = answer
@@ -440,9 +447,16 @@ export async function runSteps(o: StepsOptions): Promise<void> {
       finalOutput: "",
     }),
   })
-  await new Runner({ tracingDisabled: true }).run(agent, [], {
-    maxTurns: MAX_STEPS,
-    signal,
-    toolExecution: { maxFunctionToolConcurrency: PARALLEL_LOOKUPS },
-  })
+  try {
+    await new Runner({ tracingDisabled: true }).run(agent, [], {
+      maxTurns: MAX_STEPS,
+      signal,
+      toolExecution: { maxFunctionToolConcurrency: PARALLEL_LOOKUPS },
+    })
+  } catch (error) {
+    // A lookup's own error, not the SDK's wrapping of it: its kind says what
+    // the learner is told.
+    if (broken.signal.aborted) throw broken.signal.reason
+    throw error
+  }
 }

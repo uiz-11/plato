@@ -10,6 +10,7 @@ import { CredentialStore } from "@/lib/chatgpt/credentials"
 import { FakeChatGPT, type TutorScript } from "@/lib/chatgpt/fake"
 import { clearJwksCache } from "@/lib/chatgpt/id-token"
 import { clearDiscoveryCache } from "@/lib/chatgpt/oauth"
+import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
 import { callbackUri } from "@/lib/chatgpt/provider"
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, lookup, turn } from "@/lib/db/schema"
@@ -17,7 +18,7 @@ import { startupProblems } from "@/lib/env"
 import { createTestDb } from "@/test/db"
 
 import { say, stop } from "./actions"
-import { idle, type CallDeps } from "./call"
+import { failureOf, idle, type CallDeps } from "./call"
 import { PAGE_TOOL } from "./context"
 import { deleteSubject } from "./delete-subject"
 import {
@@ -497,6 +498,24 @@ describe("a turn with lookup tools", () => {
     ])
   })
 
+  it("tells the learner what a lookup's own error says", async () => {
+    deps.lookups = [
+      {
+        ...standIn("search", "search"),
+        run: async () => {
+          throw new ProviderError("usage_limit", emptyDiagnostics())
+        },
+      },
+    ]
+    script(step([search("a")]))
+    await send()
+    expect(turns()[0]).toMatchObject({
+      state: "failed",
+      failure: failureOf(new ProviderError("usage_limit", emptyDiagnostics())),
+    })
+    expect(turns()[0].failure).not.toBe("could_not_finish")
+  })
+
   it("runs at most 8 at once, and Stop starts none of the rest", async () => {
     const qs = [..."123456789"]
     qs.forEach((q) => holding.add(q))
@@ -619,6 +638,15 @@ describe("room in the input", () => {
       .filter((r) => r[1] === "page")
       .map((r) => r[2])
 
+  it("gives an answer shorter than the line that would replace it", async () => {
+    hook(1)
+    script(step([{ name: "search", arguments: { q: 1 } }, read("a")]), write())
+    answers.set("a", "ok")
+    await send()
+    expect(outputsIn(sent()[1])).toEqual([BAD_ARGUMENTS, "ok"])
+    expect(reads()).toEqual(["ok"])
+  })
+
   it("gives, in the order asked, those that fit", async () => {
     answers.set("big", "x".repeat(6000))
     answers.set("small", "y".repeat(100))
@@ -738,10 +766,21 @@ describe("the usage cap (SC-004)", () => {
     expect(turns()[1].state).toBe("stopped")
   })
 
-  it("counts a step cut off before it reported its usage", async () => {
+  it("counts nothing for a step refused outright", async () => {
     deps.lookups = []
     cap(60_000)
     script({ status: 503 }, write())
+    await send()
+    cap(Math.round(Buffer.byteLength(JSON.stringify(sent()[0])) * 1.5))
+    await send()
+    expect(sent()).toHaveLength(2)
+    expect(turns()[1].state).toBe("done")
+  })
+
+  it("counts a step cut off before it reported its usage", async () => {
+    deps.lookups = []
+    cap(60_000)
+    script({ streamError: "server_error" }, write())
     await send()
     const counted = turns()[0]
     expect(counted.state).toBe("failed")
