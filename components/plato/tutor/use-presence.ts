@@ -4,9 +4,12 @@
 // decisions D92, D96): every 20 s while it is in view and the learner typed,
 // sent, scrolled or pressed something on it in the last 5 minutes. Scrolling
 // done by Plato does not count: the page tells which scrolls are the learner's.
-// Going to another page of Plato posts `leave`.
+// Going to another page of Plato posts `leave`. A `here` answered "No such
+// lesson" tells a page with no stream that its subject was deleted (v2.3 D43).
 
 import { useCallback, useEffect, useRef } from "react"
+
+import { isGone } from "@/lib/tutor/gone"
 
 export const SIGN_EVERY_MS = 20_000
 export const ACTIVE_FOR_MS = 5 * 60_000
@@ -27,8 +30,16 @@ const pending = new Map<string, ReturnType<typeof setTimeout>>()
  * Returns what the page calls when the learner does something that is not a
  * key or a press, such as a scroll of their own.
  */
-export function usePresence(lessonId: string, on: boolean): () => void {
+export function usePresence(
+  lessonId: string,
+  on: boolean,
+  onGone: () => void = () => {}
+): () => void {
   const active = useRef(0)
+  const gone = useRef(onGone)
+  useEffect(() => {
+    gone.current = onGone
+  })
   const mark = useCallback(() => {
     active.current = Date.now()
   }, [])
@@ -47,7 +58,9 @@ export function usePresence(lessonId: string, on: boolean): () => void {
         document.visibilityState === "visible" &&
         Date.now() - active.current <= ACTIVE_FOR_MS
       )
-        void post(lessonId, "here")
+        void post(lessonId, "here").then(async (res) => {
+          if (res && (await isGone(res))) gone.current()
+        })
     }
     sign()
     const timer = setInterval(sign, SIGN_EVERY_MS)

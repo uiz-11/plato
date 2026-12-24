@@ -1,0 +1,73 @@
+// A lesson whose subject was deleted, as the page and the tab learn of it
+// (v2.3 decisions D40, D43 to D46). Client-side; no server imports.
+
+import { draftKey } from "./draft"
+import { draftStore } from "./draft-store"
+
+/** The body of the 404 that `lib/tutor/actions.ts` answers for a missing lesson. */
+export const GONE_ERROR = "No such lesson"
+
+/**
+ * Whether an answer to one of the lesson's own requests says it is gone: 404
+ * with `{ error: "No such lesson" }`. Any other 404 is not, so a bare 404 from
+ * a server mid-update throws nothing away (D43).
+ */
+export async function isGone(res: Response): Promise<boolean> {
+  if (res.status !== 404) return false
+  const body = (await res
+    .clone()
+    .json()
+    .catch(() => null)) as { error?: unknown } | null
+  return body?.error === GONE_ERROR
+}
+
+/** The tab's mark that it had the lesson open: an id, no text (D45). */
+export const openMarkKey = (lessonId: string) => `plato.v2.open.${lessonId}`
+
+export function markOpen(lessonId: string): void {
+  try {
+    sessionStorage.setItem(openMarkKey(lessonId), "1")
+  } catch {
+    // No mark: a reload then shows v2.1's not-found page.
+  }
+}
+
+export function hasOpenMark(lessonId: string): boolean {
+  try {
+    return sessionStorage.getItem(openMarkKey(lessonId)) !== null
+  } catch {
+    return false
+  }
+}
+
+/** Removes what this device keeps of the lesson: its draft, its last send, the mark (D44). */
+export function forgetLesson(lessonId: string): void {
+  draftStore(lessonId).set("")
+  for (const key of [`${draftKey(lessonId)}.send`, openMarkKey(lessonId)])
+    try {
+      sessionStorage.removeItem(key)
+    } catch {
+      // Nothing kept there then.
+    }
+}
+
+const DRAFT_KEY = /^plato\.v2\.draft\.([0-9a-f-]{36})(\.send)?$/
+
+/**
+ * Removes the drafts, and their last sends, of lessons that no longer exist
+ * (v2.3 D48): only keys of a lesson id's shape, so `plato.v2.draft.new` and
+ * the tabs' marks stay. Returns the keys removed.
+ */
+export function clearGoneDrafts(
+  storage: Storage,
+  ids: ReadonlySet<string>
+): string[] {
+  const gone: string[] = []
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i)
+    const m = key ? DRAFT_KEY.exec(key) : null
+    if (key && m && !ids.has(m[1])) gone.push(key)
+  }
+  for (const key of gone) storage.removeItem(key)
+  return gone
+}

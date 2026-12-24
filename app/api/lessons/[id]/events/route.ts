@@ -1,6 +1,5 @@
 import { isLearner } from "@/lib/auth/learner"
 import { getDb } from "@/lib/db/client"
-import { getLesson } from "@/lib/tutor/lessons"
 import { lessonEventStream, startAfter } from "@/lib/tutor/stream"
 
 // The lesson's event stream (v2 decisions D1–D3). `proxy.ts` leaves /api/* to
@@ -29,11 +28,8 @@ export async function GET(
       { status: 400, headers: NO_STORE }
     )
   const db = getDb()
-  if (!getLesson(db, id))
-    return Response.json(
-      { error: "No such lesson" },
-      { status: 404, headers: NO_STORE }
-    )
+  // A lesson that is gone answers with the stream's `deleted`, not 404: an
+  // EventSource cannot read a status, and would reopen forever (v2.3 D41).
   return new Response(
     lessonEventStream({ db, lessonId: id, after, signal: request.signal }),
     {

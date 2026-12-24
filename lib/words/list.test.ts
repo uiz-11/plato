@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { LIST, words } from "@/lib/words"
 import { fn, line } from "@/lib/words/kinds"
 import { checkList, texts, type Entry } from "@/test/word-rules"
-import { rowsOfB, type Row } from "@/test/wireframes-b"
+import { rowsOfB, rowsOfWordLists, type Row } from "@/test/wireframes-b"
 
 // v2.1 T001 (SC-006, D1 to D6, D14): the list in code and the wireframes' B
 // are the same lines, both ways; and each line keeps the writing rules.
@@ -17,6 +17,25 @@ const NOT_LINES = [
     section: "B15",
     en: "Plato, ChatGPT, Tailscale, a subject’s own title, what the tutor writes, what the learner writes, ChatGPT’s own pages",
   },
+]
+
+/**
+ * Rows of a later word list whose task has not added them yet: T002 removes
+ * each as it adds the line (v2.3). A row here must not be in the list.
+ */
+const NOT_YET = [
+  { section: "v2.3 D", en: "Subject actions" },
+  { section: "v2.3 D", en: "Delete subject…" },
+  { section: "v2.3 D", en: "Delete “<name>”?" },
+  {
+    section: "v2.3 D",
+    en: "Its outline, lessons, notes and sources will be deleted. This can’t be undone.",
+  },
+  { section: "v2.3 D", en: "Cancel" },
+  { section: "v2.3 D", en: "Delete subject" },
+  { section: "v2.3 D", en: "Deleting…" },
+  { section: "v2.3 D", en: "Couldn’t delete. Try again." },
+  { section: "v2.3 D", en: "Deleted “<name>”." },
 ]
 
 /** Rows of two lines joined by " / ", each half a line of its own (D5). */
@@ -65,6 +84,31 @@ function listTriples(list: Record<string, Entry>): Set<string> {
 
 describe("the list and the wireframes' B", () => {
   const rows = rowsOfB()
+  // B and the later word lists, less the rows no task has added yet.
+  const all = rowsOfWordLists()
+  const lists = all.filter(
+    (r) => !NOT_YET.some((n) => n.section === r.section && n.en === r.en)
+  )
+
+  it("reads the later word lists, and each row not added yet is one of them", () => {
+    expect(all.length).toBeGreaterThan(rows.length)
+    const later = all.slice(rows.length)
+    for (const n of NOT_YET)
+      expect(
+        later.some((r) => r.section === n.section && r.en === n.en),
+        n.en
+      ).toBe(true)
+  })
+
+  it("no row not added yet is in the list", () => {
+    const have = listTriples(LIST)
+    const early = all
+      .filter((r) =>
+        NOT_YET.some((n) => n.section === r.section && n.en === r.en)
+      )
+      .filter((r) => have.has(triple(r.kind, r.en, r.zh)))
+    expect(early).toEqual([])
+  })
 
   it("B has the sections B1 to B15", () => {
     expect([...new Set(rows.map((r) => r.section))]).toEqual(
@@ -88,14 +132,14 @@ describe("the list and the wireframes' B", () => {
       expect(r.zh.split(" / ").length).toBe(r.en.split(" / ").length)
   })
 
-  it("every line of B is in the list, with its kind", () => {
+  it("every line of B and the later lists is in the list, with its kind", () => {
     const have = listTriples(LIST)
-    const missing = [...pageTriples(rows)].filter((t) => !have.has(t))
+    const missing = [...pageTriples(lists)].filter((t) => !have.has(t))
     expect(missing).toEqual([])
   })
 
-  it("every line of the list is in B", () => {
-    const page = pageTriples(rows)
+  it("every line of the list is in B or a later list", () => {
+    const page = pageTriples(all)
     const extra = [...listTriples(LIST)].filter((t) => !page.has(t))
     expect(extra).toEqual([])
   })
@@ -104,13 +148,19 @@ describe("the list and the wireframes' B", () => {
     const fewer = { ...LIST } as Record<string, Entry>
     delete fewer["lesson.send"]
     expect(
-      [...pageTriples(rows)].filter((t) => !listTriples(fewer).has(t))
+      [...pageTriples(lists)].filter((t) => !listTriples(fewer).has(t))
     ).toHaveLength(1)
     const more = { ...LIST, extra: line("Button", "Extra", "多") }
     expect(
       [...listTriples(more as Record<string, Entry>)].filter(
-        (t) => !pageTriples(rows).has(t)
+        (t) => !pageTriples(all).has(t)
       )
+    ).toHaveLength(1)
+    // A line of a later list taken out of the list is caught too.
+    const less = { ...LIST } as Record<string, Entry>
+    delete less["today.deletedElsewhere"]
+    expect(
+      [...pageTriples(lists)].filter((t) => !listTriples(less).has(t))
     ).toHaveLength(1)
   })
 

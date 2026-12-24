@@ -21,7 +21,8 @@ jobs:
 
       - name: Detect code changes
         id: changes
-        # Changes only under docs/ or .claude/ skip the rest, and the job still passes.
+        # Changes only under docs/ or .claude/ skip the rest, and the job still passes;
+        # a wireframe counts as code (scripts/ci-code-changed.sh).
         run: |
           if [ "${{ github.event_name }}" = pull_request ]; then
             range="HEAD^1 HEAD"   # the PR's merge commit against its base
@@ -32,12 +33,7 @@ jobs:
           fi
           git diff --name-only $range > /tmp/changed.txt
           cat /tmp/changed.txt
-          if grep -qvE '^(docs|\.claude)/' /tmp/changed.txt; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "Only docs/ or .claude/ changed; skipping the rest."
-          fi
+          sh scripts/ci-code-changed.sh /tmp/changed.txt | tee -a "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v5
         if: steps.changes.outputs.code == 'true'
