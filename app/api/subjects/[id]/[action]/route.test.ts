@@ -55,7 +55,7 @@ describe("POST /api/subjects/<id>/delete", () => {
   it("deletes and answers 200, then 404 for the same id", async () => {
     expect(await post("s1", "delete")).toEqual({
       status: 200,
-      body: { deleted: true },
+      body: { deleted: true, lessonIds: ["l1"] },
       store: "no-store",
     })
     expect(count()).toBe(0)

@@ -73,7 +73,8 @@ export function NoteView({
                   onClick={() => setOpen((o) => !o)}
                   className="inline-flex min-h-11 items-center gap-1 rounded-sm text-sm text-muted-foreground focus-ring md:min-h-0"
                 >
-                  {keepEnd(w["subject.whatYouSaid"])}
+                  {/* One flex item: keepEnd may give two, with the gap between. */}
+                  <span>{keepEnd(w["subject.whatYouSaid"])}</span>
                   {open ? (
                     <ChevronUpIcon aria-hidden className="size-3.5" />
                   ) : (

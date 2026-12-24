@@ -15,7 +15,8 @@ import { wakeLesson } from "./events"
 
 export interface DeleteAnswer {
   status: 200 | 404 | 500
-  body: { deleted?: true; error?: string }
+  /** `lessonIds`: its lessons, so the page forgets them in its tab (D27). */
+  body: { deleted?: true; lessonIds?: string[]; error?: string }
   /** Whether `VACUUM` and the checkpoint finished; the route does not wait (D9). */
   cleaned: Promise<boolean>
 }
@@ -95,5 +96,9 @@ export function deleteSubject(
       )
     })
   )
-  return { status: 200, body: { deleted: true }, cleaned }
+  return {
+    status: 200,
+    body: { deleted: true, lessonIds: [...lessonIds] },
+    cleaned,
+  }
 }

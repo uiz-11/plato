@@ -194,3 +194,49 @@ test("the tutor's outline list items do not end on one character", async ({
   await expect(page.locator('[data-entry="outline"] li').first()).toBeVisible()
   await mustNotEndAlone(page, '[data-entry="outline"] li', texts.length)
 })
+
+test("the note's 你的原话 has no space in the middle, and its arrow keeps its 4 px", async ({
+  page,
+}) => {
+  await s.start()
+  await s.connect(page)
+  // The plan's one-time notice, seen: it would cover the page.
+  s.write("UPDATE chatgpt_connection SET plan_notice_dismissed_at = 1")
+  expect(
+    (
+      await s.seed(
+        s.lessonSeed({
+          ended: true,
+          note: "{}",
+          entries: [{ who: "learner", text: "好的" }],
+        })
+      )
+    ).status
+  ).toBe(200)
+  const said = s.rows().entry.map((e) => e.id)
+  expect(said).toHaveLength(1)
+  s.write("UPDATE lesson SET note = ?", JSON.stringify({ said }))
+  s.write("UPDATE settings SET language = 'zh'")
+  await page.goto(`${s.BASE}/subject/s1/note/l1`)
+  const button = page.locator("[data-slot=note] button[aria-controls]")
+  await expect(button).toBeVisible()
+  const gaps = await button.evaluate((el) => {
+    const boxes: DOMRect[] = []
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const r = document.createRange()
+      r.selectNodeContents(n)
+      boxes.push(r.getBoundingClientRect())
+    }
+    const arrow = el.querySelector("svg")!.getBoundingClientRect()
+    return {
+      parts: boxes.length,
+      middle: boxes[1].left - boxes[0].right,
+      arrow: arrow.left - boxes[1].right,
+    }
+  })
+  expect(gaps.parts).toBe(2)
+  expect(Math.abs(gaps.middle)).toBeLessThan(0.5)
+  expect(Math.abs(gaps.arrow - 4)).toBeLessThan(0.5)
+  await expect(button).toHaveAccessibleName("你的原话")
+})
