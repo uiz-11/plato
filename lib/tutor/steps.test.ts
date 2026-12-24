@@ -27,7 +27,12 @@ import {
   usageCapProblem,
 } from "./limit-hooks"
 import { failOrphans } from "./lessons"
-import { BAD_ARGUMENTS, type Lookup, type LookupContext } from "./lookups"
+import {
+  BAD_ARGUMENTS,
+  type Lookup,
+  type LookupContext,
+  recordOf,
+} from "./lookups"
 import { seedV2 } from "./seed"
 import { LAST_STEP_LINE, NO_ROOM, NO_SUCH_TOOL } from "./steps"
 
@@ -364,6 +369,20 @@ describe("a turn with lookup tools", () => {
     await send()
     expect(texts()).toEqual(["one", "And you?"])
     expect(turns()[0]).toMatchObject({ state: "done" })
+    // Each step's arguments are kept apart, and no other tool's among them.
+    expect(
+      turns()[0]
+        .output!.split("\n")
+        .map((l) => JSON.parse(l))
+    ).toEqual([{ pieces: [text("one")] }, { pieces: [question("And you?")] }])
+  })
+
+  it("reads no piece from another tool's arguments", async () => {
+    const leak = { q: "a", pieces: [text("leak")], close: true }
+    script(step([{ name: "search", arguments: leak }]), write())
+    await send()
+    expect(texts()).toEqual(["And you?"])
+    expect(db.select().from(lesson).all()[0].closedAt).toBeNull()
   })
 
   it("fails a turn whose second step starts again after it saved a piece", async () => {
@@ -543,6 +562,25 @@ describe("a turn with lookup tools", () => {
       /secret-query|record could not be written/
     )
     expect(sent()).toHaveLength(1)
+  })
+})
+
+describe("the record of an aborted turn", () => {
+  it("takes no write, and does while the turn runs", () => {
+    db.insert(turn)
+      .values({ id: "t1", lessonId: "l1", seq: 1, startedAt: 1 })
+      .run()
+    const abort = new AbortController()
+    const record = recordOf(
+      { db, lessonId: "l1", turnId: "t1", signal: abort.signal },
+      () => 2
+    )
+    const id = record.add({ step: 1, kind: "page" })
+    expect(id).not.toBeNull()
+    abort.abort()
+    record.end(id, { query: "q", outcome: "ok" })
+    expect(record.add({ step: 1, kind: "search" })).toBeNull()
+    expect(rows()).toEqual([[1, "page", null, null]])
   })
 })
 
