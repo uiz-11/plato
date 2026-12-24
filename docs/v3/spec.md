@@ -37,7 +37,7 @@ As a learner, I want Plato to tell me when the teacher cannot answer, so that I 
 **Acceptance Scenarios**
 
 1. **Given** the teacher cannot start, **when** the learner sends a message, **then** the message stays in the chat, and the page says what is wrong and offers **Try again**.
-2. **Given** the teacher stops partway through an answer, **when** the learner looks at the page, **then** the written part is still there, and the page says what is wrong and offers **Try again**.
+2. **Given** the teacher stops partway through an answer, **when** the learner looks at the page, **then** the part already written is still there, and the page says what is wrong and offers **Try again**.
 
 ### User Story 3 - Show the teacher my screen (Priority: P2)
 
@@ -55,7 +55,7 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
 ### Edge Cases
 
 - The learner sends a message, then closes Plato or locks the phone: the teacher goes on, and the answer is there when they come back.
-- Plato or the computer restarts while the teacher writes: the written part stays, and the page offers **Try again**. Plato does not call the teacher again by itself.
+- Plato or the computer restarts while the teacher writes: the part already written stays, and the page offers **Try again**. Plato does not call the teacher again by itself.
 - The computer is asleep: Plato cannot be reached, and the phone app says so, as before (v2.1 FR-003).
 - The chat is open on two devices: both show the same messages. A press on both counts once (v2 Edge Cases).
 - The teacher's agent is busy with other work: the learner's message does not wait for that work.
@@ -75,18 +75,20 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
   - Each message shows when it was sent. Dates follow v2.1 FR-008.
 - **FR-003** — The teacher's answer MUST show piece by piece, as each piece is ready.
   - While the teacher works and nothing new shows, the page says that the teacher is working.
-  - The learner can stop the teacher at any time. The written part stays.
+  - The learner can stop the teacher at any time. The part already written stays.
   - The learner can type while the teacher writes. They can send in that chat once the teacher has finished or is stopped. Other chats do not wait.
-  - Two devices can send different messages in one chat at the same moment. The first one counts. The second one stays in its box.
+  - Two devices can send different messages in one chat at the same moment. The first one is sent. The second one stays in the box on its device.
 - **FR-004** — Text, code, formulas and diagrams MUST show as in v2 FR-003. Code is coloured by its language. One press copies a whole block. The teacher MUST NOT be able to change or remove what the learner wrote.
 - **FR-005** — The learner MUST be able to send several lines, such as code or an error, exactly as they are.
   - Unsent text and pictures stay on that device until they are sent (v2 Edge Cases).
   - Some browsers do not allow this, for example in a private window. There, unsent text and pictures stay only while the page is open.
   - Deleting the subject also removes its unsent text and pictures, as v2.3 does for text.
-- **FR-006** — The learner MUST be able to send pictures, with or without words.
+- **FR-006** — The learner MUST be able to send pictures, with or without text.
   - On the computer, the learner can paste a picture or choose one. In the phone app, they can choose one or take one with the camera.
   - Plato makes a large picture smaller before it is sent. The words in a screenshot stay readable.
-  - Plato refuses a picture that is too long, such as a long scrolling screenshot, and asks for it in parts. Too long means two things together: it is more than 4 times as long as it is wide, and Plato would have to shrink it to less than half its size.
+  - Plato refuses a picture that is too long, such as a long scrolling screenshot, and asks for it in parts. A picture is too long when both are true:
+    - it is more than 4 times as long as it is wide;
+    - Plato would have to shrink it to less than half its size.
   - Plato also refuses a file that is not a picture, and a picture it cannot read.
   - One message holds at most 4 pictures.
 
@@ -95,18 +97,21 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
 - **FR-007** — Plato MUST call the teacher only when the learner sends a message or presses **Try again**. Nothing in Plato spends usage by itself. Each call tells the teacher:
   - the message and its pictures;
   - when this message and the one before it were sent, and the time now;
-  - whether the teacher starts anew and cannot see the earlier chat;
+  - whether the teacher starts a new session, in which it cannot see the earlier chat;
   - which subject this is, by an id that stays the same when the subject is renamed;
   - the earlier messages that have no answer, because the teacher failed or was stopped before its first piece;
   - whether its last answer was stopped or failed, and which part of it the learner can see. The teacher can then go on from there.
-- **FR-008** — When the teacher does not answer or stops partway, Plato MUST keep the message and the written part, say what went wrong, and offer **Try again**.
-  - There are four reasons: usage has run out; Claude is not signed in on the computer; the teacher could not reply; the teacher could not finish. When Claude gives the time that usage returns, Plato shows it.
-  - "Could not reply" means nothing was written. "Could not finish" means something was written.
-  - The reason stands under the message when nothing was written. Otherwise it stands under the last piece.
-  - Plato stops an answer after 3 minutes. The reason is then "could not reply" or "could not finish", as above.
+- **FR-008** — When the teacher does not answer or stops partway, Plato MUST keep the message and the part already written, say what went wrong, and offer **Try again**.
+  - There are four reasons:
+    - usage has run out. When Claude gives the time that usage returns, Plato shows it;
+    - Claude is not signed in on the computer;
+    - the teacher could not reply: nothing was written;
+    - the teacher could not finish: something was written.
+  - The reason shows under the message when nothing was written. Otherwise it shows under the last piece.
+  - Plato stops an answer after 3 minutes. The reason is then that the teacher could not reply or could not finish, as above.
   - Sometimes the teacher's profile does not load and another agent answers. Plato does not show or keep that answer. It says the teacher could not reply.
   - Trying again never shows the learner's message twice.
-  - The learner can also send a new message instead. The reason and **Try again** then go away. The messages and the written part stay.
+  - The learner can also send a new message instead. The reason and **Try again** then go away. The messages and the part already written stay.
   - When the learner stops an answer, nothing went wrong. Plato gives no reason and no **Try again**.
 - **FR-009** — In a chat, the teacher MUST be able to do these things and nothing else:
   - write to that chat, look back at its earlier messages and pictures, and name its subject;
@@ -126,7 +131,7 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
   - After the copy, the upgrade removes the subjects made before v3, with their lessons and notes. It also removes the two texts in Settings (v2 FR-010). The Subjects page starts empty.
   - If the upgrade does not succeed, the guide's steps put Plato back as it was, from that copy.
   - After v3 has started without the old subjects, the ChatGPT sign-in is removed from the computer, with the account's name and email. The guide also says how to remove Plato in ChatGPT's own settings.
-  - The next upgrade replaces the copy. Daily backups made before v3 are removed after 30 days, as before. After both, the old subjects are gone for good.
+  - The next upgrade replaces the copy. Daily backups made before v3 are removed after 30 days, as before. Once the copy is replaced and those backups are removed, the old subjects are gone for good.
   - When a backup made before v3 is restored into v3, its old subjects are removed too.
   - After v3 has been used, going back to an earlier version is not supported.
 - **FR-014** — An upgrade of Plato MUST NOT cut off the teacher. It waits until the teacher is not writing and the learner has been away for 5 minutes (v2 FR-007).
@@ -170,13 +175,13 @@ Tests use a scripted teacher, unless a line says otherwise. It records everythin
   - Each call gives what FR-007 lists, also after the subject is renamed.
   - The teacher can fetch the first message and a picture sent with it.
 - **SC-002** — A chat of 2,000 messages opens at the last one within 1 s on the computer. Scrolling up reaches the first. No message is missing or shown twice, and each has its time.
-  - At 390 and 320 px, the keyboard opens at the end of the chat: the last line stays whole above the box. It opens further up: the chat does not jump to the end.
+  - This is checked at 390 and 320 px. If the chat is at its end when the keyboard opens, the last line stays whole above the box. If the learner has scrolled up, the chat does not jump to the end.
   - The next checks use a page of a phone's size with the processor slowed 4 times. The 2,000 messages hold 200 pictures, long code, formulas and diagrams. The chat opens within 2 s and does not fetch pictures far from the messages in view. After scrolling up to the first message, a typed character shows within 100 ms, and scrolling never stops for more than 200 ms.
   - The checks at phone speed run on a Mac before a release. How it feels on a real phone is recorded as not tested.
 - **SC-003** — The scripted teacher waits 5 s after each piece.
   - Each piece shows before the next is sent. While nothing new shows, the page says the teacher is working.
   - **Stop** ends the writing within 1 s.
-  - While the teacher writes, text can be typed and not sent. Once the teacher has finished, the same text can be sent. Meanwhile, a message in another chat is answered.
+  - While the teacher writes, text can be typed and not sent, and a message in another chat is answered. Once the teacher has finished, the same text can be sent.
   - A message of several lines arrives as it was typed. Unsent text and an unsent picture are still in the box after the page is closed and opened.
   - Code, formulas and diagrams show as in v2 SC-002, at 320 px too. A copied block equals what the teacher sent, character for character.
   - In a Rust block, a keyword, a string and a comment have three colours. A block without a language has one.
@@ -198,8 +203,8 @@ Tests use a scripted teacher, unless a line says otherwise. It records everythin
   - The phone app's build holds the reason for using the camera, in English and Chinese. iOS shows it in the phone's language, not in Plato's.
   - Choosing a picture is checked on the iOS Simulator. The Simulator has no camera, so taking a picture is recorded as not tested.
 - **SC-006** — The real Claude Code program runs with the teacher's real limits. A stand-in on the computer plays the model and makes each call, so this spends no usage.
-  - These are refused in its memory and files: replacing a whole file of its memory; reading a file outside its memory, by an absolute path, by `../` and through a link; writing a file outside its memory.
-  - These are refused elsewhere: running a command; messaging someone; reading another chat; writing in another chat; changing or removing what the learner wrote.
+  - These are refused: replacing a whole file of its memory; reading a file outside its memory, by an absolute path, by `../` and through a link; writing a file outside its memory.
+  - These are refused too: running a command; messaging someone; reading another chat; writing in another chat; changing or removing what the learner wrote.
   - These addresses are refused: one that no search in that answer returned and the learner did not write; a private one that the learner wrote; a private one that a public page leads to.
   - These work: reading its memory, creating a file there, taking a planted fact out of one, looking back at the chat, naming the subject, writing to the chat, opening a public address from a search, and opening a public address the learner wrote.
   - The session offers only the tools that FR-009 needs.
@@ -220,9 +225,9 @@ Tests use a scripted teacher, unless a line says otherwise. It records everythin
   - The learner sends a phone screenshot in one of the lessons. The teacher reads a line of its small text correctly.
   - The learner says they would open it again tomorrow.
 - **SC-011** — Each of these happens while the scripted teacher writes:
-  - The page is closed, and the phone is locked: the whole answer is there on return.
+  - The page is closed, or the phone is locked: in both cases, the whole answer is there on return.
   - Plato restarts: the written pieces stay, with **Try again**. No call is made in 5 minutes.
-  - Two devices have the chat open: both show the same. **Send** or **Try again** pressed on both makes one call. When they send two different messages at the same moment, one is sent and the other is still in its box.
+  - Two devices have the chat open: both show the same. **Send** or **Try again** pressed on both makes one call. When they send two different messages at the same moment, one is sent and the other is still in the box on its device.
   - Two chats are answered at once, and each changes another line of the same memory file: both changes are there.
   - The subject is deleted: the teacher is stopped within 1 s, and SC-007's search finds nothing outside the backups.
 
