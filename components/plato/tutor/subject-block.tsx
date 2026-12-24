@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { skipRefresh } from "@/lib/tutor/deleting"
 import { cn } from "@/lib/utils"
 
 import { useWords } from "@/components/plato/words"
@@ -48,7 +49,8 @@ export function SubjectsLive() {
     const refresh = () => {
       timer ??= setTimeout(() => {
         timer = null
-        router.refresh()
+        // Not while this page deletes its subject (v2.3 D26).
+        if (!skipRefresh()) router.refresh()
       }, 100)
     }
     es.addEventListener("change", refresh)
@@ -76,7 +78,7 @@ export function SubjectOpener({ subjectId }: { subjectId: string }) {
     const open = () => {
       void post(subjectId, "open")
         .then((r) => {
-          if (r.started) router.refresh()
+          if (r.started && !skipRefresh()) router.refresh()
         })
         .catch(() => {})
     }

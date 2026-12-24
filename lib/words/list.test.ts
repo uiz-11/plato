@@ -23,20 +23,7 @@ const NOT_LINES = [
  * Rows of a later word list whose task has not added them yet: T002 removes
  * each as it adds the line (v2.3). A row here must not be in the list.
  */
-const NOT_YET = [
-  { section: "v2.3 D", en: "Subject actions" },
-  { section: "v2.3 D", en: "Delete subject…" },
-  { section: "v2.3 D", en: "Delete “<name>”?" },
-  {
-    section: "v2.3 D",
-    en: "Its outline, lessons, notes and sources will be deleted. This can’t be undone.",
-  },
-  { section: "v2.3 D", en: "Cancel" },
-  { section: "v2.3 D", en: "Delete subject" },
-  { section: "v2.3 D", en: "Deleting…" },
-  { section: "v2.3 D", en: "Couldn’t delete. Try again." },
-  { section: "v2.3 D", en: "Deleted “<name>”." },
-]
+const NOT_YET: { section: string; en: string }[] = []
 
 /** Rows of two lines joined by " / ", each half a line of its own (D5). */
 const SPLIT = [

@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
+import { SubjectMenu } from "@/components/plato/subject-menu"
 import {
   SubjectOpener,
   SubjectsLive,
@@ -44,6 +45,7 @@ export default async function SubjectPage(props: PageProps<"/subject/[id]">) {
   if (!data) notFound()
   const { block } = data
   const w = words(getLanguage())
+  const name = block.name ?? w["lesson.newSubject"]
   return (
     <div className="flex flex-1 flex-col">
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 md:p-6">
@@ -55,12 +57,15 @@ export default async function SubjectPage(props: PageProps<"/subject/[id]">) {
             <ChevronLeftIcon aria-hidden className="-ml-1 size-4 shrink-0" />
             {withoutChevron(w["subject.backToday"])}
           </Link>
-          <h1
-            lang={langOf(block.name ?? w["lesson.newSubject"])}
-            className="truncate text-lg font-semibold"
-          >
-            {block.name ?? w["lesson.newSubject"]}
-          </h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1
+              lang={langOf(name)}
+              className="min-w-0 truncate text-lg font-semibold"
+            >
+              {name}
+            </h1>
+            <SubjectMenu id={id} name={name} />
+          </div>
         </header>
         {data.points.length > 0 && (
           <section aria-labelledby="outline" className="flex flex-col gap-2">
