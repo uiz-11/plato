@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path"
 import { readAuthConfig } from "./auth/config"
 import { credentialsDir } from "./chatgpt/credentials"
 import { providerProblem } from "./chatgpt/provider"
+import { inputLimitProblem, usageCapProblem } from "./tutor/limit-hooks"
 import { silenceProblem } from "./tutor/silence"
 import { timeZone } from "./clock"
 import { builtContentRoot } from "./db/files"
@@ -37,6 +38,8 @@ export function startupProblems(env: Env = process.env): string[] {
   if (provider) problems.push(provider)
   const silence = silenceProblem(env)
   if (silence) problems.push(silence)
+  for (const hook of [inputLimitProblem(env), usageCapProblem(env)])
+    if (hook) problems.push(hook)
   const service = serviceProblem(env)
   if (service) problems.push(service)
   check(() => checkMs(env))

@@ -15,6 +15,7 @@ import {
 } from "@/lib/db/schema"
 
 import { citesOf } from "./material"
+import { closeLookups } from "./lookups"
 import { wakeLesson } from "./events"
 import type { Cite } from "./page-state"
 import type { Piece } from "./pieces"
@@ -254,6 +255,7 @@ export function failOrphans(
         })
         .where(and(eq(turn.id, r.id), eq(turn.state, "running")))
         .run()
+      closeLookups(tx as unknown as Db, r.id, "restart", at)
       tx.update(lesson)
         .set({ failure: "could_not_finish" })
         .where(eq(lesson.id, r.lessonId))

@@ -58,6 +58,8 @@ function seedSubject(path: string, id = "s1") {
       INSERT INTO entry (lesson_id, who, kind, body, turn_id, created_at)
         VALUES ('${id}-l1', 'tutor', 'text', '{"text":"Hello"}', '${id}-t1', 4),
                ('${id}-l1', 'learner', 'text', 'Hi', NULL, 5);
+      INSERT INTO lookup (turn_id, step, kind, outcome, started_at, ended_at)
+        VALUES ('${id}-t1', 1, 'write', 'ok', 4, 5);
       INSERT INTO source (id, subject_id, url, title, text, fetched_at)
         VALUES ('${id}-f1', '${id}', 'https://example.org/tides', 'Tides', 'Made-up text', 2);
       UPDATE tutor_memory SET text = 'Likes pictures', tutor_lines = '["Likes pictures"]', updated_at = 8 WHERE kind = 'learner';
@@ -94,7 +96,7 @@ function dump(path: string, only?: (t: string) => boolean) {
   }
 }
 
-// sqlite_sequence moves with entry's ids, and is checked on its own.
+// sqlite_sequence moves with entry's and lookup's ids, and is checked on its own.
 const notV2 = (t: string) => !V2_TABLES.includes(t) && t !== "sqlite_sequence"
 
 beforeEach(() => {
@@ -135,7 +137,13 @@ describe("a full run", () => {
       expect(result.rows[t], t).toBe((source[t] as unknown[]).length)
     }
     expect(dump(to, notV2)).toEqual(before)
-    expect(after.sqlite_sequence).toEqual([{ name: "entry", seq: 2 }])
+    expect(after.sqlite_sequence).toHaveLength(2)
+    expect(after.sqlite_sequence).toEqual(
+      expect.arrayContaining([
+        { name: "entry", seq: 2 },
+        { name: "lookup", seq: 1 },
+      ])
+    )
     expect(result.backup).toBe(bringBackupPath(realpathSync(to), NOW))
     expect(existsSync(result.backup)).toBe(true)
   })

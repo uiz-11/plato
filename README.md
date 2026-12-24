@@ -50,6 +50,8 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 | `PLATO_SERVICE` | no (`1` or unset) | Set only by the always-on service on the maintainer's own computer. Needs `HOSTNAME=127.0.0.1`, and turns off the warnings about mounted volumes. |
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
 | `PLATO_TUTOR_SILENCE_MS` | tests only | With `PLATO_TEST_HOOKS=1`, how long a tutor call may send nothing before it counts as failed, in ms (default 90000). Refused at start-up without test hooks or if it is not a whole number. |
+| `PLATO_TUTOR_INPUT_LIMIT` | tests only | With `PLATO_TEST_HOOKS=1`, a smaller input limit for a lesson step, in tokens; the model's own limit still holds. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
+| `PLATO_TUTOR_USAGE_CAP` | tests only | With `PLATO_TEST_HOOKS=1`, the most input tokens a lesson may send: the step that would pass it is not sent and the lesson stops. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
 | `PLATO_CHATGPT_FAKE_URL` | tests only | Points ChatGPT sign-in and Responses at the fake provider. Must be an `http://127.0.0.1` or `http://localhost` address; ignored, and refused at start-up, otherwise or without `PLATO_TEST_HOOKS=1`. |
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.

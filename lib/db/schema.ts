@@ -273,6 +273,53 @@ export const turn = sqliteTable(
   ]
 )
 
+export const LOOKUP_KINDS = [
+  "write",
+  "kept",
+  "search",
+  "page",
+  "keep",
+] as const
+export type LookupKind = (typeof LOOKUP_KINDS)[number]
+
+export const LOOKUP_OUTCOMES = [
+  "ok",
+  "failed",
+  "refused",
+  "refused_room",
+] as const
+export type LookupOutcome = (typeof LOOKUP_OUTCOMES)[number]
+
+/**
+ * What a turn's steps did: each lookup, and one `write` row for a step that
+ * asked for none (v2.4 plan: The record; decisions D9). No page text and no
+ * search result is kept here.
+ */
+export const lookup = sqliteTable(
+  "lookup",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    turnId: text("turn_id")
+      .notNull()
+      .references(() => turn.id, { onDelete: "cascade" }),
+    step: integer("step").notNull(),
+    kind: text("kind").$type<LookupKind>().notNull(),
+    // The query, or the address asked for.
+    query: text("query").notNull().default(""),
+    // Null while it runs.
+    outcome: text("outcome").$type<LookupOutcome>(),
+    // A fixed word.
+    reason: text("reason"),
+    startedAt: ms("started_at").notNull(),
+    endedAt: ms("ended_at"),
+  },
+  (t) => [
+    index("lookup_turn").on(t.turnId),
+    check("lookup_kind", oneOf(t.kind, LOOKUP_KINDS)),
+    check("lookup_outcome", oneOf(t.outcome, LOOKUP_OUTCOMES)),
+  ]
+)
+
 /** One thing on the page, in order. Rows are only added (plan: Data). */
 export const entry = sqliteTable(
   "entry",

@@ -28,16 +28,17 @@ afterAll(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true })
 })
 
-/** The migrations up to v2's last: a folder with the language migration left out. */
+/** The migrations up to v2's last: the language migration and later ones left out. */
 function v2Folder(): string {
   const folder = join(temp(), "migrations")
   cpSync(migrationsFolder, folder, { recursive: true })
-  rmSync(join(folder, "0018_v2_1_language.sql"))
   const journal = join(folder, "meta", "_journal.json")
   const j = JSON.parse(readFileSync(journal, "utf8")) as {
-    entries: { tag: string }[]
+    entries: { idx: number; tag: string }[]
   }
-  j.entries = j.entries.filter((e) => e.tag !== "0018_v2_1_language")
+  for (const e of j.entries.filter((e) => e.idx >= 18))
+    rmSync(join(folder, `${e.tag}.sql`))
+  j.entries = j.entries.filter((e) => e.idx < 18)
   writeFileSync(journal, JSON.stringify(j))
   return folder
 }

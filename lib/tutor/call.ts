@@ -4,12 +4,11 @@
 
 import { randomUUID } from "node:crypto"
 
-import { and, eq, isNull, max } from "drizzle-orm"
+import { and, eq, isNull, max, ne, sum } from "drizzle-orm"
 
 import { ConnectionUnavailable } from "@/lib/chatgpt/connection"
 import type { ChatGPTConnection } from "@/lib/chatgpt/connection"
-import { ProviderError } from "@/lib/chatgpt/errors"
-import type { StreamEvent } from "@/lib/chatgpt/responses"
+import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
 import { today } from "@/lib/clock"
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, turn, type LessonFailure } from "@/lib/db/schema"
@@ -18,8 +17,6 @@ import {
   developer,
   buildRequest,
   carriesMaterial,
-  PAGE_TOOL,
-  PAGE_TOOL_NAME,
   refusedNote,
   shownPointIds,
 } from "./context"
@@ -35,8 +32,11 @@ import {
 import { endLesson } from "./limits"
 import { agree, changeOutline, setName } from "./meeting"
 import { failureOf } from "./failure"
+import { inputLimit, usageCap } from "./limit-hooks"
+import { closeLookups, type Lookup } from "./lookups"
 import { silenceMs } from "./silence"
-import { checkPiece, PieceScanner } from "./pieces"
+import { newTally, runSteps, type Tally } from "./steps"
+import { checkPiece } from "./pieces"
 
 /** How many times Plato asks the tutor to go on in one turn (D7). */
 export const MAX_FOLLOW_UPS = 2
@@ -45,13 +45,15 @@ export interface CallDeps {
   db: Db
   connection: Pick<
     ChatGPTConnection,
-    "respond" | "activeRegistrationId" | "clearUsageLimit"
+    "respond" | "models" | "activeRegistrationId" | "clearUsageLimit"
   >
   now: () => number
   /** The sleep timer's period for the work after a lesson, in ms; a test makes it short. */
   afterTickMs?: number
   /** False: no lesson is made or prepared (tests of other things; D113). */
   prepare?: boolean
+  /** The tools a lesson's turn can look things up with (v2.4 D8). */
+  lookups?: Lookup[]
   /** Fetches a page; a test gives its own. */
   fetchPage?: typeof import("@/lib/tutor/web").fetchPublic
 }
@@ -66,8 +68,15 @@ interface Running {
 
 const g = globalThis as {
   __platoTutorCalls?: Map<string, Running>
+  __platoCutOffInput?: Map<string, number>
 }
 const calls = () => (g.__platoTutorCalls ??= new Map())
+
+/**
+ * Under the usage cap's hook: the counted input of each lesson's steps that
+ * were cut off before they reported usage (v2.4 D14).
+ */
+const cutOff = () => (g.__platoCutOffInput ??= new Map())
 
 /** The ids of the calls this process is running. */
 export function runningCalls(): ReadonlySet<string> {
@@ -189,17 +198,7 @@ async function run(
   // The points the tutor is shown, once for the whole reply: a second outline
   // in it is judged by what the tutor saw, not by what the first one made (D74).
   const shown = shownPointIds(db, l.subjectId)
-  // One scanner for each output item: two `page` calls in a response are two
-  // argument streams, and neither may run into the other.
-  const scanners = new Map<number, PieceScanner>()
-  const scannerOf = (index: number) => {
-    let s = scanners.get(index)
-    if (!s) scanners.set(index, (s = new PieceScanner()))
-    return s
-  }
-  let created = 0
-  let restartedAfterPiece = false
-  const refused: string[] = []
+  const tally = newTally()
   const startedAt = Date.now() // real clock: a duration, D11
   let firstPieceMs: number | null = null
   let questionSaved = false
@@ -215,42 +214,19 @@ async function run(
       self.abort.abort()
     }, limit)
   }
-  const handle = (piece: unknown) => {
-    if (self.why || questionSaved) return
+  const save = (piece: unknown) => {
+    if (self.why || questionSaved) return null
     const checked =
       typeof piece === "object" && piece !== null && "unreadable" in piece
         ? ({ ok: false, reason: "A piece was not readable JSON" } as const)
         : checkPiece(piece, points)
-    if (!checked.ok) {
-      refused.push(checked.reason)
-      return
-    }
+    if (!checked.ok) return { refused: checked.reason }
     saveTutorPiece(db, lessonId, turnId, checked.piece, deps.now())
     if (checked.piece.type === "outline" && !inMeeting)
       changeOutline(db, l.subjectId, checked.piece, shown)
     firstPieceMs ??= Date.now() - startedAt // real clock: a duration, D11
     if (checked.piece.type === "question") questionSaved = true
-  }
-  const onEvent = (event: StreamEvent) => {
-    touch()
-    // The request is sent again when the session is refreshed inside a stream:
-    // start over if nothing was saved, fail the turn if something was.
-    if (event.type === "response.created" && ++created > 1) {
-      if (firstPieceMs !== null) restartedAfterPiece = true
-      else {
-        scanners.clear()
-        refused.length = 0
-      }
-    }
-    if (
-      event.type === "response.function_call_arguments.delta" &&
-      typeof event.delta === "string" &&
-      !restartedAfterPiece
-    )
-      for (const p of scannerOf(Number(event.output_index) || 0).push(
-        event.delta
-      ))
-        handle(p)
+    return { saved: true } as const
   }
   try {
     const registration = deps.connection.activeRegistrationId()
@@ -266,38 +242,77 @@ async function run(
       ...(opts.notes ?? []),
     ])
       if (note) input.push(developer(note))
+    // The first meeting, the closing turn and a follow-up write only (v2.4).
+    const lookups =
+      inMeeting || l.finalTurn || (opts.followUp ?? 0) > 0
+        ? []
+        : (deps.lookups ?? [])
     touch()
-    const done = await deps.connection.respond(
-      registration,
-      {
-        instructions,
-        input,
-        tools: [PAGE_TOOL],
-        tool_choice: { type: "function", name: PAGE_TOOL_NAME },
-        parallel_tool_calls: false,
+    let model
+    if (lookups.length) {
+      model = (
+        await deps.connection.models(registration, {
+          signal: self.abort.signal,
+        })
+      )[0]
+      if (!model)
+        throw new ProviderError(
+          "not_eligible",
+          emptyDiagnostics({ message: "The account lists no models" })
+        )
+    }
+    const stopped = () => {
+      if (self.why === "stop" || self.why === "deleted")
+        throw new DOMException("Stopped", "AbortError")
+    }
+    const cap = usageCap()
+    await runSteps({
+      instructions,
+      input,
+      lookups,
+      model,
+      send: (request, onEvent) =>
+        deps.connection.respond(registration, request, {
+          signal: self.abort.signal,
+          onEvent,
+        }),
+      save,
+      questionSaved: () => questionSaved,
+      closes: (args) => !inMeeting && readRest(args).close,
+      waiting: touch,
+      answered: () => {
+        if (silence) clearTimeout(silence)
       },
-      { signal: self.abort.signal, onEvent }
-    )
-    if (silence) clearTimeout(silence)
-    // Stop that landed after the last chunk still ends the turn as stopped (D10).
-    if (self.why === "stop" || self.why === "deleted")
-      throw new DOMException("Stopped", "AbortError")
-    if (restartedAfterPiece)
-      throw new Error("The stream started again after a piece was saved")
-    // A provider that sent no argument deltas still gave the whole call.
-    // Only when no argument came by stream: the stream's `output_index` and
-    // this list's places need not agree.
-    if ([...scanners.values()].every((s) => !s.all()))
-      done.output.forEach((o, i) => {
-        if (o.type !== "function_call" || o.name !== PAGE_TOOL_NAME) return
-        if (typeof o.arguments === "string")
-          for (const p of scannerOf(i).push(o.arguments)) handle(p)
-      })
-    const rests = [...scanners.values()].map((s) => readRest(s.all()))
+      check: stopped,
+      context: { db, lessonId, turnId, signal: self.abort.signal },
+      now: deps.now,
+      inputLimit: inputLimit(),
+      cap: {
+        before: (counted) => {
+          if (cap === null) return
+          const used =
+            inputOf(db, lessonId, turnId) +
+            (tally.inputTokens ?? 0) +
+            (cutOff().get(lessonId) ?? 0)
+          if (used + counted <= cap) return
+          self.why = "stop"
+          self.abort.abort()
+          stopped()
+        },
+        cutOff: (counted) => {
+          if (cap !== null)
+            cutOff().set(lessonId, (cutOff().get(lessonId) ?? 0) + counted)
+        },
+      },
+      tally,
+    })
+    stopped()
+    const rests = tally.outputs.map(readRest)
     const rest = { taught: rests.flatMap((r) => r.taught) }
     const closes = !inMeeting && rests.some((r) => r.close)
     const names = rests.flatMap((r) => (r.name === null ? [] : [r.name]))
     const agreed = rests.flatMap((r) => (r.agreed === null ? [] : [r.agreed]))
+    const refused = tally.untold
     // The tutor claims the agreement; Plato decides (D71).
     let agreement: ReturnType<typeof agree> | null = null
     db.transaction((tx) => {
@@ -319,7 +334,7 @@ async function run(
       tx.update(turn)
         .set({
           state: "done",
-          output: [...scanners.values()].map((s) => s.all()).join("\n"),
+          output: tally.outputs.join("\n"),
           taught: JSON.stringify(
             (inMeeting ? [] : rest.taught).filter(
               (id) =>
@@ -328,8 +343,8 @@ async function run(
             )
           ),
           refused: JSON.stringify(refused),
-          inputTokens: numberOf(done.usage?.input_tokens),
-          outputTokens: numberOf(done.usage?.output_tokens),
+          inputTokens: tally.inputTokens,
+          outputTokens: tally.outputTokens,
           firstPieceMs,
           endedAt: deps.now(),
         })
@@ -374,6 +389,8 @@ async function run(
     if (silence) clearTimeout(silence)
     // The subject was deleted: no turn, no failure, no follow-up (v2.3 D2).
     if (self.why === "deleted") return
+    // Lookups still in flight end with the turn.
+    self.abort.abort()
     if (self.why === "stop") {
       endTurn(
         deps,
@@ -382,7 +399,7 @@ async function run(
         "stopped",
         null,
         "stopped",
-        refused,
+        tally,
         firstPieceMs
       )
     } else {
@@ -401,7 +418,7 @@ async function run(
         "failed",
         failure,
         reason,
-        refused,
+        tally,
         firstPieceMs
       )
     }
@@ -415,7 +432,7 @@ function endTurn(
   state: "stopped" | "failed",
   failure: LessonFailure | null,
   reason: string,
-  refused: string[],
+  tally: Tally,
   firstPieceMs: number | null
 ) {
   const { db } = deps
@@ -425,12 +442,20 @@ function endTurn(
         state,
         failure,
         reason: reason.slice(0, 300),
-        refused: JSON.stringify(refused),
+        refused: JSON.stringify(tally.untold),
+        inputTokens: tally.inputTokens,
+        outputTokens: tally.outputTokens,
         firstPieceMs,
         endedAt: deps.now(),
       })
       .where(and(eq(turn.id, turnId), eq(turn.state, "running")))
       .run()
+    closeLookups(
+      tx as unknown as Db,
+      turnId,
+      failure ? "failed" : "stopped",
+      deps.now()
+    )
     if (failure) setFailure(tx as unknown as Db, lessonId, failure)
   })
   calls().delete(turnId)
@@ -469,4 +494,12 @@ function readRest(text: string): {
   }
 }
 
-const numberOf = (v: unknown) => (typeof v === "number" ? v : null)
+/** The input tokens of the lesson's other turns (v2.4 D14). */
+const inputOf = (db: Db, lessonId: string, turnId: string) =>
+  Number(
+    db
+      .select({ n: sum(turn.inputTokens) })
+      .from(turn)
+      .where(and(eq(turn.lessonId, lessonId), ne(turn.id, turnId)))
+      .get()?.n ?? 0
+  )
