@@ -530,6 +530,40 @@ test("after ChatGPT refused once, the next message is refused by the connection 
   expect(calls()).toBe(1)
 })
 
+test("Check again says what ChatGPT answered, through the built server", async ({
+  page,
+}) => {
+  // The action's bundle holds its own copy of the connection's error classes.
+  await start()
+  await connect(page)
+  await seed(lessonSeed())
+  const account = fake.accounts.get("user-learner")!
+  account.notEligible = true
+  await post("/api/lessons/l1/say", { id: "m-0000001", text: "teach me" })
+  await expect
+    .poll(() => (rows().lesson as { failure: string | null }[])[0]?.failure, {
+      timeout: 10_000,
+    })
+    .toBe("cannot_use")
+  await page.goto(`${BASE}/settings/connections`)
+  await page.getByRole("button", { name: "Got it" }).click()
+  const check = page.getByRole("button", { name: "Check again" })
+  await check.click()
+  await expect(
+    page.getByText("ChatGPT still refuses plan usage for this account.")
+  ).toBeVisible()
+
+  account.notEligible = false
+  account.usageLimited = true
+  const before = calls()
+  await check.click()
+  await expect.poll(calls, { timeout: 10_000 }).toBe(before + 1)
+  await expect(
+    page.getByText(/You’ve reached a usage limit/).first()
+  ).toBeVisible()
+  await expect(page.getByText("Couldn’t reach ChatGPT")).toHaveCount(0)
+})
+
 test("a message sent twice with one id is on the page once", async ({
   page,
 }) => {

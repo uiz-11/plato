@@ -6,8 +6,10 @@ import { z } from "zod"
 
 import { requireLearner } from "@/lib/auth/learner"
 import { getChatGPT, rememberReturn } from "@/lib/chatgpt/app"
-import { ConnectionUnavailable } from "@/lib/chatgpt/connection"
-import { ProviderError } from "@/lib/chatgpt/errors"
+import {
+  isConnectionUnavailable,
+  isProviderError,
+} from "@/lib/chatgpt/connection"
 import { appOrigin } from "@/lib/chatgpt/install"
 
 // ---------------------------------------------------------------------------
@@ -97,12 +99,11 @@ export async function checkEligibility(): Promise<EligibilityResult> {
     )
     return "eligible"
   } catch (e) {
-    const reason =
-      e instanceof ProviderError
-        ? e.kind
-        : e instanceof ConnectionUnavailable
-          ? e.reason
-          : null
+    const reason = isProviderError(e)
+      ? e.kind
+      : isConnectionUnavailable(e)
+        ? e.reason
+        : null
     if (reason === null) throw e
     return reason === "not_eligible" || reason === "usage_limit"
       ? reason
