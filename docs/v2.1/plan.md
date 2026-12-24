@@ -187,3 +187,43 @@ The same scripted lesson, starting a new subject so that v2 D68's first question
 ## Open points
 
 1. **Words v2 added** — T002 starts by listing every word v2 shows that B does not have, and adds them all in one docs PR the maintainer merges before T002's code ([Words](#words-fr-002-fr-005)).
+
+## Release check results (T005)
+
+Released commit: `cc2b489` (also holds v2.3 T001, which adds no screen). **Result so far: no failure found. Not finished: VoiceOver (below) and SC-007's real lesson.**
+
+**CI and tests**
+
+- The push run of CI on `cc2b489` was cancelled by a later push, and the next green runs on `main` are of docs-only commits, which skip the tests. So QA ran everything on `cc2b489` on a Mac: `npm run lint`, `npm run typecheck`, `npm run build` clean; `npm test` 1691 passed, 2 failed (the two `/dev/shm` cases of `lib/env.test.ts`, macOS only); `npm run e2e` 341 passed, 1 skipped, 0 failed.
+- The cases run on the Simulator are recorded in #283 (SC-003) and #300 (the sweep in the phone app). QA did not rerun them.
+
+Which tests cover the cases (matched by file and test title; not every test body was reread):
+
+| Cases | Tests |
+| --- | --- |
+| Hooks | `app/api/test/hooks.test.ts`, `e2e/v21-language.spec.ts` (unset and `0`) |
+| SC-001 | `e2e/v21-language.spec.ts`, `e2e/v21-words.spec.ts`, `e2e/v21-notfound-nojs.spec.ts`, `lib/db/migrate-v2-1.test.ts`, `lib/words/saved.test.ts` (a value Plato does not know is tested at the reader, not on a page) |
+| SC-002 | `e2e/v21-words.spec.ts`, `e2e/v21-notfound-title.spec.ts`, `lib/words-audit.test.ts`, `lib/words/list.test.ts` |
+| SC-004 | `e2e/v21-words.spec.ts` |
+| SC-005 | `e2e/v21-rows.spec.ts` (added by #303: the line about rows had no test before), `e2e/v21-fit.spec.ts`, `e2e/v21-fit-pages.spec.ts`, `e2e/v21-fit-sites.spec.ts`, `lib/words/{format,lang,fonts,rehype-lang}.test.ts`, `lib/tutor/when.test.ts` |
+| SC-006 | `lib/words/list.test.ts`, `test/phone-words.test.ts` |
+| SC-007 | `lib/tutor/{meeting,call,limit}.test.ts` |
+
+**By hand, desktop** (2026-12-22, a test copy built from `27c2fc8`, Chromium at 390 px, Chinese): Today, a lesson, a subject's page, Preferences, Connections and not-found showed no English other than product names, subject titles, the tutor's text, the "English" option and the fake account's address.
+
+**The update** (2026-12-22): the maintainer's Plato database was backed up, then updated from `cfa2e79` to `cc2b489`; it opened in English (`/unlock` 200, `lang="en"`). The `env` file names no `PLATO_TEST_HOOKS`; the running process's own environment could not be read, so this is indirect. Phone app 1.6 build 3, from `cc2b489`, was uploaded once.
+
+**By hand, the maintainer's phone and Plato** (2026-12-22). Apart from the unlock page, these rest on what she saw; there are no screenshots. The installed build number was not read back; the app's Chinese page shows it is newer than build 2, which has no Chinese.
+
+| Check | Result |
+| --- | --- |
+| Pick 中文 on the phone | Saved: the computer then got the unlock page, with no cookie, as `lang="zh-Hans"` with the title 解锁 · Plato |
+| Phone cannot reach Plato | The app's page in Chinese: title, sentence, **重试**, 正在连接…, then the still-unreachable line |
+| Today, a lesson, Preferences | Quotes, "…", the 12 px text and line breaks looked right to her; no change to the size asked. The font was not asked about or measured on her phone, so "drawn in PingFang" is indirect (it is measured on the Simulator in #300) |
+| VoiceOver reads the "can't reach Plato" page in Chinese | Pending |
+
+**Edge Cases**: none was done by hand. A draft kept and an English subject title unchanged after a language change are covered by `e2e/v21-words.spec.ts`; a phone that never reached Plato by the Simulator cases of #283 (row 1).
+
+**SC-007, the first real lesson after the release**: not read yet. No lesson is run for it.
+
+**Not done**: User Story 1 scenario 3 (writing to the tutor in English) was not tried by hand, since it spends usage; SC-004's test covers what the tutor is given. The phone app was not gone through by QA on the Simulator.
