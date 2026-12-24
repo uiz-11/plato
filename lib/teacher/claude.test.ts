@@ -1,5 +1,12 @@
 import { spawn } from "node:child_process"
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { userInfo } from "node:os"
 import { join } from "node:path"
 
