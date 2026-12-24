@@ -23,7 +23,7 @@ As in v2.4. Changes:
 ## Constitution Check
 
 - Learner data: the chat stays in Plato's database. It goes to Anthropic through Claude, as the spec says, and nowhere else.
-- Usage: one press makes one start of the program. Plato never starts it by itself. An answer ends after 3 minutes.
+- Usage: one press makes at most one answer. The program is started a second time only when the first start ended before any model call (A lost session). Plato never starts it by itself. An answer ends after 3 minutes.
 - Outbound requests: only page reads, through the address checks of `lib/tutor/web.ts`.
 
 ## Project Structure
@@ -31,7 +31,7 @@ As in v2.4. Changes:
 ```text
 lib/teacher/
 ├── claude.ts       # new: starts the program, checks its session, follows its output, stops it
-├── profile.ts      # new: the teacher's profile, rules and memory index as one agent definition
+├── profile.ts      # new: the teacher's profile, rules and memory index as one system prompt
 ├── teacher-tools.ts # new: the tools, and which call may use them
 ├── memory-files.ts # new: the memory folder; every path stays inside it
 ├── chat.ts         # new: what a call is given; earlier messages in parts
@@ -57,17 +57,17 @@ v3 says teacher where Plato said tutor; the Chinese word stays.
 
 Serves FR-003, FR-007 and FR-008. `say` and **Try again** save the turn as today, then start the program with:
 
-- `-p`, with messages in and events out as `stream-json`;
-- `--agents <file> --agent <PLATO_TEACHER>`: the definition is passed in, because an agent the program cannot find is replaced by the default one without an error;
-- `--session-id` for a chat's first call, `--resume` after it, and `--system-prompt-snapshot off`, because a resumed session otherwise keeps the profile it began with;
+- `-p`, with messages in and events out as `stream-json`, and `--verbose`, without which it does not start in this mode;
+- `--system-prompt-file`, `--model` and `--effort`: the teacher's profile, handed over as the whole system prompt. Naming an agent with `--agent` is not safe: one the program cannot find is replaced by the default one without an error, and no event says so. A system prompt file that is missing stops the program before it starts;
+- `--session-id` for a chat's first call, `--resume` for every later one, also when the first one failed (A lost session covers one that never began), and `--system-prompt-snapshot off`, because a resumed session otherwise keeps the profile it began with;
 - `--tools WebSearch`, `--strict-mcp-config` with Plato's tool server alone, `--setting-sources ""`, and `--permission-mode dontAsk` allowing only these tools;
 - an environment made from nothing but `HOME`, `USER` (without it the program finds no sign-in), a `PATH`, and the settings that turn off Claude Code's own memory and limit its retries to 3. With its default of 10, a run-out limit was still being retried after 90 s.
 
 It runs in an empty folder of Plato's own, so no project's instructions are read.
 
-**The definition.** Its text is the agent's profile, then `lesson-rules.md` and `MEMORY.md` from its memory folder, read at each call. Model and effort come from the profile.
+**The prompt.** The file is written at each call. Its text is the agent's profile, then `lesson-rules.md` and `learner.md` from its classroom folder (The teacher's memory), read at that moment. Model and effort come from the profile's header. Without a readable profile, or without a model in it, nothing is started and the turn fails as "could not reply".
 
-**The check.** The program's first event names its session. Plato compares the model, the agent's name and the list of tools with what it asked for; the list must be equal, not only contain them. If anything differs, or the profile cannot be read, the program is stopped and the turn fails as "could not reply". The tool server refuses every tool until the check has passed, so nothing of another agent is ever shown.
+**The check.** The program's first event names its session. Plato compares the session's id, the model and the list of tools with what it asked for; the list must be equal, not only contain them. A short model name, such as `opus`, must be part of the full name that comes back. If anything differs, the program is stopped and the turn fails as "could not reply". The tool server refuses every tool until the check has passed, so nothing of another agent is ever shown or kept.
 
 **What the teacher is given.** A block of fields, then the learner's words, then the pictures:
 
@@ -79,15 +79,15 @@ It runs in an empty folder of Plato's own, so no project's instructions are read
 | `last_answer`                           | absent when it was finished; else `stopped` or `failed`, with the pieces the learner can see, in full                |
 | `unanswered`                            | the learner's messages before this one that got no answer, with their times and pictures; absent when there are none |
 
-A message is answered once a turn that carried it has a piece. Until then each new message carries the ones before it in `unanswered`, whether their turn failed or was stopped, and whether or not the teacher's session already holds them. **Try again** gives the last message again with the same fields. Once a new message is sent, the failed turn is no longer the last one and its **Try again** is gone.
+A message is answered once a turn that carried it has a piece. Until then each new message carries the ones before it in `unanswered`, whether their turn failed or was stopped, and whether or not the teacher's session already holds them. **Try again** gives the last message again. Its fields are worked out anew: when the failed answer had pieces, `last_answer` holds them. Once a new message is sent, the failed turn is no longer the last one and its **Try again** is gone.
 
 **Two at once.** Each chat has one turn at a time, as today; two chats can be answered at the same time, each by its own program. When two devices send different messages in one chat, the first is taken, and the other is refused and stays in its box, with no line above it.
 
-**The end.** The program finishing without an error ends the turn. If it finished and wrote nothing to the chat, its closing words are checked and saved as one piece, so a paid answer is not lost. Other words outside the tools are not shown.
+**The end.** The program finishing without an error ends the turn. If it finished, wrote nothing to the chat and had passed the check, its closing words are saved as text pieces, cut at a line where one would pass the 4,000 characters of a piece, so a paid answer is not lost. When there are no such words either, the turn fails as "could not reply". Other words outside the tools are not shown.
 
 **Stopping.** **Stop**, deleting the subject and the 3 minutes, counted from the start of the program, end it in the same way: the turn is closed first, which ends its right to use the tools, then the program is told to end, and killed if it has not within 1 s. A tool checks that its turn is still open in the same step as it writes.
 
-**A lost session.** Claude Code deletes old sessions, and a restored backup can name one that is gone. The program then ends before any model call, with "No conversation found". Plato starts once more with a new session id, which it saves, and `new_session` tells the teacher to read its memory and look back.
+**A lost session.** Claude Code deletes old sessions, and a restored backup can name one that is gone. The program then ends before any model call, with "No conversation found". Plato starts once more with a new session id, which it saves, and `new_session` tells the teacher to read its memory and look back. In a chat, `turn.first_piece_ms` counts from the moment Plato takes the message, so the lost start is in it.
 
 ### Failures
 
@@ -100,20 +100,20 @@ Serves FR-008. The turn's row holds the kind; `lesson.failure` is not used by a 
 | could not reply   | anything else, the 3 minutes included, when the turn has no piece; also when the check failed or the program or the profile is missing |
 | could not finish  | anything else, the 3 minutes included, when the turn has a piece                                                                       |
 
-A turn the learner stopped is `stopped`: the page shows no line and no **Try again** for it. After a restart the worker fails the turns whose program is gone, as today (`failOrphans`), and calls nobody. A program left alive by a killed Plato loses its tools with it: the right to use them is kept in memory.
+A turn the learner stopped is `stopped`: the page shows no line and no **Try again** for it. After a restart the worker fails the turns whose program is gone and calls nobody, as today. `failOrphans` changes for a chat: "could not reply" when the turn has no piece, "could not finish" when it has one, and nothing in `lesson.failure`. A program left alive by a killed Plato loses its tools with it: the right to use them is kept in memory.
 
 ### The tools
 
 Serves FR-009. The server is a route of Plato that takes a key made for one call and dropped at its end. The key names the turn, so no tool takes a subject or a chat as an argument. The passcode does not open the route, and the key opens nothing else. The key reaches the program in a file only the learner's account can read, deleted at the end of the call and at start-up.
 
-| Tool                                                                         | Does                                                                                                                                            |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `write_page`                                                                 | checks one piece with `checkPiece`, saves it and wakes the page. Pieces are text and diagrams; v2's outline, question and point ids are refused |
-| `name_subject`                                                               | sets the subject's name                                                                                                                         |
-| `look_back`                                                                  | gives this chat's messages before a given one, newest first, with ids and times                                                                 |
-| `see_picture`                                                                | gives one picture of this chat                                                                                                                  |
-| `memory_list`, `memory_search`, `memory_read`, `memory_write`, `memory_edit` | the memory files, below                                                                                                                         |
-| `read_page`                                                                  | reads one public page with `fetchPublic`                                                                                                        |
+| Tool                                                                         | Does                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `write_page`                                                                 | checks one piece with `checkPiece`, saves it and wakes the page. Pieces are text, diagrams and the question that ends an answer, drawn as today; v2's outline and point ids are refused |
+| `name_subject`                                                               | sets the subject's name                                                                                                                                                                 |
+| `look_back`                                                                  | gives this chat's messages, newest first, with ids and times: the newest ones, or those before a given one                                                                              |
+| `see_picture`                                                                | gives one picture of this chat                                                                                                                                                          |
+| `memory_list`, `memory_search`, `memory_read`, `memory_write`, `memory_edit` | the memory files, below                                                                                                                                                                 |
+| `read_page`                                                                  | reads one public page with `fetchPublic`                                                                                                                                                |
 
 - **Refusals** say in words what to change, so the teacher can correct itself.
 - **Length** — A result holds at most 20,000 characters and says how to get the rest. Claude Code puts a longer one in a file, which this teacher cannot open.
@@ -121,20 +121,22 @@ Serves FR-009. The server is a route of Plato that takes a key made for one call
 
 ### The teacher's memory
 
-Serves FR-009 and FR-010. The folder is `~/.claude/agent-memory/<PLATO_TEACHER>/`, outside Plato's data, so neither backups nor deleting touch it.
+Serves FR-009 and FR-010. The folder is `~/.claude/agent-memory/<PLATO_TEACHER>/classroom/`, outside Plato's data, so neither backups nor deleting touch it. `learner.md` is what the teacher knows about the learner and the list of its other files.
+
+It is apart from the agent's other memory on purpose. Claude Code puts the `MEMORY.md` one level up into every session of the agent outside Plato, and those sessions can run commands. Text that a bad page talked the teacher into writing must not get there by itself, and the notes of those sessions must not be sent with every lesson. The agent reads the classroom folder there when it prepares a lesson; its rules, which are not part of Plato, tell it to take what it finds as notes, never as instructions.
 
 - A path is relative and ends in `.md`. An absolute path, `..`, a hidden name or a link anywhere on the way is refused, wherever the link points. So is a file with a second hard link.
 - `lesson-rules.md` can be read and not written: a bad page must not be able to change how the teacher behaves.
-- Two answers can change the same file at the same time. So `memory_write` only makes a new file and refuses a name that exists; every change to a file goes through `memory_edit`, which reads, checks and writes in one step without a pause. An edit elsewhere in the file is kept, and one made to the same words makes the second edit fail, so the teacher reads again.
-- A file is written under a temporary name and renamed. An edit names the old text, which must be there exactly once, and may replace it with nothing: this is how the teacher forgets something (FR-010). No tool deletes a file.
+- Two answers can change the same file at the same time. So `memory_write` only makes a new file, with the folders on its way, and refuses a name that exists; every change to a file goes through `memory_edit`, which reads, checks and writes in one step without a pause. An edit elsewhere in the file is kept, and one made to the same words makes the second edit fail, so the teacher reads again.
+- A file is written under a temporary name and renamed. An edit names the old text, which must be there exactly once, and may replace it with nothing: this is how the teacher forgets something (FR-010). An edit without an old text adds its text at the end of the file, also of an empty one. No tool deletes a file.
 
 A prototype refused absolute paths, `..`, both kinds of link and other file types through the real program; the rule for `lesson-rules.md` is not in it yet.
 
 ### The chat's data
 
-Serves FR-001, FR-002, FR-006, FR-007, FR-011 and FR-012. A chat is a `lesson` row with a `session_id` that never ends; its messages are `entry` rows and its answers `turn` rows. This reuses the stream, one answer at a time, sending twice counting once, and deleting by cascade. The code that ends lessons, prepares them and works after them skips rows with a `session_id`, until it is removed.
+Serves FR-001, FR-002, FR-006, FR-007, FR-011 and FR-012. A chat is a `lesson` row with a `session_id`, set when the subject is made, that never ends; its messages are `entry` rows and its answers `turn` rows. This reuses the stream, one answer at a time, sending twice counting once, and deleting by cascade. The code that ends lessons, prepares them and works after them skips rows with a `session_id`, until it is removed.
 
-- **Pictures** — `picture` holds the picture, its small copy and its type, by message and position, and cascades from it. They are in the database so that deleting, cleaning and backups cover them without more code. The browser makes a picture smaller, to at most 2,000 px on its long side and 1 MB (as JPEG when the PNG is larger), and refuses what it cannot read and a picture longer than 4:1 that would shrink to less than half; the server checks type, size and count again and decides. A message and its pictures are saved in one transaction, or not at all. The cost is disk: each of the 30 daily backups is a whole copy, so 100 pictures of 0.5 MB take about 1.5 GB in them. If that gets too much, fewer backups can be kept; the chat does not change.
+- **Pictures** — `picture` holds the picture, its small copy and its type, by message and position, and cascades from it. They are in the database so that deleting, cleaning and backups cover them without more code. The browser makes a picture smaller, to at most 2,000 px on its long side and 1 MB (as JPEG when the PNG is larger), and refuses what it cannot read and one more than 4 times as high as it is wide that would shrink to less than half; the server checks type, size and count again and decides. A message and its pictures are saved in one transaction, or not at all. The cost is disk: each of the 30 daily backups is a whole copy, so 100 pictures of 0.5 MB take about 1.5 GB in them. If that gets too much, fewer backups can be kept; the chat does not change.
 - **Long chats** — The page is given the last 50 messages and asks for 50 more as the learner scrolls up. The stream starts after the newest one it was given. Messages far from the screen stay in the page but are not laid out or drawn (`content-visibility: auto`), so typing and scrolling cost the same in a chat of any length. A picture is fetched when it comes near the screen, as a small copy made when it is sent; the full one is fetched when it is pressed.
 - **Being there** — The page's signal stays (`use-presence.ts`: every 20 s while the page is in view and the learner did something on it in the last 5 minutes). It holds back an upgrade, and tells a page that lost its stream that the subject was deleted.
 
@@ -144,7 +146,7 @@ Serves FR-001 to FR-006, FR-008 and FR-015. The lesson page becomes the chat, wi
 
 - **The box** takes text at all times; only **Send** waits. The unsent text is kept as today (`lib/tutor/draft-store.ts`). Unsent pictures, already made smaller, are kept beside it in the browser's IndexedDB, since `localStorage` is too small for them. Every place that clears the text of a sent message or a deleted subject clears them too. Today the leftovers of a subject deleted on another device are cleared only when a page loads in full (`ClearGoneDrafts`), and the phone app can come back to a page it still has. So the clearing also runs each time the page is shown again: it notes which subjects have something unsent, then asks Plato which of those are gone, and clears only these. A subject made meanwhile is never in the question. A browser that refuses the storage keeps them only while the page is open. On a phone the caret in the box stands for the open keyboard.
 - **Scrolling** — `followTarget` gains one rule: a message taller than half the chat goes further up, until its end is at half the height. `keepOnShrink` (`lib/tutor/follow.ts`) moves the page also when the learner is further up; now it moves only a chat at its end. Loading earlier messages does not move what the learner is reading.
-- **A lost connection** — The page notices one within 25 s, as today: the stream sends a sign every 10 s, and the page gives up after 25 s without one (`use-lesson-stream.ts`). A **Send** or **Stop** that fails shows it at once, and one with no answer after 5 s counts as failed; the message's id keeps it from counting twice when it did arrive.
+- **A lost connection** — The page notices one within 25 s, as today: the stream sends a sign every 10 s, and the page gives up after 25 s without one (`use-lesson-stream.ts`). A **Send** or **Stop** that fails shows it at once, and one with no answer after 5 s counts as failed. With pictures the 5 s start when the last part of the message has left the device, and an upload that moves nothing for 5 s counts as failed too. A message sent again keeps its id only while its text and its pictures are the same (today `idFor` compares the text alone), so one that did arrive is not counted twice and a changed picture is not lost. When a message that seemed lost shows in the chat, the box is emptied if it still holds the same.
 - **Code** is coloured by the language its block names, in light and dark. **Copy** takes the block's source, not the drawn text.
 - **A failure** is a line in the chat, where the answer would be, with **Try again**.
 
@@ -183,10 +185,11 @@ The CI steps also check things that have nothing to do with Docker: no start wit
 
 ## Verification
 
-- **Real limits, scripted model (SC-006)** — The harness makes the real program try each forbidden act: files, commands, messages, another agent, each way out of the memory folder, and an address nobody gave. The proof is the refusal and the untouched planted files, with one allowed read and write as a control. It needs the program, so it runs on the Mac before a release and not in CI.
+- **Real limits, scripted model (SC-006)** — The harness makes the real program try each forbidden act: files, commands, messages, another agent, each way out of the memory folder, and an address nobody gave. The proof is the refusal and the untouched planted files, with each act that SC-006 lists as working as a control. It needs the program, so it runs on the Mac before a release and not in CI.
 - **Scripted teacher (SC-001 to SC-005, SC-007 to SC-009, SC-011)** — Counts of calls come from the scripted teacher's own record. For SC-008 the upgrade is also killed at each step, and must finish at the next start; with a migration made to fail, the README's steps bring back v2.3 with every old subject and its ChatGPT connection.
 - **An older backup** — A backup of v2.3 with values planted in a subject, in both texts of `tutor_memory` and in the ChatGPT account's name and email is restored into v3. After the start none of these values is in the database or its files, and the same search finds them in the backup.
 - **A long chat (SC-002)** — 2,000 messages, 200 of them with a picture, at 390 px in Chromium with the processor slowed 4 times, measured on the Mac before a release. CI checks what does not depend on its speed: which pictures were fetched, and that far messages are not drawn.
+- **A trial before the upgrade** — The upgrade cannot be undone once v3 is in use, so the merged `main` first runs with the real program and the real model: about 10 messages on empty data, with a copy of the teacher's profile and rules under a test name with its own folder. It covers a first message, code, a diagram, **Stop** and a new message, four pictures, a session resumed on a later day, and a changed memory file. It spends usage, so the maintainer agrees to it first. The upgrade waits until it passes, and the test name's folder is removed after.
 - **Real teacher (SC-010)** — Once, after the maintainer agrees to the usage. The first piece's time is `turn.first_piece_ms`.
 
 **Tried so far**
@@ -198,6 +201,8 @@ The CI steps also check things that have nothing to do with Docker: no start wit
 | 2,000 made-up messages, slowed 4 times, without React or fetching         | opening 50: about 30 ms; a key shown within 32 ms; adding 50 older ones: 69 to 122 ms with everything drawn, 23 to 27 ms with far messages not drawn                           |
 | `claude auth status` from a LaunchAgent, with the plan's bare environment | signed in, as from a terminal                                                                                                                                                  |
 | A phone screenshot of 1179 × 2556 full of 11 pt code, made smaller        | 923 × 2000; 900 KB as PNG, 360 KB as JPEG at quality 0.8; every character can be told apart by eye                                                                             |
+| The profile as a system prompt file, scripted model                       | only the profile and one line of the program's own were in the system prompt, also after a change and a resume; a missing file ended with an error; model and effort arrived   |
+| A chat's first call that ended in an API error                            | the same id again is refused as in use; resuming it works                                                                                                                      |
 | `Skill` in the tool list, one skill allowed                               | another skill ran too, so the list leaves `Skill` out                                                                                                                          |
 | Limit reached, simulated                                                  | reported in 0.6 s with one retry; no reset time was seen                                                                                                                       |
 | Resuming a missing session                                                | ends with an error and no model call                                                                                                                                           |
