@@ -107,6 +107,7 @@ The storyboard's design: a "more" button after the subject's title opens a menu 
 - **Done** — The page goes to Today and shows the message "Deleted ‘<name>’", through the message on Today below. The name is the page's own.
 
 **The message on Today** — One carrier for both messages of this release, built in T003 and used by T002: a client-side navigation to Today that holds the message in memory, shown once with `sonner` in its usual place. Nothing is stored, so a reload, another page, or Back to Today after leaving it shows none. Today shows at most one message: the last navigation's. After two deletions in a row, it names the second subject.
+
 - **A subject with no name yet** (the tutor has not named it) is named as Today names it ("New subject").
 
 The words are the wireframes' list, in both languages, following v2.1 FR-005 (FR-003).
@@ -166,3 +167,35 @@ The deleted-elsewhere message is one sentence with no name, at send and at reloa
 ## Open points
 
 None. The menu button follows the storyboard; T002 starts once the wireframes' details and word list are merged.
+
+## Release record (T004)
+
+**Tested; not installed on the maintainer's computer.** T004 stays unticked: the backup, the update and the subject count before and after have not been done.
+
+Release commit 66ab8bb. CI passed on it ([main run 51533623351](https://github.com/uiz-11/plato/actions/runs/51533623351)). The walks below ran on 2026-12-23 on test copies with the fake ChatGPT; nothing used the plan.
+
+### Which test covers which case
+
+DS is `lib/tutor/delete-subject.test.ts`, E is `e2e/v23-deleted-elsewhere.spec.ts`, D is `e2e/v23-delete-subject.spec.ts`. Mutation runs were not repeated for this record; they rest on the task PRs.
+
+| Case                                                                   | Covered by                                                                                          |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| SC-001, what is left (search, kept rows, schema, log with its control) | DS                                                                                                  |
+| SC-002, work that stops                                                | DS, the held preparing, note and lesson-turn cases, a lesson due and not started, a page fetch held |
+| SC-003, cancel                                                         | D, the question names the subject, and Cancel and Esc change nothing                                |
+| SC-003, failure and retry                                              | D, the failure-line cases; DS, the failing transaction                                              |
+| SC-003, stop partway                                                   | DS, the killed and `PLATO_DELETE_STOP` cases; `app/api/test/hooks.test.ts` for the hook off         |
+| SC-004, other pages                                                    | E                                                                                                   |
+| SC-004, the app after a cold start                                     | `DeletedElsewhereTests` on the Simulator (not in CI), 2 of 2 passed                                 |
+| SC-005, the page and the words                                         | D; E for one message at a time; `lib/words/list.test.ts` for both languages                         |
+
+### Walks
+
+- Computer, 1280 and 390 px: Cancel changes nothing; after a delete Today names the subject and keeps the others' order; Back stays on Today; `tutor_memory` is unchanged; a backup taken before still has the subject; a delete while the tutor writes leaves for Today with no **Try again**; deleting the only subject gives Today's first state; after a stop at each of the two points and a restart, deleting again succeeds.
+- The app on the Simulator (iOS 27.2): menu, question, Cancel, delete, message, and the subject gone after reopening; a subject deleted elsewhere, then **Send** in the app, leads to Today with the message. That the draft is dropped after this send was checked on the web only, not read in the app.
+- A whole lesson, for the step loop and migration 0019 in this commit: data made by cc2b489, then 66ab8bb on the same database. The old lesson opens; Stop, the failure cases with **Try again**, the close and the note work. Preparing was off, so preparing the next lesson was not run.
+- Going back: cc2b489 on the upgraded database works without restoring it (`integrity_check` ok, no foreign key errors).
+
+### Not tested
+
+On a real phone: VoiceOver reading the question and the message, and the feel of the **⋯** button.
