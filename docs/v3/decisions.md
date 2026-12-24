@@ -21,15 +21,15 @@ A test reads each definition against its check, both ways. A field a tool does n
 
   > Writes one piece to the chat. The learner sees it at once and sees nothing you write anywhere else. One call is one piece; several short pieces are better than one long one.
 
-  | Field         | Kind                                      | Text                                                                                                                                                                                                  |
-  | ------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `type`        | `text`, `question` or `diagram`, required | `text` is an explanation. `question` is the one question that ends your answer; it is shown in bold. `diagram` is boxes and arrows.                                                                   |
-  | `text`        | string                                    | For `text` and `question`: Markdown, at most 4,000 characters. Name the language of a code block. A formula is `$$…$$`; one `$` is a dollar sign. Links show only their words; HTML shows as written. |
-  | `boxes`       | array of 1 to 6                           | For `diagram`: each has `id` (unique) and `words`; `look` may be `focus` or `quiet`; `small` may hold a second, smaller line with its own `words` and `look`.                                         |
-  | `arrows`      | array                                     | For `diagram`: each has `from` and `to` (box ids) and may have `words`.                                                                                                                               |
-  | `description` | string                                    | Required for `diagram`: the diagram told in words. It is read aloud, and shown in place of a diagram that does not fit.                                                                               |
+  | Field         | Kind                                      | Text                                                                                                                                                                                                     |
+  | ------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `type`        | `text`, `question` or `diagram`, required | `text` is an explanation. `question` is the one question that ends your answer; it is shown in bold. `diagram` is boxes and arrows.                                                                      |
+  | `text`        | string                                    | For `text` and `question`: Markdown, at most 4,000 characters. Name the language of a code block. A formula is `$$…$$`; one `$` is a dollar sign. Links show only their words; HTML shows as written.    |
+  | `boxes`       | array of 1 to 6                           | For `diagram`: each has `id` (unique) and `words`; `look` may be `focus` or `quiet`; `small` may hold a second, smaller line with its own `words` and `look`. The widths below, on boxes, are said here. |
+  | `arrows`      | array                                     | For `diagram`: each has `from` and `to` (box ids) and may have `words`, at most 16 wide; the diagram is surest to fit without them.                                                                      |
+  | `description` | string                                    | Required for `diagram`: the diagram told in words. It is read aloud, and shown in place of a diagram that does not fit.                                                                                  |
 
-  The words of a diagram are plain, with no Markdown. Its description ends with the widths: "A Chinese character, a full-width mark or an emoji is 2 wide, any other character 1. Words in a box or on an arrow are at most 16 wide, in `small` at most 8. Sure to fit: words 16 wide with no `small`; or words 8 wide with `small` 5 wide, and no words on arrows."
+  The words of a diagram are plain, with no Markdown. The text of `boxes` ends with the widths, where the teacher looks while it fills them: "A Chinese character, a full-width mark or an emoji is 2 wide, any other character 1. Words in a box or on an arrow are at most 16 wide, in `small` at most 8. Sure to fit: words 16 wide with no `small`; or words 8 wide with `small` 5 wide, and no words on arrows."
 
   An example the description gives:
 
@@ -55,7 +55,7 @@ A test reads each definition against its check, both ways. A field a tool does n
   | `look_back`     | Earlier messages of this chat, newest first, each with its id, time and who wrote it. For what you can no longer see.                                                                     | `before` (optional): a message id; gives the messages before it. Without it, the newest  |
   | `see_picture`   | Shows one picture of this chat.                                                                                                                                                           | `id`: a picture id from `look_back` or from the message                                  |
   | `memory_list`   | The files of your memory, with their sizes.                                                                                                                                               | none                                                                                     |
-  | `memory_search` | Lines of your memory that contain these words, with file and line number. Upper and lower case are the same.                                                                              | `words`                                                                                  |
+  | `memory_search` | Lines of your memory that contain this text, as one string, with file and line number. To find a thing said in other words, search again with those. Upper and lower case are the same.   | `words`                                                                                  |
   | `memory_read`   | Reads one file of your memory.                                                                                                                                                            | `path`, such as `subjects/<id>/outline.md`; `from` (optional): the character to start at |
   | `memory_write`  | Makes a new file, with the folders on its way. It never replaces one: use `memory_edit` for a file that exists.                                                                           | `path`, ending in `.md`; `text`                                                          |
   | `memory_edit`   | Changes a file that exists. With `old`: replaces those words, which must be in the file exactly once; an empty `text` removes them. Without `old`: adds `text` at the end, on a new line. | `path`; `old` (optional); `text`                                                         |
@@ -68,22 +68,22 @@ A test reads each definition against its check, both ways. A field a tool does n
 
 - **D31** A refusal is a result marked as an error, one or two sentences: what is wrong, then what to do. It never repeats an address on this computer or a key.
 
-  | When                                              | Words                                                                                                       |
-  | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-  | the turn has ended or the check has not passed    | The tools are closed for this answer. Stop here.                                                            |
-  | `write_page`, a wrong field                       | today's words of `checkPiece`, such as "A diagram needs description (string)"                               |
-  | `write_page`, an unknown field or kind            | There is no field "point". The fields are: type, text, boxes, arrows, description.                          |
-  | a path that is not allowed, a link, a hidden name | That is not a file of your memory. Use a path such as subjects/…/outline.md.                                |
-  | not `.md`                                         | Memory files end in .md.                                                                                    |
-  | no such file                                      | There is no file with that name. memory_list shows what there is.                                           |
-  | `memory_write`, the name exists                   | That file exists. Change it with memory_edit.                                                               |
-  | `lesson-rules.md`                                 | This file can only be read.                                                                                 |
-  | `memory_edit`, `old` not there                    | Those words are not in the file. It may have changed: read it again.                                        |
-  | `memory_edit`, `old` there more than once         | Those words are in the file N times. Give more of the text around them.                                     |
-  | a file would pass 200,000 bytes                   | The file would be too long. Start another one.                                                              |
-  | `read_page`, another address                      | You can only open an address that a search returned in this answer, or that the learner wrote in this chat. |
-  | `read_page`, not public                           | That address is not on the public internet.                                                                 |
-  | `read_page`, the site failed                      | today's words of `WebError`, such as "The site answered 404"                                                |
+  | When                                              | Words                                                                                                                       |
+  | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+  | the turn has ended or the check has not passed    | The tools are closed for this answer. Stop here.                                                                            |
+  | `write_page`, a wrong field                       | today's words of `checkPiece`, such as "A diagram needs description (string)"; its list of kinds names only the three of v3 |
+  | `write_page`, an unknown field or kind            | There is no field "point". The fields are: type, text, boxes, arrows, description.                                          |
+  | a path that is not allowed, a link, a hidden name | That is not a file of your memory. Use a path such as subjects/…/outline.md.                                                |
+  | not `.md`                                         | Memory files end in .md.                                                                                                    |
+  | no such file                                      | There is no file with that name. memory_list shows what there is.                                                           |
+  | `memory_write`, the name exists                   | That file exists. Change it with memory_edit.                                                                               |
+  | `lesson-rules.md`                                 | This file can only be read.                                                                                                 |
+  | `memory_edit`, `old` not there                    | Those words are not in the file. It may have changed: read it again.                                                        |
+  | `memory_edit`, `old` there more than once         | Those words are in the file N times. Give more of the text around them.                                                     |
+  | a file would pass 200,000 bytes                   | The file would be too long. Start another one.                                                                              |
+  | `read_page`, another address                      | You can only open an address that a search returned in this answer, or that the learner wrote in this chat.                 |
+  | `read_page`, not public                           | That address is not on the public internet.                                                                                 |
+  | `read_page`, the site failed                      | today's words of `WebError`, such as "The site answered 404"                                                                |
 
 ### The files
 
