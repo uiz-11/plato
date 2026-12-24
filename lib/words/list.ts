@@ -83,6 +83,12 @@ export const LIST = {
     "This subject was deleted on another device or tab.",
     "这门课程已在其他设备或标签页删除"
   ),
+  "today.deleted": fn(
+    "Message",
+    (name: string) => `Deleted “${name}”.`,
+    (name) => `已删除“${name}”`,
+    [["<name>"]]
+  ),
   "today.about": fn(
     "State",
     (minutes: number) => aboutEn(minutes),
@@ -172,6 +178,27 @@ export const LIST = {
     "Sentence",
     "Your tutor couldn’t finish your note.",
     "笔记没能整理好。"
+  ),
+  // v2.3 D28: deleting a subject from its page.
+  "subject.deleteSubjectMenu": line("Button", "Delete subject…", "删除课程…"),
+  "subject.deleteName": fn(
+    "Title",
+    (name: string) => `Delete “${name}”?`,
+    (name) => `删除“${name}”？`,
+    [["<name>"]]
+  ),
+  "subject.itsOutlineLessonsNotes": line(
+    "Sentence",
+    "Its outline, lessons, notes and sources will be deleted. This can’t be undone.",
+    "它的大纲、每节课、笔记和资料会一起删除，删除后无法恢复。"
+  ),
+  "subject.cancel": line("Button", "Cancel", "取消"),
+  "subject.deleteSubject": line("Button", "Delete subject", "删除课程"),
+  "subject.deleting": line("State", "Deleting…", "正在删除…"),
+  "subject.couldntDelete": line(
+    "Message",
+    "Couldn’t delete. Try again.",
+    "删除失败，请重试"
   ),
   "subject.outline": line("Title", "Outline", "大纲"),
   "subject.notes": line("Title", "Notes", "笔记"),
@@ -629,6 +656,7 @@ export const LIST = {
   "names.loading": line("State", "Loading…", "加载中…"),
   "names.notifications": line("Title", "Notifications", "通知"),
   "names.leaveTheLesson": line("Button", "Leave the lesson", "离开这节课"),
+  "names.subjectActions": line("Button", "Subject actions", "课程操作"),
   "names.chatgptActions": line("Button", "ChatGPT actions", "ChatGPT 操作"),
   "names.yourMessage": line("Title", "Your message", "你的消息"),
   "names.main": line("Title", "Main", "主导航"),

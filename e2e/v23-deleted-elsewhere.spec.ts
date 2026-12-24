@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { expect, test, type Page } from "@playwright/test"
 
 import { STORAGE_STATE } from "./auth"
+import { record, shown } from "./frames"
 import { question, serveV2, sleep, text, tutor } from "./v2-harness"
 
 // v2.3 T003: a subject deleted while it is open on another page or device
@@ -88,59 +89,6 @@ function deleteQuietly(subjectId: string) {
   expect(r.lesson.filter((x) => x.subject_id === subjectId)).toEqual([])
   expect(r.point.filter((x) => x.subject_id === subjectId)).toEqual([])
 }
-
-type Frame = { t: string; v: boolean; u: string }
-
-/**
- * Records, on every animation frame and DOM change, the page's text and
- * whether it is visible: the text it lays out (text nodes outside scripts and display:none ancestors; not `innerText`, which also drops hidden text), and the computed
- * `visibility` of <html> and <body> (D49). Frames go to the test as they are
- * seen, so a document the page leaves keeps its frames.
- */
-async function record(page: Page): Promise<Frame[]> {
-  const frames: Frame[] = []
-  await page.exposeBinding("__frame", (_src, f: Frame) => void frames.push(f))
-  await page.addInitScript(() => {
-    const send = (window as unknown as { __frame: (f: unknown) => void })
-      .__frame
-    let last = ""
-    const rec = () => {
-      const b = document.body
-      if (!b) return
-      const v =
-        getComputedStyle(document.documentElement).visibility === "visible" &&
-        getComputedStyle(b).visibility === "visible"
-      // The text the page lays out: not its scripts (the data React draws
-      // from) and nothing under a display:none ancestor, such as the 404's
-      // <div hidden>. `checkVisibility()` leaves `visibility` to `v` below.
-      let t = ""
-      const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT)
-      while (walk.nextNode()) {
-        const el = walk.currentNode.parentElement
-        if (el && el.tagName !== "SCRIPT" && el.checkVisibility())
-          t += walk.currentNode.nodeValue
-      }
-      const key = `${v}${t}`
-      if (key === last) return
-      last = key
-      void send({ t, v, u: location.pathname })
-    }
-    new MutationObserver(rec).observe(document, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-    })
-    const loop = () => {
-      rec()
-      requestAnimationFrame(loop)
-    }
-    requestAnimationFrame(loop)
-  })
-  return frames
-}
-const shown = (frames: Frame[], words: string) =>
-  frames.filter((f) => f.v && f.t.includes(words))
 
 /** Every key of both storages that names the lesson's draft or last send. */
 const draftKeys = (page: Page, lessonId: string) =>

@@ -398,7 +398,8 @@ describe("SC-001: what is left", () => {
 
     const answer = deleteSubject(deps, "s1")
     expect(answer.status).toBe(200)
-    expect(answer.body).toEqual({ deleted: true })
+    // Its own lessons, and no other subject's (D27).
+    expect(answer.body).toEqual({ deleted: true, lessonIds: ["a1", "a2"] })
     expect(await answer.cleaned).toBe(true)
 
     expect(inRows(deletedValues, ["tutor_memory"])).toEqual([])
