@@ -17,7 +17,7 @@ import {
 } from "@/lib/tutor/pieces"
 import { htmlToText } from "@/lib/tutor/quotes"
 import { pageKey } from "@/lib/tutor/same-page"
-import { AddressError, fetchPublic, WebError } from "@/lib/tutor/web"
+import { fetchPublic, WebError } from "@/lib/tutor/web"
 
 import {
   editMemory,
@@ -512,7 +512,6 @@ async function callTool(
     const bad = wrong(tool.input, args, "The arguments")
     if (bad) no(bad)
     const answer = await tool.run(call, args as Record<string, unknown>)
-    if (!open.has(key)) return refusal(CLOSED)
     return {
       content: [
         typeof answer === "string"
@@ -526,8 +525,6 @@ async function callTool(
     }
   } catch (e) {
     if (!open.has(key)) return refusal(CLOSED)
-    if (e instanceof AddressError)
-      return refusal("That address is not on the public internet.")
     if (e instanceof WebError) return refusal(`${e.message}.`)
     if (e instanceof Refused || e instanceof MemoryError)
       return refusal(e.message)

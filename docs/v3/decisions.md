@@ -7,7 +7,7 @@ Choices a task leaves open, settled before its code (see `docs/contributing.md`)
 ### The server
 
 - **D20** The route is `app/api/teacher-tools/route.ts` and holds no rule of its own. The tools, their checks and words are in `lib/teacher/teacher-tools.ts`, the files in `lib/teacher/memory-files.ts`. What a tool needs of the chat (save a piece, name the subject, earlier messages, a picture, the learner's words) comes in as functions, so T002 tests with fakes and T003 gives the real ones.
-- **D21** It speaks the protocol's HTTP form with plain JSON answers: `initialize`, `tools/list` and `tools/call`; a notification gets 202, any other method the error -32601, `GET` 405. A body over 256 KB is refused before it is read whole.
+- **D21** It speaks the protocol's HTTP form with plain JSON answers: `initialize`, `tools/list` and `tools/call`; a notification gets 202, any other method the error -32601, `GET` 405. A body over 1 MB, which a whole memory file fits in, is refused before it is read whole.
 - **D22** A key is 32 random bytes, made for one call. The server keeps only its hash with the call it belongs to, in memory, on `globalThis`, because Next bundles the route and the worker apart. A missing, unknown, used or closed key gets 401 with an empty body, always the same, also for a request that has the passcode or its cookie.
 - **D23** The program asks for the list of tools before its first event, so `initialize` and `tools/list` answer before the check has passed. `tools/call` waits for T001's word, since a fast first call can arrive while Plato still reads that event: when the check passes it runs, and when the check fails, the turn closes or 5 s go by, it is refused and nothing is saved. Closing the turn drops the key.
 - **D24** Each tool that writes to the database looks up that the turn is still running in the same transaction as it writes. A tool that writes a file looks it up in the same step, with no wait between.
@@ -68,22 +68,22 @@ A test reads each definition against its check, both ways. A field a tool does n
 
 - **D31** A refusal is a result marked as an error, one or two sentences: what is wrong, then what to do. It never repeats an address on this computer or a key.
 
-  | When                                              | Words                                                                                                                       |
-  | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-  | the turn has ended or the check has not passed    | The tools are closed for this answer. Stop here.                                                                            |
-  | `write_page`, a wrong field                       | today's words of `checkPiece`, such as "A diagram needs description (string)"; its list of kinds names only the three of v3 |
-  | `write_page`, an unknown field or kind            | There is no field "point". The fields are: type, text, boxes, arrows, description.                                          |
-  | a path that is not allowed, a link, a hidden name | That is not a file of your memory. Use a path such as subjects/…/outline.md.                                                |
-  | not `.md`                                         | Memory files end in .md.                                                                                                    |
-  | no such file                                      | There is no file with that name. memory_list shows what there is.                                                           |
-  | `memory_write`, the name exists                   | That file exists. Change it with memory_edit.                                                                               |
-  | `lesson-rules.md`                                 | This file can only be read.                                                                                                 |
-  | `memory_edit`, `old` not there                    | Those words are not in the file. It may have changed: read it again.                                                        |
-  | `memory_edit`, `old` there more than once         | Those words are in the file N times. Give more of the text around them.                                                     |
-  | a file would pass 200,000 bytes                   | The file would be too long. Start another one.                                                                              |
-  | `read_page`, another address                      | You can only open an address that a search returned in this answer, or that the learner wrote in this chat.                 |
-  | `read_page`, not public                           | That address is not on the public internet.                                                                                 |
-  | `read_page`, the site failed                      | today's words of `WebError`, such as "The site answered 404"                                                                |
+  | When                                              | Words                                                                                                                                       |
+  | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+  | the turn has ended or the check has not passed    | The tools are closed for this answer. Stop here.                                                                                            |
+  | `write_page`, a wrong field                       | today's words of `checkPiece`, such as "A diagram needs description (string)"; another kind gets "type is one of: text, question, diagram." |
+  | `write_page`, an unknown field or kind            | There is no field "point". The fields are: type, text, boxes, arrows, description.                                                          |
+  | a path that is not allowed, a link, a hidden name | That is not a file of your memory. Use a path such as subjects/…/outline.md.                                                                |
+  | not `.md`                                         | Memory files end in .md.                                                                                                                    |
+  | no such file                                      | There is no file with that name. memory_list shows what there is.                                                                           |
+  | `memory_write`, the name exists                   | That file exists. Change it with memory_edit.                                                                                               |
+  | `lesson-rules.md`                                 | This file can only be read.                                                                                                                 |
+  | `memory_edit`, `old` not there                    | Those words are not in the file. It may have changed: read it again.                                                                        |
+  | `memory_edit`, `old` there more than once         | Those words are in the file N times. Give more of the text around them.                                                                     |
+  | anything Plato did not expect                     | This did not work. Go on without it. (The error itself goes to Plato's log: it may name a path.)                                            |
+  | a file would pass 200,000 bytes                   | The file would be too long. Start another one.                                                                                              |
+  | `read_page`, another address                      | You can only open an address that a search returned in this answer, or that the learner wrote in this chat.                                 |
+  | `read_page`, not public, or the site failed       | today's words of `WebError`, such as "That address is not on the public internet" or "The site answered 404"                                |
 
 ### The files
 

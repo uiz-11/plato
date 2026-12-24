@@ -303,6 +303,36 @@ describe("the key (D22, D23, D25)", () => {
     )
   })
 
+  it("refuses a request that was still arriving when the call closed", async () => {
+    let rest!: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({
+      start: (c) => void (rest = c),
+    })
+    const res = POST(
+      new Request("http://127.0.0.1/", {
+        method: "POST",
+        headers: { authorization: key },
+        body,
+        duplex: "half",
+      } as RequestInit)
+    )
+    await new Promise((r) => setTimeout(r, 10))
+    tools.close()
+    const args = { type: "text", text: "a" }
+    rest.enqueue(
+      new TextEncoder().encode(
+        JSON.stringify({
+          id: 1,
+          method: "tools/call",
+          params: { name: "write_page", arguments: args },
+        })
+      )
+    )
+    rest.close()
+    expect((await (await res).json()).result.isError).toBe(true)
+    expect(chat.pieces).toEqual([])
+  })
+
   it("writes nothing for a turn that is over", async () => {
     chat.on = false
     for (const [name, args] of [
@@ -417,7 +447,7 @@ describe("long answers (D29)", () => {
     const whole = Array.from({ length: 5000 }, (_, i) => `𠮷 line ${i}`).join(
       "\n"
     )
-    for (const text of [whole, "𠮷".repeat(30_000)]) {
+    for (const text of [whole, "a" + "𠮷".repeat(30_000)]) {
       rmSync(join(base, "classroom/long.md"), { force: true })
       writeFileSync(join(base, "classroom/long.md"), text)
       let all = ""
