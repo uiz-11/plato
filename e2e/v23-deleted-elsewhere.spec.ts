@@ -477,7 +477,8 @@ async function newSubjectWithDraft(page: Page) {
     tutor({ pieces: [question("Did it come up at work?")], name: "Rust" })
   )
   await box(page).fill("I want to learn Rust")
-  await box(page).press("Enter")
+  // The button, not Enter, which starts a new line on a phone.
+  await page.getByRole("button", { name: "Send" }).click()
   await expect(page).toHaveURL(/\/lesson\/[0-9a-f-]{36}$/)
   await expect(page.getByText("Did it come up at work?")).toBeVisible()
   const id = page.url().split("/").at(-1)!
