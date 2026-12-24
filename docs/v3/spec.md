@@ -197,7 +197,7 @@ Tests use a scripted teacher, unless a line says otherwise. It records everythin
 
   A new message is also sent instead of **Try again**: after a failure before the first piece, after a failure partway, and after a **Stop** before the first piece. Each time it makes one call. The call gives the teacher every message without an answer and the pieces the learner can see. The reason and **Try again** are gone.
 
-- **SC-005** — These pictures reach the scripted teacher: one pasted on the computer, one chosen in the phone app, one sent without words, and one of 3000 × 300.
+- **SC-005** — These pictures reach the scripted teacher: one pasted on the computer, one chosen in the phone app, one sent without text, and one of 3000 × 300.
   - A 12-megapixel photo and a phone screenshot of 1179 × 2556 arrive with a longest side of at most 2,000 px.
   - Each of these is refused with its reason, and the text stays in the box: a 5th picture, a file that is not a picture, a picture that cannot be read, and a screenshot of 1179 × 10000.
   - The phone app's build holds the reason for using the camera, in English and Chinese. iOS shows it in the phone's language, not in Plato's.
