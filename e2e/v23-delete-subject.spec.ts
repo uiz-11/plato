@@ -396,8 +396,10 @@ test("Today names the subject once, without it and with the others in order; aft
   }
   // Another page, then Back to Today: no message.
   await page.locator(`a[href="/settings"]:visible`).first().click()
-  await expect(page).toHaveURL(/\/settings/)
+  await expect(page).toHaveURL(`${s.BASE}/settings/preferences`)
+  await page.waitForLoadState("networkidle")
   await page.reload()
+  await page.waitForLoadState("networkidle")
   await page.goBack()
   await expect(today(page)).toBeVisible()
   await page.waitForTimeout(500)
@@ -674,7 +676,7 @@ test("the learner left before the answer: Today shows the message at once, anoth
       await expect(page.getByRole("heading", { name: "Istio" })).toBeVisible()
       await page.waitForTimeout(500)
       await settings.click()
-      await expect(page).toHaveURL(/\/settings/)
+      await expect(page).toHaveURL(`${s.BASE}/settings/preferences`)
       // No refresh of Today's own from here.
       await page.route("**/api/subjects/events", (r) => r.abort())
     }
@@ -683,7 +685,7 @@ test("the learner left before the answer: Today shows the message at once, anoth
     if (to === "Today") await onTodayWith(page, "Istio")
     else {
       await page.waitForTimeout(1_000)
-      await expect(page).toHaveURL(/\/settings/)
+      await expect(page).toHaveURL(`${s.BASE}/settings/preferences`)
       await expect(toasts(page)).toHaveCount(0)
       // Back to Today, not from the cache: the subject is not there.
       await page.goBack()
