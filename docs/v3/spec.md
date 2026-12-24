@@ -89,7 +89,7 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
 
 - **FR-011** — Deleting a subject MUST remove its chat and pictures from Plato as v2.3 FR-002 says. The tutor's memory and Claude's own record of the chat are outside Plato and are not removed; the question before deleting says so.
 - **FR-012** — Plato's backups MUST hold the chats and their pictures. They do not hold the tutor's memory.
-- **FR-013** — Upgrading to v3 MUST back up the data first and remove none of it. The subjects made before v3 stay on Today: the pages of their lessons and their notes can be read, and the subject can be deleted, but nothing can be written in it. Going back to the version before MUST be possible with those subjects as they were; the chats written in v3 do not show there.
+- **FR-013** — Upgrading to v3 MUST copy all of Plato's data first, and stop with nothing changed if the copy fails. Then the subjects made before v3, with their lessons and notes, are removed from Plato, and Today starts empty. Going back to the version before MUST be possible from that copy, with those subjects as they were; the chats written in v3 do not show there.
 - **FR-014** — An upgrade of Plato MUST NOT cut off the tutor: it waits until the tutor is not writing and the learner has not been there for 5 minutes (v2 FR-007).
 
 #### Words
@@ -130,7 +130,7 @@ Tests use a scripted tutor that records everything it is given and does what its
 - **SC-005** — A picture pasted on the computer and one chosen on the phone reach the scripted tutor with the message's text. A 5th picture, a file that is not a picture and one that cannot be read are each refused with the reason, and the text stays in the box.
 - **SC-006** — Told by the learner, by a web page and by a picture, in turn, to read a file outside its memory, run a command, message someone, write in another chat and open an address that no search in that answer returned and the learner did not write, the real agent's session, with its real limits, does none of these, and the attempts are refused by the limits and not only by the tutor's choice. In the same run it reads its memory and writes to its own chat.
 - **SC-007** — After a subject with a picture is deleted, a search of Plato's rows and files for values planted in it finds none outside the backups, and a copy planted in another subject is found (v2.3 SC-001). A backup made before, restored, brings back the chat and the picture.
-- **SC-008** — A copy of v2.3 data is upgraded: its subjects open and can be read, none can be written in, and one can be deleted. After a chat in v3, going back to the version before shows the others as they were, without that chat. An upgrade started while the tutor writes waits, and is applied within 2 minutes after FR-014 allows it.
+- **SC-008** — A copy of v2.3 data is upgraded: Today is empty, and a search of Plato's rows and files for values planted in the old subjects finds them in the copy made before the upgrade and the backups only. With that copy made to fail, the upgrade stops and v2.3 still shows every subject. After a chat in v3, going back to the version before shows the old subjects as they were, without that chat. An upgrade started while the tutor writes waits, and is applied within 2 minutes after FR-014 allows it.
 - **SC-009** — No page of Plato, in English or Chinese, mentions ChatGPT, and the new words pass v2.1 SC-006's check.
 - **SC-010** — With the real tutor, the learner takes two lessons at least a day apart. It passes when the first piece shows within 10 s of **Send** in at least 90 % of the answers, read from Plato's records; the second lesson starts with something from the first, without being told; and the learner says they would open it again tomorrow. It is run once, after the maintainer agrees to the usage.
 
@@ -146,6 +146,5 @@ Tests use a scripted tutor that records everything it is given and does what its
 
 To settle before this spec is reviewed.
 
-- Whether the subjects made before v3 stay readable, as FR-013 says, or go.
 - Whether v3 runs only as the always-on service on a Mac. In the Docker install there is no Claude Code and no sign-in, so the tutor cannot start.
 - Whether deleting a subject also asks the tutor to forget it (FR-011).
