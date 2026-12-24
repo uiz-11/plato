@@ -2,6 +2,7 @@ import Link from "next/link"
 import { CompassIcon } from "lucide-react"
 
 import { EmptyIllustration } from "@/components/plato/empty-illustration"
+import { GoneCheck } from "@/components/plato/gone-check"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { words } from "@/lib/words"
@@ -16,6 +17,8 @@ export default async function NotFound() {
   return (
     <>
       <title>{w["tabTitle.subject"](w["notFound.sessionNotFound"])}</title>
+      {/* A tab with the lesson's mark goes to Today before this page paints (v2.3 D46). */}
+      <GoneCheck />
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         <EmptyIllustration icon={CompassIcon} />
         <div className="flex flex-col gap-1">

@@ -6,6 +6,7 @@ import { getToday } from "@/lib/dal/subjects"
 import { words } from "@/lib/words"
 import { getLanguage } from "@/lib/words/saved"
 import { keepEnd } from "@/lib/words/fit"
+import { TodayMessage } from "@/components/plato/today-message"
 
 // Today's blocks (wireframes C; decisions D80 to D87, D130).
 export const dynamic = "force-dynamic"
@@ -43,6 +44,8 @@ export default async function TodayV2Page() {
         </div>
       )}
       <SubjectsLive />
+      {/* The message a page left for Today, once (v2.3 D47). */}
+      <TodayMessage />
     </div>
   )
 }

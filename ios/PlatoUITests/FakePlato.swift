@@ -270,7 +270,9 @@ final class FakePlato: @unchecked Sendable {
         // allHeaderFields joins several cookies with commas, which cannot be split back safely.
         if let url = response.url {
           for cookie in HTTPCookie.cookies(withResponseHeaderFields: response.allHeaderFields as? [String: String] ?? [:], for: url) {
-            head += "Set-Cookie: \(cookie.name)=\(cookie.value); Path=\(cookie.path)\(cookie.isHTTPOnly ? "; HttpOnly" : "")\r\n"
+            // Without its age the cookie would go when the app ends, and Plato would ask for the passcode again.
+            let age = cookie.expiresDate.map { "; Max-Age=\(Int($0.timeIntervalSinceNow))" } ?? ""
+            head += "Set-Cookie: \(cookie.name)=\(cookie.value); Path=\(cookie.path)\(age)\(cookie.isHTTPOnly ? "; HttpOnly" : "")\r\n"
           }
         }
         head += "Connection: close\r\n\r\n"

@@ -1,4 +1,5 @@
 import { ConnectionPrompts } from "@/components/plato/chatgpt/connection-prompts"
+import { ClearGoneDrafts } from "@/components/plato/clear-gone-drafts"
 import { ClearOldPlayer } from "@/components/plato/clear-old-player"
 import {
   AppSidebar,
@@ -7,8 +8,10 @@ import {
 } from "@/components/plato/shell-nav"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { getConnection } from "@/lib/dal/chatgpt"
+import { getDb } from "@/lib/db/client"
 import { hasSubject } from "@/lib/dal/subjects"
 import { tutorDeps } from "@/lib/tutor/app"
+import { lessonIds } from "@/lib/tutor/lessons"
 import { words } from "@/lib/words"
 import { getLanguage } from "@/lib/words/saved"
 
@@ -55,6 +58,8 @@ export default async function ShellLayout({
           <PhoneTabs />
         </div>
         <ClearOldPlayer />
+        {/* The page has checked the passcode (getConnection) (v2.3 D48). */}
+        <ClearGoneDrafts ids={lessonIds(getDb())} />
       </ConnectionPrompts>
     </SidebarProvider>
   )

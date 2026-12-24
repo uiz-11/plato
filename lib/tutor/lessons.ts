@@ -43,6 +43,15 @@ export interface EntryEvent {
   [field: string]: unknown
 }
 
+/** Every lesson's id, for the pages' clean-up of drafts (v2.3 D48). */
+export function lessonIds(db: Db): string[] {
+  return db
+    .select({ id: lesson.id })
+    .from(lesson)
+    .all()
+    .map((l) => l.id)
+}
+
 export function getLesson(db: Db, id: string) {
   return db.select().from(lesson).where(eq(lesson.id, id)).get() ?? null
 }

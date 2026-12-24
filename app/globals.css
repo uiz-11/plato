@@ -301,3 +301,9 @@
     scroll-margin-bottom: var(--player-bar-h, 0px);
   }
 }
+
+/* A tab whose lesson was deleted elsewhere: the not-found page is hidden on
+   its way to Today (components/plato/gone-check.tsx, v2.3 D46). */
+html[data-plato-gone] body {
+  visibility: hidden;
+}

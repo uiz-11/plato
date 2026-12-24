@@ -297,9 +297,14 @@ test("a turn through the addresses, and a stream that resumes from the last id",
         })
       ).status
     ).toBe(400)
-  expect(
-    (await fetch(`${BASE}/api/lessons/nope/events`, { headers: AUTH })).status
-  ).toBe(404)
+  // A lesson that is not there answers one `deleted` and ends, not 404, which
+  // an EventSource would reopen forever (v2.3 D41).
+  const none = await fetch(`${BASE}/api/lessons/nope/events`, {
+    headers: AUTH,
+    signal: AbortSignal.timeout(10_000),
+  })
+  expect(none.status).toBe(200)
+  expect(await none.text()).toBe("event: deleted\ndata: {}\n\n")
   // The stream needs the passcode.
   expect((await fetch(`${BASE}/api/lessons/l1/events`)).status).toBe(401)
   expect(calls()).toBe(1)
