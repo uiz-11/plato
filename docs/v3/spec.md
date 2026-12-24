@@ -146,5 +146,4 @@ Tests use a scripted tutor that records everything it is given and does what its
 
 To settle before this spec is reviewed.
 
-- Whether the two texts in Settings are removed with the old subjects, as FR-013 says.
 - Whether v3 runs only as the always-on service on a Mac. In the Docker install there is no Claude Code and no sign-in, so the tutor cannot start.
