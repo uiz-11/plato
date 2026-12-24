@@ -149,11 +149,14 @@ export function saveTutorPiece(
   lessonId: string,
   turnId: string,
   piece: Piece,
-  at: number
+  at: number,
+  /** Saved in the same transaction, such as the facts the piece cites. */
+  also?: (tx: Db) => void
 ): number {
   const { type, point: pointId, ...rest } = piece
-  const id = db.transaction((tx) =>
-    tx
+  const id = db.transaction((tx) => {
+    also?.(tx as unknown as Db)
+    return tx
       .insert(entry)
       .values({
         lessonId,
@@ -166,7 +169,7 @@ export function saveTutorPiece(
       })
       .returning({ id: entry.id })
       .get()
-  ).id
+  }).id
   wakeLesson(lessonId)
   return id
 }

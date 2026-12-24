@@ -4,9 +4,16 @@
 import { tool } from "@openai/agents-core"
 import { and, eq, isNull } from "drizzle-orm"
 
-import type { Tool } from "@/lib/chatgpt/responses"
+import type {
+  CompletedResponse,
+  ResponseRequest,
+  Tool,
+} from "@/lib/chatgpt/responses"
 import type { Db } from "@/lib/db/client"
 import { lookup, type LookupKind, type LookupOutcome } from "@/lib/db/schema"
+
+import type { Finds } from "./finds"
+import type { fetchPublic } from "./web"
 
 /** The most lookups of one step that run at once; more wait, in order. */
 export const PARALLEL_LOOKUPS = 8
@@ -14,9 +21,22 @@ export const PARALLEL_LOOKUPS = 8
 export interface LookupContext {
   db: Db
   lessonId: string
+  subjectId: string
   turnId: string
   /** Aborted by Stop, silence, a failed turn and a deleted subject. */
   signal: AbortSignal
+  /** What the turn's lookups found so far. */
+  finds: Finds
+  fetchPage: typeof fetchPublic
+  /**
+   * A model call of a lookup's own, counted with the turn's: its usage, and
+   * the usage cap (v2.4 D28).
+   */
+  ask(
+    request: Omit<ResponseRequest, "model">,
+    signal: AbortSignal
+  ): Promise<CompletedResponse>
+  searchMs: number
 }
 
 export interface LookupResult {
@@ -38,7 +58,10 @@ export interface Lookup {
   /** What the record holds: the query, or the address asked for. */
   query(parsed: unknown): string
   /** A failure it expects is an outcome; one it throws ends the turn. */
-  run(parsed: unknown, context: LookupContext): Promise<LookupResult>
+  run(
+    parsed: unknown,
+    context: LookupContext & { step: number }
+  ): Promise<LookupResult>
 }
 
 export const TURN_OVER = "Not run: this turn is over."
@@ -46,7 +69,10 @@ export const BAD_ARGUMENTS =
   "Not run: the arguments could not be read. Ask again with every field."
 
 /** Writes a turn's `lookup` rows. A write that fails ends nothing. */
-export function recordOf(context: LookupContext, now: () => number) {
+export function recordOf(
+  context: Pick<LookupContext, "db" | "turnId" | "signal">,
+  now: () => number
+) {
   const { db, turnId, signal } = context
   const write = <T>(fn: () => T): T | null => {
     // In the same synchronous block as the write: a deleted subject's lookup
@@ -178,7 +204,7 @@ export function sdkTool(
       const row = record.add({ step, kind: l.kind, query })
       turn.ran(details!.toolCall!.callId, row)
       const { output, ...result } = await untilAborted(
-        (async () => l.run(parsed, context))(),
+        (async () => l.run(parsed, { ...context, step }))(),
         context.signal
       ).catch(broke)
       record.end(row, result)

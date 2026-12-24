@@ -49,7 +49,7 @@ function plainWords() {
   }
 }
 
-const CITE = /\[(f\d+)\]/g
+const CITE = /\[([fk]\d+)\]/g
 
 /**
  * A fact's id in square brackets, such as [f3], becomes a mark for the source

@@ -12,7 +12,7 @@ import {
   type ModelResponse,
 } from "@openai/agents-core"
 
-import { ProviderError } from "@/lib/chatgpt/errors"
+import { isProviderError } from "@/lib/chatgpt/connection"
 import type {
   CompletedResponse,
   InputItem,
@@ -98,6 +98,20 @@ const numberOf = (v: unknown) => (typeof v === "number" ? v : null)
 
 const sum = (a: number | null, b: number | null) =>
   b === null ? a : (a ?? 0) + b
+
+/** Adds a response's usage to the turn's. */
+export function addUsage(
+  tally: Tally,
+  usage: CompletedResponse["usage"]
+): [number | null, number | null] {
+  const used: [number | null, number | null] = [
+    numberOf(usage?.input_tokens),
+    numberOf(usage?.output_tokens),
+  ]
+  tally.inputTokens = sum(tally.inputTokens, used[0])
+  tally.outputTokens = sum(tally.outputTokens, used[1])
+  return used
+}
 
 const callOutput = (callId: unknown, output: string): InputItem => ({
   type: "function_call_output",
@@ -334,7 +348,7 @@ export async function runSteps(o: StepsOptions): Promise<void> {
         // A reasoning item the plan refuses: drop them all and send the step
         // once more (D16).
         if (
-          !(error instanceof ProviderError) ||
+          !isProviderError(error) ||
           error.diagnostics.status !== 400 ||
           !input.some((i) => i.type === "reasoning")
         )
@@ -345,18 +359,12 @@ export async function runSteps(o: StepsOptions): Promise<void> {
       }
     } catch (error) {
       // A request refused outright spent nothing; any other end may have.
-      if (
-        !(error instanceof ProviderError) ||
-        (error.diagnostics.status ?? 0) < 400
-      )
+      if (!isProviderError(error) || (error.diagnostics.status ?? 0) < 400)
         o.cap.cutOff(counted)
       throw error
     }
     const { done, args } = answer
-    const usedIn = numberOf(done.usage?.input_tokens)
-    const usedOut = numberOf(done.usage?.output_tokens)
-    tally.inputTokens = sum(tally.inputTokens, usedIn)
-    tally.outputTokens = sum(tally.outputTokens, usedOut)
+    const [usedIn, usedOut] = addUsage(tally, done.usage)
     reported = usedIn === null || usedOut === null ? null : usedIn + usedOut
     tally.outputs.push(...args)
     input = [

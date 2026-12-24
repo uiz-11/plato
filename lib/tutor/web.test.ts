@@ -107,6 +107,18 @@ describe("fetchPublic", () => {
       res.setHeader("content-type", "text/plain")
       res.end("x".repeat(WEB_LIMITS.bytes + 10))
     },
+    "/full": (res) => {
+      res.setHeader("content-type", "text/plain")
+      res.end("x".repeat(WEB_LIMITS.bytes))
+    },
+    "/over": (res) => {
+      res.setHeader("content-type", "text/plain")
+      res.end("x".repeat(WEB_LIMITS.bytes + 1))
+    },
+    "/late": (res) => {
+      res.setHeader("content-type", "text/plain")
+      setTimeout(() => res.end("late"), 150)
+    },
   }
   beforeAll(async () => {
     server = createServer((req, res) => {
@@ -158,6 +170,21 @@ describe("fetchPublic", () => {
     const huge = await fetchPublic(at("/huge"), { ...opts(), ...portTo(port) })
     expect(huge.truncated).toBe(true)
     expect(huge.text).toHaveLength(WEB_LIMITS.bytes)
+  })
+
+  it("reads a page of exactly the size limit, and marks one byte more", async () => {
+    const full = await fetchPublic(at("/full"), { ...opts(), ...portTo(port) })
+    expect(full.truncated).toBe(false)
+    expect(full.text).toHaveLength(WEB_LIMITS.bytes)
+    const over = await fetchPublic(at("/over"), { ...opts(), ...portTo(port) })
+    expect(over.truncated).toBe(true)
+  })
+
+  it("reads a page that answers within the time limit, not one past it", async () => {
+    const late = (timeoutMs: number) =>
+      fetchPublic(at("/late"), { ...opts(), ...portTo(port), timeoutMs })
+    expect((await late(1000)).text).toBe("late")
+    await expect(late(50)).rejects.toThrow("took too long")
   })
 
   it("ends a slow page at the deadline and reports body failures as web errors", async () => {

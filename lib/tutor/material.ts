@@ -20,7 +20,8 @@ export const CAUTION_CHARS = 300
 
 export interface Fact {
   id: string
-  point: string
+  /** None for a fact found in a lesson (v2.4 D23). */
+  point?: string
   text: string
   source: string
   /** The place of its quote in the source's passages. */
@@ -50,14 +51,18 @@ export function materialLines(db: Db, m: Material): string[] {
       .where(
         inArray(
           point.id,
-          m.facts.map((f) => f.point)
+          m.facts.flatMap((f) => f.point ?? [])
         )
       )
       .all()
       .map((p) => [p.id, p.text])
   )
   return [
-    ...m.facts.map((f) => `${f.id} (${text.get(f.point) ?? "?"}): ${f.text}`),
+    ...m.facts.map((f) =>
+      f.point === undefined
+        ? `${f.id}: ${f.text}`
+        : `${f.id} (${text.get(f.point) ?? "?"}): ${f.text}`
+    ),
     ...m.cautions.map((c) => `Caution: ${c}`),
   ]
 }

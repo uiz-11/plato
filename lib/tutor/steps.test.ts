@@ -16,6 +16,7 @@ import type { Db } from "@/lib/db/client"
 import { entry, lesson, lookup, turn } from "@/lib/db/schema"
 import { startupProblems } from "@/lib/env"
 import { createTestDb } from "@/test/db"
+import { otherCopy } from "@/test/other-copy"
 
 import { say, stop } from "./actions"
 import { failureOf, idle, type CallDeps } from "./call"
@@ -143,6 +144,16 @@ afterEach(async () => {
   t.close()
   rmSync(dir, { recursive: true, force: true })
 })
+
+/** From here, a failed send throws as another bundled copy would. */
+const fromOtherCopy = () => {
+  const real = chatgpt.respond.bind(chatgpt)
+  vi.spyOn(chatgpt, "respond").mockImplementation((...args) =>
+    real(...args).catch((e) => {
+      throw otherCopy(e)
+    })
+  )
+}
 
 const text = (s: string) => ({ type: "text", text: s })
 const question = (s: string) => ({ type: "question", text: s })
@@ -704,10 +715,7 @@ describe("the record of an aborted turn", () => {
       .values({ id: "t1", lessonId: "l1", seq: 1, startedAt: 1 })
       .run()
     const abort = new AbortController()
-    const record = recordOf(
-      { db, lessonId: "l1", turnId: "t1", signal: abort.signal },
-      () => 2
-    )
+    const record = recordOf({ db, turnId: "t1", signal: abort.signal }, () => 2)
     const id = record.add({ step: 1, kind: "page" })
     expect(id).not.toBeNull()
     abort.abort()
@@ -718,20 +726,24 @@ describe("the record of an aborted turn", () => {
 })
 
 describe("a reasoning item the plan refuses", () => {
-  it("is dropped, the step sent again, and none put in later", async () => {
-    script(
-      step([search("a")], { reasoning: true }),
-      { status: 400 },
-      step([search("b")], { reasoning: true }),
-      write()
-    )
-    await send()
-    const kinds = sent().map(
-      (r) => r.input.filter((i) => i.type === "reasoning").length
-    )
-    expect(kinds).toEqual([0, 1, 0, 0])
-    expect(turns()[0].state).toBe("done")
-  })
+  it.each(["this", "another"])(
+    "is dropped, the step sent again, and none put in later (%s copy's error)",
+    async (copy) => {
+      if (copy === "another") fromOtherCopy()
+      script(
+        step([search("a")], { reasoning: true }),
+        { status: 400 },
+        step([search("b")], { reasoning: true }),
+        write()
+      )
+      await send()
+      const kinds = sent().map(
+        (r) => r.input.filter((i) => i.type === "reasoning").length
+      )
+      expect(kinds).toEqual([0, 1, 0, 0])
+      expect(turns()[0].state).toBe("done")
+    }
+  )
 
   it("is not sent again for a 400 with no reasoning item", async () => {
     script(step([search("a")]), { status: 400 }, write())
@@ -894,6 +906,7 @@ describe("the usage cap (SC-004)", () => {
   })
 
   it("counts nothing for a step refused outright", async () => {
+    fromOtherCopy()
     deps.lookups = []
     cap(60_000)
     script({ status: 503 }, write())

@@ -11,15 +11,19 @@ import type { z } from "zod"
 import { jsonFormat, parse } from "@/lib/tutor/json"
 import { htmlToText } from "@/lib/tutor/quotes"
 import { fetchPublic } from "@/lib/tutor/web"
-import { ConnectionUnavailable } from "@/lib/chatgpt/connection"
-import { ProviderError } from "@/lib/chatgpt/errors"
+import {
+  ConnectionUnavailable,
+  isProviderError,
+} from "@/lib/chatgpt/connection"
 import { cleanSourceUrl, type Tool } from "@/lib/chatgpt/responses"
 import type { Db } from "@/lib/db/client"
 import { lesson, point, source, subject } from "@/lib/db/schema"
 
 import type { CallDeps } from "./call"
 import { wakeLesson } from "./events"
+import { materialOf, sourceOfPage } from "./finds"
 import { readInstructions } from "./instructions"
+import { pageKey } from "./same-page"
 import {
   MAX_PAGES,
   PAGE_CHARS,
@@ -48,9 +52,9 @@ export function pointsToPrepare(db: Db, subjectId: string) {
 }
 
 /** The account does not offer hosted web search. */
-function refusedSearch(e: unknown): boolean {
+export function refusedSearch(e: unknown): boolean {
   return (
-    e instanceof ProviderError &&
+    isProviderError(e) &&
     e.kind === "unsupported" &&
     /web_search/.test(e.diagnostics.param ?? e.diagnostics.message ?? "")
   )
@@ -186,6 +190,10 @@ export async function prepareBody(
 
   // Saved in one transaction with the end (D121, D122).
   db.transaction((tx) => {
+    // What a turn beside this preparation found stays, first (v2.4 D32).
+    const added = materialOf(tx as unknown as Db, lessonId).facts.filter((f) =>
+      f.id.startsWith("k")
+    )
     if (!facts.length) {
       if (fetchedHere.size)
         tx.delete(source)
@@ -194,7 +202,11 @@ export async function prepareBody(
           )
           .run()
       tx.update(lesson)
-        .set({ material: null, preparedAt: deps.now(), prepareRunningAt: null })
+        .set({
+          ...(added.length ? {} : { material: null }),
+          preparedAt: deps.now(),
+          prepareRunningAt: null,
+        })
         .where(eq(lesson.id, lessonId))
         .run()
       return
@@ -211,7 +223,10 @@ export async function prepareBody(
         .run()
     tx.update(lesson)
       .set({
-        material: JSON.stringify(material),
+        material: JSON.stringify({
+          ...material,
+          facts: [...added, ...material.facts],
+        }),
         preparedAt: deps.now(),
         prepareRunningAt: null,
       })
@@ -255,7 +270,8 @@ async function searchAndRead(
       pages = []
       for (const p of found.pages) {
         const url = cleanSourceUrl(p.url.trim())
-        if (!pages.some((q) => q.url === url))
+        const key = pageKey(url) ?? url
+        if (!pages.some((q) => (pageKey(q.url) ?? q.url) === key))
           pages.push({ url, title: p.title.trim().slice(0, 200) })
         if (pages.length >= MAX_PAGES) break
       }
@@ -274,11 +290,7 @@ async function searchAndRead(
   const readable = new Map<string, { source: string; text: string }>()
   const lines: string[] = []
   for (const p of pages) {
-    let row = db
-      .select()
-      .from(source)
-      .where(and(eq(source.subjectId, subjectId), eq(source.url, p.url)))
-      .get()
+    let row = sourceOfPage(db, subjectId, p.url)
     if (!row) {
       let page
       try {
@@ -298,6 +310,14 @@ async function searchAndRead(
         } catch {
           continue
         }
+      }
+      // A turn may have kept the page while it was fetched (v2.4 D32).
+      row = sourceOfPage(db, subjectId, p.url)
+      if (row) {
+        const name = `Page ${readable.size + 1}`
+        readable.set(name, { source: row.id, text: row.text })
+        lines.push(`${name} (${row.title}):\n${row.text.slice(0, PAGE_CHARS)}`)
+        continue
       }
       row = {
         id: randomUUID(),
