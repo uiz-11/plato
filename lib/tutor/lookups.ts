@@ -20,8 +20,6 @@ export interface LookupContext {
 }
 
 export interface LookupResult {
-  /** The query, or the address asked for. */
-  query: string
   outcome: "ok" | "failed" | "refused"
   /** A fixed word, no page text. */
   reason?: string
@@ -37,6 +35,8 @@ export interface Lookup {
   web: boolean
   /** The arguments, or null when a field is missing or of the wrong type. */
   parse(args: unknown): unknown
+  /** What the record holds: the query, or the address asked for. */
+  query(parsed: unknown): string
   /** A failure it expects is an outcome; one it throws ends the turn. */
   run(parsed: unknown, context: LookupContext): Promise<LookupResult>
 }
@@ -63,6 +63,7 @@ export function recordOf(context: LookupContext, now: () => number) {
     add(row: {
       step: number
       kind: LookupKind
+      query?: string
       startedAt?: number
       outcome?: LookupOutcome
       reason?: string
@@ -83,7 +84,7 @@ export function recordOf(context: LookupContext, now: () => number) {
     },
     end(
       id: number | null,
-      row: { query?: string; outcome: LookupOutcome; reason?: string | null }
+      row: { outcome: LookupOutcome; reason?: string | null }
     ): void {
       if (id === null) return
       write(() =>
@@ -154,24 +155,27 @@ export function sdkTool(
     execute: async (input, _context, details) => {
       context.signal.throwIfAborted()
       const step = turn.step()
-      const refuse = (reason: string, output: string) => {
-        record.add({ step, kind: l.kind, outcome: "refused", reason })
-        return output
-      }
-      if (turn.over()) return refuse("turn_over", TURN_OVER)
       // Whatever the lookup throws, at once or later, stops the others.
       const broke = (error: unknown): never => {
         turn.broke(error)
         throw error
       }
-      let parsed: unknown
+      // Read before anything, so that every row says what was asked.
+      let parsed: unknown = null
+      let query = ""
       try {
         parsed = l.parse(input)
+        if (parsed !== null) query = l.query(parsed)
       } catch (error) {
         return broke(error)
       }
+      const refuse = (reason: string, output: string) => {
+        record.add({ step, kind: l.kind, query, outcome: "refused", reason })
+        return output
+      }
+      if (turn.over()) return refuse("turn_over", TURN_OVER)
       if (parsed === null) return refuse("bad_arguments", BAD_ARGUMENTS)
-      const row = record.add({ step, kind: l.kind })
+      const row = record.add({ step, kind: l.kind, query })
       turn.ran(details!.toolCall!.callId, row)
       const { output, ...result } = await untilAborted(
         (async () => l.run(parsed, context))(),
