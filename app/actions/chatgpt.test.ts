@@ -6,14 +6,19 @@ import { NextRequest } from "next/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GET as callback } from "@/app/auth/callback/route"
-import { ChatGPTConnection } from "@/lib/chatgpt/connection"
+import {
+  ChatGPTConnection,
+  ConnectionUnavailable,
+} from "@/lib/chatgpt/connection"
 import { CredentialStore } from "@/lib/chatgpt/credentials"
 import { FakeChatGPT } from "@/lib/chatgpt/fake"
 import { clearJwksCache } from "@/lib/chatgpt/id-token"
+import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
 import { clearDiscoveryCache } from "@/lib/chatgpt/oauth"
 import type { Db } from "@/lib/db/client"
 import { chatgptRegistration } from "@/lib/db/schema"
 import { lockGate, setupDal } from "@/test/dal"
+import { otherCopy } from "@/test/other-copy"
 
 import {
   checkEligibility,
@@ -250,6 +255,31 @@ describe("eligibility", () => {
     expect(await checkEligibility()).toBe("eligible")
     expect(chatgpt.status().state).toBe("connected")
   })
+
+  it.each([
+    [
+      "a refusal",
+      new ProviderError("not_eligible", emptyDiagnostics({})),
+      "not_eligible",
+    ],
+    [
+      "a usage limit",
+      new ProviderError("usage_limit", emptyDiagnostics({})),
+      "usage_limit",
+    ],
+    [
+      "the connection's own check",
+      new ConnectionUnavailable("usage_limit"),
+      "usage_limit",
+    ],
+  ])(
+    "reads %s thrown by another bundled copy of the connection",
+    async (_, error, result) => {
+      await connect({ kind: "new" })
+      vi.spyOn(chatgpt, "respond").mockRejectedValue(otherCopy(error))
+      expect(await checkEligibility()).toBe(result)
+    }
+  )
 })
 
 describe("disconnect", () => {
