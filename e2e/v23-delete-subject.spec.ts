@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto"
 
-import { expect, test, type Page, type Route } from "@playwright/test"
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Route,
+} from "@playwright/test"
 
 import { axe } from "./audit"
 import { STORAGE_STATE } from "./auth"
@@ -99,9 +105,15 @@ async function openSubject(page: Page, id: string) {
   await page.waitForTimeout(500)
 }
 
+/** Presses as the layout does: a real tap on the phone. */
+async function press(page: Page, target: Locator) {
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0)
+  await (touch ? target.tap() : target.click())
+}
+
 async function ask(page: Page) {
-  await more(page).click()
-  await item(page).click()
+  await press(page, more(page))
+  await press(page, item(page))
   await expect(dialog(page)).toBeVisible()
   await expect(cancel(page)).toBeFocused()
 }
@@ -116,13 +128,20 @@ async function onDelete(page: Page, answer: (r: Route) => Promise<void>) {
   return seen
 }
 
-/** Lets each delete reach Plato at once and holds its answer until `release`. */
-async function holdAnswer(page: Page) {
+/**
+ * Lets each delete reach Plato at once and holds its answer until `release`;
+ * or, `onTheWay`, holds the request itself, so nothing is deleted before.
+ */
+async function holdAnswer(page: Page, onTheWay = false) {
   let release!: () => void
   const held = new Promise<void>((r) => (release = r))
   let arrived!: () => void
   const deleted = new Promise<void>((r) => (arrived = r))
   const seen = await onDelete(page, async (route) => {
+    if (onTheWay) {
+      arrived()
+      await held
+    }
     const response = await route.fetch()
     arrived()
     await held
@@ -217,7 +236,7 @@ test("the question names the subject whole, and Cancel and Esc change nothing @p
   const seen = await onDelete(page, (r) => r.continue())
   const before = JSON.stringify(s.rows())
   for (const close of [
-    () => cancel(page).click(),
+    () => press(page, cancel(page)),
     () => page.keyboard.press("Escape"),
   ]) {
     await ask(page)
@@ -644,12 +663,16 @@ test("the learner left before the answer: Today shows the message at once, anoth
     await page.locator(`a[href="/subject/${i.a}"]`).first().click()
     await expect(page).toHaveURL(`${s.BASE}/subject/${i.a}`)
     await ask(page)
-    const hold = await holdAnswer(page)
+    // For Settings the request is still on its way, so Today is drawn, and
+    // kept in the router's cache, with the subject.
+    const hold = await holdAnswer(page, to === "Settings")
     await confirm(page).click()
     await hold.deleted
     await page.goBack()
     await expect(today(page)).toBeVisible()
     if (to === "Settings") {
+      await expect(page.getByRole("heading", { name: "Istio" })).toBeVisible()
+      await page.waitForTimeout(500)
       await settings.click()
       await expect(page).toHaveURL(/\/settings/)
       // No refresh of Today's own from here.
