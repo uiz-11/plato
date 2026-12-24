@@ -3,7 +3,7 @@
 // answer out, and what a tool needs of the chat comes in as functions.
 
 import { createHash, randomBytes } from "node:crypto"
-import { writeFileSync } from "node:fs"
+import { rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { layoutDiagram, type NotDrawn } from "@/lib/diagram/layout"
@@ -591,6 +591,7 @@ export function openTools(folder: string, call: ToolCall): OpenTools {
     },
     close() {
       open.delete(id)
+      rmSync(configPath, { force: true })
       entry.stop.abort()
       settle(false)
     },

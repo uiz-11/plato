@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -237,8 +238,10 @@ describe("the key (D22, D23, D25)", () => {
     await shut(key)
   })
 
-  it("is in a file only this account can read", () => {
+  it("is in a file only this account can read, gone when the call closes", () => {
     expect(statSync(tools.configPath).mode & 0o777).toBe(0o600)
+    tools.close()
+    expect(existsSync(tools.configPath)).toBe(false)
   })
 
   it("belongs to one call", async () => {

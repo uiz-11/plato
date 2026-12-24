@@ -11,7 +11,7 @@ Choices a task leaves open, settled before its code (see `docs/contributing.md`)
 - **D22** A key is 32 random bytes, made for one call. The server keeps only its hash with the call it belongs to, in memory, on `globalThis`, because Next bundles the route and the worker apart. A missing, unknown, used or closed key gets 401 with an empty body, always the same, also for a request that has the passcode or its cookie.
 - **D23** The program asks for the list of tools before its first event, so `initialize` and `tools/list` answer before the check has passed. `tools/call` waits for T001's word, since a fast first call can arrive while Plato still reads that event: when the check passes it runs, and when the check fails, the turn closes or 5 s go by, it is refused and nothing is saved. Closing the turn drops the key.
 - **D24** Each tool that writes to the database looks up that the turn is still running in the same transaction as it writes. A tool that writes a file looks it up in the same step, with no wait between.
-- **D25** The key's file is `<data>/teacher/<turn id>/mcp.json`, in a folder with mode 700, the file 600. It goes when the call ends, and the whole `teacher` folder is emptied when Plato starts. The prompt file of T001 can use the same folder.
+- **D25** The key's file is `<data>/teacher/<turn id>/mcp.json`, in a folder with mode 700, the file 600. Closing the tools removes it. T001 makes the folder, keeps its own files there, and empties `teacher` when Plato starts.
 
 ### The tools, as the teacher reads them
 

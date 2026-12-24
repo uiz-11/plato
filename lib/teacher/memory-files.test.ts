@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process"
 import {
   existsSync,
   linkSync,
@@ -224,6 +225,43 @@ describe("editing", () => {
 })
 
 describe("what a kill leaves (D34)", () => {
+  it("is the old file or the new one, whole", async () => {
+    // Two texts of 150 KB, written in turn by a program that is then killed.
+    const [a, b] = ["a", "b"].map((c) => c.repeat(150_000))
+    writeFileSync(at("big.md"), a)
+    const code = `
+      const { editMemory } = await import(process.argv[1])
+      const texts = ["a", "b"].map((c) => c.repeat(150_000))
+      console.log("on")
+      for (let i = 0; ; i++)
+        editMemory(process.argv[2], "big.md", { old: texts[i % 2], text: texts[(i + 1) % 2] })`
+    const seen = new Set<string>()
+    let halves = 0
+    for (let i = 0; i < 40; i++) {
+      writeFileSync(at("big.md"), a)
+      const p = spawn(process.execPath, [
+        "--input-type=module",
+        "-e",
+        code,
+        join(import.meta.dirname, "memory-files.ts"),
+        root,
+      ])
+      const ended = new Promise((r) => p.on("close", r))
+      await new Promise((r) => p.stdout.once("data", r))
+      await new Promise((r) => setTimeout(r, i % 7))
+      p.kill("SIGKILL")
+      await ended
+      const now = text("big.md")
+      expect(now === a || now === b).toBe(true)
+      seen.add(now[0])
+      halves += readdirSync(root).filter((f) => f.endsWith(".tmp")).length
+      for (const f of readdirSync(root)) if (f.endsWith(".tmp")) rmSync(at(f))
+    }
+    // The kills did fall in the middle of writing.
+    expect(seen).toEqual(new Set(["a", "b"]))
+    expect(halves).toBeGreaterThan(0)
+  }, 60_000)
+
   it("is not listed, and goes at a start once it is old", () => {
     mkdirSync(at("subjects"))
     const old = at("subjects/.plato-1-a.tmp")

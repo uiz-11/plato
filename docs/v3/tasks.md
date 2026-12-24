@@ -21,10 +21,10 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Each kind of failure of the plan, with a return time and without one, and 3 minutes with a piece and without one. A missing session is started anew once and not twice, and the time of the first piece counts from before the lost start. A first call that failed before its session began does not block the next message.
   - **Stop** ends the right to use the tools at once and the process within 1 s, also when the process ignores the request to end.
   - The real program takes four pictures of 1 MB in one message, against the scripted model.
-- [ ] T002 [P] [US1] The tools and the memory (plan: [The tools](plan.md#the-tools), [The teacher's memory](plan.md#the-teachers-memory)). Settle in `decisions.md` before starting: each tool's arguments and description, with the drawing format of `write_page`, and the words of each refusal; the teacher reviews both. Verify:
+- [x] T002 [P] [US1] The tools and the memory (plan: [The tools](plan.md#the-tools), [The teacher's memory](plan.md#the-teachers-memory)). Settle in `decisions.md` before starting: each tool's arguments and description, with the drawing format of `write_page`, and the words of each refusal; the teacher reviews both. Verify:
   - Each tool's definition holds every field its check knows, and the other way round.
   - SC-006, with the real program and a scripted model, on the Mac; its fakes stand in for the chat until T003.
-  - No key, a used key, a key of a closed turn and the passcode each open nothing. The key's file is gone after the call and after a start that follows a kill.
+  - No key, a used key, a key of a closed turn and the passcode each open nothing. The key's file is gone after the call. (After a start that follows a kill: T001, which empties the folder of every call.)
   - Two edits of one file at once: both stay when they change different lines, and the second is refused when they change the same words. A kill at any point leaves the old file or the new one, whole.
   - An emptied file can be written again, a text can be added at the end of a file, and a new file in a new folder is made.
   - Before the check has passed, `write_page`, `name_subject` and each memory tool are refused; nothing is saved and no file changes. After it, the same calls work.
