@@ -4,6 +4,7 @@
 // Copy button (v3 FR-004; T005). Lessons keep `Prose` as it is.
 
 import type { Element } from "hast"
+import { createContext, useContext } from "react"
 
 import { Prose } from "@/components/plato/tutor/prose"
 
@@ -28,6 +29,14 @@ export function source(pre: Element): { code: string; language?: string } {
   }
 }
 
+const Labels = createContext<CodeLabels | null>(null)
+
+// Made once, not in `ChatProse`: a new function each time would be a new
+// component to React, which would rebuild every block on each redraw.
+function Pre({ node }: { node: Element }) {
+  return <CodeBlock {...source(node)} labels={useContext(Labels)!} />
+}
+
 export function ChatProse({
   children,
   labels,
@@ -38,11 +47,10 @@ export function ChatProse({
   className?: string
 }) {
   return (
-    <Prose
-      className={className}
-      pre={({ node }) => <CodeBlock {...source(node)} labels={labels} />}
-    >
-      {children}
-    </Prose>
+    <Labels value={labels}>
+      <Prose className={className} pre={Pre}>
+        {children}
+      </Prose>
+    </Labels>
   )
 }

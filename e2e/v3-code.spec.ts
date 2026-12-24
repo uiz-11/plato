@@ -194,3 +194,23 @@ for (const [how, breakIt] of [
     await page.waitForTimeout(500)
     expect(await copy(page).textContent()).toBe("Copy")
   })
+
+test("drawing again keeps a block's scroll, focus and Copied", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto("/test/code")
+  const pre = page.locator("#wide pre")
+  await copy(page).focus()
+  await page.keyboard.press("Enter")
+  await expect(copy(page)).toHaveText("Copied")
+  await pre.evaluate((el) => (el.scrollLeft = 60))
+  // A click from the page's script does not take the focus.
+  await page.locator("#redraw").evaluate((el: HTMLButtonElement) => el.click())
+  await expect(page.locator("#wide .drawn-1")).toBeVisible()
+  expect(await copy(page).textContent()).toBe("Copied")
+  await expect(copy(page)).toBeFocused()
+  expect(await pre.evaluate((el) => el.scrollLeft)).toBe(60)
+})
