@@ -132,7 +132,7 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
   - If the upgrade does not succeed, the guide's steps put Plato back as it was, from that copy.
   - After v3 has started without the old subjects, the ChatGPT sign-in is removed from the computer, with the account's name and email. The guide also says how to remove Plato in ChatGPT's own settings.
   - The next upgrade replaces the copy. Daily backups made before v3 are removed after 30 days, as before. Once the copy is replaced and those backups are removed, the old subjects are gone for good.
-  - When a backup made before v3 is restored into v3, the same things are removed from it: its old subjects, the two texts in Settings, and the ChatGPT account's name and email.
+  - When a backup made before v3 is restored into v3, Plato removes the same things as at the upgrade: the old subjects, the two texts in Settings, and the ChatGPT account's name and email. The backup itself does not change.
   - After v3 has been used, going back to an earlier version is not supported.
 - **FR-014** — An upgrade of Plato MUST NOT cut off the teacher. It waits until the teacher is not writing and the learner has been away for 5 minutes (v2 FR-007).
 
@@ -213,7 +213,7 @@ Tests use a scripted teacher, unless a line says otherwise. It records everythin
   - Restoring a backup made before the deletion brings back the chat and the picture.
 - **SC-008** — A copy of v2.3 data is upgraded. Before that, values are planted in the old subjects, in the two texts in Settings, and in the ChatGPT account's name and email.
   - The Subjects page is empty, and the ChatGPT sign-in is gone. A search of Plato's rows and files finds the planted values only in the copy made before the upgrade and in the daily backups.
-  - A backup made before v3, with the same values planted, is restored into v3. The Subjects page is empty, and none of the planted values is in Plato's database. The same search finds them in the backup.
+  - A backup made before v3, with the same values planted, is restored into v3. The Subjects page is empty. A search of Plato's rows and files finds the planted values only in the backups and in the copy made before the upgrade.
   - After one more upgrade and the removal of backups older than 30 days, no planted value is found.
   - The copy is made to fail: the upgrade stops, and v2.3 shows every old subject unchanged.
   - v3 is made to fail as it starts: the guide's steps bring back v2.3 with every old subject and the ChatGPT sign-in.
