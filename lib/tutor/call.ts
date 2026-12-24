@@ -6,7 +6,10 @@ import { randomUUID } from "node:crypto"
 
 import { and, eq, isNull, max, ne, sum } from "drizzle-orm"
 
-import { ConnectionUnavailable } from "@/lib/chatgpt/connection"
+import {
+  ConnectionUnavailable,
+  isProviderError,
+} from "@/lib/chatgpt/connection"
 import type { ChatGPTConnection } from "@/lib/chatgpt/connection"
 import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
 import { today } from "@/lib/clock"
@@ -305,10 +308,7 @@ async function run(
           { signal }
         )
       } catch (error) {
-        if (
-          !(error instanceof ProviderError) ||
-          (error.diagnostics.status ?? 0) < 400
-        )
+        if (!isProviderError(error) || (error.diagnostics.status ?? 0) < 400)
           capped.cutOff(counted)
         throw error
       }

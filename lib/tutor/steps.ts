@@ -12,7 +12,7 @@ import {
   type ModelResponse,
 } from "@openai/agents-core"
 
-import { ProviderError } from "@/lib/chatgpt/errors"
+import { isProviderError } from "@/lib/chatgpt/connection"
 import type {
   CompletedResponse,
   InputItem,
@@ -348,7 +348,7 @@ export async function runSteps(o: StepsOptions): Promise<void> {
         // A reasoning item the plan refuses: drop them all and send the step
         // once more (D16).
         if (
-          !(error instanceof ProviderError) ||
+          !isProviderError(error) ||
           error.diagnostics.status !== 400 ||
           !input.some((i) => i.type === "reasoning")
         )
@@ -359,10 +359,7 @@ export async function runSteps(o: StepsOptions): Promise<void> {
       }
     } catch (error) {
       // A request refused outright spent nothing; any other end may have.
-      if (
-        !(error instanceof ProviderError) ||
-        (error.diagnostics.status ?? 0) < 400
-      )
+      if (!isProviderError(error) || (error.diagnostics.status ?? 0) < 400)
         o.cap.cutOff(counted)
       throw error
     }

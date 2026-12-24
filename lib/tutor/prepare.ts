@@ -11,8 +11,10 @@ import type { z } from "zod"
 import { jsonFormat, parse } from "@/lib/tutor/json"
 import { htmlToText } from "@/lib/tutor/quotes"
 import { fetchPublic } from "@/lib/tutor/web"
-import { ConnectionUnavailable } from "@/lib/chatgpt/connection"
-import { ProviderError } from "@/lib/chatgpt/errors"
+import {
+  ConnectionUnavailable,
+  isProviderError,
+} from "@/lib/chatgpt/connection"
 import { cleanSourceUrl, type Tool } from "@/lib/chatgpt/responses"
 import type { Db } from "@/lib/db/client"
 import { lesson, point, source, subject } from "@/lib/db/schema"
@@ -52,7 +54,7 @@ export function pointsToPrepare(db: Db, subjectId: string) {
 /** The account does not offer hosted web search. */
 export function refusedSearch(e: unknown): boolean {
   return (
-    e instanceof ProviderError &&
+    isProviderError(e) &&
     e.kind === "unsupported" &&
     /web_search/.test(e.diagnostics.param ?? e.diagnostics.message ?? "")
   )

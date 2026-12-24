@@ -3,8 +3,11 @@
 
 import { eq } from "drizzle-orm"
 
-import { ConnectionUnavailable } from "@/lib/chatgpt/connection"
-import { ProviderError, type FailureKind } from "@/lib/chatgpt/errors"
+import {
+  isConnectionUnavailable,
+  isProviderError,
+} from "@/lib/chatgpt/connection"
+import type { FailureKind } from "@/lib/chatgpt/errors"
 import { cleanSourceUrl, type CompletedResponse } from "@/lib/chatgpt/responses"
 import { source } from "@/lib/db/schema"
 
@@ -228,8 +231,8 @@ const searchWeb: Lookup = {
           "Search is not available for this account."
         )
       if (
-        error instanceof ConnectionUnavailable ||
-        (error instanceof ProviderError && ENDS_TURN.has(error.kind))
+        isConnectionUnavailable(error) ||
+        (isProviderError(error) && ENDS_TURN.has(error.kind))
       )
         throw error
       return failed("search_failed", "The search failed.")

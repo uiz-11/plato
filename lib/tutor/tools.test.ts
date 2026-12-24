@@ -7,7 +7,10 @@ import { join } from "node:path"
 import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ChatGPTConnection } from "@/lib/chatgpt/connection"
+import {
+  ChatGPTConnection,
+  ConnectionUnavailable,
+} from "@/lib/chatgpt/connection"
 import { CredentialStore } from "@/lib/chatgpt/credentials"
 import { emptyDiagnostics, ProviderError } from "@/lib/chatgpt/errors"
 import { FakeChatGPT, type TutorScript } from "@/lib/chatgpt/fake"
@@ -17,6 +20,7 @@ import { callbackUri } from "@/lib/chatgpt/provider"
 import type { Db } from "@/lib/db/client"
 import { lesson, lookup, source, turn } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
+import { otherCopy } from "@/test/other-copy"
 
 import { say, stop } from "./actions"
 import { idle, type CallDeps } from "./call"
@@ -584,7 +588,9 @@ describe("search_web", () => {
   })
 
   const failure = (kind: ProviderError["kind"], message = "no") =>
-    new ProviderError(kind, emptyDiagnostics({ message, status: 500 }))
+    otherCopy(
+      new ProviderError(kind, emptyDiagnostics({ message, status: 500 }))
+    )
 
   it.each([
     ["failed", "search_failed", () => failure("temporary")],
@@ -611,6 +617,16 @@ describe("search_web", () => {
     "configuration",
   ] as const)("ends the turn on %s", async (kind) => {
     onSearch(() => Promise.reject(failure(kind)))
+    script(step(search("a")), write())
+    await send()
+    expect(turns()[0].state).toBe("failed")
+    expect(steps()).toHaveLength(1)
+  })
+
+  it("ends the turn at once when the connection cannot be used", async () => {
+    onSearch(() =>
+      Promise.reject(otherCopy(new ConnectionUnavailable("not_connected")))
+    )
     script(step(search("a")), write())
     await send()
     expect(turns()[0].state).toBe("failed")
@@ -691,6 +707,27 @@ describe("the usage cap and a search", () => {
     await send()
     expect(searches()).toHaveLength(sentSearches)
     expect(turns()[0].state).toBe(sentSearches ? "done" : "stopped")
+  })
+})
+
+describe("a search refused outright under the cap", () => {
+  it("is not held against the lesson", async () => {
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    vi.stubEnv("PLATO_TUTOR_USAGE_CAP", "90000")
+    onSearch(() =>
+      Promise.reject(
+        otherCopy(
+          new ProviderError("temporary", emptyDiagnostics({ status: 503 }))
+        )
+      )
+    )
+    const query = "a ".repeat(30_000)
+    script(step(search(query)), write())
+    await send()
+    // A second such search fits only if the first one is not counted.
+    script(step(search(query)), write())
+    await send()
+    expect(turns().map((r) => r.state)).toEqual(["done", "done"])
   })
 })
 
