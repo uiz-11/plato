@@ -35,7 +35,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 - [ ] T004 Release checks.
   - CI passes, with a test for every case of the plan's Cases to run but the Simulator's; QA lists which test covers which case.
-  - On a test copy of the release, QA goes through User Story 1 and the Edge Cases by hand, on desktop and on the phone with the app.
+  - On a test copy of the release, QA goes through User Story 1 and the Edge Cases by hand, on desktop and in the phone app on the iOS Simulator. What only a real phone shows is recorded as not tested and does not hold the release.
   - When the maintainer agrees to the day: her Plato is backed up and updated. Whoever does it checks which release answers, and counts her subjects on Today before the update and after it: the same number, the same names. Her `env` has no test hook.
   - Record the results in `plan.md`.
 
