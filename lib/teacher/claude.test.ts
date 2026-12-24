@@ -158,6 +158,24 @@ describe("the start", () => {
   })
 })
 
+describe("the prompt", () => {
+  it("ends with what the teacher knows about the learner", async () => {
+    writeFileSync(join(world.classroom, "learner.md"), "LEARNER TEXT\n")
+    await answer([{ steps: [piece] }])
+    expect(world.starts()[0].prompt).toBe(
+      "PROFILE TEXT\n\nRULES TEXT\n\n# What you know about the learner (learner.md)\n\nLEARNER TEXT\n"
+    )
+  })
+
+  it("takes no file a link leads to", async () => {
+    const outside = join(world.root, "secret.md")
+    writeFileSync(outside, "SECRET")
+    symlinkSync(outside, join(world.classroom, "learner.md"))
+    await answer([{ steps: [piece] }])
+    expect(world.starts()[0].prompt).not.toContain("SECRET")
+  })
+})
+
 describe("the check", () => {
   const tools = [
     "WebSearch",
