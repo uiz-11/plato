@@ -44,6 +44,7 @@ import { idle, type CallDeps } from "./call"
 import { deleteHooks, setDeleteHooks, stopAt } from "./delete-hooks"
 import { deleteSubject } from "./delete-subject"
 import { onLessonChange } from "./events"
+import { applyAfter, checkAfter } from "./note"
 import { seedV2, type Seed } from "./seed"
 import { subjectIds } from "./today"
 import { tick } from "./worker"
@@ -70,6 +71,8 @@ const A = {
   firstName: `Mesh"网格 one`,
   // A point once long enough for pages of its own, then shortened.
   oldPoint: `An old long point"旧要点 ${DIGITS}`,
+  // The note as first written, before it was written again.
+  firstNote: `The first note"初稿 ${DIGITS}`,
   name: `Mesh"网格 ${DIGITS}`,
   point: `Gateways"入口 ${DIGITS}`,
   answer: `My answer"答案 ${DIGITS}`,
@@ -325,8 +328,8 @@ function keptRows(): string {
 
 /**
  * The spec's three subjects, the first one seeded through Plato's own paths so
- * older copies exist as on a real database (plan SC-001): named twice, a turn's
- * piece saved and then its turn updated, a page fetched and kept by preparing.
+ * older copies exist as on a real database (plan SC-001): named twice, a note
+ * written twice, a turn's piece saved and then its turn updated, a page fetched and kept by preparing.
  */
 async function seedThroughPlato(): Promise<void> {
   seedV2(db, threeSubjects(), clock)
@@ -345,6 +348,16 @@ async function seedThroughPlato(): Promise<void> {
     .set({ text: "Routing rules" })
     .where(eq(point.id, "p2"))
     .run()
+  // The note, written twice by what saves it. It saves a lesson's note once,
+  // so the mark is taken off before each.
+  for (const explanation of [A.firstNote, A.note]) {
+    db.update(lesson)
+      .set({ noteSavedAt: null })
+      .where(eq(lesson.id, "a1"))
+      .run()
+    const checked = checkAfter(db, "a1", { explanation })
+    expect(applyAfter(db, "a1", checked, "2026-12-22", clock)).toBe(true)
+  }
   db.$client.pragma("secure_delete = ON")
   fake.respondWith(
     search(A.url),
@@ -379,8 +392,9 @@ describe("SC-001: what is left", () => {
   it("leaves no planted value of the subject in any row or file, and the rest byte for byte", async () => {
     await seedThroughPlato()
     // Every planted value is there before, in a row (the search works).
-    // The first name and the old point are only in freed space by now.
-    const freed = [A.firstName, A.oldPoint]
+    // The first name, the first note and the old point are in no row by now,
+    // only in what the files still hold.
+    const freed = [A.firstName, A.firstNote, A.oldPoint]
     expect(
       new Set(inRows(deletedValues).map((h) => h.split(" in ")[0]))
     ).toEqual(new Set(deletedValues.filter((v) => !freed.includes(v))))
