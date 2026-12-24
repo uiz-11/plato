@@ -39,6 +39,7 @@ describe("database", () => {
       "guess_answer",
       "lesson",
       "lesson_progress",
+      "lookup",
       "point",
       "session",
       "settings",

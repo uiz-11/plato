@@ -108,6 +108,8 @@ function defect(message: string, param: string): ProviderError {
 export interface ModelInfo {
   slug: string
   displayName: string
+  /** The model's window in tokens, when the catalog says. */
+  contextWindow?: number
 }
 
 /**
@@ -154,6 +156,9 @@ export async function listModels(
         typeof m.display_name === "string"
           ? m.display_name
           : (m.slug as string),
+      ...(typeof m.context_window === "number" && m.context_window > 0
+        ? { contextWindow: m.context_window }
+        : {}),
     }))
 }
 

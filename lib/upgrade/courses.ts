@@ -56,6 +56,7 @@ export const V2_TABLES = [
   "point",
   "lesson",
   "turn",
+  "lookup",
   "entry",
   "source",
   "tutor_memory",

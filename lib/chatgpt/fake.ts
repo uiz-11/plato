@@ -74,6 +74,15 @@ export interface TutorScript {
   holdMs?: number
   /** Wait after the last piece, before the call completes. */
   endHoldMs?: number
+  /**
+   * Further calls after `page`, in order, each its own output item; with these
+   * and no `pieces`, no `page` call is sent (v2.4 D17).
+   */
+  lookups?: { name: string; arguments: unknown }[]
+  /** A reasoning item with `encrypted_content` comes first. */
+  reasoning?: boolean
+  /** The usage the response reports; 10 in and 5 out when left out. */
+  usage?: { input: number; output: number }
   taught?: string[]
   close?: boolean
   name?: string
@@ -611,6 +620,30 @@ export class FakeChatGPT {
       arguments: args,
       status: "completed",
     })
+    const reasoning = script.reasoning
+      ? {
+          type: "reasoning",
+          id: `rs_${rand(6)}`,
+          encrypted_content: `enc_${rand(12)}`,
+          summary: [],
+        }
+      : null
+    const paged = !script.lookups || script.pieces !== undefined
+    const pageIndex = reasoning ? 1 : 0
+    const lookups = (script.lookups ?? []).map((l, i) => ({
+      index: pageIndex + (paged ? 1 : 0) + i,
+      item: {
+        type: "function_call",
+        id: `fc_${rand(6)}`,
+        name: l.name,
+        call_id: `call_${rand(6)}`,
+        arguments:
+          typeof l.arguments === "string"
+            ? l.arguments
+            : JSON.stringify(l.arguments),
+        status: "completed",
+      },
+    }))
     const encoder = new TextEncoder()
     const send = (c: ReadableStreamDefaultController<Uint8Array>, e: object) =>
       c.enqueue(
@@ -643,17 +676,26 @@ export class FakeChatGPT {
         try {
           send(c, { type: "response.created", response: base })
           send(c, { type: "response.metadata", metadata: {} })
-          send(c, {
-            type: "response.output_item.added",
-            output_index: 0,
-            item: { ...item(""), status: "in_progress" },
-          })
-          const delta = (d: string) =>
+          if (reasoning)
             send(c, {
-              type: "response.function_call_arguments.delta",
+              type: "response.output_item.done",
               output_index: 0,
-              delta: d,
+              item: reasoning,
             })
+          if (paged)
+            send(c, {
+              type: "response.output_item.added",
+              output_index: pageIndex,
+              item: { ...item(""), status: "in_progress" },
+            })
+          const delta = (d: string) => {
+            if (paged)
+              send(c, {
+                type: "response.function_call_arguments.delta",
+                output_index: pageIndex,
+                delta: d,
+              })
+          }
           const silent = (after: number) =>
             new Promise<void>((_, reject) => {
               const abort = () =>
@@ -699,12 +741,41 @@ export class FakeChatGPT {
           } else if (script.rawArguments !== undefined) {
             delta(script.rawArguments)
           }
-          send(c, {
-            type: "response.output_item.done",
-            output_index: 0,
-            item: item(full),
-          })
-          send(c, this.completed(base, [item(full)]))
+          if (paged)
+            send(c, {
+              type: "response.output_item.done",
+              output_index: pageIndex,
+              item: item(full),
+            })
+          for (const { index, item: call } of lookups) {
+            send(c, {
+              type: "response.output_item.added",
+              output_index: index,
+              item: { ...call, arguments: "", status: "in_progress" },
+            })
+            send(c, {
+              type: "response.function_call_arguments.delta",
+              output_index: index,
+              delta: call.arguments,
+            })
+            send(c, {
+              type: "response.output_item.done",
+              output_index: index,
+              item: call,
+            })
+          }
+          send(
+            c,
+            this.completed(
+              base,
+              [
+                ...(reasoning ? [reasoning] : []),
+                ...(paged ? [item(full)] : []),
+                ...lookups.map((l) => l.item),
+              ],
+              script.usage
+            )
+          )
           c.close()
         } catch (error) {
           fail(error)

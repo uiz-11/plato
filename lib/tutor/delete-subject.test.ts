@@ -29,6 +29,7 @@ import { backupDb } from "@/lib/db/files"
 import {
   entry,
   lesson,
+  lookup,
   point,
   source,
   subject,
@@ -79,6 +80,8 @@ const A = {
   quote: `The page text"网页`,
   // A page's address cannot hold a quote; it holds the digits.
   url: `https://planted.test/${DIGITS}`,
+  // What the tutor looked up (v2.4 D9).
+  query: `What was asked"查询 ${DIGITS}`,
 }
 const C = {
   name: `Sourdough"酸面包 731245`,
@@ -373,6 +376,15 @@ async function seedThroughPlato(): Promise<void> {
   })
   expect(said.status).toBe(200)
   await idle()
+  db.insert(lookup)
+    .values({
+      turnId: db.select().from(turn).where(eq(turn.lessonId, "a2")).get()!.id,
+      step: 1,
+      kind: "search",
+      query: A.query,
+      startedAt: 1,
+    })
+    .run()
 }
 
 describe("SC-001: what is left", () => {
