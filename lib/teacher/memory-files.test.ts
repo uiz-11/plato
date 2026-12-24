@@ -232,7 +232,8 @@ describe("what a kill leaves (D34)", () => {
   ])("is the old file or the new one, whole: %s", async (when, left, over) => {
     // A program that kills itself at that point of an edit.
     const code = `
-      import fs, { syncBuiltinESMExports } from "node:fs"
+      import fs from "node:fs"
+      import { syncBuiltinESMExports } from "node:module"
       const [file, root, when] = process.argv.slice(1)
       const { writeFileSync: write, renameSync: rename } = fs
       const die = () => process.kill(process.pid, "SIGKILL")
