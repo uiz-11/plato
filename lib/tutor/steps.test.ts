@@ -516,6 +516,28 @@ describe("a turn with lookup tools", () => {
     expect(turns()[0].failure).not.toBe("could_not_finish")
   })
 
+  it.each(["parse", "run"] as const)(
+    "stops the others when a lookup's %s throws at once",
+    async (part) => {
+      const usageLimit = new ProviderError("usage_limit", emptyDiagnostics())
+      const fail = () => {
+        throw usageLimit
+      }
+      deps.lookups = [
+        standIn("read_page", "page"),
+        { ...standIn("search", "search"), [part]: fail },
+      ]
+      holding.add("slow")
+      script(step([read("slow"), search("a")]))
+      await send()
+      expect(turns()[0]).toMatchObject({
+        state: "failed",
+        failure: failureOf(usageLimit),
+      })
+      expect(contexts[0].signal.aborted).toBe(true)
+    }
+  )
+
   it("runs at most 8 at once, and Stop starts none of the rest", async () => {
     const qs = [..."123456789"]
     qs.forEach((q) => holding.add(q))

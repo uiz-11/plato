@@ -159,17 +159,24 @@ export function sdkTool(
         return output
       }
       if (turn.over()) return refuse("turn_over", TURN_OVER)
-      const parsed = l.parse(input)
+      // Whatever the lookup throws, at once or later, stops the others.
+      const broke = (error: unknown): never => {
+        turn.broke(error)
+        throw error
+      }
+      let parsed: unknown
+      try {
+        parsed = l.parse(input)
+      } catch (error) {
+        return broke(error)
+      }
       if (parsed === null) return refuse("bad_arguments", BAD_ARGUMENTS)
       const row = record.add({ step, kind: l.kind })
       turn.ran(details!.toolCall!.callId, row)
       const { output, ...result } = await untilAborted(
-        l.run(parsed, context),
+        (async () => l.run(parsed, context))(),
         context.signal
-      ).catch((error: unknown) => {
-        turn.broke(error)
-        throw error
-      })
+      ).catch(broke)
       record.end(row, result)
       return output
     },
