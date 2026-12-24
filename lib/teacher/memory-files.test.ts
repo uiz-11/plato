@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process"
 import {
   existsSync,
   linkSync,
@@ -224,6 +225,50 @@ describe("editing", () => {
 })
 
 describe("what a kill leaves (D34)", () => {
+  it.each([
+    ["in the middle of writing", "old", 1],
+    ["before the rename", "old", 1],
+    ["after the rename", "new", 0],
+  ])("is the old file or the new one, whole: %s", async (when, left, over) => {
+    // A program that kills itself at that point of an edit.
+    const code = `
+      import fs from "node:fs"
+      import { syncBuiltinESMExports } from "node:module"
+      const [file, root, when] = process.argv.slice(1)
+      const { writeFileSync: write, renameSync: rename } = fs
+      const die = () => process.kill(process.pid, "SIGKILL")
+      fs.writeFileSync = (path, text, how) => {
+        if (when !== "in the middle of writing") return write(path, text, how)
+        write(path, text.slice(0, text.length / 2), how)
+        die()
+      }
+      fs.renameSync = (from, to) => {
+        if (when === "before the rename") die()
+        rename(from, to)
+        die()
+      }
+      syncBuiltinESMExports()
+      const { editMemory } = await import(file)
+      editMemory(root, "learner.md", { old: "a cat", text: "two cats" })
+      console.log("not killed")`
+    const p = spawn(process.execPath, [
+      ...["--input-type=module", "-e", code],
+      ...[join(import.meta.dirname, "memory-files.ts"), root, when],
+    ])
+    let out = ""
+    p.stdout.on("data", (d) => (out += d))
+    const signal = await new Promise((r) => p.on("close", (_, s) => r(s)))
+    expect([signal, out]).toEqual(["SIGKILL", ""])
+    expect(text("learner.md")).toBe(
+      left === "old"
+        ? "She has a cat.\nShe writes Rust.\n"
+        : "She has two cats.\nShe writes Rust.\n"
+    )
+    expect(readdirSync(root).filter((f) => f.endsWith(".tmp"))).toHaveLength(
+      over
+    )
+  })
+
   it("is not listed, and goes at a start once it is old", () => {
     mkdirSync(at("subjects"))
     const old = at("subjects/.plato-1-a.tmp")
