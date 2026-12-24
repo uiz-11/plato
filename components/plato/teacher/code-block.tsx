@@ -49,7 +49,7 @@ export function CodeBlock({
     if (!el) return
     const observer = new ResizeObserver(measure)
     observer.observe(el)
-    // The code grows as it streams, which does not resize the box.
+    // The code can widen without the box: it streams in, or its font arrives.
     if (el.firstElementChild) observer.observe(el.firstElementChild)
     return () => observer.disconnect()
   }, [])

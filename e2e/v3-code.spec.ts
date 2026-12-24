@@ -104,6 +104,7 @@ test("a wide line scrolls inside its block, fading while there is more", async (
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth)
   ).toBeLessThanOrEqual(320)
+  await expect(pre).toHaveAttribute("tabindex", "0")
   const fade = () =>
     frame.evaluate((el) => getComputedStyle(el, "::after").backgroundImage)
   expect(await fade()).toContain("linear-gradient")
@@ -111,6 +112,13 @@ test("a wide line scrolls inside its block, fading while there is more", async (
   await pre.evaluate((el) => el.scrollTo({ left: el.scrollWidth }))
   await expect(frame).not.toHaveAttribute("data-more")
   expect(await fade()).toBe("none")
+  // Room enough, with no scroll or new code: the fade goes.
+  await pre.evaluate((el) => el.scrollTo({ left: 0 }))
+  await expect(frame).toHaveAttribute("data-more", "true")
+  await page.setViewportSize({ width: 1200, height: 700 })
+  await page.locator("main").evaluate((el) => (el.style.maxWidth = "1100px"))
+  await expect(frame).not.toHaveAttribute("data-more")
+  await expect(pre).not.toHaveAttribute("tabindex")
   // A block that fits neither fades nor takes a tab stop.
   const short = page.locator("#lang-rust .plato-code")
   await expect(short).not.toHaveAttribute("data-more")
@@ -129,7 +137,12 @@ test("Copy by keyboard takes the whole block and says so for 2 s", async ({
   await expect(copy(page)).toBeFocused()
   await page.keyboard.press("Enter")
   await expect(copy(page)).toHaveText("Copied")
+  // A second press starts the 2 s again.
+  await page.waitForTimeout(1200)
+  await page.keyboard.press("Enter")
   const at = Date.now()
+  await page.waitForTimeout(1200)
+  expect(await copy(page).textContent()).toBe("Copied")
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(RUST)
   await expect(copy(page)).toHaveText("Copy", { timeout: 4000 })
   expect(Date.now() - at).toBeGreaterThan(1500)
