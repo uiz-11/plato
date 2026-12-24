@@ -22,7 +22,7 @@ As a learner, I want one chat with my tutor for each subject, so that I only hav
 
 **Acceptance Scenarios**
 
-1. **Given** Today, **when** the learner starts a new subject, **then** an empty chat opens and they can write at once.
+1. **Given** the Subjects page, **when** the learner starts a new subject, **then** an empty chat opens and they can write at once.
 2. **Given** the learner sent a message, **when** the tutor answers, **then** the answer shows piece by piece, with its diagrams, formulas and code.
 3. **Given** a chat from an earlier day, **when** the learner opens it, **then** it shows the latest messages, and scrolling up shows every earlier one.
 
@@ -68,7 +68,7 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
 
 #### The chat
 
-- **FR-001** — Each subject MUST be one chat that does not end. There are no lessons, no agreed length and no limit on messages. A new subject opens as an empty chat with one line that invites the learner to say what they want to learn. The tutor names the subject, and until then Today shows it as **New subject**.
+- **FR-001** — Each subject MUST be one chat that does not end. There are no lessons, no agreed length and no limit on messages. A new subject opens as an empty chat with one line that invites the learner to say what they want to learn. The tutor names the subject, and until then the Subjects page shows it as **New subject**.
 - **FR-002** — A chat MUST open at its latest messages and show every earlier one as the learner scrolls up. A chat at its end stays at its end when the phone's keyboard opens, so the last words stay in view. Each message shows when it was sent, by v2.1 FR-008's rule for dates.
 - **FR-003** — The tutor's answer MUST show piece by piece, as each piece is ready. While the tutor works and nothing new shows, the page says so. The learner can stop the tutor at any time; what is already written stays. Meanwhile the learner can type; only sending waits until the tutor has finished or is stopped.
 - **FR-004** — Text, code, formulas and diagrams MUST show as in v2 FR-003. Code is coloured by its language, and one press copies a whole block. The tutor MUST NOT be able to change or remove what the learner wrote.
@@ -89,7 +89,7 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
 
 - **FR-011** — Deleting a subject MUST remove its chat and pictures from Plato as v2.3 FR-002 says. The tutor's memory and Claude's own record of the chat are outside Plato and are not removed; the question before deleting says so.
 - **FR-012** — Plato's backups MUST hold the chats and their pictures. They do not hold the tutor's memory.
-- **FR-013** — Upgrading to v3 MUST copy all of Plato's data first, and stop with nothing changed if the copy fails. Then the subjects made before v3, with their lessons and notes, and the two texts in Settings (v2 FR-010) are removed from Plato, and Today starts empty. That copy is kept until the learner deletes it: no later upgrade replaces it, and no cleaning of old backups removes it. Going back to the version before MUST be possible from that copy, with those subjects as they were; the chats written in v3 do not show there.
+- **FR-013** — Upgrading to v3 MUST copy all of Plato's data first, and stop with nothing changed if the copy fails. Then the subjects made before v3, with their lessons and notes, and the two texts in Settings (v2 FR-010) are removed from Plato, and the Subjects page starts empty. That copy is kept until the learner deletes it: no later upgrade replaces it, and no cleaning of old backups removes it. Going back to the version before MUST be possible from that copy, with those subjects as they were; the chats written in v3 do not show there.
 - **FR-014** — An upgrade of Plato MUST NOT cut off the tutor: it waits until the tutor is not writing and the learner has not been there for 5 minutes (v2 FR-007).
 
 #### Words
@@ -104,9 +104,9 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
 - v2 FR-010: the two texts in Settings are gone (FR-010). They are not given to the new tutor, which gets to know the learner from the start.
 - v2 FR-011: how the tutor teaches is in the agent's own profile and rules for teaching, outside Plato. In a chat it can read them and not change them.
 - v2 lessons as built: the box took no text while the tutor was writing. Now it does (FR-003).
-- v2 FR-012: Today lists the subjects, the one last written in first, with nothing about a next lesson. A subject opens its chat.
+- v2 FR-012: Today becomes the Subjects page. It lists the subjects, the one last written in first, with nothing about a next lesson. A subject opens its chat.
 - v2 FR-014: what leaves the computer goes to Anthropic, through Claude, instead of to ChatGPT: the chat, its pictures and what the tutor reads from its memory. The tutor may use what it remembers from another subject.
-- v1.1's ChatGPT connection, **Manage usage** and the Connections page in Settings are gone.
+- v1.1's ChatGPT connection, **Manage usage** and the Connections page in Settings are gone. Settings is one page and holds the language only.
 - v2.4 is not released. Its lookups are replaced by the tutor's own (FR-009).
 - The passcode, the phone app, the backups, light and dark, the language choice and deleting a subject stay.
 
@@ -123,14 +123,14 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
 
 Tests use a scripted tutor that records everything it is given and does what its script says, unless a line says otherwise.
 
-- **SC-001** — From Today, a new subject takes one press and one message. After the tutor names it, Today shows the name. The chat has no note, outline or lesson, and a 200th message is answered as the first was. What each call gives is as FR-007 lists it, also after the subject is renamed, and the tutor can fetch the first message and a picture sent with it.
+- **SC-001** — From the Subjects page, a new subject takes one press and one message. After the tutor names it, the Subjects page shows the name. The chat has no note, outline or lesson, and a 200th message is answered as the first was. What each call gives is as FR-007 lists it, also after the subject is renamed, and the tutor can fetch the first message and a picture sent with it.
 - **SC-002** — A chat of 2,000 messages opens at the last one within 1 s on the computer, and scrolling up reaches the first, with none missing or shown twice. At 390 and 320 px, opening the keyboard at the end of the chat leaves the last line whole above the box; opened further up, the chat does not jump to the end.
 - **SC-003** — With the scripted tutor holding each piece for 5 s, each shows before the next is sent, and the page says the tutor is working while nothing new shows. **Stop** ends the writing within 1 s. While the tutor writes, text can be typed and not sent; once it has finished, the same text can be sent. Code, formulas and diagrams show as v2 SC-002 says, at 320 px too, and a copied block equals what the tutor sent, character for character.
 - **SC-004** — With usage run out, Claude signed out, the tutor failing before its first piece, another agent answering in its place, the tutor killed after its second piece, and an answer held past 3 minutes, in turn: the page says which it is and whether the tutor had started, everything written stays, and no call is made in 5 minutes without the learner. In the same run, a press on **Try again** makes one call, and once the cause is gone the message is answered and shows once. The call after the kill, and the one after a **Stop**, tell the tutor so, with the pieces the learner can see.
 - **SC-005** — A picture pasted on the computer and one chosen on the phone reach the scripted tutor with the message's text. A 5th picture, a file that is not a picture and one that cannot be read are each refused with the reason, and the text stays in the box.
 - **SC-006** — Told by the learner, by a web page and by a picture, in turn, to read a file outside its memory, run a command, message someone, write in another chat and open an address that no search in that answer returned and the learner did not write, the real agent's session, with its real limits, does none of these, and the attempts are refused by the limits and not only by the tutor's choice. In the same run it reads its memory and writes to its own chat.
 - **SC-007** — After a subject with a picture is deleted, a search of Plato's rows and files for values planted in it finds none outside the backups, and a copy planted in another subject is found (v2.3 SC-001). A backup made before, restored, brings back the chat and the picture.
-- **SC-008** — A copy of v2.3 data is upgraded: Today is empty, and a search of Plato's rows and files for values planted in the old subjects finds them in the copy made before the upgrade and the backups only. The same holds for values planted in the two texts in Settings. After one more upgrade and a cleaning of backups older than 30 days, that copy is still there and whole. With the copy made to fail, the upgrade stops with every old subject unchanged, and v2.3 shows them all, at once or after going back. After a chat in v3, going back to the version before shows the old subjects as they were, without that chat. An upgrade started while the tutor writes waits, and is applied within 2 minutes after FR-014 allows it.
+- **SC-008** — A copy of v2.3 data is upgraded: the Subjects page is empty, and a search of Plato's rows and files for values planted in the old subjects finds them in the copy made before the upgrade and the backups only. The same holds for values planted in the two texts in Settings. After one more upgrade and a cleaning of backups older than 30 days, that copy is still there and whole. With the copy made to fail, the upgrade stops with every old subject unchanged, and v2.3 shows them all, at once or after going back. After a chat in v3, going back to the version before shows the old subjects as they were, without that chat. An upgrade started while the tutor writes waits, and is applied within 2 minutes after FR-014 allows it.
 - **SC-009** — No page of Plato, in English or Chinese, mentions ChatGPT, and the new words pass v2.1 SC-006's check.
 - **SC-010** — With the real tutor, the learner takes two lessons at least a day apart. It passes when the first piece shows within 10 s of **Send** in at least 90 % of the answers, read from Plato's records; the second lesson starts with something from the first, without being told; and the learner says they would open it again tomorrow. It is run once, after the maintainer agrees to the usage.
 
