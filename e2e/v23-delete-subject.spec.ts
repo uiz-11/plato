@@ -289,6 +289,13 @@ test("while deleting nothing closes the question or sends a second request, and 
 }) => {
   const i = await ready(page)
   const rec = await record(page)
+  // The page's own `open`, answered only once the subject is deleted.
+  let opened!: () => void
+  const late = new Promise<void>((r) => (opened = r))
+  await page.route("**/api/subjects/*/open", async (r) => {
+    await late
+    await r.fulfill({ json: { started: true } }).catch(() => {})
+  })
   await openSubject(page, i.a)
   await ask(page)
   // Once the question has grown to its size.
@@ -300,6 +307,7 @@ test("while deleting nothing closes the question or sends a second request, and 
   await expect(cancel(page)).toBeDisabled()
   expect((await waiting(page).boundingBox())!.width).toBe(width)
   await hold.deleted
+  opened()
   await page.keyboard.press("Escape")
   await waiting(page).click({ force: true })
   await waiting(page).click({ force: true })
@@ -644,6 +652,8 @@ test("the learner left before the answer: Today shows the message at once, anoth
     if (to === "Settings") {
       await settings.click()
       await expect(page).toHaveURL(/\/settings/)
+      // No refresh of Today's own from here.
+      await page.route("**/api/subjects/events", (r) => r.abort())
     }
     hold.release()
     await expect.poll(() => keysOf(page, i.a2)).toEqual([])
@@ -652,6 +662,13 @@ test("the learner left before the answer: Today shows the message at once, anoth
       await page.waitForTimeout(1_000)
       await expect(page).toHaveURL(/\/settings/)
       await expect(toasts(page)).toHaveCount(0)
+      // Back to Today, not from the cache: the subject is not there.
+      await page.goBack()
+      await expect(
+        page.getByRole("heading", { name: "Sourdough" })
+      ).toBeVisible()
+      await expect(page.locator("main").getByText("Istio")).toHaveCount(0)
+      await page.unroute("**/api/subjects/events")
     }
     await page.unroute("**/api/subjects/*/delete")
     if (to === "Today") {
