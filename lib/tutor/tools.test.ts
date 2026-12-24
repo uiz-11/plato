@@ -395,13 +395,18 @@ describe("where an answer comes from (SC-001)", () => {
       results(MOON, SPRING),
       step(read(SPRING), keep(SPRING, "Spring tides come now and then.")),
       step(keep(MOON, HIGH)),
+      // Queued behind eight others, it runs after its step's read is done.
+      step(
+        read(MOON),
+        ...Array.from({ length: 7 }, (_, i) => look(`none${i}`)),
+        keep(MOON, HIGH)
+      ),
       write()
     )
     await send()
-    expect(records().slice(2)).toEqual([
-      ["keep", "refused", "not_read"],
-      ["keep", "refused", "not_read"],
-    ])
+    expect(records().filter((r) => r[0] === "keep")).toEqual(
+      Array(3).fill(["keep", "refused", "not_read"])
+    )
     expect(facts()).toEqual([])
   })
 
@@ -604,6 +609,29 @@ describe("search_web", () => {
     expect(steps()).toHaveLength(sentSteps)
     expect(turns()[0].state).toBe(sentSteps === 2 ? "done" : "stopped")
     expect(turns()[0].inputTokens).toBeGreaterThan(200_000)
+  })
+})
+
+describe("the usage cap and a search", () => {
+  it.each([
+    [200_000, 1],
+    [90_100, 0],
+  ])("sends it under a cap of %i only", async (cap, sentSearches) => {
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    vi.stubEnv("PLATO_TUTOR_USAGE_CAP", String(cap))
+    script(
+      {
+        tutor: {
+          lookups: [search("a")],
+          usage: { input: 90_000, output: 5 },
+        },
+      },
+      results(MOON),
+      write()
+    )
+    await send()
+    expect(searches()).toHaveLength(sentSearches)
+    expect(turns()[0].state).toBe(sentSearches ? "done" : "stopped")
   })
 })
 
