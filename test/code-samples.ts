@@ -6,7 +6,7 @@ const fence = (lang: string, code: string) => `\`\`\`${lang}\n${code}\n\`\`\``
 export const WIDE =
   'let message: String = String::from("a line that is much wider than a phone"); // and a comment'
 
-export const RUST = `fn main() {\n\tlet x: u8 = 4; // four\n    let s = "hi";\n}\n\n${WIDE}`
+export const RUST = `    // indented from the start\nfn main() {\n\tlet x: u8 = 4; // four\n    let s = "hi";\n}\n\n${WIDE}`
 
 /** Each grammar's sample holds something it colours. */
 export const LANGUAGE_SAMPLES: Record<string, string> = {

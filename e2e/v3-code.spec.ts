@@ -112,6 +112,9 @@ test("a wide line scrolls inside its block, fading while there is more", async (
   await pre.evaluate((el) => el.scrollTo({ left: el.scrollWidth }))
   await expect(frame).not.toHaveAttribute("data-more")
   expect(await fade()).toBe("none")
+  // At the end, a narrower window brings more to the right: it fades again.
+  await page.setViewportSize({ width: 300, height: 700 })
+  await expect(frame).toHaveAttribute("data-more", "true")
   // Room enough, with no scroll or new code: the fade goes.
   await pre.evaluate((el) => el.scrollTo({ left: 0 }))
   await expect(frame).toHaveAttribute("data-more", "true")
