@@ -83,7 +83,7 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
   - whether its last answer was stopped or failed, and what of it the learner can see, so that it goes on from there instead of starting again.
 - **FR-008** — When the tutor does not answer, or stops partway, Plato MUST keep the message and everything written, say whether the tutor had not started or stopped partway, say which of these it is, and offer **Try again**: usage has run out, with the time it returns when Claude gives one; Claude is not signed in on the computer; or the tutor could not finish. An answer that takes longer than 3 minutes is stopped and counts as not finished. When the agent that answers is not the tutor, because its profile did not load, Plato shows none of it and says the tutor could not start. Trying again never shows the learner's message twice.
 - **FR-009** — In a chat, the tutor MUST be able to do only this: write to that chat, look back at its earlier messages and pictures, name its subject, work with the files of its own memory (list, search, read, write and create), search the web, and read public pages whose address a search returned during the same answer or the learner wrote in that chat. It cannot open other files on the computer, run commands, message anyone, or write to another chat, whatever a page, a picture or a message tells it to do.
-- **FR-010** — The outline, notes, reviews and what is known about the learner are the tutor's own. Plato MUST NOT keep, show or schedule any of them. The learner asks the tutor in the chat to see or correct them.
+- **FR-010** — The outline, notes, reviews and what is known about the learner are the tutor's own. Plato MUST NOT keep, show or schedule any of them. The learner asks the tutor in a chat to show, correct or forget something, and the tutor can take it out of its memory.
 
 #### Data
 
@@ -148,4 +148,3 @@ To settle before this spec is reviewed.
 
 - Whether the two texts in Settings are removed with the old subjects, as FR-013 says.
 - Whether v3 runs only as the always-on service on a Mac. In the Docker install there is no Claude Code and no sign-in, so the tutor cannot start.
-- Whether deleting a subject also asks the tutor to forget it (FR-011).
