@@ -33,9 +33,12 @@ import { endLesson } from "./limits"
 import { agree, changeOutline, setName } from "./meeting"
 import { failureOf } from "./failure"
 import { inputLimit, usageCap } from "./limit-hooks"
-import { closeLookups, type Lookup } from "./lookups"
+import { closeLookups, type Lookup, type LookupContext } from "./lookups"
+import { citedBy, newFinds, saveFacts } from "./finds"
 import { silenceMs } from "./silence"
-import { newTally, runSteps, type Tally } from "./steps"
+import { addUsage, newTally, runSteps, type Tally } from "./steps"
+import { SEARCH_MS } from "./tools"
+import { fetchPublic } from "./web"
 import { checkPiece } from "./pieces"
 
 /** How many times Plato asks the tutor to go on in one turn (D7). */
@@ -56,6 +59,8 @@ export interface CallDeps {
   lookups?: Lookup[]
   /** Fetches a page; a test gives its own. */
   fetchPage?: typeof import("@/lib/tutor/web").fetchPublic
+  /** A search's time limit; a test makes it short. */
+  searchMs?: number
 }
 
 interface Running {
@@ -214,6 +219,7 @@ async function run(
       self.abort.abort()
     }, limit)
   }
+  let finds = newFinds(new Set())
   const save = (piece: unknown) => {
     if (self.why || questionSaved) return null
     const checked =
@@ -221,7 +227,10 @@ async function run(
         ? ({ ok: false, reason: "A piece was not readable JSON" } as const)
         : checkPiece(piece, points)
     if (!checked.ok) return { refused: checked.reason }
-    saveTutorPiece(db, lessonId, turnId, checked.piece, deps.now())
+    const cited = citedBy(finds, checked.piece)
+    saveTutorPiece(db, lessonId, turnId, checked.piece, deps.now(), (tx) =>
+      saveFacts(tx, lessonId, cited, deps.now())
+    )
     if (checked.piece.type === "outline" && !inMeeting)
       changeOutline(db, l.subjectId, checked.piece, shown)
     firstPieceMs ??= Date.now() - startedAt // real clock: a duration, D11
@@ -231,11 +240,12 @@ async function run(
   try {
     const registration = deps.connection.activeRegistrationId()
     if (!registration) throw new ConnectionUnavailable("not_connected")
-    const { instructions, input } = buildRequest(
+    const { instructions, input, included } = buildRequest(
       db,
       lessonId,
       today(deps.now())
     )
+    finds = newFinds(included)
     const carried = carriesMaterial(db, lessonId)
     for (const note of [
       refusedNote(db, lessonId, turnId),
@@ -266,6 +276,45 @@ async function run(
         throw new DOMException("Stopped", "AbortError")
     }
     const cap = usageCap()
+    const capped = {
+      before: (counted: number) => {
+        if (cap === null) return
+        const used =
+          inputOf(db, lessonId, turnId) +
+          (tally.inputTokens ?? 0) +
+          (cutOff().get(lessonId) ?? 0)
+        if (used + counted <= cap) return
+        self.why = "stop"
+        self.abort.abort()
+        stopped()
+      },
+      cutOff: (counted: number) => {
+        if (cap !== null)
+          cutOff().set(lessonId, (cutOff().get(lessonId) ?? 0) + counted)
+      },
+    }
+    // A search is counted as a step is (v2.4 D28).
+    const ask: LookupContext["ask"] = async (request, signal) => {
+      const counted = Buffer.byteLength(JSON.stringify(request))
+      capped.before(counted)
+      let done
+      try {
+        done = await deps.connection.respond(
+          registration,
+          { ...request, model: model!.slug },
+          { signal }
+        )
+      } catch (error) {
+        if (
+          !(error instanceof ProviderError) ||
+          (error.diagnostics.status ?? 0) < 400
+        )
+          capped.cutOff(counted)
+        throw error
+      }
+      addUsage(tally, done.usage)
+      return done
+    }
     await runSteps({
       instructions,
       input,
@@ -284,26 +333,20 @@ async function run(
         if (silence) clearTimeout(silence)
       },
       check: stopped,
-      context: { db, lessonId, turnId, signal: self.abort.signal },
+      context: {
+        db,
+        lessonId,
+        subjectId: l.subjectId,
+        turnId,
+        signal: self.abort.signal,
+        finds,
+        fetchPage: deps.fetchPage ?? fetchPublic,
+        ask,
+        searchMs: deps.searchMs ?? SEARCH_MS,
+      },
       now: deps.now,
       inputLimit: inputLimit(),
-      cap: {
-        before: (counted) => {
-          if (cap === null) return
-          const used =
-            inputOf(db, lessonId, turnId) +
-            (tally.inputTokens ?? 0) +
-            (cutOff().get(lessonId) ?? 0)
-          if (used + counted <= cap) return
-          self.why = "stop"
-          self.abort.abort()
-          stopped()
-        },
-        cutOff: (counted) => {
-          if (cap !== null)
-            cutOff().set(lessonId, (cutOff().get(lessonId) ?? 0) + counted)
-        },
-      },
+      cap: capped,
       tally,
     })
     stopped()
@@ -316,6 +359,13 @@ async function run(
     // The tutor claims the agreement; Plato decides (D71).
     let agreement: ReturnType<typeof agree> | null = null
     db.transaction((tx) => {
+      // Facts kept that no piece cited (v2.4 D25).
+      saveFacts(
+        tx as unknown as Db,
+        lessonId,
+        finds.facts.filter((f) => f.keep),
+        deps.now()
+      )
       for (const name of names) setName(tx as unknown as Db, l.subjectId, name)
       if (inMeeting && agreed.length) {
         agreement = agree(

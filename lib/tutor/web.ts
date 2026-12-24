@@ -29,6 +29,9 @@ export class WebError extends Error {
   override name = "WebError"
 }
 
+/** An address that may not be fetched, told apart by its class (v2.4 D27). */
+export class AddressError extends WebError {}
+
 // Addresses that are not on the public internet (IANA special-purpose).
 const PRIVATE = new BlockList()
 for (const [net, bits] of [
@@ -89,16 +92,16 @@ export function checkUrl(raw: string, allowedDomains?: readonly string[]): URL {
   try {
     url = new URL(raw)
   } catch {
-    throw new WebError("Not a valid URL")
+    throw new AddressError("Not a valid URL")
   }
   if (url.protocol !== "https:" && url.protocol !== "http:")
-    throw new WebError("Only http and https URLs can be fetched")
+    throw new AddressError("Only http and https URLs can be fetched")
   if (url.username || url.password)
-    throw new WebError("URLs with credentials cannot be fetched")
-  if (url.port) throw new WebError("Only the default port can be fetched")
+    throw new AddressError("URLs with credentials cannot be fetched")
+  if (url.port) throw new AddressError("Only the default port can be fetched")
   const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase()
   if (isIP(host) && !isPublicAddress(host))
-    throw new WebError("That address is not on the public internet")
+    throw new AddressError("That address is not on the public internet")
   if (
     !isIP(host) &&
     (!host.includes(".") ||
@@ -106,12 +109,12 @@ export function checkUrl(raw: string, allowedDomains?: readonly string[]): URL {
       host.endsWith(".local") ||
       host.endsWith(".internal"))
   )
-    throw new WebError("That host is not on the public internet")
+    throw new AddressError("That host is not on the public internet")
   if (
     allowedDomains &&
     !allowedDomains.some((d) => host === d || host.endsWith(`.${d}`))
   )
-    throw new WebError("That site is not on the allowed list")
+    throw new AddressError("That site is not on the allowed list")
   return url
 }
 
@@ -164,7 +167,7 @@ function guardedLookup(
       if (!list.length || list.some((a) => !permitted(a.address)))
         return cb(
           Object.assign(
-            new WebError("That host is not on the public internet"),
+            new AddressError("That host is not on the public internet"),
             {
               code: "EBLOCKED",
             }
@@ -187,7 +190,7 @@ function once(
   const host = url.hostname.replace(/^\[|\]$/g, "")
   if (isIP(host) && !permitted(host))
     return Promise.reject(
-      new WebError("That address is not on the public internet")
+      new AddressError("That address is not on the public internet")
     )
   const request = url.protocol === "https:" ? httpsRequest : httpRequest
   return new Promise((resolve, reject) => {
@@ -222,7 +225,8 @@ async function readBody(
   try {
     for await (const chunk of res as AsyncIterable<Buffer>) {
       const room = WEB_LIMITS.bytes - size
-      if (chunk.length >= room) {
+      // Truncated only when there is at least one byte more.
+      if (chunk.length > room) {
         chunks.push(chunk.subarray(0, room))
         truncated = true
         res.destroy()

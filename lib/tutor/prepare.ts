@@ -19,6 +19,7 @@ import { lesson, point, source, subject } from "@/lib/db/schema"
 
 import type { CallDeps } from "./call"
 import { wakeLesson } from "./events"
+import { materialOf, sourceOfPage } from "./finds"
 import { readInstructions } from "./instructions"
 import {
   MAX_PAGES,
@@ -48,7 +49,7 @@ export function pointsToPrepare(db: Db, subjectId: string) {
 }
 
 /** The account does not offer hosted web search. */
-function refusedSearch(e: unknown): boolean {
+export function refusedSearch(e: unknown): boolean {
   return (
     e instanceof ProviderError &&
     e.kind === "unsupported" &&
@@ -186,6 +187,10 @@ export async function prepareBody(
 
   // Saved in one transaction with the end (D121, D122).
   db.transaction((tx) => {
+    // What a turn beside this preparation found stays, first (v2.4 D32).
+    const added = materialOf(tx as unknown as Db, lessonId).facts.filter((f) =>
+      f.id.startsWith("k")
+    )
     if (!facts.length) {
       if (fetchedHere.size)
         tx.delete(source)
@@ -194,7 +199,11 @@ export async function prepareBody(
           )
           .run()
       tx.update(lesson)
-        .set({ material: null, preparedAt: deps.now(), prepareRunningAt: null })
+        .set({
+          ...(added.length ? {} : { material: null }),
+          preparedAt: deps.now(),
+          prepareRunningAt: null,
+        })
         .where(eq(lesson.id, lessonId))
         .run()
       return
@@ -211,7 +220,10 @@ export async function prepareBody(
         .run()
     tx.update(lesson)
       .set({
-        material: JSON.stringify(material),
+        material: JSON.stringify({
+          ...material,
+          facts: [...added, ...material.facts],
+        }),
         preparedAt: deps.now(),
         prepareRunningAt: null,
       })
@@ -274,11 +286,7 @@ async function searchAndRead(
   const readable = new Map<string, { source: string; text: string }>()
   const lines: string[] = []
   for (const p of pages) {
-    let row = db
-      .select()
-      .from(source)
-      .where(and(eq(source.subjectId, subjectId), eq(source.url, p.url)))
-      .get()
+    let row = sourceOfPage(db, subjectId, p.url)
     if (!row) {
       let page
       try {
@@ -298,6 +306,14 @@ async function searchAndRead(
         } catch {
           continue
         }
+      }
+      // A turn may have kept the page while it was fetched (v2.4 D32).
+      row = sourceOfPage(db, subjectId, p.url)
+      if (row) {
+        const name = `Page ${readable.size + 1}`
+        readable.set(name, { source: row.id, text: row.text })
+        lines.push(`${name} (${row.title}):\n${row.text.slice(0, PAGE_CHARS)}`)
+        continue
       }
       row = {
         id: randomUUID(),

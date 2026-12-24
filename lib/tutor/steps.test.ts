@@ -704,10 +704,7 @@ describe("the record of an aborted turn", () => {
       .values({ id: "t1", lessonId: "l1", seq: 1, startedAt: 1 })
       .run()
     const abort = new AbortController()
-    const record = recordOf(
-      { db, lessonId: "l1", turnId: "t1", signal: abort.signal },
-      () => 2
-    )
+    const record = recordOf({ db, turnId: "t1", signal: abort.signal }, () => 2)
     const id = record.add({ step: 1, kind: "page" })
     expect(id).not.toBeNull()
     abort.abort()

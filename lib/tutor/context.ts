@@ -44,7 +44,7 @@ export const PAGE_TOOL: Tool = {
 
 /** The request's own `instructions` only points at the file, which is the first developer message (D64). */
 export const INSTRUCTIONS =
-  "You are the tutor described in the first developer message. Act only through the page tool."
+  "You are the tutor described in the first developer message. Act only through your tools."
 
 /** Limits of what a call is given (plan: What the tutor is given). */
 export const MEMORY_CHARS = 2000
@@ -285,10 +285,16 @@ function lastNote(db: Db, subjectId: string, number: number): string | null {
 export interface Request {
   instructions: string
   input: InputItem[]
+  /** The ids of the facts whose lines the input holds (v2.4 D31). */
+  included: ReadonlySet<string>
 }
 
 /** The material, or the word that there is none, and the request to correct (D122, D124, D126). */
-function materialMessages(db: Db, l: typeof lesson.$inferSelect): InputItem[] {
+function materialMessages(
+  db: Db,
+  l: typeof lesson.$inferSelect,
+  included: Set<string>
+): InputItem[] {
   const m = parseMaterial(l.material)
   if (!m || !m.facts.length) {
     // Told once preparing has ended without material, or failed (D122).
@@ -300,6 +306,9 @@ function materialMessages(db: Db, l: typeof lesson.$inferSelect): InputItem[] {
   let used = 0
   for (const line of materialLines(db, m)) {
     if (used + line.length > MATERIAL_CHARS) break
+    // The facts' lines come first, in their order.
+    const fact = m.facts[lines.length]
+    if (fact) included.add(fact.id)
     lines.push(line)
     used += line.length + 1
   }
@@ -309,7 +318,7 @@ function materialMessages(db: Db, l: typeof lesson.$inferSelect): InputItem[] {
     ),
   ]
   // The material came while the lesson went on: say so once (D126).
-  if (!l.materialGiven && hasTutorPiece(db, l.id))
+  if (!l.materialGiven && m.facts.some(prepared) && hasTutorPiece(db, l.id))
     out.push(developer(MATERIAL_ARRIVED))
   return out
 }
@@ -317,8 +326,11 @@ function materialMessages(db: Db, l: typeof lesson.$inferSelect): InputItem[] {
 /** Whether a request built now carries the lesson's material (D126). */
 export function carriesMaterial(db: Db, lessonId: string): boolean {
   const l = db.select().from(lesson).where(eq(lesson.id, lessonId)).get()
-  return (parseMaterial(l?.material ?? null)?.facts.length ?? 0) > 0
+  return parseMaterial(l?.material ?? null)?.facts.some(prepared) ?? false
 }
+
+/** A fact of preparing's, not one found in the lesson (v2.4 D23). */
+const prepared = (f: { id: string }) => f.id.startsWith("f")
 
 const hasTutorPiece = (db: Db, lessonId: string) =>
   db
@@ -353,7 +365,8 @@ export function buildRequest(db: Db, lessonId: string, day: string): Request {
   ]
   const note = lastNote(db, l.subjectId, l.number)
   if (note) input.push(developer(`The note of the last lesson:\n${note}`))
-  input.push(...materialMessages(db, l))
+  const included = new Set<string>()
+  input.push(...materialMessages(db, l, included))
   input.push(...historyOf(db, lessonId))
   // Last, so that what comes before it stays the same from call to call: the
   // time left in every turn of a lesson, and on the last one the close (D94).
@@ -362,5 +375,5 @@ export function buildRequest(db: Db, lessonId: string, day: string): Request {
     input.push(developer(timeLine(m)))
     if (l.finalTurn) input.push(developer(CLOSE_NOW))
   }
-  return { instructions: INSTRUCTIONS, input }
+  return { instructions: INSTRUCTIONS, input, included }
 }

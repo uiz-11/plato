@@ -99,6 +99,20 @@ const numberOf = (v: unknown) => (typeof v === "number" ? v : null)
 const sum = (a: number | null, b: number | null) =>
   b === null ? a : (a ?? 0) + b
 
+/** Adds a response's usage to the turn's. */
+export function addUsage(
+  tally: Tally,
+  usage: CompletedResponse["usage"]
+): [number | null, number | null] {
+  const used: [number | null, number | null] = [
+    numberOf(usage?.input_tokens),
+    numberOf(usage?.output_tokens),
+  ]
+  tally.inputTokens = sum(tally.inputTokens, used[0])
+  tally.outputTokens = sum(tally.outputTokens, used[1])
+  return used
+}
+
 const callOutput = (callId: unknown, output: string): InputItem => ({
   type: "function_call_output",
   call_id: callId,
@@ -353,10 +367,7 @@ export async function runSteps(o: StepsOptions): Promise<void> {
       throw error
     }
     const { done, args } = answer
-    const usedIn = numberOf(done.usage?.input_tokens)
-    const usedOut = numberOf(done.usage?.output_tokens)
-    tally.inputTokens = sum(tally.inputTokens, usedIn)
-    tally.outputTokens = sum(tally.outputTokens, usedOut)
+    const [usedIn, usedOut] = addUsage(tally, done.usage)
     reported = usedIn === null || usedOut === null ? null : usedIn + usedOut
     tally.outputs.push(...args)
     input = [

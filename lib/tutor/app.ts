@@ -8,6 +8,7 @@ import { testHooksEnabled } from "@/lib/test-hooks"
 
 import type { CallDeps } from "./call"
 import { platoFolderOf } from "./staged-folder"
+import { LOOKUPS } from "./tools"
 import { tick } from "./worker"
 
 /** The app's calls: its database, its ChatGPT connection, its clock. */
@@ -16,6 +17,7 @@ export function tutorDeps(): CallDeps {
     db: getDb(),
     connection: getChatGPT(),
     now,
+    lookups: LOOKUPS,
     // A test of something else keeps preparing out of its way.
     prepare: !(testHooksEnabled() && process.env.PLATO_NO_PREPARE === "1"),
   }

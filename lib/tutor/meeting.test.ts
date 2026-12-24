@@ -363,7 +363,7 @@ describe("the instruction files", () => {
   ]
   const LESSON = [
     "Explain a whole point of the outline in one turn, and ask nothing while you explain it.",
-    "When the material does not cover what you are asked, say plainly that you have not checked it.",
+    "When neither the material nor the lesson covers what you are asked, look it up; say plainly that you have not checked it only when nothing turned up.",
     "Where experts disagree, say so.",
     "In each turn you are told how many minutes of the lesson the learner has been here and how many are left. Plan what you teach to the time left, and keep the end of the lesson for a short goodbye when little is left.",
   ]
@@ -372,7 +372,7 @@ describe("the instruction files", () => {
   const STOP = [
     "End that turn with exactly one question: name what you just explained and ask whether the learner has questions about it, and ask nothing else.",
     "This is not for a turn that answers the learner's own question, or a turn that only asks about points taught before.",
-    "Write your whole turn in one `page` call: as many pieces as the point needs, in reading order.",
+    "When you have what you need, write your whole turn in one `page` call: as many pieces as the point needs, in reading order.",
     "Bring in one new name at a time, each after its plain words.",
   ]
   const V1 =
