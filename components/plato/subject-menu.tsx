@@ -43,8 +43,6 @@ export function SubjectMenu({ id, name }: { id: string; name: string }) {
   const [state, setState] = useState<"asking" | "deleting" | "failed">("asking")
   // Set in the tick of the press; the disabled state comes a render later (D23).
   const busy = useRef(false)
-  const more = useRef<HTMLButtonElement>(null)
-  const cancel = useRef<HTMLButtonElement>(null)
   const confirm = useRef<HTMLButtonElement>(null)
   const deleting = state === "deleting"
 
@@ -97,7 +95,6 @@ export function SubjectMenu({ id, name }: { id: string; name: string }) {
         <DropdownMenuTrigger
           render={
             <Button
-              ref={more}
               variant="ghost"
               size="icon"
               aria-label={w["names.subjectActions"]}
@@ -120,7 +117,7 @@ export function SubjectMenu({ id, name }: { id: string; name: string }) {
       </DropdownMenu>
 
       <AlertDialog open={open} onOpenChange={onOpenChange}>
-        <AlertDialogContent initialFocus={cancel} finalFocus={more}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="wrap-anywhere">
               {keepEnd(w["subject.deleteName"](name))}
@@ -135,7 +132,7 @@ export function SubjectMenu({ id, name }: { id: string; name: string }) {
             )}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel ref={cancel} disabled={deleting}>
+            <AlertDialogCancel disabled={deleting}>
               {w["subject.cancel"]}
             </AlertDialogCancel>
             <AlertDialogAction
