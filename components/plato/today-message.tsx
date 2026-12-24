@@ -7,11 +7,15 @@ import { toast } from "sonner"
 
 import { takeTodayMessage } from "@/lib/tutor/today-message"
 
+/** Shows `text` on Today now. One id: a second message replaces the first (D47). */
+export function showTodayMessage(text: string): void {
+  toast(text, { id: "today-message" })
+}
+
 export function TodayMessage() {
   useEffect(() => {
     const text = takeTodayMessage()
-    // One id: a second message replaces the first (D47).
-    if (text) toast(text, { id: "today-message" })
+    if (text) showTodayMessage(text)
   }, [])
   return null
 }
