@@ -190,7 +190,7 @@ The same scripted lesson, starting a new subject so that v2 D68's first question
 
 ## Release check results (T005)
 
-Released commit: `cc2b489` (also holds v2.3 T001, which adds no screen). **Result so far: no failure found. Not finished: VoiceOver (below) and SC-007's real lesson.**
+Released commit: `cc2b489` (also holds v2.3 T001, which adds no screen). **Result: no failure found. VoiceOver was not tested, and SC-007's real lesson is not read yet.**
 
 **CI and tests**
 
@@ -220,7 +220,7 @@ Which tests cover the cases (matched by file and test title; not every test body
 | Pick 中文 on the phone | Saved: the computer then got the unlock page, with no cookie, as `lang="zh-Hans"` with the title 解锁 · Plato |
 | Phone cannot reach Plato | The app's page in Chinese: title, sentence, **重试**, 正在连接…, then the still-unreachable line |
 | Today, a lesson, Preferences | Quotes, "…", the 12 px text and line breaks looked right to her; no change to the size asked. The font was not asked about or measured on her phone, so "drawn in PingFang" is indirect (it is measured on the Simulator in #300) |
-| VoiceOver reads the "can't reach Plato" page in Chinese | Pending |
+| VoiceOver reads the "can't reach Plato" page in Chinese | Not tested |
 
 **Edge Cases**: none was done by hand. A draft kept and an English subject title unchanged after a language change are covered by `e2e/v21-words.spec.ts`; a phone that never reached Plato by the Simulator cases of #283 (row 1).
 
