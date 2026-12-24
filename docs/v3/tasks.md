@@ -14,7 +14,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 1 — The teacher
 
-- [ ] T001 [P] [US1] [US2] The program (plan: [A call](plan.md#a-call), [Failures](plan.md#failures)). Settle in `decisions.md` before starting: what the scripted teacher's script can say, how T002 learns that the check has passed and that a turn is closed, and how a program left by a killed Plato is found and ended. Verify, with the scripted teacher:
+- [ ] T001 [P] [US1] [US2] The program (plan: [A call](plan.md#a-call), [Failures](plan.md#failures)). Settle in `decisions.md` before starting: what the scripted teacher's script can say, how T002 learns that the check has passed and that a turn is closed, how a program left by a killed Plato is found and ended, and the functions T003 calls, so that T003 can start on them. Verify, with the scripted teacher:
   - It is started with exactly the arguments and the environment of the plan, checked one by one; a first call names a new session and a later one resumes it.
   - A wrong model, agent name or tool list, one tool more and one fewer, and a missing profile each stop the program, and a value planted in its answer is nowhere in what the call returns.
   - Each kind of failure of the plan, with a return time and without one, and 3 minutes with a piece and without one. A missing session is started anew once and not twice.
@@ -30,7 +30,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 2 — The chat, behind the gate
 
-- [ ] T003 [US1] [US2] The chat's data and actions (plan: [The chat's data](plan.md#the-chats-data), [Upgrade and switching over](plan.md#upgrade-and-switching-over) for the gate). Needs T001 and T002. Settle in `decisions.md` before starting: the migration, and how the code of lessons skips a chat. Verify, with the scripted teacher:
+- [ ] T003 [US1] [US2] The chat's data and actions (plan: [The chat's data](plan.md#the-chats-data), [Upgrade and switching over](plan.md#upgrade-and-switching-over) for the gate). Needs T001 and T002. The migration, the gate and the reading back in parts need neither and can start once T001's decisions are settled. Settle in `decisions.md` before starting: the migration, and how the code of lessons skips a chat. Verify, with the scripted teacher:
   - The gate: without `PLATO_TEST_HOOKS=1` every address of the chat answers not-found and changes nothing, and every test of v2 to v2.4 passes unchanged.
   - What a call is given, field by field, by SC-001 and by SC-004's lines on a new message; also after two failures in a row.
   - SC-004's lines on calls, and SC-011 but its line on the page.
@@ -45,6 +45,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 - [ ] T005 [P] [US1] Code colours and **Copy** (plan: [The chat page](plan.md#the-chat-page); wireframes C). Settle in `decisions.md` before starting: the library, and what it adds to the page's size. It is used by the chat only, so lessons look as today. Verify: SC-003's lines on code; each language and short name of the wireframes; a block with no language and one with an unknown name; a line wider than 320 px; the contrast of each colour, light and dark; **Copy** by keyboard, and when the browser refuses it.
 - [ ] T006 [US3] Pictures (plan: [The chat's data](plan.md#the-chats-data), Pictures and Long chats; wireframes D). Needs T004. Settle in `decisions.md` before starting: how a picture is made smaller in the browser, and the small copy's size. Verify:
   - SC-005 but its lines on the phone app; SC-007's and SC-003's lines on pictures; `see_picture` gives a picture of this chat and of no other.
+  - A phone screenshot of 1179 × 2556 full of code in 11 pt arrives at most 1 MB, and QA reads every line of what the scripted teacher was given, `l1I|O0` and full-width Chinese marks included; the picture is in the pull request. JPEG quality is never under 0.8: a picture still too large loses size, not quality.
   - The server refuses, by itself, a file that is not a picture, one over 1 MB, one over 2,000 px and a 5th. Nothing of a refused message is saved.
   - SC-002's checks at phone speed, on the Mac, with the numbers in the pull request; in CI, that no picture far from the screen is fetched.
 - [ ] T007 [P] [US3] The phone app's two changes (plan: [The phone app](plan.md#the-phone-app)). Settle in `decisions.md` before starting: the name of the CSS variable. Verify, in the Simulator: the built app holds the reason for the camera in both languages; the variable is right on a phone with a home bar and on one without, with the keyboard open and closed, and after a page change; against v2.3 every UI test passes and the screenshots at both widths equal the present app's.
