@@ -16,6 +16,8 @@ const WORDS = {
     links: ["Manage usage", "Open Settings"],
     actions: "ChatGPT actions",
     disconnect: "Disconnect",
+    subjectActions: "Subject actions",
+    deleteSubject: "Delete subject…",
   },
   zh: {
     name: "服务网格、网关和证书在一家大公司里从头到尾怎么用的入门课程以及常见问题",
@@ -24,6 +26,8 @@ const WORDS = {
     links: ["管理用量", "去设置"],
     actions: "ChatGPT 操作",
     disconnect: "断开连接",
+    subjectActions: "课程操作",
+    deleteSubject: "删除课程…",
   },
 } as const
 type Lang = keyof typeof WORDS
@@ -166,6 +170,21 @@ for (const lang of ["en", "zh"] as const)
     await page
       .getByRole("menuitem", { name: WORDS[lang].disconnect, exact: true })
       .click()
+    await keepsItsSides(page)
+
+    // Delete subject, with a name of several lines.
+    const seeded = await s.seed({
+      reset: true,
+      seed: { subjects: subjects(lang) },
+    })
+    expect(seeded.status).toBe(200)
+    setLanguage(lang)
+    await page.goto(`${s.BASE}/subject/next-usage_limit`)
+    await page.getByRole("button", { name: WORDS[lang].subjectActions }).click()
+    await page
+      .getByRole("menuitem", { name: WORDS[lang].deleteSubject })
+      .click()
+    await expect(page.getByRole("alertdialog")).toContainText(WORDS[lang].name)
     await keepsItsSides(page)
 
     // Fix your ChatGPT connection.
