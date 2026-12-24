@@ -66,6 +66,23 @@ describe("the match rule", () => {
     }
   )
 
+  it.each([
+    ["notes", "It does not rain."],
+    ["sites", "Sit down."],
+    ["planes", "The plan holds."],
+    ["plan", "Two planes."],
+  ])("%s is no plural of a word in %j", (query, passage) => {
+    expect(matcher(query)!(passage)).toBeNull()
+  })
+
+  it.each([
+    ["box", "two boxes"],
+    ["branches", "one branch"],
+    ["hero", "two heroes"],
+  ])("%s keeps its -es plural in %j", (query, passage) => {
+    expect(matcher(query)!(passage)).toBeTruthy()
+  })
+
   it("needs every word, whole, and keeps kana's marks", () => {
     expect(found("大气压力")).toEqual([])
     expect(found("4 hours")).not.toContain("P1")

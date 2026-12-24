@@ -16,6 +16,7 @@ import {
   sourceOfPage,
   type ReadPage,
 } from "./finds"
+import { clip } from "./context"
 import type { Lookup, LookupContext, LookupResult } from "./lookups"
 import { matcher } from "./match"
 import { PAGE_CHARS } from "./material"
@@ -28,6 +29,8 @@ export const SEARCH_RESULTS = 13
 export const SEARCH_MS = 30_000
 /** The most passages `look_in_kept` gives (D21). */
 export const KEPT_RESULTS = 10
+/** The most characters of a found fact's line in the material. */
+export const FACT_CHARS = 500
 
 export const SEARCH_LINE = "Search the web for the query in the user's message."
 export const NOTHING_KEPT = "Nothing kept matches."
@@ -44,6 +47,10 @@ const refused = (reason: string, output: string): LookupResult => ({
   reason,
   output,
 })
+
+/** A found fact's text as the material holds it: one line, not a long one. */
+const factLine = (text: string) =>
+  clip(text.replace(/\s+/g, " ").trim(), FACT_CHARS)
 
 /** The named arguments as strings with something in them, or null. */
 const strings =
@@ -119,7 +126,7 @@ const lookInKept: Lookup = {
         id = nextId(db, lessonId, finds)
         finds.facts.push({
           id,
-          text: f.passage,
+          text: factLine(f.passage),
           passage: f.passage,
           url: f.row.url,
           title: f.row.title,
@@ -335,7 +342,7 @@ const keepFact: Lookup = {
       id = nextId(db, lessonId, finds)
       finds.facts.push({
         id,
-        text,
+        text: factLine(text),
         passage: quote,
         url: page.url,
         title: page.title,

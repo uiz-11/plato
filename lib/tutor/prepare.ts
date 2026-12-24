@@ -21,6 +21,7 @@ import type { CallDeps } from "./call"
 import { wakeLesson } from "./events"
 import { materialOf, sourceOfPage } from "./finds"
 import { readInstructions } from "./instructions"
+import { pageKey } from "./same-page"
 import {
   MAX_PAGES,
   PAGE_CHARS,
@@ -267,7 +268,8 @@ async function searchAndRead(
       pages = []
       for (const p of found.pages) {
         const url = cleanSourceUrl(p.url.trim())
-        if (!pages.some((q) => q.url === url))
+        const key = pageKey(url) ?? url
+        if (!pages.some((q) => (pageKey(q.url) ?? q.url) === key))
           pages.push({ url, title: p.title.trim().slice(0, 200) })
         if (pages.length >= MAX_PAGES) break
       }

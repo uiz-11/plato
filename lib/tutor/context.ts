@@ -302,16 +302,28 @@ function materialMessages(
       ? [developer(NO_SOURCES)]
       : []
   }
-  const lines: string[] = []
+  // Preparing's facts and the cautions take their room first; a fact found
+  // in the lesson takes what is left (v2.4 D23).
+  const all = materialLines(db, m)
+  const first = all.flatMap((_, i) =>
+    !m.facts[i] || prepared(m.facts[i]) ? [i] : []
+  )
+  const fits = new Set<number>()
   let used = 0
-  for (const line of materialLines(db, m)) {
-    if (used + line.length > MATERIAL_CHARS) break
-    // The facts' lines come first, in their order.
-    const fact = m.facts[lines.length]
-    if (fact) included.add(fact.id)
-    lines.push(line)
-    used += line.length + 1
+  for (const i of first) {
+    if (used + all[i].length > MATERIAL_CHARS) break
+    fits.add(i)
+    used += all[i].length + 1
   }
+  m.facts.forEach((f, i) => {
+    if (prepared(f) || used + all[i].length > MATERIAL_CHARS) return
+    fits.add(i)
+    used += all[i].length + 1
+  })
+  const lines = all.filter((_, i) => fits.has(i))
+  m.facts.forEach((f, i) => {
+    if (fits.has(i)) included.add(f.id)
+  })
   const out = [
     developer(
       `The material for this lesson. Write a fact's id in square brackets after the sentence it supports:\n${lines.join("\n")}`

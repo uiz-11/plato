@@ -49,10 +49,15 @@ const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 /** A whole word, or its -s or -es plural either way. */
 function latin(term: string): (passage: string) => boolean {
-  const forms = [term, `${term}s`, `${term}es`]
-  for (const end of ["s", "es"])
-    if (term.length > end.length && term.endsWith(end))
-      forms.push(term.slice(0, -end.length))
+  // `-es` only where English adds it: else "notes" would be a plural of "not".
+  const takesEs = (stem: string) => /(?:s|x|z|ch|sh|o)$/.test(stem)
+  const forms = [term, `${term}s`]
+  if (takesEs(term)) forms.push(`${term}es`)
+  const stems = [
+    term.endsWith("s") ? term.slice(0, -1) : "",
+    term.endsWith("es") && takesEs(term.slice(0, -2)) ? term.slice(0, -2) : "",
+  ]
+  forms.push(...stems.filter((s) => s && !FUNCTION_WORDS.has(s)))
   const found = new RegExp(
     `(?<!${WORD})(?:${forms.map(escaped).join("|")})(?!${WORD})`,
     "u"
