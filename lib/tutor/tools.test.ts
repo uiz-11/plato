@@ -27,7 +27,7 @@ import { idle, type CallDeps } from "./call"
 import { MATERIAL_ARRIVED, MATERIAL_CHARS } from "./context"
 import { deleteSubject } from "./delete-subject"
 import { failOrphans } from "./lessons"
-import { citesOf, parseMaterial, type Fact } from "./material"
+import { citesOf, PAGE_CHARS, parseMaterial, type Fact } from "./material"
 import { prepareBody } from "./prepare"
 import { seedV2 } from "./seed"
 import { FACT_CHARS, LOOKUPS, SEARCH_LINE, SEARCH_RESULTS } from "./tools"
@@ -126,6 +126,8 @@ afterEach(async () => {
   await idle()
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
+  // What the cap's hook holds is the process's, by lesson: every test's is l1.
+  delete (globalThis as { __platoCutOffInput?: unknown }).__platoCutOffInput
   t.close()
   rmSync(dir, { recursive: true, force: true })
 })
@@ -351,6 +353,47 @@ describe("where an answer comes from (SC-001)", () => {
       JSON.stringify([HIGH]),
       JSON.stringify(["Spring tides are high."]),
     ])
+  })
+
+  it("saves a looked-up passage that keep_fact then kept, cited or not", async () => {
+    kept("S", MOON, [HIGH])
+    script(
+      step(look("tides"), search("tides")),
+      results(MOON),
+      step(read(MOON)),
+      step(keep(MOON, HIGH)),
+      write()
+    )
+    await send()
+    expect(facts()).toMatchObject([{ id: "k1", source: "S", passage: 0 }])
+  })
+
+  it("checks a quote in no more of the page than the tutor was given", async () => {
+    const late = "These words come after the part that was given."
+    deps.fetchPage = async (url) =>
+      page(url, `${"a ".repeat(PAGE_CHARS / 2)}${late}`)
+    script(
+      step(search("a")),
+      results(MOON),
+      step(read(MOON)),
+      step(keep(MOON, late)),
+      write()
+    )
+    await send()
+    expect(records().at(-1)).toEqual(["keep", "refused", "quote_not_found"])
+  })
+
+  it("does not take a found fact for the lesson's material arriving", async () => {
+    kept("S", MOON, [HIGH])
+    script(step(look("tides")), write(text("Twice [k1].")))
+    await send()
+    // A request that holds the found fact alone.
+    script(write())
+    await send()
+    expect(JSON.stringify(sent().at(-1)!.input)).toContain("k1: ")
+    expect(
+      db.select().from(lesson).where(eq(lesson.id, "l1")).get()!.materialGiven
+    ).toBe(false)
   })
 
   it("requests one page once, under any address of it", async () => {
@@ -728,6 +771,44 @@ describe("a search refused outright under the cap", () => {
     script(step(search(query)), write())
     await send()
     expect(turns().map((r) => r.state)).toEqual(["done", "done"])
+  })
+})
+
+describe("a search cut off under the cap", () => {
+  it.each(["interrupted", "temporary"] as const)(
+    "counts what it sent when it ends %s",
+    async (kind) => {
+      vi.stubEnv("PLATO_TEST_HOOKS", "1")
+      vi.stubEnv("PLATO_TUTOR_USAGE_CAP", "90000")
+      onSearch(() =>
+        Promise.reject(otherCopy(new ProviderError(kind, emptyDiagnostics({}))))
+      )
+      const query = "a ".repeat(30_000)
+      script(step(search(query)), write())
+      await send()
+      // With the first counted, a second such search does not fit.
+      script(step(search(query)), write())
+      await send()
+      expect(turns().map((r) => r.state)).toEqual(["done", "stopped"])
+    }
+  )
+
+  it("counts what it sent when it runs out of time", async () => {
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    vi.stubEnv("PLATO_TUTOR_USAGE_CAP", "90000")
+    deps.searchMs = 30
+    onSearch(
+      (signal) =>
+        new Promise<never>((_, reject) =>
+          signal.addEventListener("abort", () => reject(signal.reason))
+        )
+    )
+    const query = "a ".repeat(30_000)
+    script(step(search(query)), write())
+    await send()
+    script(step(search(query)), write())
+    await send()
+    expect(turns().map((r) => r.state)).toEqual(["done", "stopped"])
   })
 })
 
