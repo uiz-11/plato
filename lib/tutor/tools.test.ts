@@ -368,6 +368,21 @@ describe("where an answer comes from (SC-001)", () => {
     expect(facts()).toMatchObject([{ id: "k1", source: "S", passage: 0 }])
   })
 
+  it("gives a kept quote the id the material already has for it", async () => {
+    kept("S", MOON, [HIGH])
+    material(fact("f1", "S", 0))
+    script(
+      step(search("a")),
+      results(MOON),
+      step(read(MOON)),
+      step(keep(MOON, HIGH)),
+      write()
+    )
+    await send()
+    expect(told().at(-1)).toContain("Kept as f1.")
+    expect(facts().map((f) => f.id)).toEqual(["f1"])
+  })
+
   it("checks a quote in no more of the page than the tutor was given", async () => {
     const late = "These words come after the part that was given."
     deps.fetchPage = async (url) =>
