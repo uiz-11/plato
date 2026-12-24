@@ -61,7 +61,7 @@ Serves FR-003, FR-007 and FR-008. `say` and **Try again** save the turn as today
 - `--system-prompt-file`, `--model` and `--effort`: the teacher's profile, handed over as the whole system prompt. Naming an agent with `--agent` is not safe: one the program cannot find is replaced by the default one without an error, and no event says so. A system prompt file that is missing stops the program before it starts;
 - `--session-id` for a chat's first call, `--resume` for every later one, also when the first one failed (A lost session covers one that never began), and `--system-prompt-snapshot off`, because a resumed session otherwise keeps the profile it began with;
 - `--tools WebSearch`, `--strict-mcp-config` with Plato's tool server alone, `--setting-sources ""`, and `--permission-mode dontAsk` allowing only these tools;
-- an environment made from nothing but `HOME`, `USER` (without it the program finds no sign-in), a `PATH`, and the settings that turn off Claude Code's own memory and limit its retries to 3. With its default of 10, a run-out limit was still being retried after 90 s.
+- an environment made from nothing but `HOME`, `USER` (without it the program finds no sign-in), a `PATH`, the settings that turn off Claude Code's own memory and limit its retries to 3, and `CLAUDE_CODE_TMPDIR`, a folder of the call's own, where the program puts a copy of each picture it was sent. With its default of 10, a run-out limit was still being retried after 90 s.
 
 It runs in an empty folder of Plato's own, so no project's instructions are read.
 

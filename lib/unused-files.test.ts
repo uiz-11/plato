@@ -55,6 +55,8 @@ const RUN_BY_PATH: { file: string; by: string }[] = [
   },
   // v2.3 T001's tests start it as a child process that kills itself (D14).
   { file: "test/delete-kill-child.ts", by: "lib/tutor/delete-subject.test.ts" },
+  // v3 T001's tests start it in place of `claude` (D16).
+  { file: "test/scripted-teacher.mjs", by: "test/teacher.ts" },
 ]
 
 /** Files outside `test/` and `e2e/` that only tests use, each with one of them. */
@@ -389,7 +391,7 @@ describe("unused files (D152)", () => {
     )
     expect(counts).toMatchInlineSnapshot(`
       {
-        "by path": 8,
+        "by path": 9,
         "config": 11,
         "mac": 3,
         "next": 36,

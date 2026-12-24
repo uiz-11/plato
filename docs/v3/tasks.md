@@ -14,7 +14,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 1 — The teacher
 
-- [ ] T001 [P] [US1] [US2] The program (plan: [A call](plan.md#a-call), [Failures](plan.md#failures)). Settle in `decisions.md` before starting: what the scripted teacher's script can say, how T002 learns that the check has passed and that a turn is closed, how a program left by a killed Plato is found and ended, and the functions T003 calls, so that T003 can start on them. Verify, with the scripted teacher:
+- [x] T001 [P] [US1] [US2] The program (plan: [A call](plan.md#a-call), [Failures](plan.md#failures)). Settle in `decisions.md` before starting: what the scripted teacher's script can say, how T002 learns that the check has passed and that a turn is closed, how a program left by a killed Plato is found and ended, and the functions T003 calls, so that T003 can start on them. Verify, with the scripted teacher:
   - It is started with exactly the arguments and the environment of the plan, checked one by one; a first call names a new session and a later one resumes it.
   - A wrong session id, model or tool list, one tool more and one fewer each stop the program, a missing profile and one without a model start nothing, and a value planted in its answer, or in its closing words, is nowhere in what the call returns.
   - A program that finishes without a piece: its closing words come back as pieces, whole, also at 9,000 characters. With no words either, the turn fails as "could not reply".
