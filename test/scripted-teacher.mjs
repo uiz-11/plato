@@ -105,7 +105,15 @@ async function play() {
   let words = ""
   for (const step of steps) {
     if (step.init) init()
-    else if (step.tool) {
+    else if (step.result !== undefined) {
+      words = step.result
+      send({
+        type: "result",
+        subtype: "success",
+        is_error: false,
+        result: words,
+      })
+    } else if (step.tool) {
       const reply = await rpc("tools/call", {
         name: step.tool,
         arguments: step.args ?? {},

@@ -196,10 +196,13 @@ export async function runTeacher(
     clearTimeout(timer)
     try {
       call.close(how)
-    } finally {
-      key?.close()
-      if (child) end(child)
+    } catch (e) {
+      // The row stays `running` and `failOrphans` closes it; the program and
+      // its files must still go.
+      console.error("The teacher's turn could not be closed:", e)
     }
+    key?.close()
+    if (child) end(child)
   }
   const failure = (): Failure =>
     call.hasPiece() ? "could_not_finish" : "could_not_reply"
@@ -296,8 +299,10 @@ export async function runTeacher(
         }
         if (event.type === "result") result = event
         if (!checked) {
-          // A result may come alone, for a session that is not there.
-          if (event.type === "assistant") refuse("a reply before its start")
+          // An error result comes alone when a session is not there.
+          const lost = resume && event.type === "result" && event.is_error
+          if (event.type === "assistant" || (event.type === "result" && !lost))
+            refuse("a reply before its start")
           return
         }
         if (event.type === "assistant" && event.error) error = event.error

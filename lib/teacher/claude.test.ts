@@ -204,6 +204,10 @@ describe("the check", () => {
       { steps: [{ words: PLANTED }, { init: true }, ...leak] },
     ],
     ["no start", { init: false, steps: leak.slice(0, 1) }],
+    [
+      "a result before its start",
+      { steps: [{ result: PLANTED }, { init: true }] },
+    ],
   ])("refuses %s and keeps nothing of it", async (_, script) => {
     const made = await answer([script])
     expect(world.starts()).toHaveLength(1)
@@ -345,6 +349,30 @@ describe("failures", () => {
     world.deps.program = join(world.root, "no-such-program")
     const made = await answer([{ steps: [] }])
     expect(made.ends).toEqual([failed("could_not_reply")])
+  })
+})
+
+describe("a row that cannot be written", () => {
+  it.each<[string, Record<string, unknown>[], number | undefined]>([
+    ["when the program ends", [piece], undefined],
+    ["at the time limit", [{ hang: true }], 1500],
+  ])("leaves no program and no file %s", async (_, steps, timeoutMs) => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {})
+    world.deps.timeoutMs = timeoutMs
+    world.script([{ steps }])
+    const made = world.call({
+      close: () => {
+        throw new Error("disk full")
+      },
+    })
+    await runTeacher(world.deps, made.call)
+    expect(errors).toHaveBeenCalled()
+    expect(made.key()?.open).toBe(false)
+    expect(alive(world.starts()[0].pid)).toBe(false)
+    expect(runningTeachers().size).toBe(0)
+    expect(existsSync(join(world.dataDir, "teacher", made.call.turnId))).toBe(
+      false
+    )
   })
 })
 
