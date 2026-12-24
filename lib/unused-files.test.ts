@@ -350,7 +350,9 @@ export function audit(overrides: Overrides = new Map()) {
   }
 }
 
-describe("unused files (D152)", () => {
+// Two of these read every file of the repository, which took CI's machine up to
+// the default 5 s and once past it.
+describe("unused files (D152)", { timeout: 30_000 }, () => {
   const result = audit()
 
   it("leaves no file that nothing imports", () => {
