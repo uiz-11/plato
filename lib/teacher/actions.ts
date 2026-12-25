@@ -2,6 +2,7 @@
 // Failures; D41, D46–D50, D55). Every way out of an action is synchronous; the
 // teacher's program runs on its own.
 
+import { MAX_SAY } from "./limits"
 import { randomUUID } from "node:crypto"
 
 import { and, desc, eq, isNotNull, lt } from "drizzle-orm"
@@ -31,7 +32,7 @@ import { entryByClientId } from "./lessons"
 import { classroom } from "./profile"
 import { openTools, type ToolChat } from "./teacher-tools"
 
-export const MAX_SAY = 10_000
+export { MAX_SAY }
 
 export interface ChatDeps {
   db: Db
