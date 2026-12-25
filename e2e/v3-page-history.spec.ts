@@ -211,6 +211,16 @@ test("a part that cannot be loaded says so, and Try again loads it", async ({
   await expect(line).toHaveCount(0)
 })
 
+test("a part that gets no answer says so too", async ({ page }) => {
+  await hold(page)
+  await longChat(page)
+  await scrollTo(page, 0)
+  await expect(page.locator("[data-slot=chat-earlier]")).toHaveText(
+    "Couldn’t load earlier messages · Try again",
+    { timeout: 8_000 }
+  )
+})
+
 test("the down arrow: more than 24 below, its place, and back to the end", async ({
   page,
 }) => {

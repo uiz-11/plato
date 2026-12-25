@@ -53,7 +53,9 @@ export function useEarlier({
     setFailed(false)
     try {
       const res = await fetch(
-        `${BASE}/${encodeURIComponent(chatId)}/messages?before=${first}`
+        `${BASE}/${encodeURIComponent(chatId)}/messages?before=${first}`,
+        // One with no answer by then has not got through (D73).
+        { signal: AbortSignal.timeout(5_000) }
       )
       if (!res.ok) throw new Error()
       const { messages } = (await res.json()) as { messages: EntryView[] }
