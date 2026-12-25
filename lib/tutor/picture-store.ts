@@ -36,6 +36,7 @@ const boxes = new Map<string, InBox>()
 const loose = new Set<string>()
 /** The ids that left the box: a read asked for before that still has them. */
 const left = new Set<string>()
+/** The place of the newest row read or written: the next one comes after it. */
 let lastAt = 0
 
 function set(chatId: string, box: InBox) {
@@ -96,6 +97,7 @@ export interface PictureStore {
   get: () => InBox
   /** Reads back what this device keeps; another tab may have sent some. */
   load: () => Promise<void>
+  /** After `load`, which gives the new one its place. */
   add: (made: Omit<BoxPicture, "id">) => Promise<void>
   remove: (ids: readonly string[]) => void
   /** Removes all this device keeps for the chat, read back or not. */
@@ -123,6 +125,7 @@ export function pictureStore(chatId: string): PictureStore {
         // The page has what it was given.
         for (const p of get().pictures) loose.add(p.id)
       }
+      for (const row of rows) lastAt = Math.max(lastAt, row.at)
       const had = get().pictures
       const kept = rows
         .filter((row) => !left.has(row.id))
@@ -146,8 +149,7 @@ export function pictureStore(chatId: string): PictureStore {
       const picture = { id: makeId(), ...made }
       loose.add(picture.id)
       set(chatId, { ...get(), pictures: [...get().pictures, picture] })
-      lastAt = Math.max(Date.now(), lastAt + 1)
-      const at = lastAt
+      const at = ++lastAt
       try {
         const [data, small] = await Promise.all([
           made.data.arrayBuffer(),

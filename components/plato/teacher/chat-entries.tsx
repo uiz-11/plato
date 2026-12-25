@@ -14,6 +14,7 @@ import { keepEnd } from "@/lib/words/fit"
 import { langOf } from "@/lib/words/lang"
 
 import { ChatProse } from "./chat-prose"
+import { SentPictures, type SentPicture } from "./sent-pictures"
 import { clockIn, dateIn, dayOf, type ChatEntry } from "./chat-view"
 
 const str = (v: unknown) => (typeof v === "string" ? v : "")
@@ -46,14 +47,19 @@ function Piece({ entry }: { entry: ChatEntry }) {
 }
 
 export function ChatEntries({
+  chatId,
   entries,
   zone,
   now,
+  cut,
   children,
 }: {
+  chatId: string
   entries: readonly ChatEntry[]
   zone: string
   now: number
+  /** Plato can't be reached. */
+  cut: boolean
   /** What stands under the last message: the dots or the error line. */
   children?: ReactNode
 }) {
@@ -85,12 +91,21 @@ export function ChatEntries({
                 <small className={WHO}>
                   {keepEnd(`${w["lesson.you"]} ${clockIn(e.at, zone)}`)}
                 </small>
-                <div
-                  lang={langOf(str(e.text))}
-                  className="break-words whitespace-pre-wrap"
-                >
-                  {str(e.text)}
-                </div>
+                {Array.isArray(e.pictures) && (
+                  <SentPictures
+                    chatId={chatId}
+                    pictures={e.pictures as SentPicture[]}
+                    cut={cut}
+                  />
+                )}
+                {str(e.text) && (
+                  <div
+                    lang={langOf(str(e.text))}
+                    className="break-words whitespace-pre-wrap"
+                  >
+                    {str(e.text)}
+                  </div>
+                )}
               </div>
             ) : (
               <div data-entry={e.kind}>

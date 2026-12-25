@@ -4,7 +4,13 @@
 // times; only Send waits.
 
 import { ArrowUpIcon, SquareIcon } from "lucide-react"
-import { useLayoutEffect, useRef, type KeyboardEvent } from "react"
+import {
+  useLayoutEffect,
+  useRef,
+  type ClipboardEventHandler,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react"
 
 import { enterSends } from "@/components/plato/tutor/lesson-box"
 import { useWords } from "@/components/plato/words"
@@ -18,6 +24,13 @@ const hasCursor = () => window.matchMedia("(hover: hover)").matches
 
 export interface ChatBoxProps {
   draft: string
+  /** The + at the bottom left (T006). */
+  add?: ReactNode
+  /** The pictures above the text, or nothing when there are none (T006). */
+  pictures?: ReactNode
+  /** The pictures cannot be sent yet. */
+  waits: boolean
+  onPaste: ClipboardEventHandler
   /** The button: Stop from the moment of sending until the answer ends. */
   stops: boolean
   /** Neither button can be pressed: Plato can't be reached, or nothing to do yet. */
@@ -29,6 +42,10 @@ export interface ChatBoxProps {
 
 export function ChatBox({
   draft,
+  add,
+  pictures,
+  waits,
+  onPaste,
   stops,
   off,
   onChange,
@@ -50,7 +67,7 @@ export function ChatBox({
     box.style.height = ""
   }, [draft])
 
-  const sendOff = off || !/\S/.test(draft)
+  const sendOff = off || waits || (!/\S/.test(draft) && !pictures)
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!enterSends(e, hasCursor())) return
@@ -61,8 +78,10 @@ export function ChatBox({
   return (
     <div
       data-slot="chat-box"
-      className="flex items-end rounded-3xl border bg-background focus-within:ring-3 focus-within:ring-ring/50"
+      className="relative flex flex-wrap items-end overflow-hidden rounded-3xl border bg-background focus-within:ring-3 focus-within:ring-ring/50"
     >
+      {pictures && <div className="w-full min-w-0">{pictures}</div>}
+      {add}
       <textarea
         ref={area}
         aria-label={w["names.yourMessage"]}
@@ -72,7 +91,8 @@ export function ChatBox({
         value={draft}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
-        className="w-full min-w-0 resize-none bg-transparent py-3 pr-1 pl-4 text-base leading-6 outline-none"
+        onPaste={onPaste}
+        className="min-w-0 flex-1 resize-none bg-transparent py-3 pr-1 pl-4 text-base leading-6 outline-none"
       />
       <button
         type="button"

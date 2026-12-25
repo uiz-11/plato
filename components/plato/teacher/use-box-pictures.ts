@@ -28,11 +28,15 @@ const NONE: InBox = { ready: false, pictures: [] }
 
 /**
  * The pictures a paste brings. Words copied with a picture of themselves, as
- * from a table, are words: then there are both plain text and HTML.
+ * from a table, are words: then the HTML beside it has text. A copied picture's
+ * HTML has none, whatever address or file name comes as plain text.
  */
 export function pastedFiles(data: DataTransfer): File[] {
-  const words = ["text/plain", "text/html"].every((t) => data.types.includes(t))
-  return words ? [] : [...data.files]
+  const html = new DOMParser().parseFromString(
+    data.getData("text/html"),
+    "text/html"
+  )
+  return html.body.textContent.trim() ? [] : [...data.files]
 }
 
 export function useBoxPictures(chatId: string) {

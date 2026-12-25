@@ -75,6 +75,9 @@ function Picture({
     MOST.width / picture.width,
     MOST.height / picture.height
   )
+  const [width, height] = [picture.width, picture.height].map((side) =>
+    Math.max(1, Math.round(side * scale))
+  )
   return (
     <Dialog>
       <DialogTrigger
@@ -92,8 +95,8 @@ function Picture({
             style={
               one
                 ? {
-                    width: Math.max(1, Math.round(picture.width * scale)),
-                    aspectRatio: `${picture.width} / ${picture.height}`,
+                    width,
+                    aspectRatio: `${width} / ${height}`,
                   }
                 : undefined
             }
@@ -111,7 +114,9 @@ function Picture({
           />
         )}
       </DialogTrigger>
-      <DialogContent className="w-fit max-w-[calc(100vw-2rem)] gap-0 p-0 sm:max-w-[calc(100vw-2rem)]">
+      {/* Centred by its margins: from the middle of the window, as other
+          dialogs are, it could be only half as wide. */}
+      <DialogContent className="inset-0 top-0 left-0 m-auto h-fit w-fit max-w-[calc(100vw-2rem)] translate-x-0 translate-y-0 gap-0 p-0 sm:max-w-[calc(100vw-2rem)]">
         <DialogTitle className="sr-only">{w["subjects.picture"]}</DialogTitle>
         {/* eslint-disable-next-line @next/next/no-img-element -- behind the passcode, never optimised */}
         <img

@@ -3,17 +3,18 @@
 import { useEffect } from "react"
 
 import { clearGoneDrafts, forgetLesson, unsentIds } from "@/lib/tutor/gone"
+import { chatsWithPictures } from "@/lib/tutor/picture-store"
 
 /** Whether this document has cleared once; a full load starts it again. */
 let cleared = false
 
 /**
  * A page that is shown again, such as the phone app's, has not loaded: it asks
- * Plato which of the chats it keeps unsent text for are gone, and clears only
- * these (v3 D76). A chat made meanwhile is never in the question.
+ * Plato which of the chats it keeps unsent text or pictures for are gone, and
+ * clears only these (v3 D76, D97). A chat made meanwhile is never in the question.
  */
 async function askAndClear() {
-  const ids = new Set<string>()
+  const ids = new Set(await chatsWithPictures())
   for (const storage of [() => localStorage, () => sessionStorage])
     try {
       for (const id of unsentIds(storage())) ids.add(id)
@@ -48,6 +49,7 @@ export function ClearGoneDrafts({ ids }: { ids: string[] }) {
       } catch {
         // A browser that will not give storage has nothing to clear.
       }
+    void askAndClear()
   }, [ids])
   useEffect(() => {
     const shown = () => {
