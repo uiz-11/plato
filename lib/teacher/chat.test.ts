@@ -9,6 +9,7 @@ import { migrate } from "@/lib/db/migrate"
 import { entry, lesson, subject, turn, type TurnState } from "@/lib/db/schema"
 
 import {
+  entriesSince,
   localTime,
   learnerWords,
   messageContent,
@@ -198,6 +199,36 @@ describe("local time (D51)", () => {
 })
 
 describe("reading in parts (D42)", () => {
+  it("reads one chat alone", () => {
+    said("mine", 1)
+    db.insert(lesson)
+      .values({
+        id: "d",
+        subjectId: "s",
+        number: 2,
+        sessionId: "two",
+        endedAt: 1,
+        createdAt: at(0),
+      })
+      .run()
+    db.insert(entry)
+      .values({
+        lessonId: "d",
+        who: "learner",
+        kind: "text",
+        body: JSON.stringify({ text: "another's" }),
+        createdAt: at(1),
+      })
+      .run()
+    expect(partBefore(db, "c").map((e) => e.id)).toEqual([1])
+    expect(entriesSince(db, "c", 0).map((e) => e.id)).toEqual([1])
+    expect([...messagesBefore(db, "c", zone)].map((m) => m.text)).toEqual([
+      "mine",
+    ])
+    expect([...learnerWords(db, "c")]).toEqual(["mine"])
+    expect(given(call("t")).words).toBe("mine")
+  })
+
   it("reads 2,000 messages in parts while new ones arrive", () => {
     // All in one millisecond: the order is by id.
     db.transaction(() => {

@@ -262,8 +262,8 @@ function launch(deps: ChatDeps, lessonId: string, turnId: string): void {
   waiting.set(turnId, lessonId)
   const next: Promise<void> = (last.get(lessonId) ?? Promise.resolve())
     .then(() => {
-      // Stopped or deleted while it waited.
-      if (!waiting.delete(turnId)) return
+      // One stopped or deleted while it waited has no running row to answer.
+      waiting.delete(turnId)
       return answer(deps, lessonId, turnId)
     })
     .catch((error: unknown) => console.error("The teacher's turn:", error))

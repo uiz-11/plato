@@ -262,6 +262,42 @@ describe("failures and Try again", () => {
     expect(world.starts()).toHaveLength(1)
   })
 
+  it.each([
+    ["nothing written", [{ hang: true }], "could_not_reply"],
+    ["a piece written", [piece, { hang: true }], "could_not_finish"],
+  ])("stops an answer at its time, %s", async (_, steps, failure) => {
+    deps.teacher.timeoutMs = 1500
+    const id = chat()
+    await answer(id, "one", { steps })
+    expect(chatState(db, id)!.failure).toBe(failure)
+  })
+
+  it("makes no call by itself after a failure", async () => {
+    const id = chat()
+    await answer(id, "one", { steps: [{ exit: 1 }] })
+    expect(chatState(db, id)!.failure).toBe("could_not_reply")
+    ahead = 300_000
+    tick({ db, now: deps.now } as CallDeps)
+    await idle()
+    expect(world.starts()).toHaveLength(1)
+    expect(turns()).toHaveLength(1)
+  })
+
+  it("carries a message stopped before its first piece", async () => {
+    const id = chat()
+    world.script([{ steps: [{ hang: true }] }])
+    send(id, "one")
+    await hanging()
+    stop(deps, id, turns()[0].id)
+    await idle()
+    await answer(id, "two", { steps: [piece] })
+    expect(world.starts()).toHaveLength(2)
+    expect(fields(world.starts()[1])).toMatchObject({
+      last_answer: { state: "stopped", pieces: [] },
+      unanswered: [{ text: "one" }],
+    })
+  })
+
   it("tries the same message once more, and only the latest failed turn", async () => {
     const id = chat()
     await answer(id, "one", { steps: [{ exit: 1 }] })

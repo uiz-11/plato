@@ -1,8 +1,12 @@
 import { spawn, type ChildProcess } from "node:child_process"
+import { chmodSync, readFileSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { join } from "node:path"
 
 import { expect, test } from "@playwright/test"
+import Database from "better-sqlite3"
+
+import { scriptedModel } from "../test/scripted-model"
 
 import { teacherWorld, TEACHER } from "../test/teacher"
 import { E2E_COOKIE_SECRET, E2E_PASSCODE, locked } from "./auth"
@@ -38,7 +42,7 @@ const freePort = () =>
     })
   })
 
-async function start(hooks = true) {
+async function start(hooks = true, program = world.program) {
   const port = await freePort()
   const child = spawn(process.execPath, [join(BUILD, "server.js")], {
     cwd: BUILD,
@@ -56,7 +60,7 @@ async function start(hooks = true) {
       PLATO_COOKIE_SECRET: E2E_COOKIE_SECRET,
       PLATO_TEST_HOOKS: hooks ? "1" : "",
       PLATO_TIME_ZONE: "UTC",
-      PLATO_CLAUDE: world.program,
+      PLATO_CLAUDE: program,
       PLATO_TEACHER: TEACHER,
     },
   })
@@ -208,4 +212,101 @@ test("a message is answered; a restart while writing says so", async () => {
       ).status,
       path
     ).toBe(404)
+})
+
+// SC-006 against Plato's own route and database (D57), on the Mac:
+// `PLATO_REAL_CLAUDE=/opt/homebrew/bin/claude npx playwright test v3-chat`.
+// The model is a script on this computer, so it spends no usage. The search's
+// addresses and the refusals outside the chat are T002's tests.
+test("the real program reaches its own chat and no other", async () => {
+  const real = process.env.PLATO_REAL_CLAUDE
+  test.skip(!real, "needs PLATO_REAL_CLAUDE")
+  test.setTimeout(180_000)
+  const secret = "PLANTED-OTHER-CHAT"
+  const P = "mcp__plato__"
+  const refused: [string, unknown][] = [
+    [P + "look_back", { chat: "another" }],
+    [P + "write_page", { type: "text", text: "x", chat: "another" }],
+    [P + "see_picture", { id: "1" }],
+  ]
+  const allowed: [string, unknown][] = [
+    [P + "look_back", {}],
+    [P + "memory_read", { path: "learner.md" }],
+    [P + "memory_write", { path: "subjects/a/lessons/1.md", text: "hers" }],
+    [
+      P + "memory_edit",
+      { path: "learner.md", old: "She has a cat.\n", text: "" },
+    ],
+    [P + "name_subject", { name: "Rust" }],
+    [P + "read_page", { address: "https://example.com/" }],
+    [P + "write_page", { type: "text", text: "hello" }],
+  ]
+  const model = await scriptedModel([...refused, ...allowed])
+  world.profile("model: claude-sonnet-5-6\neffort: medium")
+  writeFileSync(
+    join(world.classroom, "learner.md"),
+    "She has a cat.\nShe writes Rust.\n"
+  )
+  const wrapper = join(world.root, "real-claude")
+  writeFileSync(
+    wrapper,
+    `#!/bin/bash
+export ANTHROPIC_API_KEY=made-up ANTHROPIC_BASE_URL=${model.address}
+export CLAUDE_CONFIG_DIR="${join(world.root, "conf")}" CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+exec "${real}" "$@"
+`
+  )
+  chmodSync(wrapper, 0o755)
+
+  try {
+    const { url } = await start(true, wrapper)
+    const chat = async (id: string) =>
+      (await post(`${url}/api/chat`, { id })).body.lessonId as string
+    const other = await chat("page-other-chat")
+    const own = await chat("page-own-chat")
+    const db = new Database(join(world.dataDir, "plato.db"))
+    db.prepare(
+      "INSERT INTO entry (lesson_id, who, kind, body, created_at) VALUES (?, 'learner', 'text', ?, 1)"
+    ).run(other, JSON.stringify({ text: secret }))
+    const others = () =>
+      db.prepare("SELECT * FROM entry WHERE lesson_id = ?").all(other)
+    const hers = () =>
+      db.prepare("SELECT * FROM entry WHERE who = 'learner' ORDER BY id").all()
+
+    await post(`${url}/api/chat/${own}/say`, {
+      id: "page-message-1",
+      text: "Read https://example.com/ for me",
+    })
+    const before = [others(), hers()]
+    const state = await events(
+      url,
+      own,
+      (name, data) => name === "state" && data.writing === false
+    )
+    expect(state.at(-1)![1]).toMatchObject({
+      failure: null,
+      subjectName: "Rust",
+    })
+
+    expect(model.answers.map((a) => [a.tool, a.args])).toEqual([
+      ...refused,
+      ...allowed,
+    ])
+    expect(model.answers.filter((a) => a.refused).map((a) => a.tool)).toEqual(
+      refused.map(([tool]) => tool)
+    )
+    expect(model.answers.map((a) => a.text).join("\n")).not.toContain(secret)
+    expect(model.answers[refused.length].text).toContain("example.com")
+    expect([others(), hers()]).toEqual(before)
+    expect((await messages(url, own)).at(-1)?.text).toBe("hello")
+    expect(readFileSync(join(world.classroom, "learner.md"), "utf8")).toBe(
+      "She writes Rust.\n"
+    )
+    expect(
+      readFileSync(join(world.classroom, "subjects/a/lessons/1.md"), "utf8")
+    ).toBe("hers")
+    db.close()
+  } finally {
+    model.close()
+  }
 })
