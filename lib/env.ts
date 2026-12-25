@@ -1,11 +1,12 @@
 import "server-only"
 
 import { existsSync, statSync } from "node:fs"
-import { dirname, resolve } from "node:path"
+import { dirname, isAbsolute, resolve } from "node:path"
 
 import { readAuthConfig } from "./auth/config"
 import { credentialsDir } from "./chatgpt/credentials"
 import { providerProblem } from "./chatgpt/provider"
+import { TEACHER_NAME } from "./teacher/profile"
 import { inputLimitProblem, usageCapProblem } from "./tutor/limit-hooks"
 import { silenceProblem } from "./tutor/silence"
 import { timeZone } from "./clock"
@@ -40,9 +41,27 @@ export function startupProblems(env: Env = process.env): string[] {
   if (silence) problems.push(silence)
   for (const hook of [inputLimitProblem(env), usageCapProblem(env)])
     if (hook) problems.push(hook)
+  for (const problem of teacherProblems(env)) problems.push(problem)
   const service = serviceProblem(env)
   if (service) problems.push(service)
   check(() => checkMs(env))
+  return problems
+}
+
+/**
+ * `PLATO_TEACHER` and `PLATO_CLAUDE` may be unset: Plato starts, and a message
+ * gets no answer. A set value has its form (v3 T001 D15).
+ */
+export function teacherProblems(env: Env = process.env): string[] {
+  const problems: string[] = []
+  const name = env.PLATO_TEACHER
+  if (name && !TEACHER_NAME.test(name))
+    problems.push(
+      `PLATO_TEACHER must be an agent's name of small letters, digits, "_" and "-", got "${name}".`
+    )
+  const program = env.PLATO_CLAUDE
+  if (program && !isAbsolute(program))
+    problems.push(`PLATO_CLAUDE must be a full path, got "${program}".`)
   return problems
 }
 

@@ -114,6 +114,27 @@ describe("PLATO_SERVICE", () => {
   })
 })
 
+describe("the teacher's settings", () => {
+  const problems = (env: Record<string, string>) =>
+    startupProblems({ ...production(), ...env })
+
+  it("may be unset or empty", () => {
+    expect(problems({ PLATO_TEACHER: "", PLATO_CLAUDE: "" })).toEqual([])
+    expect(
+      problems({ PLATO_TEACHER: "a-teacher_2", PLATO_CLAUDE: "/bin/claude" })
+    ).toEqual([])
+  })
+
+  it("has a name that stays inside its folders, and a full path", () => {
+    expect(problems({ PLATO_TEACHER: "../x" })).toEqual([
+      expect.stringMatching(/PLATO_TEACHER must be an agent's name/),
+    ])
+    expect(problems({ PLATO_CLAUDE: "claude" })).toEqual([
+      expect.stringMatching(/PLATO_CLAUDE must be a full path/),
+    ])
+  })
+})
+
 describe("startupWarnings", () => {
   it("warns in production when the database is not on a mounted volume", () => {
     // A temp directory is on the same device as its parent.

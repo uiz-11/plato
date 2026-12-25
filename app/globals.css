@@ -261,6 +261,63 @@
 .plato-prose p {
   overflow-wrap: anywhere;
 }
+/* A block of code in the chat (v3 wireframes C; T005): a bar with the
+   language and Copy, over the code. Lessons keep the plain `pre` above. */
+.plato-code {
+  --code-keyword: #1d4fc4;
+  --code-type: #6b3fa0;
+  --code-string: #1a6b35;
+  --code-number: #9a4a00;
+  --code-comment: #666666;
+  @apply relative my-3 rounded-md border bg-muted;
+}
+.dark .plato-code {
+  --code-keyword: #8ab4ff;
+  --code-type: #c9a8f0;
+  --code-string: #8fd19e;
+  --code-number: #f0b27a;
+  --code-comment: #a8a8a8;
+}
+.plato-code-bar {
+  @apply flex items-center justify-between border-b px-3 py-1 text-xs;
+  color: var(--code-comment);
+}
+.plato-prose .plato-code pre {
+  @apply m-0 bg-transparent;
+}
+/* It fades at the right while there is more to scroll to. */
+.plato-code[data-more]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  top: 1.75rem;
+  width: 3.5rem;
+  border-radius: 0 0 calc(var(--radius) - 2px) 0;
+  background: linear-gradient(to right, transparent, var(--muted) 85%);
+  pointer-events: none;
+}
+/* Five colours; any other part keeps the text's (D83). */
+.plato-code :is(.hljs-keyword, .hljs-literal, .hljs-name) {
+  color: var(--code-keyword);
+}
+.plato-code :is(.hljs-type, .hljs-built_in, .hljs-title.class_) {
+  color: var(--code-type);
+}
+.plato-code :is(.hljs-string, .hljs-regexp, .hljs-char) {
+  color: var(--code-string);
+}
+.plato-code .hljs-number {
+  color: var(--code-number);
+}
+.plato-code :is(.hljs-comment, .hljs-quote) {
+  color: var(--code-comment);
+}
+/* A variable inside a string is not the string around it. */
+.plato-code .hljs-subst {
+  color: var(--foreground);
+}
+
 /* Plato's one focus style: full-strength ring, as thick as the stock
    components' (base-nova ring-3). */
 @utility focus-ring {
