@@ -399,7 +399,7 @@ describe("unused files (D152)", () => {
         "by path": 9,
         "config": 11,
         "mac": 3,
-        "next": 42,
+        "next": 44,
         "package.json": 3,
       }
     `)

@@ -44,6 +44,13 @@ export function chatServer() {
   })
   test.afterEach(async () => {
     for (const c of children) c.kill("SIGKILL")
+    // A teacher that hangs outlives a server that was killed.
+    for (const { pid, hanging } of world.starts()) {
+      if (!hanging) continue
+      try {
+        process.kill(pid, "SIGKILL")
+      } catch {} // already ended
+    }
     await world.close()
   })
 

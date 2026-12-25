@@ -4,9 +4,9 @@ import { homedir } from "node:os"
 import { dirname } from "node:path"
 
 import { now, timeZone } from "@/lib/clock"
+import { testHooksEnabled } from "@/lib/test-hooks"
 import { dbPath, getDb } from "@/lib/db/client"
 import { backupRunning } from "@/lib/db/daily-backup"
-import { testHooksEnabled } from "@/lib/test-hooks"
 
 import { platoFolderOf } from "../tutor/staged-folder"
 import type { ChatDeps } from "./actions"
@@ -22,6 +22,10 @@ export function chatDeps(): ChatDeps {
     teacher: {
       program: process.env.PLATO_CLAUDE || PROGRAM,
       teacher: process.env.PLATO_TEACHER,
+      // A test does not wait 3 minutes to see an answer run out of time.
+      timeoutMs:
+        (testHooksEnabled() && Number(process.env.PLATO_ANSWER_MS)) ||
+        undefined,
       home: homedir(),
       dataDir: dirname(dbPath()),
     },

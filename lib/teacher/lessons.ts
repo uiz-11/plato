@@ -53,6 +53,12 @@ export function lessonIds(db: Db): string[] {
     .map((l) => l.id)
 }
 
+/** Those of `ids` that are no lesson and no chat. */
+export function goneOf(db: Db, ids: readonly string[]): string[] {
+  const have = new Set(lessonIds(db))
+  return ids.filter((id) => !have.has(id))
+}
+
 export function getLesson(db: Db, id: string) {
   return db.select().from(lesson).where(eq(lesson.id, id)).get() ?? null
 }

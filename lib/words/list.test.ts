@@ -13,6 +13,11 @@ const NOT_LINES = [
   { section: "B1", en: "The phone’s own keyboard" },
   { section: "B13", en: "A note’s title · Plato" },
   { section: "B13", en: "Any other page" },
+  // The phone app's own words: iOS shows them from the app's files (v3 D60).
+  {
+    section: "v3 F",
+    en: "Plato uses the camera to take pictures for your messages.",
+  },
   {
     section: "B15",
     en: "Plato, ChatGPT, Tailscale, a subject’s own title, what the tutor writes, what the learner writes, ChatGPT’s own pages",
@@ -108,7 +113,7 @@ describe("the list and the wireframes' B", () => {
       (r) => r.zh === "–" || r.zh.startsWith("<") || r.section === "B15"
     )
     expect(skipped.map((r) => ({ section: r.section, en: r.en }))).toEqual(
-      NOT_LINES
+      NOT_LINES.filter((n) => n.section.startsWith("B"))
     )
   })
 
@@ -243,6 +248,7 @@ describe("the writing rules (FR-005)", () => {
         a: line("Button", "x", "打开 istio.io"),
         b: line("Sentence", "x", "点“开始学习”，选下一步学什么。"),
         c: line("State", "x", "打字或语音输入…"),
+        e: line("State", "x", "额度已用完，16:00 恢复"),
         d: line("State", "x", "用 don't 的方式"),
       })
     ).toEqual([])

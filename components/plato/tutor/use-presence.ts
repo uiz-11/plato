@@ -14,13 +14,27 @@ import { isGone } from "@/lib/tutor/gone"
 export const SIGN_EVERY_MS = 20_000
 export const ACTIVE_FOR_MS = 5 * 60_000
 
-const post = (lessonId: string, action: "here" | "leave", keepalive = false) =>
-  fetch(`/api/lessons/${encodeURIComponent(lessonId)}/${action}`, {
+const post = (
+  base: string,
+  lessonId: string,
+  action: "here" | "leave",
+  keepalive = false
+) =>
+  fetch(`${base}/${encodeURIComponent(lessonId)}/${action}`, {
     method: "POST",
     keepalive,
     headers: { "content-type": "application/json" },
     body: "{}",
   }).catch(() => {})
+
+/** What differs for a chat (v3 D45): its address, its words for "gone", no leave. */
+export interface PresenceOf {
+  base: string
+  isGone: (res: Response) => Promise<boolean>
+  leaves: boolean
+}
+
+const LESSON: PresenceOf = { base: "/api/lessons", isGone, leaves: true }
 
 // A leave waits one tick, so that a page that is mounted again at once (React's
 // development remount) does not leave.
@@ -33,7 +47,8 @@ const pending = new Map<string, ReturnType<typeof setTimeout>>()
 export function usePresence(
   lessonId: string,
   on: boolean,
-  onGone: () => void = () => {}
+  onGone: () => void = () => {},
+  of: PresenceOf = LESSON
 ): () => void {
   const active = useRef(0)
   const gone = useRef(onGone)
@@ -58,8 +73,8 @@ export function usePresence(
         document.visibilityState === "visible" &&
         Date.now() - active.current <= ACTIVE_FOR_MS
       )
-        void post(lessonId, "here").then(async (res) => {
-          if (res && (await isGone(res))) gone.current()
+        void post(of.base, lessonId, "here").then(async (res) => {
+          if (res && (await of.isGone(res))) gone.current()
         })
     }
     sign()
@@ -70,15 +85,16 @@ export function usePresence(
     return () => {
       clearInterval(timer)
       for (const e of events) window.removeEventListener(e, mark, true)
+      if (!of.leaves) return
       pending.set(
         lessonId,
         setTimeout(() => {
           pending.delete(lessonId)
-          void post(lessonId, "leave", true)
+          void post(of.base, lessonId, "leave", true)
         }, 0)
       )
     }
-  }, [lessonId, on, mark])
+  }, [lessonId, on, mark, of])
 
   return mark
 }
