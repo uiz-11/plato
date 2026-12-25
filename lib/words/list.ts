@@ -185,7 +185,7 @@ export const LIST = {
     "Title",
     (name: string) => `Delete “${name}”?`,
     (name) => `删除“${name}”？`,
-    [["<name>"]]
+    [["<name>"], ["Rust"]]
   ),
   "subject.itsOutlineLessonsNotes": line(
     "Sentence",
@@ -685,4 +685,90 @@ export const LIST = {
       ],
     ]
   ),
+
+  // v3: the chat and Subjects, the wireframes' F (D60). Lines that stay as
+  // they were keep their keys above.
+  "chat.teacher": line("Title", "Teacher", "老师"),
+  "chat.typeAMessage": line("State", "Type a message", "输入消息"),
+  "chat.copy": line("Button", "Copy", "复制"),
+  "chat.copied": line("State", "Copied", "已复制"),
+  "chat.terminal": line("Title", "Terminal", "终端"),
+  "chat.couldntLoadEarlier": line(
+    "State",
+    "Couldn’t load earlier messages · Try again",
+    "加载失败 · 重试"
+  ),
+  "chat.couldntReply": line(
+    "State",
+    "Your teacher couldn’t reply · Try again",
+    "回复失败 · 重试"
+  ),
+  "chat.couldntFinish": line(
+    "State",
+    "Your teacher couldn’t finish · Try again",
+    "回复中断 · 重试"
+  ),
+  "chat.usageResetsAt": fn(
+    "State",
+    (time: string) => `Usage limit reached. Resets at ${time} · Try again`,
+    (time) => `额度已用完，${time} 恢复 · 重试`,
+    [["16:00"]]
+  ),
+  "chat.usageResetsOn": fn(
+    "State",
+    (day: { month: number; day: number }, time: string) =>
+      `Usage limit reached. Resets ${dayEn(day)} at ${time} · Try again`,
+    (day, time) => `额度已用完，${dayZh(day)} ${time} 恢复 · 重试`,
+    [[{ month: 12, day: 28 }, "16:00"]]
+  ),
+  "chat.usageReached": line(
+    "State",
+    "Usage limit reached · Try again",
+    "额度已用完 · 重试"
+  ),
+  "chat.signedOut": line(
+    "State",
+    "Claude is signed out. Sign in on your computer · Try again",
+    "Claude 未登录，请在电脑上登录 · 重试"
+  ),
+  "chat.onlyPictures": line(
+    "Message",
+    "Only pictures can be sent.",
+    "仅支持发送图片"
+  ),
+  "chat.cantReadPicture": line(
+    "Message",
+    "Can’t read this picture. Choose another.",
+    "无法读取该图片，请更换"
+  ),
+  "chat.pictureTooLong": line(
+    "Message",
+    "Picture too long. Send it in parts.",
+    "图片过长，请分段截图"
+  ),
+  "chat.upToFourPictures": line(
+    "Message",
+    "You can send up to 4 pictures at a time.",
+    "每条消息最多 4 张图片"
+  ),
+  "subjects.title": line("Title", "Subjects", "课程"),
+  "subjects.itsChatAndPictures": line(
+    "Sentence",
+    "Its chat and pictures will be deleted. This can’t be undone.",
+    "聊天记录和图片会一起删除，删除后无法恢复。"
+  ),
+  "subjects.memoryNotAffected": line(
+    "Sentence",
+    "Your teacher’s memory is not affected.",
+    "老师的记忆不受影响。"
+  ),
+  "subjects.picture": line("State", "Picture", "图片"),
+  "subjects.diagram": line("State", "Diagram", "图示"),
+  "subjects.formula": line("State", "Formula", "公式"),
+  "subjects.code": line("State", "Code", "代码"),
+  "names.addPictures": line("Button", "Add pictures", "添加图片"),
+  "names.removePicture": line("Button", "Remove picture", "移除图片"),
+  "names.openPicture": line("Button", "Open picture", "查看图片"),
+  "names.latestMessages": line("Button", "Latest messages", "回到最新消息"),
+  "names.backToSubjects": line("Button", "Back to Subjects", "返回课程列表"),
 }
