@@ -64,15 +64,16 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
     - `see_picture` gives a picture of this chat and of no other.
     - SC-007's search and its line on restoring, with a picture.
     - Without the gate's setting, a picture's address answers not-found.
-  - The page's half, which starts on the server's half and T004's first pull request, and merges after T004's second. Settle in `decisions.md` before starting: how a picture is made smaller in the browser.
+  - The page's half, which starts on the server's half and T004's first pull request, and merges after T004's second and T008. Settle in `decisions.md` before starting: how a picture is made smaller in the browser.
     - SC-005 but its lines on the phone app; SC-007's and SC-003's lines on an unsent picture.
     - A phone screenshot of 1179 × 2556 full of code in 11 pt arrives at most 1 MB, and goes through the real program to a scripted model, and QA reads every line of the picture as that model was given it (the program makes a picture of about 500 KB or more smaller itself: T001 D19), `l1I|O0` and full-width Chinese marks included; the picture is in the pull request. JPEG quality is never under 0.8: a picture still too large loses size, not quality.
     - Every rule of the wireframes' D, and of A on pictures, on the computer and at 390 and 320 px.
+    - On Subjects, a last message that is only a picture shows its word (wireframes B).
     - A picture of 5000 × 1000 is sent.
     - 4 pictures of 1 MB at 5 Mbit/s arrive with no line about the connection. An answer to **Send** is lost, a picture is changed and the message sent again: both messages are there, each with its own picture.
     - SC-002's checks at phone speed, on the Mac, with the numbers in the pull request; in CI, that no picture far from the screen is fetched.
 - [x] T007 [P] [US3] The phone app's two changes (plan: [The phone app](plan.md#the-phone-app)). The words of the camera's reason are in the wireframes' list (F) before it starts. Settle in `decisions.md` before starting: the name of the CSS variable. Verify, in the Simulator: the Debug and the Release build both hold the reason for the camera in both languages; the variable is 0 on a phone with a home bar and 16 on one without, on the first page after a cold start, with the keyboard open and closed, and after a page change; against v2.3 every UI test passes and the screenshots at both widths equal the present app's.
-- [ ] T008 [US1] Subjects, Settings and deleting (plan: [Upgrade and switching over](plan.md#upgrade-and-switching-over); wireframes B for Subjects, and G). It starts on T003 and T004's decision on the word list, and merges after T004's first pull request, whose page holds the menu and the box. Behind the gate, beside Today and today's Settings. Verify: SC-001's lines on the Subjects page; every rule of the wireframes' G, and of B on Subjects, on the computer and at 390 and 320 px: a long name is cut and the time is not, the order, the last message and the time of each kind of row, the menu and the question before deleting. Settings holds the language only, and one that cannot be saved shows its line. "Page not found" leads back to Subjects.
+- [ ] T008 [US1] Subjects, Settings and deleting (plan: [Upgrade and switching over](plan.md#upgrade-and-switching-over); wireframes B for Subjects, and G). It starts on T003 and T004's decision on the word list, and merges after T004's first pull request, whose page holds the menu and the box. Behind the gate, beside Today and today's Settings. Verify: SC-001's lines on the Subjects page; every rule of the wireframes' G, and of B on Subjects, on the computer and at 390 and 320 px: a long name is cut and the time is not, the order, the last message and the time of each kind of row but a picture's, the menu and the question before deleting. Settings holds the language only, and one that cannot be saved shows its line. "Page not found" leads back to Subjects.
 
 ## Phase 3 — Switching over
 
@@ -82,9 +83,10 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-009. No English word on a page says tutor. No page or address leads to a lesson, a note or an outline.
   - FR-014: a signal 4:50 old holds the upgrade and one 5:10 old does not.
   - The README's steps for going back, and its line on ChatGPT's own settings.
-  - No request goes to ChatGPT. A copy of v2.3 data, signed in, has a lesson that waits for its note and one that waits to be prepared. The worker of v2.3 sends a request for each. After the upgrade the worker looks three times and sends none. It also sends none when the same rows and the sign-in are put back after the start.
+  - No request goes to ChatGPT. A copy of v2.3 data, signed in, has a lesson that waits for its note and one that waits to be prepared. The test records every outgoing connection of the server's process, to any host but Plato itself. On v2.3 the record holds a request for each of the two. On v3 it holds nothing, from the start until the worker has looked three times, which is asserted, and Subjects and Settings were opened. It also holds nothing when the same rows and the sign-in are put back after the start.
   - `/auth/callback` is like any address that does not exist: without the passcode it leads to `/unlock`, and with it the answer is not-found. `chatgpt:connect` is gone from both ends.
-  - A removal that fails stops the start, before the worker has looked once.
+  - Each of the four behaviours the plan names (The browser tests) has a test of the chat before an old browser test of it goes.
+  - A removal that fails stops the start, before the daily backup has begun and the worker has looked once.
   - The README and `docs/deployment.md` have no step for Docker, and say that v3 does not run in it. The steps for backups and restoring work on the Mac service as written.
 
 ## Phase 4 — The release
@@ -101,7 +103,7 @@ T010 and T011 can be written once T009 is merged. They merge after T012's upgrad
 
 - [ ] T011 The Docker files (plan: [Removing the Docker install](plan.md#removing-the-docker-install)). Needs T009, and T012's upgrade to merge. Verify: each check the plan names runs in CI against the built server, and fails when what it checks is broken.
 - [ ] T010 The old code (plan: [Removing the old code](plan.md#removing-the-old-code)). Needs T011, whose Docker steps use some of it, and T012's upgrade to merge. Verify:
-  - The behaviours the plan names have a test of the chat; nothing imports what is gone; no folder is called `tutor`.
+  - Nothing imports what is gone; no folder is called `tutor`.
   - The upgrade of T009 still passes from a copy of v2.3 data.
   - Made-up v3 data, with chats, pictures, a failed answer and a renamed subject, is upgraded from T012's release: every row of them is the same.
   - The tests of T001 and T002 on the program's arguments, the tools' definitions and the check pass with no change but the paths of imports.
@@ -120,7 +122,7 @@ T010 and T011 can be written once T009 is merged. They merge after T012's upgrad
 | T004, second       | T004, first                                   |
 | T005               | none                                          |
 | T006, the server's | T003                                          |
-| T006, the page's   | T006, the server's; T004, second, to merge    |
+| T006, the page's   | T006, the server's; T004, T008, to merge      |
 | T007               | none                                          |
 | T008               | T003, T004's word list; T004, first, to merge |
 | T009               | T004, T005, T006, T008                        |
