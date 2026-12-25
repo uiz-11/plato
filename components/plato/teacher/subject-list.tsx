@@ -1,0 +1,55 @@
+// The rows of the Subjects page (v3 T008; wireframes B).
+
+import Link from "next/link"
+
+import type { SubjectRow } from "@/lib/teacher/subjects"
+import { words, type Language } from "@/lib/words"
+
+export interface SubjectItem extends SubjectRow {
+  /** Today's rows show the time, older ones the day. */
+  time: string
+}
+
+function lineOf(last: SubjectRow["last"], language: Language): string {
+  const w = words(language)
+  if (!last) return ""
+  if ("kind" in last) return w[`subjects.${last.kind}`]
+  if (last.by === "teacher") return last.text
+  // The word list has "You"; the colon is each language's own (D107).
+  return `${w["lesson.you"]}${language === "zh" ? "：" : ": "}${last.text}`
+}
+
+export function SubjectList({
+  items,
+  language,
+}: {
+  items: SubjectItem[]
+  language: Language
+}) {
+  const w = words(language)
+  return (
+    <ul className="flex flex-col divide-y">
+      {items.map((s) => (
+        <li key={s.id}>
+          <Link
+            href={`/chat/${s.chatId}`}
+            className="flex min-h-11 flex-col rounded-md py-3 focus-ring"
+          >
+            <span className="flex items-baseline gap-3">
+              <span className="min-w-0 flex-1 truncate text-base font-semibold">
+                {s.name ?? w["names.newSubject"]}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {s.time}
+              </span>
+            </span>
+            {/* A row with no message keeps the line's height. */}
+            <span className="h-5 truncate text-sm leading-5 text-muted-foreground">
+              {lineOf(s.last, language)}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
