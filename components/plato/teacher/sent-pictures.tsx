@@ -120,7 +120,7 @@ function Picture({
           dialogs are, it could be only half as wide. */}
       <DialogContent
         showCloseButton={false}
-        className="inset-0 top-0 left-0 m-auto h-fit w-fit max-w-[calc(100vw-2rem)] translate-x-0 translate-y-0 gap-0 p-0 sm:max-w-[calc(100vw-2rem)]"
+        className="inset-0 top-0 left-0 m-auto bg-transparent h-fit w-fit max-w-[calc(100vw-2rem)] translate-x-0 translate-y-0 gap-0 p-0 sm:max-w-[calc(100vw-2rem)]"
       >
         <DialogTitle className="sr-only">{w["subjects.picture"]}</DialogTitle>
         {/* eslint-disable-next-line @next/next/no-img-element -- behind the passcode, never optimised */}

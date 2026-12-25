@@ -28,6 +28,7 @@ interface Row extends Size {
 
 const NAME = "plato.pictures"
 const ROWS = "unsent"
+const OPEN_MS = 3000
 const NOTHING: InBox = { ready: false, pictures: [] }
 
 const listeners = new Set<() => void>()
@@ -51,8 +52,20 @@ function open(): Promise<IDBDatabase> {
       asked.result
         .createObjectStore(ROWS, { keyPath: "id" })
         .createIndex("chatId", "chatId")
-    asked.onsuccess = () => ok(asked.result)
-    asked.onerror = () => fail(asked.error)
+    // WebKit can leave this unanswered. The browser then keeps nothing, or
+    // nothing could be sent: what the box holds would never be known.
+    const late = setTimeout(() => {
+      fail(new Error("IndexedDB did not answer"))
+      asked.onsuccess = () => asked.result.close()
+    }, OPEN_MS)
+    asked.onsuccess = () => {
+      clearTimeout(late)
+      ok(asked.result)
+    }
+    asked.onerror = () => {
+      clearTimeout(late)
+      fail(asked.error)
+    }
   })
 }
 

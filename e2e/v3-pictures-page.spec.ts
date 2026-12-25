@@ -453,29 +453,31 @@ test("pictures not sent are still there, in order, after the page is closed @web
   await expect(inBox(again)).toHaveCount(0)
 })
 
-test("a browser that keeps nothing still sends the pictures of the open page", async ({
-  page,
-}) => {
-  server.world.script(answers(1))
-  await page.addInitScript(() => {
-    IDBFactory.prototype.open = () => {
-      throw new DOMException("no", "SecurityError")
-    }
+for (const how of ["refuses", "never answers"] as const)
+  test(`a browser whose storage ${how} keeps nothing and still sends the pictures of the open page`, async ({
+    page,
+  }) => {
+    server.world.script(answers(1))
+    await page.addInitScript((how) => {
+      IDBFactory.prototype.open = () => {
+        if (how === "refuses") throw new DOMException("no", "SecurityError")
+        return {} as IDBOpenDBRequest
+      }
+    }, how)
+    await open(page)
+    await choose(page, pngFile(10, 20))
+    await expect(inBox(page)).toHaveCount(1, { timeout: 15_000 })
+    // The page is shown again: it still has what it was given.
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange"))
+    )
+    await choose(page, pngFile(30, 20))
+    await expect(inBox(page)).toHaveCount(2, { timeout: 15_000 })
+    await sendButton(page).click()
+    await idle(page, 1)
+    expect(givenTo(0).map((p) => p.width)).toEqual([10, 30])
+    await expect(inBox(page)).toHaveCount(0)
   })
-  await open(page)
-  await choose(page, pngFile(10, 20))
-  await expect(inBox(page)).toHaveCount(1)
-  // The page is shown again: it still has what it was given.
-  await page.evaluate(() =>
-    document.dispatchEvent(new Event("visibilitychange"))
-  )
-  await choose(page, pngFile(30, 20))
-  await expect(inBox(page)).toHaveCount(2)
-  await sendButton(page).click()
-  await idle(page, 1)
-  expect(givenTo(0).map((p) => p.width)).toEqual([10, 30])
-  await expect(inBox(page)).toHaveCount(0)
-})
 
 /** The chats this device keeps pictures for. */
 const keptFor = (page: Page) =>
@@ -879,3 +881,57 @@ test("a picture that could not be fetched comes when Plato is back", async ({
     )
     .toBe(100)
 })
+
+/** Top to bottom: the pictures, the text, then the two buttons. */
+const layout = (page: Page) =>
+  page.locator("[data-slot=chat-box]").evaluate((b) => {
+    const of = (s: string) => b.querySelector(s)!.getBoundingClientRect()
+    const text = of("textarea")
+    const add = of("[aria-label='Add pictures']")
+    const thumb = b.querySelector("[data-slot=chat-box-pictures] img")
+    return {
+      rows: add.top >= text.bottom - 5 ? 2 : 1,
+      pictured: thumb
+        ? thumb.getBoundingClientRect().bottom <= text.top + 1
+        : null,
+    }
+  })
+
+for (const phone of [false, true])
+  test.describe(phone ? "on a phone" : "on a computer", () => {
+    if (phone)
+      test.use({
+        viewport: { width: 320, height: 700 },
+        hasTouch: true,
+        isMobile: true,
+      })
+
+    test("a picture makes the box two rows, above the text, and no longer once it is gone @webkit", async ({
+      page,
+    }) => {
+      await open(page)
+      expect(await layout(page)).toEqual({ rows: 1, pictured: null })
+      await choose(page, pngFile(200, 100))
+      await expect(inBox(page)).toHaveCount(1)
+      // No cursor in the box, and no words.
+      await expect(box(page)).not.toBeFocused()
+      expect(await layout(page)).toEqual({ rows: 2, pictured: true })
+      await removeButtons(page).click()
+      await expect(inBox(page)).toHaveCount(0)
+      expect(await layout(page)).toEqual({ rows: 1, pictured: null })
+
+      // Words that fit: a picture still makes two rows.
+      await box(page).fill("short")
+      await box(page).blur()
+      await choose(page, pngFile(200, 100))
+      await expect(inBox(page)).toHaveCount(1)
+      expect(await layout(page)).toEqual({ rows: 2, pictured: true })
+      await removeButtons(page).click()
+      await expect(inBox(page)).toHaveCount(0)
+      // A phone holds two rows for the words. A computer's fit in one.
+      expect(await layout(page)).toEqual({
+        rows: phone ? 2 : 1,
+        pictured: null,
+      })
+    })
+  })

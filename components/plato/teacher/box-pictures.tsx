@@ -28,7 +28,8 @@ export function AddPictures({ onAdd }: { onAdd: (files: File[]) => void }) {
         type="button"
         aria-label={w["names.addPictures"]}
         onClick={() => input.current?.click()}
-        className="flex size-11 shrink-0 items-center justify-center rounded-full focus-ring"
+        // In two rows it is level with Send, in a row 40 high.
+        className="flex size-11 shrink-0 items-center justify-center rounded-full focus-ring group-data-two/box:-mt-1"
       >
         <PlusIcon className="size-5" />
       </button>
