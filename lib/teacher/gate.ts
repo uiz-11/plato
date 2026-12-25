@@ -69,9 +69,11 @@ export async function saidOf(request: Request): Promise<Said | null> {
             : Buffer.from(await f.arrayBuffer())
         )
     )
+  const text = form.get("text")
   return {
     id: form.get("id"),
-    text: form.get("text"),
+    // A form sends every line break as CRLF; the page's words have only LF.
+    text: typeof text === "string" ? text.replaceAll("\r\n", "\n") : text,
     pictures: await files("picture"),
     smalls: await files("small"),
   }

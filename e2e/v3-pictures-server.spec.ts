@@ -100,7 +100,9 @@ test("the teacher is given a message's pictures, the unanswered ones too, and th
   const alone = [jpeg(800, 600, { mark: "E" })]
   s.world.script([FAILS, FAILS, FAILS, answers("done")])
 
-  expect((await say(url, chat, "page-m-1", "Four", four)).status).toBe(200)
+  expect(
+    (await say(url, chat, "page-m-1", "Four\nin two lines", four)).status
+  ).toBe(200)
   expect((await idle(chat)).failure).not.toBeNull()
   expect((await say(url, chat, "page-m-2", "", alone)).status).toBe(200)
   const failed = await idle(chat)
@@ -112,11 +114,11 @@ test("the teacher is given a message's pictures, the unanswered ones too, and th
   const [first, second, again] = s.world.starts()
   const ids = ["1", "2", "3", "4"]
   expect(fieldsOf(first).pictures).toEqual(ids)
-  expect(givenTo(first)).toEqual(["Four", ...lines(ids, four)])
+  expect(givenTo(first)).toEqual(["Four\nin two lines", ...lines(ids, four)])
   const both = [...lines(["5"], alone), ...lines(ids, four)]
   expect(fieldsOf(second)).toMatchObject({
     pictures: ["5"],
-    unanswered: [{ text: "Four", pictures: ids }],
+    unanswered: [{ text: "Four\nin two lines", pictures: ids }],
   })
   expect(givenTo(second)).toEqual(both)
   expect(fieldsOf(again).pictures).toEqual(["5"])

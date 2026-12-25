@@ -277,7 +277,7 @@ describe("the form (D88, D90)", () => {
       await saidOf(
         form([
           ["id", "page-id-1"],
-          ["text", "它\r\nis “it”"],
+          ["text", "它\n\nis “it”\n"],
           ["picture", a],
           ["small", c],
           ["picture", b],
@@ -286,7 +286,7 @@ describe("the form (D88, D90)", () => {
       )
     ).toEqual({
       id: "page-id-1",
-      text: "它\r\nis “it”",
+      text: "它\n\nis “it”\n",
       pictures: [a, b],
       smalls: [c, d],
     })
