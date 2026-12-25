@@ -2,10 +2,12 @@
 
 // The pictures of a sent message (v3 D99; wireframes D and D1).
 
+import { XIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogTitle,
   DialogTrigger,
@@ -116,7 +118,10 @@ function Picture({
       </DialogTrigger>
       {/* Centred by its margins: from the middle of the window, as other
           dialogs are, it could be only half as wide. */}
-      <DialogContent className="inset-0 top-0 left-0 m-auto h-fit w-fit max-w-[calc(100vw-2rem)] translate-x-0 translate-y-0 gap-0 p-0 sm:max-w-[calc(100vw-2rem)]">
+      <DialogContent
+        showCloseButton={false}
+        className="inset-0 top-0 left-0 m-auto h-fit w-fit max-w-[calc(100vw-2rem)] translate-x-0 translate-y-0 gap-0 p-0 sm:max-w-[calc(100vw-2rem)]"
+      >
         <DialogTitle className="sr-only">{w["subjects.picture"]}</DialogTitle>
         {/* eslint-disable-next-line @next/next/no-img-element -- behind the passcode, never optimised */}
         <img
@@ -127,6 +132,15 @@ function Picture({
           data-slot="chat-picture-large"
           className="h-auto max-h-[calc(100svh-2rem)] w-auto max-w-full rounded-xl object-contain"
         />
+        {/* On a ground of its own: the picture under it can have any colour. */}
+        <DialogClose
+          aria-label={w["names.close"]}
+          className="group absolute top-0 right-0 flex size-11 items-center justify-center outline-none"
+        >
+          <span className="flex size-7 items-center justify-center rounded-full border border-foreground bg-background group-focus-visible:ring-3 group-focus-visible:ring-ring/50">
+            <XIcon className="size-4" />
+          </span>
+        </DialogClose>
       </DialogContent>
     </Dialog>
   )
