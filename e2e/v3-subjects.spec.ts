@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { axe } from "./audit"
 import Database from "better-sqlite3"
 
 import { newChat } from "./v3-harness"
@@ -301,6 +302,19 @@ for (const width of [1280, 390, 320]) {
     expect([box.width, box.height]).toEqual([44, 44])
     expect(width - (box.x + box.width)).toBe(8)
 
+    // By keyboard: the menu, the question with Cancel focused, and back.
+    await button.press("Enter")
+    await expect(
+      page.getByRole("menuitem", { name: "Delete subject…" })
+    ).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused()
+    // Faded in: axe reads a half-drawn dialog as low contrast.
+    await expect(page.getByRole("alertdialog")).toHaveCSS("opacity", "1")
+    expect(await axe(page)).toEqual([])
+    await page.keyboard.press("Escape")
+    await expect(button).toBeFocused()
+
     const dialog = await openMenu(page)
     await expect(dialog.getByRole("heading")).toHaveText("Delete “Rust”?")
     await expect(dialog).toContainText(
@@ -359,6 +373,25 @@ test("a delete that fails says so, and the question asks about the name shown", 
   await expect(dialog.getByRole("alert")).toBeVisible()
   await expect(page).toHaveURL(`${plato.url}/chat/chat-new`)
   expect(count()).toBe(1)
+})
+
+test("a delete whose answer is lost, then Cancel, goes to Subjects and says so", async ({
+  page,
+}) => {
+  seed(plato.db, "rust", "Rust", NOW)
+  await page.route("**/api/subjects/rust/delete", async (route) => {
+    await route.fetch()
+    // The stream tells the page first.
+    await new Promise((ok) => setTimeout(ok, 3000))
+    await route.abort()
+  })
+  await page.goto(`${plato.url}/chat/chat-rust`)
+  const dialog = await openMenu(page)
+  await dialog.getByRole("button", { name: "Delete subject" }).click()
+  await expect(dialog.getByRole("alert")).toBeVisible()
+  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await expect(page).toHaveURL(`${plato.url}/chat`)
+  await expect(toasts(page)).toContainText("deleted")
 })
 
 test("an unknown chat is Page not found, which leads back to Subjects", async ({

@@ -274,6 +274,8 @@ export function ChatPage({
           }
           page={`/chat/${chatId}`}
           list="/chat"
+          // Only a delete wakes it: the subject is gone, though no answer said so.
+          onMissed={onDeleted}
           className="size-11"
         />
       </header>

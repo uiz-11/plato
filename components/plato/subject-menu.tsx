@@ -43,6 +43,7 @@ export function SubjectMenu({
   page,
   list,
   className,
+  onMissed,
 }: {
   id: string
   name: string
@@ -54,6 +55,8 @@ export function SubjectMenu({
   list: string
   /** The ⋯ button's size and place. */
   className: string
+  /** In place of the refresh that was skipped while a delete was on its way. */
+  onMissed?: () => void
 }) {
   const w = useWords()
   const router = useRouter()
@@ -77,7 +80,9 @@ export function SubjectMenu({
     setOpen(next)
     if (next) return
     setState("asking")
-    if (releaseRefreshes()) router.refresh()
+    if (!releaseRefreshes()) return
+    if (onMissed) onMissed()
+    else router.refresh()
   }
 
   const onDelete = async () => {
