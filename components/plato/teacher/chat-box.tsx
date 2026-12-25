@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react"
 
-import { enterSends } from "@/components/plato/tutor/lesson-box"
+import { enterSends } from "@/components/plato/teacher/enter-sends"
 import { useWords } from "@/components/plato/words"
 import { MAX_SAY } from "@/lib/teacher/limits"
 

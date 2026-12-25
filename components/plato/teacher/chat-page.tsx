@@ -111,7 +111,7 @@ export function ChatPage({
     left.current = true
     forgetLesson(chatId)
     leaveTodayMessage(w["today.deletedElsewhere"])
-    window.location.replace("/chat")
+    window.location.replace("/")
   }, [chatId, w])
 
   useEffect(() => markOpen(chatId), [chatId])
@@ -282,7 +282,7 @@ export function ChatPage({
     <div className="flex h-svh flex-col overflow-hidden">
       <header className="flex h-[54px] shrink-0 items-center gap-1 border-b px-2">
         <Link
-          href="/chat"
+          href="/"
           aria-label={w["names.backToSubjects"]}
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg focus-ring"
         >
@@ -305,7 +305,7 @@ export function ChatPage({
             </>
           }
           page={`/chat/${chatId}`}
-          list="/chat"
+          list="/"
           className="size-11"
         />
       </header>

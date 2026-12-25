@@ -298,3 +298,7 @@ A test reads each definition against its check, both ways. A field a tool does n
 - **D122** A staged upgrade waits while an answer or a backup runs, or while a page's signal is less than 5 minutes old. The marks of a note or a preparing under way no longer hold it: nothing would ever take them back. The 40 s of `SIGNAL_GAP_MS` stay with the old code, which counts a lesson's minutes with them.
 - **D123** `/auth/callback` has no route and no exception in `proxy.ts`, so it is like any other address that is not there.
 - **D124** `chatgpt:connect` goes on both ends: its scripts, `lib/chatgpt/transfer.ts`, its line in `package.json`, and the bundling in `scripts/prepare-standalone.ts`, which was the only use of `esbuild`. The Docker drill loses the step that connects. It puts a file into the folder of sign-in files instead, to go on checking that a backup leaves them out, and its subjects have a chat.
+
+### The switch-over (second pull request)
+
+- **D125** Code of the old pages that no page reaches any more stays for T010 only where a test still uses it. `lib/unused-files.test.ts` lists each such file with one test that reaches it, and fails when a page, a route or the start reaches one, or when that test no longer does. The pages' components, and the files no test used, are deleted here. Why: the old code's tests build their data with it, and it goes with them.
