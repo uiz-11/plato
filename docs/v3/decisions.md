@@ -203,6 +203,30 @@ A test reads each definition against its check, both ways. A field a tool does n
 
 - **D84** (T005) A block of code is the chat's own component, which `Prose` takes as an optional `pre`. Lessons give none and are unchanged, and nothing under `components/plato/tutor` imports the colouring.
 
+## T006 — Pictures
+
+### The data
+
+- **D85** Migration 0021, made by drizzle-kit, only creates `picture`: `id` (integer, autoincrement), `entry_id` (cascades from `entry`), `position` (0 to 3, checked in SQL), `type` (`image/jpeg` or `image/png`, checked in SQL), `width`, `height`, `data` and `small` (blobs), and one row for each message and position. An id is never used twice, so an old address or an old id in the teacher's session never shows another picture. `entry` does not change: a message with no text is saved with `text` empty. The table is on the list of the learner's tables (`V2_TABLES`), so `bring-across` takes the pictures along and a start does not report it as unknown. Every read but the picture's own address, `see_picture` and a call's content leaves the two blobs out.
+- **D86** An entry that has pictures carries `pictures: [{ id, width, height }]` in the stream and in the parts, in order; any other entry has no such field. With the size, the page keeps the right place free before a picture has arrived, so nothing moves when it does.
+- **D87** `GET /api/chat/[id]/pictures/[picture]` gives the picture, and with `?small` its small copy. It has the gate and the passcode of D45, answers not-found for a picture of another chat, and sends the stored type with `nosniff` and `no-store`, as every address of the chat: a deleted subject leaves no picture in a browser's cache.
+
+### Sending
+
+- **D88** `POST /api/chat/[id]/say` takes a message with pictures as a form (`multipart/form-data`): `id`, `text`, then `picture` and `small`, each repeated, the first `small` belonging to the first `picture`. A form sends each line break as CRLF; the server turns them back, so the words are saved as they were typed. A message without pictures may still come as JSON, as before. Why a form: the same pictures as JSON are a third larger, 2 s more at 5 Mbit/s for four of 1 MB.
+- **D89** The browser makes both copies, because Plato has no library that reads pictures and needs none. It always sends pictures it has drawn itself, never a byte of the file that was chosen, also when that file is small enough. A photo's file can say where it was taken, which is not for the teacher. Its direction is often only a note in the file, so the teacher could see it lying on its side. And some files that open have a few bytes too many, which D90 refuses. The page's half does this; the rule is here because the server counts on it. The small copy is a JPEG that fits in 660 × 640, never made larger: twice the 330 × 320 of wireframes D. Measured at quality 0.8, a phone screenshot of 1179 × 2556 full of code is 60 KB so (100 KB at three times). WebKit makes larger files than Chromium: noise that fills the small copy, the worst case, is 432 KB there and 264 KB in Chromium.
+- **D90** What the server refuses, each with 400 and before anything is saved: no text and no picture; more than 4; a number of small copies that is not the number of pictures; a picture that is not a whole JPEG or PNG, or is over 1,048,576 bytes or 2,000 px on a side; a small copy that is not a whole JPEG, or is over 512 KB or 660 × 640. The type comes from the bytes, never from the name or the type that was sent. "Whole" is read from the file's own structure: for a PNG every chunk with its checksum up to `IEND`, for a JPEG its size, its scan and the end mark. Why so strict: a broken picture stays in the session, and each later answer of that chat could fail on it. The body is counted while it is read, and one over 7 MB is refused with 413; the rest of it is read and thrown away, or the browser would see a broken connection in place of the answer. The id is looked up first, as in D46: a message that arrived is `duplicate`, whatever comes with it.
+
+### What the teacher is given
+
+- **D91** After the learner's words come the pictures, each after a line of its own, `Picture 17:`. The number is the one `see_picture` takes and `look_back` shows. The fields hold the same numbers: `pictures` for this message and in each message of `unanswered` that has some, absent where there are none. A message without text has no block of words, because the model's API refuses an empty one.
+- **D92** The pictures given are this message's, then those of the messages in `unanswered`, the newest first, until there are 8. The rest are only named, and `see_picture` gives them. Why a limit: messages that got no answer can pile up, and one call can hold only 32 MB. **Try again** gives the same as before. The session keeps the pictures of earlier messages too, so in time a request passes 32 MB: with four of 1 MB in each message, at the 14th. The program then makes its session smaller by itself and answers the same message; after that the teacher sees an older picture only through `see_picture`. Measured over 32 messages with the real program and a scripted model whose refusal (413, `request_too_large`) follows the API's documentation; how long it takes with a real model is not measured, and it counts in the 3 minutes of a call.
+
+### Checks
+
+- **D93** Unit tests in `lib/teacher/pictures.test.ts`, and `e2e/v3-pictures-server.spec.ts` on the built server with the scripted teacher, which records the content it was given. With the real program and a scripted model on 127.0.0.1, which spends nothing: a message with 8 pictures of 1 MB with their lines, and `see_picture` with one of 1 MB.
+- **D94** SC-007's search looks for bytes planted in a picture and in its small copy, in the database, its log and every other file under Plato's data, and finds the same bytes in another subject and in the backup. The pull request gives the time `VACUUM` holds the server after a delete, with 200 pictures left in the database.
+
 ## T007 — The phone app's two changes
 
 ### The bottom edge
@@ -231,6 +255,10 @@ A test reads each definition against its check, both ways. A field a tool does n
 ## T004: the chat page
 
 - **D60** (T004) The word-list test reads v3's list (wireframes F) as it reads the lists of v2.3 and later: `test/wireframes-b.ts` names it in `LATER_LISTS`. Its second table, the names a screen reader says, has no Kind column: each row that is not "As today" is a button. Every row of F is in `lib/words/list.ts` from T004's first change on, so T006 and T008 use the keys and add no words. A row that says what a line of an earlier list says uses that line's key. The camera's reason is the one row that is not a line: iOS shows it from the app's own files. A time of day, such as 16:00, keeps its half-width colon in Chinese.
+- **D61** (T004) The chat's page is `/chat/[id]`, the id of the chat's `lesson` row, as `/api/chat/[id]`. It fills the window: no tabs and no sidebar, and its back arrow goes to `/chat`, where Subjects is until the switch-over (D105). Without the test hooks it is not found (D45). The header leaves room at the right for T008's menu.
+- **D62** (T004) The page starts with the chat's newest 50 messages and its state, then follows the stream, as a lesson's page does. Its times and dates are in Plato's zone, so every device shows the same. The first line, "What do you want to learn?", is the page's own and is not saved; it shows while the chat's start is on the page.
+- **D63** (T004) A subject deleted elsewhere: the page forgets the chat's unsent text, leaves the message of v2.3 D47 and loads `/chat`, which shows it.
+- **D64** (T004) With the test hooks, `PLATO_ANSWER_MS` shortens the 3 minutes of an answer, so a browser test can see one run out.
 
 ## T008 — Subjects, Settings and deleting
 
@@ -240,7 +268,7 @@ A test reads each definition against its check, both ways. A field a tool does n
 - **D108** (T008) The page follows changes through `/api/subjects/events`, which every chat write already wakes (`wakeLesson`), and draws again from the server. No new stream. Why: every write of a chat already wakes it.
 - **D109** (T008) Deleting uses the route and `deleteSubject` that exist; they already stop a chat's program (D48). `SubjectMenu` takes from its caller the chat's sentences and every address it now holds itself: the address to leave when the learner is still on it, the list's address, where it shows "Deleted" at once, and the address `today-message.ts` goes to. A subject with no name is asked about as New subject. Today's pages keep theirs until T009. Why: the menu, its question and its failure are built and tested.
 - **D110** (T008) The Language select moves out of `preferences.tsx` into its own file, used by both pages; T009 removes the old page. Why: the save, the queue of picks and the failure line are built and tested there.
-- **D111** (T008) The new pages have their own tabs, sidebar and + (`POST /api/chat`, then `/chat/[id]`); the chat page has none. The ⋯ menu goes into the chat header through its `menu` prop. Why: the chat page is the full screen, and `+` makes a chat, not a lesson.
+- **D111** (T008) The new pages have their own tabs, sidebar and + (`POST /api/chat`, then `/chat/[id]`); the chat page has none. The chat's page puts the ⋯ menu in its header and gives it the name it shows, so a name the teacher gives while the chat is open is the one asked about. While the page's own delete is on its way, it does not take the news as a delete elsewhere (v2.3 D26). The route's `not-found` is exported from D112's file, as the chat's page is in another group. Why: the chat page is the full screen, and `+` makes a chat, not a lesson.
 - **D112** (T008) Before the switch-over, the pages under `/chat` have their own `not-found`, with Back to Subjects leading to `/chat`; the shell's shared one is not changed. Without the test hooks that file shows the shared page, so a normal build shows nothing of v3. T009 moves those words to the shared one and removes this file. Why: the shared page is today's until the switch-over.
 
 ## T009 — The switch-over

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import Database from "better-sqlite3"
 
 import { AUTH, seed, startPlato } from "./v3-subjects-server"
 
@@ -265,4 +266,107 @@ test("without the gate's setting there is no Subjects and no chat Settings", asy
   } finally {
     await closed.close()
   }
+})
+
+// Deleting, from the chat's ⋯ (wireframes G; D109, D111, D112).
+
+const toasts = (page: Page) => page.locator("[data-sonner-toast]")
+
+const openMenu = async (page: Page) => {
+  await page.getByRole("button", { name: "Subject actions" }).click()
+  await page.getByRole("menuitem", { name: "Delete subject…" }).click()
+  return page.getByRole("alertdialog")
+}
+
+const count = () => {
+  const db = new Database(plato.db, { readonly: true })
+  const n = db.prepare("select count(*) from subject").pluck().get()
+  db.close()
+  return n
+}
+
+for (const width of [1280, 390, 320]) {
+  test(`the ⋯ asks, then deletes and goes to Subjects, at ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    seed(plato.db, "rust", "Rust", NOW)
+    seed(plato.db, "es", "Spanish", NOW)
+    await page.goto(`${plato.url}/chat`)
+    await page.locator('main a[href="/chat/chat-rust"]').click()
+
+    const button = page.getByRole("button", { name: "Subject actions" })
+    const box = (await button.boundingBox())!
+    expect([box.width, box.height]).toEqual([44, 44])
+    expect(width - (box.x + box.width)).toBe(8)
+
+    const dialog = await openMenu(page)
+    await expect(dialog.getByRole("heading")).toHaveText("Delete “Rust”?")
+    await expect(dialog).toContainText(
+      "Its chat and pictures will be deleted. This can’t be undone. Your teacher’s memory is not affected."
+    )
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+    await expect(dialog).toBeHidden()
+    expect(count()).toBe(2)
+
+    await (
+      await openMenu(page)
+    )
+      .getByRole("button", { name: "Delete subject" })
+      .click()
+    await expect(page).toHaveURL(`${plato.url}/chat`)
+    // Its own delete, so not the words for one made elsewhere.
+    await expect(toasts(page)).toHaveText("Deleted “Rust”.")
+    await expect(rows(page)).toHaveCount(1)
+    expect(count()).toBe(1)
+    // The page of the deleted chat was replaced.
+    await page.goBack()
+    await expect(page).not.toHaveURL(/chat-rust/)
+  })
+}
+
+test("the page's own delete is not news of one elsewhere, however late the answer", async ({
+  page,
+}) => {
+  seed(plato.db, "rust", "Rust", NOW)
+  await page.route("**/api/subjects/rust/delete", async (route) => {
+    const response = await route.fetch()
+    // The stream tells the page first.
+    await new Promise((ok) => setTimeout(ok, 3000))
+    await route.fulfill({ response })
+  })
+  await page.goto(`${plato.url}/chat/chat-rust`)
+  const dialog = await openMenu(page)
+  await dialog.getByRole("button", { name: "Delete subject" }).click()
+  await expect(dialog).toContainText("Deleting…")
+  await expect(page).toHaveURL(`${plato.url}/chat`)
+  await expect(toasts(page)).toHaveText("Deleted “Rust”.")
+})
+
+test("a delete that fails says so, and the question asks about the name shown", async ({
+  page,
+}) => {
+  // No name yet: asked about as New subject (D109).
+  seed(plato.db, "new", null, NOW)
+  await page.route("**/api/subjects/new/delete", (route) =>
+    route.fulfill({ status: 500, body: "no" })
+  )
+  await page.goto(`${plato.url}/chat/chat-new`)
+  const dialog = await openMenu(page)
+  await expect(dialog.getByRole("heading")).toHaveText("Delete “New subject”?")
+  await dialog.getByRole("button", { name: "Delete subject" }).click()
+  await expect(dialog.getByRole("alert")).toBeVisible()
+  await expect(page).toHaveURL(`${plato.url}/chat/chat-new`)
+  expect(count()).toBe(1)
+})
+
+test("an unknown chat is Page not found, which leads back to Subjects", async ({
+  page,
+}) => {
+  await page.goto(`${plato.url}/chat/none`)
+  await expect(
+    page.getByRole("heading", { name: "Page not found" })
+  ).toBeVisible()
+  await page.getByRole("link", { name: "Back to Subjects" }).click()
+  await expect(page).toHaveURL(`${plato.url}/chat`)
 })

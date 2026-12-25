@@ -8,7 +8,9 @@ import { GET as lessonEvents } from "@/app/api/lessons/[id]/events/route"
 import { getLessonPage } from "@/lib/dal/lesson-page"
 import { getDb } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
-import { entry, lesson, subject, turn } from "@/lib/db/schema"
+import { entry, lesson, picture, subject, turn } from "@/lib/db/schema"
+import { insertPictures } from "@/lib/teacher/pictures"
+import { jpeg, png } from "@/test/pictures"
 
 // v3 T003, D45: every address of the chat, found in the folder, is not there
 // without the test hooks and changes nothing.
@@ -50,7 +52,7 @@ async function call(file: string, method: "GET" | "POST", id: string) {
           ? JSON.stringify({ id: "page-id-gate", text: "words" })
           : undefined,
     }),
-    { params: Promise.resolve({ id, action: "say" }) }
+    { params: Promise.resolve({ id, action: "say", picture: "1" }) }
   )
 }
 
@@ -60,6 +62,7 @@ describe("the gate (D45)", () => {
       "[id]/[action]/route.ts",
       "[id]/events/route.ts",
       "[id]/messages/route.ts",
+      "[id]/pictures/[picture]/route.ts",
       "route.ts",
     ])
   })
@@ -96,6 +99,54 @@ describe("the gate (D45)", () => {
       expect(rows()).toEqual(before)
     }
   )
+})
+
+describe("a picture's address (D87)", () => {
+  it("shows a picture that is there, unless the gate or the passcode shuts it", async () => {
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    const { lessonId } = await (await call("route.ts", "POST", "")).json()
+    const [row] = getDb()
+      .insert(entry)
+      .values({
+        lessonId,
+        who: "learner",
+        kind: "text",
+        body: '{"text":""}',
+        createdAt: 0,
+      })
+      .returning({ id: entry.id })
+      .all()
+    const data = png(4, 3)
+    const small = jpeg(4, 3)
+    insertPictures(getDb(), row.id, [
+      { type: "image/png", width: 4, height: 3, data, small },
+    ])
+    const route = await import("@/app/api/chat/[id]/pictures/[picture]/route")
+    const id = String(getDb().select().from(picture).get()!.id)
+    const get = (chat = lessonId, query = "") =>
+      route.GET(new Request(`http://plato/x${query}`), {
+        params: Promise.resolve({ id: chat, picture: id }),
+      })
+    const bytes = async (r: Response) => Buffer.from(await r.arrayBuffer())
+    const whole = await get()
+    expect(whole.status).toBe(200)
+    expect(Object.fromEntries(whole.headers)).toMatchObject({
+      "content-type": "image/png",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    })
+    expect(await bytes(whole)).toEqual(data)
+    const copy = await get(lessonId, "?small")
+    expect(copy.headers.get("content-type")).toBe("image/jpeg")
+    expect(await bytes(copy)).toEqual(small)
+    expect((await get("another")).status).toBe(404)
+
+    unlocked = false
+    expect((await get()).status).toBe(401)
+    unlocked = true
+    vi.stubEnv("PLATO_TEST_HOOKS", "")
+    expect((await get()).status).toBe(404)
+  })
 })
 
 describe("a lesson's page and stream (D43)", () => {

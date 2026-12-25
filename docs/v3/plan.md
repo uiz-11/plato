@@ -71,13 +71,14 @@ It runs in an empty folder of Plato's own, so no project's instructions are read
 
 **What the teacher is given.** A block of fields, then the learner's words, then the pictures:
 
-| Field                                   | Holds                                                                                                                |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `subject_id`, `subject_name`            | the id never changes; the name is `null` until the teacher gives one                                                 |
-| `sent_at`, `now`, `previous_message_at` | local time with its offset; the last is `null` at the first message                                                  |
-| `new_session`                           | whether the teacher's session starts empty                                                                           |
-| `last_answer`                           | absent when it was finished; else `stopped` or `failed`, with the pieces the learner can see, in full                |
-| `unanswered`                            | the learner's messages before this one that got no answer, with their times and pictures; absent when there are none |
+| Field                                   | Holds                                                                                                                                                                      |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subject_id`, `subject_name`            | the id never changes; the name is `null` until the teacher gives one                                                                                                       |
+| `sent_at`, `now`, `previous_message_at` | local time with its offset; the last is `null` at the first message                                                                                                        |
+| `new_session`                           | whether the teacher's session starts empty                                                                                                                                 |
+| `pictures`                              | the ids of this message's pictures; absent when it has none                                                                                                                |
+| `last_answer`                           | absent when it was finished; else `stopped` or `failed`, with the pieces the learner can see, in full                                                                      |
+| `unanswered`                            | the learner's messages before this one that got no answer, with their times and pictures (at most 8 pictures in one call; the rest by id only); absent when there are none |
 
 A message is answered once a turn that carried it has a piece. Until then each new message carries the ones before it in `unanswered`, whether their turn failed or was stopped, and whether or not the teacher's session already holds them. **Try again** gives the last message again. Its fields are worked out anew: when the failed answer had pieces, `last_answer` holds them. Once a new message is sent, the failed turn is no longer the last one and its **Try again** is gone.
 
