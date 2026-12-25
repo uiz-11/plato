@@ -77,7 +77,12 @@ function removeSignIn(o: RemovalOptions): number {
     rmSync(join(o.credentialsDir, n), { force: true })
     o.stop?.("sign-in file gone")
   }
-  if (files.length === names.length) rmdirSync(o.credentialsDir)
+  if (files.length === names.length)
+    try {
+      rmdirSync(o.credentialsDir)
+    } catch {
+      // A link, or a folder that cannot be changed: empty, it does no harm.
+    }
   return files.length
 }
 

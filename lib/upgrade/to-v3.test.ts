@@ -1,12 +1,15 @@
 import { spawnSync } from "node:child_process"
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -201,6 +204,31 @@ describe("the removal", () => {
     writeFileSync(join(credentials, `${ACCOUNT}.json.bak`), "mine")
     remove()
     expect(signInLeft().sort()).toEqual([`${ACCOUNT}.json.bak`, "notes.json"])
+  })
+
+  // The files are what matters: an empty folder must not keep Plato from starting.
+  it("starts when the empty sign-in folder is a link and cannot be removed", () => {
+    const real = join(dir, "elsewhere")
+    renameSync(credentials, real)
+    symlinkSync(real, credentials)
+    expect(remove().signInFiles).toBe(3)
+    expect(readdirSync(real)).toEqual([])
+    expect(remove().signInFiles).toBe(0)
+  })
+
+  it("starts when the folder above the empty sign-in folder is read-only", () => {
+    const above = join(dir, "above")
+    mkdirSync(above)
+    renameSync(credentials, join(above, "credentials"))
+    credentials = join(above, "credentials")
+    chmodSync(above, 0o500)
+    try {
+      expect(remove().signInFiles).toBe(3)
+      expect(signInLeft()).toEqual([])
+      expect(remove().signInFiles).toBe(0)
+    } finally {
+      chmodSync(above, 0o700)
+    }
   })
 
   for (const [point, k] of [
