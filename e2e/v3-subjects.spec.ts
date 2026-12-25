@@ -221,6 +221,28 @@ test("a second press while the chat is still opening makes no second subject", a
   expect(asked).toBe(1)
 })
 
+test("a press after a lost answer asks for the same subject", async ({
+  page,
+}) => {
+  await page.goto(`${plato.url}/chat`)
+  const asked: (string | null)[] = []
+  await page.route(`${plato.url}/api/chat`, async (route) => {
+    asked.push(route.request().postData())
+    if (asked.length > 1) return route.continue()
+    // Plato makes the subject, and the page never hears of it.
+    await route.fetch()
+    await route.abort()
+  })
+  const press = page.getByRole("button", { name: "New subject" })
+  await press.click()
+  await expect(rows(page)).toHaveCount(1)
+  await press.click()
+  await page.waitForURL(/\/chat\/[\w-]{8,}/)
+  expect(asked[1]).toBe(asked[0])
+  await page.goto(`${plato.url}/chat`)
+  await expect(rows(page)).toHaveCount(1)
+})
+
 test("without the gate's setting there is no Subjects and no chat Settings", async ({
   page,
 }) => {
