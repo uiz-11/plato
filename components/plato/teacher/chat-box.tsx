@@ -4,14 +4,23 @@
 // times; only Send waits.
 
 import { ArrowUpIcon, SquareIcon } from "lucide-react"
-import { useLayoutEffect, useRef, type KeyboardEvent } from "react"
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react"
 
 import { enterSends } from "@/components/plato/tutor/lesson-box"
 import { useWords } from "@/components/plato/words"
 import { MAX_SAY } from "@/lib/teacher/limits"
 
 const LINE_PX = 24
-const PAD_PX = 12
+/** Above the text: in one row, with as much under it, and in two, alone. */
+const ONE_PX = 46
+const TOP_PX = 10
 const MAX_LINES = 5
 
 const hasCursor = () => window.matchMedia("(hover: hover)").matches
@@ -25,6 +34,8 @@ export interface ChatBoxProps {
   onChange: (text: string) => void
   onSend: () => void
   onStop: () => void
+  /** **+**, at the left of the box (T006). */
+  add?: ReactNode
 }
 
 export function ChatBox({
@@ -34,21 +45,44 @@ export function ChatBox({
   onChange,
   onSend,
   onStop,
+  add,
 }: ChatBoxProps) {
   const w = useWords()
   const area = useRef<HTMLTextAreaElement>(null)
-  useLayoutEffect(() => {
+  // One row or two (wireframes A). It is written on the box itself, so that
+  // the textarea stays the same one and the cursor stays in it.
+  const arrange = useCallback(() => {
     const el = area.current
     if (!el) return
+    const box = el.parentElement!
+    const phone = !hasCursor()
+    // A phone: while the keyboard is open, or the box holds text. A computer:
+    // once the text did not fit in one row, until the box is empty.
+    let two = phone
+      ? document.activeElement === el || el.value !== ""
+      : el.value !== "" &&
+        (box.hasAttribute("data-two") || el.value.includes("\n"))
     // The box keeps its height while the text is measured: a smaller one, for
     // a moment, gives the chat more room and WebKit moves it off its end.
-    const box = el.parentElement!
     box.style.height = `${box.offsetHeight}px`
+    box.toggleAttribute("data-two", two)
     el.style.height = "0px"
-    const max = MAX_LINES * LINE_PX + 2 * PAD_PX
-    el.style.height = `${Math.min(max, Math.max(46, el.scrollHeight))}px`
+    if (!phone && !two && el.scrollHeight > ONE_PX) {
+      two = true
+      box.toggleAttribute("data-two", two)
+    }
+    const max = TOP_PX + MAX_LINES * LINE_PX
+    el.style.height = two
+      ? `${Math.min(max, Math.max(TOP_PX + LINE_PX, el.scrollHeight))}px`
+      : `${ONE_PX}px`
     box.style.height = ""
-  }, [draft])
+  }, [])
+  useLayoutEffect(arrange, [arrange, draft])
+  // A narrower window breaks lines that fitted.
+  useEffect(() => {
+    window.addEventListener("resize", arrange)
+    return () => window.removeEventListener("resize", arrange)
+  }, [arrange])
 
   const sendOff = off || !/\S/.test(draft)
 
@@ -61,8 +95,9 @@ export function ChatBox({
   return (
     <div
       data-slot="chat-box"
-      className="flex items-end rounded-3xl border bg-background focus-within:ring-3 focus-within:ring-ring/50"
+      className="group/box flex flex-wrap items-center rounded-3xl border bg-background focus-within:border-foreground/50 data-two:items-end"
     >
+      {add}
       <textarea
         ref={area}
         aria-label={w["names.yourMessage"]}
@@ -72,7 +107,9 @@ export function ChatBox({
         value={draft}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
-        className="w-full min-w-0 resize-none bg-transparent py-3 pr-1 pl-4 text-base leading-6 outline-none"
+        onFocus={arrange}
+        onBlur={arrange}
+        className="min-w-0 flex-1 resize-none bg-transparent pt-[11px] pr-1 pl-4 text-base leading-6 outline-none group-data-two/box:order-first group-data-two/box:basis-full group-data-two/box:pt-2.5 group-data-two/box:pr-4"
       />
       <button
         type="button"
@@ -82,7 +119,8 @@ export function ChatBox({
         // the message could not be sent (wireframes B).
         onPointerDown={(e) => e.preventDefault()}
         onClick={stops ? onStop : onSend}
-        className="group flex size-11 shrink-0 items-center justify-center rounded-full focus-ring"
+        // In two rows it is at the bottom right, in a row 40 high.
+        className="group ml-auto flex size-11 shrink-0 items-center justify-center rounded-full focus-ring group-data-two/box:-mt-1"
       >
         <span className="flex size-8 items-center justify-center rounded-full bg-foreground text-background group-disabled:bg-muted group-disabled:text-muted-foreground">
           {stops ? (

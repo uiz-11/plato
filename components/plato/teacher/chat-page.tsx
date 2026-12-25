@@ -52,12 +52,16 @@ function Dots() {
       data-slot="chat-dots"
       className="flex h-[23px] items-center gap-[5px]"
     >
-      {["bg-foreground", "bg-foreground/70", "bg-foreground/40"].map((tone) => (
-        <i
-          key={tone}
-          className={`size-[7px] rounded-full motion-safe:animate-pulse ${tone}`}
-        />
-      ))}
+      {["bg-foreground", "bg-foreground/70", "bg-foreground/40"].map(
+        (tone, i) => (
+          <i
+            key={tone}
+            // One after another.
+            style={{ animationDelay: `${i * 0.2}s` }}
+            className={`size-[7px] rounded-full motion-safe:animate-pulse ${tone}`}
+          />
+        )
+      )}
     </div>
   )
 }
