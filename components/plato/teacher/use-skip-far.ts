@@ -14,8 +14,21 @@ const keep = (el: HTMLElement, height: number) => {
   el.style.containIntrinsicBlockSize = `${height}px`
 }
 
+/**
+ * Only one far from the screen is told to skip: `auto` also cuts off what
+ * reaches outside a message, such as the touch area of Copy.
+ */
+const skip = (el: HTMLElement) => {
+  el.style.contentVisibility = el.dataset.near ? "" : "auto"
+}
+
+interface Watching {
+  sizes: ResizeObserver
+  near: IntersectionObserver
+}
+
 /** Measures those not measured yet, and those whose parts have changed. */
-function measure(area: HTMLElement, observer: ResizeObserver) {
+function measure(area: HTMLElement, { sizes, near }: Watching) {
   const due = [...all(area)].filter(
     (el) => el.dataset.sized !== String(el.childElementCount)
   )
@@ -24,9 +37,10 @@ function measure(area: HTMLElement, observer: ResizeObserver) {
   const heights = due.map((el) => el.getBoundingClientRect().height)
   due.forEach((el, i) => {
     keep(el, heights[i])
-    el.style.contentVisibility = "auto"
+    skip(el)
     el.dataset.sized = String(el.childElementCount)
-    observer.observe(el)
+    sizes.observe(el)
+    near.observe(el)
   })
 }
 
@@ -35,7 +49,7 @@ export function useSkipFar(
   /** What the area shows: new messages are measured when it changes. */
   entries: readonly unknown[]
 ) {
-  const observer = useRef<ResizeObserver>(null)
+  const watching = useRef<Watching>(null)
   useLayoutEffect(() => {
     const area = areaRef.current
     if (!area) return
@@ -50,10 +64,23 @@ export function useSkipFar(
           keep(target as HTMLElement, at.height)
       }
     })
-    observer.current = sizes
+    // Half a screen above and below: before the learner gets there.
+    const near = new IntersectionObserver(
+      (seen) => {
+        for (const { target, isIntersecting } of seen) {
+          const el = target as HTMLElement
+          if (isIntersecting) el.dataset.near = "1"
+          else delete el.dataset.near
+          skip(el)
+        }
+      },
+      { root: area, rootMargin: "50% 0px" }
+    )
+    const both = { sizes, near }
+    watching.current = both
     const again = () => {
       for (const el of all(area)) delete el.dataset.sized
-      measure(area, sizes)
+      measure(area, both)
     }
     // A new width breaks the lines anew, also of those not drawn.
     const widths = new ResizeObserver(() => {
@@ -75,6 +102,7 @@ export function useSkipFar(
     if (document.fonts.status === "loading") later()
     return () => {
       sizes.disconnect()
+      near.disconnect()
       widths.disconnect()
       gone = true
       document.fonts.removeEventListener("loading", later)
@@ -82,6 +110,6 @@ export function useSkipFar(
   }, [areaRef])
   useLayoutEffect(() => {
     const area = areaRef.current
-    if (area && observer.current) measure(area, observer.current)
+    if (area && watching.current) measure(area, watching.current)
   }, [areaRef, entries])
 }

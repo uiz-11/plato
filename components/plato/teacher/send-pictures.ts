@@ -27,7 +27,6 @@ export function sendPictures(
       timer = setTimeout(() => request.abort(), still)
     }
     request.upload.onprogress = moved
-    request.upload.onload = moved
     request.onloadend = () => {
       clearTimeout(timer)
       if (!request.status) fail(new Error("no answer"))

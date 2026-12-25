@@ -112,9 +112,15 @@ export function ChatBox({
   return (
     <div
       data-slot="chat-box"
-      className="group/box flex flex-wrap items-center overflow-hidden rounded-3xl border bg-background focus-within:border-foreground/50 data-two:items-end"
+      className="group/box flex flex-wrap items-center rounded-3xl border bg-background focus-within:border-foreground/50 data-two:items-end"
     >
-      {pictures && <div className="order-first w-full min-w-0">{pictures}</div>}
+      {pictures && (
+        // Cut to the box's corners here only: the buttons' focus rings reach
+        // past its edge.
+        <div className="order-first w-full min-w-0 overflow-hidden rounded-t-3xl">
+          {pictures}
+        </div>
+      )}
       {add}
       <textarea
         ref={area}

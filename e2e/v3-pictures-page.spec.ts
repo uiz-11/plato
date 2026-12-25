@@ -195,6 +195,57 @@ test("a picture is seen before it is sent, can be removed, and goes with or with
   await expect(learner(page).nth(1).locator("[lang]")).toHaveCount(0)
 })
 
+test("Send waits while a picture is being added", async ({ page }) => {
+  // The browser draws no picture until the test lets it.
+  await page.addInitScript(() => {
+    const real = HTMLImageElement.prototype.decode
+    const held = new Promise<void>((ok) => {
+      ;(window as unknown as { draw: () => void }).draw = ok
+    })
+    HTMLImageElement.prototype.decode = async function () {
+      await held
+      return real.call(this)
+    }
+  })
+  await open(page)
+  await box(page).fill("look")
+  await expect(sendButton(page)).toBeEnabled()
+  await choose(page, pngFile(10, 20))
+  await expect(sendButton(page)).toBeDisabled()
+  await page.evaluate(() => (window as unknown as { draw: () => void }).draw())
+  await expect(inBox(page)).toHaveCount(1)
+  await expect(sendButton(page)).toBeEnabled()
+})
+
+test("a cross that removes a picture leaves the focus on the next, then on +", async ({
+  page,
+}) => {
+  await open(page)
+  await choose(
+    page,
+    [10, 20, 30].map((w) => pngFile(w, 20))
+  )
+  await expect(inBox(page)).toHaveCount(3)
+  const focused = () =>
+    page.evaluate(() => {
+      const el = document.activeElement!
+      const crosses = [...document.querySelectorAll("[data-slot=chat-remove]")]
+      const at = crosses.indexOf(el)
+      return at < 0 ? el.getAttribute("aria-label") : `cross ${at}`
+    })
+  await removeButtons(page).nth(1).focus()
+  await page.keyboard.press("Enter")
+  await expect(inBox(page)).toHaveCount(2)
+  // The one that came after it.
+  expect(await focused()).toBe("cross 1")
+  await page.keyboard.press("Enter")
+  await expect(inBox(page)).toHaveCount(1)
+  expect(await focused()).toBe("cross 0")
+  await page.keyboard.press("Enter")
+  await expect(inBox(page)).toHaveCount(0)
+  expect(await focused()).toBe("Add pictures")
+})
+
 test("copied words that carry a picture of themselves are pasted as words, and a copied file as a picture @webkit", async ({
   page,
 }) => {
@@ -723,6 +774,35 @@ test("an upload that stops moving shows the line after 5 s, and the picture stay
   await expect(box(page)).toHaveValue("look")
 })
 
+test("an upload that never begins to move shows the line after 5 s", async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await open(page)
+  // Held before anything leaves: the upload reports nothing at all.
+  await page.route("**/say", () => {})
+  await box(page).fill("look")
+  await choose(page, pngFile(10, 20))
+  await expect(inBox(page)).toHaveCount(1)
+  // The page's own clock, from the press to the line.
+  await page.evaluate(() => {
+    const seen = window as unknown as { pressed: number; lined: number }
+    addEventListener("click", () => (seen.pressed = performance.now()), true)
+    new MutationObserver(() => {
+      if (document.body.innerText.includes("Can’t reach Plato"))
+        seen.lined ||= performance.now()
+    }).observe(document.body, { subtree: true, childList: true })
+  })
+  await sendButton(page).click()
+  await expect(lost(page)).toBeVisible({ timeout: 12_000 })
+  const waited = await page.evaluate(() => {
+    const seen = window as unknown as { pressed: number; lined: number }
+    return seen.lined - seen.pressed
+  })
+  expect(waited).toBeGreaterThan(4_500)
+  await expect(inBox(page)).toHaveCount(1)
+})
+
 test("an upload that stops halfway shows the line 5 s after it stopped", async ({
   page,
 }) => {
@@ -975,6 +1055,8 @@ const layout = (page: Page) =>
     )
     const rows = add.top >= text.bottom - 5 ? 2 : 1
     return {
+      // Nothing of the box cuts off a button's focus ring.
+      overflow: getComputedStyle(b).overflow,
       rows,
       // Where the words start: after + in one row, from the box's edge in two.
       start: Math.round(
@@ -999,26 +1081,47 @@ for (const phone of [false, true])
       page,
     }) => {
       await open(page)
-      expect(await layout(page)).toEqual({ rows: 1, start: 0, pictured: null })
+      expect(await layout(page)).toEqual({
+        overflow: "visible",
+        rows: 1,
+        start: 0,
+        pictured: null,
+      })
       await choose(page, pngFile(200, 100))
       await expect(inBox(page)).toHaveCount(1)
       // No cursor in the box, and no words.
       await expect(box(page)).not.toBeFocused()
-      expect(await layout(page)).toEqual({ rows: 2, start: 16, pictured: true })
+      expect(await layout(page)).toEqual({
+        overflow: "visible",
+        rows: 2,
+        start: 16,
+        pictured: true,
+      })
       await removeButtons(page).click()
       await expect(inBox(page)).toHaveCount(0)
-      expect(await layout(page)).toEqual({ rows: 1, start: 0, pictured: null })
+      expect(await layout(page)).toEqual({
+        overflow: "visible",
+        rows: 1,
+        start: 0,
+        pictured: null,
+      })
 
       // Words that fit: a picture still makes two rows.
       await box(page).fill("short")
       await box(page).blur()
       await choose(page, pngFile(200, 100))
       await expect(inBox(page)).toHaveCount(1)
-      expect(await layout(page)).toEqual({ rows: 2, start: 16, pictured: true })
+      expect(await layout(page)).toEqual({
+        overflow: "visible",
+        rows: 2,
+        start: 16,
+        pictured: true,
+      })
       await removeButtons(page).click()
       await expect(inBox(page)).toHaveCount(0)
       // A phone holds two rows for the words. A computer's fit in one.
       expect(await layout(page)).toEqual({
+        overflow: "visible",
         rows: phone ? 2 : 1,
         start: phone ? 16 : 0,
         pictured: null,

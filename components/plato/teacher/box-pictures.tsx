@@ -27,6 +27,7 @@ export function AddPictures({ onAdd }: { onAdd: (files: File[]) => void }) {
       <button
         type="button"
         aria-label={w["names.addPictures"]}
+        data-slot="chat-add"
         onClick={() => input.current?.click()}
         // In two rows it is level with Send, in a row 40 high.
         className="flex size-11 shrink-0 items-center justify-center rounded-full focus-ring group-data-two/box:-mt-1"
@@ -49,6 +50,21 @@ export function AddPictures({ onAdd }: { onAdd: (files: File[]) => void }) {
       />
     </>
   )
+}
+
+/**
+ * The cross that goes would take the focus with it: it moves to the cross
+ * beside it, or to +. Not into the text, which would open a phone's keyboard.
+ */
+function leave(cross: HTMLElement) {
+  const item = cross.closest("li")!
+  const beside = item.nextElementSibling ?? item.previousElementSibling
+  const to =
+    beside?.querySelector<HTMLElement>("[data-slot=chat-remove]") ??
+    cross
+      .closest("[data-slot=chat-box]")
+      ?.querySelector<HTMLElement>("[data-slot=chat-add]")
+  to?.focus()
 }
 
 function Thumb({
@@ -79,7 +95,11 @@ function Thumb({
       <button
         type="button"
         aria-label={w["names.removePicture"]}
-        onClick={onRemove}
+        data-slot="chat-remove"
+        onClick={(e) => {
+          leave(e.currentTarget)
+          onRemove()
+        }}
         // Drawn 22 across, its middle 1 inside the corner; pressed 44.
         className="group absolute -top-[21px] -right-[21px] flex size-11 items-center justify-center rounded-full outline-none"
       >

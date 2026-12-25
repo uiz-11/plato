@@ -53,25 +53,40 @@ async function longChat(page: Page) {
 }
 
 /**
- * How many messages are told to skip what is far, and by how much the height
- * each would keep differs from the one it has when all are drawn.
+ * Whether those far from the screen skip and those on it do not, and by how
+ * much the height each would keep differs from the one it has when drawn.
  */
 const kept = (page: Page) =>
   entries(page).evaluate((area) => {
     const list = [...area.querySelectorAll<HTMLElement>("[data-entry]")]
-    const auto = list.filter((e) => e.style.contentVisibility === "auto").length
+    const view = area.getBoundingClientRect()
+    let wrong = 0
+    for (const e of list) {
+      const at = e.getBoundingClientRect()
+      const skips = e.style.contentVisibility === "auto"
+      if (at.bottom > view.top && at.top < view.bottom && skips) wrong++
+      // Farther than a whole screen.
+      if (
+        (at.bottom < view.top - view.height ||
+          at.top > view.bottom + view.height) &&
+        !skips
+      )
+        wrong++
+    }
     const said = list.map((e) => parseFloat(e.style.containIntrinsicBlockSize))
+    const were = list.map((e) => e.style.contentVisibility)
     for (const e of list) e.style.contentVisibility = "visible"
     const off = list.map((e, i) =>
       Math.abs(e.getBoundingClientRect().height - said[i])
     )
-    for (const e of list) e.style.contentVisibility = "auto"
-    return { all: list.length, auto, off: Math.max(...off) }
+    list.forEach((e, i) => (e.style.contentVisibility = were[i]))
+    return { all: list.length, wrong, off: Math.max(...off) }
   })
 
 const exact = async (page: Page, count: number) => {
+  await expect.poll(async () => (await kept(page)).wrong).toBe(0)
   const now = await kept(page)
-  expect([now.all, now.auto]).toEqual([count, count])
+  expect(now.all).toBe(count)
   expect(now.off).toBeLessThan(1)
 }
 
@@ -111,4 +126,35 @@ test("a message far from the screen is not drawn, and one on it is", async ({
       )
   await expect.poll(() => drawn(49)).toBe(true)
   await expect.poll(() => drawn(0)).toBe(false)
+})
+
+test("Copy at the top of a message can be pressed over its whole 44 @webkit", async ({
+  page,
+}) => {
+  // The second piece starts with code and has no time above it.
+  server.world.script([
+    {
+      steps: ["Run this.", "```sh\nrustc --version\n```"].map((text) => ({
+        tool: "write_page",
+        args: { type: "text", text },
+      })),
+    },
+  ])
+  const { url } = await server.start()
+  const id = await newChat(url, "page-subject-1")
+  await post(`${url}/api/chat/${id}/say`, { id: "page-message-1", text: "?" })
+  await page.goto(`${url}/chat/${id}`)
+  const copy = page.getByRole("button", { name: "Copy" })
+  await expect(copy).toBeVisible()
+  await expect
+    .poll(() =>
+      copy.evaluate((b) => {
+        const at = b.getBoundingClientRect()
+        const x = at.left + at.width / 2
+        return [at.top + 1, at.bottom - 1].every((y) =>
+          b.contains(document.elementFromPoint(x, y))
+        )
+      })
+    )
+    .toBe(true)
 })
