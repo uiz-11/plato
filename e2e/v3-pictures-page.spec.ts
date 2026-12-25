@@ -358,6 +358,7 @@ const MANY = "You can send up to 4 pictures at a time."
 test("each picture that cannot be sent is refused with its reason, and the rest stays", async ({
   page,
 }) => {
+  server.world.script(answers(1))
   await open(page)
   await box(page).fill("my words")
   await choose(page, pngFile(200, 100))
@@ -388,6 +389,13 @@ test("each picture that cannot be sent is refused with its reason, and the rest 
   await removeButtons(page).last().click()
   await expect(refused(page)).toHaveCount(0)
   await expect(inBox(page)).toHaveCount(3)
+  // Sending changes the box too.
+  await choose(page, TEXT)
+  await expect(refused(page)).toHaveText(NOT)
+  await sendButton(page).click()
+  await expect(refused(page)).toHaveCount(0)
+  await idle(page, 1)
+  expect(givenTo(0)).toHaveLength(3)
 })
 
 test("of several reasons the first shows, also for a picture after the 4th", async ({
