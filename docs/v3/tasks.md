@@ -100,7 +100,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 - [ ] T012 The release (plan: [Verification](plan.md#verification)). Needs T001–T009, and days the maintainer agrees to. In this order:
   - SC-006 and SC-002's checks at phone speed again, on the merged `main`; the phone app against v2.3 and v3 in the Simulator, with SC-005's lines on it.
-  - The trial with the real teacher (plan: A trial before the upgrade), after the maintainer agrees to the usage. If something fails, it is fixed and the upgrade waits; another trial needs a new yes.
+  - The trial with the real teacher (plan: A trial before the upgrade), after the maintainer agrees to the usage. The chat of the later day can be started earlier. If something fails, it is fixed and the upgrade waits; another trial needs a new yes.
   - The new phone app is uploaded and installed. Then Plato is upgraded, after the maintainer has agreed once more that the old subjects go.
   - SC-010, once, after the maintainer agrees to the usage. A miss is the maintainer's call; nothing is run again without her.
 
