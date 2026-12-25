@@ -14,15 +14,17 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
 } from "react"
 
+import { SubjectMenu } from "@/components/plato/subject-menu"
 import { useLessonStream } from "@/components/plato/tutor/use-lesson-stream"
 import {
   usePresence,
   type PresenceOf,
 } from "@/components/plato/tutor/use-presence"
-import { useWords } from "@/components/plato/words"
+import { useLanguage, useWords } from "@/components/plato/words"
+import { PART } from "@/lib/teacher/limits"
+import { skipRefresh } from "@/lib/tutor/deleting"
 import { draftStore } from "@/lib/tutor/draft-store"
 import { followTarget, keepOnShrink, stopsFollowing } from "@/lib/tutor/follow"
 import { forgetLesson, markOpen } from "@/lib/tutor/gone"
@@ -74,8 +76,7 @@ export interface ChatPageProps {
   entries: ChatEntry[]
   state: ChatState
   zone: string
-  /** The header's ⋯ (T008). */
-  menu?: ReactNode
+  subjectId: string
 }
 
 export function ChatPage({
@@ -83,8 +84,9 @@ export function ChatPage({
   entries,
   state,
   zone,
-  menu,
+  subjectId,
 }: ChatPageProps) {
+  const language = useLanguage()
   const w = useWords()
   const [page, dispatch] = useReducer(pageReducer<ChatState>, {
     entries: entries as never,
@@ -107,7 +109,8 @@ export function ChatPage({
   // and the page goes to Subjects with the message (v2.3 D44).
   const left = useRef(false)
   const onDeleted = useCallback(() => {
-    if (left.current) return
+    // Not for the delete this page itself asked for (v2.3 D26).
+    if (left.current || skipRefresh()) return
     left.current = true
     forgetLesson(chatId)
     leaveTodayMessage(w["today.deletedElsewhere"])
@@ -309,7 +312,20 @@ export function ChatPage({
         >
           {name}
         </h1>
-        {menu}
+        <SubjectMenu
+          id={subjectId}
+          name={name}
+          about={
+            <>
+              {w["subjects.itsChatAndPictures"]}
+              {language === "en" && " "}
+              {w["subjects.memoryNotAffected"]}
+            </>
+          }
+          page={`/chat/${chatId}`}
+          list="/chat"
+          className="size-11"
+        />
       </header>
       <div
         ref={area}
