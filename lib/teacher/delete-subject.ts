@@ -8,10 +8,10 @@ import { cleanUp, type CleanDeps } from "@/lib/db/clean"
 import { backupRunning } from "@/lib/db/daily-backup"
 import { lesson, subject } from "@/lib/db/schema"
 
-import { abortJobs } from "./after"
-import { abortLessons, type CallDeps } from "./call"
-import { failIfAsked, stopAt } from "./delete-hooks"
-import { wakeLesson } from "./events"
+import { abortJobs } from "../tutor/after"
+import { abortLessons, type CallDeps } from "../tutor/call"
+import { failIfAsked, stopAt } from "../tutor/delete-hooks"
+import { wakeLesson } from "../tutor/events"
 
 export interface DeleteAnswer {
   status: 200 | 404 | 500

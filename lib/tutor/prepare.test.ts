@@ -22,7 +22,7 @@ import { citesOf, parseMaterial } from "./material"
 import { PREPARE_TOKEN_CAP } from "./prepare"
 import { say, start } from "./actions"
 import { seedV2, type Seed } from "./seed"
-import { tick } from "./worker"
+import { tick } from "../teacher/worker"
 
 // Preparing a lesson (v2 T007; plan: Preparing; decisions D113 to D128), with
 // the scripted provider, pages of the test's own and a clock of its own.

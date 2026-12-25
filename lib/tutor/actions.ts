@@ -19,7 +19,7 @@ import {
   readState,
   saveLearnerWords,
   type LessonState,
-} from "./lessons"
+} from "../teacher/lessons"
 import { startSubject } from "./meeting"
 import { countText } from "./text-count"
 

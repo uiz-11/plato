@@ -14,11 +14,11 @@ import {
   type LessonFailure,
 } from "@/lib/db/schema"
 
-import { citesOf } from "./material"
-import { closeLookups } from "./lookups"
-import { wakeLesson } from "./events"
-import type { Cite } from "./page-state"
-import type { Piece } from "./pieces"
+import { citesOf } from "../tutor/material"
+import { closeLookups } from "../tutor/lookups"
+import { wakeLesson } from "../tutor/events"
+import type { Cite } from "../tutor/page-state"
+import type { Piece } from "../tutor/pieces"
 
 export interface LessonState {
   writing: boolean

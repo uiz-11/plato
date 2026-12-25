@@ -26,7 +26,7 @@ import { idle, type CallDeps } from "./call"
 import { CLOSE_NOW } from "./limits"
 import { MATERIAL_CHARS, MEMORY_CHARS, outlineText } from "./context"
 import { openNextLesson } from "./meeting"
-import { readState } from "./lessons"
+import { readState } from "../teacher/lessons"
 import { seedV2, type Seed } from "./seed"
 
 // The meeting, the outline, and what a call is given (v2 T004; plan: The

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { lesson } from "@/lib/db/schema"
 import { createTestDb } from "@/test/db"
 
-import { wakeLesson } from "./events"
-import { seedV2 } from "./seed"
+import { wakeLesson } from "../tutor/events"
+import { seedV2 } from "../tutor/seed"
 import { lessonEventStream } from "./stream"
 
 // The stream's `deleted` event (v2.3 D41): sent, then the end, once the

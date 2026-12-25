@@ -21,14 +21,14 @@ import { otherCopy } from "@/test/other-copy"
 import { say, stop } from "./actions"
 import { failureOf, idle, type CallDeps } from "./call"
 import { PAGE_TOOL } from "./context"
-import { deleteSubject } from "./delete-subject"
+import { deleteSubject } from "../teacher/delete-subject"
 import {
   inputLimit,
   inputLimitProblem,
   usageCap,
   usageCapProblem,
 } from "./limit-hooks"
-import { failOrphans } from "./lessons"
+import { failOrphans } from "../teacher/lessons"
 import {
   BAD_ARGUMENTS,
   type Lookup,

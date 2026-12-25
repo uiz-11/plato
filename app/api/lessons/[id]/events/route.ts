@@ -1,6 +1,6 @@
 import { isLearner } from "@/lib/auth/learner"
 import { getDb } from "@/lib/db/client"
-import { lessonEventStream, startAfter } from "@/lib/tutor/stream"
+import { lessonEventStream, startAfter } from "@/lib/teacher/stream"
 
 // The lesson's event stream (v2 decisions D1–D3). `proxy.ts` leaves /api/* to
 // the handlers, so this one checks the learner's passcode itself.

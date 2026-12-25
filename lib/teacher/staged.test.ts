@@ -14,9 +14,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Db } from "@/lib/db/client"
 import { createTestDb } from "@/test/db"
 
-import { seedV2, type Seed } from "./seed"
+import { seedV2, type Seed } from "../tutor/seed"
 import { applyStaged, type StagedDeps } from "./staged"
-import { SIGNAL_GAP_MS } from "./limits"
+import { SIGNAL_GAP_MS } from "../tutor/limits"
 
 // v2 T011, D133: the worker applies a staged upgrade at a look when no call,
 // no job of the work after a lesson and no backup is running and no page has
@@ -39,7 +39,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   rmSync(folder, { recursive: true, force: true })
-  vi.doUnmock("./ending")
+  vi.doUnmock("../tutor/ending")
   vi.resetModules()
 })
 
@@ -174,7 +174,7 @@ describe("the worker's look", () => {
 
   it("looks for a staged upgrade even when the rest of the look throws, and then throws", async () => {
     vi.resetModules()
-    vi.doMock("./ending", () => ({
+    vi.doMock("../tutor/ending", () => ({
       decideAll: () => {
         throw new Error("one lesson's decision")
       },
@@ -189,7 +189,7 @@ describe("the worker's look", () => {
     ).toThrow("one lesson's decision")
     expect(exit).toHaveBeenCalledWith(0)
     expect(linked("ready")).toBe(true)
-    vi.doUnmock("./ending")
+    vi.doUnmock("../tutor/ending")
     vi.resetModules()
   })
 

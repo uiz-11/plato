@@ -54,7 +54,10 @@ const RUN_BY_PATH: { file: string; by: string }[] = [
     by: "lib/upgrade/bring-across.test.ts",
   },
   // v2.3 T001's tests start it as a child process that kills itself (D14).
-  { file: "test/delete-kill-child.ts", by: "lib/tutor/delete-subject.test.ts" },
+  {
+    file: "test/delete-kill-child.ts",
+    by: "lib/teacher/delete-subject.test.ts",
+  },
   // v3 T001's tests start it in place of `claude` (D16).
   { file: "test/scripted-teacher.mjs", by: "test/teacher.ts" },
 ]

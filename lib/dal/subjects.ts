@@ -8,7 +8,7 @@ import { asc, desc, eq } from "drizzle-orm"
 
 import { lesson, point, subject } from "@/lib/db/schema"
 import { tutorDeps } from "@/lib/tutor/app"
-import { entriesAfter, readState, type EntryEvent } from "@/lib/tutor/lessons"
+import { entriesAfter, readState, type EntryEvent } from "@/lib/teacher/lessons"
 import { NO_QUESTION, type Note } from "@/lib/tutor/note"
 import type { Cite } from "@/lib/tutor/page-state"
 import { subjectBlock, subjectIds, type SubjectBlock } from "@/lib/tutor/today"

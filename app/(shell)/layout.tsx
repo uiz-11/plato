@@ -11,7 +11,7 @@ import { getConnection } from "@/lib/dal/chatgpt"
 import { getDb } from "@/lib/db/client"
 import { hasSubject } from "@/lib/dal/subjects"
 import { tutorDeps } from "@/lib/tutor/app"
-import { lessonIds } from "@/lib/tutor/lessons"
+import { lessonIds } from "@/lib/teacher/lessons"
 import { words } from "@/lib/words"
 import { getLanguage } from "@/lib/words/saved"
 

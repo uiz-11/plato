@@ -11,7 +11,7 @@ import {
   readState,
   type EntryEvent,
   type LessonState,
-} from "@/lib/tutor/lessons"
+} from "@/lib/teacher/lessons"
 
 export interface LessonPageData {
   entries: EntryEvent[]

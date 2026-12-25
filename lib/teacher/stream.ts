@@ -4,7 +4,7 @@
 
 import type { Db } from "@/lib/db/client"
 
-import { onLessonChange } from "./events"
+import { onLessonChange } from "../tutor/events"
 import { entriesAfter, getLesson, readState } from "./lessons"
 
 export interface LessonStreamOptions {

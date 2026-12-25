@@ -23,7 +23,7 @@ import { idle, type CallDeps } from "./call"
 import { say, start } from "./actions"
 import { applyAfter } from "./note"
 import { seedV2, type Seed } from "./seed"
-import { tick } from "./worker"
+import { tick } from "../teacher/worker"
 
 // The note, the records and the memory after a lesson (v2 T006; plan: After the
 // lesson; decisions D100–D111), with the scripted tutor and a clock of the

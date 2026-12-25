@@ -10,7 +10,7 @@ import { and, gt, isNotNull, or } from "drizzle-orm"
 import type { Db } from "@/lib/db/client"
 import { lesson } from "@/lib/db/schema"
 
-import { SIGNAL_GAP_MS } from "./limits"
+import { SIGNAL_GAP_MS } from "../tutor/limits"
 
 export interface StagedDeps {
   db: Db
