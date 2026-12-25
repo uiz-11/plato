@@ -1,0 +1,555 @@
+import { readFileSync, writeFileSync } from "node:fs"
+import { createServer } from "node:http"
+import type { AddressInfo } from "node:net"
+import { join } from "node:path"
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { openDb, type Db } from "@/lib/db/client"
+import { migrate } from "@/lib/db/migrate"
+import { entry, lesson, subject, turn } from "@/lib/db/schema"
+import { decideAll } from "@/lib/tutor/ending"
+import type { CallDeps } from "@/lib/tutor/call"
+import { subjectBlock } from "@/lib/tutor/today"
+import { say as lessonSay } from "@/lib/tutor/actions"
+import { teacherWorld, TEACHER, type Script, type Start } from "@/test/teacher"
+
+import {
+  chatState,
+  here,
+  newChat,
+  retry,
+  runningChatTurns,
+  say,
+  stop,
+  type ChatDeps,
+} from "./actions"
+import { deleteSubject } from "./delete-subject"
+import { failOrphans, oldLesson } from "./lessons"
+import { answerTools } from "./teacher-tools"
+import { tick } from "./worker"
+
+// v3 T003: a chat's actions, with the scripted teacher as the program and
+// Plato's own tools behind it.
+
+const PLANTED = "PLANTED-9c1e"
+
+// Each test starts several programs.
+vi.setConfig({ testTimeout: 20_000 })
+
+let world: Awaited<ReturnType<typeof teacherWorld>>
+let server: ReturnType<typeof createServer>
+let db: Db
+let deps: ChatDeps
+/** Added to the real clock. */
+let ahead: number
+
+beforeEach(async () => {
+  world = await teacherWorld()
+  server = createServer(async (req, res) => {
+    const chunks: Buffer[] = []
+    for await (const chunk of req) chunks.push(chunk)
+    const answer = await answerTools(
+      new Request("http://127.0.0.1/api/teacher-tools", {
+        method: req.method,
+        headers: req.headers as Record<string, string>,
+        body: req.method === "POST" ? Buffer.concat(chunks) : undefined,
+      })
+    )
+    res.writeHead(answer.status, Object.fromEntries(answer.headers))
+    res.end(Buffer.from(await answer.arrayBuffer()))
+  })
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r))
+  db = openDb(join(world.dataDir, "plato.db"))
+  migrate(db)
+  ahead = 0
+  deps = {
+    db,
+    now: () => Date.now() + ahead,
+    zone: "Asia/Shanghai",
+    teacher: {
+      program: world.program,
+      teacher: TEACHER,
+      home: world.home,
+      dataDir: world.dataDir,
+    },
+    address: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
+  }
+  vi.spyOn(console, "warn").mockImplementation(() => {})
+})
+afterEach(async () => {
+  for (const t of db.select().from(turn).all()) stop(deps, t.lessonId, t.id)
+  await idle()
+  server.closeAllConnections()
+  await new Promise((r) => server.close(r))
+  db.$client.close()
+  await world.close()
+  vi.restoreAllMocks()
+})
+
+const idle = () =>
+  vi.waitFor(() => expect(runningChatTurns().size).toBe(0), { timeout: 8000 })
+const hanging = (n = 1) =>
+  vi.waitFor(() => expect(world.starts()[n - 1]?.hanging).toBe(true), {
+    timeout: 8000,
+  })
+
+let ids = 0
+const pageId = () => `page-id-${++ids}`
+const chat = (id = pageId()) => newChat(deps, { id }).body.lessonId!
+const send = (lessonId: string, text: string, id = pageId()) =>
+  say(deps, lessonId, { id, text })
+
+const write = (text: string) => ({
+  tool: "write_page",
+  args: { type: "text", text },
+})
+const piece = write("a piece")
+
+const turns = () => db.select().from(turn).orderBy(turn.startedAt).all()
+const said = () =>
+  db
+    .select()
+    .from(entry)
+    .all()
+    .map((e) => [e.who, JSON.parse(e.body).text])
+const lessonOf = (id: string) =>
+  db
+    .select()
+    .from(lesson)
+    .all()
+    .find((l) => l.id === id)!
+
+/** The fields of a start's message. */
+const fields = (start: Start) =>
+  JSON.parse(
+    start.message.message.content[0].text!.split("\n").slice(1).join("\n")
+  )
+const sessionOf = (start: Start) =>
+  start.argv[
+    start.argv.indexOf(
+      start.argv.includes("--resume") ? "--resume" : "--session-id"
+    ) + 1
+  ]
+
+async function answer(lessonId: string, text: string, ...script: Script[]) {
+  world.script(script)
+  const sent = send(lessonId, text)
+  await idle()
+  return sent
+}
+
+describe("a new subject (D41)", () => {
+  it("is an empty chat, made once for the page's id, with no call", () => {
+    const a = newChat(deps, { id: "page-id-new" })
+    const b = newChat(deps, { id: "page-id-new" })
+    expect(b.body.lessonId).toBe(a.body.lessonId)
+    expect(db.select().from(subject).all()).toHaveLength(1)
+    expect(lessonOf(a.body.lessonId!)).toMatchObject({
+      number: 1,
+      endedAt: null,
+      agreedAt: null,
+    })
+    expect(lessonOf(a.body.lessonId!).sessionId).toBeTruthy()
+    expect(said()).toEqual([])
+    expect(turns()).toEqual([])
+  })
+})
+
+describe("say (D46)", () => {
+  it("shows writing at once, then saves the answer and resumes next time", async () => {
+    const id = chat()
+    world.script([
+      {
+        steps: [
+          { tool: "name_subject", args: { name: "Rust" } },
+          { wait: 50 },
+          piece,
+        ],
+      },
+    ])
+    const sent = send(id, "one")
+    expect(sent.body.state).toMatchObject({ writing: true, failure: null })
+    await idle()
+    expect(said()).toEqual([
+      ["learner", "one"],
+      ["tutor", "a piece"],
+    ])
+    const [first] = turns()
+    expect(first).toMatchObject({ state: "done", afterEntryId: 1 })
+    expect(first.firstPieceMs).toBeGreaterThanOrEqual(50)
+    expect(chatState(db, id)).toEqual({
+      writing: false,
+      callId: null,
+      failure: null,
+      resetsAt: null,
+      subjectName: "Rust",
+    })
+
+    await answer(id, "two", { steps: [piece] })
+    const [a, b] = world.starts()
+    expect(a.argv).toContain("--session-id")
+    expect(b.argv).toContain("--resume")
+    expect(sessionOf(b)).toBe(sessionOf(a))
+    expect(fields(a)).toMatchObject({ new_session: true, subject_name: null })
+    expect(fields(b)).toMatchObject({
+      new_session: false,
+      subject_name: "Rust",
+      subject_id: fields(a).subject_id,
+    })
+    expect(b.message.message.content[1].text).toBe("two")
+    expect(world.starts()).toHaveLength(2)
+  })
+
+  it("saves the closing words with done when nothing was written", async () => {
+    const id = chat()
+    await answer(id, "one", { steps: [{ words: "the words" }] })
+    expect(said()).toEqual([
+      ["learner", "one"],
+      ["tutor", "the words"],
+    ])
+    expect(turns()[0]).toMatchObject({ state: "done" })
+    expect(turns()[0].firstPieceMs).not.toBeNull()
+  })
+
+  it("takes the same id once, also while its answer is written", async () => {
+    const id = chat()
+    world.script([{ steps: [{ hang: true }] }])
+    const first = send(id, "one", "page-id-same")
+    await hanging()
+    const again = send(id, "other words", "page-id-same")
+    expect(again.status).toBe(200)
+    expect(again.body).toMatchObject({ duplicate: true, id: first.body.id })
+    expect(send(id, "two").status).toBe(409)
+    expect(said()).toEqual([["learner", "one"]])
+    expect(turns()).toHaveLength(1)
+    expect(world.starts()).toHaveLength(1)
+  })
+
+  it("refuses words or an id it cannot take, and a lesson", () => {
+    const id = chat()
+    expect(send(id, "  \n ").status).toBe(400)
+    expect(send(id, "x".repeat(10_001)).status).toBe(400)
+    expect(send(id, "x", "a b").status).toBe(400)
+    db.update(lesson).set({ sessionId: null }).run()
+    expect(send(id, "x").status).toBe(404)
+    expect(here(deps, id).status).toBe(404)
+    expect(said()).toEqual([])
+  })
+})
+
+describe("failures and Try again", () => {
+  it.each([
+    [
+      "usage has run out",
+      [{ error: "rate_limit", resetsAt: 1798158125 }],
+      "usage_limit",
+      1798158125000,
+    ],
+    ["not signed in", [{ error: "authentication_failed" }], "signed_out", null],
+    ["nothing written", [{ exit: 1 }], "could_not_reply", null],
+    ["partway", [piece, { exit: 1 }], "could_not_finish", null],
+  ])("says %s", async (_, steps, failure, resetsAt) => {
+    const id = chat()
+    await answer(id, "one", { steps })
+    expect(chatState(db, id)).toMatchObject({
+      writing: false,
+      failure,
+      resetsAt,
+      callId: turns()[0].id,
+    })
+    expect(lessonOf(id).failure).toBeNull()
+    expect(world.starts()).toHaveLength(1)
+  })
+
+  it("tries the same message once more, and only the latest failed turn", async () => {
+    const id = chat()
+    await answer(id, "one", { steps: [{ exit: 1 }] })
+    const failed = turns()[0].id
+    world.script([{ steps: [piece] }])
+    retry(deps, id, failed)
+    // A second press finds another turn last.
+    retry(deps, id, failed)
+    await idle()
+    expect(world.starts()).toHaveLength(2)
+    expect(world.starts()[1].message.message.content[1].text).toBe("one")
+    expect(said().filter(([who]) => who === "learner")).toHaveLength(1)
+    retry(deps, id, turns()[1].id)
+    await idle()
+    expect(world.starts()).toHaveLength(2)
+  })
+
+  it("drops Try again once a new message is sent", async () => {
+    const id = chat()
+    await answer(id, "one", { steps: [{ exit: 1 }] })
+    const failed = turns()[0].id
+    await answer(id, "two", { steps: [{ exit: 1 }] })
+    retry(deps, id, failed)
+    await idle()
+    expect(world.starts()).toHaveLength(2)
+    expect(fields(world.starts()[1]).unanswered).toMatchObject([
+      { text: "one" },
+    ])
+  })
+
+  it("keeps nothing of another agent's answer", async () => {
+    const id = chat()
+    await answer(id, "one", {
+      init: { model: "another" },
+      steps: [write(PLANTED), { words: PLANTED }],
+    })
+    expect(chatState(db, id)!.failure).toBe("could_not_reply")
+    const tables = db.$client
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all() as { name: string }[]
+    const all = tables.flatMap((t) =>
+      db.$client.prepare(`SELECT * FROM "${t.name}"`).all()
+    )
+    expect(JSON.stringify(all)).not.toContain(PLANTED)
+    // The control: the search does find what a checked session writes.
+    await answer(id, "two", { steps: [write(PLANTED)] })
+    expect(JSON.stringify(db.select().from(entry).all())).toContain(PLANTED)
+  })
+
+  it("counts the first piece from the message, a lost start included", async () => {
+    const id = chat()
+    await answer(id, "one", { steps: [piece] })
+    const old = lessonOf(id).sessionId!
+    world.script([
+      { steps: [{ wait: 2000 }, { lost: true }] },
+      { steps: [piece] },
+    ])
+    send(id, "two")
+    await idle()
+    const fresh = lessonOf(id).sessionId!
+    expect(fresh).not.toBe(old)
+    const [, lost, again] = world.starts()
+    expect(sessionOf(lost)).toBe(old)
+    expect(fields(lost).new_session).toBe(false)
+    expect(sessionOf(again)).toBe(fresh)
+    expect(fields(again).new_session).toBe(true)
+    expect(turns()[1].firstPieceMs).toBeGreaterThanOrEqual(2000)
+    await answer(id, "three", { steps: [piece] })
+    expect(sessionOf(world.starts()[3])).toBe(fresh)
+    expect(world.starts()[3].argv).toContain("--resume")
+  })
+
+  it("answers the 200th message like the second", async () => {
+    const id = chat()
+    db.transaction(() => {
+      for (let i = 0; i < 198; i++)
+        db.insert(entry)
+          .values({
+            lessonId: id,
+            who: "learner",
+            kind: "text",
+            body: JSON.stringify({ text: `m${i}` }),
+            createdAt: deps.now(),
+          })
+          .run()
+    })
+    await answer(id, "199th", { steps: [piece] })
+    await answer(id, "200th", { steps: [piece] })
+    const last = fields(world.starts()[1])
+    expect(Object.keys(last).sort()).toEqual([
+      "new_session",
+      "now",
+      "previous_message_at",
+      "sent_at",
+      "subject_id",
+      "subject_name",
+    ])
+    expect(turns().map((t) => t.state)).toEqual(["done", "done"])
+  })
+})
+
+describe("stop, and one program at a time (D47)", () => {
+  it("stops a writing turn with no reason", async () => {
+    const id = chat()
+    world.script([{ steps: [piece, { hang: true }] }])
+    send(id, "one")
+    await hanging()
+    const callId = turns()[0].id
+    expect(stop(deps, id, "another").body.state!.writing).toBe(true)
+    expect(stop(deps, id, callId).body.state).toMatchObject({
+      writing: false,
+      failure: null,
+      callId: null,
+    })
+    await idle()
+    expect(turns()[0]).toMatchObject({ state: "stopped", failure: null })
+  })
+
+  it("starts the next program only when the last has gone", async () => {
+    const id = chat()
+    world.script([
+      { match: "one", steps: [{ hang: true, ignoreTerm: true }] },
+      { match: "two", steps: [piece] },
+    ])
+    send(id, "one")
+    await hanging()
+    const pid = world.starts()[0].pid
+    stop(deps, id, turns()[0].id)
+    expect(send(id, "two").body.state!.writing).toBe(true)
+    // Killed after 1 s; until then the second has not started.
+    await new Promise((r) => setTimeout(r, 500))
+    expect(world.starts()).toHaveLength(1)
+    await idle()
+    expect(() => process.kill(pid, 0)).toThrow()
+    expect(world.starts()).toHaveLength(2)
+    expect(turns()[1].state).toBe("done")
+  })
+
+  it("never starts a turn stopped while it waited", async () => {
+    const id = chat()
+    world.script([{ steps: [{ hang: true, ignoreTerm: true }] }])
+    send(id, "one")
+    await hanging()
+    stop(deps, id, turns()[0].id)
+    send(id, "two")
+    stop(deps, id, turns()[1].id)
+    expect(turns()[1].state).toBe("stopped")
+    await idle()
+    expect(world.starts()).toHaveLength(1)
+  })
+
+  it("answers two chats at once, both changing one memory file", async () => {
+    writeFileSync(join(world.classroom, "learner.md"), "a: 1\nb: 1\n")
+    const edit = (old: string, text: string) => ({
+      tool: "memory_edit",
+      args: { path: "learner.md", old, text },
+    })
+    const a = chat()
+    const b = chat()
+    world.script([
+      { match: "first", steps: [{ wait: 300 }, edit("a: 1", "a: 2"), piece] },
+      { match: "second", steps: [{ wait: 300 }, edit("b: 1", "b: 2"), piece] },
+    ])
+    send(a, "first")
+    send(b, "second")
+    await vi.waitFor(() => expect(world.starts()).toHaveLength(2), {
+      timeout: 8000,
+    })
+    expect(runningChatTurns().size).toBe(2)
+    await idle()
+    expect(readFileSync(join(world.classroom, "learner.md"), "utf8")).toBe(
+      "a: 2\nb: 2\n"
+    )
+  })
+})
+
+describe("a restart, an upgrade and a delete (D48)", () => {
+  const old = () => ({ db, now: deps.now }) as CallDeps
+
+  it("gives a turn left running its reason, and a lesson's as before", async () => {
+    const [a, b] = [chat(), chat()]
+    for (const [i, id] of [a, b].entries())
+      db.insert(turn)
+        .values({ id: `t${i}`, lessonId: id, seq: 1, startedAt: 1 })
+        .run()
+    db.insert(entry)
+      .values({
+        lessonId: b,
+        who: "tutor",
+        kind: "text",
+        body: "{}",
+        turnId: "t1",
+        createdAt: 1,
+      })
+      .run()
+    expect(failOrphans(db, new Set(), 2)).toBe(2)
+    expect(chatState(db, a)!.failure).toBe("could_not_reply")
+    expect(chatState(db, b)!.failure).toBe("could_not_finish")
+    expect([lessonOf(a).failure, lessonOf(b).failure]).toEqual([null, null])
+    expect(world.starts()).toHaveLength(0)
+  })
+
+  it("leaves a turn being written, and one waiting, to a look", async () => {
+    const id = chat()
+    world.script([{ steps: [{ hang: true, ignoreTerm: true }] }])
+    const exit = vi.fn()
+    const look = () => {
+      // An hour on: nobody was there for a long time.
+      ahead = 3_600_000
+      const { repaired } = tick(old(), {
+        folder: world.root,
+        backupRunning: () => false,
+        exit,
+      })
+      ahead = 0
+      return repaired
+    }
+    writeFileSync(join(world.root, "next"), "")
+    send(id, "one")
+    await hanging()
+    expect(look()).toBe(0)
+    stop(deps, id, turns()[0].id)
+    send(id, "two")
+    expect(world.starts()).toHaveLength(1)
+    // The second waits, and only it is left running.
+    expect(look()).toBe(0)
+    expect(turns()[1].state).toBe("running")
+    expect(exit).not.toHaveBeenCalled()
+    stop(deps, id, turns()[1].id)
+    await idle()
+    look()
+    expect(exit).toHaveBeenCalledWith(0)
+  })
+
+  it("stops the teacher of a deleted subject, and keeps nothing of it", async () => {
+    const kept = chat()
+    await answer(kept, "kept", { steps: [piece] })
+    const id = chat("page-id-gone")
+    world.script([{ steps: [write(PLANTED), { hang: true }] }])
+    send(id, PLANTED)
+    await hanging(2)
+    const pid = world.starts().at(-1)!.pid
+    const at = Date.now()
+    const done = deleteSubject(old(), "page-id-gone")
+    await done.cleaned
+    await idle()
+    await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), {
+      timeout: 1000,
+      interval: 20,
+    })
+    expect(Date.now() - at).toBeLessThan(1500)
+    for (const file of ["plato.db", "plato.db-wal"]) {
+      let bytes = ""
+      try {
+        bytes = readFileSync(join(world.dataDir, file), "latin1")
+      } catch {}
+      expect(bytes).not.toContain(PLANTED)
+    }
+    expect(said()).toEqual([
+      ["learner", "kept"],
+      ["tutor", "a piece"],
+    ])
+  })
+})
+
+describe("lesson code leaves a chat alone (D43)", () => {
+  it("does not end, reset, prepare or show it", async () => {
+    const id = chat()
+    await answer(id, "one", { steps: [piece] })
+    const empty = chat()
+    here(deps, empty)
+    const rows = () => [
+      db.select().from(lesson).all(),
+      db.select().from(entry).all(),
+      db.select().from(turn).all(),
+    ]
+    ahead = 3_600_000
+    const before = rows()
+    const callDeps = { db, now: deps.now } as CallDeps
+    decideAll(callDeps)
+    tick(callDeps)
+    expect(rows()).toEqual(before)
+    for (const row of db.select().from(subject).all())
+      expect(subjectBlock(db, row.id, deps.now())).toBeNull()
+    expect(oldLesson(db, id)).toBeNull()
+    expect(
+      lessonSay(callDeps, id, { id: "page-id-old", text: "x" }).status
+    ).toBe(404)
+    expect(rows()).toEqual(before)
+  })
+})

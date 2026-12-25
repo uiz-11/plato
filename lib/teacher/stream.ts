@@ -14,6 +14,9 @@ export interface LessonStreamOptions {
   after: number
   signal: AbortSignal
   pingMs?: number
+  /** What a chat reads instead of a lesson's entries and state (v3 D50). */
+  entries?: (after: number) => { id: number }[]
+  state?: () => object | null
 }
 
 const encoder = new TextEncoder()
@@ -68,11 +71,13 @@ export function lessonEventStream(
             close()
             return
           }
-          for (const e of entriesAfter(db, lessonId, last)) {
+          const entries =
+            opts.entries ?? ((from) => entriesAfter(db, lessonId, from))
+          for (const e of entries(last)) {
             send(`id: ${e.id}\nevent: entry\ndata: ${JSON.stringify(e)}\n\n`)
             last = e.id
           }
-          const state = readState(db, lessonId)
+          const state = opts.state ? opts.state() : readState(db, lessonId)
           const text = JSON.stringify(state)
           if (state && text !== lastState) {
             lastState = text

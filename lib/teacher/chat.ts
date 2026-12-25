@@ -2,10 +2,11 @@
 // the teacher is given; D42, D51–D54). The only file that turns `tutor` in
 // `entry.who` into `teacher`.
 
-import { and, asc, desc, eq, lt } from "drizzle-orm"
+import { and, asc, desc, eq, gt, lt } from "drizzle-orm"
 
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, subject, turn } from "@/lib/db/schema"
+import type { Piece } from "@/lib/tutor/pieces"
 
 import type { ChatMessage } from "./teacher-tools"
 
@@ -156,6 +157,39 @@ export function partBefore(db: Db, lessonId: string, before?: number) {
     .all()
     .reverse()
     .map(toEvent)
+}
+
+/** Every entry above `after`, for the stream. */
+export function entriesSince(db: Db, lessonId: string, after: number) {
+  return db
+    .select()
+    .from(entry)
+    .where(and(eq(entry.lessonId, lessonId), gt(entry.id, after)))
+    .orderBy(asc(entry.id))
+    .all()
+    .map(toEvent)
+}
+
+/** Saves one piece of the teacher's. The caller has looked at the turn (D48). */
+export function insertPiece(
+  db: Db,
+  lessonId: string,
+  turnId: string,
+  piece: Piece,
+  at: number
+): void {
+  const { type, point, ...rest } = piece
+  db.insert(entry)
+    .values({
+      lessonId,
+      who: "tutor",
+      kind: type,
+      body: JSON.stringify(rest),
+      pointId: point ?? null,
+      turnId,
+      createdAt: at,
+    })
+    .run()
 }
 
 /** For `look_back`: the chat's messages before `before`, the newest first. */

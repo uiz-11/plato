@@ -5,9 +5,13 @@
 
 import { kickAfter } from "../tutor/after"
 import { decideAll } from "../tutor/ending"
+import { runningChatTurns } from "./actions"
 import { failOrphans } from "./lessons"
 import { runningCalls, type CallDeps } from "../tutor/call"
 import { applyStaged, type StagedDeps } from "./staged"
+
+/** Every call and turn this process has, a chat's waiting ones too (D47). */
+const alive = () => new Set([...runningCalls(), ...runningChatTurns()])
 
 /** One look. Returns how many calls it marked failed. */
 export function tick(
@@ -15,7 +19,7 @@ export function tick(
   staged?: Omit<StagedDeps, "db" | "now" | "running">
 ): { repaired: number } {
   try {
-    const repaired = failOrphans(deps.db, runningCalls(), deps.now())
+    const repaired = failOrphans(deps.db, alive(), deps.now())
     decideAll(deps)
     kickAfter(deps)
     return { repaired }
@@ -27,7 +31,7 @@ export function tick(
         ...staged,
         db: deps.db,
         now: deps.now,
-        running: () => runningCalls().size,
+        running: () => alive().size,
       })
   }
 }
