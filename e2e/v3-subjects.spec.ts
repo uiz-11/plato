@@ -135,6 +135,42 @@ for (const width of [1280, 390, 320])
     ).toBeLessThanOrEqual(0)
   })
 
+for (const [width, hint, other] of [
+  [1280, "Press New subject on the left to add one.", "Press + at"],
+  [767, "Press + at the top right to add one.", "on the left"],
+  [320, "Press + at the top right to add one.", "on the left"],
+] as const)
+  test(`with no subject the page says where to make one, at ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`${plato.url}/chat`)
+    const main = page.locator("main")
+    await expect(main.getByText("No subjects yet.")).toBeVisible()
+    await expect(main.getByText(hint)).toBeVisible()
+    await expect(main.getByText(other)).toBeHidden()
+    await expect(main.locator("a, button")).toHaveCount(0)
+    // The wireframes' B1: 16 under the title, then 4 between the lines.
+    const box = async (text: string) =>
+      (await main.getByText(text).boundingBox())!
+    const title = (await main.getByRole("heading").boundingBox())!
+    const first = await box("No subjects yet.")
+    expect(first.y - (title.y + title.height)).toBeCloseTo(16, 0)
+    expect((await box(hint)).y - (first.y + first.height)).toBeCloseTo(4, 0)
+  })
+
+test("a subject with no name is 新课程, and the button 新建课程", async ({
+  page,
+}) => {
+  seed(plato.db, "new", null, Date.now())
+  await page.goto(`${plato.url}/chat/settings`)
+  await page.getByRole("combobox").selectOption("zh")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("设置")
+  await page.goto(`${plato.url}/chat`)
+  await expect(rows(page).locator("span span").first()).toHaveText("新课程")
+  await expect(page.getByRole("button", { name: "新建课程" })).toBeVisible()
+})
+
 test("+ makes an empty chat, which Subjects then lists without a reload @phone", async ({
   page,
   context,

@@ -27,6 +27,19 @@ export function SubjectList({
   language: Language
 }) {
   const w = words(language)
+  if (items.length === 0)
+    return (
+      <div className="mt-2">
+        <p className="text-base">{w["subjects.none"]}</p>
+        {/* The hint follows the layout: the shell changes at `md`. */}
+        <p className="mt-1 text-sm text-muted-foreground md:hidden">
+          {w["subjects.addOnPhone"]}
+        </p>
+        <p className="mt-1 hidden text-sm text-muted-foreground md:block">
+          {w["subjects.addOnComputer"]}
+        </p>
+      </div>
+    )
   return (
     <ul className="flex flex-col divide-y">
       {items.map((s) => (
@@ -37,7 +50,7 @@ export function SubjectList({
           >
             <span className="flex items-baseline gap-3">
               <span className="min-w-0 flex-1 truncate text-base font-semibold">
-                {s.name ?? w["names.newSubject"]}
+                {s.name ?? w["lesson.newSubject"]}
               </span>
               <span className="shrink-0 text-xs text-muted-foreground">
                 {s.time}

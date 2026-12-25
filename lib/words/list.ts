@@ -762,6 +762,17 @@ export const LIST = {
     "Your teacher’s memory is not affected.",
     "老师的记忆不受影响。"
   ),
+  "subjects.none": line("State", "No subjects yet.", "暂无课程"),
+  "subjects.addOnPhone": line(
+    "Message",
+    "Press + at the top right to add one.",
+    "点击右上角的 + 新建课程"
+  ),
+  "subjects.addOnComputer": line(
+    "Message",
+    "Press New subject on the left to add one.",
+    "点击左侧的 + 新建课程"
+  ),
   "subjects.picture": line("State", "Picture", "图片"),
   "subjects.diagram": line("State", "Diagram", "图示"),
   "subjects.formula": line("State", "Formula", "公式"),
