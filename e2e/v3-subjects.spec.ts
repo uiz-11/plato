@@ -1,0 +1,180 @@
+import { expect, test, type Page } from "@playwright/test"
+
+import { AUTH, seed, startPlato } from "./v3-subjects-server"
+
+// v3 T008: the Subjects page (wireframes B; D105 to D107, D111).
+
+const at = (iso: string) => Date.parse(iso)
+const NOW = at("2026-12-24T15:00:00Z")
+const LONG = "Reading the wiring diagram of my home and changing a switch"
+
+let plato: Awaited<ReturnType<typeof startPlato>>
+
+test.beforeEach(async () => {
+  plato = await startPlato()
+})
+test.afterEach(() => plato.close())
+
+const freeze = async (time: number) => {
+  const r = await fetch(`${plato.url}/api/test/clock`, {
+    method: "POST",
+    headers: AUTH,
+    body: JSON.stringify({ freeze: time }),
+  })
+  expect(r.status).toBe(200)
+}
+
+const rows = (page: Page) => page.locator("main li")
+
+/** Each row as [name, time, line]. */
+const read = (page: Page) =>
+  rows(page).evaluateAll((items) =>
+    items.map((li) => {
+      const [head, line] = li.querySelector("a")!.children
+      return [
+        head.children[0].textContent,
+        head.children[1].textContent,
+        line.textContent,
+      ]
+    })
+  )
+
+function fill() {
+  seed(plato.db, "rust", "Rust", at("2026-12-01T10:00:00Z"), [
+    { who: "learner", words: "go", at: at("2026-12-24T14:30:00Z") },
+    {
+      who: "tutor",
+      words: "What **pattern** do you see in `Vec`?",
+      at: at("2026-12-24T14:36:00Z"),
+    },
+  ])
+  seed(plato.db, "new", null, at("2026-12-24T14:35:00Z"))
+  seed(plato.db, "es", "Spanish", at("2026-12-01T10:00:00Z"), [
+    {
+      who: "learner",
+      words: "is `Vec<T>`\nhere?",
+      at: at("2026-12-24T03:59:00Z"),
+    },
+  ])
+  seed(plato.db, "wire", LONG, at("2026-12-01T10:00:00Z"), [
+    {
+      who: "tutor",
+      words:
+        "Leave the one on the wall alone. Where is the main switch? ".repeat(3),
+      at: at("2026-12-24T04:01:00Z"),
+    },
+  ])
+  seed(plato.db, "music", "Music", at("2026-12-01T10:00:00Z"), [
+    {
+      who: "tutor",
+      kind: "diagram",
+      words: "two boxes",
+      at: at("2026-12-21T09:00:00Z"),
+    },
+  ])
+}
+
+test("the order, the last message and the time of each kind of row", async ({
+  page,
+}) => {
+  await freeze(NOW)
+  fill()
+  await page.goto(`${plato.url}/chat`)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Subjects" })
+  ).toBeVisible()
+  // A day starts at 04:00 (v2.1 FR-008): 03:59 is still the day before.
+  expect(await read(page)).toEqual([
+    ["Rust", "14:36", "What pattern do you see in Vec?"],
+    ["New subject", "14:35", ""],
+    [LONG, "04:01", expect.stringContaining("Leave the one on the wall")],
+    ["Spanish", "Yesterday", "You: is `Vec<T>` here?"],
+    ["Music", "Dec 21", "Diagram"],
+  ])
+  // A row with no message is as high as the others.
+  const heights = await rows(page)
+    .locator("a")
+    .evaluateAll((all) => all.map((a) => a.getBoundingClientRect().height))
+  expect(new Set(heights.map(Math.round)).size).toBe(1)
+  expect(heights[0]).toBeGreaterThanOrEqual(44)
+  await expect(rows(page).first().getByRole("link")).toHaveAttribute(
+    "href",
+    "/chat/chat-rust"
+  )
+})
+
+for (const width of [1280, 390, 320])
+  test(`a long name and message are cut and the time is not, at ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await freeze(NOW)
+    fill()
+    await page.goto(`${plato.url}/chat`)
+    const cells = await rows(page)
+      .nth(2)
+      .locator("a span span, a > span:last-child")
+      .evaluateAll((all) =>
+        all.map((e) => ({
+          cut: e.scrollWidth > e.clientWidth,
+          right: e.getBoundingClientRect().right,
+          dots: getComputedStyle(e).textOverflow,
+        }))
+      )
+    const [name, time, line] = cells
+    // At 1280 px the name fits.
+    expect(name.cut).toBe(width < 1280)
+    expect(time.cut).toBe(false)
+    expect(time.right).toBeLessThanOrEqual(width)
+    expect(line.cut).toBe(true)
+    expect([name.dots, line.dots]).toEqual(["ellipsis", "ellipsis"])
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      )
+    ).toBeLessThanOrEqual(0)
+  })
+
+test("+ makes an empty chat, which Subjects then lists without a reload @phone", async ({
+  page,
+  context,
+}) => {
+  await page.goto(`${plato.url}/chat`)
+  await expect(rows(page)).toHaveCount(0)
+  const other = await context.newPage()
+  await other.setViewportSize(page.viewportSize()!)
+  await other.goto(`${plato.url}/chat`)
+  const made = other.waitForResponse(`${plato.url}/api/chat`)
+  await other.getByRole("button", { name: "New subject" }).click()
+  const { lessonId } = await (await made).json()
+  await other.waitForURL(`${plato.url}/chat/${lessonId}`)
+  // The first page was open all along: the change reaches it.
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page).getByRole("link")).toHaveAttribute(
+    "href",
+    `/chat/${lessonId}`
+  )
+  await expect(rows(page)).toContainText("New subject")
+})
+
+test("without the gate's setting there is no Subjects and no chat Settings", async ({
+  page,
+}) => {
+  const closed = await startPlato({ hooks: false })
+  try {
+    for (const path of ["/chat", "/chat/settings"]) {
+      const answer = await page.goto(`${closed.url}${path}`)
+      expect(answer!.status(), path).toBe(404)
+      // Today's shell, with its offer of ChatGPT on a fresh server.
+      const offer = page.getByRole("button", { name: "Not now" })
+      if (path === "/chat") await offer.click()
+      await expect(
+        page.getByRole("link", { name: "Back to Today" })
+      ).toBeVisible()
+      await expect(page.getByText("Back to Subjects")).toHaveCount(0)
+      await expect(page.locator('a[href^="/chat"]')).toHaveCount(0)
+    }
+  } finally {
+    await closed.close()
+  }
+})
