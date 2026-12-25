@@ -56,6 +56,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
   - One tap starts listening, and a second tap stops it. While Plato listens, it shows for how long.
   - Listening stops by itself after 2 minutes. The text of those 2 minutes goes into the box.
   - After listening, Plato makes the text. Until the text is in the box, the learner cannot send and the microphone does not start again. They can type the whole time.
+  - In the phone app, the screen stays on until the text is in the box. Otherwise the phone could lock itself while the learner talks, and what was said would be lost.
 - **FR-002** — What the learner said MUST go into the box as text. Plato never sends it by itself.
   - It goes at the end of the text in the box. Pictures in the box stay.
   - One space goes before it, but not in these cases: the box has no text; its text ends with a space or a line break; or the character on either side is Chinese or Chinese punctuation.
@@ -110,7 +111,7 @@ The plan names the recordings. At least 10 are in Chinese with English terms fro
   - The silent recording and the keyboard recording are each played 20 times in a chat full of terms. The box is unchanged each time.
   - Each of these is done twice, once while Plato listens and once while it makes the text: leaving the chat, reloading, and, on the phone, going to another app.
   - On the computer, another window is opened while Plato listens: the text holds what was said before and after.
-- **SC-006** — Listening stops by itself between 1:59 and 2:01, and the text shows.
+- **SC-006** — Listening stops by itself between 1:59 and 2:01, and the text shows. In the phone app, the setting that keeps the screen on is on from the first tap until the text shows, and off after that. It is also off after voice input is interrupted.
 - **SC-007** — While the scripted teacher writes, a recording is played and its text shows in the box. It can be sent once the teacher has finished. Listening goes on after **Stop**, after the teacher finishes and after the teacher fails.
 - **SC-008** — A copy of v3 data is upgraded, and the download of the speech model is made to fail. Plato starts, every chat is there, a message is answered, and the microphone gives its reason. After the guide's step, talking works.
 - **SC-009** — The new words pass the check of v2.1 SC-006.
