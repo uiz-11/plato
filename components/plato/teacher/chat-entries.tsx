@@ -80,6 +80,7 @@ export function ChatEntries({
             {e.who === "learner" ? (
               <div
                 data-entry="learner"
+                data-id={e.id}
                 className="border-l-[3px] border-foreground/70 pl-3 text-sm leading-relaxed"
               >
                 <small className={WHO}>
@@ -93,7 +94,7 @@ export function ChatEntries({
                 </div>
               </div>
             ) : (
-              <div data-entry={e.kind}>
+              <div data-entry={e.kind} data-id={e.id}>
                 {first && (
                   <small className={WHO}>
                     {w["chat.teacher"]} {clockIn(e.at, zone)}

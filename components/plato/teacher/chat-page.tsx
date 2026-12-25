@@ -3,7 +3,7 @@
 // A subject's chat (v3 plan: The chat page; wireframes A and B): the messages,
 // the box, and the stream that keeps them current.
 
-import { ChevronLeftIcon } from "lucide-react"
+import { ArrowDownIcon, ChevronLeftIcon } from "lucide-react"
 import Link from "next/link"
 import {
   useCallback,
@@ -40,6 +40,7 @@ import { ChatBox } from "./chat-box"
 import { ChatEntries, WHO } from "./chat-entries"
 import { failureLine, type ChatEntry, type ChatState } from "./chat-view"
 import { BASE, gone, useChatSend } from "./use-chat-send"
+import { useEarlier } from "./use-earlier"
 
 const PRESENCE: PresenceOf = { base: BASE, isGone: gone, leaves: false }
 
@@ -53,12 +54,16 @@ function Dots() {
       data-slot="chat-dots"
       className="flex h-[23px] items-center gap-[5px]"
     >
-      {["bg-foreground", "bg-foreground/70", "bg-foreground/40"].map((tone) => (
-        <i
-          key={tone}
-          className={`size-[7px] rounded-full motion-safe:animate-pulse ${tone}`}
-        />
-      ))}
+      {["bg-foreground", "bg-foreground/70", "bg-foreground/40"].map(
+        (tone, i) => (
+          <i
+            key={tone}
+            // One after another.
+            style={{ animationDelay: `${i * 0.2}s` }}
+            className={`size-[7px] rounded-full motion-safe:animate-pulse ${tone}`}
+          />
+        )
+      )}
     </div>
   )
 }
@@ -160,21 +165,47 @@ export function ChatPage({
   const following = useRef(true)
   const placed = useRef(false)
   const lastTop = useRef(0)
-  const learnerCount = shown.filter((e) => e.who === "learner").length
-  const seenLearner = useRef(learnerCount)
-  const lastLearnerTop = (el: HTMLElement) => {
-    const mine = el.querySelectorAll<HTMLElement>('[data-entry="learner"]')
-    return mine.length ? mine[mine.length - 1].offsetTop : el.scrollHeight
+  // The learner's newest message: a new one is followed again. Earlier ones
+  // loaded above are not new.
+  const lastMine = shown.findLast((e) => e.who === "learner")?.id
+  const seenMine = useRef(lastMine)
+  // Where following stops: the learner's last message at the top, or, of one
+  // taller than half the chat, its end at half the height (wireframes B).
+  const followStop = (el: HTMLElement) => {
+    const all = el.querySelectorAll<HTMLElement>('[data-entry="learner"]')
+    const mine = all[all.length - 1]
+    return mine
+      ? Math.max(
+          mine.offsetTop,
+          mine.offsetTop + mine.offsetHeight - el.clientHeight / 2
+        )
+      : el.scrollHeight
   }
-  const moveTo = (el: HTMLElement, top: number) => {
-    el.scrollTop = top
-    lastTop.current = el.scrollTop
-  }
+  // More than 24 of the chat is below the screen (wireframes B).
+  const [below, setBelow] = useState(false)
+  const see = useCallback((el: HTMLElement) => {
+    setBelow(el.scrollHeight - el.clientHeight - el.scrollTop > 24)
+  }, [])
+  const moveTo = useCallback(
+    (el: HTMLElement, top: number) => {
+      el.scrollTop = top
+      lastTop.current = el.scrollTop
+      see(el)
+    },
+    [see]
+  )
+  const earlier = useEarlier({
+    chatId,
+    entries: page.entries,
+    areaRef: area,
+    dispatch,
+    moveTo,
+  })
   useLayoutEffect(() => {
     const el = area.current
     if (!el) return
-    if (learnerCount !== seenLearner.current) {
-      seenLearner.current = learnerCount
+    if (lastMine !== seenMine.current) {
+      seenMine.current = lastMine
       following.current = true
     }
     // A chat opens at its latest messages (FR-002).
@@ -183,16 +214,17 @@ export function ChatPage({
       moveTo(el, el.scrollHeight)
       return
     }
-    if (!following.current) return
+    if (!following.current) return see(el)
     const target = followTarget({
       window: el.clientHeight,
       content: el.scrollHeight,
-      lastMessageTop: lastLearnerTop(el),
+      lastMessageTop: followStop(el),
       scrollTop: el.scrollTop,
     })
     // Never back up: the learner may have read on past the target.
     if (target > el.scrollTop) moveTo(el, target)
-  }, [shown, learnerCount, writing])
+    else see(el)
+  }, [shown, lastMine, writing, moveTo, see])
   const writingRef = useRef(writing)
   useEffect(() => {
     writingRef.current = writing
@@ -213,22 +245,25 @@ export function ChatPage({
             after,
             content: el.scrollHeight,
             scrollTop: el.scrollTop,
-            lastMessageTop: lastLearnerTop(el),
+            lastMessageTop: followStop(el),
             // One who has read on past the target keeps the bottom edge instead.
             following:
               writingRef.current &&
               following.current &&
-              el.scrollTop <= lastLearnerTop(el) + 1,
+              el.scrollTop <= followStop(el) + 1,
           })
         )
       height = after
+      see(el)
     })
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [moveTo, see])
   const onScroll = () => {
     const el = area.current
     if (!el) return
+    see(el)
+    earlier.near()
     // A scroll to where Plato put the page is not the learner's.
     if (el.scrollTop === lastTop.current) return
     markActive()
@@ -242,9 +277,6 @@ export function ChatPage({
 
   const last = shown[shown.length - 1]
   const failed = !writing && page.state.failure !== null
-  const [reason, again] = failed
-    ? splitLine(failureLine(w, page.state, now, zone))
-    : ["", ""]
 
   return (
     <div className="flex h-svh flex-col overflow-hidden">
@@ -281,11 +313,33 @@ export function ChatPage({
         ref={area}
         onScroll={onScroll}
         data-slot="chat-entries"
-        className="relative min-h-0 flex-1 overflow-y-auto"
+        // Plato keeps the place itself when messages are added above: not
+        // every browser does.
+        // The keyboard scrolls the chat from here.
+        tabIndex={0}
+        className="relative min-h-0 flex-1 overflow-y-auto outline-none [overflow-anchor:none] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
-        <div className="mx-auto flex max-w-2xl flex-col gap-4 p-5">
+        <div className="relative mx-auto flex max-w-2xl flex-col gap-4 p-5">
+          {/* In the column's own margin, so that showing it moves nothing. */}
+          {(earlier.loading || earlier.failed) && (
+            <p
+              data-slot="chat-earlier"
+              className="absolute inset-x-0 top-0.5 text-center text-xs leading-4 text-muted-foreground"
+            >
+              {earlier.loading ? (
+                w["names.loading"]
+              ) : (
+                <RetryLine
+                  line={w["chat.couldntLoadEarlier"]}
+                  // At the very top of the chat: its touch area goes down.
+                  area="after:top-[-2px]"
+                  onRetry={earlier.retry}
+                />
+              )}
+            </p>
+          )}
           {/* The first line of a chat, while its start is on the page. */}
-          {entries.length < PART && (
+          {earlier.start && (
             <p className="text-sm leading-relaxed font-semibold">
               {w["today.whatDoYouWantTo"]}
             </p>
@@ -301,14 +355,10 @@ export function ChatPage({
             )}
             {failed && (
               <p data-slot="chat-error" className="-mt-2 text-xs">
-                {reason}
-                <button
-                  type="button"
-                  onClick={retry}
-                  className="relative rounded-sm whitespace-nowrap underline underline-offset-4 focus-ring after:absolute after:inset-x-[-4px] after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']"
-                >
-                  {again}
-                </button>
+                <RetryLine
+                  line={failureLine(w, page.state, now, zone)}
+                  onRetry={retry}
+                />
               </p>
             )}
           </ChatEntries>
@@ -325,21 +375,63 @@ export function ChatPage({
             {w["underBox.cantReachPlatoWhatYou"]}
           </p>
         )}
-        <ChatBox
-          draft={draft}
-          stops={writing || sending}
-          off={cut || (sending && !writing)}
-          onChange={setDraft}
-          onSend={send}
-          onStop={stop}
-        />
+        <div className="relative">
+          {below && (
+            <button
+              type="button"
+              aria-label={w["names.latestMessages"]}
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => {
+                const el = area.current
+                if (!el) return
+                following.current = true
+                moveTo(el, el.scrollHeight)
+              }}
+              // 44 to touch, 32 drawn: 10 above the box, in line with its right.
+              className="group absolute -top-12 -right-1.5 flex size-11 items-center justify-center rounded-full outline-none"
+            >
+              <span className="flex size-8 items-center justify-center rounded-full border bg-background shadow-sm group-focus-visible:ring-3 group-focus-visible:ring-ring/50">
+                <ArrowDownIcon className="size-4" />
+              </span>
+            </button>
+          )}
+          <ChatBox
+            draft={draft}
+            stops={writing || sending}
+            off={cut || (sending && !writing)}
+            onChange={setDraft}
+            onSend={send}
+            onStop={stop}
+          />
+        </div>
       </div>
     </div>
   )
 }
 
-/** "Reason · Try again" as the reason with its dot, and the button's words. */
-function splitLine(line: string): [string, string] {
+/** "Reason · Try again": the words after the last dot are the button. */
+function RetryLine({
+  line,
+  onRetry,
+  area = "after:top-1/2 after:-translate-y-1/2",
+}: {
+  line: string
+  onRetry: () => void
+  /** Where its 44 px touch area stands. */
+  area?: string
+}) {
   const at = line.lastIndexOf(" · ") + 3
-  return [line.slice(0, at), line.slice(at)]
+  return (
+    <>
+      {line.slice(0, at)}
+      <button
+        type="button"
+        onClick={onRetry}
+        // 44 by 44 at least, also around the two characters of 重试.
+        className={`relative rounded-sm whitespace-nowrap underline underline-offset-4 focus-ring after:absolute after:left-1/2 after:h-11 after:w-[calc(100%+8px)] after:min-w-11 after:-translate-x-1/2 after:content-[''] ${area}`}
+      >
+        {line.slice(at)}
+      </button>
+    </>
+  )
 }
