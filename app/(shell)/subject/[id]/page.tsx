@@ -64,7 +64,15 @@ export default async function SubjectPage(props: PageProps<"/subject/[id]">) {
             >
               {name}
             </h1>
-            <SubjectMenu id={id} name={name} />
+            <SubjectMenu
+              id={id}
+              name={name}
+              about={w["subject.itsOutlineLessonsNotes"]}
+              page={`/subject/${id}`}
+              list="/"
+              // The row stays the title's 28 px high (wireframes A).
+              className="-my-2 size-11 md:-my-0.5 md:size-8"
+            />
           </div>
         </header>
         {data.points.length > 0 && (

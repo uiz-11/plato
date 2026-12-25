@@ -96,6 +96,12 @@ test("each piece shows before the next; the title follows the name", async ({
   await expect(page.locator("[data-slot=chat-day]")).toHaveText(["Today"])
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Borrowing")
   await expect(page).toHaveTitle("Borrowing · Plato")
+  // The ⋯ asks about the name the teacher has just given (D111).
+  await page.getByRole("button", { name: "Subject actions" }).click()
+  await page.getByRole("menuitem", { name: "Delete subject…" }).click()
+  await expect(page.getByRole("alertdialog").getByRole("heading")).toHaveText(
+    "Delete “Borrowing”?"
+  )
 })
 
 test("while the teacher writes, text waits and another chat is answered; Stop ends it", async ({
