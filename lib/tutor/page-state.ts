@@ -47,6 +47,8 @@ export interface PageState<S = StateView> {
 
 export type PageAction<S = StateView> =
   | { type: "entry"; entry: EntryView }
+  /** A part of the chat from above what is held (v3 D42). */
+  | { type: "earlier"; entries: readonly EntryView[] }
   | { type: "state"; state: S }
   | { type: "open" }
   | { type: "lost" }
@@ -68,6 +70,11 @@ export function pageReducer<S = StateView>(
         return { ...s, entries }
       }
       return { ...s, entries: [...s.entries, a.entry] }
+    }
+    case "earlier": {
+      const top = s.entries[0]?.id ?? Infinity
+      const above = a.entries.filter((e) => e.id < top)
+      return above.length ? { ...s, entries: [...above, ...s.entries] } : s
     }
     case "state":
       return { ...s, state: a.state }

@@ -7,6 +7,7 @@ import { CompassIcon } from "lucide-react"
 import ShellLayout from "@/app/(shell)/layout"
 import ShellNotFound from "@/app/(shell)/not-found"
 import { EmptyIllustration } from "@/components/plato/empty-illustration"
+import { GoneCheck } from "@/components/plato/gone-check"
 import { buttonVariants } from "@/components/ui/button"
 import { testHooksEnabled } from "@/lib/test-hooks"
 import { cn } from "@/lib/utils"
@@ -26,6 +27,8 @@ export default async function ChatNotFound() {
   return (
     <>
       <title>{w["tabTitle.pageNotFoundPlato"]}</title>
+      {/* A tab with the chat's mark goes to Subjects before this page paints (v2.3 D46). */}
+      <GoneCheck />
       <div className="flex min-h-svh flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         <EmptyIllustration icon={CompassIcon} />
         <div className="flex flex-col gap-1">

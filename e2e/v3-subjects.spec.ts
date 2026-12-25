@@ -394,6 +394,37 @@ test("a delete whose answer is lost, then Cancel, goes to Subjects and says so",
   await expect(toasts(page)).toContainText("deleted")
 })
 
+// v2.3 D46, for a chat: deleted elsewhere while this tab slept.
+test("a reload of a chat deleted elsewhere goes to Subjects and says so; a new tab only finds no page", async ({
+  page,
+  context,
+}) => {
+  seed(plato.db, "rust", "Rust", NOW)
+  await page.goto(`${plato.url}/chat/chat-rust`)
+  await page.getByRole("textbox").fill("unsent")
+  // Left first, so no open page hears of it.
+  await page.goto("about:blank")
+  const db = new Database(plato.db)
+  db.prepare("delete from subject where id = ?").run("rust")
+  db.close()
+  await page.goto(`${plato.url}/chat/chat-rust`)
+  await expect(page).toHaveURL(`${plato.url}/chat`)
+  await expect(toasts(page)).toHaveText(
+    "This subject was deleted on another device or tab."
+  )
+  expect(
+    await page.evaluate(() => localStorage.getItem("plato.v2.draft.chat-rust"))
+  ).toBeNull()
+
+  const other = await context.newPage()
+  await other.goto(`${plato.url}/chat/chat-rust`)
+  await expect(
+    other.getByRole("heading", { name: "Page not found" })
+  ).toBeVisible()
+  await expect(other).toHaveURL(`${plato.url}/chat/chat-rust`)
+  await expect(toasts(other)).toHaveCount(0)
+})
+
 test("an unknown chat is Page not found, which leads back to Subjects", async ({
   page,
 }) => {
