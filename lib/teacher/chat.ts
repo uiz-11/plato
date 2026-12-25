@@ -8,10 +8,9 @@ import type { Db } from "@/lib/db/client"
 import { entry, lesson, subject, turn } from "@/lib/db/schema"
 import type { Piece } from "@/lib/tutor/pieces"
 
+import { PART } from "./limits"
+import { MAX_GIVEN, pictureOf, picturesOf, type Shown } from "./pictures"
 import type { ChatMessage } from "./teacher-tools"
-
-/** How many messages the page is given at a time. */
-export const PART = 50
 
 type Entry = typeof entry.$inferSelect
 
@@ -53,15 +52,22 @@ const entriesOf = (db: Db, lessonId: string) =>
     .orderBy(asc(entry.id))
     .all()
 
+export type Block =
+  | { type: "text"; text: string }
+  | {
+      type: "image"
+      source: { type: "base64"; media_type: string; data: string }
+    }
+
 /**
- * The two blocks of a turn's user message, read when its program starts
- * (D47, D51): the fields, then the learner's words as they were typed.
+ * A turn's user message, read when its program starts (D47, D51, D91): the
+ * fields, the learner's words as they were typed, then the pictures.
  */
 export function messageContent(
   db: Db,
   turnId: string,
   opts: { newSession: boolean; now: number; zone: string }
-): { type: "text"; text: string }[] {
+): Block[] {
   const own = db.select().from(turn).where(eq(turn.id, turnId)).get()!
   const chat = db
     .select()
@@ -93,9 +99,23 @@ export function messageContent(
     0,
     ...before.filter((t) => withPiece.has(t.id)).map((t) => t.afterEntryId)
   )
-  const unanswered = said
-    .filter((e) => e.id > answered && e !== message)
-    .map((e) => ({ sent_at: time(e.createdAt), text: bodyOf(e).text }))
+  const waiting = said.filter((e) => e.id > answered && e !== message)
+  const shown = picturesOf(
+    db,
+    [...waiting, message].map((e) => e.id)
+  )
+  const idsOf = (e: Entry) => shown.get(e.id)?.map((p) => String(p.id)) ?? []
+  const withPictures = (e: Entry) =>
+    idsOf(e).length ? { pictures: idsOf(e) } : {}
+  const unanswered = waiting.map((e) => ({
+    sent_at: time(e.createdAt),
+    text: bodyOf(e).text,
+    ...withPictures(e),
+  }))
+  // This message's, then the newest that got no answer (D92).
+  const given = [message, ...waiting.toReversed()]
+    .flatMap(idsOf)
+    .slice(0, MAX_GIVEN)
 
   // Every answer since the last finished one is still on the page (D53).
   const last = before[before.length - 1]
@@ -116,20 +136,45 @@ export function messageContent(
     now: time(opts.now),
     previous_message_at: previous ? time(previous.createdAt) : null,
     new_session: opts.newSession,
+    ...withPictures(message),
     ...(unfinished ? { last_answer: { state: unfinished, pieces } } : {}),
     ...(unanswered.length ? { unanswered } : {}),
   }
+  const words = bodyOf(message).text!
   return [
     {
       type: "text",
       text: `From Plato, about this message:\n${JSON.stringify(fields, null, 2)}`,
     },
-    { type: "text", text: bodyOf(message).text! },
+    // The model's API refuses a block with no words.
+    ...(/\S/.test(words) ? [{ type: "text" as const, text: words }] : []),
+    ...given.flatMap((id): Block[] => {
+      const { type, data } = pictureOf(db, chat.id, id)!
+      return [
+        { type: "text", text: `Picture ${id}:` },
+        {
+          type: "image",
+          source: {
+            type: "base64",
+            media_type: type,
+            data: data.toString("base64"),
+          },
+        },
+      ]
+    }),
   ]
 }
 
-/** One entry as the page gets it (D42, D50). */
-export function toEvent(row: Entry) {
+/** Entries as the page gets them (D42, D50, D86). */
+function toEvents(db: Db, rows: Entry[]) {
+  const pictures = picturesOf(
+    db,
+    rows.map((r) => r.id)
+  )
+  return rows.map((row) => toEvent(row, pictures.get(row.id)))
+}
+
+function toEvent(row: Entry, pictures?: Shown[]) {
   return {
     ...(JSON.parse(row.body) as Record<string, unknown>),
     id: row.id,
@@ -138,12 +183,13 @@ export function toEvent(row: Entry) {
     at: row.createdAt,
     turnId: row.turnId,
     clientId: row.clientId,
+    ...(pictures ? { pictures } : {}),
   }
 }
 
 /** Up to `PART` entries below `before`, or the newest ones; oldest first. */
 export function partBefore(db: Db, lessonId: string, before?: number) {
-  return db
+  const rows = db
     .select()
     .from(entry)
     .where(
@@ -155,19 +201,18 @@ export function partBefore(db: Db, lessonId: string, before?: number) {
     .orderBy(desc(entry.id))
     .limit(PART)
     .all()
-    .reverse()
-    .map(toEvent)
+  return toEvents(db, rows.reverse())
 }
 
 /** Every entry above `after`, for the stream. */
 export function entriesSince(db: Db, lessonId: string, after: number) {
-  return db
+  const rows = db
     .select()
     .from(entry)
     .where(and(eq(entry.lessonId, lessonId), gt(entry.id, after)))
     .orderBy(asc(entry.id))
     .all()
-    .map(toEvent)
+  return toEvents(db, rows)
 }
 
 /** Saves one piece of the teacher's. The caller has looked at the turn (D48). */
@@ -211,7 +256,7 @@ export function* messagesBefore(
         who: e.who,
         // A diagram is told in words (D55).
         text: body.text ?? body.description ?? "",
-        pictures: [],
+        pictures: e.pictures?.map((p) => String(p.id)) ?? [],
       }
     }
     from = part[0].id

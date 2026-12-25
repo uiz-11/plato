@@ -28,6 +28,7 @@ function Piece({ entry }: { entry: ChatEntry }) {
         boxes={Array.isArray(entry.boxes) ? (entry.boxes as Box[]) : []}
         arrows={Array.isArray(entry.arrows) ? (entry.arrows as Arrow[]) : []}
         description={str(entry.description)}
+        cites={false}
       />
     )
   return (

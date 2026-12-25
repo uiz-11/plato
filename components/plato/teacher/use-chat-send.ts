@@ -61,6 +61,7 @@ export function useChatSend({
   entries,
   callId,
   dispatch,
+  heard,
   onDeleted,
   onLost,
 }: {
@@ -70,6 +71,8 @@ export function useChatSend({
   /** The running turn, or the failed one. */
   callId: string | null
   dispatch: Dispatch<PageAction<ChatState>>
+  /** How many states the stream has brought. */
+  heard: () => number
   onDeleted: () => void
   /** A request got no answer: opens the stream anew. */
   onLost: () => void
@@ -99,17 +102,21 @@ export function useChatSend({
     if (id && entries.some((e) => e.clientId === id)) arrived(id)
   }, [arrived, chatId, entries])
 
-  /** An action's answer carries the state, so the page need not wait for the stream. */
+  /**
+   * An action's answer carries the state, so the page need not wait for the
+   * stream. `before` is `heard()` as the action was sent.
+   */
   const answered = useCallback(
-    async (res: Response) => {
+    async (res: Response, before: number) => {
       if (await gone(res)) return onDeleted()
       if (!res.ok) return
       const body = (await res.json().catch(() => null)) as {
         state?: ChatState
       } | null
-      if (body?.state) dispatch({ type: "state", state: body.state })
+      if (body?.state && heard() === before)
+        dispatch({ type: "state", state: body.state })
     },
-    [dispatch, onDeleted]
+    [dispatch, heard, onDeleted]
   )
 
   const send = useCallback(async () => {
@@ -123,6 +130,7 @@ export function useChatSend({
       // The page has it.
     }
     setSending(true)
+    const before = heard()
     try {
       const res = await post(chatId, "say", { id: sid.id, text })
       if (res.ok) {
@@ -131,20 +139,23 @@ export function useChatSend({
         if (!window.matchMedia("(hover: hover)").matches)
           (document.activeElement as HTMLElement | null)?.blur()
       }
-      await answered(res)
+      await answered(res, before)
     } catch {
       // Not known to be saved: the text stays in the box.
       onLost()
     } finally {
       setSending(false)
     }
-  }, [answered, arrived, chatId, onLost, sending, store])
+  }, [answered, arrived, chatId, heard, onLost, sending, store])
 
   const act = useCallback(
     (action: "stop" | "retry") => {
-      void post(chatId, action, { callId }).then(answered).catch(onLost)
+      const before = heard()
+      void post(chatId, action, { callId })
+        .then((res) => answered(res, before))
+        .catch(onLost)
     },
-    [answered, callId, chatId, onLost]
+    [answered, callId, chatId, heard, onLost]
   )
   const stop = useCallback(() => act("stop"), [act])
   const retry = useCallback(() => act("retry"), [act])

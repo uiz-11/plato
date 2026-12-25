@@ -222,6 +222,153 @@ for (const f of FAILURES)
     expect(server.world.starts()).toHaveLength(before + 1)
   })
 
+const lines = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => `Line ${from + i}.`).join(
+    "\n\n"
+  )
+
+const scrollTop = (page: Page) => entries(page).evaluate((e) => e.scrollTop)
+
+/** How far the learner's last message starts below the top of the chat. */
+const mineFromTop = (page: Page) =>
+  entries(page).evaluate((area) => {
+    const mine = area.querySelectorAll("[data-entry=learner]")
+    return (
+      mine[mine.length - 1].getBoundingClientRect().top -
+      area.getBoundingClientRect().top
+    )
+  })
+
+/** A chat of one long answer, at rest. */
+async function longChat(
+  page: Page,
+  ...next: { steps: Record<string, unknown>[] }[]
+) {
+  server.world.script([{ steps: [write(lines(1, 30))] }, ...next])
+  const at = await open(page)
+  await send(page, "A long answer please")
+  await expect(entries(page)).toContainText("Line 30.")
+  await expect(sendButton(page)).toBeVisible()
+  return at
+}
+
+test("an area that grows while the answer is awaited keeps it followed", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 420 })
+  await longChat(page, { steps: [{ wait: 2000 }, write(lines(31, 60))] })
+  await send(page, "More")
+  await expect(dots(page)).toBeVisible()
+  // The keyboard closes: the chat gets taller and the browser moves it.
+  await page.setViewportSize({ width: 390, height: 740 })
+  await expect(entries(page)).toContainText("Line 60.")
+  await expect.poll(() => mineFromTop(page)).toBeLessThan(40)
+})
+
+test("a learner who scrolls on to the end of an answer is not taken back", async ({
+  page,
+}) => {
+  server.world.script([
+    { steps: [write(lines(1, 40)), { wait: 2000 }, write("The tail.")] },
+  ])
+  await open(page)
+  await send(page, "A long one")
+  await expect(entries(page)).toContainText("Line 40.")
+  await entries(page).evaluate((e) => (e.scrollTop = e.scrollHeight))
+  const end = await scrollTop(page)
+  await expect(entries(page)).toContainText("The tail.")
+  await expect(sendButton(page)).toBeVisible()
+  // To the pixel a change of height may round away.
+  expect(await scrollTop(page)).toBeGreaterThanOrEqual(end - 1)
+})
+
+test("a reader at the end of an answer being written keeps it as the area shrinks", async ({
+  page,
+}) => {
+  server.world.script([
+    { steps: [write(lines(1, 40)), { wait: 10_000 }, write("The tail.")] },
+  ])
+  await open(page)
+  await send(page, "A long one")
+  await expect(entries(page)).toContainText("Line 40.")
+  await entries(page).evaluate((e) => (e.scrollTop = e.scrollHeight))
+  await page.setViewportSize({ width: 1280, height: 420 })
+  await expect
+    .poll(async () => {
+      const { last, bar } = await lastAndBar(page)
+      // Above the box stand the dots too.
+      return last <= bar && bar - last < 80
+    })
+    .toBe(true)
+})
+
+test("a chat at its end stays there while the box grows and is typed in @webkit", async ({
+  page,
+}) => {
+  await longChat(page)
+  await entries(page).evaluate((e) => (e.scrollTop = e.scrollHeight))
+  const atEnd = async () => {
+    const { last, bar } = await lastAndBar(page)
+    return last <= bar && bar - last < 40
+  }
+  await box(page).press("a")
+  for (const key of ["Shift+Enter", "b", "Shift+Enter", "c", "d", "e"]) {
+    await box(page).press(key)
+    await expect.poll(atEnd, { message: `after ${key}` }).toBe(true)
+  }
+})
+
+test("the first line stays while the chat's start is on the page", async ({
+  page,
+}) => {
+  server.world.script([
+    { steps: Array.from({ length: 48 }, (_, i) => write(`Piece ${i + 1}.`)) },
+    { steps: [write("After fifty")] },
+  ])
+  const { url } = await server.start()
+  const id = await newChat(url, "page-subject-1")
+  await post(`${url}/api/chat/${id}/say`, {
+    id: "page-message-many",
+    text: "Many pieces",
+  })
+  await expect
+    .poll(async () =>
+      (await fetch(`${url}/api/chat/${id}/messages`, { headers: AUTH })).text()
+    )
+    .toContain("Piece 48.")
+  await page.goto(`${url}/chat/${id}`)
+  await expect(entries(page)).toContainText("What do you want to learn?")
+  await send(page, "One more")
+  await expect(entries(page)).toContainText("After fifty")
+  await expect(entries(page)).toContainText("What do you want to learn?")
+})
+
+test("a late answer to the send does not undo what the stream said", async ({
+  page,
+}) => {
+  server.world.script([{ steps: [{ exit: 1 }] }])
+  await open(page)
+  const line = page.locator("[data-slot=chat-error]")
+  await page.route("**/say", async (route) => {
+    const response = await route.fetch()
+    await expect(line).toBeVisible()
+    await route.fulfill({ response })
+  })
+  const answered = page.waitForResponse((r) => r.url().endsWith("/say"))
+  await send(page, "Hello")
+  await answered
+  await expect(sendButton(page)).toBeVisible()
+  await expect(line).toBeVisible()
+  await expect(dots(page)).toBeHidden()
+})
+
+test("square brackets stay as the teacher wrote them", async ({ page }) => {
+  server.world.script([{ steps: [write("Press [f5], then read arr[k1].")] }])
+  await open(page)
+  await send(page, "Keys?")
+  await expect(entries(page)).toContainText("Press [f5], then read arr[k1].")
+})
+
 test.describe("on a phone", () => {
   test.use({
     viewport: { width: 390, height: 740 },
