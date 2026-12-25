@@ -110,7 +110,7 @@ The app before this one has no reason for the microphone, and iOS is expected to
 
 Nothing in the data changes, so going back to v3 needs only the README's present steps; `speech/` can stay or be deleted. A staged upgrade waits as in v3: the tap that starts listening counts as being there for 5 minutes, and listening ends after 2.
 
-No part of v3.1 but the phone app's is merged before v3 is released: `main` is what the maintainer upgrades to.
+No part of v3.1 is merged before v3 is released, the phone app's included: Plato and the phone app are both built from `main`. So v3.1 has a build of the phone app of its own.
 
 ## Verification
 

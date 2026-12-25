@@ -2,7 +2,7 @@
 
 **Input** — [Implementation plan](plan.md)
 
-**Prerequisites** — [Specification](spec.md) with both N filled in, [wireframes](wireframes/details.html) and plan merged. T001 to T003 are merged only after v3 is released.
+**Prerequisites** — [Specification](spec.md) with both N filled in, [wireframes](wireframes/details.html) and plan merged. Every task is merged only after v3 is released.
 
 **Tests** — Each new test fails when the behaviour it covers is removed, including its call site. A test that something did not happen first shows that its cause did. No task spends usage.
 
@@ -35,7 +35,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - In the middle of a word in an input method, the text waits and then goes to the end. When the word is not finished within 30 s, the reason shows and no text comes later.
   - **Allow** pressed after the learner left the chat: nothing is listened to.
   - A part that gets no answer shows "Can't reach Plato…" after 5 s, and the last part's wait of 6 s does not.
-- [ ] T004 [P] [US1] [US2] The phone app (plan: [The phone app](plan.md#the-phone-app)). The app's part needs nothing; its lines on the chat need T003. Settle in `decisions.md` before starting: the message between the page and the app. Verify, in the Simulator:
+- [ ] T004 [P] [US1] [US2] The phone app (plan: [The phone app](plan.md#the-phone-app)). Its lines on the chat need T003. Settle in `decisions.md` before starting: the message between the page and the app. Verify, in the Simulator:
   - The Debug and the Release build hold the microphone's reason in both languages.
   - Plato's page gets the microphone without a second question, and a page of another address does not get it.
   - SC-006's lines on the screen, also after a reload, after the page's content is lost and after "Can't reach Plato".
@@ -54,8 +54,8 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 | Task | Needs                                                   |
 | ---- | ------------------------------------------------------- |
-| T001 | v3 released (to merge)                                  |
+| T001 | v3 released                                             |
 | T002 | T001's decisions; T001 (to merge)                       |
 | T003 | T002                                                    |
-| T004 | none for the app; T003 for its lines on the chat        |
+| T004 | v3 released; T003 for its lines on the chat             |
 | T005 | T001–T004, days the maintainer agrees to                |
