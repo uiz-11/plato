@@ -11,7 +11,14 @@ import { entry, lesson, subject, turn } from "@/lib/db/schema"
 import { decideAll } from "@/lib/tutor/ending"
 import type { CallDeps } from "@/lib/tutor/call"
 import { subjectBlock } from "@/lib/tutor/today"
-import { say as lessonSay } from "@/lib/tutor/actions"
+import {
+  here as lessonHere,
+  leave as lessonLeave,
+  retry as lessonRetry,
+  say as lessonSay,
+  start as lessonStart,
+  stop as lessonStop,
+} from "@/lib/tutor/actions"
 import { teacherWorld, TEACHER, type Script, type Start } from "@/test/teacher"
 
 import {
@@ -583,9 +590,17 @@ describe("lesson code leaves a chat alone (D43)", () => {
     for (const row of db.select().from(subject).all())
       expect(subjectBlock(db, row.id, deps.now())).toBeNull()
     expect(oldLesson(db, id)).toBeNull()
+    const [{ id: callId }] = turns()
     expect(
-      lessonSay(callDeps, id, { id: "page-id-old", text: "x" }).status
-    ).toBe(404)
+      [
+        lessonSay(callDeps, id, { id: "page-id-old", text: "x" }),
+        lessonStop(callDeps, id, callId),
+        lessonRetry(callDeps, id, callId),
+        lessonStart(callDeps, id),
+        lessonHere(callDeps, id),
+        lessonLeave(callDeps, id),
+      ].map((a) => a.status)
+    ).toEqual([404, 404, 404, 404, 404, 404])
     expect(rows()).toEqual(before)
   })
 })

@@ -4,6 +4,8 @@ import { join, relative, resolve } from "node:path"
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
+import { GET as lessonEvents } from "@/app/api/lessons/[id]/events/route"
+import { getLessonPage } from "@/lib/dal/lesson-page"
 import { getDb } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
 import { entry, lesson, subject, turn } from "@/lib/db/schema"
@@ -11,7 +13,8 @@ import { entry, lesson, subject, turn } from "@/lib/db/schema"
 // v3 T003, D45: every address of the chat, found in the folder, is not there
 // without the test hooks and changes nothing.
 
-vi.mock("@/lib/auth/learner", () => ({ isLearner: async () => true }))
+let unlocked = true
+vi.mock("@/lib/auth/learner", () => ({ isLearner: async () => unlocked }))
 
 const root = resolve("app/api/chat")
 const routes = readdirSync(root, { recursive: true, encoding: "utf8" })
@@ -73,5 +76,39 @@ describe("the gate (D45)", () => {
     const answer = await call(file, methods[0], lessonId)
     expect(answer.status).toBe(404)
     expect(rows()).toEqual(before)
+  })
+
+  it.each(routes)(
+    "asks for the passcode at %s with the hooks",
+    async (file) => {
+      vi.stubEnv("PLATO_TEST_HOOKS", "1")
+      const made = await call("route.ts", "POST", "")
+      const { lessonId } = await made.json()
+      const before = rows()
+      const handlers = await import(join(root, file))
+      const method = (["GET", "POST"] as const).find((m) => m in handlers)!
+      unlocked = false
+      try {
+        expect((await call(file, method, lessonId)).status).toBe(401)
+      } finally {
+        unlocked = true
+      }
+      expect(rows()).toEqual(before)
+    }
+  )
+})
+
+describe("a lesson's page and stream (D43)", () => {
+  it("do not find a chat", async () => {
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    const { lessonId } = await (await call("route.ts", "POST", "")).json()
+    expect(getLessonPage(lessonId)).toBeNull()
+    const abort = new AbortController()
+    const answer = await lessonEvents(
+      new Request("http://plato/", { signal: abort.signal }),
+      { params: Promise.resolve({ id: lessonId }) }
+    )
+    abort.abort()
+    expect(answer.status).toBe(404)
   })
 })
