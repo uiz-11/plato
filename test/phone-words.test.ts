@@ -19,10 +19,12 @@ const PAIR = new RegExp(
 )
 
 function unescape(s: string): string {
-  return s.replace(/\\(u\{([0-9a-fA-F]+)\}|.)/g, (_, e: string, hex?: string) =>
-    hex
-      ? String.fromCodePoint(parseInt(hex, 16))
-      : ({ n: "\n", t: "\t", r: "\r", "0": "\0" }[e] ?? e)
+  return s.replace(
+    /\\(u\{([0-9a-fA-F]+)\}|.)/g,
+    (_, e: string, hex?: string) =>
+      hex
+        ? String.fromCodePoint(parseInt(hex, 16))
+        : ({ n: "\n", t: "\t", r: "\r", "0": "\0" }[e] ?? e)
   )
 }
 
@@ -68,5 +70,27 @@ describe("the phone app's words", () => {
       { en: 'Say "hi"', zh: "说“嗨”" },
       { en: "Can’t", zh: "不" },
     ])
+  })
+})
+
+// v3 T007 (D104): the reason iOS shows when the app first asks for the camera.
+describe("the camera's reason", () => {
+  const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8")
+  const key = "NSCameraUsageDescription"
+  const file = JSON.parse(read("ios/Plato/InfoPlist.xcstrings"))
+  const { en, "zh-Hans": zh } = file.strings[key].localizations
+
+  it("is the wireframes' line, both ways", () => {
+    const row = `<td>${en.stringUnit.value}</td><td>${zh.stringUnit.value}</td>`
+    expect(row).toMatch(/camera.*拍摄/)
+    expect(read("docs/v3/wireframes/details.html")).toContain(row)
+  })
+
+  it("is the same in the Debug and the Release app", () => {
+    for (const plist of ["Info.plist", "Info-Debug.plist"]) {
+      expect(read(`ios/Config/${plist}`)).toContain(
+        `<key>${key}</key>\n\t<string>${en.stringUnit.value}</string>`
+      )
+    }
   })
 })

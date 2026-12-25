@@ -15,7 +15,7 @@ concurrency:
 jobs:
   ios:
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
@@ -40,6 +40,30 @@ jobs:
 
       - name: UI tests
         run: ios/test.sh
+
+      # v3 T007: the page's bottom edge on a phone with a home button too. The runner may have no such Simulator.
+      - name: A phone without a home bar is up and has opened a page
+        run: |
+          id=$(xcrun simctl create plato-se3 com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation \
+            com.apple.CoreSimulator.SimRuntime.iOS-27-2)
+          echo "SE3=$id" >> "$GITHUB_ENV"
+          xcrun simctl shutdown "iPhone 17" || true
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl openurl "$id" http://127.0.0.1/
+          for i in $(seq 1 30); do uptime; sleep 6; done
+
+      - name: UI tests of the bottom edge on it
+        shell: bash
+        env:
+          PLATO_SIMULATOR: platform=iOS Simulator,id=${{ env.SE3 }}
+        run: |
+          ios/test.sh -only-testing:PlatoUITests/BottomEdgeTests | tee edge.log
+          test "$(grep -c '^BOTTOM EDGE iPhone14,6 16px$' edge.log)" = 4
+
+      - name: That Simulator goes
+        if: always() && env.SE3 != ''
+        run: xcrun simctl delete "$SE3"
 
       - uses: actions/upload-artifact@v4
         if: failure()

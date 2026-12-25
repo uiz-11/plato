@@ -22,14 +22,19 @@ plist() {
 }
 case "$all" in
 *" build "*)
+  en="Plato uses the camera to take pictures for your messages."
+  zh="用于拍摄照片，并添加到你的消息中。"
+  reason() { printf '<key>NSCameraUsageDescription</key><string>%s</string>' "$1"; }
   configuration=$(after -configuration)
   app=build/release-check/Build/Products/$configuration-iphonesimulator/Plato.app
-  mkdir -p "$app"
+  mkdir -p "$app/en.lproj" "$app/zh-Hans.lproj"
   words="PLATO_TEST_ADDRESS PLATO_TEST_LATE_START PLATO_TEST_LATE_DRAW PLATO_TEST_RETRY_AT_CLICK PLATO_TEST_FORGET_LANGUAGE PLATO_TEST_LOOK plato-test-trace"
   network='<key>NSAllowsLocalNetworking</key><true/>'
   if [ "$configuration" = Release ]; then words=${LEFT:-}; network=; fi
   echo "$words" > "$app/Plato"
-  plist 1 "$network" > "$app/Info.plist"
+  plist 1 "$network$(reason "$en")" > "$app/Info.plist"
+  plist 1 "$(reason "$en")" > "$app/en.lproj/InfoPlist.strings"
+  plist 1 "$(reason "${OTHER_REASON:-$zh}")" > "$app/zh-Hans.lproj/InfoPlist.strings"
   ;;
 *" archive "*)
   cat plato-host.txt
@@ -91,7 +96,10 @@ done
 
 fresh; export LEFT=plato-test-trace; run 7; unset LEFT
 stopped 'made for the tests'
+grep -q '8 of 8 in Debug, 1 of 8 in Release' "$dir/said" || fail "stopped for something else than the tests' things"
 if grep -q archive "$CALLS"; then fail "archived an app with the tests' things in it"; fi
+fresh; export OTHER_REASON=x; run 7; unset OTHER_REASON; stopped "the camera's reason is not right in Debug"
+if grep -q archive "$CALLS"; then fail "archived an app without the camera's reason"; fi
 fresh; export ARCHIVE_FAILS=1; run 7; unset ARCHIVE_FAILS; stopped 'the archive failed'
 fresh; export OTHER_HOST=plato.invalid; run 7; unset OTHER_HOST; stopped 'does not hold the address'
 fresh; export OTHER_HOST=old-mac.example-1.test; run 7; unset OTHER_HOST; stopped 'does not hold the address'

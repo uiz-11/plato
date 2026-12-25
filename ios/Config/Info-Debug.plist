@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- v3 D104: iOS shows it when the camera is first asked for; in Chinese from InfoPlist.xcstrings. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Plato uses the camera to take pictures for your messages.</string>
 	<!-- D41: the fake Plato answers over plain HTTP on 127.0.0.1; a Release build has no such exception. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
