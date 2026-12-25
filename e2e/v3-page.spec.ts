@@ -60,7 +60,10 @@ test("each piece shows before the next; the title follows the name", async ({
       ],
     },
   ])
+  // The page says the learner is there, which holds back an upgrade.
+  const here = page.waitForRequest((r) => r.url().endsWith("/here"))
   await open(page)
+  await here
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "New subject"
   )
@@ -252,6 +255,14 @@ test.describe("on a phone", () => {
     }
     await box(page).focus()
     expect(await gap()).toBe(8)
+  })
+
+  test("the keyboard closes once a message is sent", async ({ page }) => {
+    server.world.script([{ steps: [write("Got it")] }])
+    await open(page)
+    await send(page, "Hello")
+    await expect(entries(page)).toContainText("Got it")
+    await expect(box(page)).not.toBeFocused()
   })
 
   test("the keyboard opening keeps a chat at its end there, and no other", async ({

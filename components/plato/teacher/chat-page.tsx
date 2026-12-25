@@ -216,7 +216,6 @@ export function ChatPage({
   const following = useRef(true)
   const placed = useRef(false)
   const lastTop = useRef(0)
-  const atEnd = useRef(true)
   const learnerCount = shown.filter((e) => e.who === "learner").length
   const seenLearner = useRef(learnerCount)
   const lastLearnerTop = (el: HTMLElement) => {
@@ -226,7 +225,6 @@ export function ChatPage({
   const moveTo = (el: HTMLElement, top: number) => {
     el.scrollTop = top
     lastTop.current = el.scrollTop
-    atEnd.current = el.scrollHeight - el.clientHeight - el.scrollTop <= 1
   }
   useLayoutEffect(() => {
     const el = area.current
@@ -262,8 +260,9 @@ export function ChatPage({
     let height = el.clientHeight
     const observer = new ResizeObserver(() => {
       const after = el.clientHeight
-      // A chat the learner scrolled up does not move.
-      if (after < height && atEnd.current)
+      // A chat the learner scrolled up does not move. Read here and not from
+      // the last scroll event, which may not have come yet.
+      if (after < height && el.scrollHeight - height - el.scrollTop <= 1)
         moveTo(
           el,
           keepOnShrink({
@@ -288,7 +287,6 @@ export function ChatPage({
     markActive()
     if (stopsFollowing(lastTop.current, el.scrollTop)) following.current = false
     lastTop.current = el.scrollTop
-    atEnd.current = el.scrollHeight - el.clientHeight - el.scrollTop <= 1
   }
 
   const last = shown[shown.length - 1]
