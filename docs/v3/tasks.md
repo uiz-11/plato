@@ -83,7 +83,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - FR-014: a signal 4:50 old holds the upgrade and one 5:10 old does not.
   - The README's steps for going back, and its line on ChatGPT's own settings.
   - No request goes to ChatGPT. A copy of v2.3 data, signed in, has a lesson that waits for its note and one that waits to be prepared. The worker of v2.3 sends a request for each. After the upgrade the worker looks three times and sends none. It also sends none when the same rows and the sign-in are put back after the start.
-  - `/auth/callback` answers not-found without the passcode and with it, and `chatgpt:connect` is gone from both ends.
+  - `/auth/callback` is like any address that does not exist: without the passcode it leads to `/unlock`, and with it the answer is not-found. `chatgpt:connect` is gone from both ends.
   - A removal that fails stops the start, before the worker has looked once.
   - The README and `docs/deployment.md` have no step for Docker, and say that v3 does not run in it. The steps for backups and restoring work on the Mac service as written.
 
