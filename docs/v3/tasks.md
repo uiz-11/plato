@@ -62,6 +62,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 - [ ] T006 [US3] Pictures (plan: [The chat's data](plan.md#the-chats-data), Pictures and Long chats; wireframes D). Two pull requests, both behind the gate. Verify:
   - The server's half, which needs T003. Settle in `decisions.md` before starting: the migration, how a message brings its pictures and their small copies, and the small copy's size.
     - The server refuses, by itself, a file that is not a picture, one over 1 MB, one over 2,000 px and a 5th. Nothing of a refused message is saved.
+    - The scripted teacher is given the pictures of a message, four in one and one sent without text; those of an earlier message in `unanswered`; and the same ones again after **Try again**.
     - `see_picture` gives a picture of this chat and of no other.
     - SC-007's search and its line on restoring, with a picture.
     - Without the gate's setting, a picture's address answers not-found.
