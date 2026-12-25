@@ -8,22 +8,21 @@ import { and, asc, eq, inArray } from "drizzle-orm"
 import type { Db } from "@/lib/db/client"
 import { entry, picture } from "@/lib/db/schema"
 
-export const MAX_PICTURES = 4
-export const MAX_PICTURE = 1024 * 1024
-export const MAX_SIDE = 2000
-/** The small copy: twice the most the page shows; WebKit can need 432 KB (D89). */
-export const MAX_SMALL = 512 * 1024
-export const SMALL = { width: 660, height: 640 }
+import {
+  MAX_PICTURE,
+  MAX_PICTURES,
+  MAX_SIDE,
+  MAX_SMALL,
+  SMALL,
+  type Size,
+} from "./limits"
+
 /** Four pictures, their small copies and 10,000 characters fit. */
 export const MAX_FORM = 7 * 1024 * 1024
 /** The most pictures one call gives the teacher (D92). */
 export const MAX_GIVEN = 8
 
 export type PictureType = "image/jpeg" | "image/png"
-export interface Size {
-  width: number
-  height: number
-}
 /** A picture as the page is told of it (D86). */
 export interface Shown extends Size {
   id: number
