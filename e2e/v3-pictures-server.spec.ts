@@ -93,7 +93,8 @@ const answers = (text: string) => ({
 
 test("the teacher is given a message's pictures, the unanswered ones too, and the same after Try again", async () => {
   test.setTimeout(120_000)
-  const { url } = await s.start()
+  const open = await s.start()
+  const { url } = open
   const chat = await newChat(url, "page-subject-1")
   const four = ["A", "B", "C", "D"].map((m) => picture(m, 1_048_576))
   const alone = [jpeg(800, 600, { mark: "E" })]
@@ -142,6 +143,9 @@ test("the teacher is given a message's pictures, the unanswered ones too, and th
   expect(Buffer.from(await copy.arrayBuffer()).includes("SMALL")).toBe(true)
   expect((await fetch(at)).status).toBe(401)
 
+  // Two servers cannot share one database.
+  open.child.kill("SIGKILL")
+  await new Promise((r) => open.child.once("exit", r))
   const shut = await s.start({ hooks: false })
   expect(
     (await fetch(at.replace(url, shut.url), { headers: AUTH })).status

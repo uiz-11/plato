@@ -21,18 +21,20 @@ export async function closed(): Promise<Response | null> {
   return null
 }
 
-/** The bytes of a body of at most `most`; null for a longer one (D90). */
+/**
+ * The bytes of a body of at most `most`; null for a longer one, which is read
+ * to its end and not kept, so that the answer arrives (D90).
+ */
 async function bytesOf(request: Request, most: number): Promise<Buffer | null> {
   const parts: Uint8Array[] = []
   let size = 0
   if (request.body)
     for await (const part of request.body as unknown as AsyncIterable<Uint8Array>) {
       size += part.length
-      // Leaving the loop drops the rest of the upload.
-      if (size > most) return null
-      parts.push(part)
+      if (size > most) parts.length = 0
+      else parts.push(part)
     }
-  return Buffer.concat(parts)
+  return size > most ? null : Buffer.concat(parts)
 }
 
 export interface Said {

@@ -299,24 +299,36 @@ describe("the form (D88, D90)", () => {
     ).toEqual({})
   })
 
-  it("stops reading past 7 MB, whatever length it was told", async () => {
-    let sent = 0
-    const part = Buffer.alloc(1024 * 1024)
-    const body = new ReadableStream({
-      pull(c) {
-        if (++sent > 50) return c.close()
-        c.enqueue(new Uint8Array(part))
-      },
-    })
-    const request = new Request("http://plato/", {
-      method: "POST",
-      headers: { "content-type": "multipart/form-data; boundary=x" },
-      body,
-      duplex: "half",
-    } as RequestInit)
-    expect(await saidOf(request)).toBeNull()
-    expect(sent).toBeGreaterThanOrEqual(8)
-    expect(sent).toBeLessThan(12)
+  it("takes a body of exactly 7 MB, and reads a longer one to its end", async () => {
+    const LIMIT = 7_340_032
+    const head =
+      '--x\r\nContent-Disposition: form-data; name="text"\r\n\r\nwords' +
+      '\r\n--x\r\nContent-Disposition: form-data; name="more"\r\n\r\n'
+    const end = "\r\n--x--\r\n"
+    const sized = (bytes: number) => {
+      const all = Buffer.from(
+        head + "a".repeat(bytes - head.length - end.length) + end
+      )
+      let at = 0
+      const body = new ReadableStream({
+        pull(c) {
+          if (at >= all.length) return c.close()
+          c.enqueue(new Uint8Array(all.subarray(at, (at += 1_000_000))))
+        },
+      })
+      const request = new Request("http://plato/", {
+        method: "POST",
+        headers: { "content-type": "multipart/form-data; boundary=x" },
+        body,
+        duplex: "half",
+      } as RequestInit)
+      return { request, all: () => at >= all.length }
+    }
+    expect(await saidOf(sized(LIMIT).request)).toMatchObject({ text: "words" })
+    expect(await saidOf(sized(LIMIT + 1).request)).toBeNull()
+    const long = sized(20_000_000)
+    expect(await saidOf(long.request)).toBeNull()
+    expect(long.all()).toBe(true)
   })
 })
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
+import { COURSE_TABLES, KEPT_TABLES, V2_TABLES } from "@/lib/upgrade/courses"
 import { createTestDb } from "@/test/db"
 
 import type { Db } from "./client"
@@ -50,6 +51,18 @@ describe("database", () => {
       "turn",
       "tutor_memory",
     ])
+  })
+
+  it("has every table on a list of lib/upgrade/courses", () => {
+    const tables = db.$client
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+      )
+      .pluck()
+      .all()
+    expect(tables).toEqual(
+      [...COURSE_TABLES, ...KEPT_TABLES, ...V2_TABLES].sort()
+    )
   })
 
   it("turns on WAL and foreign keys", () => {
