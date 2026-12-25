@@ -112,7 +112,7 @@ export function ChatPage({
   // overtook is older, and is dropped.
   const states = useRef(0)
   const heard = useCallback(() => states.current, [])
-  useLessonStream<ChatState>(
+  const onLost = useLessonStream<ChatState>(
     chatId,
     useCallback(() => lastEntryId(pageRef.current.entries), []),
     useCallback((a: PageAction<ChatState>) => {
@@ -142,10 +142,12 @@ export function ChatPage({
   const { sending, send, stop, retry } = useChatSend({
     chatId,
     store,
+    entries: shown,
     callId,
     dispatch,
     heard,
     onDeleted,
+    onLost,
   })
   /** Plato can't be reached. */
   const cut = page.lost

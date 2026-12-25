@@ -267,6 +267,10 @@ The page's half:
 - **D62** (T004) The page starts with the chat's newest 50 messages and its state, then follows the stream, as a lesson's page does. Its times and dates are in Plato's zone, so every device shows the same. The first line, "What do you want to learn?", is the page's own and is not saved; it shows while the chat's start is on the page.
 - **D63** (T004) A subject deleted elsewhere: the page forgets the chat's unsent text, leaves the message of v2.3 D47 and loads `/chat`, which shows it.
 - **D64** (T004) With the test hooks, `PLATO_ANSWER_MS` shortens the 3 minutes of an answer, so a browser test can see one run out.
+- **D73** (T004) A **Send**, **Stop** or **Try again** that fails, has no answer after 5 s, or gets a 5xx is a lost connection like any other: the page closes its stream, shows the line at once and opens a new stream 3 s later. The line goes when that stream opens. So one thing decides whether Plato can be reached, and what was missed comes with the new stream.
+- **D74** (T004) The page and the tab keep the id and the text of the last send until its message is known to be saved: by its answer, or by the message in the chat with that id. Then the box is emptied if it still holds that text. The same text sent again before that carries the same id, so it is saved once; a changed text gets a new id.
+- **D75** (T004) An answer that asks for the passcode, to a send, an action or the page's sign of being there, takes the page to `/unlock` and back to the chat. What was typed is still in the box.
+- **D76** (T004) A page that is shown again without a load, such as the phone app's, asks `POST /api/chat/gone` which of the ids it keeps unsent text for are gone, and forgets only those. It sends ids and no text. A subject made meanwhile is never in the question, so its text cannot be lost. A full load clears as in v2.3 D48. The address is behind the test hooks like the others (D45).
 
 ## T009 — The switch-over
 
