@@ -242,3 +242,17 @@ A test reads each definition against its check, both ways. A field a tool does n
 - **D110** (T008) The Language select moves out of `preferences.tsx` into its own file, used by both pages; T009 removes the old page. Why: the save, the queue of picks and the failure line are built and tested there.
 - **D111** (T008) The new pages have their own tabs, sidebar and + (`POST /api/chat`, then `/chat/[id]`); the chat page has none. The ⋯ menu goes into the chat header through its `menu` prop. Why: the chat page is the full screen, and `+` makes a chat, not a lesson.
 - **D112** (T008) Before the switch-over, the pages under `/chat` have their own `not-found`, with Back to Subjects leading to `/chat`; the shell's shared one is not changed. Without the test hooks that file shows the shared page, so a normal build shows nothing of v3. T009 moves those words to the shared one and removes this file. Why: the shared page is today's until the switch-over.
+
+## T009 — The switch-over
+
+### The removal (first pull request)
+
+- **D115** The removal is one function, `removeBeforeV3` in `lib/upgrade/to-v3.ts`, and `removeBeforeV3OrExit` around it for the start. Nothing calls it yet. The second pull request calls it in `instrumentation.ts` right after `migrateOrExit()`, in the place of `cleanAtStart()`, which it calls itself. So it runs before the teacher's leftovers, the daily backup and the worker.
+- **D116** Three steps, at every start, in this order:
+  - One transaction on a connection of its own: the subjects with no lesson row that has a `session_id`, with everything that cascades from them; all of `tutor_memory`, with the two empty rows the migrations make; all of `chatgpt_registration`. A chat is saved with its `session_id` in the same transaction as its subject (D41), so a subject without one is from before v3.
+  - `cleanAtStart()`, as today. If it cannot finish, the start goes on and says so, and the next start tries again (v2.3 D10). A full disk must not keep the learner out of the chats.
+  - The sign-in files. Only files with the names Plato gives them go (`<uuid>.json`, and the `.tmp` of a write cut short), because `PLATO_CREDENTIALS_DIR` can be a folder that holds other things. The folder goes when it is then empty. If it cannot, being a link for example, it stays and Plato starts.
+- **D117** If the transaction or the removal of a file fails, Plato logs a fixed line with the error's code only, since a message could quote a row, and exits with 1. The transaction is whole or not there, and the sign-in files are untouched until it is there.
+- **D118** A test kills it at `rows deleted` (before the commit), `rows gone`, `tidied`, `sign-in file gone` (after each file) and `end`. The second pull request adds these to the points of `PLATO_UPGRADE_STOP`.
+- **D119** `credentialsDir()` is needed for as long as v2.3 can be upgraded, so the pull request that removes the old code moves it to `lib/upgrade/`.
+- **D120** Not touched: a `plato.db.pre-restore-*` file, which a restore leaves so that it can be undone. Its name does not say whether it holds chats. The README's line on deleting it stays.
