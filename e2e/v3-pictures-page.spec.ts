@@ -577,6 +577,34 @@ for (const way of ["shown again", "loaded"] as const)
     await expect(inBox(page)).toHaveCount(1)
   })
 
+test("a chat deleted elsewhere and loaded again keeps no picture", async ({
+  page,
+}) => {
+  const { url, id } = await open(page)
+  await choose(page, pngFile(10, 20))
+  await expect.poll(() => keptFor(page)).toHaveLength(1)
+  // Away from it, so that no open page is there to notice.
+  await page.goto("about:blank")
+  expect(
+    (await post(`${url}/api/subjects/page-subject-1/delete`, {})).status
+  ).toBe(200)
+  await page.goto(`${url}/chat/${id}`)
+  await expect.poll(() => keptFor(page), { timeout: 5_000 }).toEqual([])
+})
+
+test("Subjects says Picture for a last message of pictures alone", async ({
+  page,
+}) => {
+  // No answer yet: the learner's message stays the last one.
+  server.world.script([{ steps: [{ wait: 30_000 }] }])
+  const { url } = await open(page)
+  await choose(page, pngFile(10, 20))
+  await sendButton(page).click()
+  await expect(sent(page)).toHaveCount(1)
+  await page.goto(`${url}/chat`)
+  await expect(page.getByText("You: Picture", { exact: true })).toBeVisible()
+})
+
 test("a subject deleted while its page is open leaves no picture on the device", async ({
   page,
 }) => {

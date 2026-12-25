@@ -99,7 +99,8 @@ test("the keyboard reaches each control in the order it stands", async ({
   await entries(page).evaluate((e) => (e.scrollTop = 0))
   await box(page).fill("next")
   await page.locator("h1").click()
-  const names = await tab(page, 5)
+  // The header's menu comes first.
+  const names = await tab(page, 6)
   expect(names.filter((n) => n !== "")).toContain("Latest messages")
   expect(names.join("|")).toMatch(
     /Latest messages\|Add pictures\|Your message\|Send/

@@ -139,6 +139,12 @@ describe("the list of subjects (T008)", () => {
     expect(only()).toEqual({ by: "learner", text: "课".repeat(MAX_LINE) })
   })
 
+  it("says picture when the learner's message has no words", () => {
+    chat("a")
+    say("a", "", 1)
+    expect(only()).toEqual({ by: "learner", kind: "picture" })
+  })
+
   it("reads the teacher's Markdown for its words", () => {
     chat("a")
     answer(
