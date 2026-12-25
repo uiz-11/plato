@@ -96,9 +96,12 @@ function given(turnId: string, newSession = false) {
     now: at(59),
     zone,
   })
-  const [line, ...json] = first.text.split("\n")
+  const [line, ...json] = (first as { text: string }).text.split("\n")
   expect(line).toBe("From Plato, about this message:")
-  return { fields: JSON.parse(json.join("\n")), words: words.text }
+  return {
+    fields: JSON.parse(json.join("\n")),
+    words: (words as { text: string }).text,
+  }
 }
 
 describe("what a call is given (D51–D54)", () => {

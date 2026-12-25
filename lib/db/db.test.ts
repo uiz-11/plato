@@ -40,6 +40,7 @@ describe("database", () => {
       "lesson",
       "lesson_progress",
       "lookup",
+      "picture",
       "point",
       "session",
       "settings",

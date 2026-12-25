@@ -28,6 +28,7 @@ import {
   type TeacherDeps,
 } from "./claude"
 import { entryByClientId } from "./lessons"
+import { check, insertPictures, pictureOf } from "./pictures"
 import { classroom } from "./profile"
 import { openTools, type ToolChat } from "./teacher-tools"
 
@@ -194,8 +195,7 @@ function toolChat(deps: ChatDeps, lessonId: string, turnId: string): ToolChat {
     nameSubject: (name) =>
       whileRunning((tx) => setName(tx, chatOf(tx, lessonId)!.subjectId, name)),
     messages: (before) => messagesBefore(db, lessonId, deps.zone, before),
-    // Pictures are T006's.
-    picture: () => null,
+    picture: (id) => pictureOf(db, lessonId, id),
     learnerWords: () => learnerWords(db, lessonId),
   }
 }
@@ -343,23 +343,36 @@ export function newChat(deps: ChatDeps, input: { id?: unknown }): ChatAnswer {
   return answered(deps, made, { lessonId: made })
 }
 
-/** The learner's message and the turn that answers it, saved together (D46). */
+/**
+ * The learner's message with its pictures, and the turn that answers it, saved
+ * together (D46, D90).
+ */
 export function say(
   deps: ChatDeps,
   lessonId: string,
-  input: { id?: unknown; text?: unknown }
+  input: {
+    id?: unknown
+    text?: unknown
+    pictures?: Buffer[]
+    smalls?: Buffer[]
+  }
 ): ChatAnswer {
   const { db } = deps
   const chat = chatOf(db, lessonId)
   if (!chat) return refuse(404, "No such chat")
-  const { id, text } = input
+  const { id, text, pictures = [], smalls = [] } = input
   if (!isPageId(id))
     return refuse(400, "Send { id, text } with an id the page made")
-  if (typeof text !== "string" || !/\S/.test(text) || countText(text) > MAX_SAY)
-    return refuse(400, "Send { id, text } with some words")
   // Looked up first: a message that arrived is not refused for its own answer.
   const hit = entryByClientId(db, lessonId, id)
   if (hit) return answered(deps, lessonId, { id: hit.id, duplicate: true })
+  if (typeof text !== "string" || countText(text) > MAX_SAY)
+    return refuse(400, `Send { id, text } with at most ${MAX_SAY} characters`)
+  const hasWords = /\S/.test(text)
+  if (!hasWords && !pictures.length)
+    return refuse(400, "Send { id, text } with some words or a picture")
+  const checked = check(pictures, smalls)
+  if (typeof checked === "string") return refuse(400, checked)
   if (lastTurn(db, lessonId)?.state === "running")
     return refuse(409, "The teacher is writing")
   signal(db, lessonId, deps.now())
@@ -371,12 +384,13 @@ export function say(
         lessonId,
         who: "learner",
         kind: "text",
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text: hasWords ? text : "" }),
         clientId: id,
         createdAt: at,
       })
       .returning({ id: entry.id })
       .get().id
+    insertPictures(tx as unknown as Db, entryId, checked)
     tx.update(subject)
       .set({ lastWorkedAt: at })
       .where(eq(subject.id, chat.subjectId))
