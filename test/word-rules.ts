@@ -30,7 +30,11 @@ const RULES: { rule: string; broken: (text: string, kind: Kind) => boolean }[] =
       rule: "full-width marks only",
       broken: (t) =>
         /[,?!:;()"']|\./.test(
-          t.replace(ADDRESS, "").replace(/[A-Za-z]+'[A-Za-z]+/g, "")
+          t
+            .replace(ADDRESS, "")
+            .replace(/[A-Za-z]+'[A-Za-z]+/g, "")
+            // A time of day, as the wireframes write it (v3 D60).
+            .replace(/(?<!\d)\d{1,2}:\d\d(?!\d)/g, "")
         ),
     },
     {
