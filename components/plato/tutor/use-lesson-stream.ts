@@ -15,11 +15,13 @@ import type { EntryView, PageAction, StateView } from "@/lib/tutor/page-state"
 export const RETRY_MS = 3_000
 export const SILENT_MS = 25_000
 
-export function useLessonStream(
+export function useLessonStream<S = StateView>(
   lessonId: string,
   lastId: () => number,
-  dispatch: Dispatch<PageAction>,
-  onDeleted: () => void = () => {}
+  dispatch: Dispatch<PageAction<S>>,
+  onDeleted: () => void = () => {},
+  /** Whose stream: a lesson's, or a chat's (v3 D45). */
+  base = "/api/lessons"
 ): void {
   // The newest of these, read when a stream opens, not when the effect runs.
   const last = useRef(lastId)
@@ -66,7 +68,7 @@ export function useLessonStream(
       clear()
       close()
       const es = new EventSource(
-        `/api/lessons/${encodeURIComponent(lessonId)}/events?after=${last.current()}`
+        `${base}/${encodeURIComponent(lessonId)}/events?after=${last.current()}`
       )
       source = es
       heard()
@@ -85,7 +87,7 @@ export function useLessonStream(
         heard()
         send.current({
           type: "state",
-          state: JSON.parse((e as MessageEvent<string>).data) as StateView,
+          state: JSON.parse((e as MessageEvent<string>).data) as S,
         })
       })
       es.addEventListener("ping", heard)
@@ -110,5 +112,5 @@ export function useLessonStream(
       clear()
       close()
     }
-  }, [lessonId])
+  }, [lessonId, base])
 }
