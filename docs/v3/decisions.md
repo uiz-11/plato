@@ -203,6 +203,30 @@ A test reads each definition against its check, both ways. A field a tool does n
 
 - **D84** (T005) A block of code is the chat's own component, which `Prose` takes as an optional `pre`. Lessons give none and are unchanged, and nothing under `components/plato/tutor` imports the colouring.
 
+## T006 — Pictures
+
+### The data
+
+- **D85** Migration 0021, made by drizzle-kit, only creates `picture`: `id` (integer, autoincrement), `entry_id` (cascades from `entry`), `position` (0 to 3, checked in SQL), `type` (`image/jpeg` or `image/png`, checked in SQL), `width`, `height`, `data` and `small` (blobs), and one row for each message and position. An id is never used twice, so an old address or an old id in the teacher's session never shows another picture. `entry` does not change: a message with no text is saved with `text` empty. The table is on the list of the learner's tables (`V2_TABLES`), so `bring-across` takes the pictures along and a start does not report it as unknown. Every read but the picture's own address, `see_picture` and a call's content leaves the two blobs out.
+- **D86** An entry that has pictures carries `pictures: [{ id, width, height }]` in the stream and in the parts, in order; any other entry has no such field. With the size, the page keeps the right place free before a picture has arrived, so nothing moves when it does.
+- **D87** `GET /api/chat/[id]/pictures/[picture]` gives the picture, and with `?small` its small copy. It has the gate and the passcode of D45, answers not-found for a picture of another chat, and sends the stored type with `nosniff` and `no-store`, as every address of the chat: a deleted subject leaves no picture in a browser's cache.
+
+### Sending
+
+- **D88** `POST /api/chat/[id]/say` takes a message with pictures as a form (`multipart/form-data`): `id`, `text`, then `picture` and `small`, each repeated, the first `small` belonging to the first `picture`. A form sends each line break as CRLF; the server turns them back, so the words are saved as they were typed. A message without pictures may still come as JSON, as before. Why a form: the same pictures as JSON are a third larger, 2 s more at 5 Mbit/s for four of 1 MB.
+- **D89** The browser makes both copies, because Plato has no library that reads pictures and needs none. It always sends pictures it has drawn itself, never a byte of the file that was chosen, also when that file is small enough. A photo's file can say where it was taken, which is not for the teacher. Its direction is often only a note in the file, so the teacher could see it lying on its side. And some files that open have a few bytes too many, which D90 refuses. The page's half does this; the rule is here because the server counts on it. The small copy is a JPEG that fits in 660 × 640, never made larger: twice the 330 × 320 of wireframes D. Measured at quality 0.8, a phone screenshot of 1179 × 2556 full of code is 60 KB so (100 KB at three times). WebKit makes larger files than Chromium: noise that fills the small copy, the worst case, is 432 KB there and 264 KB in Chromium.
+- **D90** What the server refuses, each with 400 and before anything is saved: no text and no picture; more than 4; a number of small copies that is not the number of pictures; a picture that is not a whole JPEG or PNG, or is over 1,048,576 bytes or 2,000 px on a side; a small copy that is not a whole JPEG, or is over 512 KB or 660 × 640. The type comes from the bytes, never from the name or the type that was sent. "Whole" is read from the file's own structure: for a PNG every chunk with its checksum up to `IEND`, for a JPEG its size, its scan and the end mark. Why so strict: a broken picture stays in the session, and each later answer of that chat could fail on it. The body is counted while it is read, and one over 7 MB is refused with 413; the rest of it is read and thrown away, or the browser would see a broken connection in place of the answer. The id is looked up first, as in D46: a message that arrived is `duplicate`, whatever comes with it.
+
+### What the teacher is given
+
+- **D91** After the learner's words come the pictures, each after a line of its own, `Picture 17:`. The number is the one `see_picture` takes and `look_back` shows. The fields hold the same numbers: `pictures` for this message and in each message of `unanswered` that has some, absent where there are none. A message without text has no block of words, because the model's API refuses an empty one.
+- **D92** The pictures given are this message's, then those of the messages in `unanswered`, the newest first, until there are 8. The rest are only named, and `see_picture` gives them. Why a limit: messages that got no answer can pile up, and one call can hold only 32 MB. **Try again** gives the same as before. The session keeps the pictures of earlier messages too, so in time a request passes 32 MB: with four of 1 MB in each message, at the 14th. The program then makes its session smaller by itself and answers the same message; after that the teacher sees an older picture only through `see_picture`. Measured over 32 messages with the real program and a scripted model whose refusal (413, `request_too_large`) follows the API's documentation; how long it takes with a real model is not measured, and it counts in the 3 minutes of a call.
+
+### Checks
+
+- **D93** Unit tests in `lib/teacher/pictures.test.ts`, and `e2e/v3-pictures-server.spec.ts` on the built server with the scripted teacher, which records the content it was given. With the real program and a scripted model on 127.0.0.1, which spends nothing: a message with 8 pictures of 1 MB with their lines, and `see_picture` with one of 1 MB.
+- **D94** SC-007's search looks for bytes planted in a picture and in its small copy, in the database, its log and every other file under Plato's data, and finds the same bytes in another subject and in the backup. The pull request gives the time `VACUUM` holds the server after a delete, with 200 pictures left in the database.
+
 ## T007 — The phone app's two changes
 
 ### The bottom edge
