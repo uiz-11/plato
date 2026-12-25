@@ -32,9 +32,11 @@ zh="用于拍摄照片，并添加到你的消息中。"
 reason() { plutil -extract NSCameraUsageDescription raw -o - "$1"; }
 for configuration in Debug Release; do
   app="$products/$configuration-iphonesimulator/Plato.app"
-  [ "$(reason "$app/Info.plist")" = "$en" ]
-  [ "$(reason "$app/en.lproj/InfoPlist.strings")" = "$en" ]
-  [ "$(reason "$app/zh-Hans.lproj/InfoPlist.strings")" = "$zh" ]
+  if [ "$(reason "$app/Info.plist")" != "$en" ] || [ "$(reason "$app/en.lproj/InfoPlist.strings")" != "$en" ] ||
+    [ "$(reason "$app/zh-Hans.lproj/InfoPlist.strings")" != "$zh" ]; then
+    echo "the camera's reason is not right in $configuration" >&2
+    exit 1
+  fi
   echo "the camera's reason is in $configuration in both languages"
 done
 
