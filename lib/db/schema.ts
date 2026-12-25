@@ -127,6 +127,10 @@ export const LESSON_FAILURES = [
 ] as const
 export type LessonFailure = (typeof LESSON_FAILURES)[number]
 
+/** Why a chat's turn failed (v3 plan: Failures). */
+export type ChatFailure =
+  "usage_limit" | "signed_out" | "could_not_reply" | "could_not_finish"
+
 export const ENTRY_KINDS = ["text", "question", "diagram", "outline"] as const
 export type EntryKind = (typeof ENTRY_KINDS)[number]
 
@@ -222,6 +226,8 @@ export const lesson = sqliteTable(
     noteSavedAt: ms("note_saved_at"),
     note: text("note"), // JSON
     createdAt: ms("created_at").notNull(),
+    // v3: the teacher's session. A row that has one is a chat, not a lesson.
+    sessionId: text("session_id"),
   },
   (t) => [
     uniqueIndex("lesson_number").on(t.subjectId, t.number),
@@ -258,7 +264,9 @@ export const turn = sqliteTable(
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),
     firstPieceMs: integer("first_piece_ms"),
-    failure: text("failure").$type<LessonFailure>(),
+    failure: text("failure").$type<LessonFailure | ChatFailure>(),
+    // When usage returns, if Claude said so (v3 FR-008).
+    resetsAt: ms("resets_at"),
     reason: text("reason"),
     startedAt: ms("started_at").notNull(),
     endedAt: ms("ended_at"),
@@ -273,13 +281,7 @@ export const turn = sqliteTable(
   ]
 )
 
-export const LOOKUP_KINDS = [
-  "write",
-  "kept",
-  "search",
-  "page",
-  "keep",
-] as const
+export const LOOKUP_KINDS = ["write", "kept", "search", "page", "keep"] as const
 export type LookupKind = (typeof LOOKUP_KINDS)[number]
 
 export const LOOKUP_OUTCOMES = [

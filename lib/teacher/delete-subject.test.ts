@@ -39,15 +39,15 @@ import {
 import { COURSE_TABLES } from "@/lib/upgrade/courses"
 import { createTestDb } from "@/test/db"
 
-import { say } from "./actions"
-import { afterIdle, afterRunning, kickAfter } from "./after"
-import { idle, type CallDeps } from "./call"
-import { deleteHooks, setDeleteHooks, stopAt } from "./delete-hooks"
+import { say } from "../tutor/actions"
+import { afterIdle, afterRunning, kickAfter } from "../tutor/after"
+import { idle, type CallDeps } from "../tutor/call"
+import { deleteHooks, setDeleteHooks, stopAt } from "../tutor/delete-hooks"
 import { deleteSubject } from "./delete-subject"
-import { onLessonChange } from "./events"
-import { applyAfter, checkAfter } from "./note"
-import { seedV2, type Seed } from "./seed"
-import { subjectIds } from "./today"
+import { onLessonChange } from "../tutor/events"
+import { applyAfter, checkAfter } from "../tutor/note"
+import { seedV2, type Seed } from "../tutor/seed"
+import { subjectIds } from "../tutor/today"
 import { tick } from "./worker"
 
 // Deleting a subject on the server (v2.3 T001; plan: What goes, Leaving
@@ -336,7 +336,7 @@ function keptRows(): string {
  */
 async function seedThroughPlato(): Promise<void> {
   seedV2(db, threeSubjects(), clock)
-  const { setName } = await import("./meeting")
+  const { setName } = await import("../tutor/meeting")
   // Named, then renamed, by a release before this one: `secure_delete` was
   // off, so the first name sits in freed space only VACUUM removes (D16).
   db.$client.pragma("secure_delete = OFF")

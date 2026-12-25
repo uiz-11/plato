@@ -1,6 +1,6 @@
 import { isLearner } from "@/lib/auth/learner"
 import { tutorDeps } from "@/lib/tutor/app"
-import { deleteSubject } from "@/lib/tutor/delete-subject"
+import { deleteSubject } from "@/lib/teacher/delete-subject"
 import { opened, startFromBlock, tryAgain } from "@/lib/tutor/subject-actions"
 
 // What Today's blocks and the subject's bar can do (v2 decisions D84, D85):

@@ -8,10 +8,12 @@ import { cleanUp, type CleanDeps } from "@/lib/db/clean"
 import { backupRunning } from "@/lib/db/daily-backup"
 import { lesson, subject } from "@/lib/db/schema"
 
-import { abortJobs } from "./after"
-import { abortLessons, type CallDeps } from "./call"
-import { failIfAsked, stopAt } from "./delete-hooks"
-import { wakeLesson } from "./events"
+import { abortJobs } from "../tutor/after"
+import { abortLessons, type CallDeps } from "../tutor/call"
+import { failIfAsked, stopAt } from "../tutor/delete-hooks"
+import { wakeLesson } from "../tutor/events"
+
+import { abortChats } from "./actions"
 
 export interface DeleteAnswer {
   status: 200 | 404 | 500
@@ -72,6 +74,7 @@ export function deleteSubject(
   // failed leaves it running. Nothing here awaits, so nothing starts between.
   abortLessons(lessonIds)
   abortJobs(lessonIds)
+  abortChats(lessonIds)
   stopAt("after-commit")
 
   // 3. Its open pages learn of it; Today's stream drops the block.

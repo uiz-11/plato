@@ -14,11 +14,11 @@ import {
   type LessonFailure,
 } from "@/lib/db/schema"
 
-import { citesOf } from "./material"
-import { closeLookups } from "./lookups"
-import { wakeLesson } from "./events"
-import type { Cite } from "./page-state"
-import type { Piece } from "./pieces"
+import { citesOf } from "../tutor/material"
+import { closeLookups } from "../tutor/lookups"
+import { wakeLesson } from "../tutor/events"
+import type { Cite } from "../tutor/page-state"
+import type { Piece } from "../tutor/pieces"
 
 export interface LessonState {
   writing: boolean
@@ -242,8 +242,13 @@ export function failOrphans(
   at: number
 ): number {
   const rows = db
-    .select({ id: turn.id, lessonId: turn.lessonId })
+    .select({
+      id: turn.id,
+      lessonId: turn.lessonId,
+      sessionId: lesson.sessionId,
+    })
     .from(turn)
+    .innerJoin(lesson, eq(turn.lessonId, lesson.id))
     .where(eq(turn.state, "running"))
     .all()
     .filter((r) => !alive.has(r.id))
@@ -252,21 +257,37 @@ export function failOrphans(
       tx.update(turn)
         .set({
           state: "failed",
-          failure: "could_not_finish",
+          // A chat says whether anything of the answer is there (v3 D48).
+          failure:
+            r.sessionId !== null &&
+            !tx
+              .select({ id: entry.id })
+              .from(entry)
+              .where(eq(entry.turnId, r.id))
+              .get()
+              ? "could_not_reply"
+              : "could_not_finish",
           reason: "restart",
           endedAt: at,
         })
         .where(and(eq(turn.id, r.id), eq(turn.state, "running")))
         .run()
       closeLookups(tx as unknown as Db, r.id, "restart", at)
-      tx.update(lesson)
-        .set({ failure: "could_not_finish" })
-        .where(eq(lesson.id, r.lessonId))
-        .run()
+      if (r.sessionId === null)
+        tx.update(lesson)
+          .set({ failure: "could_not_finish" })
+          .where(eq(lesson.id, r.lessonId))
+          .run()
     })
     wakeLesson(r.lessonId)
   }
   return rows.length
+}
+
+/** The lesson of this id; a chat's row is not one (v3 D43). */
+export function oldLesson(db: Db, id: string) {
+  const row = getLesson(db, id)
+  return row && row.sessionId === null ? row : null
 }
 
 /** An unended lesson of this id exists. */

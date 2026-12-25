@@ -84,6 +84,8 @@ export function subjectBlock(
     .where(eq(lesson.subjectId, subjectId))
     .orderBy(asc(lesson.number))
     .all()
+  // A subject that is a chat is not one of these pages' (v3 D43).
+  if (lessons.some((l) => l.sessionId !== null)) return null
   const points = db
     .select()
     .from(point)

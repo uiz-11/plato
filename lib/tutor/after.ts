@@ -91,6 +91,7 @@ function makeNextLessons(deps: CallDeps): void {
   const last = db
     .select({ subjectId: lesson.subjectId, n: max(lesson.number) })
     .from(lesson)
+    .where(isNull(lesson.sessionId))
     .groupBy(lesson.subjectId)
     .all()
   for (const { subjectId, n } of last) {
@@ -126,6 +127,7 @@ function nextJob(
     .from(lesson)
     .where(
       and(
+        isNull(lesson.sessionId),
         isNotNull(lesson.endedAt),
         isNull(lesson.noteSavedAt),
         isNull(lesson.afterFailure)
@@ -141,6 +143,7 @@ function nextJob(
     .from(lesson)
     .where(
       and(
+        isNull(lesson.sessionId),
         isNotNull(lesson.agreedAt),
         isNull(lesson.endedAt),
         isNull(lesson.preparedAt),

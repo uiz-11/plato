@@ -9,7 +9,7 @@ import { testHooksEnabled } from "@/lib/test-hooks"
 import type { CallDeps } from "./call"
 import { platoFolderOf } from "./staged-folder"
 import { LOOKUPS } from "./tools"
-import { tick } from "./worker"
+import { tick } from "../teacher/worker"
 
 /** The app's calls: its database, its ChatGPT connection, its clock. */
 export function tutorDeps(): CallDeps {

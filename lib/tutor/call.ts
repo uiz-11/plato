@@ -31,7 +31,7 @@ import {
   pointIdsOf,
   saveTutorPiece,
   setFailure,
-} from "./lessons"
+} from "../teacher/lessons"
 import { endLesson } from "./limits"
 import { agree, changeOutline, setName } from "./meeting"
 import { failureOf } from "./failure"

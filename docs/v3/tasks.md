@@ -34,7 +34,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 2 — The chat, behind the gate
 
-- [ ] T003 [US1] [US2] The chat's data and actions (plan: [The chat's data](plan.md#the-chats-data), [Upgrade and switching over](plan.md#upgrade-and-switching-over) for the gate). Needs T001 and T002. The migration, the gate and the reading back in parts need neither and can start once T001's decisions are settled. Settle in `decisions.md` before starting: the migration, and how the code of lessons skips a chat. Verify, with the scripted teacher:
+- [x] T003 [US1] [US2] The chat's data and actions (plan: [The chat's data](plan.md#the-chats-data), [Upgrade and switching over](plan.md#upgrade-and-switching-over) for the gate). Needs T001 and T002. The migration, the gate and the reading back in parts need neither and can start once T001's decisions are settled. Settle in `decisions.md` before starting: the migration, and how the code of lessons skips a chat. Verify, with the scripted teacher:
   - The gate: without `PLATO_TEST_HOOKS=1` every address of the chat answers not-found and changes nothing, and every test of v2 to v2.4 passes unchanged.
   - What a call is given, field by field, by SC-001 and by SC-004's lines on a new message; also after two failures in a row.
   - The time of the first piece counts from before a lost session's first start (plan: A lost session).
