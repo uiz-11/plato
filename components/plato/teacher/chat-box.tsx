@@ -40,9 +40,14 @@ export function ChatBox({
   useLayoutEffect(() => {
     const el = area.current
     if (!el) return
+    // The box keeps its height while the text is measured: a smaller one, for
+    // a moment, gives the chat more room and WebKit moves it off its end.
+    const box = el.parentElement!
+    box.style.height = `${box.offsetHeight}px`
     el.style.height = "0px"
     const max = MAX_LINES * LINE_PX + 2 * PAD_PX
     el.style.height = `${Math.min(max, Math.max(46, el.scrollHeight))}px`
+    box.style.height = ""
   }, [draft])
 
   const sendOff = off || !/\S/.test(draft)

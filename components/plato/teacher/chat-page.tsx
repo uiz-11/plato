@@ -23,10 +23,15 @@ import {
   type PresenceOf,
 } from "@/components/plato/tutor/use-presence"
 import { useWords } from "@/components/plato/words"
+import { PART } from "@/lib/teacher/limits"
 import { draftStore } from "@/lib/tutor/draft-store"
 import { followTarget, keepOnShrink, stopsFollowing } from "@/lib/tutor/follow"
 import { forgetLesson, markOpen } from "@/lib/tutor/gone"
-import { lastEntryId, pageReducer } from "@/lib/tutor/page-state"
+import {
+  lastEntryId,
+  pageReducer,
+  type PageAction,
+} from "@/lib/tutor/page-state"
 import { leaveTodayMessage } from "@/lib/tutor/today-message"
 import { langOf } from "@/lib/words/lang"
 
@@ -34,9 +39,6 @@ import { ChatBox } from "./chat-box"
 import { ChatEntries, WHO } from "./chat-entries"
 import { failureLine, type ChatEntry, type ChatState } from "./chat-view"
 import { BASE, gone, useChatSend } from "./use-chat-send"
-
-/** How many messages the server gives at once (lib/teacher/chat). */
-const PART = 50
 
 const PRESENCE: PresenceOf = { base: BASE, isGone: gone, leaves: false }
 
@@ -106,10 +108,17 @@ export function ChatPage({
   }, [chatId, w])
 
   useEffect(() => markOpen(chatId), [chatId])
+  // How many states the stream has brought: an action's reply that one of them
+  // overtook is older, and is dropped.
+  const states = useRef(0)
+  const heard = useCallback(() => states.current, [])
   useLessonStream<ChatState>(
     chatId,
     useCallback(() => lastEntryId(pageRef.current.entries), []),
-    dispatch,
+    useCallback((a: PageAction<ChatState>) => {
+      if (a.type === "state") states.current++
+      dispatch(a)
+    }, []),
     onDeleted,
     BASE
   )
@@ -135,6 +144,7 @@ export function ChatPage({
     store,
     callId,
     dispatch,
+    heard,
     onDeleted,
   })
   /** Plato can't be reached. */
@@ -170,15 +180,14 @@ export function ChatPage({
       return
     }
     if (!following.current) return
-    moveTo(
-      el,
-      followTarget({
-        window: el.clientHeight,
-        content: el.scrollHeight,
-        lastMessageTop: lastLearnerTop(el),
-        scrollTop: el.scrollTop,
-      })
-    )
+    const target = followTarget({
+      window: el.clientHeight,
+      content: el.scrollHeight,
+      lastMessageTop: lastLearnerTop(el),
+      scrollTop: el.scrollTop,
+    })
+    // Never back up: the learner may have read on past the target.
+    if (target > el.scrollTop) moveTo(el, target)
   }, [shown, learnerCount, writing])
   const writingRef = useRef(writing)
   useEffect(() => {
@@ -215,7 +224,11 @@ export function ChatPage({
     // A scroll to where Plato put the page is not the learner's.
     if (el.scrollTop === lastTop.current) return
     markActive()
-    if (stopsFollowing(lastTop.current, el.scrollTop)) following.current = false
+    // At the end the learner has not scrolled up: an area that grew, or less
+    // to show, moved the page.
+    const atEnd = el.scrollHeight - el.clientHeight - el.scrollTop <= 1
+    if (!atEnd && stopsFollowing(lastTop.current, el.scrollTop))
+      following.current = false
     lastTop.current = el.scrollTop
   }
 
@@ -251,7 +264,7 @@ export function ChatPage({
       >
         <div className="mx-auto flex max-w-2xl flex-col gap-4 p-5">
           {/* The first line of a chat, while its start is on the page. */}
-          {shown.length < PART && (
+          {entries.length < PART && (
             <p className="text-sm leading-relaxed font-semibold">
               {w["today.whatDoYouWantTo"]}
             </p>

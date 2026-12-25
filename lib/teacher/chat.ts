@@ -8,10 +8,8 @@ import type { Db } from "@/lib/db/client"
 import { entry, lesson, subject, turn } from "@/lib/db/schema"
 import type { Piece } from "@/lib/tutor/pieces"
 
+import { PART } from "./limits"
 import type { ChatMessage } from "./teacher-tools"
-
-/** How many messages the page is given at a time. */
-export const PART = 50
 
 type Entry = typeof entry.$inferSelect
 
