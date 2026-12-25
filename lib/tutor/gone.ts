@@ -57,6 +57,16 @@ export function forgetLesson(lessonId: string): void {
 
 const DRAFT_KEY = /^plato\.v2\.draft\.([0-9a-f-]{36})(\.send)?$/
 
+/** The lessons and chats this storage keeps unsent text or a last send for. */
+export function unsentIds(storage: Storage): string[] {
+  const ids = new Set<string>()
+  for (let i = 0; i < storage.length; i++) {
+    const m = DRAFT_KEY.exec(storage.key(i) ?? "")
+    if (m) ids.add(m[1])
+  }
+  return [...ids]
+}
+
 /**
  * Removes the drafts, and their last sends, of lessons that no longer exist
  * (v2.3 D48): only keys of a lesson id's shape, so `plato.v2.draft.new` and

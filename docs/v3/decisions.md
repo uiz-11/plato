@@ -265,6 +265,10 @@ A test reads each definition against its check, both ways. A field a tool does n
 - **D68** (T004) The down arrow is drawn 32 across in a button of 44. The chat's scrolled area takes the keyboard's focus.
 - **D69** (T004) The box writes on itself whether it has one row or two, so the textarea and its cursor stay. A computer is a device that can hover, as for Enter. There the box takes two rows when the text is taller than one line beside the button, or holds a line break.
 - **D70** (T004) The box has no focus ring, as in the wireframes: its border darkens, and the cursor shows.
+- **D73** (T004) A **Send**, **Stop** or **Try again** that fails, has no answer after 5 s, or gets a 5xx is a lost connection like any other: the page closes its stream, shows the line at once and opens a new stream 3 s later. The line goes when that stream opens. So one thing decides whether Plato can be reached, and what was missed comes with the new stream.
+- **D74** (T004) The page and the tab keep the id and the text of the last send until its message is known to be saved: by its answer, or by the message in the chat with that id. Then the box is emptied if it still holds that text. The same text sent again before that carries the same id, so it is saved once; a changed text gets a new id.
+- **D75** (T004) An answer that asks for the passcode, to a send, an action or the page's sign of being there, takes the page to `/unlock` and back to the chat. What was typed is still in the box.
+- **D76** (T004) A page that is shown again without a load, such as the phone app's, asks `POST /api/chat/gone` which of the ids it keeps unsent text for are gone, and forgets only those. It sends ids and no text. A subject made meanwhile is never in the question, so its text cannot be lost. A full load clears as in v2.3 D48. The address is behind the test hooks like the others (D45).
 
 ## T009 — The switch-over
 

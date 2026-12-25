@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { clearGoneDrafts, isGone, openMarkKey } from "./gone"
+import { clearGoneDrafts, isGone, openMarkKey, unsentIds } from "./gone"
 import { goToToday, takeTodayMessage, TODAY_MESSAGE_KEY } from "./today-message"
 
 // v2.3 D43, D45, D47, D48.
@@ -78,6 +78,20 @@ describe("clearGoneDrafts (D48)", () => {
         "other.key",
       ].sort()
     )
+  })
+})
+
+describe("unsentIds (v3 D76)", () => {
+  it("names each lesson with unsent text or a last send, once", () => {
+    const s = storage({
+      [`plato.v2.draft.${A}`]: "text",
+      [`plato.v2.draft.${A}.send`]: "{}",
+      [`plato.v2.draft.${B}.send`]: "{}",
+      "plato.v2.draft.new": "a new subject's text",
+      [openMarkKey("11111111-1111-4111-8111-111111111111")]: "1",
+      "other.key": "x",
+    })
+    expect(unsentIds(s).sort()).toEqual([A, B].sort())
   })
 })
 
