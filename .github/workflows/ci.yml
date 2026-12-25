@@ -9,10 +9,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# `checks` and the two halves of the e2e tests run side by side. `ci` at the
+# end is the one answer: green only when all of them are.
 jobs:
-  ci:
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -35,37 +39,37 @@ jobs:
           cat /tmp/changed.txt
           sh scripts/ci-code-changed.sh /tmp/changed.txt | tee -a "$GITHUB_OUTPUT"
 
+  checks:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
       - uses: actions/setup-node@v5
-        if: steps.changes.outputs.code == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
 
       - run: npm ci
-        if: steps.changes.outputs.code == 'true'
 
       - name: Lint
-        if: steps.changes.outputs.code == 'true'
         run: npm run lint
 
       - name: Typecheck
-        if: steps.changes.outputs.code == 'true'
         run: npm run typecheck
 
       - name: Unit tests
-        if: steps.changes.outputs.code == 'true'
         run: npm test
 
       - name: Build
-        if: steps.changes.outputs.code == 'true'
         run: npm run build
 
       - name: Docker image
-        if: steps.changes.outputs.code == 'true'
         run: docker build -t plato:ci .
 
       - name: Docker smoke check
-        if: steps.changes.outputs.code == 'true'
         run: |
           # Without a passcode the server refuses to start (§8.5). Check the
           # message too, so an unrelated crash at start does not pass.
@@ -124,27 +128,124 @@ jobs:
           "
 
       - name: Restart and restore drill
-        if: steps.changes.outputs.code == 'true'
         # Data survives a restart and a new container, and a backup restores (§12.2).
         run: scripts/docker-drill.sh plato:ci
+
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    # Long enough for a run with empty caches and a slow package mirror.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Cache keys
+        id: keys
+        run: |
+          echo "playwright=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Cached Playwright browsers
+        id: browsers
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ steps.keys.outputs.os }}-${{ steps.keys.outputs.playwright }}-chromium-webkit
+
+      # The font and the browsers' system libraries come from the package
+      # mirror, which can be very slow: keep the downloaded packages. A new
+      # runner image starts from the last image's and fetches what changed.
+      - name: Cached system packages
+        id: debs
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/apt-debs
+          key: apt-${{ steps.keys.outputs.os }}-${{ steps.keys.outputs.playwright }}-${{ steps.keys.outputs.image }}
+          restore-keys: |
+            apt-${{ steps.keys.outputs.os }}-${{ steps.keys.outputs.playwright }}-
+            apt-${{ steps.keys.outputs.os }}-
+
+      - name: Keep downloaded packages in the cached folder
+        run: |
+          mkdir -p "$HOME/apt-debs/partial"
+          printf 'Dir::Cache::Archives "%s";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME/apt-debs" |
+            sudo tee /etc/apt/apt.conf.d/99-ci-packages
 
       # v2.1 T003 (D49): the fit sweeps draw Chinese in one known font and run
       # in Chromium and WebKit.
       - name: Install a Chinese font for the fit sweeps
-        if: steps.changes.outputs.code == 'true'
         run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
 
       - name: Install Playwright browsers
-        if: steps.changes.outputs.code == 'true'
         run: npx playwright install --with-deps chromium webkit
 
+      # apt leaves root's own files there, which the cache cannot read.
+      - name: Ready the packages for the cache
+        run: |
+          sudo rm -rf "$HOME/apt-debs/partial" "$HOME/apt-debs/lock"
+          du -sh "$HOME/apt-debs" "$HOME/.cache/ms-playwright"
+
+      # Saved before the tests, so a red or timed out run still leaves them.
+      # Both halves try; the second finds the key taken.
+      - name: Save the browsers
+        if: steps.browsers.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browsers.outputs.cache-primary-key }}
+
+      - name: Save the system packages
+        if: steps.debs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/apt-debs
+          key: ${{ steps.debs.outputs.cache-primary-key }}
+
       - name: End-to-end tests
-        if: steps.changes.outputs.code == 'true'
-        run: npm run e2e
+        run: npm run e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - uses: actions/upload-artifact@v5
-        if: failure() && steps.changes.outputs.code == 'true'
+        if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
+
+  # The name a merge looks at. It always runs: a skipped job would count as
+  # passed.
+  ci:
+    needs: [changes, checks, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          CHANGES: ${{ needs.changes.result }}
+          CHECKS: ${{ needs.checks.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "changes=$CHANGES code=$CODE checks=$CHECKS e2e=$E2E"
+          test "$CHANGES" = success
+          case "$CODE" in
+            true) test "$CHECKS" = success && test "$E2E" = success ;;
+            false) test "$CHECKS" = skipped && test "$E2E" = skipped ;;
+            *) exit 1 ;;
+          esac
