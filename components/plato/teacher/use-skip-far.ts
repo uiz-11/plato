@@ -62,13 +62,22 @@ export function useSkipFar(
       again()
     })
     widths.observe(area)
-    // So does a font that comes late, as a formula's does.
-    document.fonts.addEventListener("loadingdone", again)
+    // So does a font that comes late, as a formula's does. WebKit says only
+    // that one has started to load, so its end is waited for.
+    let gone = false
+    const later = () =>
+      void document.fonts.ready.then(() => {
+        if (!gone) again()
+      })
+    document.fonts.addEventListener("loading", later)
     again()
+    // One may be on its way already.
+    if (document.fonts.status === "loading") later()
     return () => {
       sizes.disconnect()
       widths.disconnect()
-      document.fonts.removeEventListener("loadingdone", again)
+      gone = true
+      document.fonts.removeEventListener("loading", later)
     }
   }, [areaRef])
   useLayoutEffect(() => {

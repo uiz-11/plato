@@ -101,7 +101,9 @@ test("the keyboard reaches each control in the order it stands", async ({
   await page.locator("h1").click()
   const names = await tab(page, 5)
   expect(names.filter((n) => n !== "")).toContain("Latest messages")
-  expect(names.join("|")).toMatch(/Latest messages\|Add pictures\|Your message\|Send/)
+  expect(names.join("|")).toMatch(
+    /Latest messages\|Add pictures\|Your message\|Send/
+  )
   await page.getByRole("button", { name: "Latest messages" }).focus()
   await page.keyboard.press("Enter")
   await expect(

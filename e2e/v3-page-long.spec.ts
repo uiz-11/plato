@@ -80,6 +80,17 @@ test("each message keeps its own height, also in a new width and with earlier on
 }) => {
   await longChat(page)
   await exact(page, 50)
+  // A font that comes late makes lines of another height, drawn or not.
+  await page.addStyleTag({
+    content: "[data-entry] * { line-height: 40px !important }",
+  })
+  await page.evaluate(async () => {
+    const font = new FontFace("late", "local(Arial)")
+    document.fonts.add(font)
+    await font.load()
+  })
+  await page.waitForTimeout(500)
+  await exact(page, 50)
   await page.setViewportSize({ width: 360, height: 700 })
   await page.waitForTimeout(500)
   await exact(page, 50)

@@ -239,7 +239,7 @@ test("large and wide pictures arrive small enough, the right way up, and with no
   server.world.script(answers(2))
   await open(page)
   const photo = turned(await drawn(page, 4032, 3024, { red: true }))
-  const shot = await drawn(page, 1179, 2556, { type: "image/png", noise: 255 })
+  const shot = await drawn(page, 2000, 2000, { type: "image/png", noise: 255 })
   expect(shot.length).toBeGreaterThan(5 * 1024 * 1024)
   await choose(page, [
     { name: "photo.jpg", mimeType: "image/jpeg", buffer: photo },
@@ -264,7 +264,8 @@ test("large and wide pictures arrive small enough, the right way up, and with no
   }
   // Noise is larger than any real screenshot: it lost size, and kept its shape.
   expect(given[1].type).toBe("image/jpeg")
-  expect(given[1].width / given[1].height).toBeCloseTo(1179 / 2556, 2)
+  expect(given[1].width).toBe(given[1].height)
+  expect(given[1].width).toBeLessThan(2000)
   const colours = await page.evaluate(async (b64) => {
     const image = new Image()
     image.src = `data:image/jpeg;base64,${b64}`
