@@ -72,7 +72,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
     - 4 pictures of 1 MB at 5 Mbit/s arrive with no line about the connection. An answer to **Send** is lost, a picture is changed and the message sent again: both messages are there, each with its own picture.
     - SC-002's checks at phone speed, on the Mac, with the numbers in the pull request; in CI, that no picture far from the screen is fetched.
 - [x] T007 [P] [US3] The phone app's two changes (plan: [The phone app](plan.md#the-phone-app)). The words of the camera's reason are in the wireframes' list (F) before it starts. Settle in `decisions.md` before starting: the name of the CSS variable. Verify, in the Simulator: the Debug and the Release build both hold the reason for the camera in both languages; the variable is 0 on a phone with a home bar and 16 on one without, on the first page after a cold start, with the keyboard open and closed, and after a page change; against v2.3 every UI test passes and the screenshots at both widths equal the present app's.
-- [ ] T008 [US1] Subjects, Settings and deleting (plan: [Upgrade and switching over](plan.md#upgrade-and-switching-over); wireframes B for Subjects, and G). Needs T003, and T004's decision on the word list. Behind the gate, beside Today and today's Settings. Verify: SC-001's lines on the Subjects page; every rule of the wireframes' G, and of B on Subjects, on the computer and at 390 and 320 px: a long name is cut and the time is not, the order, the last message and the time of each kind of row, the menu and the question before deleting. Settings holds the language only, and one that cannot be saved shows its line. "Page not found" leads back to Subjects.
+- [ ] T008 [US1] Subjects, Settings and deleting (plan: [Upgrade and switching over](plan.md#upgrade-and-switching-over); wireframes B for Subjects, and G). It starts on T003 and T004's decision on the word list, and merges after T004's first pull request, whose page holds the menu and the box. Behind the gate, beside Today and today's Settings. Verify: SC-001's lines on the Subjects page; every rule of the wireframes' G, and of B on Subjects, on the computer and at 390 and 320 px: a long name is cut and the time is not, the order, the last message and the time of each kind of row, the menu and the question before deleting. Settings holds the language only, and one that cannot be saved shows its line. "Page not found" leads back to Subjects.
 
 ## Phase 3 — Switching over
 
@@ -122,7 +122,7 @@ T010 and T011 can be written once T009 is merged. They merge after T012's upgrad
 | T006, the server's | T003                                          |
 | T006, the page's   | T006, the server's; T004, second, to merge    |
 | T007               | none                                          |
-| T008               | T003; T004's decision on the word list        |
+| T008               | T003, T004's word list; T004, first, to merge |
 | T009               | T004, T005, T006, T008                        |
 | T012               | T001–T009, days the maintainer agrees to      |
 | T011               | T009; T012's upgrade to merge                 |
