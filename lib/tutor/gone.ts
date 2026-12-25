@@ -12,13 +12,17 @@ export const GONE_ERROR = "No such lesson"
  * with `{ error: "No such lesson" }`. Any other 404 is not, so a bare 404 from
  * a server mid-update throws nothing away (D43).
  */
-export async function isGone(res: Response): Promise<boolean> {
+export async function isGone(
+  res: Response,
+  /** A chat answers with words of its own (v3 D63). */
+  error = GONE_ERROR
+): Promise<boolean> {
   if (res.status !== 404) return false
   const body = (await res
     .clone()
     .json()
     .catch(() => null)) as { error?: unknown } | null
-  return body?.error === GONE_ERROR
+  return body?.error === error
 }
 
 /** The tab's mark that it had the lesson open: an id, no text (D45). */

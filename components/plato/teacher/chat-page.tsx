@@ -26,7 +26,7 @@ import { useWords } from "@/components/plato/words"
 import { draftKey, idFor, type SendId } from "@/lib/tutor/draft"
 import { draftStore } from "@/lib/tutor/draft-store"
 import { followTarget, keepOnShrink, stopsFollowing } from "@/lib/tutor/follow"
-import { forgetLesson, markOpen } from "@/lib/tutor/gone"
+import { forgetLesson, isGone, markOpen } from "@/lib/tutor/gone"
 import { lastEntryId, pageReducer } from "@/lib/tutor/page-state"
 import { leaveTodayMessage } from "@/lib/tutor/today-message"
 import { langOf } from "@/lib/words/lang"
@@ -41,16 +41,9 @@ const GONE = "No such chat"
 /** How many messages the server gives at once (lib/teacher/chat). */
 const PART = 50
 
-async function isGone(res: Response): Promise<boolean> {
-  if (res.status !== 404) return false
-  const body = (await res
-    .clone()
-    .json()
-    .catch(() => null)) as { error?: unknown } | null
-  return body?.error === GONE
-}
+const gone = (res: Response) => isGone(res, GONE)
 
-const PRESENCE: PresenceOf = { base: BASE, isGone, leaves: false }
+const PRESENCE: PresenceOf = { base: BASE, isGone: gone, leaves: false }
 
 const post = (chatId: string, action: string, body: unknown) =>
   fetch(`${BASE}/${encodeURIComponent(chatId)}/${action}`, {
@@ -164,7 +157,7 @@ export function ChatPage({
   /** An action's answer carries the state, so the page need not wait for the stream. */
   const answered = useCallback(
     async (res: Response) => {
-      if (await isGone(res)) return onDeleted()
+      if (await gone(res)) return onDeleted()
       if (!res.ok) return
       const body = (await res.json().catch(() => null)) as {
         state?: ChatState
