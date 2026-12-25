@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import Database from "better-sqlite3"
 
+import { newChat } from "./v3-harness"
 import { AUTH, seed, startPlato } from "./v3-subjects-server"
 
 // v3 T008: the Subjects page (wireframes B; D105 to D107, D111).
@@ -369,4 +370,26 @@ test("an unknown chat is Page not found, which leads back to Subjects", async ({
   ).toBeVisible()
   await page.getByRole("link", { name: "Back to Subjects" }).click()
   await expect(page).toHaveURL(`${plato.url}/chat`)
+})
+
+test("a load of Subjects clears the unsent text of chats that are gone", async ({
+  page,
+}) => {
+  const kept = await newChat(plato.url, "kept-subject")
+  const gone = "00000000-0000-4000-8000-000000000000"
+  // Put there before the app's first script, and only once.
+  await page.addInitScript(
+    (ids) => {
+      if (sessionStorage.getItem("seeded")) return
+      sessionStorage.setItem("seeded", "1")
+      for (const id of ids)
+        localStorage.setItem(`plato.v2.draft.${id}`, "unsent")
+    },
+    [kept, gone]
+  )
+  await page.goto(`${plato.url}/chat`)
+  const draft = (id: string) =>
+    page.evaluate((key) => localStorage.getItem(key), `plato.v2.draft.${id}`)
+  await expect.poll(() => draft(gone)).toBeNull()
+  expect(await draft(kept)).toBe("unsent")
 })

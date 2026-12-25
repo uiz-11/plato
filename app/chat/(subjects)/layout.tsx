@@ -1,3 +1,4 @@
+import { ClearGoneDrafts } from "@/components/plato/clear-gone-drafts"
 import {
   AppSidebar,
   PhoneHeader,
@@ -6,6 +7,8 @@ import {
 import { NewSubjectProvider } from "@/components/plato/teacher/new-subject"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { requireLearner } from "@/lib/auth/learner"
+import { getDb } from "@/lib/db/client"
+import { lessonIds } from "@/lib/teacher/lessons"
 import { words } from "@/lib/words"
 import { getLanguage } from "@/lib/words/saved"
 
@@ -37,6 +40,8 @@ export default async function SubjectsLayout({
           </main>
           <PhoneTabs chat />
         </div>
+        {/* requireLearner has checked the passcode (v2.3 D48). */}
+        <ClearGoneDrafts ids={lessonIds(getDb())} />
       </NewSubjectProvider>
     </SidebarProvider>
   )
