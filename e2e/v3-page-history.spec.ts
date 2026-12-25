@@ -55,13 +55,17 @@ async function longChat(page: Page) {
       id: `page-message-${turn}`,
       text: `Question ${turn}`,
     })
+    // 45 pieces can take more than the usual 5 s on a busy machine.
     await expect
-      .poll(async () => {
-        const r = await fetch(`${url}/api/chat/${id}/messages`, {
-          headers: AUTH,
-        })
-        return r.text()
-      })
+      .poll(
+        async () => {
+          const r = await fetch(`${url}/api/chat/${id}/messages`, {
+            headers: AUTH,
+          })
+          return r.text()
+        },
+        { timeout: 30_000 }
+      )
       .toContain(`Turn ${turn} piece 45.`)
   }
   await page.goto(`${url}/chat/${id}`)
