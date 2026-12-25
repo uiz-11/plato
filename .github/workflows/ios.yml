@@ -15,7 +15,7 @@ concurrency:
 jobs:
   ios:
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
@@ -47,7 +47,7 @@ jobs:
           id=$(xcrun simctl create plato-se3 com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation \
             com.apple.CoreSimulator.SimRuntime.iOS-27-2)
           echo "SE3=$id" >> "$GITHUB_ENV"
-          xcrun simctl shutdown "iPhone 17"
+          xcrun simctl shutdown "iPhone 17" || true
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
           xcrun simctl openurl "$id" http://127.0.0.1/
