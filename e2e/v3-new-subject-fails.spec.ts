@@ -97,7 +97,8 @@ for (const [name, status] of [
     await expect.poll(() => answered).toBe(true)
     await page.waitForTimeout(1000)
     await expect(page).toHaveURL(`${plato.url}/chat/chat-rust`)
-    await expect(message(page)).toHaveCount(0)
+    // Counted once: a retried assertion would pass when the message times out.
+    expect(await message(page).count()).toBe(0)
   })
 
 test("a late failure shows on Settings, reached meanwhile", async ({
@@ -126,5 +127,6 @@ test("a passcode that has run out is asked for, with no message", async ({
   await plus(page).click()
   await asked
   await expect(page).toHaveURL(`${plato.url}/chat`)
-  await expect(message(page)).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(await message(page).count()).toBe(0)
 })
