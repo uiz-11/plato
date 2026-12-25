@@ -129,6 +129,9 @@ async function seed(chat: string) {
   db.close()
 }
 
+// A trace takes a picture of the whole page between steps: it would be measured.
+test.use({ trace: "off" })
+
 test("a chat of 2,000 messages at phone speed (SC-002)", async ({
   browser,
 }) => {

@@ -4,7 +4,7 @@
 // answer with its time, and each day's date once. The learner's words stay
 // exactly as sent and are never drawn as Markdown.
 
-import { Fragment, type ReactNode } from "react"
+import { memo, useMemo, type ReactNode } from "react"
 
 import { Diagram } from "@/components/plato/tutor/diagram"
 import { useLanguage, useWords } from "@/components/plato/words"
@@ -46,6 +46,74 @@ function Piece({ entry }: { entry: ChatEntry }) {
   )
 }
 
+/** One message, drawn again only when something of its own changes. */
+const Entry = memo(function Entry({
+  entry: e,
+  date,
+  first,
+  chatId,
+  zone,
+  cut,
+}: {
+  entry: ChatEntry
+  /** The day's words, above the first message of a day. */
+  date: string | null
+  /** An answer's time is before its first piece. */
+  first: boolean
+  chatId: string
+  zone: string
+  cut: boolean
+}) {
+  const w = useWords()
+  return (
+    <>
+      {date !== null && (
+        <div
+          data-slot="chat-day"
+          className="text-center text-xs text-muted-foreground"
+        >
+          {date}
+        </div>
+      )}
+      {e.who === "learner" ? (
+        <div
+          data-entry="learner"
+          data-id={e.id}
+          className="border-l-[3px] border-foreground/70 pl-3 text-sm leading-relaxed"
+        >
+          <small className={WHO}>
+            {keepEnd(`${w["lesson.you"]} ${clockIn(e.at, zone)}`)}
+          </small>
+          {Array.isArray(e.pictures) && (
+            <SentPictures
+              chatId={chatId}
+              pictures={e.pictures as SentPicture[]}
+              cut={cut}
+            />
+          )}
+          {str(e.text) && (
+            <div
+              lang={langOf(str(e.text))}
+              className="break-words whitespace-pre-wrap"
+            >
+              {str(e.text)}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div data-entry={e.kind} data-id={e.id}>
+          {first && (
+            <small className={WHO}>
+              {w["chat.teacher"]} {clockIn(e.at, zone)}
+            </small>
+          )}
+          <Piece entry={e} />
+        </div>
+      )}
+    </>
+  )
+})
+
 export function ChatEntries({
   chatId,
   entries,
@@ -63,64 +131,29 @@ export function ChatEntries({
   /** What stands under the last message: the dots or the error line. */
   children?: ReactNode
 }) {
-  const w = useWords()
   const language = useLanguage()
-  const day = language === "zh" ? dayZh : dayEn
+  // Kept while the learner types: a long chat is not gone through for each key.
+  const list = useMemo(() => {
+    const day = language === "zh" ? dayZh : dayEn
+    return entries.map((e, i) => {
+      const before = entries[i - 1]
+      const newDay = !before || dateIn(before.at, zone) !== dateIn(e.at, zone)
+      return (
+        <Entry
+          key={e.id}
+          entry={e}
+          date={newDay ? day(dayOf(e.at, now, zone)) : null}
+          first={!before || before.turnId !== e.turnId || newDay}
+          chatId={chatId}
+          zone={zone}
+          cut={cut}
+        />
+      )
+    })
+  }, [entries, language, now, zone, chatId, cut])
   return (
     <>
-      {entries.map((e, i) => {
-        const before = entries[i - 1]
-        const newDay = !before || dateIn(before.at, zone) !== dateIn(e.at, zone)
-        // An answer's time is before its first piece.
-        const first = !before || before.turnId !== e.turnId || newDay
-        return (
-          <Fragment key={e.id}>
-            {newDay && (
-              <div
-                data-slot="chat-day"
-                className="text-center text-xs text-muted-foreground"
-              >
-                {day(dayOf(e.at, now, zone))}
-              </div>
-            )}
-            {e.who === "learner" ? (
-              <div
-                data-entry="learner"
-                data-id={e.id}
-                className="border-l-[3px] border-foreground/70 pl-3 text-sm leading-relaxed"
-              >
-                <small className={WHO}>
-                  {keepEnd(`${w["lesson.you"]} ${clockIn(e.at, zone)}`)}
-                </small>
-                {Array.isArray(e.pictures) && (
-                  <SentPictures
-                    chatId={chatId}
-                    pictures={e.pictures as SentPicture[]}
-                    cut={cut}
-                  />
-                )}
-                {str(e.text) && (
-                  <div
-                    lang={langOf(str(e.text))}
-                    className="break-words whitespace-pre-wrap"
-                  >
-                    {str(e.text)}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div data-entry={e.kind} data-id={e.id}>
-                {first && (
-                  <small className={WHO}>
-                    {w["chat.teacher"]} {clockIn(e.at, zone)}
-                  </small>
-                )}
-                <Piece entry={e} />
-              </div>
-            )}
-          </Fragment>
-        )
-      })}
+      {list}
       {children}
     </>
   )
