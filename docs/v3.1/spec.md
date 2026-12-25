@@ -119,7 +119,7 @@ The plan names the recordings. At least 10 are in Chinese with English terms fro
 
 ## Assumptions
 
-- The speech model is an open one. Before the plan, the lead measures two on the maintainer's computer, after she agrees to it. SC-002 and SC-003 take their numbers from that, and the maintainer sees them first.
+- The speech model is an open one, picked by a measurement on the maintainer's computer. The two numbers N in SC-002 and SC-003 come from her own recordings. The maintainer sees them, and they are in this document before the first task starts.
 - The model takes about 1 to 2.5 GB on the computer, and about as much memory while it is loaded. After the measurement, the plan says when it is loaded.
 - v3.1 needs a new build of the phone app, because an app must give iOS a reason for using the microphone. It is installed before Plato is upgraded, on days the maintainer agrees to.
 - The iOS Simulator listens through the computer's microphone. How well a real phone's microphone hears is recorded as not tested.
