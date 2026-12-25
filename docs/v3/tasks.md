@@ -37,6 +37,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 - [ ] T003 [US1] [US2] The chat's data and actions (plan: [The chat's data](plan.md#the-chats-data), [Upgrade and switching over](plan.md#upgrade-and-switching-over) for the gate). Needs T001 and T002. The migration, the gate and the reading back in parts need neither and can start once T001's decisions are settled. Settle in `decisions.md` before starting: the migration, and how the code of lessons skips a chat. Verify, with the scripted teacher:
   - The gate: without `PLATO_TEST_HOOKS=1` every address of the chat answers not-found and changes nothing, and every test of v2 to v2.4 passes unchanged.
   - What a call is given, field by field, by SC-001 and by SC-004's lines on a new message; also after two failures in a row.
+  - The time of the first piece counts from before a lost session's first start (plan: A lost session).
   - SC-004's lines on calls, and SC-011 but its line on the page. The value planted in another agent's answer is in no row of the database.
   - SC-006 again, with the real program and the scripted model, against Plato's own tool route and database: a value planted in a second chat is not read, the learner's rows are the same before and after, and each act SC-006 lists as working works.
   - SC-001's line on the 200th message.

@@ -1,6 +1,7 @@
 // The scripted teacher (v3 T001 D16, D17): started in place of `claude`, it
 // takes the same arguments, calls the tool server it is given and records each
 // start under $HOME/scripted-teacher/.
+import { spawn } from "node:child_process"
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
@@ -148,6 +149,24 @@ async function play() {
         result: "API Error: planted-error-words",
       })
       return stop(1)
+    } else if (step.stderr) process.stderr.write(step.stderr + "\n")
+    else if (step.limit)
+      send({
+        type: "rate_limit_event",
+        rate_limit_info: { status: step.limit, resetsAt: step.resetsAt },
+      })
+    else if (step.failed) {
+      send({ type: "result", subtype: "success", is_error: true, result: "x" })
+      return stop(0)
+    } else if (step.holdPipes) {
+      // A process of its own that keeps the program's output open.
+      const child = spawn("sleep", ["30"], {
+        stdio: ["ignore", "inherit", "inherit"],
+        detached: true,
+      })
+      child.unref()
+      seen.child = child.pid
+      save()
     } else if (step.wait) await new Promise((r) => setTimeout(r, step.wait))
     else if (step.hang) {
       if (step.ignoreTerm) process.on("SIGTERM", () => {})

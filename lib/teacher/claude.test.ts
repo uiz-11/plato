@@ -345,6 +345,65 @@ describe("failures", () => {
     expect(made.ends).toEqual([failed("could_not_reply")])
   })
 
+  /** A session the scripted teacher knows, so that it can be resumed. */
+  function knownSession() {
+    const sessionId = crypto.randomUUID()
+    writeFileSync(
+      join(world.home, "scripted-teacher", "sessions"),
+      `${sessionId}\n`
+    )
+    return { sessionId, first: false }
+  }
+
+  it.each<[string, Script]>([
+    ["dies before its start", { init: false, steps: [{ exit: 1 }] }],
+    [
+      "says so after its start",
+      { steps: [{ stderr: "No conversation found" }, { exit: 1 }] },
+    ],
+  ])("keeps the session when a resume %s", async (_, script) => {
+    const made = await answer([script], knownSession())
+    expect(world.starts()).toHaveLength(1)
+    expect(made.lost).toEqual([])
+    expect(made.ends).toEqual([failed("could_not_reply")])
+  })
+
+  it.each<[string, Record<string, unknown>[]]>([
+    [
+      "a result without an error, then exit code 3",
+      [{ result: "x" }, { exit: 3 }],
+    ],
+    ["a result with an error, then exit code 0", [{ failed: true }]],
+  ])("takes %s for a failure", async (_, steps) => {
+    const made = await answer([{ steps }])
+    expect(made.ends).toEqual([failed("could_not_reply")])
+  })
+
+  it("takes a return time only from a limit that refused", async () => {
+    const made = await answer([
+      {
+        steps: [
+          { limit: "allowed", resetsAt: 1798158125 },
+          { error: "rate_limit" },
+        ],
+      },
+    ])
+    expect(made.ends).toEqual([failed("usage_limit")])
+  })
+
+  it("does not wait for a process that keeps the output open", async () => {
+    const at = performance.now()
+    const made = await answer([{ steps: [piece, { holdPipes: true }] }])
+    const child = world.starts()[0].child!
+    try {
+      expect(alive(child)).toBe(true)
+      expect(performance.now() - at).toBeLessThan(4000)
+      expect(made.ends).toEqual([{ kind: "done", words: [] }])
+    } finally {
+      process.kill(child, "SIGKILL")
+    }
+  })
+
   it("fails when the program is not there", async () => {
     world.deps.program = join(world.root, "no-such-program")
     const made = await answer([{ steps: [] }])
@@ -454,9 +513,11 @@ describe("what a killed Plato left", () => {
       stdio: ["pipe", "ignore", "ignore"],
     })
     // Holds the same words, and is not the program.
-    const other = spawn("/bin/sh", ["-c", "sleep 30; :", "editor", ...args], {
-      stdio: "ignore",
-    })
+    const other = spawn(
+      process.execPath,
+      ["-e", "setInterval(() => {}, 1000)", "--", ...args],
+      { stdio: "ignore" }
+    )
     left.stdin!.end("{}\n")
     await hanging()
     try {

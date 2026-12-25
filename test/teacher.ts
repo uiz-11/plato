@@ -54,6 +54,7 @@ export interface Start {
   message: { message: { content: { type: string; text?: string }[] } }
   answers: { status: number; body: { result: { isError?: boolean } } | null }[]
   hanging?: boolean
+  child?: number
 }
 
 export async function teacherWorld(opts: { gateMs?: number } = {}) {
