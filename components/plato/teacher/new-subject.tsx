@@ -4,11 +4,27 @@
 // D41, D111).
 
 import { useRouter } from "next/navigation"
-import { useCallback, useRef, useTransition } from "react"
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  useTransition,
+} from "react"
 
 import { makeId } from "@/lib/tutor/draft"
 
-export function useNewSubject(): () => void {
+const Context = createContext<() => void>(() => {})
+
+export const useNewSubject = () => useContext(Context)
+
+// One for the shell: the header's **+** and the sidebar's share what is on the
+// way, also when the window's width swaps one for the other.
+export function NewSubjectProvider({
+  children,
+}: {
+  children: React.ReactNode
+}) {
   const router = useRouter()
   const busy = useRef(false)
   // True until the chat's page is there: until then **+** is still on screen.
@@ -16,7 +32,7 @@ export function useNewSubject(): () => void {
   // Kept until the chat opens, so a press after a lost answer makes no second
   // subject (D41).
   const id = useRef<string | null>(null)
-  return useCallback(async () => {
+  const start = useCallback(async () => {
     if (busy.current || opening) return
     busy.current = true
     id.current ??= makeId()
@@ -36,4 +52,5 @@ export function useNewSubject(): () => void {
       busy.current = false
     }
   }, [router, opening])
+  return <Context value={start}>{children}</Context>
 }

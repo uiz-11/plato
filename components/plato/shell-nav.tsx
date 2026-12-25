@@ -24,7 +24,7 @@ import {
 import { cn } from "@/lib/utils"
 
 import { useStartSubject } from "./chatgpt/connection-prompts"
-import { useNewSubject } from "./teacher/use-new-subject"
+import { useNewSubject } from "./teacher/new-subject"
 import { useWords } from "./words"
 import { ThemeButton } from "./theme-button"
 

@@ -196,6 +196,7 @@ test("+ makes an empty chat, which Subjects then lists without a reload @phone",
 test("a second press while the chat is still opening makes no second subject", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`${plato.url}/chat`)
   // The chat's page is slow to come: Subjects stays on the screen.
   await page.route(/\/chat\/[\w-]{8,}/, async (route) => {
@@ -212,6 +213,9 @@ test("a second press while the chat is still opening makes no second subject", a
   await answered
   await page.waitForTimeout(300)
   expect(page.url()).toBe(`${plato.url}/chat`)
+  await press.click()
+  // A turned phone: the sidebar's button takes the header's place.
+  await page.setViewportSize({ width: 1280, height: 800 })
   await press.click()
   await page.waitForURL(/\/chat\/[\w-]{8,}/)
   expect(asked).toBe(1)
