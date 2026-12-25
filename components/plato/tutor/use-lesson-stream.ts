@@ -6,9 +6,10 @@
 // so the page opens a new stream every 3 s while it has none, and at once
 // when it comes back into view. A stream silent for 25 s counts as lost: the
 // server sends a sign of life every 10 s. A `deleted` event ends it for good:
-// the subject was deleted (v2.3 D41, D42).
+// the subject was deleted (v2.3 D41, D42). A page whose request got no answer
+// says so with the returned function, and the stream is opened anew (v3 D73).
 
-import { useEffect, useRef, type Dispatch } from "react"
+import { useCallback, useEffect, useRef, type Dispatch } from "react"
 
 import type { EntryView, PageAction, StateView } from "@/lib/tutor/page-state"
 
@@ -22,11 +23,12 @@ export function useLessonStream<S = StateView>(
   onDeleted: () => void = () => {},
   /** Whose stream: a lesson's, or a chat's (v3 D45). */
   base = "/api/lessons"
-): void {
+): () => void {
   // The newest of these, read when a stream opens, not when the effect runs.
   const last = useRef(lastId)
   const send = useRef(dispatch)
   const deleted = useRef(onDeleted)
+  const lost = useRef(() => {})
   useEffect(() => {
     last.current = lastId
     send.current = dispatch
@@ -105,12 +107,16 @@ export function useLessonStream<S = StateView>(
     }
 
     open()
+    lost.current = lose
     document.addEventListener("visibilitychange", shown)
     return () => {
       gone = true
+      lost.current = () => {}
       document.removeEventListener("visibilitychange", shown)
       clear()
       close()
     }
   }, [lessonId, base])
+
+  return useCallback(() => lost.current(), [])
 }
