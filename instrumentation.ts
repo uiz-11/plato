@@ -22,6 +22,14 @@ export async function register() {
   // the database (v2.3 D10).
   const { cleanAtStart } = await import("./lib/db/clean")
   cleanAtStart(dbPath())
+  // A teacher's program that a killed Plato left is ended, and its files go
+  // (v3 T001 D14). Only after the lock: another Plato's teacher is not ours.
+  const { dirname } = await import("node:path")
+  const { clearTeacherAtStart, PROGRAM } = await import("./lib/teacher/claude")
+  clearTeacherAtStart({
+    program: process.env.PLATO_CLAUDE || PROGRAM,
+    dataDir: dirname(dbPath()),
+  })
   // The service backs itself up once a day (v1.6 FR-008).
   const { startDailyBackup } = await import("./lib/db/backup-start")
   startDailyBackup()

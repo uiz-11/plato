@@ -49,6 +49,8 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 | `PLATO_BACKUP_CHECK_MS` | tests only | With the service and `PLATO_TEST_HOOKS=1`, how often it looks for a day without a backup, in ms (default 600000). Refused without test hooks. |
 | `PLATO_SERVICE` | no (`1` or unset) | Set only by the always-on service on the maintainer's own computer. Needs `HOSTNAME=127.0.0.1`, and turns off the warnings about mounted volumes. |
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
+| `PLATO_TEACHER` | no | The name of the Claude Code agent that teaches (`~/.claude/agents/<name>.md`). Small letters, digits, `_` and `-`. Without it a message gets no answer. Used by v3, which is being built. |
+| `PLATO_CLAUDE` | no (default `/opt/homebrew/bin/claude`) | The full path of the `claude` program. |
 | `PLATO_TUTOR_SILENCE_MS` | tests only | With `PLATO_TEST_HOOKS=1`, how long a tutor call may send nothing before it counts as failed, in ms (default 90000). Refused at start-up without test hooks or if it is not a whole number. |
 | `PLATO_TUTOR_INPUT_LIMIT` | tests only | With `PLATO_TEST_HOOKS=1`, a smaller input limit for a lesson step, in tokens; the model's own limit still holds. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
 | `PLATO_TUTOR_USAGE_CAP` | tests only | With `PLATO_TEST_HOOKS=1`, the most input tokens a lesson may send: the step that would pass it is not sent and the lesson stops. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
