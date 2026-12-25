@@ -69,6 +69,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
 - **FR-004** — Plato MUST give the speech model words from this chat, so that it is likely to spell them the same way.
   - Names from code come first, and then other English words from the chat. In both groups the latest come first. The plan sets how many.
   - Names from code are those in the teacher's code, in code or an error that the learner sent, and in code inside a sentence.
+  - The model may write one of these words with other capitals or spaces. Plato then changes it to the way the chat writes it: "err not found" becomes `ErrNotFound`. It changes whole words only, and nothing else in the text.
   - The model gets nothing from other chats and nothing from the teacher's memory.
   - Plato picks the words on the computer, without calling the teacher.
 - **FR-005** — Plato MUST hear Chinese, English, and both in one sentence. There is no setting for it.
