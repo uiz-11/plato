@@ -10,7 +10,7 @@
 
 ## Format
 
-Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. One task is one pull request; T004 and T006 are two each. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 D60–D79, T005 D80–D84, T006 D85–D99, T007 D100–D104, T008 D105–D114, T009 D115–D129, T010 D130–D134, T011 D135–D139, T012 D140–D149, T013 from D150.
+Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. One task is one pull request, but T004 and T006 are two each and T009 is three. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 D60–D79, T005 D80–D84, T006 D85–D99, T007 D100–D104, T008 D105–D114, T009 D115–D129, T010 D130–D134, T011 D135–D139, T012 D140–D149, T013 from D150.
 
 ## Phase 1 — The teacher
 
@@ -57,6 +57,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
     - A connection cut without a sign shows within 25 s, and a **Send** that gets no answer shows it after 5 s; a message that did arrive shows once, and the box is empty.
     - In WebKit too: scrolling up through messages of mixed height, loading earlier ones, and doing so after the width changed, does not move the message being read.
     - Keyboard and axe on each state.
+    - Unsent text after leaving, input kept when a save fails, 44 px buttons, and each test that QA's list marks as changed for the chat.
 - [x] T005 [P] [US1] Code colours and **Copy** (plan: [The chat page](plan.md#the-chat-page); wireframes C). Settle in `decisions.md` before starting: the library, and what it adds to the page's size. It is used by the chat only, so lessons look as today. Verify: SC-003's lines on code; each language and short name of the wireframes; a block with no language and one with an unknown name; a line wider than 320 px, which scrolls and fades inside its block while the page does not; the contrast of each colour, light and dark; **Copy** by keyboard, "Copied" for 2 s and then **Copy** again, and when the browser refuses it the button never says "Copied".
 - [ ] T006 [US3] Pictures (plan: [The chat's data](plan.md#the-chats-data), Pictures and Long chats; wireframes D). Two pull requests, both behind the gate. Verify:
   - The server's half, which needs T003. Settle in `decisions.md` before starting: the migration, how a message brings its pictures and their small copies, and the small copy's size.
@@ -73,11 +74,16 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
     - 4 pictures of 1 MB at 5 Mbit/s arrive with no line about the connection. An answer to **Send** is lost, a picture is changed and the message sent again: both messages are there, each with its own picture.
     - SC-002's checks at phone speed, on the Mac, with the numbers in the pull request; in CI, that no picture far from the screen is fetched.
 - [x] T007 [P] [US3] The phone app's two changes (plan: [The phone app](plan.md#the-phone-app)). The words of the camera's reason are in the wireframes' list (F) before it starts. Settle in `decisions.md` before starting: the name of the CSS variable. Verify, in the Simulator: the Debug and the Release build both hold the reason for the camera in both languages; the variable is 0 on a phone with a home bar and 16 on one without, on the first page after a cold start, with the keyboard open and closed, and after a page change; against v2.3 every UI test passes and the screenshots at both widths equal the present app's.
-- [ ] T008 [US1] Subjects, Settings and deleting (plan: [Upgrade and switching over](plan.md#upgrade-and-switching-over); wireframes B for Subjects, and G). It starts on T003 and T004's decision on the word list, and merges after T004's first pull request, whose page holds the menu and the box. Behind the gate, beside Today and today's Settings. Verify: SC-001's lines on the Subjects page; every rule of the wireframes' G, and of B on Subjects, on the computer and at 390 and 320 px: a long name is cut and the time is not, the order, the last message and the time of each kind of row but a picture's, the menu and the question before deleting. Settings holds the language only, and one that cannot be saved shows its line. "Page not found" leads back to Subjects.
+- [ ] T008 [US1] Subjects, Settings and deleting (plan: [Upgrade and switching over](plan.md#upgrade-and-switching-over); wireframes B for Subjects, and G). It starts on T003 and T004's decision on the word list, and merges after T004's first pull request, whose page holds the menu and the box. Behind the gate, beside Today and today's Settings. Verify: SC-001's lines on the Subjects page; every rule of the wireframes' G, and of B on Subjects, on the computer and at 390 and 320 px: a long name is cut and the time is not, the order, the last message and the time of each kind of row but a picture's, the menu and the question before deleting. Settings holds the language only, and one that cannot be saved shows its line. "Page not found" leads back to Subjects. Noticing within 20 s that a subject was deleted elsewhere, and each test that QA's list marks as changed for Subjects or Settings.
 
 ## Phase 3 — Switching over
 
-- [ ] T009 [US1] The switch-over (plan: [Upgrade and switching over](plan.md#upgrade-and-switching-over)). Needs T004, T005, T006 and T008. Before it starts, QA's list says of each browser test whether it stays, changes or goes, here or in T010. Settle in `decisions.md` before starting: the points at which a test kills the first start. Verify:
+- [ ] T009 [US1] The switch-over (plan: [Upgrade and switching over](plan.md#upgrade-and-switching-over)). Needs T004, T005, T006 and T008. QA's list says of each browser test whether it stays, changes or goes; it is used from T004 on. Three pull requests:
+  - The first start's removal, with its tests, called by nothing yet. It needs T003 only. Settle in `decisions.md` before starting: the points at which a test kills it.
+  - The switch-over, which calls it at the start.
+  - The guides, merged before the release.
+
+  Verify:
   - SC-008, and the plan's older backup. A kill at each point finishes at the next start. The sign-in files are still there after a kill at any point before the old subjects are gone.
   - Subjects with a chat, and their pictures, are untouched by every later start. So are a new subject with no message and one whose first message never started the program.
   - SC-009. No English word on a page says tutor. No page or address leads to a lesson, a note or an outline.
@@ -85,7 +91,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The README's steps for going back, and its line on ChatGPT's own settings.
   - No request goes to ChatGPT. A copy of v2.3 data, signed in, has a lesson that waits for its note and one that waits to be prepared. The test records every outgoing connection of the server's process, to any host but Plato itself. On v2.3 the record holds a request for each of the two. On v3 it holds nothing, from the start until the worker has looked three times, which is asserted, and Subjects and Settings were opened. It also holds nothing when the same rows and the sign-in are put back after the start.
   - `/auth/callback` is like any address that does not exist: without the passcode it leads to `/unlock`, and with it the answer is not-found. `chatgpt:connect` is gone from both ends.
-  - Each of the four behaviours the plan names (The browser tests) has a test of the chat before an old browser test of it goes.
+  - Each behaviour the plan names (The browser tests) has a test of the chat or of Subjects on `main` before the switch-over removes the old one.
   - A removal that fails stops the start, before the daily backup has begun and the worker has looked once.
   - The README and `docs/deployment.md` have no step for Docker, and say that v3 does not run in it. The steps for backups and restoring work on the Mac service as written.
 
@@ -125,7 +131,8 @@ T010 and T011 can be written once T009 is merged. They merge after T012's upgrad
 | T006, the page's   | T006, the server's; T004, T008, to merge      |
 | T007               | none                                          |
 | T008               | T003, T004's word list; T004, first, to merge |
-| T009               | T004, T005, T006, T008                        |
+| T009, the removal  | T003                                          |
+| T009, the rest     | T004, T005, T006, T008; T009, the removal     |
 | T012               | T001–T009, days the maintainer agrees to      |
 | T011               | T009; T012's upgrade to merge                 |
 | T010               | T011; T012's upgrade to merge                 |
