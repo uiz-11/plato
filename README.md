@@ -1,6 +1,6 @@
 # Plato
 
-A personal tutor for one learner. The learner says what they want to learn, and the tutor teaches it in lessons, with the learner's ChatGPT plan. Everything is kept in one SQLite file. The v2 documentation covers the [specification](docs/v2/spec.md), [plan](docs/v2/plan.md), [decisions](docs/v2/decisions.md) and [tasks](docs/v2/tasks.md); earlier versions are under `docs/`. To run it, see [Deployment](docs/deployment.md).
+A personal teacher for one learner. The learner says what they want to learn, and each subject is one chat with the teacher. The teacher is a Claude Code agent on the same Mac, and it uses the learner's Claude sign-in. The chats are kept in one SQLite file. What the teacher remembers is outside Plato, in the agent's own folder. The v3 documentation covers the [specification](docs/v3/spec.md), [wireframes](docs/v3/wireframes/index.html), [plan](docs/v3/plan.md), [decisions](docs/v3/decisions.md) and [tasks](docs/v3/tasks.md); earlier versions are under `docs/`. To run it, see [Deployment](docs/deployment.md).
 
 ## Development
 
@@ -44,30 +44,38 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 | `PLATO_PASSCODE` (≥ 20 characters), `PLATO_COOKIE_SECRET` | production | The passcode gate; the passcode is also accepted as a bearer token |
 | `PLATO_TIME_ZONE` | no (default `UTC`) | The learner's IANA time zone. A day starts at 04:00 local time. |
 | `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where v1.6 kept the courses it built. v2 builds none; backups and the upgrade from v1.6 read it. Keep it on the same disk as the database. |
-| `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | ChatGPT credential files, one per saved account, readable only by the server's user. Backups never include them. |
+| `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | Where v2 kept the ChatGPT sign-in. v3 only deletes it. Backups never include it. |
 | `PLATO_BACKUP_CHECK_MS` | tests only | With the service and `PLATO_TEST_HOOKS=1`, how often it looks for a day without a backup, in ms (default 600000). Refused without test hooks. |
 | `PLATO_SERVICE` | no (`1` or unset) | Set only by the always-on service on the maintainer's own computer. Needs `HOSTNAME=127.0.0.1`. |
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
-| `PLATO_TEACHER` | no | The name of the Claude Code agent that teaches (`~/.claude/agents/<name>.md`). Small letters, digits, `_` and `-`. Without it a message gets no answer. Used by v3, which is being built. |
+| `PLATO_TEACHER` | no | The name of the Claude Code agent that teaches (`~/.claude/agents/<name>.md`). Small letters, digits, `_` and `-`. Without it a message gets no answer. See **The teacher** under [Always-on service on a Mac](#always-on-service-on-a-mac). |
 | `PLATO_CLAUDE` | no (default `/opt/homebrew/bin/claude`) | The full path of the `claude` program. |
-| `PLATO_TUTOR_SILENCE_MS` | tests only | With `PLATO_TEST_HOOKS=1`, how long a tutor call may send nothing before it counts as failed, in ms (default 90000). Refused at start-up without test hooks or if it is not a whole number. |
-| `PLATO_TUTOR_INPUT_LIMIT` | tests only | With `PLATO_TEST_HOOKS=1`, a smaller input limit for a lesson step, in tokens; the model's own limit still holds. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
-| `PLATO_TUTOR_USAGE_CAP` | tests only | With `PLATO_TEST_HOOKS=1`, the most input tokens a lesson may send: the step that would pass it is not sent and the lesson stops. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
-| `PLATO_CHATGPT_FAKE_URL` | tests only | Points ChatGPT sign-in and Responses at the fake provider. Must be an `http://127.0.0.1` or `http://localhost` address; ignored, and refused at start-up, otherwise or without `PLATO_TEST_HOOKS=1`. |
+| `PLATO_TUTOR_SILENCE_MS` | tests only | v2's, unused in v3. With `PLATO_TEST_HOOKS=1`, how long a tutor call may send nothing before it counts as failed, in ms (default 90000). Refused at start-up without test hooks or if it is not a whole number. |
+| `PLATO_TUTOR_INPUT_LIMIT` | tests only | v2's, unused in v3. With `PLATO_TEST_HOOKS=1`, a smaller input limit for a lesson step, in tokens; the model's own limit still holds. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
+| `PLATO_TUTOR_USAGE_CAP` | tests only | v2's, unused in v3. With `PLATO_TEST_HOOKS=1`, the most input tokens a lesson may send: the step that would pass it is not sent and the lesson stops. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
+| `PLATO_CHATGPT_FAKE_URL` | tests only | v2's, unused in v3. Points ChatGPT sign-in and Responses at the fake provider. Must be an `http://127.0.0.1` or `http://localhost` address; ignored, and refused at start-up, otherwise or without `PLATO_TEST_HOOKS=1`. |
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests.
 
 Only one server can use a database. It holds a lock, `plato.lock` beside `plato.db`, until it exits; a second server on the same database says so and exits with status 1, having changed nothing. Leave the file in place: the lock ends with the process, even when it is killed. `db:backup` and `db:restore` do not need it.
 
-After a staged restore, the server upgrades what v1.6 left (see _Upgrading from v1.6 to v2_ below), applies the migrations and starts the tutor's worker. The worker looks once a minute: it marks calls left running by a dead process as failed, ends lessons that were left, writes the notes and prepares the next lessons.
+At start-up, after a staged restore, the server upgrades what v1.6 left (see _Upgrading from v1.6 to v2_ below), applies the migrations and removes what v3 does not keep (see _Upgrading from v2 to v3_ below). If one of these fails, it does not start. Then the daily backup and the worker start. The worker looks once a minute and does two things: it marks answers left running by a dead process as failed, and it hands over a staged upgrade.
 
 ## Always-on service on a Mac
 
-Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/Library/Application Support/Plato/` (`PLATO_MAC_HOME` for the scripts), apart from the plist: `data/` (the database, built courses, sources, credentials, backups), `env`, `releases/<commit>/`, `current`, `before-upgrade/`, `run.sh` and `plato.log`. The service listens on `127.0.0.1` only. The scripts also read `PLATO_MAC_LABEL` (default `local.plato.service`) and `PLATO_MAC_PORT` (default 3000); a test sets all three.
+Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/Library/Application Support/Plato/` (`PLATO_MAC_HOME` for the scripts), apart from the plist: `data/` (the database and the backups), `env`, `releases/<commit>/`, `current`, `before-upgrade/`, `run.sh` and `plato.log`. The service listens on `127.0.0.1` only. The scripts also read `PLATO_MAC_LABEL` (default `local.plato.service`) and `PLATO_MAC_PORT` (default 3000); a test sets all three.
 
-- **Install**, from a clean checkout, after `npm ci` (a checkout that was only pulled has an old `node_modules`): `bash scripts/mac/service.sh install`. It builds Plato, copies it to `releases/<commit>/`, downloads the matching Chromium, writes the plist and starts the service. It writes `env` (mode 600) only if there is none. With none, it asks for the passcode before it builds or writes anything: in a terminal it asks twice and shows nothing as it is typed; without a terminal it takes a `PLATO_PASSCODE=` line (and optionally `PLATO_COOKIE_SECRET=`) from its standard input. It refuses a passcode under 20 characters, or none, and never makes one up. The cookie secret is made up, and the time zone comes from `PLATO_TIME_ZONE` or the Mac's own. Nothing secret is in the plist or the log.
+- **Install**, from a clean checkout, after `npm ci` (a checkout that was only pulled has an old `node_modules`): `bash scripts/mac/service.sh install`. It builds Plato, copies it to `releases/<commit>/`, writes the plist and starts the service. It writes `env` (mode 600) only if there is none. With none, it asks for the passcode before it builds or writes anything: in a terminal it asks twice and shows nothing as it is typed; without a terminal it takes a `PLATO_PASSCODE=` line (and optionally `PLATO_COOKIE_SECRET=`) from its standard input. It refuses a passcode under 20 characters, or none, and never makes one up. The cookie secret is made up, and the time zone comes from `PLATO_TIME_ZONE` or the Mac's own. Nothing secret is in the plist or the log.
+- **The teacher.** v3 needs one Claude Code agent as the teacher. Claude Code must be installed on the Mac and signed in. Three things must be there, or a message gets "Your teacher couldn't reply":
+
+  1. The agent's profile, `~/.claude/agents/<name>.md`, with a `model:` line in its header.
+  2. The rules it teaches by, `~/.claude/agent-memory/<name>/classroom/lesson-rules.md`.
+  3. The line `PLATO_TEACHER=<name>` in `env`, in the Plato folder. Then run `service.sh stop` and `service.sh start`, because `env` is read only at start-up.
+
+  The two files are read again for each message, so a change to them needs no restart. If the `claude` program is not at `/opt/homebrew/bin/claude`, add `PLATO_CLAUDE=<full path>` to `env` too.
+
 - **Stop, start, status**: `service.sh stop` returns when the old process has really exited; `service.sh start`; `service.sh status`. `service.sh uninstall` stops it and removes the plist, and keeps the folder.
-- **Upgrade**: in a clean checkout of the commit to release, after `npm ci`, `npm run mac:upgrade`. The new release starts at the worker's next look, once no call, no work after a lesson and no backup is running and no page has said in the last 40 seconds that the learner is there; that is within 2 minutes of the end of whatever held it. A checkout with uncommitted changes is refused. If copying fails, run it again.
+- **Upgrade**: in a clean checkout of the commit to release, after `npm ci`, `npm run mac:upgrade`. The new release starts at the worker's next look, once no answer and no backup is running and no page has said in the last 5 minutes that the learner is there; that is within 2 minutes of the end of whatever held it. A checkout with uncommitted changes is refused. If copying fails, run it again.
 - **Upgrading from v1.6 to v2.** Run the upgrade above from a checkout of the v2 release. The first start of v2 on v1.6 data does four things before Plato answers, and removes nothing unless a complete copy holds it: it copies the database and the folders `built/`, `course-sources/` and `builds/` into `data/backups/before-v2-<time>/` and checks the copy; it applies the migrations; it drops the tables of the courses in one transaction; and it removes the three folders. A start that is killed finishes what is left at the next start. If the copy fails (a full disk, say), Plato logs why and exits, having changed nothing: free the space and start it again, or go back as below. The learner's passcode, light or dark choice and ChatGPT connection are as before, and no page shows a course any more. The copy is kept 30 learning days.
 
   Whoever runs the upgrade checks afterwards that it worked, from the Plato folder, and tells the learner if it did not. The release that `current` names is the new one, Plato answers, the copy is whole, and ChatGPT is still connected (Settings shows **Connected**):
@@ -85,7 +93,9 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
 
   The first line prints the release, the loop prints nothing, and the last prints `200`. With any other result, go back with one of the two ways below, and do not start the new release again before the cause is known.
 
-- **Removing Plato in ChatGPT.** v3 does not use ChatGPT, and its first start deletes the sign-in from the Mac. That does not end the permission at ChatGPT. To end it, open [ChatGPT's settings](https://chatgpt.com/settings) and remove Plato there. Do this only when v3 works: v2 needs the permission if you go back.
+- **Upgrading from v2 to v3.** Set up the teacher first (above): `env` can have the line before the upgrade. Then run the upgrade above. The old subjects do not come along. Before the new release starts, the launcher copies the data to `before-upgrade/`. The first start of v3 then removes the subjects made before v3, with their lessons and notes, the two texts in Settings, and the ChatGPT sign-in with the account's name and email. A start that is killed finishes at the next start. The next upgrade replaces `before-upgrade/`, and the daily backups made before v3 go after 30 days. After that the old subjects are gone for good. If v3 does not start, go back as below. Going back after v3 has been used is not supported.
+
+- **Removing Plato in ChatGPT.** v3 does not use ChatGPT, but deleting the sign-in from the Mac does not end the permission at ChatGPT. To end it, open [ChatGPT's settings](https://chatgpt.com/settings) and remove Plato there. Do this only when v3 works: v2 needs the permission if you go back.
 
 - **Going back** after an upgrade, which stops the service, to the data and the release as they were before it. What was learned since stays in the renamed folder and is not merged. From the Plato folder:
 
