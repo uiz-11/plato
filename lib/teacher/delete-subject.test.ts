@@ -37,6 +37,7 @@ import {
   tutorMemory,
 } from "@/lib/db/schema"
 import { COURSE_TABLES } from "@/lib/upgrade/courses"
+import { tick } from "@/test/old-look"
 import { createTestDb } from "@/test/db"
 
 import { say } from "../tutor/actions"
@@ -48,7 +49,6 @@ import { onLessonChange } from "../tutor/events"
 import { applyAfter, checkAfter } from "../tutor/note"
 import { seedV2, type Seed } from "../tutor/seed"
 import { subjectIds } from "../tutor/today"
-import { tick } from "./worker"
 
 // Deleting a subject on the server (v2.3 T001; plan: What goes, Leaving
 // nothing in the file, Stopping the subject's work, Deleting; decisions D1 to
@@ -783,7 +783,7 @@ describe("D10: the start", () => {
     const at = (s: string) => src.indexOf(s)
     expect(at("cleanAtStart(dbPath())")).toBeGreaterThan(at("migrateOrExit()"))
     expect(at("cleanAtStart(dbPath())")).toBeLessThan(at("startDailyBackup()"))
-    expect(at("cleanAtStart(dbPath())")).toBeLessThan(at("startTutorWorker()"))
+    expect(at("cleanAtStart(dbPath())")).toBeLessThan(at("startWorker()"))
   })
 
   it("checkpoints even when VACUUM fails, and logs one fixed line", () => {

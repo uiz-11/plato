@@ -35,8 +35,6 @@ const CONFIGS = [
 const RUN_BY_PATH: { file: string; by: string }[] = [
   // T010's tests start it as a child process that kills itself.
   { file: "lib/upgrade/kill-child.ts", by: "lib/upgrade/courses.test.ts" },
-  // Bundled by the build into the image's scripts, run there over SSH (v1.2).
-  { file: "scripts/chatgpt-import.ts", by: "scripts/prepare-standalone.ts" },
   // Run by hand to write the v1.6 fixture's manifest (v2 T010).
   {
     file: "test/fixtures/v1.6/make-manifest.mjs",
@@ -398,11 +396,11 @@ describe("unused files (D152)", () => {
     )
     expect(counts).toMatchInlineSnapshot(`
       {
-        "by path": 10,
+        "by path": 9,
         "config": 11,
         "mac": 3,
-        "next": 43,
-        "package.json": 4,
+        "next": 42,
+        "package.json": 3,
       }
     `)
   })

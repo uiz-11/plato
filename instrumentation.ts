@@ -33,8 +33,8 @@ export async function register() {
   // The service backs itself up once a day (v1.6 FR-008).
   const { startDailyBackup } = await import("./lib/db/backup-start")
   startDailyBackup()
-  // v2: calls left running by a dead process are marked failed, then the
-  // worker looks once a minute (v2 plan: A turn, After the lesson).
-  const { startTutorWorker } = await import("./lib/tutor/app")
-  startTutorWorker()
+  // Turns left running by a dead process are marked failed, then the worker
+  // looks once a minute, also for a staged upgrade (v3 D121).
+  const { startWorker } = await import("./lib/teacher/app")
+  startWorker()
 }

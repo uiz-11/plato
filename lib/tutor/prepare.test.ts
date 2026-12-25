@@ -21,8 +21,9 @@ import { buildRequest } from "./context"
 import { citesOf, parseMaterial } from "./material"
 import { PREPARE_TOKEN_CAP } from "./prepare"
 import { say, start } from "./actions"
-import { seedV2, type Seed } from "./seed"
-import { tick } from "../teacher/worker"
+import { dump, seedV2, type Seed } from "./seed"
+import { tick as look } from "@/lib/teacher/worker"
+import { tick } from "@/test/old-look"
 
 // Preparing a lesson (v2 T007; plan: Preparing; decisions D113 to D128), with
 // the scripted provider, pages of the test's own and a clock of its own.
@@ -129,6 +130,27 @@ const run = async () => {
   kickAfter(deps)
   await afterIdle()
 }
+
+describe("v3's look (v3 D121)", () => {
+  it("asks nobody for a lesson that waits to be prepared, and changes no row", async () => {
+    seed(subjectSeed())
+    fake.respondWith(
+      search("https://docs.test/a"),
+      json({ facts: [], cautions: [] })
+    )
+    const before = dump(db)
+    for (let i = 0; i < 3; i++) {
+      look(deps)
+      await afterIdle()
+    }
+    expect(dump(db)).toEqual(before)
+    expect(requests()).toHaveLength(0)
+    // The same row makes the old look ask.
+    tick(deps)
+    await afterIdle()
+    expect(requests()).toHaveLength(2)
+  })
+})
 
 describe("preparing from a search", () => {
   it("searches, reads the pages, keeps the facts whose quote is on their page, and keeps the passages with the subject", async () => {
