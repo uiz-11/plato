@@ -41,6 +41,7 @@ import { failureLine, type ChatEntry, type ChatState } from "./chat-view"
 import { pastedFiles, useBoxPictures } from "./use-box-pictures"
 import { BASE, gone, useChatSend } from "./use-chat-send"
 import { useEarlier } from "./use-earlier"
+import { useSkipFar } from "./use-skip-far"
 
 const PRESENCE: PresenceOf = { base: BASE, isGone: gone, leaves: false }
 
@@ -206,6 +207,8 @@ export function ChatPage({
     },
     [see]
   )
+  // Before what places the page: new messages have their heights by then.
+  useSkipFar(area, shown)
   const earlier = useEarlier({
     chatId,
     entries: page.entries,
