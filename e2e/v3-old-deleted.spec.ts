@@ -9,7 +9,7 @@ import { notShown } from "./not-shown"
 import { AUTH, chatServer, newChat, post } from "./v3-harness"
 
 // What v2.3's "deleted elsewhere" tests covered, on v3's chat and Subjects
-// (v3 T008). The switch-over removes the old spec.
+// (v3 T008). The old spec went with the switch-over.
 
 test.use(locked)
 test.use({ extraHTTPHeaders: AUTH })
@@ -59,7 +59,7 @@ async function open(page: Page, { cut = false } = {}) {
 }
 
 async function onSubjectsWithMessage(page: Page, url: string, timeout = 5_000) {
-  await expect(page).toHaveURL(`${url}/chat`, { timeout })
+  await expect(page).toHaveURL(`${url}/`, { timeout })
   await expect(toasts(page)).toHaveText([MESSAGE])
 }
 
@@ -203,7 +203,7 @@ test("Back to Subjects keeps the unsent text of a chat made since it was drawn",
   // No stream, or the list draws itself again with the new chat before it is
   // left, and the page Back shows would know of it.
   await page.route("**/api/subjects/events", (r) => r.abort())
-  await page.goto(`${url}/chat`)
+  await page.goto(`${url}/`)
   await page.getByRole("button", { name: "New subject" }).click()
   await page.waitForURL(/\/chat\/[\w-]{36}$/)
   const chatId = page.url().split("/").at(-1)!

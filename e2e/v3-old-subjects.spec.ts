@@ -9,7 +9,7 @@ import { notShown } from "./not-shown"
 import { AUTH, chatServer, newChat, post } from "./v3-harness"
 
 // What the old Today, delete and language tests covered, on v3's Subjects,
-// chat menu and Settings (v3 T008). The switch-over removes the old specs.
+// chat menu and Settings (v3 T008). The old specs went with the switch-over.
 
 test.use(locked)
 test.use({ extraHTTPHeaders: AUTH })
@@ -64,7 +64,7 @@ async function chat(env?: Record<string, string>, called?: string) {
 
 /** Subjects, then the chat from its row, then the question. */
 async function ask(page: Page, url: string, chatId: string) {
-  await page.goto(`${url}/chat`)
+  await page.goto(`${url}/`)
   await page.locator(`main a[href="/chat/${chatId}"]`).click()
   await more(page).click()
   await item(page).click()
@@ -101,7 +101,7 @@ async function hold(page: Page, onTheWay = false) {
 }
 
 async function onSubjectsWith(page: Page, url: string, message: string) {
-  await expect(page).toHaveURL(`${url}/chat`)
+  await expect(page).toHaveURL(`${url}/`)
   await expect(toasts(page)).toHaveText([message])
 }
 
@@ -112,7 +112,7 @@ test("an open list follows a new message and name, and Today becomes Yesterday, 
   const stream = page.waitForResponse((r) =>
     r.url().endsWith("/api/subjects/events")
   )
-  await page.goto(`${url}/chat`)
+  await page.goto(`${url}/`)
   await stream
   await page.evaluate(() => ((window as { kept?: number }).kept = 1))
   await post(`${url}/api/chat/${chatId}/say`, {
@@ -147,7 +147,7 @@ test("the chat's addresses need the passcode, and without it change nothing", as
     })
     expect(r.status, path).toBe(401)
   }
-  for (const path of ["/chat", "/chat/settings", `/chat/${chatId}`]) {
+  for (const path of ["/", "/settings", `/chat/${chatId}`]) {
     const r = await fetch(`${url}${path}`, { redirect: "manual" })
     expect(r.headers.get("location"), path).toContain("/unlock")
   }
@@ -162,7 +162,7 @@ test("the navigation: Subjects is current, + is not a destination, and the phone
   isMobile,
 }) => {
   const { url } = await chat()
-  await page.goto(`${url}/chat`)
+  await page.goto(`${url}/`)
   const nav = page.getByRole("navigation", { name: "Main" })
   await expect(nav).toHaveCount(1)
   await expect(nav.getByRole("link", { name: "Subjects" })).toHaveAttribute(
@@ -178,7 +178,7 @@ test("the navigation: Subjects is current, + is not a destination, and the phone
     expect(box.height).toBeGreaterThanOrEqual(44)
   }
   await page.getByRole("link", { name: "Settings", exact: true }).click()
-  await expect(page).toHaveURL(`${url}/chat/settings`)
+  await expect(page).toHaveURL(`${url}/settings`)
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth
@@ -195,7 +195,7 @@ test("two quick language picks end on the last, and only the last is sent after 
       waiting: number
       received: string[]
     }
-  await page.goto(`${url}/chat/settings`)
+  await page.goto(`${url}/settings`)
   const select = page.getByRole("combobox")
   await hooks({ hold: true })
   await select.selectOption("zh")
@@ -362,7 +362,7 @@ test("the learner back on Subjects before the answer sees the message there", as
   await confirm(page).click()
   await held.asked
   await page.goBack()
-  await expect(page).toHaveURL(`${url}/chat`)
+  await expect(page).toHaveURL(`${url}/`)
   held.release()
   await expect(toasts(page)).toHaveText(["Deleted “Istio”."])
   await expect(rows(page)).toHaveCount(0)
@@ -380,14 +380,14 @@ test("the learner in Settings before the answer is left there, with no message l
   await page.goBack()
   await expect(rows(page)).toContainText("Istio")
   await page.getByRole("link", { name: "Settings", exact: true }).click()
-  await expect(page).toHaveURL(`${url}/chat/settings`)
+  await expect(page).toHaveURL(`${url}/settings`)
   held.release()
   await expect.poll(subjects).toEqual([])
   await page.waitForTimeout(1_000)
-  await expect(page).toHaveURL(`${url}/chat/settings`)
+  await expect(page).toHaveURL(`${url}/settings`)
   await notShown(toasts(page))
   await page.goBack()
-  await expect(page).toHaveURL(`${url}/chat`)
+  await expect(page).toHaveURL(`${url}/`)
   await expect(page.locator("main").getByText("Istio")).toHaveCount(0)
   await notShown(toasts(page))
 })
@@ -400,10 +400,10 @@ test("in Chinese, the row, the question and the message; the question keeps its 
     id: "old-message-1",
     text: "go on",
   })
-  await page.goto(`${url}/chat/settings`)
+  await page.goto(`${url}/settings`)
   await page.getByRole("combobox").selectOption("zh")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("设置")
-  await page.goto(`${url}/chat`)
+  await page.goto(`${url}/`)
   await expect(rows(page)).toContainText("我：go on")
   await post(`${url}/api/test/clock`, { freeze: Date.now() + DAY })
   await expect(rows(page)).toContainText("昨天")
