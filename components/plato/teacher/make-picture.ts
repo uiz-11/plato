@@ -55,22 +55,24 @@ function draw(source: Source, { width, height }: Size) {
   return canvas
 }
 
-const encode = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
-  new Promise<Blob>((ok, fail) =>
-    canvas.toBlob(
-      (blob) => (blob?.type === type ? ok(blob) : fail(new Error("no blob"))),
-      type,
-      quality
-    )
-  )
+/**
+ * Not with `toBlob`: Chromium holds it back until the page has nothing to do,
+ * half a second for each, and this takes about 20 ms.
+ */
+function encode(canvas: HTMLCanvasElement, type: string, quality?: number) {
+  const url = canvas.toDataURL(type, quality)
+  if (!url.startsWith(`data:${type};base64,`)) throw new Error("not encoded")
+  const bytes = atob(url.slice(url.indexOf(",") + 1))
+  return new Blob([Uint8Array.from(bytes, (c) => c.charCodeAt(0))], { type })
+}
 
 /** A JPEG of `canvas` of at most `most` bytes, smaller in size when it must be. */
-async function jpeg(canvas: HTMLCanvasElement, most: number, wanted = most) {
+function jpeg(canvas: HTMLCanvasElement, most: number, wanted = most) {
   let last = canvas
   for (;;) {
     let made: Blob | null = null
     for (const quality of QUALITIES) {
-      made = await encode(last, "image/jpeg", quality)
+      made = encode(last, "image/jpeg", quality)
       if (made.size <= wanted) break
     }
     if (made!.size <= most) return { data: made!, canvas: last }
@@ -105,20 +107,17 @@ export const sizeOf = (image: HTMLImageElement): Size => ({
 })
 
 /** Both copies of a picture that was read. */
-export async function makePicture(
-  image: HTMLImageElement,
-  type: string
-): Promise<Made> {
+export function makePicture(image: HTMLImageElement, type: string): Made {
   const size = fit(sizeOf(image), { width: MAX_SIDE, height: MAX_SIDE })
   const canvas = draw(image, size)
   let out: { data: Blob; canvas: HTMLCanvasElement } | null = null
   // A photo is never smaller as a PNG.
   if (!/jpe?g|hei[cf]|avif/.test(type)) {
-    const data = await encode(canvas, "image/png")
+    const data = encode(canvas, "image/png")
     if (data.size <= WANTED) out = { data, canvas }
   }
-  out ??= await jpeg(canvas, MAX_PICTURE, WANTED)
-  const small = await jpeg(draw(canvas, fit(size, SMALL)), MAX_SMALL)
+  out ??= jpeg(canvas, MAX_PICTURE, WANTED)
+  const small = jpeg(draw(canvas, fit(size, SMALL)), MAX_SMALL)
   return {
     data: out.data,
     small: small.data,

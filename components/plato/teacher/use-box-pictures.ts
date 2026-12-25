@@ -78,7 +78,7 @@ export function useBoxPictures(chatId: string) {
           else if (store.get().pictures.length >= MAX_PICTURES) why.add("many")
           else
             try {
-              await store.add(await makePicture(image, file.type))
+              await store.add(makePicture(image, file.type))
             } catch {
               why.add("unread")
             }

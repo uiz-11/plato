@@ -312,6 +312,33 @@ test("see-through parts of a picture are white, and a small one is not made larg
   ).toEqual([255, 255, 255, 255])
 })
 
+test("four pictures are ready soon, also while the page is busy", async ({
+  page,
+}) => {
+  await open(page)
+  const buffer = await drawn(page, 1179, 2556, { type: "image/png" })
+  // A page that draws without a pause, as an animation can.
+  await page.evaluate(() => {
+    const spin = () => {
+      const from = performance.now()
+      while (performance.now() - from < 14);
+      requestAnimationFrame(spin)
+    }
+    spin()
+  })
+  const from = Date.now()
+  await page.locator("[data-slot=chat-files]").setInputFiles(
+    [1, 2, 3, 4].map((n) => ({
+      name: `${n}.png`,
+      mimeType: "image/png",
+      buffer,
+    }))
+  )
+  await expect(inBox(page)).toHaveCount(4, { timeout: 20_000 })
+  await expect(sendButton(page)).toBeEnabled()
+  expect(Date.now() - from).toBeLessThan(4_000)
+})
+
 const TEXT: File = {
   name: "notes.txt",
   mimeType: "text/plain",
@@ -603,6 +630,34 @@ test("an upload that stops moving shows the line after 5 s, and the picture stay
   expect(Date.now() - from).toBeGreaterThan(4_000)
   await expect(inBox(page)).toHaveCount(1)
   await expect(box(page)).toHaveValue("look")
+})
+
+test("an upload that stops halfway shows the line 5 s after it stopped", async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  let line!: Awaited<ReturnType<typeof lineTo>>
+  await open(page, async (url) => (line = await lineTo(url)).url)
+  const buffer = await drawn(page, 1900, 1500, { noise: 255, quality: 1 })
+  await choose(page, [
+    { name: "1.jpg", mimeType: "image/jpeg", buffer },
+    { name: "2.jpg", mimeType: "image/jpeg", buffer },
+    { name: "3.jpg", mimeType: "image/jpeg", buffer },
+  ])
+  await expect(inBox(page)).toHaveCount(3, { timeout: 40_000 })
+  await expect(sendButton(page)).toBeEnabled()
+  line.up = 0
+  line.rate = 1_000_000 / 8
+  await sendButton(page).click()
+  // Slow, and longer than the 5 s: it still moves.
+  await page.waitForTimeout(7_000)
+  await expect(lost(page)).toHaveCount(0)
+  expect(line.up).toBeLessThan(2 * 1024 * 1024)
+  line.rate = 0
+  const from = Date.now()
+  await expect(lost(page)).toBeVisible({ timeout: 9_000 })
+  expect(Date.now() - from).toBeGreaterThan(3_000)
+  await expect(inBox(page)).toHaveCount(3)
 })
 
 test("a message with a picture that fails counts as one without", async ({
