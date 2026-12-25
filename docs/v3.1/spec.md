@@ -55,7 +55,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
 - **FR-001** — A chat MUST have a microphone in its box, on the computer and in the phone app.
   - One tap starts listening, and a second tap stops it. While Plato listens, it shows for how long.
   - Listening stops by itself after 2 minutes. The text of those 2 minutes goes into the box.
-  - After listening, Plato makes the text. Until the text is in the box, the learner cannot send and the microphone does not start again.
+  - After listening, Plato makes the text. Until the text is in the box, the learner cannot send and the microphone does not start again. They can type the whole time.
 - **FR-002** — What the learner said MUST go into the box as text. Plato never sends it by itself.
   - It goes at the end of the text in the box. Pictures in the box stay.
   - One space goes before it, but not in these cases: the box has no text; its text ends with a space or a line break; or the character on either side is Chinese or Chinese punctuation.
@@ -98,7 +98,7 @@ The plan names the recordings. At least 10 are in Chinese with English terms fro
 
 - **SC-001** — On both devices, each recording shows its text in the box, and nothing is sent.
   - After "Two ideas." there is one space before the new text. After Chinese text, a Chinese full stop or a line break there is none.
-  - While Plato listens or makes the text, **Send** cannot be pressed. While it makes the text, a tap on the microphone does nothing.
+  - While Plato listens or makes the text, **Send** cannot be pressed. While it makes the text, a tap on the microphone does nothing. Words typed during both are there, and the spoken text comes after them.
   - The text and a picture in the box are still there after a reload.
 - **SC-002** — With the maintainer's recordings and a chat that holds the terms, the terms are spelled as in the chat in at least 9 of 10 recordings. The recordings are also played without the chat's words, and that count is written down. The share of wrong characters over all recordings is at most N %. N comes from the measurement (Assumptions).
 - **SC-003** — On the maintainer's computer, the text of the 15 s recording shows within N s of the second tap, 20 times out of 20. The first try is right after Plato starts. N comes from the measurement.
