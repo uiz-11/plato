@@ -97,3 +97,15 @@ test.describe("on a phone", () => {
     ).toBe(true)
   })
 })
+
+test("Enter that ends an input method's word sends nothing", async ({
+  page,
+}) => {
+  await open(page)
+  await box(page).fill("ni hao")
+  await box(page).dispatchEvent("keydown", { key: "Enter", isComposing: true })
+  await page.waitForTimeout(300)
+  await expect(page.locator("[data-entry=learner]")).toHaveCount(0)
+  await box(page).press("Enter")
+  await expect(page.locator("[data-entry=learner]")).toHaveCount(1)
+})

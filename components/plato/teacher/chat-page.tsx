@@ -297,7 +297,9 @@ export function ChatPage({
         data-slot="chat-entries"
         // Plato keeps the place itself when messages are added above: not
         // every browser does.
-        className="relative min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+        // The keyboard scrolls the chat from here.
+        tabIndex={0}
+        className="relative min-h-0 flex-1 overflow-y-auto outline-none [overflow-anchor:none] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         <div className="relative mx-auto flex max-w-2xl flex-col gap-4 p-5">
           {/* In the column's own margin, so that showing it moves nothing. */}
@@ -365,9 +367,12 @@ export function ChatPage({
                 following.current = true
                 moveTo(el, el.scrollHeight)
               }}
-              className="absolute -top-[42px] right-0 flex size-8 items-center justify-center rounded-full border bg-background shadow-sm focus-ring after:absolute after:-inset-1.5 after:content-['']"
+              // 44 to touch, 32 drawn: 10 above the box, in line with its right.
+              className="group absolute -top-12 -right-1.5 flex size-11 items-center justify-center rounded-full outline-none"
             >
-              <ArrowDownIcon className="size-4" />
+              <span className="flex size-8 items-center justify-center rounded-full border bg-background shadow-sm group-focus-visible:ring-3 group-focus-visible:ring-ring/50">
+                <ArrowDownIcon className="size-4" />
+              </span>
             </button>
           )}
           <ChatBox

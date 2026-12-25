@@ -133,6 +133,15 @@ test("earlier messages load without moving what is read, to the start @webkit", 
   await expect(first).toBeVisible()
 })
 
+test("a chat opens at its latest messages", async ({ page }) => {
+  await longChat(page)
+  const below = await entries(page).evaluate(
+    (e) => e.scrollHeight - e.clientHeight - e.scrollTop
+  )
+  expect(below).toBeLessThanOrEqual(1)
+  await expect(arrow(page)).toHaveCount(0)
+})
+
 test("they load before the top is reached", async ({ page }) => {
   await longChat(page)
   const height = await entries(page).evaluate((e) => e.clientHeight)
@@ -174,7 +183,8 @@ test("the down arrow: more than 24 below, its place, and back to the end", async
   await expect(arrow(page)).toHaveCount(0)
   await scrollTo(page, end - 30)
   await expect(arrow(page)).toBeVisible()
-  const a = (await arrow(page).boundingBox())!
+  // The circle that is drawn; the button around it is 44 to touch.
+  const a = (await arrow(page).locator("span").boundingBox())!
   const b = (await page.locator("[data-slot=chat-box]").boundingBox())!
   expect([a.width, a.height]).toEqual([32, 32])
   expect(Math.round(b.y - (a.y + a.height))).toBe(10)
