@@ -47,6 +47,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
 - The subject is deleted while Plato listens: listening stops, and what was said is lost.
 - Two devices listen at the same time: each gets its own text in its own box.
 - A new chat has no words yet: talking works, but terms may be spelled wrong more often.
+- The model writes a term with other capitals or spaces than the chat, such as "istio" for "Istio": Plato leaves it, and the learner can fix it in the box.
 
 ## Requirements
 
@@ -69,7 +70,6 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
 - **FR-004** — Plato MUST give the speech model words from this chat, so that it is likely to spell them the same way.
   - Names from code come first, and then other English words from the chat. In both groups the latest come first. The plan sets how many.
   - Names from code are those in the teacher's code, in code or an error that the learner sent, and in code inside a sentence.
-  - The model may write one of these words with other capitals or spaces. Plato then changes it to the way the chat writes it: "err not found" becomes `ErrNotFound`. It changes whole words only, and nothing else in the text.
   - The model gets nothing from other chats and nothing from the teacher's memory.
   - Plato picks the words on the computer, without calling the teacher.
 - **FR-005** — Plato MUST hear Chinese, English, and both in one sentence. There is no setting for it.
@@ -103,7 +103,7 @@ The plan names the recordings. They are made for testing and are played through 
   - English speech after "Two ideas." gets one space before it. There is no space for Chinese speech after "Two ideas.", and none for English speech in an empty box or after a space, a line break, Chinese text or a Chinese full stop.
   - While Plato listens or makes the text, **Send** cannot be pressed. While it makes the text, a tap on the microphone does nothing. Words typed during both are there, and the spoken text comes after them.
   - The text and a picture in the box are still there after a reload.
-- **SC-002** — The 10 spoken recordings are played in a chat that holds their terms. The terms are spelled as in the chat in at least 9 of the 10, and at most 5 % of the characters are wrong.
+- **SC-002** — The 10 spoken recordings are played in a chat that holds their terms. The terms are right in at least 9 of the 10, and at most 5 % of the characters are wrong. For a term, capitals, spaces, hyphens and underscores do not count.
   - The same recordings are also played without the chat's words. The terms are then right in at least 3 fewer recordings. This shows that the model gets the words. For this, at least 4 recordings hold a term that the model gets wrong without them.
   - The terms are picked: the computer's voice says them clearly. So this checks that the parts work together, not how well the model hears a person. That comes from the measurement.
   - Wrong characters are the ones to add, remove or change to get the script, divided by all characters of the script. A Chinese character and a letter each count as one. Punctuation, spaces, underscores and capitals do not count. "20" for "二十" is wrong.
@@ -129,7 +129,7 @@ The plan names the recordings. They are made for testing and are played through 
 
 ## Assumptions
 
-- The speech model is an open one, picked by a measurement on the maintainer's computer with 11 recordings of her own voice. The terms were right in 10 of them, once their capitals and spaces were set as in the chat, and in 7 before that. 3.2 % of the characters were wrong. The text of a 15 s recording took at most 1.8 s. The limits in SC-002 and SC-003 leave some room above these numbers.
+- The speech model is an open one, picked by a measurement on the maintainer's computer with 11 recordings of her own voice. The terms were right in 10 of them, counted as in SC-002. In 7 of them, their capitals and spaces were as in the chat too. 3.2 % of the characters were wrong. The text of a 15 s recording took at most 1.8 s. The limits in SC-002 and SC-003 leave some room above these numbers.
   - The measurement holds only for the same model, version and settings. If one of them changes before the release, the maintainer records again, and the terms must be right in at least 9 of 10 of her recordings, with at most 5 % wrong characters.
   - Recordings of her voice, and the text made from them, stay on her computer and are deleted after each measurement. Neither is in a repository, a test run or a release record. Only the counts are.
   - Every recording was read from a script, and the words given to the model were listed by hand. Free speech, and Plato's own choice of words with a real voice, are recorded as not tested.
