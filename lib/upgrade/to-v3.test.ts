@@ -74,6 +74,9 @@ function seedOld(path = dbPath) {
     INSERT INTO entry (lesson_id, who, kind, body, turn_id, created_at)
       VALUES ('ol1', 'learner', 'text', '{"text":"${OLD}"}', NULL, 5),
              ('ol1', 'tutor', 'text', '{"text":"${OLD}"}', 'ot1', 6);
+    INSERT INTO picture (entry_id, position, type, width, height, small, data)
+      SELECT min(id), 0, 'image/png', 4, 3, CAST('${OLD} small' AS BLOB), CAST('${OLD} picture' AS BLOB)
+        FROM entry WHERE lesson_id = 'ol1';
     INSERT INTO point (id, subject_id, position, text) VALUES ('op1', 'o1', 1, '${OLD}');
     INSERT INTO source (id, subject_id, url, title, text, fetched_at)
       VALUES ('os1', 'o1', 'https://example.com/${OLD}', '${OLD}', '${OLD}', 5);
@@ -105,6 +108,9 @@ function seedChats() {
       VALUES ('cl1', 'learner', 'text', '{"text":"hello"}', NULL, 8),
              ('cl1', 'tutor', 'text', '{"text":"hi"}', 'ct1', 8),
              ('cl3', 'learner', 'text', '{"text":"anyone?"}', NULL, 9);
+    INSERT INTO picture (entry_id, position, type, width, height, small, data)
+      SELECT min(id), 0, 'image/jpeg', 8, 6, CAST('a chat small' AS BLOB), CAST('a chat picture' AS BLOB)
+        FROM entry WHERE lesson_id = 'cl1';
   `)
 }
 
@@ -185,6 +191,10 @@ describe("the removal", () => {
       "ct1",
       "ct3",
     ])
+    // By id: the bytes are not words in JSON, so `ofChats` cannot tell them.
+    const [, ofChat] = before.picture as { id: number; data: Buffer }[]
+    expect(ofChat.data.toString()).toBe("a chat picture")
+    expect(rows("picture")).toEqual([ofChat])
     for (const t of ["point", "source", "lookup", "tutor_memory"])
       expect(rows(t), t).toEqual([])
     expect(rows("chatgpt_registration")).toEqual([])
