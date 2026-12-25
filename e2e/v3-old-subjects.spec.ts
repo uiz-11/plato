@@ -46,10 +46,12 @@ function sql<T>(run: (db: Database.Database) => T): T {
   }
 }
 const name = (id: string, to: string) =>
-  sql((db) => db.prepare("update subject set name = ? where id = ?").run(to, id))
+  sql((db) =>
+    db.prepare("update subject set name = ? where id = ?").run(to, id)
+  )
 const subjects = () =>
-  sql(
-    (db) => db.prepare("select id from subject order by id").pluck().all()
+  sql((db) =>
+    db.prepare("select id from subject order by id").pluck().all()
   ) as string[]
 
 /** One subject's chat, on the server; `called` gives it a name. */
@@ -393,10 +395,7 @@ test("the learner in Settings before the answer is left there, with no message l
 test("in Chinese, the row, the question and the message; the question keeps its sides @phone", async ({
   page,
 }) => {
-  const { url, chatId } = await chat(
-    { PLATO_SUBJECTS_TICK_MS: "400" },
-    LONG
-  )
+  const { url, chatId } = await chat({ PLATO_SUBJECTS_TICK_MS: "400" }, LONG)
   await post(`${url}/api/chat/${chatId}/say`, {
     id: "old-message-1",
     text: "go on",

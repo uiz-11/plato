@@ -121,7 +121,9 @@ test("Stop pressed after the delete goes to Subjects", async ({ page }) => {
   await onSubjectsWithMessage(page, url)
 })
 
-test("Try again pressed after the delete goes to Subjects", async ({ page }) => {
+test("Try again pressed after the delete goes to Subjects", async ({
+  page,
+}) => {
   server.world.script([{ steps: [{ error: "overloaded" }] }])
   const { url } = await open(page)
   await box(page).fill("go on")
