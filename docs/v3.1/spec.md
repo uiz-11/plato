@@ -75,7 +75,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
   - the microphone is not allowed. Plato says where to allow it;
   - the computer has no microphone;
   - nothing was heard. When nobody speaks, nothing is added to the box, not even a word that Plato gave the model (FR-004);
-  - the speech model is missing or does not work;
+  - the speech model is missing or does not work. When it is missing, Plato says so at the first tap and does not listen. When it does not start or it fails, Plato says so as soon as it knows. It then stops listening, and what was said is lost;
   - Plato cannot be reached. What was said is lost. When Plato is back, it says that voice input was interrupted;
   - voice input was interrupted (Edge Cases).
 - **FR-007** — The learner MUST be able to talk while the teacher writes. The text goes into the box, and sending waits as in v3 FR-003. **Stop** stops the teacher. Listening goes on after that, and also after the teacher finishes.
@@ -108,6 +108,7 @@ The plan names the recordings. At least 10 are in Chinese with English terms fro
   - A search of Plato's data, its logs, its backups and the computer's temporary folder finds no sound. The search runs while the text is made and again afterwards. It does find a recording that was planted there first.
   - The words given to the speech model are recorded. A name from the teacher's code in this chat is among them. A name planted in another chat and one planted in the teacher's memory are not.
 - **SC-005** — Each reason of FR-006 is made to happen. Plato shows that reason, the text and picture in the box are as before, and a letter typed after it shows.
+  - The speech model is removed in one run, made not to start in another, and made to fail while it makes the text in a third.
   - The silent recording and the keyboard recording are each played 20 times in a chat full of terms. The box is unchanged each time.
   - Each of these is done twice, once while Plato listens and once while it makes the text: leaving the chat, reloading, and, on the phone, going to another app.
   - On the computer, another window is opened while Plato listens: the text holds what was said before and after.
