@@ -282,6 +282,26 @@ test("a learner who scrolls on to the end of an answer is not taken back", async
   expect(await scrollTop(page)).toBeGreaterThanOrEqual(end - 1)
 })
 
+test("a reader at the end of an answer being written keeps it as the area shrinks", async ({
+  page,
+}) => {
+  server.world.script([
+    { steps: [write(lines(1, 40)), { wait: 10_000 }, write("The tail.")] },
+  ])
+  await open(page)
+  await send(page, "A long one")
+  await expect(entries(page)).toContainText("Line 40.")
+  await entries(page).evaluate((e) => (e.scrollTop = e.scrollHeight))
+  await page.setViewportSize({ width: 1280, height: 420 })
+  await expect
+    .poll(async () => {
+      const { last, bar } = await lastAndBar(page)
+      // Above the box stand the dots too.
+      return last <= bar && bar - last < 80
+    })
+    .toBe(true)
+})
+
 test("a chat at its end stays there while the box grows and is typed in @webkit", async ({
   page,
 }) => {

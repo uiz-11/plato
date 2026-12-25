@@ -210,7 +210,11 @@ export function ChatPage({
             content: el.scrollHeight,
             scrollTop: el.scrollTop,
             lastMessageTop: lastLearnerTop(el),
-            following: writingRef.current && following.current,
+            // One who has read on past the target keeps the bottom edge instead.
+            following:
+              writingRef.current &&
+              following.current &&
+              el.scrollTop <= lastLearnerTop(el) + 1,
           })
         )
       height = after
