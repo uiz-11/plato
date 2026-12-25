@@ -50,6 +50,18 @@ enum PageScript {
     })()
     """
 
+  /// v3 D100, D103: tells the page how far its message box is from its bottom, in points. In a style sheet of its own,
+  /// after the page's: React removes what it does not know from `<html>` when it draws the whole page anew.
+  static func boxBottom(_ points: Int) -> String {
+    """
+    (() => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(":root { --app-box-bottom: \(points)px }")
+      document.adoptedStyleSheets.push(sheet)
+    })()
+    """
+  }
+
   /// D46: the bottom of the header at the top of the page, in points from the web view's top, or null.
   static let headerBottom = """
     (() => {

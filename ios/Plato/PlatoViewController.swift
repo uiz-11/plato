@@ -64,6 +64,13 @@ final class PlatoViewController: UIViewController {
     checkWhileOpening()
   }
 
+  /// v3 D101: only a phone with a home bar has a safe area at its bottom, and the page ends there. In `viewDidLoad` it is
+  /// not known yet.
+  override func viewSafeAreaInsetsDidChange() {
+    super.viewSafeAreaInsetsDidChange()
+    page.boxBottom = view.safeAreaInsets.bottom > 0 ? 0 : 16
+  }
+
   private func place(_ child: UIView, in anchors: [AnyObject]) {
     child.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(child)
