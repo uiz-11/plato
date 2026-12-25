@@ -60,6 +60,7 @@ describe("the gate (D45)", () => {
       "[id]/[action]/route.ts",
       "[id]/events/route.ts",
       "[id]/messages/route.ts",
+      "gone/route.ts",
       "route.ts",
     ])
   })

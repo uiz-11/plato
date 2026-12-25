@@ -106,7 +106,7 @@ export function ChatPage({
   }, [chatId, w])
 
   useEffect(() => markOpen(chatId), [chatId])
-  useLessonStream<ChatState>(
+  const onLost = useLessonStream<ChatState>(
     chatId,
     useCallback(() => lastEntryId(pageRef.current.entries), []),
     dispatch,
@@ -133,9 +133,11 @@ export function ChatPage({
   const { sending, send, stop, retry } = useChatSend({
     chatId,
     store,
+    entries: shown,
     callId,
     dispatch,
     onDeleted,
+    onLost,
   })
   /** Plato can't be reached. */
   const cut = page.lost
