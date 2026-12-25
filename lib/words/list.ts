@@ -773,6 +773,11 @@ export const LIST = {
     "Press New subject on the left to add one.",
     "点击左侧的 + 新建课程"
   ),
+  "subjects.couldntAdd": line(
+    "Message",
+    "Couldn’t add a subject. Try again.",
+    "新建失败，请重试"
+  ),
   "subjects.picture": line("State", "Picture", "图片"),
   "subjects.diagram": line("State", "Diagram", "图示"),
   "subjects.formula": line("State", "Formula", "公式"),
