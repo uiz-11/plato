@@ -14,7 +14,7 @@
 
 ### User Story 1 - Talk instead of type (Priority: P1)
 
-As a learner, I want to say my message and see it written, so that I can answer as fast as I think, also with English terms in a Chinese sentence.
+As a learner, I want to say my message and see it written, so that I can answer as fast as I think, even with English terms in a Chinese sentence.
 
 **Why this priority** — It is the release.
 
@@ -41,7 +41,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
 
 ### Edge Cases
 
-- While Plato listens or makes the text, the learner leaves the chat or reloads the page. On the phone, they may also lock it or go to another app. In each case what was said is lost. When they come back to the chat, Plato says that voice input was interrupted. The text and pictures in the box stay.
+- The learner leaves the chat or reloads the page while Plato listens or makes the text: what was said is lost. On the phone, the same happens when they lock it or go to another app. Back in the chat, Plato says that voice input was interrupted. The text and pictures in the box stay.
 - On the computer, the learner looks at another window or browser tab while Plato listens: it goes on listening.
 - A call or another app takes the microphone while the chat stays open: this counts as the second tap.
 - The subject is deleted while Plato listens: listening stops, and what was said is lost.
@@ -75,7 +75,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
   - the computer has no microphone;
   - nothing was heard. When nobody speaks, nothing is added to the box, not even a word that Plato gave the model (FR-004);
   - the speech model is missing or does not work;
-  - Plato cannot be reached. What was said is lost;
+  - Plato cannot be reached. What was said is lost. When Plato is back, it says that voice input was interrupted;
   - voice input was interrupted (Edge Cases).
 - **FR-007** — The learner MUST be able to talk while the teacher writes. The text goes into the box, and sending waits as in v3 FR-003. **Stop** stops the teacher. Listening goes on after that, and also after the teacher finishes.
 - **FR-008** — Upgrading to v3.1 MUST fetch the speech model and the program that runs it once, and say how large they are. If that fails, Plato still starts and everything but talking works. The guide says how to fetch them again.
@@ -94,24 +94,25 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
 
 ### Measurable Outcomes
 
-The plan names the recordings: at least 10 of 5 to 30 s, one of them 15 s long, in Chinese with English terms from a chat, one silent one, and one with only the sound of a keyboard. Recordings of the maintainer's voice stay on her computer and are deleted after the measurement. They are in no repository, test run or release record. Other tests use recordings made for testing, played through a test hook that is off in the real app.
+The plan names the recordings. At least 10 are in Chinese with English terms from a chat. They are 5 to 30 s long, and one of them is 15 s. Two more hold no speech: one is silent, and one has only the sound of a keyboard. Recordings of the maintainer's voice stay on her computer and are deleted after the measurement. They are in no repository, test run or release record. Other tests use recordings made for testing, played through a test hook that is off in the real app.
 
 - **SC-001** — On both devices, each recording shows its text in the box, and nothing is sent.
   - After "Two ideas." there is one space before the new text. After Chinese text, a Chinese full stop or a line break there is none.
   - While Plato listens or makes the text, **Send** cannot be pressed. While it makes the text, a tap on the microphone does nothing.
   - The text and a picture in the box are still there after a reload.
-- **SC-002** — With the maintainer's recordings and a chat that holds the terms, the terms are spelled as in the chat in at least 9 of 10 recordings. The same count without the chat's words is recorded too. The share of wrong characters over all recordings is at most N %. N comes from the measurement (Assumptions).
-- **SC-003** — On the maintainer's computer, the text of the 15 s recording shows within N s of the second tap, 20 times out of 20. The first of them is right after Plato starts. N comes from the measurement.
+- **SC-002** — With the maintainer's recordings and a chat that holds the terms, the terms are spelled as in the chat in at least 9 of 10 recordings. The recordings are also played without the chat's words, and that count is written down. The share of wrong characters over all recordings is at most N %. N comes from the measurement (Assumptions).
+- **SC-003** — On the maintainer's computer, the text of the 15 s recording shows within N s of the second tap, 20 times out of 20. The first try is right after Plato starts. N comes from the measurement.
 - **SC-004** — 20 recordings are played.
   - The scripted teacher is not called. The network is recorded on the computer, with the phone app in the Simulator: the sound goes to Plato and nowhere else.
   - A search of Plato's data, its logs, its backups and the computer's temporary folder finds no sound. The search runs while the text is made and again afterwards. It does find a recording that was planted there first.
   - The words given to the speech model are recorded. A name from the teacher's code in this chat is among them. A name planted in another chat and one planted in the teacher's memory are not.
 - **SC-005** — Each reason of FR-006 is made to happen. Plato shows that reason, the text and picture in the box are as before, and a letter typed after it shows.
   - The silent recording and the keyboard recording are each played 20 times in a chat full of terms. The box is unchanged each time.
-  - Leaving the chat, reloading and, on the phone, going to another app are each done once while Plato listens and once while it makes the text. On the computer, another window is opened while Plato listens: the text holds what was said before and after.
+  - Each of these is done twice, once while Plato listens and once while it makes the text: leaving the chat, reloading, and, on the phone, going to another app.
+  - On the computer, another window is opened while Plato listens: the text holds what was said before and after.
 - **SC-006** — Listening stops by itself between 1:59 and 2:01, and the text shows.
 - **SC-007** — While the scripted teacher writes, a recording is played and its text shows in the box. It can be sent once the teacher has finished. Listening goes on after **Stop**, after the teacher finishes and after the teacher fails.
-- **SC-008** — A copy of v3 data is upgraded with the download of the speech model made to fail. Plato starts, every chat is there, a message is answered, and the microphone gives its reason. After the guide's step, talking works.
+- **SC-008** — A copy of v3 data is upgraded, and the download of the speech model is made to fail. Plato starts, every chat is there, a message is answered, and the microphone gives its reason. After the guide's step, talking works.
 - **SC-009** — The new words pass the check of v2.1 SC-006.
 
 ## Assumptions
