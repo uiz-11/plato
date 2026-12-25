@@ -781,9 +781,11 @@ describe("D10: the start", () => {
   it("runs after the migration and before the daily backup and the worker", () => {
     const src = readFileSync(join(process.cwd(), "instrumentation.ts"), "utf8")
     const at = (s: string) => src.indexOf(s)
-    expect(at("cleanAtStart(dbPath())")).toBeGreaterThan(at("migrateOrExit()"))
-    expect(at("cleanAtStart(dbPath())")).toBeLessThan(at("startDailyBackup()"))
-    expect(at("cleanAtStart(dbPath())")).toBeLessThan(at("startWorker()"))
+    // The tidying is part of v3's removal (v3 D116).
+    const removal = at("removeBeforeV3OrExit({")
+    expect(removal).toBeGreaterThan(at("migrateOrExit()"))
+    expect(removal).toBeLessThan(at("startDailyBackup()"))
+    expect(removal).toBeLessThan(at("startWorker()"))
   })
 
   it("checkpoints even when VACUUM fails, and logs one fixed line", () => {

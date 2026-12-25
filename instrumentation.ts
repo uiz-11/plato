@@ -18,10 +18,16 @@ export async function register() {
   // Swap in a staged restore, then migrate (§12.2).
   const { migrateOrExit } = await import("./lib/db/migrate")
   migrateOrExit()
-  // Nothing of a deleted subject left in the files, before anything else uses
-  // the database (v2.3 D10).
-  const { cleanAtStart } = await import("./lib/db/clean")
-  cleanAtStart(dbPath())
+  // What is from before v3 goes, and nothing of a deleted subject is left in
+  // the files, before anything else uses the database (v3 D115, v2.3 D10).
+  const { killAt } = await import("./lib/db/migrate")
+  const { removeBeforeV3OrExit } = await import("./lib/upgrade/to-v3")
+  const { credentialsDir } = await import("./lib/chatgpt/credentials")
+  removeBeforeV3OrExit({
+    dbPath: dbPath(),
+    credentialsDir: credentialsDir(),
+    stop: killAt(),
+  })
   // A teacher's program that a killed Plato left is ended, and its files go
   // (v3 T001 D14). Only after the lock: another Plato's teacher is not ours.
   const { dirname } = await import("node:path")

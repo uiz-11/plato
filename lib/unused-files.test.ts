@@ -58,14 +58,17 @@ const RUN_BY_PATH: { file: string; by: string }[] = [
   },
   // v3 T009's tests start it as a child process that kills itself (D118).
   { file: "test/to-v3-kill-child.ts", by: "lib/upgrade/to-v3.test.ts" },
+  // Loaded into the servers whose connections a test records (v3 T009).
+  {
+    file: "test/record-connections.mjs",
+    by: "e2e/v3-first-start.spec.ts",
+  },
   // v3 T001's tests start it in place of `claude` (D16).
   { file: "test/scripted-teacher.mjs", by: "test/teacher.ts" },
 ]
 
 /** Files outside `test/` and `e2e/` that only tests use, each with one of them. */
 const TEST_SUPPORT: { file: string; by: string }[] = [
-  // Until the switch-over calls it at the start (v3 D115).
-  { file: "lib/upgrade/to-v3.ts", by: "test/to-v3-kill-child.ts" },
   { file: "lib/chatgpt/fake.ts", by: "e2e/fake-chatgpt.ts" },
   {
     file: "lib/diagram/fixtures.ts",
@@ -396,7 +399,7 @@ describe("unused files (D152)", () => {
     )
     expect(counts).toMatchInlineSnapshot(`
       {
-        "by path": 9,
+        "by path": 10,
         "config": 11,
         "mac": 3,
         "next": 44,
