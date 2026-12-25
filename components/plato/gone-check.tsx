@@ -4,7 +4,7 @@
 // subject was deleted, and goes to Subjects with the message instead (v2.3 D46).
 // The server's HTML of a 404 holds no page, only the data React draws it from,
 // so nothing is painted before this runs: a layout effect hides the page before
-// its first paint, and a full load goes to Today (a client navigation started
+// its first paint, and a full load leaves (a client navigation started
 // here was dropped one time in three).
 
 import { useLayoutEffect } from "react"
