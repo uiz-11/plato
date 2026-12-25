@@ -5,7 +5,7 @@
 import type { Element, Root as HastRoot } from "hast"
 import { toJsxRuntime } from "hast-util-to-jsx-runtime"
 import type { Root as MdastRoot, Nodes, Parents } from "mdast"
-import type { ComponentProps, ReactNode } from "react"
+import type { ComponentProps, ComponentType, ReactNode } from "react"
 import { Fragment, jsx, jsxs } from "react/jsx-runtime"
 import rehypeKatex from "rehype-katex"
 import remarkMath from "remark-math"
@@ -117,9 +117,12 @@ const components = {
 export function Prose({
   children,
   className,
+  pre,
 }: {
   children: string
   className?: string
+  /** How the chat draws a block of code (v3 T005); lessons give none. */
+  pre?: ComponentType<{ node: Element }>
 }): ReactNode {
   return (
     <div className={cn("plato-prose", className)}>
@@ -127,7 +130,8 @@ export function Prose({
         Fragment,
         jsx,
         jsxs,
-        components,
+        components: pre ? { ...components, pre } : components,
+        passNode: Boolean(pre),
       })}
     </div>
   )

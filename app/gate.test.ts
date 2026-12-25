@@ -27,6 +27,7 @@ const UNGATED: Record<string, string> = {
     "root html, fonts and theme; reads the saved language only (v2.1 D8)",
   "(shell)/[...missing]/page.tsx": "calls notFound()",
   "unlock/page.tsx": "the gate itself",
+  "test/code/page.tsx": "test hooks only; draws fixed blocks of code (v3 T005)",
   "test/diagrams/page.tsx": "test hooks only; draws fixed diagrams (v2 D32)",
   "test/fit/page.tsx":
     "test hooks only; draws the list's lines for the fit sweeps (v2.1 D49)",
