@@ -23,10 +23,9 @@ import {
   type PresenceOf,
 } from "@/components/plato/tutor/use-presence"
 import { useWords } from "@/components/plato/words"
-import { draftKey, idFor, type SendId } from "@/lib/tutor/draft"
 import { draftStore } from "@/lib/tutor/draft-store"
 import { followTarget, keepOnShrink, stopsFollowing } from "@/lib/tutor/follow"
-import { forgetLesson, isGone, markOpen } from "@/lib/tutor/gone"
+import { forgetLesson, markOpen } from "@/lib/tutor/gone"
 import { lastEntryId, pageReducer } from "@/lib/tutor/page-state"
 import { leaveTodayMessage } from "@/lib/tutor/today-message"
 import { langOf } from "@/lib/words/lang"
@@ -34,34 +33,12 @@ import { langOf } from "@/lib/words/lang"
 import { ChatBox } from "./chat-box"
 import { ChatEntries, WHO } from "./chat-entries"
 import { failureLine, type ChatEntry, type ChatState } from "./chat-view"
+import { BASE, gone, useChatSend } from "./use-chat-send"
 
-const BASE = "/api/chat"
-/** What the server answers for a chat that is not there (lib/teacher/actions). */
-const GONE = "No such chat"
 /** How many messages the server gives at once (lib/teacher/chat). */
 const PART = 50
 
-const gone = (res: Response) => isGone(res, GONE)
-
 const PRESENCE: PresenceOf = { base: BASE, isGone: gone, leaves: false }
-
-const post = (chatId: string, action: string, body: unknown) =>
-  fetch(`${BASE}/${encodeURIComponent(chatId)}/${action}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  })
-
-const sendIdKey = (chatId: string) => `${draftKey(chatId)}.send`
-
-function readSendId(chatId: string): SendId | null {
-  try {
-    const raw = sessionStorage.getItem(sendIdKey(chatId))
-    return raw ? (JSON.parse(raw) as SendId) : null
-  } catch {
-    return null
-  }
-}
 
 /** The three dots: the teacher is working and nothing new shows. */
 function Dots() {
@@ -152,63 +129,16 @@ export function ChatPage({
     },
     [store]
   )
-  const [sending, setSending] = useState(false)
-
-  /** An action's answer carries the state, so the page need not wait for the stream. */
-  const answered = useCallback(
-    async (res: Response) => {
-      if (await gone(res)) return onDeleted()
-      if (!res.ok) return
-      const body = (await res.json().catch(() => null)) as {
-        state?: ChatState
-      } | null
-      if (body?.state) dispatch({ type: "state", state: body.state })
-    },
-    [onDeleted]
-  )
-
-  const send = useCallback(async () => {
-    const text = store.get()
-    if (!/\S/.test(text) || sending) return
-    const sid = idFor(readSendId(chatId), text)
-    try {
-      sessionStorage.setItem(sendIdKey(chatId), JSON.stringify(sid))
-    } catch {
-      // The id is then new each time.
-    }
-    setSending(true)
-    try {
-      const res = await post(chatId, "say", { id: sid.id, text })
-      // Emptied only once the server has saved it, and only if it is still
-      // the text that was sent.
-      if (res.ok) {
-        try {
-          sessionStorage.removeItem(sendIdKey(chatId))
-        } catch {
-          // Nothing to remove then.
-        }
-        if (store.get() === text) store.set("")
-        // On a phone the keyboard closes after sending (wireframes B).
-        if (!window.matchMedia("(hover: hover)").matches)
-          (document.activeElement as HTMLElement | null)?.blur()
-      }
-      await answered(res)
-    } catch {
-      // Not saved: the text stays in the box.
-    } finally {
-      setSending(false)
-    }
-  }, [answered, chatId, sending, store])
-
   const { callId, writing } = page.state
-  const act = useCallback(
-    (action: "stop" | "retry") => {
-      void post(chatId, action, { callId })
-        .then(answered)
-        .catch(() => {})
-    },
-    [answered, callId, chatId]
-  )
+  const { sending, send, stop, retry } = useChatSend({
+    chatId,
+    store,
+    callId,
+    dispatch,
+    onDeleted,
+  })
+  /** Plato can't be reached. */
+  const cut = page.lost
 
   // Following the answer, never past the learner's last message; and a chat at
   // its end stays there when the area gets shorter, as for the keyboard.
@@ -327,7 +257,7 @@ export function ChatPage({
             </p>
           )}
           <ChatEntries entries={shown} zone={zone} now={now}>
-            {writing && !page.lost && (
+            {writing && !cut && (
               <div>
                 {last?.who === "learner" && (
                   <small className={WHO}>{w["chat.teacher"]}</small>
@@ -340,7 +270,7 @@ export function ChatPage({
                 {reason}
                 <button
                   type="button"
-                  onClick={() => act("retry")}
+                  onClick={retry}
                   className="relative rounded-sm whitespace-nowrap underline underline-offset-4 focus-ring after:absolute after:inset-x-[-4px] after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']"
                 >
                   {again}
@@ -356,7 +286,7 @@ export function ChatPage({
         // The bottom edge); 8 above an open keyboard.
         className="mx-auto w-full max-w-2xl shrink-0 px-4 pb-[var(--app-box-bottom,16px)] max-md:has-[textarea:focus]:pb-2 md:px-5 md:pb-5"
       >
-        {page.lost && (
+        {cut && (
           <p className="mb-2 pl-1 text-xs leading-[18px]">
             {w["underBox.cantReachPlatoWhatYou"]}
           </p>
@@ -364,10 +294,10 @@ export function ChatPage({
         <ChatBox
           draft={draft}
           stops={writing || sending}
-          off={page.lost || (sending && !writing)}
+          off={cut || (sending && !writing)}
           onChange={setDraft}
           onSend={send}
-          onStop={() => act("stop")}
+          onStop={stop}
         />
       </div>
     </div>
