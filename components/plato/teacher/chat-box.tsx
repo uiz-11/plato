@@ -128,7 +128,7 @@ export function ChatBox({
         onPaste={onPaste}
         onFocus={arrange}
         onBlur={arrange}
-        className="min-w-0 flex-1 resize-none bg-transparent pt-[11px] pr-1 pl-4 text-base leading-6 outline-none group-data-two/box:order-first group-data-two/box:basis-full group-data-two/box:pt-2.5 group-data-two/box:pr-4"
+        className="min-w-0 flex-1 resize-none bg-transparent pt-[11px] text-base leading-6 outline-none group-data-two/box:order-first group-data-two/box:basis-full group-data-two/box:px-4 group-data-two/box:pt-2.5"
       />
       <button
         type="button"

@@ -480,6 +480,58 @@ for (const how of ["refuses", "never answers"] as const)
     await expect(inBox(page)).toHaveCount(0)
   })
 
+test("storage that never answers is waited for once, not for each picture", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => ({}) as IDBOpenDBRequest
+  })
+  await open(page)
+  // One wait of 3 s. One for each picture would make it 15.
+  await choose(
+    page,
+    [10, 20, 30, 40].map((w) => pngFile(w, 20))
+  )
+  await expect(inBox(page)).toHaveCount(4, { timeout: 6_000 })
+  await expect(sendButton(page)).toBeEnabled()
+})
+
+test("storage that answers late keeps what is added after", async ({
+  page,
+}) => {
+  // The first open is answered after 4 s, the others at once.
+  await page.addInitScript(() => {
+    const real = IDBFactory.prototype.open
+    let first = true
+    IDBFactory.prototype.open = function (name, version) {
+      const asked = real.call(this, name, version)
+      const late = first ? 4_000 : 0
+      first = false
+      const seen = {} as IDBOpenDBRequest
+      const give = () =>
+        Object.defineProperty(seen, "result", {
+          value: asked.result,
+          configurable: true,
+        })
+      asked.onupgradeneeded = (e) => {
+        give()
+        seen.onupgradeneeded?.(e)
+      }
+      asked.onsuccess = (e) =>
+        setTimeout(() => {
+          give()
+          seen.onsuccess?.(e)
+        }, late)
+      return seen
+    }
+  })
+  await open(page)
+  await page.waitForTimeout(5_000)
+  await choose(page, pngFile(10, 20))
+  await expect(inBox(page)).toHaveCount(1)
+  await expect.poll(() => keptFor(page)).toHaveLength(1)
+})
+
 /** The chats this device keeps pictures for. */
 const keptFor = (page: Page) =>
   page.evaluate(
@@ -890,8 +942,16 @@ const layout = (page: Page) =>
     const text = of("textarea")
     const add = of("[aria-label='Add pictures']")
     const thumb = b.querySelector("[data-slot=chat-box-pictures] img")
+    const inset = parseFloat(
+      getComputedStyle(b.querySelector("textarea")!).paddingLeft
+    )
+    const rows = add.top >= text.bottom - 5 ? 2 : 1
     return {
-      rows: add.top >= text.bottom - 5 ? 2 : 1,
+      rows,
+      // Where the words start: after + in one row, from the box's edge in two.
+      start: Math.round(
+        text.left + inset - (rows === 1 ? add.right : add.left)
+      ),
       pictured: thumb
         ? thumb.getBoundingClientRect().bottom <= text.top + 1
         : null,
@@ -911,27 +971,28 @@ for (const phone of [false, true])
       page,
     }) => {
       await open(page)
-      expect(await layout(page)).toEqual({ rows: 1, pictured: null })
+      expect(await layout(page)).toEqual({ rows: 1, start: 0, pictured: null })
       await choose(page, pngFile(200, 100))
       await expect(inBox(page)).toHaveCount(1)
       // No cursor in the box, and no words.
       await expect(box(page)).not.toBeFocused()
-      expect(await layout(page)).toEqual({ rows: 2, pictured: true })
+      expect(await layout(page)).toEqual({ rows: 2, start: 16, pictured: true })
       await removeButtons(page).click()
       await expect(inBox(page)).toHaveCount(0)
-      expect(await layout(page)).toEqual({ rows: 1, pictured: null })
+      expect(await layout(page)).toEqual({ rows: 1, start: 0, pictured: null })
 
       // Words that fit: a picture still makes two rows.
       await box(page).fill("short")
       await box(page).blur()
       await choose(page, pngFile(200, 100))
       await expect(inBox(page)).toHaveCount(1)
-      expect(await layout(page)).toEqual({ rows: 2, pictured: true })
+      expect(await layout(page)).toEqual({ rows: 2, start: 16, pictured: true })
       await removeButtons(page).click()
       await expect(inBox(page)).toHaveCount(0)
       // A phone holds two rows for the words. A computer's fit in one.
       expect(await layout(page)).toEqual({
         rows: phone ? 2 : 1,
+        start: phone ? 16 : 0,
         pictured: null,
       })
     })

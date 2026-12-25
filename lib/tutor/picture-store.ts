@@ -45,7 +45,11 @@ function set(chatId: string, box: InBox) {
   for (const l of listeners) l()
 }
 
+/** An open is past its time and still unanswered: none is waited for again. */
+let stuck = false
+
 function open(): Promise<IDBDatabase> {
+  if (stuck) return Promise.reject(new Error("IndexedDB does not answer"))
   return new Promise((ok, fail) => {
     const asked = indexedDB.open(NAME, 1)
     asked.onupgradeneeded = () =>
@@ -55,8 +59,16 @@ function open(): Promise<IDBDatabase> {
     // WebKit can leave this unanswered. The browser then keeps nothing, or
     // nothing could be sent: what the box holds would never be known.
     const late = setTimeout(() => {
+      stuck = true
       fail(new Error("IndexedDB did not answer"))
-      asked.onsuccess = () => asked.result.close()
+      // Only late: what is asked from now on is kept again.
+      asked.onsuccess = () => {
+        stuck = false
+        asked.result.close()
+      }
+      asked.onerror = () => {
+        stuck = false
+      }
     }, OPEN_MS)
     asked.onsuccess = () => {
       clearTimeout(late)
