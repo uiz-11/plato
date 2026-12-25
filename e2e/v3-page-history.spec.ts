@@ -133,6 +133,48 @@ test("earlier messages load without moving what is read, to the start @webkit", 
   await expect(first).toBeVisible()
 })
 
+/** How far the button can be touched, across and down, through its middle. */
+const touch = (b: Element) => {
+  const r = b.getBoundingClientRect()
+  const at = (x: number, y: number) => document.elementFromPoint(x, y) === b
+  const run = (step: (d: number) => boolean) => {
+    let n = 1
+    for (const way of [-1, 1]) for (let d = 1; d < 60 && step(way * d); d++) n++
+    return n
+  }
+  const x = r.left + r.width / 2
+  // The middle of the area, which may sit lower than the words' own.
+  const after = getComputedStyle(b, "::after")
+  const y = r.top + parseFloat(after.top) + parseFloat(after.height) / 2
+  return [run((d) => at(x + d, y)), run((d) => at(x, y + d))]
+}
+
+test("a chat of exactly one part: the first line comes and moves nothing", async ({
+  page,
+}) => {
+  const requests = await hold(page)
+  server.world.script([{ steps: pieces(1, 49) }])
+  const { url } = await server.start()
+  const id = await newChat(url, "page-subject-1")
+  await post(`${url}/api/chat/${id}/say`, {
+    id: "page-message-1",
+    text: "Question",
+  })
+  await expect
+    .poll(async () =>
+      (await fetch(`${url}/api/chat/${id}/messages`, { headers: AUTH })).text()
+    )
+    .toContain("Turn 1 piece 49.")
+  await page.goto(`${url}/chat/${id}`)
+  await expect(all(page)).toHaveCount(50)
+  await scrollTo(page, 100)
+  const go = await requests.next()
+  const was = await reading(page)
+  go()
+  await expect(page.getByText("What do you want to learn?")).toBeVisible()
+  expect(Math.abs((await whereIs(page, was.id)) - was.at)).toBeLessThan(2)
+})
+
 test("a chat opens at its latest messages", async ({ page }) => {
   await longChat(page)
   const below = await entries(page).evaluate(
@@ -160,8 +202,11 @@ test("a part that cannot be loaded says so, and Try again loads it", async ({
   await scrollTo(page, 0)
   const line = page.locator("[data-slot=chat-earlier]")
   await expect(line).toHaveText("Couldn’t load earlier messages · Try again")
+  const retry = line.getByRole("button", { name: "Try again" })
+  for (const side of await retry.evaluate(touch))
+    expect(side).toBeGreaterThanOrEqual(43)
   fail = false
-  await line.getByRole("button", { name: "Try again" }).click()
+  await retry.click()
   await expect(all(page)).toHaveCount(100)
   await expect(line).toHaveCount(0)
 })

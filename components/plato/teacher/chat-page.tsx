@@ -315,6 +315,8 @@ export function ChatPage({
               ) : (
                 <RetryLine
                   line={w["chat.couldntLoadEarlier"]}
+                  // At the very top of the chat: its touch area goes down.
+                  area="after:top-[-2px]"
                   onRetry={earlier.retry}
                 />
               )}
@@ -392,7 +394,16 @@ export function ChatPage({
 }
 
 /** "Reason · Try again": the words after the last dot are the button. */
-function RetryLine({ line, onRetry }: { line: string; onRetry: () => void }) {
+function RetryLine({
+  line,
+  onRetry,
+  area = "after:top-1/2 after:-translate-y-1/2",
+}: {
+  line: string
+  onRetry: () => void
+  /** Where its 44 px touch area stands. */
+  area?: string
+}) {
   const at = line.lastIndexOf(" · ") + 3
   return (
     <>
@@ -400,7 +411,8 @@ function RetryLine({ line, onRetry }: { line: string; onRetry: () => void }) {
       <button
         type="button"
         onClick={onRetry}
-        className="relative rounded-sm whitespace-nowrap underline underline-offset-4 focus-ring after:absolute after:inset-x-[-4px] after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']"
+        // 44 by 44 at least, also around the two characters of 重试.
+        className={`relative rounded-sm whitespace-nowrap underline underline-offset-4 focus-ring after:absolute after:left-1/2 after:h-11 after:w-[calc(100%+8px)] after:min-w-11 after:-translate-x-1/2 after:content-[''] ${area}`}
       >
         {line.slice(at)}
       </button>

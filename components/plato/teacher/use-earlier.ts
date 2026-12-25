@@ -80,12 +80,13 @@ export function useEarlier({
   useLayoutEffect(() => {
     const el = areaRef.current
     const held = anchor.current
-    if (!el || !held || first === held.id) return
+    if (!el || !held) return
     anchor.current = null
     const end = endOf(el, held.id)
     // From where the page is now: the learner may have scrolled meanwhile.
     if (end !== null) moveTo(el, el.scrollTop + end - held.end)
-  }, [areaRef, first, moveTo])
+    // `start`: the chat's first line comes above too, also with nothing loaded.
+  }, [areaRef, first, start, moveTo])
   // After the paint: the page is in its place by then.
   useEffect(() => {
     const later = setTimeout(near)
