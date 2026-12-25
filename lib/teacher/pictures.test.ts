@@ -174,6 +174,15 @@ describe("what is a whole picture (D90)", () => {
       Buffer.concat([photo.subarray(0, 15), Buffer.from([0xff, 0xd9])]),
     ],
     ["a JPEG without a frame", noFrame],
+    [
+      "a JPEG with its scan before its frame",
+      Buffer.concat([
+        photo.subarray(0, 2),
+        photo.subarray(15, -2),
+        photo.subarray(2, 15),
+        photo.subarray(15),
+      ]),
+    ],
     ["a JPEG of no height", jpeg(4, 0)],
   ])("refuses %s", (_, data) => expect(read(data)).toBeNull())
 })
