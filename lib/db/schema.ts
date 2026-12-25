@@ -5,6 +5,7 @@
 // this file in plain Node, where that package throws. It holds no I/O.
 import { sql } from "drizzle-orm"
 import {
+  blob,
   check,
   index,
   integer,
@@ -344,6 +345,29 @@ export const entry = sqliteTable(
     uniqueIndex("entry_client").on(t.lessonId, t.clientId),
     check("entry_who", sql`${t.who} IN ('tutor', 'learner')`),
     check("entry_kind", oneOf(t.kind, ENTRY_KINDS)),
+  ]
+)
+
+/** The pictures of a chat's messages (v3 D85). */
+export const picture = sqliteTable(
+  "picture",
+  {
+    // Never used twice: an old address never shows another picture.
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    entryId: integer("entry_id")
+      .notNull()
+      .references(() => entry.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    type: text("type").$type<"image/jpeg" | "image/png">().notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    small: blob("small", { mode: "buffer" }).notNull(), // JPEG
+    data: blob("data", { mode: "buffer" }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("picture_place").on(t.entryId, t.position),
+    check("picture_position", sql`${t.position} BETWEEN 0 AND 3`),
+    check("picture_type", sql`${t.type} IN ('image/jpeg', 'image/png')`),
   ]
 )
 
