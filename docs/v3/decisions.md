@@ -220,7 +220,7 @@ A test reads each definition against its check, both ways. A field a tool does n
 ### What the teacher is given
 
 - **D91** After the learner's words come the pictures, each after a line of its own, `Picture 17:`. The number is the one `see_picture` takes and `look_back` shows. The fields hold the same numbers: `pictures` for this message and in each message of `unanswered` that has some, absent where there are none. A message without text has no block of words, because the model's API refuses an empty one.
-- **D92** The pictures given are this message's, then those of the messages in `unanswered`, the newest first, until there are 8. The rest are only named, and `see_picture` gives them. Why a limit: messages that got no answer can pile up, and one call can hold only 32 MB. **Try again** gives the same as before.
+- **D92** The pictures given are this message's, then those of the messages in `unanswered`, the newest first, until there are 8. The rest are only named, and `see_picture` gives them. Why a limit: messages that got no answer can pile up, and one call can hold only 32 MB. **Try again** gives the same as before. The session keeps the pictures of earlier messages too, so in time a request passes 32 MB: with four of 1 MB in each message, at the 14th. The program then makes its session smaller by itself and answers the same message; after that the teacher sees an older picture only through `see_picture`. Measured over 32 messages with the real program and a scripted model whose refusal (413, `request_too_large`) follows the API's documentation; how long it takes with a real model is not measured, and it counts in the 3 minutes of a call.
 
 ### Checks
 
