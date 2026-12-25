@@ -4,18 +4,20 @@
 // D41, D111).
 
 import { useRouter } from "next/navigation"
-import { useCallback, useRef } from "react"
+import { useCallback, useRef, useTransition } from "react"
 
 import { makeId } from "@/lib/tutor/draft"
 
 export function useNewSubject(): () => void {
   const router = useRouter()
   const busy = useRef(false)
+  // True until the chat's page is there: until then **+** is still on screen.
+  const [opening, open] = useTransition()
   // Kept until the chat opens, so a press after a lost answer makes no second
   // subject (D41).
   const id = useRef<string | null>(null)
   return useCallback(async () => {
-    if (busy.current) return
+    if (busy.current || opening) return
     busy.current = true
     id.current ??= makeId()
     try {
@@ -26,12 +28,12 @@ export function useNewSubject(): () => void {
       const { lessonId } = (await res.json()) as { lessonId?: string }
       if (lessonId) {
         id.current = null
-        router.push(`/chat/${lessonId}`)
+        open(() => router.push(`/chat/${lessonId}`))
       }
     } catch {
       // Nothing opened; the next press tries the same subject again.
     } finally {
       busy.current = false
     }
-  }, [router])
+  }, [router, opening])
 }

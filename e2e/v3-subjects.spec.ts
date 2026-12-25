@@ -193,6 +193,30 @@ test("+ makes an empty chat, which Subjects then lists without a reload @phone",
   await expect(rows(page)).toContainText("New subject")
 })
 
+test("a second press while the chat is still opening makes no second subject", async ({
+  page,
+}) => {
+  await page.goto(`${plato.url}/chat`)
+  // The chat's page is slow to come: Subjects stays on the screen.
+  await page.route(/\/chat\/[\w-]{8,}/, async (route) => {
+    await new Promise((done) => setTimeout(done, 2000))
+    await route.continue()
+  })
+  let asked = 0
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url() === `${plato.url}/api/chat`) asked++
+  })
+  const press = page.getByRole("button", { name: "New subject" })
+  const answered = page.waitForResponse(`${plato.url}/api/chat`)
+  await press.click()
+  await answered
+  await page.waitForTimeout(300)
+  expect(page.url()).toBe(`${plato.url}/chat`)
+  await press.click()
+  await page.waitForURL(/\/chat\/[\w-]{8,}/)
+  expect(asked).toBe(1)
+})
+
 test("without the gate's setting there is no Subjects and no chat Settings", async ({
   page,
 }) => {
@@ -209,6 +233,8 @@ test("without the gate's setting there is no Subjects and no chat Settings", asy
       ).toBeVisible()
       await expect(page.getByText("Back to Subjects")).toHaveCount(0)
       await expect(page.locator('a[href^="/chat"]')).toHaveCount(0)
+      // As any address that is not there: no title of the chat's pages.
+      await expect(page).not.toHaveTitle(/Settings/)
     }
   } finally {
     await closed.close()

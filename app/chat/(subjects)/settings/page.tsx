@@ -12,6 +12,8 @@ import { getLanguage } from "@/lib/words/saved"
 // moves it to `/settings`.
 
 export async function generateMetadata(): Promise<Metadata> {
+  // A normal build shows nothing of the chat (D112).
+  if (!testHooksEnabled()) return {}
   return {
     title: { absolute: words(getLanguage())["tabTitle.settingsPlato"] },
   }
