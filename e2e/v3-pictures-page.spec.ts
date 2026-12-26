@@ -845,7 +845,7 @@ test("an upload that never begins to move shows the line after 5 s", async ({
   await expect(inBox(page)).toHaveCount(1)
 })
 
-test("an upload that stops halfway shows the line 5 s after it stopped", async ({
+test("a slow upload shows no line, and one that stops halfway shows it", async ({
   page,
 }) => {
   test.setTimeout(60_000)
