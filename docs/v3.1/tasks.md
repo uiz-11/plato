@@ -1,0 +1,80 @@
+# Tasks: Plato v3.1
+
+**Input** — [Implementation plan](plan.md)
+
+**Prerequisites** — [Specification](spec.md), [wireframes](wireframes/details.html) and plan merged. Every task is merged only after v3's next update is out (v3 T013).
+
+**Tests** — Each new test fails when the behaviour it covers is removed, including its call site. A test that something did not happen first shows that its cause did. No task spends usage.
+
+## Format
+
+Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. One task is one pull request. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 D60–D69, T005 D70–D79, T006 from D80.
+
+## Phase 1 — Hearing
+
+- [ ] T001 [P] [US1] The speech program and its fetch (plan: [The speech program](plan.md#the-speech-program), [Fetching it](plan.md#fetching-it)). Settle in `decisions.md` before starting: the form of the program's input and output, so that T002 can start on it; the exact sandbox profile; and what is done with a sound shorter than 1 s. Verify, on the Mac:
+  - SC-002 with the plan's 10 recordings. Each text with the chat's words has punctuation inside the sentence where its script has a comma, and no traditional character.
+  - Nothing is written for silence, for a keyboard and for noise, 20 times each, with 50 words and with none. For 12 short words of 0.4 to 3 s the text is that word or one that sounds like it, never the fixed line, a part of it or a made-up one. The hum of 0.4 s is one of them; there, nothing heard is right too.
+  - 8 sentences in English alone, with the chat's words and in a chat without any: each text is in English, with punctuation.
+  - Words that need more than the model's room: the ones left out are the last of the list.
+  - The conversion changes nothing in English, in code and in simplified text, 瞭望 and 慰藉 among it. It does change 瞭解 to 了解 and 藉口 to 借口.
+  - A recording gives its text when the program is started by a LaunchAgent, which is removed after.
+  - In the sandbox a write outside the one folder and a connection are refused, and without it both work. That folder's size is the same before and after 20 recordings.
+  - A fetch killed at each step leaves the model or the program missing, never half there, and the next fetch completes it. A file with a wrong checksum is refused. What is there is not fetched again.
+  - `mac:upgrade` with the fetch made to fail stages the release, says so and names the command. Without the Command Line Tools and on a Mac without Apple silicon nothing is fetched, and each says why.
+  - A backup and `before-upgrade/` hold nothing of `speech/`.
+- [ ] T002 [US1] [US2] Recordings and words on the server (plan: [A recording](plan.md#a-recording), [The words](plan.md#the-words)). Needs T001's decisions. Settle in `decisions.md` before starting: the fields of a part and of each answer, so that T003 can start on them. Verify, with the scripted speech program:
+  - The program gets every byte of the sound once and in order.
+  - It has ended within 1 s after each cause the plan names, one by one: the text is made, the page gives up, the subject is deleted, 10 s without a part before the last one, 35 s after the last one, a part out of order, and too long a sound. It also ends when Plato is killed. A text that takes 12 s after the last part still arrives.
+  - On the Mac, a probe in place of `hear`, started by Plato's own code, is refused a write and a connection. The same probe run by hand does both. With `PLATO_SPEECH` and `PLATO_SERVICE=1`, Plato does not start.
+  - Two recordings in the same chat at once, with different sound and their parts in turns: each program gets only its own bytes, and each answer holds its own text.
+  - A subject deleted while the text is made: no text is answered.
+  - SC-004's lines on the words. A chat with no words gives none. In a chat whose 5 latest messages each hold a block of 40 lines of code, `ownership` and `borrow checker`, which are only in the teacher's sentences, are given; so are `await` and `go` from a sentence. Two recordings in two chats each get their own words.
+  - A model that is missing, does not start, or fails in the middle: each is in the next answer.
+  - A sentence planted in the words, the text and the program's error is in no log.
+  - Without the passcode every address refuses and no program starts.
+
+## Phase 2 — Talking
+
+- [ ] T003 [US1] [US2] The microphone in the chat (plan: [The page](plan.md#the-page); wireframes A to F). Needs T002. Settle in `decisions.md` before starting: how a test plays a recording in Chromium, in WebKit and in the Simulator, with the hook off in the real app; and how the page knows that it is in the phone app. Verify, on the computer and at 390 and 320 px:
+  - SC-001, SC-005, SC-007 and SC-009, and SC-006 but its lines on the screen, with the scripted speech program; the lines on the phone app are T004's.
+  - The sound the program got is the one that was played: 16 kHz, one channel, 16 bits, and its length within 0.2 s, in Chromium and in WebKit.
+  - Plato is away while the page listens, and once while it makes the text, and the page stays open: "Can't reach Plato…" shows, and when Plato is back "Voice input was interrupted." takes its place, once.
+  - Every rule of the wireframes' details that names a size, a place, a state or a colour. Keyboard and axe on each state.
+  - In the middle of a word in an input method, the text waits and then goes to the end. When the word is not finished within 30 s, the reason shows and no text comes later.
+  - **Allow** pressed after the learner left the chat: nothing is listened to.
+  - A part that gets no answer shows "Can't reach Plato…" after 5 s, and the last part's wait of 6 s does not.
+- [ ] T004 [P] [US1] [US2] The phone app's microphone (plan: [The phone app](plan.md#the-phone-app)). Its lines on the chat need T003. Settle in `decisions.md` before starting: the message between the page and the app. Verify, in the Simulator:
+  - The Debug and the Release build hold the microphone's reason in both languages.
+  - Plato's page gets the microphone without a second question, and a page of another address does not get it.
+  - SC-006's lines on the screen, also after a reload, after the page's content is lost and after "Can't reach Plato".
+  - The program gets sound from the app: 16 kHz, one channel, 16 bits, and its length within 0.2 s of the time listened. The Simulator cannot be given a known sound, so whether it is the right one is recorded as not tested.
+  - SC-001 and SC-005 in the app. Each way of leaving shows "Voice input was interrupted." once, also after iOS closed the page's content.
+  - Against v3 every UI test passes and the screenshots at both widths equal the present app's.
+- [ ] T005 [P] The box when the keyboard closes (plan: [The box when the keyboard closes](plan.md#the-box-when-the-keyboard-closes)). Reproducing it and choosing the way can start now; whether the bar above the keyboard stays is settled first, with a picture of both. Settle in `decisions.md` before the code: the way, and which part is the page's and which the app's. Verify, in the Simulator, frame by frame from a recording, by the time of each frame, with a home bar and without:
+  - The recording of the app of v3 shows the box behind the keyboard; the same check on the new app does not. While the keyboard closes, the box is never covered and never moves up, and once it is gone the box does not move. Here the keyboard includes its bar, if the bar stays, from the upper edge of the bar's buttons.
+  - The box goes down with the keyboard. In every frame its lower edge is near the higher of two places on the screen: the top of the keyboard, and where the box comes to rest. How many points above it may be is settled in `decisions.md` from a first recording, before the code; it is at most a third of the keyboard's height.
+  - The same with text in the box, with five lines, with a picture, while the teacher writes, and when **Send** closes the keyboard.
+  - The keyboard opening is as in v3: the last line stays above it, and a chat scrolled up does not jump.
+  - The new app is installed before Plato is upgraded: with the page of v3 it is no worse than the app of v3.
+  - A keyboard of another maker is recorded as not tested if the Simulator cannot have one.
+
+## Phase 3 — The release
+
+- [ ] T006 The release (plan: [Verification](plan.md#verification)). Needs T001–T005, and days the maintainer agrees to. In this order:
+  - SC-001, SC-002, SC-004 and SC-005 with the real model on the merged `main`, and SC-008. From here on the model, its version and every setting stay as they are.
+  - The maintainer's voice, once: the terms are right in at least 9 of 10 recordings, and at most 5 % of the characters are wrong. The chat they are played in also holds 5 blocks of 40 lines of code. The recordings and texts are deleted right after. If it misses, the release waits, and nothing is recorded again without asking her.
+  - The new phone app is uploaded, and the maintainer installs it. Then Plato is upgraded.
+  - SC-003 on the maintainer's computer with the plan's first recording, and once more right after the computer next starts.
+  - Not tested, and recorded as such: a real call, a real phone's microphone, and free speech.
+
+## Dependencies
+
+| Task | Needs                                             |
+| ---- | ------------------------------------------------- |
+| T001 | v3 T013, to merge                                 |
+| T002 | T001's decisions; T001, to merge                  |
+| T003 | T002                                              |
+| T004 | v3 T013, to merge; T003 for its lines on the chat |
+| T005 | the bar settled; v3 T013, to merge                |
+| T006 | T001–T005, days the maintainer agrees to          |
