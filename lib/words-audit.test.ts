@@ -10,7 +10,7 @@ import {
   swiftStrings,
   type Shown,
 } from "@/test/live-graph"
-import { looksLikeWords, shownStrings, type Seen } from "@/test/shown-strings"
+import { shownStrings, type Seen } from "@/test/shown-strings"
 
 // v2 T011, D135: nothing Plato shows says course, build or Library. Every
 // string of the live code is read: the files reachable by an import from a
