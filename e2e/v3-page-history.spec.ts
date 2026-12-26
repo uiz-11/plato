@@ -51,10 +51,16 @@ async function longChat(page: Page) {
   const { url } = await server.start()
   const id = await newChat(url, "page-subject-1")
   for (const turn of [1, 2, 3]) {
-    await post(`${url}/api/chat/${id}/say`, {
-      id: `page-message-${turn}`,
-      text: `Question ${turn}`,
-    })
+    // The answer before may show its last piece and not have ended yet: 409.
+    await expect
+      .poll(async () => {
+        const said = await post(`${url}/api/chat/${id}/say`, {
+          id: `page-message-${turn}`,
+          text: `Question ${turn}`,
+        })
+        return said.status
+      })
+      .toBe(200)
     // 45 pieces can take more than the usual 5 s on a busy machine.
     await expect
       .poll(
