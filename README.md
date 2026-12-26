@@ -97,7 +97,7 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
 
 - **Removing Plato in ChatGPT.** v3 does not use ChatGPT, but deleting the sign-in from the Mac does not end the permission at ChatGPT. To end it, open [ChatGPT's settings](https://chatgpt.com/settings) and remove Plato there. Do this only when v3 works: v2 needs the permission if you go back.
 
-- **Going back** after an upgrade, which stops the service, to the data and the release as they were before it. What was learned since stays in the renamed folder and is not merged. From the Plato folder:
+- **Going back** after an upgrade, which stops the service, to the data and the release as they were before it. What was learned since stays in the renamed folder and is not merged. First see that the new release was put in place: `readlink current` prints it, and `cat previous` prints the one before. If `current` is still the release from before the upgrade, its data was never touched, and `before-upgrade/` and `previous` are from an earlier upgrade: do not run the steps, since they would bring back that older data. To call off an upgrade that is still waiting, remove the links `next` and `ready`. From the Plato folder:
 
   ```sh
   [ -d before-upgrade ] && [ -f previous ] &&
