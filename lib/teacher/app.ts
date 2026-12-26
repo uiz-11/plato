@@ -8,7 +8,7 @@ import { testHooksEnabled } from "@/lib/test-hooks"
 import { dbPath, getDb } from "@/lib/db/client"
 import { backupRunning } from "@/lib/db/daily-backup"
 
-import { platoFolderOf } from "../tutor/staged-folder"
+import { platoFolderOf } from "../chat/staged-folder"
 import type { ChatDeps } from "./actions"
 import { PROGRAM } from "./claude"
 import { tick, type WorkerDeps } from "./worker"

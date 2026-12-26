@@ -6,7 +6,7 @@
 import type { Element } from "hast"
 import { createContext, useContext } from "react"
 
-import { Prose } from "@/components/plato/tutor/prose"
+import { Prose } from "@/components/plato/teacher/prose"
 
 import { CodeBlock, type CodeLabels } from "./code-block"
 

@@ -9,8 +9,8 @@ import { backupRunning } from "@/lib/db/daily-backup"
 import { lesson, subject } from "@/lib/db/schema"
 
 import type { Db } from "@/lib/db/client"
-import { failIfAsked, stopAt } from "../tutor/delete-hooks"
-import { wakeLesson } from "../tutor/events"
+import { failIfAsked, stopAt } from "../chat/delete-hooks"
+import { wakeLesson } from "../chat/events"
 
 import { abortChats } from "./actions"
 

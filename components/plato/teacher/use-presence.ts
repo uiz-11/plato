@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useRef } from "react"
 
-import { isGone } from "@/lib/tutor/gone"
+import { isGone } from "@/lib/chat/gone"
 
 export const SIGN_EVERY_MS = 20_000
 export const ACTIVE_FOR_MS = 5 * 60_000

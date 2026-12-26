@@ -35,7 +35,7 @@ const EXCEPTIONS: { file: string; has?: string; why: string }[] = [
     why: "the upgrade names the v1.6 tables and folders it copies and removes",
   },
   {
-    file: "lib/tutor/web.ts",
+    file: "lib/chat/web.ts",
     why: "the User-Agent sent to websites; kept whole by the plan",
   },
 ]
@@ -73,7 +73,7 @@ describe("the words Plato shows", () => {
     const files = [...liveFiles(ROOT, new Map(), false).files.keys()]
     expect(files).toContain("app/(shell)/page.tsx")
     expect(files).toContain("lib/words/list.ts")
-    expect(files).toContain("lib/tutor/same-page.ts")
+    expect(files).toContain("lib/chat/same-page.ts")
     // A removed route's component is nobody's.
     expect(files).not.toContain("components/plato/course-card.tsx")
     // With start-up, the files only `await import(...)` reaches are read too.
@@ -165,7 +165,7 @@ const WORDS_EXCEPTIONS: { file: string; text: string; why: string }[] = [
     why: "B15: the app's name",
   },
   ...[
-    "components/plato/tutor/use-presence.ts",
+    "components/plato/teacher/use-presence.ts",
     "components/plato/teacher/new-subject.tsx",
     "components/plato/clear-gone-drafts.tsx",
     "components/plato/teacher/use-chat-send.ts",

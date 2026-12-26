@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Db } from "@/lib/db/client"
-import { setDeleteHooks } from "@/lib/tutor/delete-hooks"
+import { setDeleteHooks } from "@/lib/chat/delete-hooks"
 import { oneChat } from "@/test/chat-rows"
 import { createTestDb } from "@/test/db"
 

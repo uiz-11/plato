@@ -5,7 +5,7 @@ import { draftKey } from "./draft"
 import { draftStore } from "./draft-store"
 import { pictureStore } from "./picture-store"
 
-/** The body of the 404 that `lib/tutor/actions.ts` answers for a missing lesson. */
+/** The body of the 404 that the chat's actions answers for a missing chat. */
 export const GONE_ERROR = "No such lesson"
 
 /**

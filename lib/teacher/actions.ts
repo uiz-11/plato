@@ -9,8 +9,8 @@ import { and, desc, eq, isNotNull, lt } from "drizzle-orm"
 
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, subject, turn } from "@/lib/db/schema"
-import { wakeLesson } from "@/lib/tutor/events"
-import { countText } from "@/lib/tutor/text-count"
+import { wakeLesson } from "@/lib/chat/events"
+import { countText } from "@/lib/chat/text-count"
 
 import {
   insertPiece,

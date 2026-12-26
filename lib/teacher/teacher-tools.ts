@@ -14,10 +14,10 @@ import {
   MAX_TEXT,
   PIECE_SCHEMAS,
   type Piece,
-} from "@/lib/tutor/pieces"
-import { htmlToText } from "@/lib/tutor/quotes"
-import { pageKey } from "@/lib/tutor/same-page"
-import { fetchPublic, WebError } from "@/lib/tutor/web"
+} from "@/lib/chat/pieces"
+import { htmlToText } from "@/lib/chat/quotes"
+import { pageKey } from "@/lib/chat/same-page"
+import { fetchPublic, WebError } from "@/lib/chat/web"
 
 import {
   editMemory,

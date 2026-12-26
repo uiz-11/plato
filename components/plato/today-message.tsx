@@ -5,7 +5,7 @@
 import { useEffect } from "react"
 import { toast } from "sonner"
 
-import { takeTodayMessage } from "@/lib/tutor/today-message"
+import { takeTodayMessage } from "@/lib/chat/today-message"
 
 /** Shows `text` on Today now. One id: a second message replaces the first (D47). */
 export function showTodayMessage(text: string): void {

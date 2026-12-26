@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 
-import type { Arrow, Box, Look } from "@/lib/tutor/pieces"
+import type { Arrow, Box, Look } from "@/lib/chat/pieces"
 import { BOX_H, WORDS_H, layoutDiagram, lineOf } from "@/lib/diagram/layout"
 
 import { useWords } from "@/components/plato/words"

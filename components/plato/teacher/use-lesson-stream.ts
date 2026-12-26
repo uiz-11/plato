@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef, type Dispatch } from "react"
 
-import type { EntryView, PageAction, StateView } from "@/lib/tutor/page-state"
+import type { EntryView, PageAction, StateView } from "@/lib/chat/page-state"
 
 export const RETRY_MS = 3_000
 export const SILENT_MS = 25_000

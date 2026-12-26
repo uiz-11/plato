@@ -1,8 +1,7 @@
-
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
-import { Prose, proseTree } from "@/components/plato/tutor/prose"
+import { Prose, proseTree } from "@/components/plato/teacher/prose"
 
 import { ChatProse, source } from "./chat-prose"
 

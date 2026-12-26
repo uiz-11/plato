@@ -314,3 +314,4 @@ The page's half:
 ## T010 — The old code
 
 - **D130** The live code first stops calling into the old code, and then the old code goes with its tests. A call that only reached work nothing starts in v3 is removed: stopping the old calls and jobs of a deleted subject, closing lookups at a restart, and the citations in a lesson's state. What the chat still does moves next to it: the learner's presence, and naming the subject. Tables, columns and migrations stay as they are. A test of something that stays builds its rows itself, without the old seed.
+- **D131** What is still used moves out of the folders named `tutor`: `lib/tutor` to `lib/chat`, and `components/plato/tutor` into `components/plato/teacher`. The move is a commit of its own, with nothing but paths and the comments that name them. The two settings files that `lib/env.ts` imports stay until they go with the other old settings.

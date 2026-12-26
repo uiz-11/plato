@@ -4,7 +4,7 @@ import { lesson } from "@/lib/db/schema"
 import { oneChat } from "@/test/chat-rows"
 import { createTestDb } from "@/test/db"
 
-import { wakeLesson } from "../tutor/events"
+import { wakeLesson } from "../chat/events"
 import { lessonEventStream } from "./stream"
 
 // The stream's `deleted` event (v2.3 D41): sent, then the end, once the

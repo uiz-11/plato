@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { Box } from "@/lib/tutor/pieces"
+import type { Box } from "@/lib/chat/pieces"
 import { words } from "@/lib/words"
 
 import { diagramName } from "./diagram"

@@ -14,8 +14,8 @@ import {
   type LessonFailure,
 } from "@/lib/db/schema"
 
-import { wakeLesson } from "../tutor/events"
-import type { Piece } from "../tutor/pieces"
+import { wakeLesson } from "../chat/events"
+import type { Piece } from "../chat/pieces"
 
 export interface LessonState {
   writing: boolean

@@ -1,7 +1,7 @@
 // Sends a message with pictures (v3 D88, D98). `fetch` does not say how much
 // has left the device, and an upload may take longer than an answer may.
 
-import type { BoxPicture } from "@/lib/tutor/picture-store"
+import type { BoxPicture } from "@/lib/chat/picture-store"
 
 /** An upload that moves nothing for this long, or no answer after it, failed. */
 export const STILL_MS = 5_000

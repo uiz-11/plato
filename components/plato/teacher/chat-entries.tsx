@@ -6,9 +6,9 @@
 
 import { memo, useMemo, type ReactNode } from "react"
 
-import { Diagram } from "@/components/plato/tutor/diagram"
+import { Diagram } from "@/components/plato/teacher/diagram"
 import { useLanguage, useWords } from "@/components/plato/words"
-import type { Arrow, Box } from "@/lib/tutor/pieces"
+import type { Arrow, Box } from "@/lib/chat/pieces"
 import { dayEn, dayZh } from "@/lib/words/format"
 import { keepEnd } from "@/lib/words/fit"
 import { langOf } from "@/lib/words/lang"

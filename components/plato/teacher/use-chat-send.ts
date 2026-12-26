@@ -6,11 +6,11 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from "react"
 
-import { draftKey, idFor, isSent, type SendId } from "@/lib/tutor/draft"
-import type { DraftStore } from "@/lib/tutor/draft-store"
-import { isGone } from "@/lib/tutor/gone"
-import type { PageAction } from "@/lib/tutor/page-state"
-import type { PictureStore } from "@/lib/tutor/picture-store"
+import { draftKey, idFor, isSent, type SendId } from "@/lib/chat/draft"
+import type { DraftStore } from "@/lib/chat/draft-store"
+import { isGone } from "@/lib/chat/gone"
+import type { PageAction } from "@/lib/chat/page-state"
+import type { PictureStore } from "@/lib/chat/picture-store"
 
 import type { ChatEntry, ChatState } from "./chat-view"
 import { sendPictures } from "./send-pictures"

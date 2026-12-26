@@ -9,7 +9,7 @@ import { userInfo } from "node:os"
 import { join, resolve } from "node:path"
 import { createInterface } from "node:readline"
 
-import { MAX_TEXT } from "@/lib/tutor/pieces"
+import { MAX_TEXT } from "@/lib/chat/pieces"
 
 import { readProfile, type Profile } from "./profile"
 

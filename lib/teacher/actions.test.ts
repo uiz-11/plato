@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { openDb, type Db } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
 import { entry, lesson, subject, turn } from "@/lib/db/schema"
-import { setDeleteHooks } from "@/lib/tutor/delete-hooks"
+import { setDeleteHooks } from "@/lib/chat/delete-hooks"
 import { teacherWorld, TEACHER, type Script, type Start } from "@/test/teacher"
 
 import {

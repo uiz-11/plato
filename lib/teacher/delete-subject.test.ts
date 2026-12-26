@@ -31,10 +31,10 @@ import {
 import { COURSE_TABLES } from "@/lib/upgrade/courses"
 import { createTestDb } from "@/test/db"
 
-import { deleteHooks, setDeleteHooks, stopAt } from "../tutor/delete-hooks"
+import { deleteHooks, setDeleteHooks, stopAt } from "../chat/delete-hooks"
 import { deleteSubject } from "./delete-subject"
 import { listSubjects } from "./subjects"
-import { onLessonChange } from "../tutor/events"
+import { onLessonChange } from "../chat/events"
 
 // Deleting a subject on the server (v2.3 T001; plan: What goes, Leaving
 // nothing in the file, Stopping the subject's work, Deleting; decisions D1 to
