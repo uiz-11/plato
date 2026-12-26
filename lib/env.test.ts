@@ -106,7 +106,6 @@ describe("PLATO_SERVICE", () => {
       []
     )
   })
-
 })
 
 describe("the teacher's settings", () => {
