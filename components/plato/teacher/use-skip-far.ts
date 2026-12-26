@@ -54,17 +54,13 @@ export function useSkipFar(
     const area = areaRef.current
     if (!area) return
     let width = area.clientWidth
-    // One on the screen can still change its height. Only those are believed:
+    // One that is drawn can still change its height. It is read from the box:
     // for one not drawn, WebKit can report the height it had at the old width.
     const sizes = new ResizeObserver((seen) => {
-      const view = area.getBoundingClientRect()
-      for (const { target } of seen) {
-        const at = target.getBoundingClientRect()
-        if (at.bottom > view.top && at.top < view.bottom)
-          keep(target as HTMLElement, at.height)
-      }
+      for (const { target } of seen)
+        keep(target as HTMLElement, target.getBoundingClientRect().height)
     })
-    // Half a screen above and below: before the learner gets there.
+    // As far as a picture is fetched (D99): one in a skipped message is not.
     const near = new IntersectionObserver(
       (seen) => {
         for (const { target, isIntersecting } of seen) {
@@ -74,7 +70,7 @@ export function useSkipFar(
           skip(el)
         }
       },
-      { root: area, rootMargin: "50% 0px" }
+      { root: area, rootMargin: "800px 0px" }
     )
     const both = { sizes, near }
     watching.current = both

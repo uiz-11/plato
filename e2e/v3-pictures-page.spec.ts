@@ -173,6 +173,8 @@ test("a picture is seen before it is sent, can be removed, and goes with or with
   await choose(page, [pngFile(200, 100), pngFile(100, 200, "b.png")])
   await expect(inBox(page)).toHaveCount(2)
   await expect(sendButton(page)).toBeEnabled()
+  // Emptied, so that the same file can be chosen again.
+  await expect(page.locator("[data-slot=chat-files]")).toHaveValue("")
   await removeButtons(page).first().click()
   await expect(inBox(page)).toHaveCount(1)
   await box(page).fill("What is this?")
@@ -957,6 +959,13 @@ test("one picture is whole and in its place, several are small, and a press show
     .toBe(2000)
   expect(full).toHaveLength(1)
   const view = page.viewportSize()!
+  // In the middle of the screen.
+  await expect
+    .poll(async () => {
+      const at = (await large.boundingBox())!
+      return Math.abs(at.x + at.width / 2 - view.width / 2)
+    })
+    .toBeLessThan(2)
   const tall = Math.min(view.height - 32, ((view.width - 32) * 2000) / 923)
   await expect
     .poll(async () => (await large.boundingBox())!.height)

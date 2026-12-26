@@ -64,14 +64,9 @@ const kept = (page: Page) =>
     for (const e of list) {
       const at = e.getBoundingClientRect()
       const skips = e.style.contentVisibility === "auto"
-      if (at.bottom > view.top && at.top < view.bottom && skips) wrong++
-      // Farther than a whole screen.
-      if (
-        (at.bottom < view.top - view.height ||
-          at.top > view.bottom + view.height) &&
-        !skips
-      )
-        wrong++
+      // Within 800 px nothing is cut off and pictures are fetched; beyond, skip.
+      const away = Math.max(view.top - at.bottom, at.top - view.bottom)
+      if (away < 750 ? skips : away > 850 && !skips) wrong++
     }
     const said = list.map((e) => parseFloat(e.style.containIntrinsicBlockSize))
     const were = list.map((e) => e.style.contentVisibility)
@@ -109,7 +104,9 @@ test("each message keeps its own height, also in a new width and with earlier on
   await page.setViewportSize({ width: 360, height: 700 })
   await page.waitForTimeout(500)
   await exact(page, 50)
-  await entries(page).evaluate((e) => (e.scrollTop = 0))
+  // The first one here loses its time when the answer's start comes above it.
+  // It is checked while it is still far above the screen.
+  await entries(page).evaluate((e) => (e.scrollTop = 1.9 * e.clientHeight))
   await expect.poll(() => all(page).count()).toBeGreaterThan(50)
   await exact(page, await all(page).count())
 })
