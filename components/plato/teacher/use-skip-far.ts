@@ -7,6 +7,9 @@
 
 import { useLayoutEffect, useRef, type RefObject } from "react"
 
+/** How far from the screen is still near: it is drawn, and pictures fetched. */
+export const NEAR = "800px 0px"
+
 const all = (area: HTMLElement) =>
   area.querySelectorAll<HTMLElement>("[data-entry]")
 
@@ -60,7 +63,7 @@ export function useSkipFar(
       for (const { target } of seen)
         keep(target as HTMLElement, target.getBoundingClientRect().height)
     })
-    // As far as a picture is fetched (D99): one in a skipped message is not.
+    // A picture in a skipped message is not fetched, so both go as far (D99).
     const near = new IntersectionObserver(
       (seen) => {
         for (const { target, isIntersecting } of seen) {
@@ -70,7 +73,7 @@ export function useSkipFar(
           skip(el)
         }
       },
-      { root: area, rootMargin: "800px 0px" }
+      { root: area, rootMargin: NEAR }
     )
     const both = { sizes, near }
     watching.current = both

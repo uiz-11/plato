@@ -16,6 +16,7 @@ import { useWords } from "@/components/plato/words"
 import type { Size } from "@/lib/teacher/limits"
 
 import { BASE } from "./use-chat-send"
+import { NEAR } from "./use-skip-far"
 
 export interface SentPicture extends Size {
   id: number
@@ -23,7 +24,6 @@ export interface SentPicture extends Size {
 
 /** The most one picture of a message fills. */
 const MOST = { width: 330, height: 320 }
-const NEAR = "800px 0px"
 
 const address = (chatId: string, id: number) =>
   `${BASE}/${encodeURIComponent(chatId)}/pictures/${id}`
