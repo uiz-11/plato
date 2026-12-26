@@ -25,7 +25,6 @@ const quiet: StateView = {
   subjectName: "Istio",
   number: 1,
   started: true,
-  cites: {},
 }
 const start = (): PageState => ({ entries: [], state: quiet, lost: false })
 

@@ -11,14 +11,12 @@ import rehypeKatex from "rehype-katex"
 import remarkMath from "remark-math"
 import remarkParse from "remark-parse"
 import remarkRehype from "remark-rehype"
-import { unified, type Plugin } from "unified"
+import { unified } from "unified"
 import { visit } from "unist-util-visit"
 
 import { DisplayMath } from "@/components/plato/display-math"
 import { cn } from "@/lib/utils"
 import { langBlocks } from "@/lib/words/rehype-lang"
-
-import { SourceMark } from "./source-mark"
 
 const FLOW = new Set(["root", "blockquote", "listItem"])
 
@@ -49,69 +47,28 @@ function plainWords() {
   }
 }
 
-const CITE = /\[([fk]\d+)\]/g
-
-/**
- * A fact's id in square brackets, such as [f3], becomes a mark for the source
- * number; the page draws it only if the lesson's material has that fact, so
- * an id that is not there is removed (D125). Code is left as written.
- */
-function citations() {
-  return (tree: MdastRoot) => {
-    visit(tree, "text", (node, index, parent: Parents | undefined) => {
-      if (!parent || index === undefined || !CITE.test(node.value)) return
-      CITE.lastIndex = 0
-      const out: Nodes[] = []
-      let from = 0
-      for (const m of node.value.matchAll(CITE)) {
-        if (m.index > from)
-          out.push({ type: "text", value: node.value.slice(from, m.index) })
-        out.push({
-          type: "emphasis",
-          children: [],
-          data: { hName: "span", hProperties: { "data-cite": m[1] } },
-        } as never)
-        from = m.index + m[0].length
-      }
-      if (from < node.value.length)
-        out.push({ type: "text", value: node.value.slice(from) })
-      parent.children.splice(index, 1, ...(out as never[]))
-      return index + out.length
-    })
-  }
-}
-
-const reader = (marks: Plugin<[], MdastRoot>) =>
-  unified()
-    .use(remarkParse)
-    // A single $ is always a dollar sign: "$5 and $6" is money.
-    .use(remarkMath, { singleDollarTextMath: false })
-    .use(plainWords)
-    .use(marks)
-    .use(remarkRehype)
-    // A formula KaTeX cannot read stays as its source, in the text's colour.
-    .use(rehypeKatex, { throwOnError: false, errorColor: "inherit" })
-    // Each block carries its language, so Chinese marks and English ones are
-    // drawn in their own face (v2.1 D43).
-    .use(langBlocks)
-    .freeze()
-
-const lessonReader = reader(citations)
-/** A chat has no sources: square brackets stay as written. */
-const plainReader = reader(() => {})
+const reader = unified()
+  .use(remarkParse)
+  // A single $ is always a dollar sign: "$5 and $6" is money.
+  .use(remarkMath, { singleDollarTextMath: false })
+  .use(plainWords)
+  .use(remarkRehype)
+  // A formula KaTeX cannot read stays as its source, in the text's colour.
+  .use(rehypeKatex, { throwOnError: false, errorColor: "inherit" })
+  // Each block carries its language, so Chinese marks and English ones are
+  // drawn in their own face (v2.1 D43).
+  .use(langBlocks)
+  .freeze()
 
 /** The tree of a piece's Markdown. */
-export function proseTree(markdown: string, cites = true): HastRoot {
-  const processor = cites ? lessonReader : plainReader
-  return processor.runSync(processor.parse(markdown)) as HastRoot
+export function proseTree(markdown: string): HastRoot {
+  return reader.runSync(reader.parse(markdown)) as HastRoot
 }
 
 const components = {
   span: (props: ComponentProps<"span"> & { node?: Element }) => {
     const { node, ...rest } = props
     void node
-    const fact = (rest as Record<string, unknown>)["data-cite"]
-    if (typeof fact === "string") return <SourceMark fact={fact} />
     return typeof rest.className === "string" &&
       rest.className.split(" ").includes("katex-display") ? (
       <DisplayMath {...rest} />
@@ -125,18 +82,15 @@ export function Prose({
   children,
   className,
   pre,
-  cites,
 }: {
   children: string
   className?: string
-  /** How the chat draws a block of code (v3 T005); lessons give none. */
+  /** How the chat draws a block of code (v3 T005). */
   pre?: ComponentType<{ node: Element }>
-  /** False where there are no sources to number. */
-  cites?: boolean
 }): ReactNode {
   return (
     <div className={cn("plato-prose", className)}>
-      {toJsxRuntime(proseTree(children, cites), {
+      {toJsxRuntime(proseTree(children), {
         Fragment,
         jsx,
         jsxs,
