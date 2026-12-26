@@ -94,8 +94,14 @@ test("each message keeps its own height, also in a new width and with earlier on
   await page.addStyleTag({
     content: "[data-entry] * { line-height: 40px !important }",
   })
+  // From a file: Linux has no font of the computer's to name.
+  await page.route("**/late.woff2", (route) =>
+    route.fulfill({
+      path: "node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2",
+    })
+  )
   await page.evaluate(async () => {
-    const font = new FontFace("late", "local(Arial)")
+    const font = new FontFace("late", "url(/late.woff2)")
     document.fonts.add(font)
     await font.load()
   })
