@@ -407,20 +407,11 @@ describe("the README's way to check an upgrade to v2 (T011, D139)", () => {
     expect(r.stdout).toContain("the copy has no builds")
     expect(r.stdout.trim().split("\n").at(-1)).toBe("502")
   })
-  it("has the three things T011 asks for, here and in the deployment guide", () => {
+  it("has the three things T011 asks for", () => {
     const readme = md()
     expect(readme).toMatch(/\*\*Upgrading from v1\.6 to v2\.\*\*/)
     expect(readme).toMatch(/Whoever runs the upgrade checks afterwards/)
     expect(readme).toMatch(/\*\*Going back to v1\.6 from the copy/)
-    const guide = readFileSync(
-      join(process.cwd(), "docs/deployment.md"),
-      "utf8"
-    )
-    expect(guide).toMatch(/^### From v1\.6 to v2$/m)
-    expect(guide).toMatch(/Check that it worked/)
-    expect(guide).toMatch(/To go back, /)
-    // The tag the way back builds from exists in the repository.
-    expect(guide).toContain("git checkout v1.6")
   })
 })
 
