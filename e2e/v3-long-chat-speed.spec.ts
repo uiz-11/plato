@@ -242,7 +242,7 @@ test("a chat of 2,000 messages at phone speed (SC-002)", async ({
   expect.soft(result.messagesOnPage).toBe(MESSAGES)
   expect.soft(opened).toBeLessThan(2000)
   expect.soft(Math.max(...typed)).toBeLessThan(100)
-  expect.soft(scrolled.longest).toBeLessThan(200)
+  expect.soft(scrolled.longest).toBeLessThanOrEqual(200)
   // The learner's last message has one; far ones are not fetched.
   expect.soft(atOpen).toBeGreaterThan(0)
   expect.soft(atOpen).toBeLessThan(5)

@@ -25,6 +25,16 @@ function endOf(area: HTMLElement, id: number) {
   return el ? el.offsetTop + el.offsetHeight : null
 }
 
+/**
+ * A part goes onto the page in two halves, the newer first, with a frame
+ * between: laid out at once, 50 messages stop the scrolling of a long chat.
+ */
+const HALF = PART / 2
+
+/** Once the frame that is due has been drawn. */
+const drawn = () =>
+  new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)))
+
 export function useEarlier({
   chatId,
   entries,
@@ -45,6 +55,19 @@ export function useEarlier({
   const busy = useRef(false)
   const first = entries[0]?.id
   const anchor = useRef<{ id: number; end: number } | null>(null)
+  /** Called when what was added above is on the page. */
+  const added = useRef<() => void>(null)
+
+  /** Adds above `top`, the topmost message held, and notes where that one is. */
+  const add = useCallback(
+    (top: number, messages: EntryView[]) => {
+      const el = areaRef.current
+      const end = el && endOf(el, top)
+      if (end !== null) anchor.current = { id: top, end }
+      dispatch({ type: "earlier", entries: messages })
+    },
+    [areaRef, dispatch]
+  )
 
   const load = useCallback(async () => {
     if (busy.current || first === undefined) return
@@ -59,10 +82,17 @@ export function useEarlier({
       )
       if (!res.ok) throw new Error()
       const { messages } = (await res.json()) as { messages: EntryView[] }
-      const el = areaRef.current
-      const end = el && endOf(el, first)
-      if (end !== null) anchor.current = { id: first, end }
-      dispatch({ type: "earlier", entries: messages })
+      // All that follows waits for the second half: `busy` too, or the first
+      // one's new top would ask for these again.
+      const rest = messages.length - HALF
+      if (rest > 0) {
+        const there = new Promise<void>((done) => (added.current = done))
+        add(first, messages.slice(rest))
+        await there
+        await drawn()
+        // Measured anew: the learner may have scrolled meanwhile.
+        add(messages[rest].id, messages.slice(0, rest))
+      } else add(first, messages)
       if (messages.length < PART) setStart(true)
     } catch {
       setFailed(true)
@@ -70,7 +100,7 @@ export function useEarlier({
       busy.current = false
       setLoading(false)
     }
-  }, [areaRef, chatId, dispatch, first])
+  }, [add, chatId, first])
 
   /** Loads once less than two screens are left above; not again after a failure. */
   const near = useCallback(() => {
@@ -82,6 +112,8 @@ export function useEarlier({
   useLayoutEffect(() => {
     const el = areaRef.current
     const held = anchor.current
+    added.current?.()
+    added.current = null
     if (!el || !held) return
     anchor.current = null
     const end = endOf(el, held.id)
