@@ -13,24 +13,24 @@ npm run dev                # http://localhost:3000, database at ./plato.db
 
 With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no passcode gate; setting one requires the other.
 
-| Command                                         | What it does                                                 |
-| ----------------------------------------------- | ------------------------------------------------------------ |
-| `npm run lint`, `npm run typecheck`, `npm test` | ESLint, TypeScript, Vitest                                   |
-| `npm run build`                                 | The standalone server in `.next/standalone/`                 |
-| `npm run e2e`                                   | Playwright against the built standalone server (build first) |
-| `npm run db:backup`, `npm run db:restore`       | See [Backups](#backups)                                      |
+| Command | What it does |
+|---|---|
+| `npm run lint`, `npm run typecheck`, `npm test` | ESLint, TypeScript, Vitest |
+| `npm run build` | The standalone server in `.next/standalone/` |
+| `npm run e2e` | Playwright against the built standalone server (build first) |
+| `npm run db:backup`, `npm run db:restore` | See [Backups](#backups) |
 
 ### The phone app
 
 `ios/` holds the iPhone app: Plato's pages in a web view, with its own "Can't reach Plato" page. It needs a Mac with Xcode 27.2 and its iOS 27.2 Simulator.
 
-| Command                        | What it does                                                                                                                                                                                               |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ios/test.sh`                  | The UI tests on the Simulator, against a fake Plato. Takes `xcodebuild` arguments, such as `-only-testing:PlatoUITests/SourcesTests`                                                                       |
-| `ios/copy-host-test.sh`        | A build without a usable address fails and says why                                                                                                                                                        |
-| `ios/check-release.sh`         | Nothing made for the tests is in a Release build                                                                                                                                                           |
+| Command | What it does |
+|---|---|
+| `ios/test.sh` | The UI tests on the Simulator, against a fake Plato. Takes `xcodebuild` arguments, such as `-only-testing:PlatoUITests/SourcesTests` |
+| `ios/copy-host-test.sh` | A build without a usable address fails and says why |
+| `ios/check-release.sh` | Nothing made for the tests is in a Release build |
 | `ios/upload.sh <build number>` | Builds the app, signs it and uploads it to TestFlight. `--no-upload` stops before that. Someone new in the test group first accepts the invitation sent by email; TestFlight shows the app only after that |
-| `ios/upload-test.sh`           | The upload stops when something is missing or wrong. Sends nothing                                                                                                                                         |
+| `ios/upload-test.sh` | The upload stops when something is missing or wrong. Sends nothing |
 
 The address the app opens is one line in `ios/plato-host.txt`, which git ignores: the computer's private-network name. `ios/test.sh` and `ios/check-release.sh` write a placeholder when the file is missing; a build from Xcode fails without it.
 
@@ -38,18 +38,18 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 
 ## Environment
 
-| Variable                                                  | Required                                                                   | Purpose                                                                                                                                                                                                                                      |
-| --------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PLATO_DB_PATH`                                           | production (absolute)                                                      | The SQLite file. The Mac service sets `data/plato.db` in its folder. Development defaults to `plato.db`.                                                                                                                                     |
-| `PLATO_PASSCODE` (≥ 20 characters), `PLATO_COOKIE_SECRET` | production                                                                 | The passcode gate; the passcode is also accepted as a bearer token                                                                                                                                                                           |
-| `PLATO_TIME_ZONE`                                         | no (default `UTC`)                                                         | The learner's IANA time zone. A day starts at 04:00 local time.                                                                                                                                                                              |
-| `PLATO_BUILT_DIR`                                         | no (default `built/` beside `PLATO_DB_PATH`; absolute in production)       | Where v1.6 kept the courses it built. v2 builds none; backups and the upgrade from v1.6 read it. Keep it on the same disk as the database.                                                                                                   |
-| `PLATO_CREDENTIALS_DIR`                                   | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | Where v2 kept the ChatGPT sign-in. v3 only deletes the sign-in files in it, and the folder if nothing else is there. Backups never include it.                                                                                               |
-| `PLATO_BACKUP_CHECK_MS`                                   | tests only                                                                 | With the service and `PLATO_TEST_HOOKS=1`, how often it looks for a day without a backup, in ms (default 600000). Refused without test hooks.                                                                                                |
-| `PLATO_SERVICE`                                           | no (`1` or unset)                                                          | Set only by the always-on service on the maintainer's own computer. Needs `HOSTNAME=127.0.0.1`.                                                                                                                                              |
-| `PLATO_TEST_HOOKS`                                        | tests only                                                                 | Never set it on a deployed instance                                                                                                                                                                                                          |
-| `PLATO_TEACHER`                                           | no                                                                         | The name of the Claude Code agent that teaches (`~/.claude/agents/<name>.md`). Small letters, digits, `_` and `-`. Without it a message gets no answer. See **The teacher** under [Always-on service on a Mac](#always-on-service-on-a-mac). |
-| `PLATO_CLAUDE`                                            | no (default `/opt/homebrew/bin/claude`)                                    | The full path of the `claude` program.                                                                                                                                                                                                       |
+| Variable | Required | Purpose |
+|---|---|---|
+| `PLATO_DB_PATH` | production (absolute) | The SQLite file. The Mac service sets `data/plato.db` in its folder. Development defaults to `plato.db`. |
+| `PLATO_PASSCODE` (≥ 20 characters), `PLATO_COOKIE_SECRET` | production | The passcode gate; the passcode is also accepted as a bearer token |
+| `PLATO_TIME_ZONE` | no (default `UTC`) | The learner's IANA time zone. A day starts at 04:00 local time. |
+| `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where v1.6 kept the courses it built. v2 builds none; backups and the upgrade from v1.6 read it. Keep it on the same disk as the database. |
+| `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | Where v2 kept the ChatGPT sign-in. v3 only deletes the sign-in files in it, and the folder if nothing else is there. Backups never include it. |
+| `PLATO_BACKUP_CHECK_MS` | tests only | With the service and `PLATO_TEST_HOOKS=1`, how often it looks for a day without a backup, in ms (default 600000). Refused without test hooks. |
+| `PLATO_SERVICE` | no (`1` or unset) | Set only by the always-on service on the maintainer's own computer. Needs `HOSTNAME=127.0.0.1`. |
+| `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
+| `PLATO_TEACHER` | no | The name of the Claude Code agent that teaches (`~/.claude/agents/<name>.md`). Small letters, digits, `_` and `-`. Without it a message gets no answer. See **The teacher** under [Always-on service on a Mac](#always-on-service-on-a-mac). |
+| `PLATO_CLAUDE` | no (default `/opt/homebrew/bin/claude`) | The full path of the `claude` program. |
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests.
 
@@ -77,7 +77,6 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
   Whoever runs the upgrade checks afterwards that it worked, from the Plato folder, and tells the learner if it did not. The release that `current` names is the new one, Plato answers, the copy is whole, and ChatGPT is still connected (Settings shows **Connected**):
 
   <!-- upgrade-check:begin -->
-
   ```sh
   readlink current
   C="$(ls -d data/backups/before-v2-????????-?????? | sort | tail -1)" &&
@@ -86,7 +85,6 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
     done
   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/unlock
   ```
-
   <!-- upgrade-check:end -->
 
   The first line prints the release, the loop prints nothing, and the last prints `200`. With any other result, go back with one of the two ways below, and do not start the new release again before the cause is known.
@@ -117,7 +115,6 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
 - **Going back to v1.6 from the copy v2's first start made.** v2 makes `data/backups/before-v2-<time>/` (the database, `built/`, `course-sources/` and `builds/` as v1.6 left them, and `release.txt` with the v1.6 release's name) before it removes the courses, and keeps it 30 learning days. Use it when `before-upgrade/` is gone, or has already been replaced. The newer data stays in the renamed folder and is not merged. From the Plato folder, with `<checkout>` as above:
 
   <!-- going-back-v2:begin -->
-
   ```sh
   C="$(ls -d data/backups/before-v2-????????-?????? 2>/dev/null | sort | tail -1)" &&
     [ -n "$C" ] && [ -f "$C/plato.db" ] && [ -f "$C/release.txt" ] &&
@@ -136,7 +133,6 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
     ln -sfn "releases/$R" current &&
     bash <checkout>/scripts/mac/service.sh start
   ```
-
   <!-- going-back-v2:end -->
 
   Each step runs only if the one before it worked. With no `before-v2-` copy, a copy with no `release.txt` (made from a restored backup, which names no release) or a release folder that is gone, nothing is touched: go back by hand, or restore a backup. If a step fails, stop there and look at the folder before anything else. The copy was made from the database before v2's migrations, so only a release that reads the same data (v1.6) can open it.
