@@ -8,8 +8,6 @@
 // ones aside as `….pre-restore-<timestamp>`, so restart the server
 // afterwards, within an hour: an older staged restore is ignored. To cancel,
 // delete the staged files.
-// The image ships this script: inside the container run
-// `node scripts/db-restore.ts <backup>`, then restart the container.
 
 import { join, resolve } from "node:path"
 

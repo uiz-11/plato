@@ -140,7 +140,7 @@ const read = (f: string, overrides: Overrides) =>
 /** A file's text without its comments, for `.ts`, `.mjs` and `.sh` alike. */
 function code(f: string, text: string): string {
   if (f.endsWith(".md")) return text
-  if (f.endsWith(".sh") || f === "Dockerfile" || f.endsWith(".yml"))
+  if (f.endsWith(".sh") || f.endsWith(".yml"))
     return text
       .split("\n")
       .filter((l) => !/^\s*#/.test(l))
@@ -175,7 +175,7 @@ function namedIn(file: string, by: string, text: string): boolean {
   return names.some((n) => kept.includes(n))
 }
 
-/** The commands that run something: `package.json`'s scripts, the image's and CI's steps, the Mac scripts. */
+/** The commands that run something: `package.json`'s scripts, CI's steps, the Mac scripts. */
 function runnerTexts(overrides: Overrides): { kind: string; text: string }[] {
   const out: { kind: string; text: string }[] = []
   const pkg = JSON.parse(read("package.json", overrides)) as {
@@ -183,10 +183,6 @@ function runnerTexts(overrides: Overrides): { kind: string; text: string }[] {
   }
   for (const v of Object.values(pkg.scripts))
     out.push({ kind: "package.json", text: v })
-  const docker = read("Dockerfile", overrides).replace(/\\\n/g, " ")
-  for (const l of docker.split("\n"))
-    if (/^(RUN|CMD|ENTRYPOINT)\b/.test(l))
-      out.push({ kind: "Dockerfile", text: l })
   for (const wf of walk(join(ROOT, ".github/workflows"))) {
     const lines = read(wf, overrides).split("\n")
     for (let i = 0; i < lines.length; i++) {
@@ -323,7 +319,6 @@ export function audit(overrides: Overrides = new Map()) {
   const keptTexts = [
     ...[...withTests.seen].filter((f) => f !== "lib/unused-files.test.ts"),
     ...CONFIGS,
-    "Dockerfile",
     "package.json",
     ...walk(join(ROOT, ".github/workflows")),
     ...walk(join(ROOT, "scripts/mac")).filter((f) => f.endsWith(".sh")),

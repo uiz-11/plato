@@ -1,10 +1,10 @@
-import { mkdtempSync, mkdirSync, rmSync, statSync } from "node:fs"
+import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { checkEnvOrExit, startupProblems, startupWarnings } from "./env"
+import { checkEnvOrExit, startupProblems } from "./env"
 
 let dir: string
 beforeEach(() => {
@@ -106,12 +106,6 @@ describe("PLATO_SERVICE", () => {
       []
     )
   })
-
-  it("gives no warning about mounted volumes", () => {
-    mkdirSync(join(dir, "data"))
-    expect(startupWarnings(production())).not.toEqual([])
-    expect(startupWarnings(service())).toEqual([])
-  })
 })
 
 describe("the teacher's settings", () => {
@@ -132,72 +126,6 @@ describe("the teacher's settings", () => {
     expect(problems({ PLATO_CLAUDE: "claude" })).toEqual([
       expect.stringMatching(/PLATO_CLAUDE must be a full path/),
     ])
-  })
-})
-
-describe("startupWarnings", () => {
-  it("warns in production when the database is not on a mounted volume", () => {
-    // A temp directory is on the same device as its parent.
-    mkdirSync(join(dir, "data"))
-    const [warning] = startupWarnings(production())
-    expect(warning).toMatch(/not on its own mounted volume/)
-    expect(warning).toContain(join(dir, "data"))
-  })
-
-  it("warns when the built courses are not on a mounted volume", () => {
-    // /dev/shm stands in for the database's mounted volume. Nothing is
-    // written: the check only reads devices.
-    if (statSync("/dev/shm").dev === statSync("/").dev) return
-    if (statSync(dir).dev !== statSync("/").dev) return // tmp is a mount here
-    const env = { ...production(), PLATO_DB_PATH: "/dev/shm/plato.db" }
-    expect(startupWarnings(env)).toEqual([])
-    // Its own volume is fine; the container's filesystem is not.
-    expect(
-      startupWarnings({ ...env, PLATO_BUILT_DIR: "/dev/shm/plato-built" })
-    ).toEqual([])
-    expect(
-      startupWarnings({ ...env, PLATO_BUILT_DIR: join(dir, "built") })
-    ).toEqual([
-      expect.stringMatching(/PLATO_BUILT_DIR .* is not on a mounted volume/),
-    ])
-  })
-
-  it("warns when the ChatGPT credentials are not on a mounted volume", () => {
-    if (statSync("/dev/shm").dev === statSync("/").dev) return
-    if (statSync(dir).dev !== statSync("/").dev) return // tmp is a mount here
-    const env = { ...production(), PLATO_DB_PATH: "/dev/shm/plato.db" }
-    expect(
-      startupWarnings({ ...env, PLATO_CREDENTIALS_DIR: "/dev/shm/creds" })
-    ).toEqual([])
-    expect(
-      startupWarnings({ ...env, PLATO_CREDENTIALS_DIR: join(dir, "creds") })
-    ).toEqual([
-      expect.stringMatching(
-        /PLATO_CREDENTIALS_DIR .* is not on a mounted volume/
-      ),
-    ])
-  })
-
-  it("reports both volumes when neither is mounted", () => {
-    if (statSync(dir).dev !== statSync("/").dev) return // tmp is a mount here
-    mkdirSync(join(dir, "data"))
-    const warnings = startupWarnings({
-      ...production(),
-      PLATO_BUILT_DIR: join(dir, "built"),
-    })
-    expect(warnings).toEqual([
-      expect.stringMatching(/^PLATO_DB_PATH .* not on its own mounted volume/),
-      expect.stringMatching(/^PLATO_BUILT_DIR .* not on a mounted volume/),
-    ])
-    // Unset, it follows the database, whose warning covers it.
-    expect(startupWarnings(production())).toHaveLength(1)
-  })
-
-  it("says nothing outside production or when the path is invalid", () => {
-    expect(
-      startupWarnings({ ...production(), NODE_ENV: "development" })
-    ).toEqual([])
-    expect(startupWarnings({ NODE_ENV: "production" })).toEqual([])
   })
 })
 
