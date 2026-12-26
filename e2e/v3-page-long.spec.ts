@@ -16,7 +16,7 @@ const all = (page: Page) => page.locator("[data-entry]")
 
 /** Pieces of one to seven paragraphs, long enough to wrap. */
 const pieces = (turn: number) =>
-  Array.from({ length: 30 }, (_, i) => ({
+  Array.from({ length: 32 }, (_, i) => ({
     tool: "write_page",
     args: {
       type: "text",
@@ -46,7 +46,7 @@ async function longChat(page: Page) {
         },
         { timeout: 20_000 }
       )
-      .toContain(`Turn ${turn} piece 30.`)
+      .toContain(`Turn ${turn} piece 32.`)
   }
   await page.goto(`${url}/chat/${id}`)
   await expect(all(page)).toHaveCount(50)
@@ -108,6 +108,13 @@ test("each message keeps its own height, also in a new width and with earlier on
   // It is checked while it is still far above the screen.
   await entries(page).evaluate((e) => (e.scrollTop = 1.9 * e.clientHeight))
   await expect.poll(() => all(page).count()).toBeGreaterThan(50)
+  // Far indeed: one near the screen would be set right by being drawn.
+  const first = all(page).nth((await all(page).count()) - 50)
+  await expect
+    .poll(() =>
+      first.evaluate((e) => (e as HTMLElement).style.contentVisibility)
+    )
+    .toBe("auto")
   await exact(page, await all(page).count())
 })
 
