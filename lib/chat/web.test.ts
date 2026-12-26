@@ -89,6 +89,11 @@ describe("fetchPublic", () => {
       res.setHeader("location", "/loop")
       res.end()
     },
+    "/to-port": (res) => {
+      res.statusCode = 302
+      res.setHeader("location", "http://site.test:8080/page")
+      res.end()
+    },
     "/pdf": (res) => {
       res.setHeader("content-type", "application/pdf")
       res.end("%PDF")
@@ -158,6 +163,12 @@ describe("fetchPublic", () => {
     await expect(
       fetchPublic(at("/to-private"), { ...opts(), ...portTo(port) })
     ).rejects.toThrow("not on the public internet")
+  })
+
+  it("refuses a redirect to an address it would not take to begin with", async () => {
+    await expect(
+      fetchPublic(at("/to-port"), { ...opts(), ...portTo(port) })
+    ).rejects.toThrow("Only the default port can be fetched")
   })
 
   it("bounds redirects, content type and size", async () => {

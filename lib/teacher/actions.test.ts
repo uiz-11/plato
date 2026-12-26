@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs"
+import { readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join } from "node:path"
@@ -23,6 +23,7 @@ import {
 } from "./actions"
 import { deleteSubject } from "./delete-subject"
 import { failOrphans } from "./lessons"
+import { applyStaged, HERE_MS } from "./staged"
 import { answerTools } from "./teacher-tools"
 import { tick } from "./worker"
 
@@ -495,6 +496,26 @@ describe("a restart, an upgrade and a delete (D48)", () => {
     expect(chatState(db, b)!.failure).toBe("could_not_finish")
     expect([lessonOf(a).failure, lessonOf(b).failure]).toEqual([null, null])
     expect(world.starts()).toHaveLength(0)
+  })
+
+  it("holds a staged upgrade for 5 minutes after the page says the learner is there", () => {
+    const id = chat()
+    symlinkSync(world.home, join(world.root, "next"))
+    const exit = vi.fn()
+    const apply = () =>
+      applyStaged({
+        db,
+        now: deps.now,
+        folder: world.root,
+        running: () => 0,
+        backupRunning: () => false,
+        exit,
+      })
+    expect(here(deps, id).status).toBe(200)
+    expect(apply()).toBe("hold")
+    ahead = HERE_MS
+    expect(apply()).toBe("exit")
+    expect(exit).toHaveBeenCalledWith(0)
   })
 
   it("leaves a turn being written, and one waiting, to a look", async () => {
