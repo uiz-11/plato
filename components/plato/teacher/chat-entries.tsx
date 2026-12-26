@@ -114,6 +114,16 @@ const Entry = memo(function Entry({
   )
 })
 
+/** A message's date, worked out once: each part loaded goes through them all. */
+const dates = new WeakMap<ChatEntry, { zone: string; date: string }>()
+
+function dateOf(entry: ChatEntry, zone: string): string {
+  let said = dates.get(entry)
+  if (said?.zone !== zone)
+    dates.set(entry, (said = { zone, date: dateIn(entry.at, zone) }))
+  return said.date
+}
+
 export function ChatEntries({
   chatId,
   entries,
@@ -137,7 +147,7 @@ export function ChatEntries({
     const day = language === "zh" ? dayZh : dayEn
     return entries.map((e, i) => {
       const before = entries[i - 1]
-      const newDay = !before || dateIn(before.at, zone) !== dateIn(e.at, zone)
+      const newDay = !before || dateOf(before, zone) !== dateOf(e, zone)
       return (
         <Entry
           key={e.id}
