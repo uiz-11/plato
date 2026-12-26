@@ -359,6 +359,13 @@
   }
 }
 
+/* Only the entries of a chat move. iOS otherwise pulls the whole page along,
+   its title and box too, when the chat is at its end or the touch starts
+   outside it. Sideways stays, for the swipe back. */
+html:has([data-slot="chat-entries"]) {
+  overscroll-behavior-y: none;
+}
+
 /* A tab whose lesson was deleted elsewhere: the not-found page is hidden on
    its way to Today (components/plato/gone-check.tsx, v2.3 D46). */
 html[data-plato-gone] body {
