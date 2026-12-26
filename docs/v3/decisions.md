@@ -293,12 +293,20 @@ The page's half:
 
 ### The removal (first pull request)
 
-- **D115** The removal is one function, `removeBeforeV3` in `lib/upgrade/to-v3.ts`, and `removeBeforeV3OrExit` around it for the start. Nothing calls it yet. The second pull request calls it in `instrumentation.ts` right after `migrateOrExit()`, in the place of `cleanAtStart()`, which it calls itself. So it runs before the teacher's leftovers, the daily backup and the worker.
+- **D115** The removal is one function, `removeBeforeV3` in `lib/upgrade/to-v3.ts`, and `removeBeforeV3OrExit` around it for the start. The start calls it in `instrumentation.ts` right after `migrateOrExit()`, in the place of `cleanAtStart()`, which it calls itself. So it runs before the teacher's leftovers, the daily backup and the worker.
 - **D116** Three steps, at every start, in this order:
   - One transaction on a connection of its own: the subjects with no lesson row that has a `session_id`, with everything that cascades from them; all of `tutor_memory`, with the two empty rows the migrations make; all of `chatgpt_registration`. A chat is saved with its `session_id` in the same transaction as its subject (D41), so a subject without one is from before v3.
   - `cleanAtStart()`, as today. If it cannot finish, the start goes on and says so, and the next start tries again (v2.3 D10). A full disk must not keep the learner out of the chats.
   - The sign-in files. Only files with the names Plato gives them go (`<uuid>.json`, and the `.tmp` of a write cut short), because `PLATO_CREDENTIALS_DIR` can be a folder that holds other things. The folder goes when it is then empty. If it cannot, being a link for example, it stays and Plato starts.
 - **D117** If the transaction or the removal of a file fails, Plato logs a fixed line with the error's code only, since a message could quote a row, and exits with 1. The transaction is whole or not there, and the sign-in files are untouched until it is there.
-- **D118** A test kills it at `rows deleted` (before the commit), `rows gone`, `tidied`, `sign-in file gone` (after each file) and `end`. The second pull request adds these to the points of `PLATO_UPGRADE_STOP`.
+- **D118** A test kills it at `rows deleted` (before the commit), `rows gone`, `tidied`, `sign-in file gone` (after each file) and `removed`. These are points of `PLATO_UPGRADE_STOP` too; the last is not called `end`, which is v2's.
 - **D119** `credentialsDir()` is needed for as long as v2.3 can be upgraded, so the pull request that removes the old code moves it to `lib/upgrade/`.
 - **D120** Not touched: a `plato.db.pre-restore-*` file, which a restore leaves so that it can be undone. Its name does not say whether it holds chats. The README's line on deleting it stays.
+- **D121** The worker's look has two jobs: the repair after a crash and a staged upgrade. It takes only the database and the clock, so it has no connection to ask with. It starts from `lib/teacher/app.ts`, which imports nothing of ChatGPT. The look as it was moves to `test/old-look.ts`, for the tests of the old code, and goes with them (T010).
+- **D122** A staged upgrade waits while an answer or a backup runs, or while a page's signal is less than 5 minutes old. The marks of a note or a preparing under way no longer hold it: nothing would ever take them back. The 40 s of `SIGNAL_GAP_MS` stay with the old code, which counts a lesson's minutes with them.
+- **D123** `/auth/callback` has no route and no exception in `proxy.ts`, so it is like any other address that is not there.
+- **D124** `chatgpt:connect` goes on both ends: its scripts, `lib/chatgpt/transfer.ts`, its line in `package.json`, and the bundling in `scripts/prepare-standalone.ts`, which was the only use of `esbuild`. The Docker drill loses the step that connects. It puts a file into the folder of sign-in files instead, to go on checking that a backup leaves them out, and its subjects have a chat.
+
+### The switch-over (second pull request)
+
+- **D125** Code of the old pages that no page reaches any more stays for T010 only where a test still uses it. `lib/unused-files.test.ts` lists each such file with one test that reaches it, and fails when a page, a route or the start reaches one, or when that test no longer does. The pages' components, and the files no test used, are deleted here. Why: the old code's tests build their data with it, and it goes with them.

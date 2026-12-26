@@ -23,57 +23,39 @@ import {
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 
-import { useStartSubject } from "./chatgpt/connection-prompts"
 import { useNewSubject } from "./teacher/new-subject"
 import { useWords } from "./words"
 import { ThemeButton } from "./theme-button"
 
 // The shell's navigation (v2 D130): a sidebar on desktop, and on phone a
-// header with "+" and bottom tabs for Today and Settings. Both are rendered;
+// header with "+" and bottom tabs for Subjects and Settings. Both are rendered;
 // CSS at the `md` breakpoint (768px, as in `useIsMobile`) shows one, so
 // nothing shifts after hydration.
 //
-// Today and Settings are places; a new subject is an action, so it is a
+// Subjects and Settings are places; a new subject is an action, so it is a
 // button outside the nav.
 
 interface NavItem {
   href: string
   /** The list key of its name. */
-  label: "today.today" | "names.settings" | "subjects.title"
+  label: "names.settings" | "subjects.title"
   icon: LucideIcon
 }
 
-const TODAY: NavItem = { href: "/", label: "today.today", icon: HouseIcon }
+const SUBJECTS: NavItem = {
+  href: "/",
+  label: "subjects.title",
+  icon: HouseIcon,
+}
 const SETTINGS: NavItem = {
   href: "/settings",
   label: "names.settings",
   icon: SettingsIcon,
 }
 
-// Until the switch-over the chat has places of its own (v3 D105, D111).
-const SUBJECTS: NavItem = {
-  href: "/chat",
-  label: "subjects.title",
-  icon: HouseIcon,
-}
-const CHAT_SETTINGS: NavItem = { ...SETTINGS, href: "/chat/settings" }
-
-/** The two places of the shell, and what **+** does. */
-function useShell(chat: boolean) {
-  const lesson = useStartSubject()
-  const subject = useNewSubject()
-  return chat
-    ? { home: SUBJECTS, settings: CHAT_SETTINGS, start: subject }
-    : { home: TODAY, settings: SETTINGS, start: lesson }
-}
-
-/**
- * Whether `href` is the current section. A subject's pages belong to Today,
- * where the subject is listed; both Settings tabs belong to Settings.
- */
+/** Whether `href` is the current section. */
 export function isActive(pathname: string, href: string): boolean {
-  if (href === "/chat") return pathname === href
-  if (href === "/") return pathname === "/" || pathname.startsWith("/subject/")
+  if (href === "/") return pathname === "/"
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
@@ -117,26 +99,26 @@ function SidebarLink({ item }: { item: NavItem }) {
 }
 
 /**
- * Desktop sidebar: Today, then "+ New subject", and Settings at the bottom,
+ * Desktop sidebar: Subjects, then "+ New subject", and Settings at the bottom,
  * with the light and dark button beside it (v1.6 FR-011).
  */
-export function AppSidebar({ chat = false }: { chat?: boolean }) {
+export function AppSidebar() {
   const w = useWords()
-  const { home, settings, start } = useShell(chat)
+  const start = useNewSubject()
   return (
     <Sidebar
       collapsible="none"
       className="sticky top-0 hidden h-svh border-r md:flex"
     >
       <SidebarHeader>
-        <Wordmark href={home.href} />
+        <Wordmark href={SUBJECTS.href} />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
             <nav aria-label={w["names.main"]}>
               <SidebarMenu>
-                <SidebarLink item={home} />
+                <SidebarLink item={SUBJECTS} />
               </SidebarMenu>
             </nav>
           </SidebarGroupContent>
@@ -158,7 +140,7 @@ export function AppSidebar({ chat = false }: { chat?: boolean }) {
       <SidebarFooter>
         <div className="flex items-center gap-1">
           <SidebarMenu className="min-w-0 flex-1">
-            <SidebarLink item={settings} />
+            <SidebarLink item={SETTINGS} />
           </SidebarMenu>
           <ThemeButton />
         </div>
@@ -172,15 +154,15 @@ export function AppSidebar({ chat = false }: { chat?: boolean }) {
  * for a new subject. It keeps the wordmark rather than the page title; pages
  * carry their own heading (§9.4).
  */
-export function PhoneHeader({ chat = false }: { chat?: boolean }) {
+export function PhoneHeader() {
   const w = useWords()
-  const { home, start } = useShell(chat)
+  const start = useNewSubject()
   return (
     <header
       data-slot="phone-header"
       className="sticky top-0 z-20 flex h-(--phone-header-h) items-center justify-between border-b bg-background/95 px-2 backdrop-blur supports-backdrop-filter:bg-background/80 md:hidden"
     >
-      <Wordmark href={home.href} />
+      <Wordmark href={SUBJECTS.href} />
       <div className="flex items-center">
         <ThemeButton />
         <button
@@ -221,18 +203,17 @@ function TabLink({ item }: { item: NavItem }) {
   )
 }
 
-/** Phone bottom tabs: Today and Settings (v2 D130). */
-export function PhoneTabs({ chat = false }: { chat?: boolean }) {
+/** Phone bottom tabs: Subjects and Settings (v2 D130). */
+export function PhoneTabs() {
   const w = useWords()
-  const { home, settings } = useShell(chat)
   return (
     <nav
       aria-label={w["names.main"]}
       data-slot="phone-tabs"
       className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <TabLink item={home} />
-      <TabLink item={settings} />
+      <TabLink item={SUBJECTS} />
+      <TabLink item={SETTINGS} />
     </nav>
   )
 }

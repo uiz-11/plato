@@ -15,12 +15,12 @@ import type { Db } from "@/lib/db/client"
 import { createTestDb } from "@/test/db"
 
 import { seedV2, type Seed } from "../tutor/seed"
-import { applyStaged, type StagedDeps } from "./staged"
-import { SIGNAL_GAP_MS } from "../tutor/limits"
+import { applyStaged, HERE_MS, type StagedDeps } from "./staged"
+import { tick } from "./worker"
 
-// v2 T011, D133: the worker applies a staged upgrade at a look when no call,
-// no job of the work after a lesson and no backup is running and no page has
-// said in the last 40 s that the learner is there.
+// v2 D133, v3 D122: the worker applies a staged upgrade at a look when no answer
+// and no backup is running and no page has said in the last 5 minutes that the
+// learner is there.
 
 const AT = Date.parse("2026-12-01T09:00:00Z")
 let db: Db
@@ -39,8 +39,6 @@ beforeEach(() => {
 })
 afterEach(() => {
   rmSync(folder, { recursive: true, force: true })
-  vi.doUnmock("../tutor/ending")
-  vi.resetModules()
 })
 
 const stage = () =>
@@ -100,23 +98,15 @@ describe("applyStaged", () => {
   })
 
   it.each([
-    ["a call is running", () => (running = 1)],
+    ["an answer is running", () => (running = 1)],
     ["a backup is running", () => (backup = true)],
     [
-      "the work after a lesson is running",
-      () => lesson({ afterRunning: true }, AT - 3600_000),
+      "a page said 4:50 ago that the learner is there",
+      () => lesson({}, AT - 290_000),
     ],
     [
-      "a preparing is running",
-      () => lesson({ prepareRunning: true }, AT - 3600_000),
-    ],
-    [
-      "a page said 20 s ago that the learner is there",
-      () => lesson({}, AT - 20_000),
-    ],
-    [
-      "a page said 40 s ago that the learner is there, to the ms",
-      () => lesson({}, AT - SIGNAL_GAP_MS + 1),
+      "a page said 5 minutes ago that the learner is there, to the ms",
+      () => lesson({}, AT - HERE_MS + 1),
     ],
   ])("holds it while %s, and leaves next where it is", (_name, setUp) => {
     stage()
@@ -127,9 +117,23 @@ describe("applyStaged", () => {
     expect(exit).not.toHaveBeenCalled()
   })
 
-  it("applies it once the learner has been away 40 s, and a lesson idle for an hour does not hold it", () => {
+  it.each([
+    ["5 minutes ago, to the ms", {}, HERE_MS],
+    ["5:10 ago", {}, 310_000],
+    // Nothing takes these marks back, so they would hold it for good.
+    [
+      "an hour ago, with its note marked running",
+      { afterRunning: true },
+      3600_000,
+    ],
+    [
+      "an hour ago, with its preparing marked running",
+      { prepareRunning: true },
+      3600_000,
+    ],
+  ])("applies it when the last signal was %s", (_name, marks, ago) => {
     stage()
-    lesson({}, AT - SIGNAL_GAP_MS)
+    lesson(marks, AT - ago)
     expect(applyStaged(deps())).toBe("exit")
     expect(existsSync(join(folder, "ready"))).toBe(true)
   })
@@ -154,49 +158,30 @@ describe("applyStaged", () => {
   })
 })
 
-describe("the worker's look", () => {
-  it("applies a staged upgrade at every look, with no lesson and no subject in the database (D133)", async () => {
-    const { tick } = await import("./worker")
+describe("the worker's look (v3 D121)", () => {
+  const look = () => ({ folder, backupRunning: () => false, exit })
+
+  it("applies a staged upgrade at every look, with no subject in the database (v2 D133)", () => {
     stage()
     expect(
       db.$client.prepare("SELECT count(*) FROM lesson").pluck().get()
     ).toBe(0)
-    const call = {
-      db,
-      now: () => AT,
-      connection: {} as never,
-      prepare: false,
-    }
-    tick(call, { folder, backupRunning: () => false, exit })
+    tick({ db, now: () => AT }, look())
     expect(exit).toHaveBeenCalledWith(0)
     expect(linked("ready")).toBe(true)
   })
 
-  it("looks for a staged upgrade even when the rest of the look throws, and then throws", async () => {
-    vi.resetModules()
-    vi.doMock("../tutor/ending", () => ({
-      decideAll: () => {
-        throw new Error("one lesson's decision")
-      },
-    }))
-    const { tick } = await import("./worker")
+  it("looks for a staged upgrade even when the repair throws, and then throws", () => {
     stage()
-    expect(() =>
-      tick(
-        { db, now: () => AT, connection: {} as never, prepare: false },
-        { folder, backupRunning: () => false, exit }
-      )
-    ).toThrow("one lesson's decision")
+    db.$client.exec("ALTER TABLE turn RENAME TO turn_away")
+    expect(() => tick({ db, now: () => AT }, look())).toThrow("turn")
     expect(exit).toHaveBeenCalledWith(0)
     expect(linked("ready")).toBe(true)
-    vi.doUnmock("../tutor/ending")
-    vi.resetModules()
   })
 
-  it("does not look for a staged upgrade where none is given: a developer's shell", async () => {
-    const { tick } = await import("./worker")
+  it("does not look for a staged upgrade where none is given: a developer's shell", () => {
     stage()
-    tick({ db, now: () => AT, connection: {} as never, prepare: false })
+    tick({ db, now: () => AT })
     expect(linked("next")).toBe(true)
   })
 })

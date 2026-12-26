@@ -1,20 +1,16 @@
-import { notFound } from "next/navigation"
-
 import { SubjectList } from "@/components/plato/teacher/subject-list"
 import { TodayMessage } from "@/components/plato/today-message"
-import { SubjectsLive } from "@/components/plato/tutor/subject-block"
+import { SubjectsLive } from "@/components/plato/subjects-live"
 import { requireLearner } from "@/lib/auth/learner"
 import { getSubjects } from "@/lib/dal/chat-subjects"
-import { testHooksEnabled } from "@/lib/test-hooks"
 import { words } from "@/lib/words"
 import { keepEnd } from "@/lib/words/fit"
 import { getLanguage } from "@/lib/words/saved"
 
-// Subjects (v3 T008; wireframes B; D105). T009 moves it to `/`.
+// Subjects, the first page (v3 wireframes B).
 export const dynamic = "force-dynamic"
 
 export default async function SubjectsPage() {
-  if (!testHooksEnabled()) notFound()
   await requireLearner()
   const language = getLanguage()
   return (

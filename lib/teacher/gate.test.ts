@@ -4,7 +4,6 @@ import { join, relative, resolve } from "node:path"
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { GET as lessonEvents } from "@/app/api/lessons/[id]/events/route"
 import { getLessonPage } from "@/lib/dal/lesson-page"
 import { getDb } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
@@ -12,8 +11,8 @@ import { entry, lesson, picture, subject, turn } from "@/lib/db/schema"
 import { insertPictures } from "@/lib/teacher/pictures"
 import { jpeg, png } from "@/test/pictures"
 
-// v3 T003, D45: every address of the chat, found in the folder, is not there
-// without the test hooks and changes nothing.
+// v3 T003, D45: every address of the chat, found in the folder, asks for the
+// passcode and changes nothing without it.
 
 let unlocked = true
 vi.mock("@/lib/auth/learner", () => ({ isLearner: async () => unlocked }))
@@ -56,7 +55,7 @@ async function call(file: string, method: "GET" | "POST", id: string) {
   )
 }
 
-describe("the gate (D45)", () => {
+describe("the passcode (D45)", () => {
   it("lists every address", () => {
     expect(routes).toEqual([
       "[id]/[action]/route.ts",
@@ -68,43 +67,24 @@ describe("the gate (D45)", () => {
     ])
   })
 
-  it.each(routes)("answers not-found at %s without the hooks", async (file) => {
-    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+  it.each(routes)("asks for the passcode at %s", async (file) => {
     const made = await call("route.ts", "POST", "")
     const { lessonId } = await made.json()
-    vi.stubEnv("PLATO_TEST_HOOKS", "")
     const before = rows()
     const handlers = await import(join(root, file))
-    const methods = (["GET", "POST"] as const).filter((m) => m in handlers)
-    expect(methods).toHaveLength(1)
-    const answer = await call(file, methods[0], lessonId)
-    expect(answer.status).toBe(404)
+    const method = (["GET", "POST"] as const).find((m) => m in handlers)!
+    unlocked = false
+    try {
+      expect((await call(file, method, lessonId)).status).toBe(401)
+    } finally {
+      unlocked = true
+    }
     expect(rows()).toEqual(before)
   })
-
-  it.each(routes)(
-    "asks for the passcode at %s with the hooks",
-    async (file) => {
-      vi.stubEnv("PLATO_TEST_HOOKS", "1")
-      const made = await call("route.ts", "POST", "")
-      const { lessonId } = await made.json()
-      const before = rows()
-      const handlers = await import(join(root, file))
-      const method = (["GET", "POST"] as const).find((m) => m in handlers)!
-      unlocked = false
-      try {
-        expect((await call(file, method, lessonId)).status).toBe(401)
-      } finally {
-        unlocked = true
-      }
-      expect(rows()).toEqual(before)
-    }
-  )
 })
 
 describe("a picture's address (D87)", () => {
-  it("shows a picture that is there, unless the gate or the passcode shuts it", async () => {
-    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+  it("shows a picture that is there, unless the passcode shuts it", async () => {
     const { lessonId } = await (await call("route.ts", "POST", "")).json()
     const [row] = getDb()
       .insert(entry)
@@ -145,22 +125,12 @@ describe("a picture's address (D87)", () => {
     unlocked = false
     expect((await get()).status).toBe(401)
     unlocked = true
-    vi.stubEnv("PLATO_TEST_HOOKS", "")
-    expect((await get()).status).toBe(404)
   })
 })
 
-describe("a lesson's page and stream (D43)", () => {
-  it("do not find a chat", async () => {
-    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+describe("a lesson's page (D43)", () => {
+  it("does not find a chat", async () => {
     const { lessonId } = await (await call("route.ts", "POST", "")).json()
     expect(getLessonPage(lessonId)).toBeNull()
-    const abort = new AbortController()
-    const answer = await lessonEvents(
-      new Request("http://plato/", { signal: abort.signal }),
-      { params: Promise.resolve({ id: lessonId }) }
-    )
-    abort.abort()
-    expect(answer.status).toBe(404)
   })
 })

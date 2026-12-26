@@ -457,7 +457,7 @@ test("a subject deleted elsewhere: the page leaves for Subjects and keeps nothin
     headers: AUTH,
   })
   expect(gone.status).toBe(200)
-  await page.waitForURL(`${url}/chat`)
+  await page.waitForURL(`${url}/`)
   expect(
     await page.evaluate(
       (key) => localStorage.getItem(key),

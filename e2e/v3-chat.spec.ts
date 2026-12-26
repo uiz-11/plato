@@ -121,26 +121,6 @@ test("a message is answered; a restart while writing says so", async () => {
     failure: "could_not_finish",
   })
   expect(server.world.starts()).toHaveLength(2)
-
-  // Without the hooks no address of the chat is there.
-  second.child.kill("SIGKILL")
-  const shut = await server.start({ hooks: false })
-  for (const [method, path] of [
-    ["POST", "/api/chat"],
-    ["POST", `/api/chat/${lessonId}/say`],
-    ["GET", `/api/chat/${lessonId}/events`],
-    ["GET", `/api/chat/${lessonId}/messages`],
-  ])
-    expect(
-      (
-        await fetch(shut.url + path, {
-          method,
-          headers: AUTH,
-          body: method === "POST" ? "{}" : undefined,
-        })
-      ).status,
-      path
-    ).toBe(404)
 })
 
 // SC-006 against Plato's own route and database (D57), on the Mac:

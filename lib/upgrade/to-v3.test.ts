@@ -246,7 +246,7 @@ describe("the removal", () => {
     ["rows gone", 1],
     ["tidied", 1],
     ["sign-in file gone", 1],
-    ["end", 1],
+    ["removed", 1],
   ] as const)
     it(`killed with SIGKILL at "${point}", the next start finishes it`, () => {
       const before = everything()

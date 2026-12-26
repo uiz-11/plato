@@ -21,7 +21,7 @@ import { idle, type CallDeps } from "./call"
 import { decide } from "./ending"
 import { AWAY_MS, CLOSE_NOW, endLesson, timeLine } from "./limits"
 import { seedV2, type Seed } from "./seed"
-import { tick } from "../teacher/worker"
+import { tick } from "@/test/old-look"
 
 // Time, the limit and the end of a lesson (v2 T005; plan: Time and the limit,
 // How a lesson ends; decisions D90–D97), with the scripted tutor and a clock

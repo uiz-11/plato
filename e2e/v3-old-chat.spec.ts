@@ -5,7 +5,7 @@ import { AUTH, chatServer, newChat } from "./v3-harness"
 
 // What the old lesson pages' tests covered, on v3's chat (v3 T004): a drawing
 // and a formula, unsent text over a reload, and the sign that the learner is
-// there. The switch-over removes the old specs.
+// there. The old specs went with the switch-over.
 
 test.use(locked)
 test.use({ extraHTTPHeaders: AUTH })
@@ -71,7 +71,7 @@ test("unsent text is in the box after a reload, and after the chat is left and o
   await box(page).fill(text)
   await page.reload()
   await expect(box(page)).toHaveValue(text)
-  await page.goto(`${url}/chat`)
+  await page.goto(`${url}/`)
   await page.goto(`${url}/chat/${chatId}`)
   await expect(box(page)).toHaveValue(text)
 })

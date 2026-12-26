@@ -56,7 +56,7 @@ export function NewSubjectProvider({
     // A subject's row: its chat may take a while to come.
     const onClick = (e: MouseEvent) => {
       const link = (e.target as Element).closest?.('a[href^="/chat/"]')
-      if (link && link.getAttribute("href") !== "/chat/settings") leave()
+      if (link) leave()
     }
     document.addEventListener("click", onClick, true)
     return () => {

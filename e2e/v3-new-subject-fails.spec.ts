@@ -27,10 +27,10 @@ for (const width of [1280, 700, 390, 320])
   }) => {
     await page.setViewportSize({ width, height: 800 })
     await fail(page)
-    await page.goto(`${plato.url}/chat`)
+    await page.goto(`${plato.url}/`)
     await plus(page).click()
     await expect(message(page)).toBeVisible()
-    await expect(page).toHaveURL(`${plato.url}/chat`)
+    await expect(page).toHaveURL(`${plato.url}/`)
     // Once it has slid in.
     const place = async () => {
       const box = (await message(page).boundingBox())!
@@ -56,7 +56,7 @@ test("no answer is a failure too, and the next press takes the message away", as
     // Never answered.
     ids.push((route.request().postDataJSON() as { id: string }).id)
   })
-  await page.goto(`${plato.url}/chat`)
+  await page.goto(`${plato.url}/`)
   await plus(page).click()
   await expect(message(page)).toBeVisible({ timeout: 8_000 })
   await plus(page).click()
@@ -68,7 +68,7 @@ test("no answer is a failure too, and the next press takes the message away", as
 test("opening a subject takes the message away", async ({ page }) => {
   seed(plato.db, "rust", "Rust", Date.now())
   await fail(page)
-  await page.goto(`${plato.url}/chat`)
+  await page.goto(`${plato.url}/`)
   await plus(page).click()
   await expect(message(page)).toBeVisible()
   await page.locator('main a[href="/chat/chat-rust"]').click()
@@ -91,7 +91,7 @@ for (const [name, status] of [
       else await route.fulfill({ status, body: "no" })
       answered = true
     })
-    await page.goto(`${plato.url}/chat`)
+    await page.goto(`${plato.url}/`)
     await plus(page).click()
     await page.locator('main a[href="/chat/chat-rust"]').click()
     await expect.poll(() => answered).toBe(true)
@@ -108,10 +108,10 @@ test("a late failure shows on Settings, reached meanwhile", async ({
     await new Promise((ok) => setTimeout(ok, 2000))
     await route.fulfill({ status: 500, body: "no" })
   })
-  await page.goto(`${plato.url}/chat`)
+  await page.goto(`${plato.url}/`)
   await plus(page).click()
   await page.getByRole("link", { name: "Settings" }).first().click()
-  await expect(page).toHaveURL(`${plato.url}/chat/settings`)
+  await expect(page).toHaveURL(`${plato.url}/settings`)
   await expect(message(page)).toBeVisible()
 })
 
@@ -121,12 +121,12 @@ test("a passcode that has run out is asked for, with no message", async ({
   await page.route("**/api/chat", (route) =>
     route.fulfill({ status: 401, body: "{}" })
   )
-  await page.goto(`${plato.url}/chat`)
+  await page.goto(`${plato.url}/`)
   // With a passcode still good, /unlock sends the learner straight back.
-  const asked = page.waitForRequest(/\/unlock\?next=%2Fchat$/)
+  const asked = page.waitForRequest(/\/unlock\?next=%2F$/)
   await plus(page).click()
   await asked
-  await expect(page).toHaveURL(`${plato.url}/chat`)
+  await expect(page).toHaveURL(`${plato.url}/`)
   await page.waitForTimeout(500)
   expect(await message(page).count()).toBe(0)
 })

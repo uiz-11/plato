@@ -1,37 +1,33 @@
-// The worker that finds its work in the tables (plan: After the lesson). T001
-// gives it its first job: a call left `running` by a dead process is failed
-// (D13), and a lesson is ended, or taken away if nothing was said, by the table
-// of how a lesson ends (T005). The note and the preparing are T006 and T007.
+// The worker's look (v3 plan: Upgrade and switching over; decision D121). It has
+// two jobs: a turn left `running` by a dead process is failed (v2 D13), and a
+// staged upgrade is handed over. It asks no teacher and reads nothing else, so
+// rows of a lesson that waits for its note or its preparing stay as they are.
 
-import { kickAfter } from "../tutor/after"
-import { decideAll } from "../tutor/ending"
+import type { Db } from "@/lib/db/client"
+
 import { runningChatTurns } from "./actions"
 import { failOrphans } from "./lessons"
-import { runningCalls, type CallDeps } from "../tutor/call"
 import { applyStaged, type StagedDeps } from "./staged"
 
-/** Every call and turn this process has, a chat's waiting ones too (D47). */
-const alive = () => new Set([...runningCalls(), ...runningChatTurns()])
+export interface WorkerDeps {
+  db: Db
+  now: () => number
+}
 
-/** One look. Returns how many calls it marked failed. */
+/** One look. Returns how many turns it marked failed. */
 export function tick(
-  deps: CallDeps,
+  deps: WorkerDeps,
   staged?: Omit<StagedDeps, "db" | "now" | "running">
 ): { repaired: number } {
   try {
-    const repaired = failOrphans(deps.db, alive(), deps.now())
-    decideAll(deps)
-    kickAfter(deps)
-    return { repaired }
+    return { repaired: failOrphans(deps.db, runningChatTurns(), deps.now()) }
   } finally {
-    // At every look, whether or not a lesson exists, and whatever the rest of
-    // the look did (v2 D133).
+    // At every look, whatever the repair did (v2 D133).
     if (staged)
       applyStaged({
         ...staged,
-        db: deps.db,
-        now: deps.now,
-        running: () => alive().size,
+        ...deps,
+        running: () => runningChatTurns().size,
       })
   }
 }
