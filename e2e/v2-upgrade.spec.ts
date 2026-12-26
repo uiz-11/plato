@@ -47,7 +47,6 @@ let home = ""
 let launcher: Launcher | null = null
 let closeFake: (() => Promise<void>) | null = null
 let fakeUrl = ""
-let fakeOf: Awaited<ReturnType<typeof serveFake>>["fake"] | null = null
 
 /** What launchd does with the launcher: start it again whenever it ends. */
 class Launcher {
@@ -206,7 +205,6 @@ test.beforeEach(async () => {
   const fake = await serveFake()
   closeFake = fake.close
   fakeUrl = fake.url
-  fakeOf = fake.fake
 })
 test.afterEach(async () => {
   await launcher?.stop()
