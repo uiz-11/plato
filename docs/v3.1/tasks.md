@@ -17,7 +17,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Nothing is written for silence, for a keyboard and for noise, 20 times each, with 50 words and with none. For 12 short words of 0.4 to 3 s the text is that word or one that sounds like it, never the fixed line, a part of it or a made-up one. The hum of 0.4 s is one of them; there, nothing heard is right too.
   - 8 sentences in English alone, with the chat's words and in a chat without any: each text is in English, with punctuation.
   - Words that need more than the model's room: the ones left out are the last of the list.
-  - The conversion changes nothing in English, in code and in simplified text, 瞭望 and 慰藉 among it.
+  - The conversion changes nothing in English, in code and in simplified text, 瞭望 and 慰藉 among it. It does change 瞭解 to 了解 and 藉口 to 借口.
   - A recording gives its text when the program is started by a LaunchAgent, which is removed after.
   - In the sandbox a write outside the one folder and a connection are refused, and without it both work. That folder's size is the same before and after 20 recordings.
   - A fetch killed at each step leaves the model or the program missing, never half there, and the next fetch completes it. A file with a wrong checksum is refused. What is there is not fetched again.
@@ -52,7 +52,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-001 and SC-005 in the app. Each way of leaving shows "Voice input was interrupted." once, also after iOS closed the page's content.
   - Against v3 every UI test passes and the screenshots at both widths equal the present app's.
 - [ ] T005 [P] The box when the keyboard closes (plan: [The box when the keyboard closes](plan.md#the-box-when-the-keyboard-closes)). Reproducing it and choosing the way can start now; whether the bar above the keyboard stays is settled first, with a picture of both. Settle in `decisions.md` before the code: the way, and which part is the page's and which the app's. Verify, in the Simulator, frame by frame from a recording, with a home bar and without:
-  - The recording of the app of v3 shows the box behind the keyboard; the same check on the new app does not. While the keyboard closes, the box is never covered and never moves up, and after the keyboard is gone it does not move. In every frame the space between the box and the top of the keyboard, or of its bar, is at most 24 pt.
+  - The recording of the app of v3 shows the box behind the keyboard; the same check on the new app does not. While the keyboard closes, the box is never covered and never moves up, and after the keyboard is gone it does not move. In every frame the lower edge of the box is at most 24 pt above the top of the keyboard (or of its bar) or above the place where the box comes to rest, whichever of the two is higher on the screen.
   - The same with text in the box, with five lines, with a picture, while the teacher writes, and when **Send** closes the keyboard.
   - The keyboard opening is as in v3: the last line stays above it, and a chat scrolled up does not jump.
   - The new app is installed before Plato is upgraded: with the page of v3 it is no worse than the app of v3.
