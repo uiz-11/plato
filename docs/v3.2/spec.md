@@ -59,6 +59,7 @@ As a learner, I want the page to change when I press, so that I know that Plato 
   - An option is plain text without line breaks, at most 40 wide: 40 letters, or 20 Chinese characters. On a narrow screen a long option may take two lines. It is never cut.
   - Plato refuses options that are empty, too wide, the same as another one, or the same as **Not sure** in English or Chinese. The teacher can then write the question again.
 - **FR-002** — Pressing an option MUST send it at once as the learner's message, with the option's whole text. What is in the box stays there.
+  - Options show when the teacher's answer is complete, not while it is being written.
   - An option can be pressed when a message can be sent (v3 FR-003).
   - The learner can always type an answer instead.
 - **FR-003** — Options MUST be open only while no message follows their question. After that they stay in the chat and cannot be pressed. When the learner pressed one, it is marked as chosen.
@@ -98,7 +99,7 @@ All with the scripted teacher, in Chromium and WebKit, on the computer and at 39
 - **SC-002** — Each option of a question is pressed, in a chat of its own, and **Not sure** too. One message with exactly that text is in the chat, and the teacher is called once. A text and a picture in the box are still there.
   - The teacher's record holds the question, all options and the pressed one. For **Not sure** it holds that the learner does not know. For a typed answer it holds none of this.
   - In a new session the teacher looks back. It gets the question with all its options, also when the answer was typed, and the pressed one when there is one.
-  - The options cannot be pressed while the teacher writes.
+  - An answer is held after its question and before its end. No option shows. When the answer ends, all of them show and can be pressed.
 - **SC-003** — After a press, and after a typed answer, no option of that question can be pressed, also after a reload and on a second device. The pressed one is marked. After a typed answer none is marked. No option is marked as right or wrong.
 - **SC-004** — One message and one call result from each of these: two quick presses on one option, the same option pressed on two devices, two different options pressed on two devices, and a press whose answer is lost and which is then repeated. Both devices then mark the same option.
 - **SC-005** — Plato is unreachable at a press: the page says so within the time of **Send**, no message shows as sent, and the option can be pressed when Plato is back. The teacher is made to fail after a press: **Try again** gives an answer, and the option is in the chat once.
