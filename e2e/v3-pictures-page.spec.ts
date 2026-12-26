@@ -731,7 +731,8 @@ async function lineTo(url: string) {
       one.on("error", () => {})
     }
     from.on("close", () => to.destroy())
-    to.on("close", () => from.destroy())
+    // After what is still held: Node closes an idle connection after 6 s.
+    to.on("close", () => setTimeout(() => from.destroy(), line.hold))
     from.on("data", (d: Buffer) => {
       line.up += d.length
       if (line.rate === Infinity) return void to.write(d)
@@ -904,7 +905,9 @@ test("an answer may take longer after a large message than after a small one", a
   // What comes back is held: the system may have all of it still to send.
   line.hold = 8_000
   line.up = 0
+  const answered = page.waitForResponse(/\/say$/, { timeout: 20_000 })
   await sendButton(page).click()
+  expect((await answered).status()).toBe(200)
   await expect(learner(page)).toHaveCount(1, { timeout: 20_000 })
   await expect(inBox(page)).toHaveCount(0)
   expect(line.up).toBeGreaterThan(3.5 * 1024 * 1024)
