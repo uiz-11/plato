@@ -7,7 +7,10 @@ import { EllipsisIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 
-import { showTodayMessage } from "@/components/plato/today-message"
+import {
+  onMessagePage,
+  showBottomMessage,
+} from "@/components/plato/bottom-message"
 import { useWords } from "@/components/plato/words"
 import {
   AlertDialog,
@@ -101,9 +104,9 @@ export function SubjectMenu({
       window.location.replace(list)
       return
     }
-    // The learner left while the answer was on its way (D35). The refresh
-    // drops the cache here.
-    if (at === list) showTodayMessage(text)
+    // The learner left while the answer was on its way: said on Subjects and
+    // Settings, never on a chat (v3 D113). The refresh drops the cache here.
+    if (onMessagePage()) showBottomMessage(text)
     router.refresh()
   }
 
