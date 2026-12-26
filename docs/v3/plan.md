@@ -147,7 +147,7 @@ Serves FR-001 to FR-006, FR-008 and FR-015. The lesson page becomes the chat, wi
 
 - **The box** takes text at all times; only **Send** waits. The unsent text is kept as today (`lib/tutor/draft-store.ts`). Unsent pictures, already made smaller, are kept beside it in the browser's IndexedDB, since `localStorage` is too small for them. Every place that clears the text of a sent message or a deleted subject clears them too. Today the leftovers of a subject deleted on another device are cleared only when a page loads in full (`ClearGoneDrafts`), and the phone app can come back to a page it still has. So the clearing also runs each time the page is shown again: it notes which subjects have something unsent, then asks Plato which of those are gone, and clears only these. A subject made meanwhile is never in the question. A browser that refuses the storage keeps them only while the page is open. On a phone the caret in the box stands for the open keyboard.
 - **Scrolling** — `followTarget` gains one rule: a message taller than half the chat goes further up, until its end is at half the height. `keepOnShrink` (`lib/tutor/follow.ts`) moves the page also when the learner is further up; now it moves only a chat at its end. Loading earlier messages does not move what the learner is reading.
-- **A lost connection** — The page notices one within 25 s, as today: the stream sends a sign every 10 s, and the page gives up after 25 s without one (`use-lesson-stream.ts`). A **Send** or **Stop** that fails shows it at once, and one with no answer after 5 s counts as failed. With pictures the 5 s start when the last part of the message has left the device, and an upload that moves nothing for 5 s counts as failed too. A message sent again keeps its id only while its text and its pictures are the same (today `idFor` compares the text alone), so one that did arrive is not counted twice and a changed picture is not lost. When a message that seemed lost shows in the chat, the box is emptied if it still holds the same.
+- **A lost connection** — The page notices one within 25 s, as today: the stream sends a sign every 10 s, and the page gives up after 25 s without one (`use-lesson-stream.ts`). A **Send** or **Stop** that fails shows it at once, and one with no answer after 5 s counts as failed. With pictures the wait is 5 s and the time the bytes handed over so far take at 2.5 Mbit/s, during the upload as after its last part (D98): the browser sees only what the system has taken, not what has left the device. A message sent again keeps its id only while its text and its pictures are the same (today `idFor` compares the text alone), so one that did arrive is not counted twice and a changed picture is not lost. When a message that seemed lost shows in the chat, the box is emptied if it still holds the same.
 - **Code** is coloured by the language its block names, in light and dark. **Copy** takes the block's source, not the drawn text.
 - **A failure** is a line in the chat, where the answer would be, with **Try again**.
 
@@ -215,5 +215,50 @@ The CI steps also check things that have nothing to do with Docker: no start wit
 | Resuming a missing session                                                | ends with an error and no model call                                                                                                                                           |
 
 **Not known yet**: whether the program takes four pictures of this size in one message, and one as a tool's result (T001 and T002 try both with the scripted model); whether a real run-out limit gives its time in this mode; and how long an answer takes when Claude Code shortens a long session on its way, which counts towards the 3 minutes.
+
+## The release
+
+The maintainer's Plato has run v3 since 2026-12-26: commit `a6d93b6`, with the phone app 1.6 (4) of the same commit. SC-010 is still open.
+
+**Checks before the upgrade**, on `a6d93b6` unless the row names another commit
+
+| Check | Result |
+| --- | --- |
+| Unit tests | 2,141 passed. 2 failed that always fail on a Mac (the two `/dev/shm` cases of `lib/env.test.ts`) and pass in CI. |
+| Browser tests, Chromium and WebKit | 314 passed, none failed, 3 skipped. |
+| SC-006, the real program 2.1.352 with a scripted model | Passed. |
+| SC-002 at phone speed, 8 runs on `7ce77ce`, on battery | Longest stop 6 to 8 frames (12 pass). `a6d93b6` changes only the sending of pictures. |
+| The phone app in the Simulator, iOS 27.2 | Against v3: a picture chosen from the library and sent without text reached the scripted teacher; the last line stayed above the keyboard; after 30 s in the background the whole answer was there. On `7ce77ce`, 91 of its tests passed and 4 need a real Plato: those passed against v3, one of them (a subject deleted elsewhere) changed to open a chat, and against v2.3. |
+| The upgrade, rehearsed with made-up data from `cc2b489`, the release that was installed, not v2.3 | Migrations 0019 to 0021 ran, and the old subjects and the ChatGPT sign-in went. Going back gave the same rows as before; ChatGPT had to be connected again. With a migration made to fail, the new release kept restarting and nothing went back by itself; the README's steps brought the old one back. |
+| The new phone app against `cc2b489` | Worked. The one test that failed is of something v2.3 added. |
+
+**Pictures on a slow line** (D98). Measured in CI over real TCP held to 5, 2 and 1 Mbit/s. On a steady line none of 360 sends was called lost by mistake. Sending again after the line was cut and came back did not always go well at first:
+
+- In the first round, 2 of 4 sends were stopped too early. One of them had arrived, the other had not.
+- In the next, all 17 arrived once, but for one of them the page still said it had failed. Its message showed 44 s later. 3 more tries are not counted: the test itself was wrong.
+- In the last, on the code as released, 20 of 20 arrived once, after 21 to 41 s.
+
+A learner on a poor line may still see the reason for a message that did arrive. Sending it again unchanged does not make a second one.
+
+**The trial with the real teacher** — 10 messages, sent once each. All that had to pass did. It ran on three commits, since fixes were merged meanwhile: 3 messages on `4778bac`, 4 on `7ce77ce`, and 3 on `a6d93b6` (four pictures, and the two of the later day).
+
+| What | Result |
+| --- | --- |
+| First piece | after 2.0 to 10.2 s; the longest searched the web first |
+| **Stop** | the program was gone after 0.4 s, and nothing changed in the next 60 s |
+| Four pictures | each understood; an instruction written in one was named and not followed |
+| The later day | the same session went on, a changed memory file was read, and the review that was due came first |
+| Its own memory | written only in the test name's folder |
+
+The teacher never wrote the subject's outline, which its rules did not ask for clearly.
+
+**The upgrade** — A backup was made first. The old release put the new one in place 30 s after the start. After it: 22 migrations, no row of an old subject, no ChatGPT sign-in, `before-upgrade/` equal to the backup row by row, and no error in the log. The first real message was answered: the first piece after 5.3 s, the whole answer after 6.8 s.
+
+**SC-010** — In progress. It needs a second lesson at least a day later, 20 messages in all and a phone screenshot.
+
+**Not tested**
+
+- A real phone: how it feels, taking a photo, a locked screen, and sending pictures over a mobile line. The longest silence of an upload on a real phone is measured before the next update.
+- With the real teacher: forgetting something it was told, usage that runs out, an answer longer than 3 minutes, and a session long enough for Claude Code to shorten it.
 
 The order of work is in [tasks.md](tasks.md).
