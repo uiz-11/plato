@@ -300,3 +300,108 @@ test("of a tall message the page shows its end at half the height", async ({
   })
   expect(Math.abs(off)).toBeLessThan(2)
 })
+
+/** Holds the frame that the second half of a part waits for, until `release`. */
+const holdFrames = (page: Page) =>
+  page.evaluate(() => {
+    const real = window.requestAnimationFrame.bind(window)
+    const held: FrameRequestCallback[] = []
+    window.requestAnimationFrame = (cb) => held.push(cb)
+    Object.assign(window, {
+      release: () => {
+        window.requestAnimationFrame = real
+        held.forEach(real)
+      },
+    })
+  })
+const release = (page: Page) =>
+  page.evaluate(() => (window as unknown as { release: () => void }).release())
+
+const ids = (page: Page) =>
+  all(page).evaluateAll((list) =>
+    list.map((e) => Number((e as HTMLElement).dataset.id))
+  )
+
+test("between the halves of a part, scrolling on asks for nothing and moves nothing @webkit", async ({
+  page,
+}) => {
+  let asked = 0
+  page.on("request", (r) => {
+    if (r.url().includes("/messages?before=")) asked++
+  })
+  const requests = await hold(page)
+  await longChat(page)
+  await holdFrames(page)
+  await scrollTo(page, 200)
+  ;(await requests.next())()
+  await expect(all(page)).toHaveCount(75)
+  await scrollTo(page, 40)
+  await page.waitForTimeout(200)
+  await expect(all(page)).toHaveCount(75)
+  expect(asked).toBe(1)
+  await expect(page.locator("[data-slot=chat-earlier]")).toHaveText("Loading…")
+  const was = await reading(page)
+  await release(page)
+  await expect(all(page)).toHaveCount(100)
+  await expect(page.locator("[data-slot=chat-earlier]")).toHaveCount(0)
+  expect(Math.abs((await whereIs(page, was.id)) - was.at)).toBeLessThan(2)
+  // None is missing and none is there twice.
+  const now = await ids(page)
+  expect(now).toEqual(now.map((_, i) => now[0] + i))
+})
+
+test("leaving the page between the halves of a part raises nothing", async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on("pageerror", (e) => errors.push(e.message))
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text())
+  })
+  await longChat(page)
+  await holdFrames(page)
+  await scrollTo(page, 0)
+  await expect(all(page)).toHaveCount(75)
+  await page.locator('header a[href="/"]').click()
+  await expect(page).toHaveURL(/\/$/)
+  await release(page)
+  await page.waitForTimeout(500)
+  expect(errors).toEqual([])
+})
+
+for (const [earlier, atOnce] of [
+  [10, 10],
+  [25, 25],
+  [26, 25],
+]) {
+  test(`${earlier} earlier messages: ${atOnce} of them in the first frame`, async ({
+    page,
+  }) => {
+    // The learner's message and the answer's pieces, 50 of which show first.
+    server.world.script([{ steps: pieces(1, 49 + earlier) }])
+    const { url } = await server.start()
+    const id = await newChat(url, "page-subject-1")
+    await post(`${url}/api/chat/${id}/say`, {
+      id: "page-message-1",
+      text: "Question",
+    })
+    await expect
+      .poll(async () =>
+        (
+          await fetch(`${url}/api/chat/${id}/messages`, { headers: AUTH })
+        ).text()
+      )
+      .toContain(`Turn 1 piece ${49 + earlier}.`)
+    await page.goto(`${url}/chat/${id}`)
+    await expect(all(page)).toHaveCount(50)
+    await holdFrames(page)
+    await scrollTo(page, 0)
+    await expect(all(page)).toHaveCount(50 + atOnce)
+    // The chat's first line waits for the whole part.
+    const first = page.getByText("What do you want to learn?")
+    await expect(first).toHaveCount(earlier > atOnce ? 0 : 1)
+    await release(page)
+    await expect(all(page)).toHaveCount(50 + earlier)
+    await expect(first).toBeVisible()
+  })
+}

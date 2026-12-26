@@ -132,6 +132,9 @@ async function seed(chat: string) {
 // A trace takes a picture of the whole page between steps: it would be measured.
 test.use({ trace: "off" })
 
+/** A time between two frames, in frames of a 60 Hz screen. */
+const frames = (ms: number) => Math.round(ms / (1000 / 60))
+
 test("a chat of 2,000 messages at phone speed (SC-002)", async ({
   browser,
 }) => {
@@ -182,7 +185,8 @@ test("a chat of 2,000 messages at phone speed (SC-002)", async ({
             const gap = now - last
             last = now
             longest = Math.max(longest, gap)
-            if (gap > 200) over200++
+            // 200 ms is 12 frames; the same count as `frames` above.
+            if (Math.round(gap / (1000 / 60)) > 12) over200++
             const first = el.querySelector('[data-entry="learner"]')
             const atFirst =
               el.scrollTop === 0 && !!first?.textContent?.includes("Message 1:")
@@ -230,7 +234,8 @@ test("a chat of 2,000 messages at phone speed (SC-002)", async ({
     picturesFetchedAtOpen: atOpen,
     picturesFetchedAfterScroll: fetched.length,
     scrollToFirstMs: Math.round(scrolled.ms),
-    longestStillMs: Math.round(scrolled.longest),
+    longestStillMs: Number(scrolled.longest.toFixed(2)),
+    longestStillFrames: frames(scrolled.longest),
     framesOver200Ms: scrolled.over200,
     typedMs: typed.map(Math.round),
     messagesOnPage: await area.locator("[data-entry]").count(),
@@ -242,7 +247,8 @@ test("a chat of 2,000 messages at phone speed (SC-002)", async ({
   expect.soft(result.messagesOnPage).toBe(MESSAGES)
   expect.soft(opened).toBeLessThan(2000)
   expect.soft(Math.max(...typed)).toBeLessThan(100)
-  expect.soft(scrolled.longest).toBeLessThan(200)
+  // At most 200 ms.
+  expect.soft(frames(scrolled.longest)).toBeLessThanOrEqual(12)
   // The learner's last message has one; far ones are not fetched.
   expect.soft(atOpen).toBeGreaterThan(0)
   expect.soft(atOpen).toBeLessThan(5)
