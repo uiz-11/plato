@@ -1,0 +1,32 @@
+# Decisions: Plato v3.1
+
+Choices a task leaves open, settled before its code (see `docs/contributing.md`). The numbers of each task are in [tasks.md](tasks.md#format).
+
+## T001 — The speech program and its fetch
+
+What is said of the model and of the sandbox was seen on this computer with a throwaway build of the program and a computer's voice.
+
+### What T002 calls
+
+- **D1** (T001) The program is started as `hear <model file>`, with no other argument. It takes `HOME` and `PATH` as given and needs no other variable; Plato starts it with `HOME=/var/empty` and `PATH=/usr/bin:/bin`.
+- **D2** (T001) Its input is one line of UTF-8, the words joined with `, ` (the line is empty when the chat has none), then the sound until the input closes: 16 kHz, one channel, signed 16-bit little-endian, with no header. A last odd byte is dropped. It loads the model before it reads, so the model loads while the learner talks. The program adds the fixed line and leaves words out itself (D6); the caller passes its words as they are.
+- **D3** (T001) When the input closes it writes one line to its output, `{"text":"…"}`, and exits with 0. An empty text means nothing was heard. Any failure is another exit status and nothing on the output; input without the first line's end is a failure. What it writes to its error output is not for logging, since it can quote the words.
+- **D4** (T001) The addresses, sizes and checksums are in `scripts/speech/pins`, one `NAME=value` a line, read by `fetch.sh` and by T002. In the Plato folder the model is `speech/model-<m>.bin` and the program `speech/hear-<p>/`, which holds `hear` and `whisper.framework`. `<m>` is the first 16 hex digits of the model's checksum; `<p>` the first 16 of the SHA-256 of `hear.swift` followed by the framework archive's checksum. A release holds `scripts/speech/`, so each release names its own.
+
+### The sandbox
+
+- **D5** (T001) `/usr/bin/sandbox-exec -D METAL=<dir> -p <profile> <hear> <model>`, where `<dir>` is `com.apple.metal` in the real path of `getconf DARWIN_USER_CACHE_DIR`, and the profile is exactly:
+
+  ```
+  (version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* (literal "/dev/null") (subpath (param "METAL")))
+  ```
+
+  `fetch.sh` runs the program with the same line. Seen: a write outside the folder and a connection are refused; a write inside works.
+
+### Hearing
+
+- **D6** (T001) The prompt is the words, then `。`, then the fixed line; without words, the line alone. While it has more than 223 tokens by the model's own count, the last word of the list is left out. One under the model's room of 224, so that nothing is dropped from the front.
+- **D7** (T001) A sound shorter than 1 s goes to the model as it is, with no silence added: with half a second on each side, `对` came back as `Tuổi`. Only the speech check gets silence, up to its 3 s window.
+- **D8** (T001) A text that could be the model's own is checked by hearing the sound a second time without the fixed line (the words alone, or no prompt). This is done when the whole text, without punctuation and case, is a run of words of the fixed line, or is `you` or `thank you`, which the model writes for noise. When the two texts differ, nothing was heard; when they agree, the first is the answer. It applies at any length. Why: a hum of `嗯` came back as `Okay, let's go on.`, `On.`, `Thank you.` or `you` under every prompt tried, and silence around it did not help, nor did the model's own confidence tell it from a real word; the second time it gave something else (`En`, `Un`, `end`, `and`), while `好`, `OK`, `Okay` and `继续`, really said, gave the same both times. The second run takes about 1 s more, for these texts only.
+- **D9** (T001) The conversion to simplified characters is macOS's `Hant-Hans`. `瞭望`, `慰藉` and `蕴藉` are set aside before it and put back after it.
+- **D10** (T001) The other settings are those of the plan's measurements: beam search, the language found by the model, no timestamps, 4 threads, `temperature_inc` 0.2, the prompt carried through the recording, flash attention on, and a speech check that needs 0.3.
