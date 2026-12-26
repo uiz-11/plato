@@ -378,6 +378,12 @@ test("a reload of a chat deleted elsewhere goes to Subjects and says so; a new t
   seed(plato.db, "rust", "Rust", NOW)
   await page.goto(`${plato.url}/chat/chat-rust`)
   await page.getByRole("textbox").fill("unsent")
+  // Stored first, or finding none later proves nothing.
+  await expect
+    .poll(() =>
+      page.evaluate(() => localStorage.getItem("plato.v2.draft.chat-rust"))
+    )
+    .toBe("unsent")
   // Left first, so no open page hears of it.
   await page.goto("about:blank")
   const db = new Database(plato.db)
