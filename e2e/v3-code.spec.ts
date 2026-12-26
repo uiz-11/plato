@@ -128,6 +128,17 @@ test("a wide line scrolls inside its block, fading while there is more", async (
   await expect(short.locator("pre")).not.toHaveAttribute("tabindex")
 })
 
+test("code that widens inside its box begins to fade", async ({ page }) => {
+  await page.goto("/test/code")
+  const frame = page.locator("#lang-rust .plato-code")
+  await expect(frame).toBeVisible()
+  await expect(frame).not.toHaveAttribute("data-more")
+  // As a late font does: the box keeps its width.
+  await page.addStyleTag({ content: "#lang-rust code { min-width: 900px }" })
+  await expect(frame).toHaveAttribute("data-more", "true")
+  await expect(frame.locator("pre")).toHaveAttribute("tabindex", "0")
+})
+
 test("Copy by keyboard takes the whole block and says so for 2 s", async ({
   page,
   context,
