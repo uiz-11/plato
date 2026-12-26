@@ -78,14 +78,31 @@ for (const width of [1280, 700, 390, 320]) {
 test("one at a time, of either kind, and it stays over to Settings", async ({
   page,
 }) => {
+  let release!: () => void
+  const held = new Promise<void>((r) => (release = r))
+  await page.route("**/api/subjects/rust/delete", async (route) => {
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
   await failAdd(page)
-  await deleteRust(page)
-  await expect(up(page)).toHaveText([DELETED], SOON)
+  await page.goto(`${plato.url}/`)
+  await page.locator('main a[href="/chat/chat-rust"]').click()
+  await page.getByRole("button", { name: "Subject actions" }).click()
+  await page.getByRole("menuitem", { name: "Delete subject…" }).click()
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete subject" })
+    .click()
+  await page.goBack()
   await plus(page).click()
   await expect(up(page)).toHaveText([FAILED], SOON)
+  // The delete's answer comes while that one shows, and takes its place.
+  release()
+  await expect(up(page)).toHaveText([DELETED], SOON)
   await settings(page).click()
   await expect(page).toHaveURL(`${plato.url}/settings`)
-  await expect(up(page)).toHaveText([FAILED], SOON)
+  await expect(up(page)).toHaveText([DELETED], SOON)
 })
 
 for (const [how, leave] of [
