@@ -21,17 +21,34 @@ export type ChatPageState = Omit<PageState<ChatState>, "entries"> & {
   entries: readonly ChatEntry[]
 }
 
-/** The day of `at` in `zone`, as `yyyy-mm-dd`. */
-export const dateIn = (at: number, zone: string) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(at)
+/**
+ * One formatter for each zone: making one costs far more than using it, and a
+ * long chat asks for thousands.
+ */
+function formats(locale: string, options: Intl.DateTimeFormatOptions) {
+  const made = new Map<string, Intl.DateTimeFormat>()
+  return (at: number, zone: string) => {
+    let format = made.get(zone)
+    if (!format)
+      made.set(
+        zone,
+        (format = new Intl.DateTimeFormat(locale, {
+          ...options,
+          timeZone: zone,
+        }))
+      )
+    return format.format(at)
+  }
+}
 
-export const clockIn = (at: number, zone: string) =>
-  new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(at)
+/** The day of `at` in `zone`, as `yyyy-mm-dd`. */
+export const dateIn = formats("en-CA", {})
+
+export const clockIn = formats("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
 
 /** Today, yesterday, or the date: with its year only when not this year (v2.1 FR-008). */
 export function dayOf(at: number, now: number, zone: string): When {

@@ -6,12 +6,14 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from "react"
 
-import { draftKey, idFor, type SendId } from "@/lib/tutor/draft"
+import { draftKey, idFor, isSent, type SendId } from "@/lib/tutor/draft"
 import type { DraftStore } from "@/lib/tutor/draft-store"
 import { isGone } from "@/lib/tutor/gone"
 import type { PageAction } from "@/lib/tutor/page-state"
+import type { PictureStore } from "@/lib/tutor/picture-store"
 
 import type { ChatEntry, ChatState } from "./chat-view"
+import { sendPictures } from "./send-pictures"
 
 export const BASE = "/api/chat"
 /** What the server answers for a chat that is not there (lib/teacher/actions). */
@@ -32,17 +34,22 @@ export async function gone(res: Response): Promise<boolean> {
   return isGone(res, GONE)
 }
 
+const address = (chatId: string, action: string) =>
+  `${BASE}/${encodeURIComponent(chatId)}/${action}`
+
+/** Throws when something before Plato answered, or Plato could not. */
+const answer = (res: Response) => {
+  if (res.status >= 500) throw new Error(`status ${res.status}`)
+  return res
+}
+
 const post = (chatId: string, action: string, body: unknown) =>
-  fetch(`${BASE}/${encodeURIComponent(chatId)}/${action}`, {
+  fetch(address(chatId, action), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(ANSWER_MS),
-  }).then((res) => {
-    // Something before Plato answered, or Plato could not.
-    if (res.status >= 500) throw new Error(`status ${res.status}`)
-    return res
-  })
+  }).then(answer)
 
 const sendIdKey = (chatId: string) => `${draftKey(chatId)}.send`
 
@@ -58,6 +65,8 @@ function readSendId(chatId: string): SendId | null {
 export function useChatSend({
   chatId,
   store,
+  box,
+  waits,
   entries,
   callId,
   dispatch,
@@ -67,6 +76,10 @@ export function useChatSend({
 }: {
   chatId: string
   store: DraftStore
+  /** The pictures beside the text (D97). */
+  box: PictureStore
+  /** They were not all read back, or some are being added. */
+  waits: boolean
   entries: readonly ChatEntry[]
   /** The running turn, or the failed one. */
   callId: string | null
@@ -93,14 +106,19 @@ export function useChatSend({
       } catch {
         // Nothing to remove then.
       }
-      if (store.get() === sid.sent) store.set("")
+      const pictures = box.get().pictures.map((p) => p.id)
+      if (!isSent(sid, store.get(), pictures)) return
+      store.set("")
+      if (pictures.length) box.remove(pictures)
     },
-    [chatId, store]
+    [box, chatId, store]
   )
   useEffect(() => {
+    // What the box holds is not known yet.
+    if (waits) return
     const id = (waiting.current ?? readSendId(chatId))?.id
     if (id && entries.some((e) => e.clientId === id)) arrived(id)
-  }, [arrived, chatId, entries])
+  }, [arrived, chatId, entries, waits])
 
   /**
    * An action's answer carries the state, so the page need not wait for the
@@ -121,8 +139,15 @@ export function useChatSend({
 
   const send = useCallback(async () => {
     const text = store.get()
-    if (!/\S/.test(text) || sending) return
-    const sid = idFor(waiting.current ?? readSendId(chatId), text)
+    const { pictures } = box.get()
+    const said = /\S/.test(text)
+    if ((!said && !pictures.length) || waits || sending) return
+    const sid = idFor(
+      waiting.current ?? readSendId(chatId),
+      text,
+      undefined,
+      pictures.map((p) => p.id)
+    )
     waiting.current = sid
     try {
       sessionStorage.setItem(sendIdKey(chatId), JSON.stringify(sid))
@@ -132,7 +157,10 @@ export function useChatSend({
     setSending(true)
     const before = heard()
     try {
-      const res = await post(chatId, "say", { id: sid.id, text })
+      const message = { id: sid.id, text: said ? text : "" }
+      const res = pictures.length
+        ? answer(await sendPictures(address(chatId, "say"), message, pictures))
+        : await post(chatId, "say", message)
       if (res.ok) {
         arrived(sid.id)
         // On a phone the keyboard closes after sending (wireframes B).
@@ -146,7 +174,7 @@ export function useChatSend({
     } finally {
       setSending(false)
     }
-  }, [answered, arrived, chatId, heard, onLost, sending, store])
+  }, [answered, arrived, box, chatId, heard, onLost, sending, store, waits])
 
   const act = useCallback(
     (action: "stop" | "retry") => {

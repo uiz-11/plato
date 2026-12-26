@@ -3,6 +3,7 @@
 
 import { draftKey } from "./draft"
 import { draftStore } from "./draft-store"
+import { pictureStore } from "./picture-store"
 
 /** The body of the 404 that `lib/tutor/actions.ts` answers for a missing lesson. */
 export const GONE_ERROR = "No such lesson"
@@ -44,9 +45,10 @@ export function hasOpenMark(lessonId: string): boolean {
   }
 }
 
-/** Removes what this device keeps of the lesson: its draft, its last send, the mark (D44). */
+/** Removes what this device keeps of the lesson: its draft and pictures, its last send, the mark (D44). */
 export function forgetLesson(lessonId: string): void {
   draftStore(lessonId).set("")
+  pictureStore(lessonId).clear()
   for (const key of [`${draftKey(lessonId)}.send`, openMarkKey(lessonId)])
     try {
       sessionStorage.removeItem(key)

@@ -36,11 +36,14 @@ import {
 import { leaveTodayMessage } from "@/lib/tutor/today-message"
 import { langOf } from "@/lib/words/lang"
 
+import { AddPictures, BoxPictures, refusalLine } from "./box-pictures"
 import { ChatBox } from "./chat-box"
 import { ChatEntries, WHO } from "./chat-entries"
 import { failureLine, type ChatEntry, type ChatState } from "./chat-view"
+import { pastedFiles, useBoxPictures } from "./use-box-pictures"
 import { BASE, gone, useChatSend } from "./use-chat-send"
 import { useEarlier } from "./use-earlier"
+import { useSkipFar } from "./use-skip-far"
 
 const PRESENCE: PresenceOf = { base: BASE, isGone: gone, leaves: false }
 
@@ -139,16 +142,29 @@ export function ChatPage({
   // Text not sent is kept on this device for this chat.
   const store = useMemo(() => draftStore(chatId), [chatId])
   const draft = useSyncExternalStore(store.subscribe, store.get, () => "")
+  const {
+    store: box,
+    pictures,
+    waits,
+    refusal,
+    add,
+    remove,
+    changed,
+  } = useBoxPictures(chatId)
   const setDraft = useCallback(
     (text: string) => {
-      if (!left.current) store.set(text)
+      if (left.current) return
+      store.set(text)
+      changed()
     },
-    [store]
+    [changed, store]
   )
   const { callId, writing } = page.state
   const { sending, send, stop, retry } = useChatSend({
     chatId,
     store,
+    box,
+    waits,
     entries: shown,
     callId,
     dispatch,
@@ -194,6 +210,8 @@ export function ChatPage({
     },
     [see]
   )
+  // Before what places the page: new messages have their heights by then.
+  useSkipFar(area, shown)
   const earlier = useEarlier({
     chatId,
     entries: page.entries,
@@ -344,7 +362,13 @@ export function ChatPage({
               {w["today.whatDoYouWantTo"]}
             </p>
           )}
-          <ChatEntries entries={shown} zone={zone} now={now}>
+          <ChatEntries
+            chatId={chatId}
+            entries={shown}
+            zone={zone}
+            now={now}
+            cut={cut}
+          >
             {writing && !cut && (
               <div>
                 {last?.who === "learner" && (
@@ -375,6 +399,15 @@ export function ChatPage({
             {w["underBox.cantReachPlatoWhatYou"]}
           </p>
         )}
+        {refusal && (
+          <p
+            role="status"
+            data-slot="chat-refused"
+            className="mb-2 pl-1 text-xs leading-[18px]"
+          >
+            {refusalLine(w, refusal)}
+          </p>
+        )}
         <div className="relative">
           {below && (
             <button
@@ -396,11 +429,27 @@ export function ChatPage({
             </button>
           )}
           <ChatBox
+            add={<AddPictures onAdd={add} />}
+            pictures={
+              pictures.length > 0 && (
+                <BoxPictures pictures={pictures} onRemove={remove} />
+              )
+            }
+            waits={waits}
+            onPaste={(e) => {
+              const files = pastedFiles(e.clipboardData)
+              if (!files.length) return
+              e.preventDefault()
+              add(files)
+            }}
             draft={draft}
             stops={writing || sending}
             off={cut || (sending && !writing)}
             onChange={setDraft}
-            onSend={send}
+            onSend={() => {
+              changed()
+              void send()
+            }}
             onStop={stop}
           />
         </div>

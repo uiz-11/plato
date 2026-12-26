@@ -14,6 +14,8 @@ export const MAX_LINE = 200
 
 export type LastLine =
   | { by: "learner" | "teacher"; text: string }
+  /** Pictures sent without words. */
+  | { by: "learner"; kind: "picture" }
   /** A message with no words: what its last piece is. */
   | { by: "teacher"; kind: "diagram" | "formula" | "code" }
 
@@ -96,8 +98,11 @@ function answerLine(pieces: Entry[]): LastLine | null {
 
 function lastLine(db: Db, newest: Entry): LastLine | null {
   // The learner's words are never read as Markdown: `Vec<T>` stays.
-  if (newest.who === "learner")
-    return { by: "learner", text: oneLine(textOf(newest)) }
+  if (newest.who === "learner") {
+    const text = oneLine(textOf(newest))
+    // A message with no words is taken only when it has a picture.
+    return text ? { by: "learner", text } : { by: "learner", kind: "picture" }
+  }
   const answer = db
     .select()
     .from(entry)
