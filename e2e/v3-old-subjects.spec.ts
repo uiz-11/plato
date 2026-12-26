@@ -368,7 +368,7 @@ test("the learner back on Subjects before the answer sees the message there", as
   await expect(rows(page)).toHaveCount(0)
 })
 
-test("the learner in Settings before the answer is left there, with no message later", async ({
+test("the learner in Settings before the answer is left there, with the message", async ({
   page,
 }) => {
   const { url, chatId } = await chat(undefined, "Istio")
@@ -385,11 +385,10 @@ test("the learner in Settings before the answer is left there, with no message l
   await expect.poll(subjects).toEqual([])
   await page.waitForTimeout(1_000)
   await expect(page).toHaveURL(`${url}/settings`)
-  await notShown(toasts(page))
+  await expect(toasts(page)).toHaveText(["Deleted “Istio”."])
   await page.goBack()
   await expect(page).toHaveURL(`${url}/`)
   await expect(page.locator("main").getByText("Istio")).toHaveCount(0)
-  await notShown(toasts(page))
 })
 
 test("in Chinese, the row, the question and the message; the question keeps its sides @phone", async ({
