@@ -17,7 +17,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Nothing is written for silence, for a keyboard and for noise, 20 times each, with 50 words and with none. For 12 short words of 0.4 to 3 s the text is that word or one that sounds like it, never the fixed line, a part of it or a made-up one. The hum of 0.4 s is one of them; there, nothing heard is right too.
   - 8 sentences in English alone, with the chat's words and in a chat without any: each text is in English, with punctuation.
   - Words that need more than the model's room: the ones left out are the last of the list.
-  - The conversion changes nothing in English, in code and in simplified text, 瞭望 and 慰藉 among it. It does change 瞭解 to 了解 and 藉口 to 借口.
+  - The conversion changes nothing in English, in code and in simplified text, 瞭望, 慰藉, 显著, 编著, 乾隆, 摔跤 and 俱乐部 among it. It does change 瞭解 to 了解 and 藉口 to 借口.
   - A recording gives its text when the program is started by a LaunchAgent, which is removed after.
   - In the sandbox a write outside the one folder and a connection are refused, and without it both work. That folder's size is the same before and after 20 recordings.
   - A fetch killed at each step leaves the model or the program missing, never half there, and the next fetch completes it. A file with a wrong checksum is refused. What is there is not fetched again.
