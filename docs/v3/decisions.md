@@ -311,3 +311,8 @@ The page's half:
 ### The switch-over (second pull request)
 
 - **D125** Code of the old pages that no page reaches any more stays for T010 only where a test still uses it. `lib/unused-files.test.ts` lists each such file with one test that reaches it, and fails when a page, a route or the start reaches one, or when that test no longer does. The pages' components, and the files no test used, are deleted here. Why: the old code's tests build their data with it, and it goes with them.
+
+## T011 — The Docker files
+
+- **D135** CI's checks on the image that had nothing to do with Docker are now one spec, `e2e/built-server.spec.ts`, which starts the built server itself with only what a real start needs, so none of the test hooks. It runs in CI's e2e job, and backs up and restores with the scripts the build ships. The addresses of the tests are read from `app/api/test` and `app/test`, so a new one is checked too. Why: CI's old list named one of them.
+- **D136** Two checks of the image are gone, not moved. `/dev/preview/...` answering 404: the route went with the courses, so nothing could turn the check red, and `v2-switch.spec.ts` still asks for it. `tutor/*.md` being in the image: no page, route or start of v3 reads them, and T010 removes them.
