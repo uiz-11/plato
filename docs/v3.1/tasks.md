@@ -13,7 +13,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 ## Phase 1 — Hearing
 
 - [ ] T001 [P] [US1] The speech program and its fetch (plan: [The speech program](plan.md#the-speech-program), [Fetching it](plan.md#fetching-it)). Settle in `decisions.md` before starting: the form of the program's input and output, so that T002 can start on it; the exact sandbox profile; and what is done with a sound shorter than 1 s. Verify, on the Mac:
-  - SC-002 with the plan's 10 recordings. Each text with the chat's words has punctuation inside the sentence where its script has a comma, and no traditional character.
+  - SC-002 with the plan's 10 recordings. Each text with the chat's words has punctuation inside the sentence where its script has a comma, and no traditional character (`著` aside, decisions D9).
   - Nothing is written for silence, for a keyboard and for noise, 20 times each, with 50 words and with none. For 12 short words of 0.4 to 3 s the text is that word or one that sounds like it, never the fixed line, a part of it or a made-up one. The hum of 0.4 s is one of them; there, nothing heard is right too.
   - 8 sentences in English alone, with the chat's words and in a chat without any: each text is in English, with punctuation.
   - Words that need more than the model's room: the ones left out are the last of the list.
