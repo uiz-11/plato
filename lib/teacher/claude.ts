@@ -151,7 +151,7 @@ export function clearTeacherAtStart(deps: {
       maxBuffer: 32 * 1024 * 1024,
     })
   } catch (e) {
-    // The Docker image has no `ps`, and no program either.
+    // Without `ps` there is nothing to look with: start anyway.
     console.warn("Left teacher programs were not looked for:", String(e))
   }
   for (const line of list.split("\n")) {
