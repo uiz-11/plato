@@ -7,9 +7,9 @@ import type { BoxPicture } from "@/lib/tutor/picture-store"
 export const STILL_MS = 5_000
 
 /**
- * The browser calls an upload done when the system has taken its last byte, and
- * the system can still hold all of a message. So the answer also gets the time
- * the message takes at 5 Mbit/s.
+ * The browser counts a byte as sent when the system has taken it, and the system
+ * can still hold all it took. So the next report, and after the last byte the
+ * answer, also get the time those bytes take at 5 Mbit/s.
  */
 const BYTES_PER_MS = 625
 
@@ -35,8 +35,7 @@ export function sendPictures(
       clearTimeout(timer)
       timer = setTimeout(() => request.abort(), ms)
     }
-    const moved = () => wait(still)
-    request.upload.onprogress = moved
+    request.upload.onprogress = (e) => wait(still + e.loaded / BYTES_PER_MS)
     request.upload.onload = () => wait(still + bytes / BYTES_PER_MS)
     request.onloadend = () => {
       clearTimeout(timer)
@@ -44,7 +43,7 @@ export function sendPictures(
       else ok(new Response(request.responseText, { status: request.status }))
     }
     request.open("POST", url)
-    moved()
+    wait(still)
     request.send(form)
   })
 }

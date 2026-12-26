@@ -850,8 +850,7 @@ test("a slow upload shows no line, and one that stops halfway shows it", async (
   page,
 }) => {
   test.setTimeout(60_000)
-  let line!: Awaited<ReturnType<typeof lineTo>>
-  await open(page, async (url) => (line = await lineTo(url)).url)
+  await open(page)
   const buffer = await drawn(page, 1900, 1500, { noise: 255, quality: 1 })
   await choose(page, [
     { name: "1.jpg", mimeType: "image/jpeg", buffer },
@@ -861,17 +860,46 @@ test("a slow upload shows no line, and one that stops halfway shows it", async (
   ])
   await expect(inBox(page)).toHaveCount(4, { timeout: 40_000 })
   await expect(sendButton(page)).toBeEnabled()
-  line.up = 0
-  line.rate = 1_000_000 / 8
+  // Whether the upload has ended, and whether the line ever showed.
+  await page.evaluate(() => {
+    const seen = { done: false, lined: false }
+    Object.assign(window, { seen })
+    const send = XMLHttpRequest.prototype.send
+    XMLHttpRequest.prototype.send = function (body) {
+      this.upload.addEventListener("load", () => (seen.done = true))
+      send.call(this, body)
+    }
+    new MutationObserver(() => {
+      if (document.body.innerText.includes("Can’t reach Plato"))
+        seen.lined = true
+    }).observe(document.body, { subtree: true, childList: true })
+  })
+  const seen = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { seen: { done: boolean; lined: boolean } }).seen
+    )
+  // Slowed in the browser: a proxy's line lets the system's buffers take all of
+  // the message at once, and then there is no upload left to stop.
+  const cdp = await page.context().newCDPSession(page)
+  const speed = (uploadThroughput: number) =>
+    cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput,
+    })
+  await cdp.send("Network.enable")
+  await speed(1_000_000 / 8)
   await sendButton(page).click()
   // Slow, and longer than the 5 s: it still moves.
   await page.waitForTimeout(7_000)
-  await expect(lost(page)).toHaveCount(0)
-  expect(line.up).toBeLessThan(2 * 1024 * 1024)
-  line.rate = 0
+  expect(await seen()).toEqual({ done: false, lined: false })
+  await speed(1)
   const from = Date.now()
-  await expect(lost(page)).toBeVisible({ timeout: 9_000 })
+  await expect(lost(page)).toBeVisible({ timeout: 15_000 })
   expect(Date.now() - from).toBeGreaterThan(3_000)
+  expect((await seen()).done).toBe(false)
   await expect(inBox(page)).toHaveCount(4)
 })
 
