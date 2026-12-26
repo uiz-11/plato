@@ -846,33 +846,55 @@ test("an upload that never begins to move shows the line after 5 s", async ({
   await expect(inBox(page)).toHaveCount(1)
 })
 
-test("a slow upload shows no line, and one that stops halfway shows it", async ({
+test("an upload may report nothing for more than 5 s, and one that stops still shows the line @webkit", async ({
   page,
 }) => {
   test.setTimeout(60_000)
-  let line!: Awaited<ReturnType<typeof lineTo>>
-  await open(page, async (url) => (line = await lineTo(url)).url)
-  const buffer = await drawn(page, 1900, 1500, { noise: 255, quality: 1 })
-  await choose(page, [
-    { name: "1.jpg", mimeType: "image/jpeg", buffer },
-    { name: "2.jpg", mimeType: "image/jpeg", buffer },
-    { name: "3.jpg", mimeType: "image/jpeg", buffer },
-    { name: "4.jpg", mimeType: "image/jpeg", buffer },
-  ])
-  await expect(inBox(page)).toHaveCount(4, { timeout: 40_000 })
-  await expect(sendButton(page)).toBeEnabled()
-  line.up = 0
-  line.rate = 1_000_000 / 8
+  await open(page)
+  // Held, so the page's own request reports nothing: the test reports for it.
+  // A real line on one machine lets the system's buffers take a whole message
+  // at once, and then there is no upload left to stop.
+  await page.route("**/say", () => {})
+  await choose(page, pngFile(10, 20))
+  await expect(inBox(page)).toHaveCount(1)
+  await page.evaluate(() => {
+    const send = XMLHttpRequest.prototype.send
+    XMLHttpRequest.prototype.send = function (body) {
+      send.call(this, body)
+      const seen = window as unknown as { report: (loaded: number) => void }
+      seen.report = (loaded) =>
+        this.upload.dispatchEvent(
+          new ProgressEvent("progress", { loaded, total: 4_000_000 })
+        )
+    }
+  })
+  // Every showing of the line: a check made later would miss one that has gone.
+  await page.evaluate(() => {
+    const seen = window as unknown as { lined: boolean }
+    new MutationObserver(() => {
+      if (document.body.innerText.includes("Can’t reach Plato"))
+        seen.lined = true
+    }).observe(document.body, { subtree: true, childList: true })
+  })
   await sendButton(page).click()
-  // Slow, and longer than the 5 s: it still moves.
-  await page.waitForTimeout(7_000)
-  await expect(lost(page)).toHaveCount(0)
-  expect(line.up).toBeLessThan(2 * 1024 * 1024)
-  line.rate = 0
+  const report = (loaded: number) =>
+    page.evaluate(
+      (loaded) =>
+        (window as unknown as { report: (n: number) => void }).report(loaded),
+      loaded
+    )
+  // 2 MB taken at once: 5 s and 6.4 s more may pass with nothing to report.
+  await report(2_000_000)
+  await page.waitForTimeout(8_000)
+  expect(
+    await page.evaluate(() => (window as unknown as { lined?: boolean }).lined)
+  ).toBeUndefined()
+  // It moved, and then no more: 5 s and 8 s for the bytes.
   const from = Date.now()
-  await expect(lost(page)).toBeVisible({ timeout: 9_000 })
-  expect(Date.now() - from).toBeGreaterThan(3_000)
-  await expect(inBox(page)).toHaveCount(4)
+  await report(2_500_000)
+  await expect(lost(page)).toBeVisible({ timeout: 15_000 })
+  expect(Date.now() - from).toBeGreaterThan(12_500)
+  await expect(inBox(page)).toHaveCount(1)
 })
 
 test("an answer may take longer after a large message than after a small one", async ({
