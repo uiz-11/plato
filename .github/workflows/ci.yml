@@ -217,12 +217,6 @@ jobs:
           path: ~/apt-debs
           key: ${{ steps.debs.outputs.cache-primary-key }}
 
-      # The upload tests slow the line in a proxy on the same machine. Linux
-      # lets megabytes wait in its socket buffers there, so the browser would
-      # call an upload finished long before it arrived.
-      - name: Small socket buffers
-        run: sudo sysctl -w net.ipv4.tcp_wmem="4096 16384 131072" net.ipv4.tcp_rmem="4096 131072 131072"
-
       - name: End-to-end tests
         run: npm run e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 

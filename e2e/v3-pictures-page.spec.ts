@@ -366,11 +366,56 @@ test("see-through parts of a picture are white, and a small one is not made larg
   ).toEqual([255, 255, 255, 255])
 })
 
+/**
+ * The time in the page from the files' arrival to four pictures in the box and
+ * Send on. Playwright's own hand-over of the files is not in it.
+ */
+async function readyAfter(page: Page, buffer: Buffer) {
+  await page.evaluate(() => {
+    const at = window as unknown as { ready?: number }
+    delete at.ready
+    addEventListener(
+      "change",
+      () => {
+        const from = performance.now()
+        const look = () => {
+          const box = document.querySelector("[data-slot=chat-box-pictures]")
+          const send = document.querySelector('button[aria-label="Send"]')
+          if (
+            box?.querySelectorAll("img").length === 4 &&
+            !(send as HTMLButtonElement).disabled
+          )
+            at.ready = performance.now() - from
+          else setTimeout(look, 20)
+        }
+        setTimeout(look, 20)
+      },
+      { capture: true, once: true }
+    )
+  })
+  await page.locator("[data-slot=chat-files]").setInputFiles(
+    [1, 2, 3, 4].map((n) => ({
+      name: `${n}.png`,
+      mimeType: "image/png",
+      buffer,
+    }))
+  )
+  const ready = () =>
+    page.evaluate(() => (window as unknown as { ready?: number }).ready)
+  await expect.poll(ready, { timeout: 30_000 }).toBeDefined()
+  return (await ready())!
+}
+
 test("four pictures are ready soon, also while the page is busy", async ({
   page,
 }) => {
   await open(page)
   const buffer = await drawn(page, 1179, 2556, { type: "image/png" })
+  const idle = await readyAfter(page, buffer)
+  for (let n = 3; n >= 0; n--) {
+    await removeButtons(page).first().click()
+    await expect(inBox(page)).toHaveCount(n)
+  }
   // A page that draws without a pause, as an animation can.
   await page.evaluate(() => {
     const spin = () => {
@@ -380,17 +425,10 @@ test("four pictures are ready soon, also while the page is busy", async ({
     }
     spin()
   })
-  const from = Date.now()
-  await page.locator("[data-slot=chat-files]").setInputFiles(
-    [1, 2, 3, 4].map((n) => ({
-      name: `${n}.png`,
-      mimeType: "image/png",
-      buffer,
-    }))
-  )
-  await expect(inBox(page)).toHaveCount(4, { timeout: 20_000 })
-  await expect(sendButton(page)).toBeEnabled()
-  expect(Date.now() - from).toBeLessThan(4_000)
+  const busy = await readyAfter(page, buffer)
+  // Against the same machine with nothing to do, so a slow one passes. With
+  // `toBlob`, which waits for the page to be idle, busy is 6 times idle.
+  expect(busy, `idle ${idle}`).toBeLessThan(idle * 2.5)
 })
 
 const TEXT: File = {
@@ -683,7 +721,7 @@ test.afterEach(() => {
 
 /** A line to Plato that carries `rate` bytes a second up, and can lose its answers. */
 async function lineTo(url: string) {
-  const line = { rate: Infinity, swallow: false, up: 0, url: "" }
+  const line = { rate: Infinity, swallow: false, hold: 0, up: 0, url: "" }
   const sockets = new Set<Socket>()
   const s = createServer((from) => {
     const to = connect(Number(new URL(url).port), "127.0.0.1")
@@ -707,7 +745,9 @@ async function lineTo(url: string) {
     })
     to.on("data", (d) => {
       dead ||= line.swallow
-      if (!dead) from.write(d)
+      if (dead) return
+      if (line.hold) setTimeout(() => from.write(d), line.hold)
+      else from.write(d)
     })
   })
   lines.push({ server: s, sockets })
@@ -816,8 +856,9 @@ test("an upload that stops halfway shows the line 5 s after it stopped", async (
     { name: "1.jpg", mimeType: "image/jpeg", buffer },
     { name: "2.jpg", mimeType: "image/jpeg", buffer },
     { name: "3.jpg", mimeType: "image/jpeg", buffer },
+    { name: "4.jpg", mimeType: "image/jpeg", buffer },
   ])
-  await expect(inBox(page)).toHaveCount(3, { timeout: 40_000 })
+  await expect(inBox(page)).toHaveCount(4, { timeout: 40_000 })
   await expect(sendButton(page)).toBeEnabled()
   line.up = 0
   line.rate = 1_000_000 / 8
@@ -830,7 +871,53 @@ test("an upload that stops halfway shows the line 5 s after it stopped", async (
   const from = Date.now()
   await expect(lost(page)).toBeVisible({ timeout: 9_000 })
   expect(Date.now() - from).toBeGreaterThan(3_000)
-  await expect(inBox(page)).toHaveCount(3)
+  await expect(inBox(page)).toHaveCount(4)
+})
+
+test("an answer may take longer after a large message than after a small one", async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  server.world.script(answers(2))
+  let line!: Awaited<ReturnType<typeof lineTo>>
+  await open(page, async (url) => (line = await lineTo(url)).url)
+  const buffer = await drawn(page, 1900, 1500, { noise: 255, quality: 1 })
+  await choose(
+    page,
+    [1, 2, 3, 4].map((n) => ({
+      name: `${n}.jpg`,
+      mimeType: "image/jpeg",
+      buffer,
+    }))
+  )
+  await expect(inBox(page)).toHaveCount(4, { timeout: 40_000 })
+  await expect(sendButton(page)).toBeEnabled()
+  await page.evaluate(() => {
+    const w = window as unknown as { lost: number }
+    w.lost = 0
+    new MutationObserver(() => {
+      if (document.body.innerText.includes("Can’t reach")) w.lost++
+    }).observe(document.body, { subtree: true, childList: true })
+  })
+  const seen = () =>
+    page.evaluate(() => (window as unknown as { lost: number }).lost)
+  // What comes back is held: the system may have all of it still to send.
+  line.hold = 8_000
+  line.up = 0
+  await sendButton(page).click()
+  await expect(learner(page)).toHaveCount(1, { timeout: 20_000 })
+  await expect(inBox(page)).toHaveCount(0)
+  expect(line.up).toBeGreaterThan(3.5 * 1024 * 1024)
+  expect(await seen()).toBe(0)
+  line.hold = 0
+  await idle(page, 1)
+  await choose(page, pngFile(10, 20))
+  await expect(inBox(page)).toHaveCount(1)
+  line.hold = 8_000
+  const from = Date.now()
+  await sendButton(page).click()
+  await expect(lost(page)).toBeVisible({ timeout: 7_500 })
+  expect(Date.now() - from).toBeGreaterThan(4_500)
 })
 
 test("a message with a picture that fails counts as one without", async ({
