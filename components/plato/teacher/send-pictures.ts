@@ -8,10 +8,10 @@ export const STILL_MS = 5_000
 
 /**
  * The browser counts a byte as sent when the system has taken it, and the system
- * can still hold all it took. So the next report, and after the last byte the
- * answer, also get the time those bytes take at 5 Mbit/s.
+ * may still be sending it. So the next report, and after the last byte the
+ * answer, also get the time those bytes take at 2.5 Mbit/s.
  */
-const BYTES_PER_MS = 625
+const BYTES_PER_MS = 312
 
 export function sendPictures(
   url: string,
