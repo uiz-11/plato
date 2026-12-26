@@ -2,21 +2,25 @@
 
 **Input** — [Implementation plan](plan.md)
 
-**Prerequisites** — [Specification](spec.md) with both N filled in, [wireframes](wireframes/details.html) and plan merged. Every task is merged only after v3 is released.
+**Prerequisites** — [Specification](spec.md), [wireframes](wireframes/details.html) and plan merged. Every task is merged only after v3's next update is out (v3 T013).
 
 **Tests** — Each new test fails when the behaviour it covers is removed, including its call site. A test that something did not happen first shows that its cause did. No task spends usage.
 
 ## Format
 
-Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. One task is one pull request. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 D60–D69, T005 from D70.
+Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. One task is one pull request. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 D60–D69, T005 D70–D79, T006 from D80.
 
 ## Phase 1 — Hearing
 
-- [ ] T001 [P] [US1] The speech program and its fetch (plan: [The speech program](plan.md#the-speech-program), [Fetching it](plan.md#fetching-it)). Settle in `decisions.md` before starting: where Python comes from, and the form of the program's input and output, so that T002 can start on it. Verify, on the Mac:
+- [ ] T001 [P] [US1] The speech program and its fetch (plan: [The speech program](plan.md#the-speech-program), [Fetching it](plan.md#fetching-it)). Settle in `decisions.md` before starting: the form of the program's input and output, so that T002 can start on it; the exact sandbox profile; and what is done with a sound shorter than 1 s. Verify, on the Mac:
+  - SC-002 with the plan's 10 recordings. Each text with the chat's words has punctuation inside the sentence where its script has a comma, and no traditional character.
+  - Nothing is written for silence, for a keyboard and for noise, 20 times each, with 50 words and with none. For 12 short words of 0.4 to 3 s the text is that word or one that sounds like it, never the fixed sentence, a part of it or a made-up line. The hum of 0.4 s is one of them; there, nothing heard is right too.
+  - Words that need more than the model's room: the ones left out are the last of the list.
+  - The conversion changes nothing in English, code and a text that is simplified already.
   - A recording gives its text when the program is started by a LaunchAgent, which is removed after.
-  - In the sandbox a write and a connection are refused, and without it both work.
-  - A fetch killed at each step leaves the model missing, and the next fetch completes it. A file with a wrong checksum is refused. A complete one is not fetched again.
-  - `mac:upgrade` with the fetch made to fail stages the release, says so and names the command. On a Mac without Apple silicon nothing is fetched.
+  - In the sandbox a write outside the one folder and a connection are refused, and without it both work. That folder's size is the same before and after 20 recordings.
+  - A fetch killed at each step leaves the model or the program missing, never half there, and the next fetch completes it. A file with a wrong checksum is refused. What is there is not fetched again.
+  - `mac:upgrade` with the fetch made to fail stages the release, says so and names the command. Without the Command Line Tools and on a Mac without Apple silicon nothing is fetched, and each says why.
   - A backup and `before-upgrade/` hold nothing of `speech/`.
 - [ ] T002 [US1] [US2] Recordings and words on the server (plan: [A recording](plan.md#a-recording), [The words](plan.md#the-words)). Needs T001's decisions. Settle in `decisions.md` before starting: the fields of a part and of each answer, so that T003 can start on them. Verify, with the scripted speech program:
   - The program gets every byte of the sound once and in order.
@@ -35,27 +39,35 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - In the middle of a word in an input method, the text waits and then goes to the end. When the word is not finished within 30 s, the reason shows and no text comes later.
   - **Allow** pressed after the learner left the chat: nothing is listened to.
   - A part that gets no answer shows "Can't reach Plato…" after 5 s, and the last part's wait of 6 s does not.
-- [ ] T004 [P] [US1] [US2] The phone app (plan: [The phone app](plan.md#the-phone-app)). Its lines on the chat need T003. Settle in `decisions.md` before starting: the message between the page and the app. Verify, in the Simulator:
+- [ ] T004 [P] [US1] [US2] The phone app's microphone (plan: [The phone app](plan.md#the-phone-app)). Its lines on the chat need T003. Settle in `decisions.md` before starting: the message between the page and the app. Verify, in the Simulator:
   - The Debug and the Release build hold the microphone's reason in both languages.
   - Plato's page gets the microphone without a second question, and a page of another address does not get it.
   - SC-006's lines on the screen, also after a reload, after the page's content is lost and after "Can't reach Plato".
   - SC-001 and SC-005 in the app. Each way of leaving shows "Voice input was interrupted." once, also after iOS closed the page's content.
   - Against v3 every UI test passes and the screenshots at both widths equal the present app's.
+- [ ] T005 [P] The box when the keyboard closes (plan: [The box when the keyboard closes](plan.md#the-box-when-the-keyboard-closes)). Reproducing it and choosing the way can start now; whether the bar above the keyboard stays is settled first, with a picture of both. Settle in `decisions.md` before the code: the way, and which part is the page's and which the app's. Verify, in the Simulator, frame by frame from a recording, with a home bar and without:
+  - The recording of the app of v3 shows the box behind the keyboard; the same check on the new app does not. While the keyboard closes, the box is never covered and never moves up, and after the keyboard is gone it does not move.
+  - The same with text in the box, with five lines, with a picture, while the teacher writes, and when **Send** closes the keyboard.
+  - The keyboard opening is as in v3: the last line stays above it, and a chat scrolled up does not jump.
+  - The new app is installed before Plato is upgraded: with the page of v3 it is no worse than the app of v3.
+  - A keyboard of another maker is recorded as not tested if the Simulator cannot have one.
 
 ## Phase 3 — The release
 
-- [ ] T005 The release (plan: [Verification](plan.md#verification)). Needs T001–T004, and days the maintainer agrees to. In this order:
-  - SC-004 and SC-005 with the real model on the merged `main`, and SC-008.
+- [ ] T006 The release (plan: [Verification](plan.md#verification)). Needs T001–T005, and days the maintainer agrees to. In this order:
+  - SC-002, SC-004 and SC-005 with the real model on the merged `main`, and SC-008. From here on the model, its version and every setting stay as they are.
+  - The maintainer's voice, once: the terms are right in at least 9 of 10 recordings, and at most 5 % of the characters are wrong. The recordings and texts are deleted right after. If it misses, the release waits, and nothing is recorded again without asking her.
   - The new phone app is uploaded and installed. Then Plato is upgraded.
-  - SC-003 on the maintainer's computer with the recording made for testing, and once more right after the computer next starts.
-  - Not tested, and recorded as such: a real call and a real phone's microphone.
+  - SC-003 on the maintainer's computer with the plan's first recording, and once more right after the computer next starts.
+  - Not tested, and recorded as such: a real call, a real phone's microphone, and free speech.
 
 ## Dependencies
 
-| Task | Needs                                                   |
-| ---- | ------------------------------------------------------- |
-| T001 | v3 released                                             |
-| T002 | T001's decisions; T001 (to merge)                       |
-| T003 | T002                                                    |
-| T004 | v3 released; T003 for its lines on the chat             |
-| T005 | T001–T004, days the maintainer agrees to                |
+| Task | Needs                                             |
+| ---- | ------------------------------------------------- |
+| T001 | v3 T013, to merge                                 |
+| T002 | T001's decisions; T001, to merge                  |
+| T003 | T002                                              |
+| T004 | v3 T013, to merge; T003 for its lines on the chat |
+| T005 | the bar settled; v3 T013, to merge                |
+| T006 | T001–T005, days the maintainer agrees to          |

@@ -1,74 +1,78 @@
 # Implementation Plan: Plato v3.1
 
-**Branch** — `docs/v3.1-plan` | **Date** — 2026-12-24 | **Spec** — [Plato v3.1](spec.md)
+**Branch** — `docs/v3.1-plan` | **Date** — 2026-12-26 | **Spec** — [Plato v3.1](spec.md)
 
 **Input** — [Feature specification](spec.md) and the [v3.1 wireframes](wireframes/details.html)
 
-**Baseline** — v3 as released. Its chat is not on `main` yet, so names of its files are from its open pull requests.
+**Baseline** — v3 as released, after its next update has removed the old code (v3 T010 and T011).
 
 ## Summary
 
-The page records the microphone and sends the sound to Plato in small parts while the learner talks. At the first part, Plato starts a small program that holds the speech model. The program gets the parts, and when the last one is in, it answers with the text and ends. So the model is in memory only while somebody talks, and the end of the program is the end of the sound. The program runs in a macOS sandbox that lets it write no file and reach no network. The page puts the text into the box. The database does not change.
+The page records the microphone and sends the sound to Plato in small parts while the learner talks. At the first part, Plato starts a small program that holds the speech model. The program gets the parts, and when the last one is in, it answers with the text and ends. So the model is in memory only while somebody talks, and the end of the program is the end of the sound. The program runs in a macOS sandbox without the network. The page puts the text into the box. The database does not change.
+
+The release also mends one thing of v3 that needs a new phone app: the box jumps when the keyboard closes.
 
 ## Technical Context
 
 As in v3. Changes:
 
-- **Speech model** — Qwen3-ASR 0.6B (Apache-2.0, 1.8 GB), run by `mlx-qwen3-asr` 0.4.4 (Apache-2.0) on Python 3.12. The program and Python take about 0.4 GB more. Apple silicon only.
+- **Speech model** — Whisper large-v3-turbo (MIT, 1.6 GB), run by whisper.cpp's own framework for Apple systems (MIT, 67 MB to download), release `b5907`. The maintainer's recordings chose it (spec, Assumptions). Apple silicon only.
+- **Speech program** — One Swift file, built on the learner's Mac with Apple's Command Line Tools. No Python and nothing from Homebrew.
 - **Settings** — `PLATO_SPEECH`, the full path of another speech program, for tests. It gets a start-up check and a row in the README's Environment table.
 - **Storage** — No migration. The model is in `speech/` in the Plato folder, beside `data/`, so backups and `before-upgrade/` do not copy it.
-
-**Why this model** — Measured with a computer's voice, not yet with the maintainer's. Given the chat's words, it spelled every term right in six recordings and made no other mistake. Whisper large-v3-turbo got Chinese characters wrong, wrote "Music" for the sound of a keyboard, and wrote "of course." for silence in its smaller form. If the maintainer's recordings show something else, the model changes here before the first task starts.
 
 ## Constitution Check
 
 - Learner data: the sound stays on the learner's devices, in memory only. The text is unsent text until the learner sends it.
 - Usage: none. No teacher is called.
-- Outbound requests: one download from Hugging Face, GitHub and PyPI at the upgrade. None while Plato runs.
+- Outbound requests: two downloads at the upgrade, from Hugging Face and GitHub. None while Plato runs.
 
 ## Project Structure
 
 ```text
 scripts/speech/
-├── hear.py              # new: the speech program
-├── requirements.txt     # new: every package with its hash
+├── hear.swift           # new: the speech program
 └── fetch.sh             # new: `npm run mac:speech`
-scripts/mac/             # changed: install and upgrade call fetch.sh; a release holds hear.py
+scripts/mac/             # changed: install and upgrade call fetch.sh
 lib/speech/
 ├── recordings.ts        # new: one program for each recording; its limits and its end
 ├── program.ts           # new: finds the program and starts it in the sandbox
 └── words.ts             # new: picks the words from a chat
 app/api/chat/[id]/voice/route.ts   # new
-components/plato/teacher/          # changed: the microphone, the line, the reasons
-ios/                               # changed: the microphone's reason, its permission, the screen
+components/plato/teacher/          # changed: the microphone, the line, the reasons, the box and the keyboard
+ios/                               # changed: the microphone's reason, its permission, the screen, the keyboard
 ```
 
 ## Implementation Details
 
 ### The speech program
 
-Serves FR-003 and FR-005. `hear.py` hears one recording. It loads the model and hears two seconds of silence, so that the first real sound is not slower. It then takes sound on its standard input until that closes, writes one line with the text and ends. The sound is 16 kHz, one channel, 16 bits: 32 KB a second. Given in this form, the library needs neither `ffmpeg` nor a file. The words are the first line of its input, not an argument, since other programs can read arguments.
+Serves FR-002, FR-003, FR-005 and FR-006. `hear.swift` hears one recording. It loads the model, then takes its input until that closes, writes one line with the text and ends. The first line of the input is the words, not an argument, since other programs can read arguments. The rest is the sound: 16 kHz, one channel, 16 bits, 32 KB a second.
 
-- **Sandbox** — Plato starts it through `/usr/bin/sandbox-exec` with a profile that refuses the network and every write to a file. Apple calls this command deprecated, but it works on the macOS of the maintainer's computer. If a later macOS drops it, the program does not start and the learner sees "Voice input isn't available."; Plato never runs it without the sandbox. The sandbox costs about 0.8 s for each recording, because macOS cannot keep its prepared graphics code on disk.
-- **When it is loaded** — From the first part until the text is made. It is ready after about 1.5 s, while the learner still talks. It takes about 1.8 GB of memory for that time and nothing after. Two devices at once run two programs.
-- **Nothing said** — An answer without a letter or a digit counts as nothing heard.
+- **Whether anybody spoke** — Whisper writes words for silence and for a keyboard. So the program first asks macOS's own sound classifier (SoundAnalysis) whether there is speech. Below 0.3 the answer is "nothing heard" and the model is not asked. A sound shorter than the classifier's 3 s is made as long with silence.
+- **The language** — Found by the model for each recording.
+- **The words** — They go to the model as its prompt: a list, then one fixed Chinese sentence with punctuation. A list alone made the model leave out commas in 5 of 11 recordings, and FR-002 asks for punctuation. The prompt is kept for the whole recording, not only its first 30 s. The model takes 224 tokens and drops the first ones when there are more, so the program itself leaves out words from the end of the list until all fit.
+- **Simplified characters** — The model sometimes writes a traditional one. macOS's own conversion turns them into simplified ones.
+- **Sandbox** — Plato starts it through `/usr/bin/sandbox-exec` with a profile that refuses the network, and every write but to macOS's folder of prepared graphics code (`com.apple.metal` in the user's cache folder). Without that folder each start takes 6 to 9 s, with it about 0.5 s. No sound goes there: its size does not change with recordings. Apple calls the command deprecated. If a later macOS drops it, the program does not start and the learner sees "Voice input isn't available."; Plato never runs it without the sandbox.
+- **When it is loaded** — From the first part until the text is made. It takes about 2 GB of memory for that time and nothing after. Two devices at once run two programs.
 
 ### Fetching it
 
-Serves FR-008. `fetch.sh` puts Python, the packages and the model into `speech/<version>/`. The version, each address and each checksum are in the repository, so every fetch gives the same files. It says the size before it starts.
+Serves FR-008. `fetch.sh` says the size, gets the model and the framework, and builds the program into `speech/`. The addresses and checksums are in the repository.
 
-- A file named `complete` is written last. Without it Plato takes the model as missing, and the next fetch starts that folder anew. With it, a fetch does nothing.
+- Each of the two results, the model and the program with its framework, has the checksum of what it is made from in its name. It is made under a temporary name and renamed when complete. So one that is there is whole, a second fetch gets only what is missing, and an older release still finds its own.
+- At its end it hears one second of silence, in the sandbox. That proves the program works and prepares the graphics code, so the learner's first recording is not slow.
 - `service.sh install` and `mac:upgrade` run it before the release is put in place. If it fails, they say so, name `npm run mac:speech`, and go on. That command is also the guide's step. Plato looks for the model at each tap, so it needs no restart.
-- On a Mac without Apple silicon it fetches nothing and says why.
+- Without the Command Line Tools it stops, says how to install them, and fetches nothing. On a Mac without Apple silicon it fetches nothing and says why.
 
 ### A recording
 
 Serves FR-001, FR-003, FR-006 and FR-007. The page gives each recording an id and sends its parts to `POST /api/chat/[id]/voice`, one after another, about one a second. A part has the recording's id, its own number and a mark on the last one. `GET` on the same address says whether the model is there. Both ask for the passcode as every address of the chat does.
 
 - The first part starts the program with the words of that chat. Each part goes straight into the program, and Plato keeps no copy.
-- Each answer says that Plato goes on, or that the program failed, so the page knows within about a second. The answer to the last part holds the text.
+- Each answer says that Plato goes on, or that the program failed, so the page knows within about a second. The answer to the last part holds the text, or that nothing was heard.
 - Plato ends the program, and with it the sound, when the text is made, when the page gives up, when the subject is deleted, when no part came for 10 s, when a part is missing or out of order, or when the sound is longer than 2 minutes and 5 s. The next part of an ended recording gets not-found.
-- Deleting a subject ends its recordings in the same step as it stops its answers (`deleteSubject`), after the delete is saved. No new one can start for a chat that is gone.
+- Deleting a subject ends its recordings in the same step as it stops its answers, after the delete is saved. No new one can start for a chat that is gone.
 - A program left by a killed Plato sees its input close and ends. Its answer goes nowhere.
 - Nothing about a recording is logged but that it failed and the program's exit status: an error's text could quote the words.
 
@@ -79,9 +83,7 @@ Serves FR-004. Plato gives the program at most 50 words, picked when the recordi
 1. names from code, the latest first: in blocks of code, in code inside a sentence, and words of the learner's messages that look like a name (an underscore, `::`, a dot or a capital inside, or a digit), which is how a name in a pasted error is found;
 2. then other English words of the chat, the latest first.
 
-A word counts once, with the latest spelling. The words come from the `entry` rows of this chat alone.
-
-In a trial with made-up words around the right ones, 50 to 400 words gave the same terms, but `istiod` became "Istio" with each of them, and did not with 11 words. More words also take longer: 0.2 s at 400. The number is checked again with the maintainer's recordings.
+A word counts once, with the latest spelling. The words come from the `entry` rows of this chat alone. 50 usual words took 138 tokens. Long names from code take about 9 each, so then fewer fit, and the latest are the ones that stay.
 
 ### The page
 
@@ -98,7 +100,7 @@ Serves FR-001, FR-002, FR-006, FR-007 and FR-009. The wireframes' details hold t
 
 ### The phone app
 
-Serves FR-001, FR-003 and FR-006. Three changes, so a new build:
+Serves FR-001, FR-003 and FR-006. Three changes for talking, so a new build:
 
 - `NSMicrophoneUsageDescription` in both `Info` files, with its Chinese in `InfoPlist.xcstrings`.
 - WebKit asks a second time for each page that wants the microphone. The app answers for Plato's own pages (`requestMediaCapturePermissionFor`) and refuses all others.
@@ -106,36 +108,60 @@ Serves FR-001, FR-003 and FR-006. Three changes, so a new build:
 
 The app before this one has no reason for the microphone, and iOS is expected to close such an app when a page asks for it. So the new app is installed before Plato is upgraded.
 
+### The box when the keyboard closes
+
+Mends v3 in the phone app. Seen on the maintainer's phone each time the keyboard closes: the box goes from two rows to one while the keyboard is still up; then it is at the bottom of the screen at once, behind the keyboard; and the bar iOS puts above the keyboard stays there for about 0.3 s more. So the box seems to jump twice. It should go down with the keyboard in one movement and never be behind it.
+
+The page's lower edge is tied to the keyboard in `PlatoViewController`, and the page looks at the focus for its rows and the space below the box. That these two cause it is read from the code, not yet reproduced. The way to mend it is settled in `decisions.md` once it is.
+
 ### Upgrade and going back
 
 Nothing in the data changes, so going back to v3 needs only the README's present steps; `speech/` can stay or be deleted. A staged upgrade waits as in v3: the tap that starts listening counts as being there for 5 minutes, and listening ends after 2.
 
-No part of v3.1 is merged before v3 is released, the phone app's included: Plato and the phone app are both built from `main`. So v3.1 has a build of the phone app of its own.
+No part of v3.1 is merged before v3's next update is out, the phone app's included, since Plato and the phone app are both built from `main`.
 
 ## Verification
 
 - **Without a model** — CI runs on Linux, so there a scripted speech program stands in. It writes down the words and a count of the sound it was given, and answers, fails or hangs as told.
-- **With the model (SC-001, SC-004, SC-005)** — On the Mac before a release, with recordings made by a computer's voice.
-- **The maintainer's recordings (SC-002, SC-003)** — By the lead, on her computer. Only counts are written down. The recordings and the texts are deleted after.
+- **With the model (SC-001 to SC-005)** — On the Mac before a release, with the recordings below. They are made there with macOS's `say`; their scripts are in the repository, the sound is not.
+- **The maintainer's voice** — The prompt and the check for speech are not those of the first measurement, so she records again (spec, Assumptions). It is done once, after the model, the version and every setting are final, and nothing of them changes after. The lead runs it on her computer, with the words Plato picks itself from a chat that holds the scripts' terms. Only counts are written down. Recordings and texts are deleted right after. This is the only measure of how well the model hears a person.
 - **The sandbox** — A program started the same way tries to write a file and to open a connection, and both are refused; without the sandbox both work.
 
-**Tried so far** — On the maintainer's computer (M6, 24 GB) with a computer's voice.
+**The recordings of SC-002**, spoken by the voice Tingting. The first is the one of 15 s for SC-003. The terms are in code.
 
-| Question                                         | Result                                                                                       |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| A 15 s recording, a new program each time        | without the sandbox 0.5 s (20 runs); in it at most 1.3 s (10 runs), ready 1.5 s after its start |
-| A 120 s recording in the sandbox                 | 4.7 s, 5 runs                                                                                |
-| Silence and a keyboard, 11 of the chat's words   | nothing written, 20 of 20 each, without the sandbox                                          |
-| The same with 0 to 400 words, in the sandbox     | nothing written, 5 of 5 each for every number of words                                       |
-| Sound at 16 kHz from an `AudioWorklet`           | works in WebKit with a made tone                                                             |
+1. 我在 `nginx` 前面又放了一层 `Traefik`，第一次打开页面很慢，后面就快了。它是不是把前面的结果存下来了？那我改了代码以后，它怎么知道要重新去取一次？
+2. 为什么把 `Vec` 传给函数以后，原来的变量就不能用了？是不是因为 `ownership` 被移走了？
+3. 我想问一下 `borrow checker` 报的这个错，它说不能同时有两个可变引用，可是我只写了一个。
+4. 我把 `useState` 换成了 `useReducer`，页面反而多渲染了一次，这是正常的吗？
+5. 那个 `asyncio` 的例子我跑通了，但是加了第二个任务以后，它就卡住不动了。
+6. 我用 `Pydantic` 校验的时候，少写一个字段它也没有报错，是不是要改 `BaseModel` 的设置？
+7. `tokio` 里面的 `spawn` 和直接 `await` 有什么不一样？我看两种写法结果都一样。
+8. 我在 `nginx` 前面又放了一层 `Traefik`，结果证书就不对了，应该在哪一层处理？
+9. 数据库是 `PostgreSQL`，我在 `psql` 里面加了索引，可是它还是把整张表都读了一遍。
+10. 我先 `git stash`，再切到另外一个分支，最后又 `git rebase` 了一下。现在提交记录变成一条直线了，如果中间有冲突，应该先解决哪一个？
+
+**Tried so far** — On the maintainer's computer (M6, 24 GB), with a computer's voice unless it says otherwise. These numbers chose the way of building; they do not say that a criterion is met.
+
+| Question                                                        | Result                                                                                                                                                                   |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A 15 s recording in the sandbox, a new program each time        | 20 runs: middle 1.65 s, slowest 2.01 s. Ready 0.4 to 0.6 s after its start                                                                                                 |
+| A 120 s recording                                               | 6.3 s                                                                                                                                                                    |
+| The first start with no prepared graphics code                  | about 6.5 s                                                                                                                                                              |
+| 11 recordings: these 10 and one more, 50 words of the chat      | without words the terms were right in 3; with a list in 11, 5 of them without a comma; with a list and the sentence in 11, all with commas, 1.0 % of the characters wrong |
+| The sentence before the list, or the list inside other text     | terms right in 6 and 7 of 11, so the list comes first                                                                                                                    |
+| 76 s with 17 terms, a list of words                             | 7 missed when the words count for the first 30 s only, 3 when kept to the end                                                                                            |
+| Silence, a keyboard, four kinds of noise                        | the check says 0.00 to 0.04, and nothing was written. Without it the model wrote something for each, such as "Thank you."                                                |
+| 12 short words, such as 好, 对, OK and no, 0.4 to 3 s           | the check says 0.56 or more. The fixed sentence, or a part of it, never came back. A hum of 0.4 s in a chat without words became a made-up line                          |
+| The conversion to simplified, on 4.6 million characters of ours | nothing changed; English and code stay as they are. Of 14 words tried by hand it spoiled two rare ones, 瞭望 and 慰藉                                                       |
 
 **Not known yet**
 
-- Both N of SC-002 and SC-003, and the number of words: they wait for the maintainer's recordings.
-- The first recording after the computer starts.
+- Whether the made-up line for a very short hum goes away with silence around the sound (T001).
+- The first recording after the computer starts, and after macOS is updated.
 - Whether the program can use the graphics chip when a LaunchAgent starts it (T001).
 - How Chromium's fake microphone is used in a test: a first try gave no sound (T003).
 - Whether the tab's `sessionStorage` is still there after iOS has closed the page's content (T004).
-- Not tested before the release: a real phone's microphone, and a real call.
+- Whether the bar above the keyboard stays. It changes how the app looks, so it waits for a picture of both (T005).
+- Not tested before the release: a real phone's microphone, a real call, and free speech.
 
 The order of work is in [tasks.md](tasks.md).
