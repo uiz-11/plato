@@ -75,17 +75,25 @@ FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: answe
     ])
   })
 
-  it("makes a mark full-width after a Chinese character only", () => {
+  it("makes a mark full-width beside a Chinese character only", () => {
     expect(
       texts([
         "对,是吗?好!注意:先这样;再那样",
+        "nginx, Traefik,第一次",
+        "Traefik , 第一次",
+        "好, OK",
+        "真的?!",
         "我用 Vec, 然后 a ? b : c 呢?",
-        "Is it 1,5? f(x): y;",
+        "Is it 1,5? f(x): y; 3:15",
       ])
     ).toEqual([
       "对，是吗？好！注意：先这样；再那样",
-      "我用 Vec, 然后 a ? b : c 呢？",
-      "Is it 1,5? f(x): y;",
+      "nginx, Traefik，第一次",
+      "Traefik，第一次",
+      "好，OK",
+      "真的？！",
+      "我用 Vec，然后 a ? b : c 呢？",
+      "Is it 1,5? f(x): y; 3:15",
     ])
   })
 

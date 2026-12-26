@@ -108,15 +108,31 @@ func simplified(_ text: String) -> String {
   }.joined().replacingOccurrences(of: aside, with: "瞭望")
 }
 
-/// A half-width mark right after a Chinese character becomes a full-width one.
-/// The model writes them half-width; code and English stay as they are.
+/// A half-width mark beside a Chinese character becomes a full-width one, and
+/// loses the spaces around it. The model writes them half-width; between two
+/// words that are not Chinese, as in `a, b` and `3:15`, they stay.
 func punctuated(_ text: String) -> String {
   let full: [Character: Character] = [",": "，", "?": "？", "!": "！", ":": "：", ";": "；"]
+  let characters = Array(text)
+  func chinese(from start: Int, by step: Int) -> Bool {
+    var i = start + step
+    while characters.indices.contains(i) && (characters[i] == " " || full[characters[i]] != nil) {
+      i += step
+    }
+    return characters.indices.contains(i)
+      && characters[i].unicodeScalars.first!.properties.isIdeographic
+  }
   var result = ""
-  var chinese = false
-  for character in text {
-    result.append(chinese ? full[character] ?? character : character)
-    chinese = character.unicodeScalars.first!.properties.isIdeographic
+  var changed = false
+  for (i, character) in characters.enumerated() {
+    if let wide = full[character], chinese(from: i, by: -1) || chinese(from: i, by: 1) {
+      while result.hasSuffix(" ") { result.removeLast() }
+      result.append(wide)
+      changed = true
+    } else if !(changed && character == " ") {
+      result.append(character)
+      changed = false
+    }
   }
   return result
 }
