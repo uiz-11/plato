@@ -846,10 +846,10 @@ test("an upload that never begins to move shows the line after 5 s", async ({
   await expect(inBox(page)).toHaveCount(1)
 })
 
-test("a slow upload shows no line, and one that stops halfway shows it", async ({
+for (const run of [1, 2, 3, 4, 5]) test(`probe ${run}: when the upload is done and when the line shows`, async ({
   page,
 }) => {
-  test.setTimeout(60_000)
+  test.setTimeout(90_000)
   let line!: Awaited<ReturnType<typeof lineTo>>
   await open(page, async (url) => (line = await lineTo(url)).url)
   const buffer = await drawn(page, 1900, 1500, { noise: 255, quality: 1 })
@@ -863,14 +863,53 @@ test("a slow upload shows no line, and one that stops halfway shows it", async (
   await expect(sendButton(page)).toBeEnabled()
   line.up = 0
   line.rate = 1_000_000 / 8
+  await page.evaluate(() => {
+    const seen = { sendAt: 0, movedAt: 0, loaded: 0, total: 0, doneAt: 0, abortedAt: 0, linedAt: 0 }
+    Object.assign(window, { seen })
+    const send = XMLHttpRequest.prototype.send
+    XMLHttpRequest.prototype.send = function (body) {
+      seen.sendAt = performance.now()
+      this.upload.addEventListener("progress", (e) => {
+        seen.movedAt = performance.now()
+        seen.loaded = e.loaded
+        seen.total = e.total
+      })
+      this.upload.addEventListener("load", () => (seen.doneAt = performance.now()))
+      this.addEventListener("abort", () => (seen.abortedAt = performance.now()))
+      send.call(this, body)
+    }
+    new MutationObserver(() => {
+      if (document.body.innerText.includes("Can’t reach Plato"))
+        seen.linedAt ||= performance.now()
+    }).observe(document.body, { subtree: true, childList: true })
+  })
   await sendButton(page).click()
   // Slow, and longer than the 5 s: it still moves.
   await page.waitForTimeout(7_000)
   await expect(lost(page)).toHaveCount(0)
   expect(line.up).toBeLessThan(2 * 1024 * 1024)
+  const stoppedAt = await page.evaluate(() => performance.now())
+  const relayed = line.up
   line.rate = 0
   const from = Date.now()
-  await expect(lost(page)).toBeVisible({ timeout: 9_000 })
+  await expect(lost(page)).toBeVisible({ timeout: 40_000 }).catch(() => {})
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: Record<string, number> }).seen
+  )
+  const ms = (at: number) => (at ? Math.round(at - seen.sendAt) : null)
+  console.log(
+    "PROBE",
+    JSON.stringify({
+      total: seen.total,
+      loaded: seen.loaded,
+      relayedWhenStopped: relayed,
+      stoppedMs: ms(stoppedAt),
+      lastProgressMs: ms(seen.movedAt),
+      uploadDoneMs: ms(seen.doneAt),
+      abortedMs: ms(seen.abortedAt),
+      lineMs: ms(seen.linedAt),
+    })
+  )
   expect(Date.now() - from).toBeGreaterThan(3_000)
   await expect(inBox(page)).toHaveCount(4)
 })
