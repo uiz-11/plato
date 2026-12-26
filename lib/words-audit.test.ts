@@ -294,8 +294,8 @@ describe("the English of the app's own strings (D31)", () => {
       seen(
         english(
           base(
-            "components/plato/today-message.tsx",
-            'toast(text, { id: "today-message" })',
+            "components/plato/bottom-message.ts",
+            'toast(text, { position: "bottom-center" })',
             'toast.error("Could not start")'
           )
         )

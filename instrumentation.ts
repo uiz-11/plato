@@ -22,7 +22,7 @@ export async function register() {
   // the files, before anything else uses the database (v3 D115, v2.3 D10).
   const { killAt } = await import("./lib/db/migrate")
   const { removeBeforeV3OrExit } = await import("./lib/upgrade/to-v3")
-  const { credentialsDir } = await import("./lib/chatgpt/credentials")
+  const { credentialsDir } = await import("./lib/upgrade/sign-in-dir")
   removeBeforeV3OrExit({
     dbPath: dbPath(),
     credentialsDir: credentialsDir(),

@@ -12,16 +12,7 @@ import { entryFiles, importsOf, type Overrides } from "@/test/live-graph"
 
 const ROOT = process.cwd()
 const CODE = /\.(ts|tsx|mjs|js|cjs)$/
-const FOLDERS = [
-  "app",
-  "components",
-  "hooks",
-  "lib",
-  "scripts",
-  "test",
-  "e2e",
-  "tutor",
-]
+const FOLDERS = ["app", "components", "hooks", "lib", "scripts", "test", "e2e"]
 const CONFIGS = [
   "next.config.ts",
   "vitest.config.ts",
@@ -69,31 +60,10 @@ const RUN_BY_PATH: { file: string; by: string }[] = [
 
 /** Files outside `test/` and `e2e/` that only tests use, each with one of them. */
 const TEST_SUPPORT: { file: string; by: string }[] = [
-  { file: "lib/chatgpt/fake.ts", by: "e2e/fake-chatgpt.ts" },
   {
     file: "lib/diagram/fixtures.ts",
-    by: "components/plato/tutor/diagram.test.tsx",
+    by: "components/plato/teacher/diagram.test.tsx",
   },
-]
-
-/**
- * Code of the old pages that only its tests use: it goes with them in T010
- * (v3 D125). No page, route or start-up may reach it.
- */
-const GOES_WITH_T010: { file: string; by: string }[] = [
-  { file: "lib/chatgpt/install.ts", by: "lib/chatgpt/install.test.ts" },
-  { file: "lib/dal/lesson-page.ts", by: "lib/teacher/gate.test.ts" },
-  { file: "lib/dal/tutor-memory.ts", by: "lib/dal/tutor-memory.test.ts" },
-  { file: "lib/tutor/actions.ts", by: "lib/teacher/actions.test.ts" },
-  { file: "lib/tutor/ending.ts", by: "lib/tutor/limit.test.ts" },
-  {
-    file: "lib/tutor/subject-actions.ts",
-    by: "lib/tutor/subject-actions.test.ts",
-  },
-  { file: "lib/tutor/title.ts", by: "lib/tutor/title.test.ts" },
-  { file: "lib/tutor/today.ts", by: "lib/tutor/today.test.ts" },
-  { file: "lib/tutor/under-box.ts", by: "lib/tutor/under-box.test.ts" },
-  { file: "lib/words/link.ts", by: "lib/words/link.test.ts" },
 ]
 
 /** Files no code names, kept for what they are, each with why. */
@@ -140,7 +110,7 @@ const read = (f: string, overrides: Overrides) =>
 /** A file's text without its comments, for `.ts`, `.mjs` and `.sh` alike. */
 function code(f: string, text: string): string {
   if (f.endsWith(".md")) return text
-  if (f.endsWith(".sh") || f === "Dockerfile" || f.endsWith(".yml"))
+  if (f.endsWith(".sh") || f.endsWith(".yml"))
     return text
       .split("\n")
       .filter((l) => !/^\s*#/.test(l))
@@ -175,7 +145,7 @@ function namedIn(file: string, by: string, text: string): boolean {
   return names.some((n) => kept.includes(n))
 }
 
-/** The commands that run something: `package.json`'s scripts, the image's and CI's steps, the Mac scripts. */
+/** The commands that run something: `package.json`'s scripts, CI's steps, the Mac scripts. */
 function runnerTexts(overrides: Overrides): { kind: string; text: string }[] {
   const out: { kind: string; text: string }[] = []
   const pkg = JSON.parse(read("package.json", overrides)) as {
@@ -183,10 +153,6 @@ function runnerTexts(overrides: Overrides): { kind: string; text: string }[] {
   }
   for (const v of Object.values(pkg.scripts))
     out.push({ kind: "package.json", text: v })
-  const docker = read("Dockerfile", overrides).replace(/\\\n/g, " ")
-  for (const l of docker.split("\n"))
-    if (/^(RUN|CMD|ENTRYPOINT)\b/.test(l))
-      out.push({ kind: "Dockerfile", text: l })
   for (const wf of walk(join(ROOT, ".github/workflows"))) {
     const lines = read(wf, overrides).split("\n")
     for (let i = 0; i < lines.length; i++) {
@@ -229,7 +195,7 @@ function runnerTexts(overrides: Overrides): { kind: string; text: string }[] {
 }
 
 const PATH =
-  /(?:^|[\s"'=/$({])((?:app|components|e2e|hooks|lib|scripts|test|tutor)\/[\w./[\]()-]+?\.(?:ts|tsx|mjs|js))\b/g
+  /(?:^|[\s"'=/$({])((?:app|components|e2e|hooks|lib|scripts|test)\/[\w./[\]()-]+?\.(?:ts|tsx|mjs|js))\b/g
 
 /** The entry points, by kind. */
 export function entries(
@@ -301,9 +267,7 @@ export function audit(overrides: Overrides = new Map()) {
   // or `e2e/` is kept only when a test or an entry point imports it.
   const specs = files.filter((f) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f))
   const withTests = reach([...starts, ...specs], overrides)
-  const support = new Set(
-    [...TEST_SUPPORT, ...GOES_WITH_T010].map((s) => s.file)
-  )
+  const support = new Set(TEST_SUPPORT.map((s) => s.file))
   const codeFiles = files.filter((f) => CODE.test(f))
   const unused = codeFiles.filter(
     (f) =>
@@ -323,7 +287,6 @@ export function audit(overrides: Overrides = new Map()) {
   const keptTexts = [
     ...[...withTests.seen].filter((f) => f !== "lib/unused-files.test.ts"),
     ...CONFIGS,
-    "Dockerfile",
     "package.json",
     ...walk(join(ROOT, ".github/workflows")),
     ...walk(join(ROOT, "scripts/mac")).filter((f) => f.endsWith(".sh")),
@@ -348,9 +311,7 @@ export function audit(overrides: Overrides = new Map()) {
     (f) =>
       !CODE.test(f) &&
       !f.endsWith(".css") &&
-      ["app/", "components/", "lib/", "scripts/", "tutor/"].some((d) =>
-        f.startsWith(d)
-      )
+      ["app/", "components/", "lib/", "scripts/"].some((d) => f.startsWith(d))
   )
   // A folder counts by its whole path, of two parts or more: `lib/db/migrations`, not `lib`.
   const folders = (f: string) =>
@@ -405,14 +366,6 @@ describe("unused files (D152)", () => {
       expect(existsSync(join(ROOT, file)), file).toBe(true)
   })
 
-  it("reaches none of the old code that waits for T010", () => {
-    for (const { file, by } of GOES_WITH_T010)
-      expect(reach([by], new Map()).seen.has(file), `${file} in ${by}`).toBe(
-        true
-      )
-    expect(GOES_WITH_T010.filter((f) => result.live.has(f.file))).toEqual([])
-  })
-
   it("does not count a runner that names the file only in a comment", () => {
     const file = "lib/upgrade/kill-child.ts"
     const by = "lib/upgrade/courses.test.ts"
@@ -430,9 +383,9 @@ describe("unused files (D152)", () => {
     expect(counts).toMatchInlineSnapshot(`
       {
         "by path": 10,
-        "config": 11,
+        "config": 10,
         "mac": 3,
-        "next": 31,
+        "next": 30,
         "package.json": 3,
       }
     `)

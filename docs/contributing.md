@@ -30,9 +30,8 @@ How Plato takes a task to a pull request.
 |---|---|
 | Always | `npm run typecheck`, `npm run lint`, `npm test` |
 | UI, routes, server | `npm run build`, then `npm run e2e` (or the affected specs first) |
-| `Dockerfile`, deployment | `docker build -t plato:ci .` and `scripts/docker-drill.sh plato:ci` |
 
-On macOS, two `lib/env.test.ts` `/dev/shm` tests always fail; CI runs on Linux. A real tutor call spends the learner's plan usage: run it once.
+A real tutor call spends the learner's plan usage: run it once.
 
 ## Commits and pull requests
 

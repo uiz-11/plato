@@ -7,8 +7,7 @@
 // credentials and unfinished builds. `course-sources/` holds the kept sources
 // of unfinished courses, whose lessons are copied only as far as published
 // (v1.2 D22). Safe while the server runs. Without a
-// name it writes `backups/plato-<timestamp>/` beside the database. The image
-// ships this script, so on the host run it inside the container.
+// name it writes `backups/plato-<timestamp>/` beside the database.
 
 import { existsSync, renameSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
