@@ -1,8 +1,7 @@
 // What v3's start removes (v3 plan: Upgrade and switching over, The removal;
 // decisions D115 to D119): the subjects from before v3, the two texts, and the
-// ChatGPT account with its sign-in files. Nothing calls it before the
-// switch-over. It does nothing when there is nothing left, so it runs at every
-// start: a start killed partway finishes at the next one, and a backup made
+// ChatGPT account with its sign-in files. It does nothing when there is
+// nothing left, so it runs at every start: a start killed partway finishes at the next one, and a backup made
 // before v3 is treated the same when it is restored.
 
 import { readdirSync, rmdirSync, rmSync } from "node:fs"
@@ -13,7 +12,7 @@ import { openDb } from "../db/client.ts"
 
 /** Where a test may kill the removal (D118). */
 export type RemovalStop =
-  "rows deleted" | "rows gone" | "tidied" | "sign-in file gone" | "end"
+  "rows deleted" | "rows gone" | "tidied" | "sign-in file gone" | "removed"
 
 export interface RemovalOptions {
   dbPath: string
@@ -97,7 +96,7 @@ export function removeBeforeV3(o: RemovalOptions): RemovalReport {
   cleanAtStart(o.dbPath)
   o.stop?.("tidied")
   const signInFiles = removeSignIn(o)
-  o.stop?.("end")
+  o.stop?.("removed")
   return { subjects, signInFiles }
 }
 

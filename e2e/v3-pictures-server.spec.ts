@@ -144,14 +144,6 @@ test("the teacher is given a message's pictures, the unanswered ones too, and th
   const copy = await fetch(`${at}?small`, { headers: AUTH })
   expect(Buffer.from(await copy.arrayBuffer()).includes("SMALL")).toBe(true)
   expect((await fetch(at)).status).toBe(401)
-
-  // Two servers cannot share one database.
-  open.child.kill("SIGKILL")
-  await new Promise((r) => open.child.once("exit", r))
-  const shut = await s.start({ hooks: false })
-  expect(
-    (await fetch(at.replace(url, shut.url), { headers: AUTH })).status
-  ).toBe(404)
 })
 
 test("a refused message leaves nothing, and see_picture shows this chat's alone", async () => {

@@ -14,7 +14,7 @@ test.afterEach(() => plato.close())
 for (const width of [1280, 390, 320])
   test(`Settings holds the language only, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
-    await page.goto(`${plato.url}/chat/settings`)
+    await page.goto(`${plato.url}/settings`)
     const main = page.locator("main")
     await expect(main.getByRole("heading")).toHaveText(["Settings"])
     await expect(main.getByRole("combobox", { name: "Language" })).toBeVisible()
@@ -30,14 +30,14 @@ for (const width of [1280, 390, 320])
 test("a language is saved at once, and one that cannot be shows its line", async ({
   page,
 }) => {
-  await page.goto(`${plato.url}/chat/settings`)
+  await page.goto(`${plato.url}/settings`)
   const select = page.getByRole("combobox")
   await select.selectOption("zh")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("设置")
   await page.reload()
   await expect(select).toHaveValue("zh")
 
-  await page.route("**/chat/settings", (route) =>
+  await page.route("**/settings", (route) =>
     route.request().method() === "POST" ? route.abort() : route.continue()
   )
   await select.selectOption("en")

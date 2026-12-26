@@ -28,7 +28,7 @@ export interface DeleteAnswer {
  * of the subject can start between reading its lessons and the abort (D7).
  */
 export function deleteSubject(
-  deps: CallDeps,
+  deps: Pick<CallDeps, "db">,
   subjectId: string,
   clean: Partial<CleanDeps> = {}
 ): DeleteAnswer {

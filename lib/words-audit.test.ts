@@ -10,7 +10,7 @@ import {
   swiftStrings,
   type Shown,
 } from "@/test/live-graph"
-import { looksLikeWords, shownStrings, type Seen } from "@/test/shown-strings"
+import { shownStrings, type Seen } from "@/test/shown-strings"
 
 // v2 T011, D135: nothing Plato shows says course, build or Library. Every
 // string of the live code is read: the files reachable by an import from a
@@ -71,7 +71,7 @@ function changed(file: string, from: string, to: string): Map<string, string> {
 describe("the words Plato shows", () => {
   it("reads the files of every route, and follows every kind of import", () => {
     const files = [...liveFiles(ROOT, new Map(), false).files.keys()]
-    expect(files).toContain("app/(shell)/(today)/page.tsx")
+    expect(files).toContain("app/(shell)/page.tsx")
     expect(files).toContain("lib/words/list.ts")
     expect(files).toContain("lib/tutor/failure.ts")
     // A removed route's component is nobody's.
@@ -146,16 +146,10 @@ describe("the words Plato shows", () => {
 // that is not an exception fails.
 
 const SCOPE = (file: string) =>
-  ((/^(app|components)\//.test(file) && !/^app\/(api|test)\//.test(file)) ||
-    DATA_FILES.includes(file)) &&
+  /^(app|components)\//.test(file) &&
+  !/^app\/(api|test)\//.test(file) &&
   /\.tsx?$/.test(file) &&
   !/\.test\./.test(file)
-/** The three files that make words from data (D26, D22, D20). */
-const DATA_FILES = [
-  "lib/dal/subjects.ts",
-  "lib/tutor/title.ts",
-  "lib/tutor/today.ts",
-]
 const ENGLISH = /[A-Za-z]{2}/
 
 /**
@@ -170,24 +164,7 @@ const WORDS_EXCEPTIONS: { file: string; text: string; why: string }[] = [
     text: "Plato",
     why: "B15: the app's name",
   },
-  {
-    file: "components/plato/chatgpt/connection-settings.tsx",
-    text: "ChatGPT",
-    why: "B15: the product's name",
-  },
-  {
-    file: "app/actions/settings.ts",
-    text: "Reply with OK.",
-    why: "the check's request to ChatGPT; no one reads it",
-  },
-  {
-    file: "lib/tutor/today.ts",
-    text: "A sentence with a link must end with the link's words",
-    why: "the message of an Error thrown for a wrong list; a test feeds it, no page shows it",
-  },
   ...[
-    "components/plato/tutor/lesson-page.tsx",
-    "components/plato/tutor/subject-block.tsx",
     "components/plato/tutor/use-presence.ts",
     "components/plato/teacher/new-subject.tsx",
     "components/plato/clear-gone-drafts.tsx",
@@ -210,20 +187,11 @@ function shown(overrides?: Map<string, string>): Seen[] {
   const live = liveFiles(ROOT, overrides, false)
   const out: Seen[] = []
   for (const [file, text] of live.files)
-    if (SCOPE(file))
-      out.push(
-        ...(DATA_FILES.includes(file)
-          ? // Every string of these three, as (e) reads a table.
-            stringsOf(file, text).map((s) => ({ ...s, place: "e" as const }))
-          : shownStrings(file, text))
-      )
+    if (SCOPE(file)) out.push(...shownStrings(file, text))
   return out
 }
 
-/** A string of a data file counts when it looks like words, as (e) does. */
-const isWords = (s: Seen) =>
-  (!DATA_FILES.includes(s.file) || looksLikeWords(s.text.trim())) &&
-  ENGLISH.test(s.text)
+const isWords = (s: Seen) => ENGLISH.test(s.text)
 
 const english = (overrides?: Map<string, string>) =>
   shown(overrides).filter((s) => isWords(s) && !excused(s))
@@ -236,19 +204,19 @@ describe("the English of the app's own strings (D31)", () => {
     const all = shown()
     const files = new Set(all.map((s) => s.file))
     const at = (p: string) => all.filter((s) => s.place === p).length
-    // Measured when written: 66 files read, 11 with a string; a 12, b 2, c 1, e 7 (d has no literal
+    // Measured at the switch-over: 54 files read, 7 with a string; a 4, b 2, c 1, e 5 (d has no literal
     // in the code: the toasts read the list; its case is the mutation below).
     expect(liveFiles(ROOT, undefined, false).files.size).toBeGreaterThanOrEqual(
-      Math.ceil(0.9 * 155)
+      Math.ceil(0.9 * 173)
     )
     expect(
       [...liveFiles(ROOT, undefined, false).files.keys()].filter(SCOPE).length
-    ).toBeGreaterThanOrEqual(Math.ceil(0.9 * 66))
-    expect(files.size).toBeGreaterThanOrEqual(10)
-    expect(at("a")).toBeGreaterThanOrEqual(Math.ceil(0.9 * 12))
+    ).toBeGreaterThanOrEqual(Math.ceil(0.9 * 54))
+    expect(files.size).toBeGreaterThanOrEqual(6)
+    expect(at("a")).toBeGreaterThanOrEqual(Math.ceil(0.9 * 4))
     expect(at("b")).toBeGreaterThanOrEqual(Math.ceil(0.9 * 2))
     expect(at("c")).toBeGreaterThanOrEqual(1)
-    expect(at("e")).toBeGreaterThanOrEqual(Math.ceil(0.9 * 7))
+    expect(at("e")).toBeGreaterThanOrEqual(Math.ceil(0.9 * 5))
     expect(
       all.filter((s) => /\s/.test(s.text.trim())).length
     ).toBeGreaterThanOrEqual(1)
@@ -273,25 +241,25 @@ describe("the English of the app's own strings (D31)", () => {
   it("is red for an English entry in a table, and for an English literal in each place", () => {
     const base = (file: string, from: string, to: string) =>
       changed(file, from, to)
-    // (e) a table of the settings' states.
+    // (e) a table of the shell's places.
     expect(
       seen(
         english(
           base(
-            "components/plato/chatgpt/connection-settings.tsx",
-            'not_connected: "connections.notConnected"',
-            'not_connected: "Not connected"'
+            "components/plato/shell-nav.tsx",
+            'label: "names.settings",',
+            'label: "All settings",'
           )
         )
       )
-    ).toEqual([expect.stringContaining('(e) "Not connected"')])
+    ).toEqual([expect.stringContaining('(e) "All settings"')])
     // (a) text of an element.
     expect(
       seen(
         english(
           base(
-            "components/plato/chatgpt/connection-prompts.tsx",
-            '{w["dialogs.gotIt"]}',
+            "components/plato/teacher/chat-page.tsx",
+            '{w["chat.teacher"]}',
             "Got it"
           )
         )
@@ -302,8 +270,8 @@ describe("the English of the app's own strings (D31)", () => {
       seen(
         english(
           base(
-            "components/plato/chatgpt/connection-settings.tsx",
-            'aria-label={w["names.chatgptActions"]}',
+            "components/plato/subject-menu.tsx",
+            'aria-label={w["names.subjectActions"]}',
             'aria-label="Actions"'
           )
         )
@@ -314,33 +282,25 @@ describe("the English of the app's own strings (D31)", () => {
       seen(
         english(
           base(
-            "app/(shell)/settings/(tabs)/connections/page.tsx",
+            "app/(shell)/settings/page.tsx",
             'words(getLanguage())["tabTitle.settingsPlato"]',
             '"Settings here"'
           )
         )
       )
-    ).toContain(
-      'app/(shell)/settings/(tabs)/connections/page.tsx:11 (c) "Settings here"'
-    )
+    ).toContain('app/(shell)/settings/page.tsx:13 (c) "Settings here"')
     // (d) a toast.
     expect(
       seen(
         english(
           base(
-            "components/plato/chatgpt/use-connect.ts",
-            'toast.error(w["connections.couldntStartConnectingToChatgpt"])',
+            "components/plato/today-message.tsx",
+            'toast(text, { id: "today-message" })',
             'toast.error("Could not start")'
           )
         )
       )
     ).toEqual([expect.stringContaining('(d) "Could not start"')])
-    // A data file's word.
-    expect(
-      seen(
-        english(base("lib/tutor/title.ts", '"lesson.newSubject"', '"New one"'))
-      )
-    ).toEqual([expect.stringContaining('"New one"')])
   })
 
   it("is red when an exception does not match", () => {

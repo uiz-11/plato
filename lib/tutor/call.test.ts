@@ -21,7 +21,7 @@ import { PIECE_SCHEMAS } from "./pieces"
 import { silenceMs, silenceProblem, SILENCE_MS } from "./silence"
 import { readState } from "../teacher/lessons"
 import { dump, seedV2 } from "./seed"
-import { tick } from "../teacher/worker"
+import { tick } from "@/test/old-look"
 
 // A lesson's turn against the scripted tutor of the fake provider, with the
 // real connection (v2 T001; plan: A turn, Failures; decisions D5–D10, D13, D14).

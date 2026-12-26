@@ -91,13 +91,13 @@ jobs:
           # Locked: the proxy redirects home to /unlock.
           status=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)
           test "$status" = 307 || { echo "locked home answered $status"; exit 1; }
-          # The passcode as a bearer token reaches Today. A new database has no
-          # subject, so it asks what to learn (wireframes C3), read from the
+          # The passcode as a bearer token reaches Subjects. A new database has
+          # no subject, so the list says so (v3 wireframes B), read from the
           # migrated DB.
           curl -fsS -H 'authorization: Bearer ci-passcode-at-least-20-chars' \
             http://127.0.0.1:3000/ -o /tmp/home.html
-          grep -q "What do you want to learn?" /tmp/home.html ||
-            { echo "home did not render Today's first card"; exit 1; }
+          grep -q "No subjects yet" /tmp/home.html ||
+            { echo "home did not render the empty Subjects list"; exit 1; }
           # Migrations ran at start (instrumentation.ts) on the volume's DB file.
           docker exec plato node -e "
             const db = require('better-sqlite3')(process.env.PLATO_DB_PATH, { readonly: true, fileMustExist: true });

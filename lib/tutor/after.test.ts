@@ -22,8 +22,9 @@ import { afterIdle, kickAfter, retryAfter } from "./after"
 import { idle, type CallDeps } from "./call"
 import { say, start } from "./actions"
 import { applyAfter } from "./note"
-import { seedV2, type Seed } from "./seed"
-import { tick } from "../teacher/worker"
+import { dump, seedV2, type Seed } from "./seed"
+import { tick as look } from "@/lib/teacher/worker"
+import { tick } from "@/test/old-look"
 
 // The note, the records and the memory after a lesson (v2 T006; plan: After the
 // lesson; decisions D100–D111), with the scripted tutor and a clock of the
@@ -412,6 +413,24 @@ describe("the note and the records", () => {
     await afterIdle()
     expect(requests()).toHaveLength(1)
     expect(JSON.parse(row().note!).question).toBe("q?")
+  })
+})
+
+describe("v3's look (v3 D121)", () => {
+  it("asks nobody for a lesson that waits for its note, and changes no row", async () => {
+    seed(ended())
+    fake.respondWith(afterScript({ question: "q?" }))
+    const before = dump(db)
+    for (let i = 0; i < 3; i++) {
+      look(deps)
+      await afterIdle()
+    }
+    expect(dump(db)).toEqual(before)
+    expect(requests()).toHaveLength(0)
+    // The same row makes the old look ask.
+    tick(deps)
+    await afterIdle()
+    expect(requests()).toHaveLength(1)
   })
 })
 

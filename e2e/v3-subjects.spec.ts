@@ -82,7 +82,7 @@ test("the order, the last message and the time of each kind of row", async ({
 }) => {
   await freeze(NOW)
   fill()
-  await page.goto(`${plato.url}/chat`)
+  await page.goto(`${plato.url}/`)
   await expect(
     page.getByRole("heading", { level: 1, name: "Subjects" })
   ).toBeVisible()
@@ -113,7 +113,7 @@ for (const width of [1280, 390, 320])
     await page.setViewportSize({ width, height: 800 })
     await freeze(NOW)
     fill()
-    await page.goto(`${plato.url}/chat`)
+    await page.goto(`${plato.url}/`)
     const cells = await rows(page)
       .nth(2)
       .locator("a span span, a > span:last-child")
@@ -147,7 +147,7 @@ for (const [width, hint, other] of [
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 })
-    await page.goto(`${plato.url}/chat`)
+    await page.goto(`${plato.url}/`)
     const main = page.locator("main")
     await expect(main.getByText("No subjects yet.")).toBeVisible()
     await expect(main.getByText(hint)).toBeVisible()
@@ -166,10 +166,10 @@ test("a subject with no name is 新课程, and the button 新建课程", async (
   page,
 }) => {
   seed(plato.db, "new", null, Date.now())
-  await page.goto(`${plato.url}/chat/settings`)
+  await page.goto(`${plato.url}/settings`)
   await page.getByRole("combobox").selectOption("zh")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("设置")
-  await page.goto(`${plato.url}/chat`)
+  await page.goto(`${plato.url}/`)
   await expect(rows(page).locator("span span").first()).toHaveText("新课程")
   await expect(page.getByRole("button", { name: "新建课程" })).toBeVisible()
 })
@@ -178,11 +178,11 @@ test("+ makes an empty chat, which Subjects then lists without a reload @phone",
   page,
   context,
 }) => {
-  await page.goto(`${plato.url}/chat`)
+  await page.goto(`${plato.url}/`)
   await expect(rows(page)).toHaveCount(0)
   const other = await context.newPage()
   await other.setViewportSize(page.viewportSize()!)
-  await other.goto(`${plato.url}/chat`)
+  await other.goto(`${plato.url}/`)
   const made = other.waitForResponse(`${plato.url}/api/chat`)
   await other.getByRole("button", { name: "New subject" }).click()
   const { lessonId } = await (await made).json()
@@ -200,7 +200,7 @@ test("a second press while the chat is still opening makes no second subject", a
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`${plato.url}/chat`)
+  await page.goto(`${plato.url}/`)
   // The chat's page is slow to come: Subjects stays on the screen.
   await page.route(/\/chat\/[\w-]{8,}/, async (route) => {
     await new Promise((done) => setTimeout(done, 2000))
@@ -215,7 +215,7 @@ test("a second press while the chat is still opening makes no second subject", a
   await press.click()
   await answered
   await page.waitForTimeout(300)
-  expect(page.url()).toBe(`${plato.url}/chat`)
+  expect(page.url()).toBe(`${plato.url}/`)
   await press.click()
   // A turned phone: the sidebar's button takes the header's place.
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -227,7 +227,7 @@ test("a second press while the chat is still opening makes no second subject", a
 test("a press after a lost answer asks for the same subject", async ({
   page,
 }) => {
-  await page.goto(`${plato.url}/chat`)
+  await page.goto(`${plato.url}/`)
   const asked: (string | null)[] = []
   await page.route(`${plato.url}/api/chat`, async (route) => {
     asked.push(route.request().postData())
@@ -242,32 +242,8 @@ test("a press after a lost answer asks for the same subject", async ({
   await press.click()
   await page.waitForURL(/\/chat\/[\w-]{8,}/)
   expect(asked[1]).toBe(asked[0])
-  await page.goto(`${plato.url}/chat`)
+  await page.goto(`${plato.url}/`)
   await expect(rows(page)).toHaveCount(1)
-})
-
-test("without the gate's setting there is no Subjects and no chat Settings", async ({
-  page,
-}) => {
-  const closed = await startPlato({ hooks: false })
-  try {
-    for (const path of ["/chat", "/chat/settings"]) {
-      const answer = await page.goto(`${closed.url}${path}`)
-      expect(answer!.status(), path).toBe(404)
-      // Today's shell, with its offer of ChatGPT on a fresh server.
-      const offer = page.getByRole("button", { name: "Not now" })
-      if (path === "/chat") await offer.click()
-      await expect(
-        page.getByRole("link", { name: "Back to Today" })
-      ).toBeVisible()
-      await expect(page.getByText("Back to Subjects")).toHaveCount(0)
-      await expect(page.locator('a[href^="/chat"]')).toHaveCount(0)
-      // As any address that is not there: no title of the chat's pages.
-      await expect(page).not.toHaveTitle(/Settings/)
-    }
-  } finally {
-    await closed.close()
-  }
 })
 
 // Deleting, from the chat's ⋯ (wireframes G; D109, D111, D112).
@@ -294,7 +270,7 @@ for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 800 })
     seed(plato.db, "rust", "Rust", NOW)
     seed(plato.db, "es", "Spanish", NOW)
-    await page.goto(`${plato.url}/chat`)
+    await page.goto(`${plato.url}/`)
     await page.locator('main a[href="/chat/chat-rust"]').click()
 
     const button = page.getByRole("button", { name: "Subject actions" })
@@ -329,7 +305,7 @@ for (const width of [1280, 390, 320]) {
     )
       .getByRole("button", { name: "Delete subject" })
       .click()
-    await expect(page).toHaveURL(`${plato.url}/chat`)
+    await expect(page).toHaveURL(`${plato.url}/`)
     // Its own delete, so not the words for one made elsewhere.
     await expect(toasts(page)).toHaveText("Deleted “Rust”.")
     await expect(rows(page)).toHaveCount(1)
@@ -354,7 +330,7 @@ test("the page's own delete is not news of one elsewhere, however late the answe
   const dialog = await openMenu(page)
   await dialog.getByRole("button", { name: "Delete subject" }).click()
   await expect(dialog).toContainText("Deleting…")
-  await expect(page).toHaveURL(`${plato.url}/chat`)
+  await expect(page).toHaveURL(`${plato.url}/`)
   await expect(toasts(page)).toHaveText("Deleted “Rust”.")
 })
 
@@ -390,7 +366,7 @@ test("a delete whose answer is lost, then Cancel, goes to Subjects and says so",
   await dialog.getByRole("button", { name: "Delete subject" }).click()
   await expect(dialog.getByRole("alert")).toBeVisible()
   await dialog.getByRole("button", { name: "Cancel" }).click()
-  await expect(page).toHaveURL(`${plato.url}/chat`)
+  await expect(page).toHaveURL(`${plato.url}/`)
   await expect(toasts(page)).toContainText("deleted")
 })
 
@@ -414,7 +390,7 @@ test("a reload of a chat deleted elsewhere goes to Subjects and says so; a new t
   db.prepare("delete from subject where id = ?").run("rust")
   db.close()
   await page.goto(`${plato.url}/chat/chat-rust`)
-  await expect(page).toHaveURL(`${plato.url}/chat`)
+  await expect(page).toHaveURL(`${plato.url}/`)
   await expect(toasts(page)).toHaveText(
     "This subject was deleted on another device or tab."
   )
@@ -439,7 +415,7 @@ test("an unknown chat is Page not found, which leads back to Subjects", async ({
     page.getByRole("heading", { name: "Page not found" })
   ).toBeVisible()
   await page.getByRole("link", { name: "Back to Subjects" }).click()
-  await expect(page).toHaveURL(`${plato.url}/chat`)
+  await expect(page).toHaveURL(`${plato.url}/`)
 })
 
 test("a load of Subjects clears the unsent text of chats that are gone", async ({
@@ -457,7 +433,7 @@ test("a load of Subjects clears the unsent text of chats that are gone", async (
     },
     [kept, gone]
   )
-  await page.goto(`${plato.url}/chat`)
+  await page.goto(`${plato.url}/`)
   const draft = (id: string) =>
     page.evaluate((key) => localStorage.getItem(key), `plato.v2.draft.${id}`)
   await expect.poll(() => draft(gone)).toBeNull()

@@ -17,12 +17,11 @@ function setStored(language: string) {
 }
 test.afterEach(() => setStored("en"))
 
-// The shell's page (B12, the page's title line and tab title) and the
-// player's (an unknown session); which route is which is Next's.
+// The shell's page (B12, the page's title line and tab title), and the same
+// page over the whole window for an unknown chat.
 const PAGES = [
   { path: "/nowhere", en: "Page not found", zh: "找不到页面" },
-  { path: "/lesson/zzz", en: "Session not found", zh: "找不到这节课" },
-  { path: "/subject/zzz", en: "Page not found", zh: "找不到页面" },
+  { path: "/chat/zzz", en: "Page not found", zh: "找不到页面" },
 ] as const
 
 for (const c of PAGES)

@@ -5,19 +5,20 @@
 import { existsSync, lstatSync, renameSync } from "node:fs"
 import { join } from "node:path"
 
-import { and, gt, isNotNull, or } from "drizzle-orm"
+import { gt } from "drizzle-orm"
 
 import type { Db } from "@/lib/db/client"
 import { lesson } from "@/lib/db/schema"
 
-import { SIGNAL_GAP_MS } from "../tutor/limits"
+/** How long a page's signal says that the learner is there (v3 FR-014). */
+export const HERE_MS = 5 * 60_000
 
 export interface StagedDeps {
   db: Db
   now: () => number
   /** The Plato folder, with `next` in it. */
   folder: string
-  /** Calls this process is running: the tutor writing, the note, the preparing. */
+  /** Answers this process is running or is about to. */
   running: () => number
   backupRunning: () => boolean
   exit: (code: number) => void
@@ -36,9 +37,8 @@ function linked(path: string): boolean {
 /**
  * What a look does about a staged upgrade:
  * - `none`: nothing staged.
- * - `hold`: staged, but a call, a job of the work after a lesson, a backup, or
- *   the learner (a page said so in the last 40 s) is there. The next look
- *   asks again.
+ * - `hold`: staged, but an answer or a backup is running, or the learner is
+ *   there (a page said so in the last 5 minutes). The next look asks again.
  * - `exit`: `next` was renamed to `ready` and the process exits with status 0.
  */
 export function applyStaged(d: StagedDeps): "none" | "hold" | "exit" {
@@ -48,16 +48,7 @@ export function applyStaged(d: StagedDeps): "none" | "hold" | "exit" {
   const busy = d.db
     .select({ id: lesson.id })
     .from(lesson)
-    .where(
-      or(
-        isNotNull(lesson.afterRunningAt),
-        isNotNull(lesson.prepareRunningAt),
-        and(
-          isNotNull(lesson.lastHereAt),
-          gt(lesson.lastHereAt, d.now() - SIGNAL_GAP_MS)
-        )
-      )
-    )
+    .where(gt(lesson.lastHereAt, d.now() - HERE_MS))
     .get()
   if (busy) return "hold"
   try {

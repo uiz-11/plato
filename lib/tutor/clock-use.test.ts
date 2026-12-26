@@ -8,12 +8,7 @@ import { expect, it } from "vitest"
 // why with `// real clock`.
 
 const ROOT = join(import.meta.dirname, "../..")
-const DIRS = [
-  "lib/tutor",
-  "app/api/lessons",
-  "app/api/test/tutor",
-  "app/api/test/worker",
-]
+const DIRS = ["lib/tutor", "app/api/test/tutor", "app/api/test/worker"]
 
 function files(dir: string): string[] {
   return readdirSync(join(ROOT, dir)).flatMap((n) => {

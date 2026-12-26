@@ -692,7 +692,7 @@ test("Subjects says Picture for a last message of pictures alone", async ({
   await choose(page, pngFile(10, 20))
   await sendButton(page).click()
   await expect(sent(page)).toHaveCount(1)
-  await page.goto(`${url}/chat`)
+  await page.goto(`${url}/`)
   await expect(page.getByText("You: Picture", { exact: true })).toBeVisible()
 })
 
@@ -703,7 +703,7 @@ test("a subject deleted while its page is open leaves no picture on the device",
   await choose(page, pngFile(10, 20))
   await expect.poll(() => keptFor(page)).toHaveLength(1)
   await post(`${url}/api/subjects/page-subject-1/delete`, {})
-  await page.waitForURL(`${url}/chat`)
+  await page.waitForURL(`${url}/`)
   await page.goto(`${url}/unlock`)
   await expect.poll(() => keptFor(page), { timeout: 5_000 }).toEqual([])
 })
@@ -955,7 +955,7 @@ test("a message with a picture that fails counts as one without", async ({
     route.fulfill({ status: 404, json: { error: "No such chat" } })
   )
   await sendButton(page).click()
-  await page.waitForURL(`${url}/chat`)
+  await page.waitForURL(`${url}/`)
 })
 
 test("a lost answer: the same message is there once, and the box is emptied", async ({

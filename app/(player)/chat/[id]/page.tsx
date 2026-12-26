@@ -5,7 +5,6 @@ import { notFound } from "next/navigation"
 
 import { ChatPage } from "@/components/plato/teacher/chat-page"
 import { getChatPage } from "@/lib/dal/chat-page"
-import { testHooksEnabled } from "@/lib/test-hooks"
 import { words } from "@/lib/words"
 import { getLanguage } from "@/lib/words/saved"
 
@@ -16,7 +15,6 @@ export const dynamic = "force-dynamic"
 export async function generateMetadata(
   props: PageProps<"/chat/[id]">
 ): Promise<Metadata> {
-  if (!testHooksEnabled()) return {}
   const { id } = await props.params
   const data = await getChatPage(id)
   if (!data) return {}
@@ -26,7 +24,6 @@ export async function generateMetadata(
 }
 
 export default async function Page(props: PageProps<"/chat/[id]">) {
-  if (!testHooksEnabled()) notFound()
   const { id } = await props.params
   const data = await getChatPage(id)
   if (!data) notFound()
