@@ -25,8 +25,8 @@ import {
   V16_LAST_TAG,
 } from "../lib/upgrade/courses"
 import { serveFake } from "../lib/chatgpt/fake"
+import { teacherWorld, TEACHER } from "../test/teacher"
 import { E2E_COOKIE_SECRET, E2E_PASSCODE } from "./auth"
-import { text, tutor } from "./v2-harness"
 
 // v2 T011, D138: the upgrade from v1.6 and a staged upgrade, through the
 // installed service's own launcher (scripts/mac/run.sh) on a test label, port
@@ -103,7 +103,7 @@ class Launcher {
 }
 
 /** The folder `install` leaves, with release `a` (v2) running and `data` as given. */
-function folder(withData: "v1.6" | "none") {
+function folder(withData: "v1.6" | "none", extra: string[] = []) {
   home = realpathSync(mkdtempSync(join(tmpdir(), "plato-t011-up-")))
   mkdirSync(join(home, "data"), { recursive: true })
   if (withData === "v1.6")
@@ -120,6 +120,7 @@ function folder(withData: "v1.6" | "none") {
       "PLATO_NO_PREPARE='1'",
       `PLATO_CHATGPT_FAKE_URL='${fakeUrl}'`,
       `PLATO_CREDENTIALS_DIR='${join(home, "data/credentials")}'`,
+      ...extra,
       "",
     ].join("\n")
   )
@@ -176,7 +177,7 @@ async function untilUp(timeout = 60_000) {
 async function pagesAnswer(times = 6) {
   for (let i = 0; i < times; i++) {
     expect(await status("/")).toBe(200)
-    expect(await status("/settings/connections")).toBe(200)
+    expect(await status("/settings")).toBe(200)
     expect(await status("/library")).toBe(404)
     expect(await status("/courses/how-encryption-works")).toBe(404)
     await sleep(200)
@@ -296,8 +297,8 @@ for (const point of POINTS) {
 }
 
 /** Release `a` running with its own database; `b` is the next one. */
-async function runningWithNext() {
-  folder("none")
+async function runningWithNext(env: string[] = []) {
+  folder("none", env)
   release("a")
   release("b")
   symlinkSync("releases/a", join(home, "current"))
@@ -311,98 +312,73 @@ async function runningWithNext() {
   }
   return { set }
 }
-const seedLesson = async () => {
-  const res = await fetch(`${BASE}/api/test/tutor`, {
+/** A new subject's chat, made as the page makes one. */
+async function newChat(): Promise<string> {
+  const res = await fetch(`${BASE}/api/chat`, {
     method: "POST",
     headers: { ...AUTH, "content-type": "application/json" },
-    body: JSON.stringify({
-      reset: true,
-      seed: {
-        subjects: [
-          {
-            id: "s1",
-            name: "Istio",
-            points: [{ id: "p1", text: "Proxies" }],
-            lessons: [{ id: "l1", number: 1, started: true }],
-          },
-        ],
-      },
-    }),
+    body: JSON.stringify({ id: "upgrade-subject-1" }),
   })
   expect(res.status).toBe(200)
+  return ((await res.json()) as { lessonId: string }).lessonId
 }
-const HOUR = 60 * 60 * 1000
 const applied = () => readlinkSync(join(home, "current")) === "releases/b"
+async function untilApplied(within: number) {
+  const end = Date.now() + within
+  while (!applied() && Date.now() < end) await sleep(500)
+  expect(applied()).toBe(true)
+}
 
-test("a staged upgrade is held by the work after a lesson, then applied within 2 minutes of its end (D133)", async () => {
+test("a staged upgrade is held by a learner there 4:50 ago, and applied once it is 5 minutes (FR-014)", async () => {
   const { set } = await runningWithNext()
-  await seedLesson()
-  // The learner left an hour ago, so only the job holds it.
-  set(
-    "UPDATE lesson SET after_running_at = ?, last_here_at = ? WHERE id = 'l1'",
-    Date.now(),
-    Date.now() - HOUR
-  )
+  const chat = await newChat()
+  const signed = Date.now() - (5 * 60_000 - 10_000)
+  set("UPDATE lesson SET last_here_at = ? WHERE id = ?", signed, chat)
   link("next", "b")
   await sleep(5_000)
   expect(here("next")).toBe(true)
   expect(applied()).toBe(false)
-  set("UPDATE lesson SET after_running_at = NULL WHERE id = 'l1'")
-  const end = Date.now() + 120_000
-  while (!applied() && Date.now() < end) await sleep(500)
-  expect(applied()).toBe(true)
+  await untilApplied(60_000)
+  expect(Date.now() - signed).toBeGreaterThanOrEqual(5 * 60_000)
   await untilUp()
   await pagesAnswer(2)
 })
 
-test("a staged upgrade is held by a learner who said so 20 seconds ago, and applied after 40 (D133)", async () => {
-  const { set } = await runningWithNext()
-  await seedLesson()
-  set("UPDATE lesson SET last_here_at = ? WHERE id = 'l1'", Date.now() - 20_000)
-  link("next", "b")
-  await sleep(4_000)
-  expect(here("next")).toBe(true)
-  expect(applied()).toBe(false)
-  // At 40 s of silence the learner is gone.
-  const end = Date.now() + 60_000
-  while (!applied() && Date.now() < end) await sleep(500)
-  expect(applied()).toBe(true)
-})
-
-test("a staged upgrade is held by a turn, and applied when it ends (D133)", async ({
-  page,
-}) => {
-  const { set } = await runningWithNext()
-  await seedLesson()
-  // Connected through the fake provider's own sign-in, as a learner does.
-  await page.goto(`${BASE}/settings/connections`)
-  const offer = page.getByRole("alertdialog")
-  await offer.getByRole("button", { name: "Not now" }).click()
-  await expect(offer).toBeHidden()
-  await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
-  await expect(page.getByText("Connected to ChatGPT.")).toBeVisible()
-  fakeOf!.respondWith(
-    tutor({ pieces: [text("A proxy passes messages on.")], holdMs: 12_000 })
-  )
-  await page.goto(`${BASE}/lesson/l1`)
-  const box = page.getByRole("textbox", { name: "Your message" })
-  await box.fill("hello")
-  await box.press("Enter")
-  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible()
-  const began = Date.now()
-  // The learner leaves, and long ago as far as the server knows: only the
-  // running call holds the upgrade, and the provider has it open.
-  await page.goto("about:blank")
-  await sleep(1_000)
-  set("UPDATE lesson SET last_here_at = ?", Date.now() - HOUR)
-  expect(fakeOf!.requestsTo("/v1/responses").length).toBeGreaterThan(0)
-  link("next", "b")
-  await sleep(4_000)
-  expect(Date.now() - began).toBeLessThan(10_000)
-  expect(here("next")).toBe(true)
-  expect(applied()).toBe(false)
-  // The call ends: the upgrade is applied.
-  const end = Date.now() + 120_000
-  while (!applied() && Date.now() < end) await sleep(500)
-  expect(applied()).toBe(true)
+test("a staged upgrade is held while the teacher writes, and applied when the answer ends", async () => {
+  const world = await teacherWorld()
+  try {
+    world.script([
+      {
+        steps: [
+          { wait: 15_000 },
+          { tool: "write_page", args: { type: "text", text: "Done." } },
+        ],
+      },
+    ])
+    const { set } = await runningWithNext([
+      `HOME='${world.home}'`,
+      `PLATO_CLAUDE='${world.program}'`,
+      `PLATO_TEACHER='${TEACHER}'`,
+    ])
+    const chat = await newChat()
+    const said = await fetch(`${BASE}/api/chat/${chat}/say`, {
+      method: "POST",
+      headers: { ...AUTH, "content-type": "application/json" },
+      body: JSON.stringify({ id: "upgrade-message-1", text: "hello" }),
+    })
+    expect(said.status).toBe(200)
+    const began = Date.now()
+    await expect.poll(() => world.starts().length).toBe(1)
+    // No page has said the learner is there: only the answer holds it.
+    set("UPDATE lesson SET last_here_at = NULL")
+    link("next", "b")
+    await sleep(4_000)
+    expect(here("next")).toBe(true)
+    expect(applied()).toBe(false)
+    await untilApplied(90_000)
+    expect(Date.now() - began).toBeGreaterThanOrEqual(15_000)
+  } finally {
+    await launcher?.stop()
+    await world.close()
+  }
 })
