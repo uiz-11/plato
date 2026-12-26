@@ -55,9 +55,9 @@ As a learner, I want the page to change when I press, so that I know that Plato 
 #### Options
 
 - **FR-001** — The teacher MUST be able to give 2 to 4 options with the question that ends its answer.
-  - Plato adds **Not sure** after them. It does not count as one of the 4.
-  - An option is plain text without line breaks, at most 40 characters. A Chinese character counts as two. On a narrow screen a long option may take two lines. It is never cut.
-  - Plato refuses options that are empty, too long, the same as another one, or the same as **Not sure**. The teacher can then write the question again.
+  - Plato adds **Not sure** after them. It does not count as one of the 4. It is sent in the language that Plato has at that moment, and stays so in the chat.
+  - An option is plain text without line breaks, at most 40 wide: 40 letters, or 20 Chinese characters. On a narrow screen a long option may take two lines. It is never cut.
+  - Plato refuses options that are empty, too wide, the same as another one, or the same as **Not sure** in English or Chinese. The teacher can then write the question again.
 - **FR-002** — Pressing an option MUST send it at once as the learner's message, with the option's whole text. What is in the box stays there.
   - An option can be pressed when a message can be sent (v3 FR-003).
   - The learner can always type an answer instead.
@@ -68,9 +68,9 @@ As a learner, I want the page to change when I press, so that I know that Plato 
 
 #### Changing pages
 
-- **FR-006** — When the learner opens a chat or goes back to Subjects, the new page MUST show within 0.1 s, even when its content is not there yet.
-  - A chat's page shows the subject's name at once.
-  - Until the content is there, the page shows that it is loading. Content that comes quickly shows without a flash of the loading state.
+- **FR-006** — When the learner opens a chat or goes back to Subjects, the frame of the new page MUST show within 0.1 s, even when its content is not there yet.
+  - The frame of a chat holds the subject's name and the box. The learner can type in the box once the messages are there.
+  - The frame alone does not say that the page is loading. When the content takes longer, a loading state shows in its place. Content that comes quickly shows without it. The wireframes set the time.
   - When the content comes, the page does not jump. A chat is at its latest messages (v3 FR-002).
   - The learner can go back before the content is there.
   - When Plato cannot be reached, the page says so, as in v3.
@@ -82,6 +82,7 @@ As a learner, I want the page to change when I press, so that I know that Plato 
 ### Changes to the Baseline
 
 - v3 FR-007: a message that is an option also tells the teacher what FR-004 names.
+- v3 FR-003: the learner cannot type in the box until the chat's messages are there (FR-006).
 
 ### Key Entities
 
@@ -93,7 +94,7 @@ As a learner, I want the page to change when I press, so that I know that Plato 
 
 All with the scripted teacher, in Chromium and WebKit, on the computer and at 390 and 320 px.
 
-- **SC-001** — Questions with 2, 3 and 4 options each show them all, and **Not sure** last. An option of 40 characters, in Chinese and in English, is whole at each width. 1 and 5 options, an empty one, one of 41 characters, two that are the same and one called **Not sure** are each refused, and nothing of them shows.
+- **SC-001** — Questions with 2, 3 and 4 options each show them all, and **Not sure** last. An option of 20 Chinese characters and one of 40 letters are whole at each width. 1 and 5 options, an empty one, one of 21 Chinese characters, one of 41 letters, two that are the same, and one called **Not sure** in either language are each refused, and nothing of them shows.
 - **SC-002** — Each option of a question is pressed, in a chat of its own, and **Not sure** too. One message with exactly that text is in the chat, and the teacher is called once. A text and a picture in the box are still there.
   - The teacher's record holds the question, all options and the pressed one. For **Not sure** it holds that the learner does not know. For a typed answer it holds none of this.
   - In a new session the teacher looks back. It gets the question with all its options, also when the answer was typed, and the pressed one when there is one.
@@ -102,7 +103,7 @@ All with the scripted teacher, in Chromium and WebKit, on the computer and at 39
 - **SC-004** — One message and one call result from each of these: two quick presses on one option, the same option pressed on two devices, two different options pressed on two devices, and a press whose answer is lost and which is then repeated. Both devices then mark the same option.
 - **SC-005** — Plato is unreachable at a press: the page says so within the time of **Send**, no message shows as sent, and the option can be pressed when Plato is back. The teacher is made to fail after a press: **Try again** gives an answer, and the option is in the chat once.
 - **SC-006** — Each option is reached and pressed with the keyboard. A screen reader reads the question, the options as buttons, and which one is chosen. Each is at least 44 pt high on the phone.
-- **SC-007** — Plato's answer is held for 3 s. A chat is opened, and the Subjects page is gone back to, 20 times each. The new page shows within 0.1 s of the press every time, and the content shows after the hold. With no hold, the loading state does not show.
+- **SC-007** — Plato's answer is held for 3 s. A chat is opened, and the Subjects page is gone back to, 20 times each. The frame shows within 0.1 s of the press every time. The loading state shows later, and the content after the hold. With no hold, the loading state does not show.
   - The name in the chat's header does not change or move when the messages come. The chat is at its end.
   - Going back during the hold shows Subjects, and the chat does not open later.
   - Plato is unreachable: the page says so.
