@@ -5,7 +5,7 @@ import "server-only"
 
 import { isLearner } from "@/lib/auth/learner"
 import { getDb } from "@/lib/db/client"
-import { lessonIds } from "@/lib/tutor/lessons"
+import { lessonIds } from "@/lib/teacher/lessons"
 
 /** Every lesson's id, or null for a learner who has not unlocked Plato. */
 export async function lessonIdsIfUnlocked(): Promise<string[] | null> {

@@ -1,11 +1,11 @@
 "use client"
 
-// The ⋯ on a subject's page: its menu, the question, and the delete (v2.3
-// wireframes A and B; decisions D20 to D27, D35).
+// The ⋯ on a subject's page or chat: its menu, the question, and the delete
+// (v2.3 wireframes A and B; decisions D20 to D27, D35; v3 D109).
 
 import { EllipsisIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import { showTodayMessage } from "@/components/plato/today-message"
 import { useWords } from "@/components/plato/words"
@@ -36,7 +36,25 @@ import { leaveTodayMessage } from "@/lib/tutor/today-message"
 import { cn } from "@/lib/utils"
 import { keepEnd } from "@/lib/words/fit"
 
-export function SubjectMenu({ id, name }: { id: string; name: string }) {
+export function SubjectMenu({
+  id,
+  name,
+  about,
+  page,
+  list,
+  className,
+}: {
+  id: string
+  name: string
+  /** The sentences under the question: what goes with the subject. */
+  about: ReactNode
+  /** The address the learner is on while they have not left. */
+  page: string
+  /** The list of subjects, which shows the message. */
+  list: string
+  /** The ⋯ button's size and place. */
+  className: string
+}) {
   const w = useWords()
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -76,16 +94,16 @@ export function SubjectMenu({ id, name }: { id: string; name: string }) {
     for (const lessonId of lessonIds) forgetLesson(lessonId)
     const text = w["today.deleted"](name)
     const at = window.location.pathname
-    if (at === `/subject/${id}`) {
+    if (at === page) {
       // A full load, which drops the router's cache: Back would show the
       // subject's pages from it (D32).
       leaveTodayMessage(text)
-      window.location.replace("/")
+      window.location.replace(list)
       return
     }
     // The learner left while the answer was on its way (D35). The refresh
     // drops the cache here.
-    if (at === "/") showTodayMessage(text)
+    if (at === list) showTodayMessage(text)
     router.refresh()
   }
 
@@ -98,8 +116,7 @@ export function SubjectMenu({ id, name }: { id: string; name: string }) {
               variant="ghost"
               size="icon"
               aria-label={w["names.subjectActions"]}
-              // The row stays the title's 28 px high (wireframes A).
-              className="-my-2 size-11 md:-my-0.5 md:size-8"
+              className={className}
             />
           }
         >
@@ -122,9 +139,7 @@ export function SubjectMenu({ id, name }: { id: string; name: string }) {
             <AlertDialogTitle className="wrap-anywhere">
               {keepEnd(w["subject.deleteName"](name))}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {w["subject.itsOutlineLessonsNotes"]}
-            </AlertDialogDescription>
+            <AlertDialogDescription>{about}</AlertDialogDescription>
             {state === "failed" && (
               <p role="alert" className="text-sm text-destructive">
                 {w["subject.couldntDelete"]}

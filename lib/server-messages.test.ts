@@ -25,11 +25,6 @@ const EXCEPTIONS: { file: string; text: string; why: string }[] = [
     text: "state.error",
     why: "the form's own state: the action answers with a key of the list, never a server message",
   },
-  {
-    file: "app/actions/settings.ts",
-    text: "e",
-    why: "the check's catch turns an error into a result kind, or throws it again; it is never shown",
-  },
 ]
 
 const known = (r: Read) =>
@@ -55,8 +50,8 @@ const fed = (name: string, code: string) =>
 describe("no server message is shown", () => {
   it("reads the live files of the app, and finds only the exceptions", () => {
     const all = reads()
-    // Floors, at 90% of what the exceptions made when written: 6 reads.
-    expect(all.length).toBeGreaterThanOrEqual(5)
+    // A floor, at what the exception made at the switch-over: 4 reads.
+    expect(all.length).toBeGreaterThanOrEqual(4)
     expect(where(all.filter((r) => !known(r)))).toEqual([])
   })
 
@@ -108,13 +103,13 @@ describe("no server message is shown", () => {
   it("is red when a real file shows a server message", () => {
     const shown = reads(
       changed(
-        "components/plato/chatgpt/use-connect.ts",
-        "unstable_rethrow(err)\n        toast.error(",
-        "unstable_rethrow(err)\n        toast.error(String(err) + "
+        "components/plato/teacher/new-subject.tsx",
+        "    } catch {\n",
+        "    } catch (err) {\n      alert(String(err))\n"
       )
     )
     expect(where(shown.filter((r) => !known(r)))).toEqual([
-      expect.stringContaining("components/plato/chatgpt/use-connect.ts:"),
+      expect.stringContaining("components/plato/teacher/new-subject.tsx:"),
     ])
   })
 

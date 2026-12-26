@@ -10,10 +10,9 @@
 #   2. a scheduled-style `npm run db:backup` writes a backup that, copied off
 #      the host and back with `docker cp`, `npm run db:restore` plus a restart
 #      puts back as the database was at the backup;
-#   3. the server's end of `chatgpt:connect` connects the app (T013);
-#   4. a backup restored onto a fresh volume keeps the subjects and leaves
-#      out the credentials (T013, v2 T011).
-# Subjects are written straight to SQLite and read back from Today, so the
+#   3. a backup restored onto a fresh volume keeps the subjects and leaves
+#      out what is in the folder of sign-in files (T013, v2 T011).
+# Subjects are written straight to SQLite and read back from the first page, so the
 # running server is what is checked.
 set -euo pipefail
 
@@ -53,11 +52,13 @@ wait_ready() {
   exit 1
 }
 
+# With a chat: a start removes a subject that has none (v3 D115).
 add_subject() {
   docker exec "$name" node -e "
     const db = require('better-sqlite3')(process.env.PLATO_DB_PATH);
     const now = Date.now();
     db.prepare(\"INSERT INTO subject (id, name, left_out, created_at, last_worked_at) VALUES (?, ?, '', ?, ?)\").run('$1', 'Drill $1', now, now);
+    db.prepare('INSERT INTO lesson (id, subject_id, number, session_id, created_at) VALUES (?, ?, 1, ?, ?)').run('$1-chat', '$1', crypto.randomUUID(), now);
   "
 }
 
@@ -66,7 +67,7 @@ page() {
   curl -fsS -H "authorization: Bearer $passcode" "$url$1"
 }
 
-# The subjects Today shows, sorted, on one line.
+# The subjects the first page shows, sorted, on one line.
 subjects() {
   page / |
     node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log([...new Set([...s.matchAll(/Drill ([a-z])\b/g)].map(m=>m[1]))].sort().join(" ")))'
@@ -122,16 +123,6 @@ expect_subjects "a" "restoring the backup"
 docker exec "$name" sh -c 'ls /data/plato.db.pre-restore-* >/dev/null' ||
   { echo "the replaced database was not kept"; exit 1; }
 
-# The status word beside the ChatGPT connection's light.
-connection_status() {
-  page /settings/connections | node -e '
-    let s = ""
-    process.stdin.on("data", (d) => (s += d)).on("end", () => {
-      const m = s.match(/data-slot="connection-status"[^>]*>([\s\S]*?)<\/span>/)
-      console.log(m ? m[1].replace(/<[^>]*>/g, "").trim() : "")
-    })'
-}
-
 sql() {
   docker exec "$name" node -e "
     const db = require('better-sqlite3')(process.env.PLATO_DB_PATH);
@@ -139,28 +130,9 @@ sql() {
   " "$1"
 }
 
-# 3. Connect: what `chatgpt:connect` runs over SSH after signing in on the
-# learner's computer with the server's host ID.
-host_id=$(docker exec "$name" node scripts/chatgpt-import.mjs info |
-  node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).hostId))')
-case "$host_id" in urn:uuid:*) ;; *) echo "no host id: $host_id"; exit 1 ;; esac
-node -e '
-  const scopes = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct".split(" ");
-  console.log(JSON.stringify({ name: "Drill", record: {
-    issuer: "https://auth.openai.com", subject: "drill-user", email: "drill@example.test",
-    client_id: "oaiapp_drill", ext_agent_host_id: process.argv[1], id_token: null,
-    access_token: "drill-access", refresh_token: "drill-refresh", token_type: "Bearer",
-    expires_in: 3600, scopes, saved_at: new Date().toISOString(), earliest_refresh_at: null } }));
-' "$host_id" | docker exec -i "$name" node scripts/chatgpt-import.mjs import | grep -q '"outcome":"connected"' ||
-  { echo "the import did not connect"; exit 1; }
-[ "$(connection_status)" = "Connected" ] ||
-  { echo "after the import: expected Connected, got [$(connection_status)]"; exit 1; }
-docker exec "$name" sh -c 'ls /data/credentials/*.json >/dev/null' ||
-  { echo "no credentials file on the volume"; exit 1; }
-echo "ok: chatgpt-import -> Connected"
-
-# 4. A subject the learner has, with ChatGPT connected: the backup keeps the
-# subject and leaves out the credentials.
+# 3. A subject the learner has, and a file in the folder of sign-in files: the
+# backup keeps the subject and leaves out the file.
+docker exec "$name" sh -c 'mkdir -p /data/credentials && echo "{}" >/data/credentials/drill.json'
 add_subject "kept-subject"
 
 docker exec "$name" npm run db:backup
@@ -187,8 +159,6 @@ wait_ready
 names=$(sql "SELECT id FROM subject ORDER BY id")
 [[ "$names" == *kept-subject* ]] ||
   { echo "after restore: the subject is gone: $names"; exit 1; }
-[ "$(connection_status)" = "Not connected" ] ||
-  { echo "after restore: expected Not connected, got [$(connection_status)]"; exit 1; }
 if docker exec "$name" sh -c 'ls /data/credentials/*.json >/dev/null 2>&1'; then
   echo "credentials came back with the restore"; exit 1
 fi

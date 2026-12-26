@@ -3,6 +3,7 @@
 
 import { draftKey } from "./draft"
 import { draftStore } from "./draft-store"
+import { pictureStore } from "./picture-store"
 
 /** The body of the 404 that `lib/tutor/actions.ts` answers for a missing lesson. */
 export const GONE_ERROR = "No such lesson"
@@ -12,13 +13,17 @@ export const GONE_ERROR = "No such lesson"
  * with `{ error: "No such lesson" }`. Any other 404 is not, so a bare 404 from
  * a server mid-update throws nothing away (D43).
  */
-export async function isGone(res: Response): Promise<boolean> {
+export async function isGone(
+  res: Response,
+  /** A chat answers with words of its own (v3 D63). */
+  error = GONE_ERROR
+): Promise<boolean> {
   if (res.status !== 404) return false
   const body = (await res
     .clone()
     .json()
     .catch(() => null)) as { error?: unknown } | null
-  return body?.error === GONE_ERROR
+  return body?.error === error
 }
 
 /** The tab's mark that it had the lesson open: an id, no text (D45). */
@@ -40,9 +45,10 @@ export function hasOpenMark(lessonId: string): boolean {
   }
 }
 
-/** Removes what this device keeps of the lesson: its draft, its last send, the mark (D44). */
+/** Removes what this device keeps of the lesson: its draft and pictures, its last send, the mark (D44). */
 export function forgetLesson(lessonId: string): void {
   draftStore(lessonId).set("")
+  pictureStore(lessonId).clear()
   for (const key of [`${draftKey(lessonId)}.send`, openMarkKey(lessonId)])
     try {
       sessionStorage.removeItem(key)
@@ -52,6 +58,16 @@ export function forgetLesson(lessonId: string): void {
 }
 
 const DRAFT_KEY = /^plato\.v2\.draft\.([0-9a-f-]{36})(\.send)?$/
+
+/** The lessons and chats this storage keeps unsent text or a last send for. */
+export function unsentIds(storage: Storage): string[] {
+  const ids = new Set<string>()
+  for (let i = 0; i < storage.length; i++) {
+    const m = DRAFT_KEY.exec(storage.key(i) ?? "")
+    if (m) ids.add(m[1])
+  }
+  return [...ids]
+}
 
 /**
  * Removes the drafts, and their last sends, of lessons that no longer exist

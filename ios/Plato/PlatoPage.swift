@@ -66,12 +66,9 @@ final class PlatoPage: UIView {
     self.home = home
     let configuration = WKWebViewConfiguration()
     let content = configuration.userContentController
-    content.addUserScript(
-      WKUserScript(source: PageScript.watchFetch, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    content.addUserScript(
-      WKUserScript(source: PageScript.language, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
     web = WKWebView(frame: .zero, configuration: configuration)
     super.init(frame: .zero)
+    addScripts()
     content.add(WeakHandler(self), name: PageScript.handler)
     web.navigationDelegate = self
     web.allowsLinkPreview = false
@@ -93,6 +90,24 @@ final class PlatoPage: UIView {
   }
 
   required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+  /// v3 D101, D102: how far a page's message box is from its bottom, for each page loaded from now on. Nil until the app
+  /// knows its safe area, which is before the first page is here.
+  var boxBottom: Int? {
+    didSet { if boxBottom != oldValue { addScripts() } }
+  }
+
+  /// All of the app's scripts: one alone cannot be replaced.
+  private func addScripts() {
+    let content = web.configuration.userContentController
+    content.removeAllUserScripts()
+    func add(_ source: String, _ time: WKUserScriptInjectionTime) {
+      content.addUserScript(WKUserScript(source: source, injectionTime: time, forMainFrameOnly: true))
+    }
+    add(PageScript.watchFetch, .atDocumentStart)
+    add(PageScript.language, .atDocumentEnd)
+    if let boxBottom { add(PageScript.boxBottom(boxBottom), .atDocumentStart) }
+  }
 
   /// Whether the page takes anything from the learner: touches, typing, VoiceOver (D45).
   func block(_ on: Bool) {

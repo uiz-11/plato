@@ -17,16 +17,10 @@ function setStored(language: string) {
 test.afterEach(() => setStored("en"))
 
 const PAGES = [
-  { name: "Today", path: "/", en: "Plato", zh: "Plato" },
+  { name: "Subjects", path: "/", en: "Plato", zh: "Plato" },
   {
-    name: "Settings, Preferences",
-    path: "/settings/preferences",
-    en: "Settings · Plato",
-    zh: "设置 · Plato",
-  },
-  {
-    name: "Settings, Connections",
-    path: "/settings/connections",
+    name: "Settings",
+    path: "/settings",
     en: "Settings · Plato",
     zh: "设置 · Plato",
   },
@@ -71,10 +65,10 @@ const CASES = [
     zh: "找不到页面 · Plato",
   },
   {
-    name: "an unknown lesson",
-    path: "/lesson/no-such-lesson-v21",
-    en: "Session not found · Plato",
-    zh: "找不到这节课 · Plato",
+    name: "an unknown chat",
+    path: "/chat/no-such-chat-v21",
+    en: "Page not found · Plato",
+    zh: "找不到页面 · Plato",
   },
 ] as const
 

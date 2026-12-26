@@ -31,7 +31,7 @@ team=$(line team-id.txt)
 real() { [ -s "$1" ] && ! grep -Eqi '\.invalid\.?[[:space:]]*$' "$1"; }
 real plato-host.txt || fail "ios/plato-host.txt has no real address: put the computer's private-network name in it, on one line"
 
-./check-release.sh || fail "the Release build holds something made for the tests"
+./check-release.sh || fail "the app has the wrong reason for the camera, or its Release build holds something made for the tests"
 
 out=$(mktemp -d "${TMPDIR:-/tmp}/plato-upload.XXXXXX")
 log=$out/xcodebuild.log

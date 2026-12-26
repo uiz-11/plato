@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import type { Db } from "@/lib/db/client"
 import { createTestDb } from "@/test/db"
 
-import { entriesAfter } from "./lessons"
+import { entriesAfter } from "../teacher/lessons"
 import { seedV2 } from "./seed"
 
 // v2.1 T002, D33: the tutor's first question is saved in English, as a tutor

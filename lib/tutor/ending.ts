@@ -67,7 +67,8 @@ function touched(deps: CallDeps, lessonId: string): boolean {
  */
 export function decide(deps: CallDeps, lessonId: string): void {
   const l = deps.db.select().from(lesson).where(eq(lesson.id, lessonId)).get()
-  if (!l || l.endedAt !== null) return
+  // A chat does not end (v3 D43).
+  if (!l || l.endedAt !== null || l.sessionId !== null) return
   const away = l.lastHereAt !== null && deps.now() - l.lastHereAt >= AWAY_MS
   if (!wordsOf(deps, lessonId)) {
     if (away && touched(deps, lessonId)) resetEmpty(deps, lessonId)
@@ -84,7 +85,7 @@ export function decide(deps: CallDeps, lessonId: string): void {
 export function leaveLesson(deps: CallDeps, lessonId: string): void {
   decide(deps, lessonId)
   const l = deps.db.select().from(lesson).where(eq(lesson.id, lessonId)).get()
-  if (!l || l.endedAt !== null) return
+  if (!l || l.endedAt !== null || l.sessionId !== null) return
   if (!wordsOf(deps, lessonId)) {
     if (touched(deps, lessonId)) resetEmpty(deps, lessonId)
     return

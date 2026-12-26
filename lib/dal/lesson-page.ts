@@ -7,11 +7,11 @@ import "server-only"
 import { getDb } from "@/lib/db/client"
 import {
   entriesAfter,
-  getLesson,
+  oldLesson,
   readState,
   type EntryEvent,
   type LessonState,
-} from "@/lib/tutor/lessons"
+} from "@/lib/teacher/lessons"
 
 export interface LessonPageData {
   entries: EntryEvent[]
@@ -20,7 +20,7 @@ export interface LessonPageData {
 
 export function getLessonPage(id: string): LessonPageData | null {
   const db = getDb()
-  const l = getLesson(db, id)
+  const l = oldLesson(db, id)
   if (!l) return null
   return {
     entries: entriesAfter(db, id, 0),

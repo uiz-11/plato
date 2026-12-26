@@ -31,4 +31,4 @@ for r in "$HOME_DIR"/releases/*; do
   [ -e "$r" ] || continue
   case "$keep" in *" $(basename "$r") "*) ;; *) rm -rf "$r" ;; esac
 done
-echo "releases/$commit is staged; it starts when no build is running"
+echo "releases/$commit is staged; it starts when no answer or backup is running and the learner is away"

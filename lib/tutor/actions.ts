@@ -15,11 +15,11 @@ import {
   entryByClientId,
   entryCount,
   lastEntryId,
-  getLesson,
+  oldLesson,
   readState,
   saveLearnerWords,
   type LessonState,
-} from "./lessons"
+} from "../teacher/lessons"
 import { startSubject } from "./meeting"
 import { countText } from "./text-count"
 
@@ -62,7 +62,7 @@ export function say(
   input: { id?: unknown; text?: unknown }
 ): Answer {
   decide(deps, lessonId)
-  const l = getLesson(deps.db, lessonId)
+  const l = oldLesson(deps.db, lessonId)
   if (!l) return refuse(404, "No such lesson")
   const { id, text } = input
   if (typeof id !== "string" || !/^[\w-]{8,64}$/.test(id))
@@ -105,7 +105,7 @@ export function stop(
   lessonId: string,
   callId: unknown
 ): Answer {
-  if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
+  if (!oldLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
   if (typeof callId === "string") stopCall(callId)
   return answer(deps, lessonId)
 }
@@ -117,7 +117,7 @@ export function retry(
   callId: unknown
 ): Answer {
   decide(deps, lessonId)
-  if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
+  if (!oldLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
   const s = readState(deps.db, lessonId)!
   if (
     typeof callId === "string" &&
@@ -136,7 +136,7 @@ export function retry(
 /** Start on a prepared lesson; pressed again, or on two pages, it counts once. */
 export function start(deps: CallDeps, lessonId: string): Answer {
   decide(deps, lessonId)
-  const l = getLesson(deps.db, lessonId)
+  const l = oldLesson(deps.db, lessonId)
   if (!l) return refuse(404, "No such lesson")
   // A lesson not prepared yet is not started (D127).
   if (
@@ -195,14 +195,14 @@ export function start(deps: CallDeps, lessonId: string): Answer {
 /** The page says the learner is there (plan: Time and the limit; D92). */
 export function here(deps: CallDeps, lessonId: string): Answer {
   decide(deps, lessonId)
-  if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
+  if (!oldLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
   signal(deps.db, lessonId, deps.now())
   return answer(deps, lessonId)
 }
 
 /** Leaving for another page of Plato (plan: How a lesson ends; D96). */
 export function leave(deps: CallDeps, lessonId: string): Answer {
-  if (!getLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
+  if (!oldLesson(deps.db, lessonId)) return refuse(404, "No such lesson")
   leaveLesson(deps, lessonId)
   return answer(deps, lessonId)
 }

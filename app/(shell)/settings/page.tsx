@@ -1,22 +1,28 @@
-import { redirect } from "next/navigation"
+import type { Metadata } from "next"
 
+import { LanguageSelect } from "@/components/plato/language-select"
 import { requireLearner } from "@/lib/auth/learner"
+import { words } from "@/lib/words"
+import { keepEnd } from "@/lib/words/fit"
+import { getLanguage } from "@/lib/words/saved"
 
-// v1.6's Settings page is gone: Preferences is the first tab (v2 D130). What
-// ChatGPT's return brings is not lost: a return with nothing remembered lands
-// here with its `chatgpt` query, which goes on to Connections, where the
-// message is shown (D51).
-export default async function SettingsPage(props: PageProps<"/settings">) {
+// Settings: the language only (v3 wireframes G).
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: { absolute: words(getLanguage())["tabTitle.settingsPlato"] },
+  }
+}
+
+export default async function SettingsPage() {
   await requireLearner()
-  const query = await props.searchParams
-  const kept = new URLSearchParams()
-  for (const [k, v] of Object.entries(query))
-    for (const one of Array.isArray(v) ? v : v === undefined ? [] : [v])
-      kept.append(k, one)
-  const tail = kept.size ? `?${kept}` : ""
-  redirect(
-    query.chatgpt === undefined
-      ? `/settings/preferences${tail}`
-      : `/settings/connections${tail}`
+  const w = words(getLanguage())
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 md:p-6">
+      <h1 className="text-2xl font-semibold md:text-3xl">
+        {keepEnd(w["preferences.settings"])}
+      </h1>
+      <LanguageSelect />
+    </div>
   )
 }

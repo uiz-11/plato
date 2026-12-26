@@ -71,7 +71,7 @@ describe("every Server Action calls requireLearner() first", () => {
   })
 
   it("finds the actions", () => {
-    expect(cases.length).toBeGreaterThan(5)
+    expect(cases.map((c) => c.name).sort()).toEqual(["saveLanguage", "unlock"])
   })
 
   it.each(cases)("$file $name", ({ name, body }) => {

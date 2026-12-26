@@ -126,34 +126,24 @@ for (const device of ["light", "dark"] as const) {
       expect(await marked(page)).toBe(true)
     })
 
-    test(`a look chosen on a ${device} device holds in a lesson, which has no button @phone`, async ({
+    test(`a look chosen on a ${device} device holds in a chat, which has no button @phone`, async ({
       page,
       request,
     }) => {
-      const seeded = await request.post("/api/test/tutor", {
-        data: {
-          reset: true,
-          seed: {
-            subjects: [
-              {
-                id: "s1",
-                name: "Istio",
-                points: [{ id: "p1", text: "Proxies" }],
-                lessons: [{ id: "l1", number: 1, started: true }],
-              },
-            ],
-          },
-        },
+      const made = await request.post("/api/chat", {
+        data: { id: "theme-subject-1" },
       })
-      expect(seeded.status()).toBe(200)
+      expect(made.status()).toBe(200)
+      const { lessonId } = (await made.json()) as { lessonId: string }
       await page.goto("/")
       await button(page, chosen).click()
       await expectLook(page, chosen)
-      await page.goto("/lesson/l1")
-      await expect(page.getByRole("heading").first()).toBeVisible()
+      await page.goto(`/chat/${lessonId}`)
+      const box = page.getByRole("textbox", { name: "Your message" })
+      await expect(box).toBeVisible()
       expect(await look(page)).toBe(chosen)
       await page.reload()
-      await expect(page.getByRole("heading").first()).toBeVisible()
+      await expect(box).toBeVisible()
       expect(await look(page)).toBe(chosen)
       await expect(
         page.getByRole("button", { name: /^Switch to/ })
@@ -235,7 +225,7 @@ test("the button stands next to Settings on a computer and next to the + on a ph
   const phone = isPhone(test.info().project.name)
   for (const width of phone ? [390, 320] : [1280, 768]) {
     await page.setViewportSize({ width, height: 800 })
-    for (const path of ["/", "/settings/connections"]) {
+    for (const path of ["/", "/settings"]) {
       await page.goto(path)
       for (const is of ["light", "dark"] as const) {
         await expectLook(page, is)

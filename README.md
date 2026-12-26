@@ -1,6 +1,6 @@
 # Plato
 
-A personal tutor for one learner. The learner says what they want to learn, and the tutor teaches it in lessons, with the learner's ChatGPT plan. Everything is kept in one SQLite file. The v2 documentation covers the [specification](docs/v2/spec.md), [plan](docs/v2/plan.md), [decisions](docs/v2/decisions.md) and [tasks](docs/v2/tasks.md); earlier versions are under `docs/`. To run it, see [Deployment](docs/deployment.md).
+A personal teacher for one learner. The learner says what they want to learn, and each subject is one chat with the teacher. The teacher is a Claude Code agent on the same Mac, and it uses the learner's Claude sign-in. The chats are kept in one SQLite file. What the teacher remembers is outside Plato, in the agent's own folder. The v3 documentation covers the [specification](docs/v3/spec.md), [wireframes](docs/v3/wireframes/index.html), [plan](docs/v3/plan.md), [decisions](docs/v3/decisions.md) and [tasks](docs/v3/tasks.md); earlier versions are under `docs/`. To run it, see [Deployment](docs/deployment.md).
 
 ## Development
 
@@ -19,7 +19,6 @@ With neither `PLATO_PASSCODE` nor `PLATO_COOKIE_SECRET` set, development has no 
 | `npm run build` | The standalone server in `.next/standalone/` |
 | `npm run e2e` | Playwright against the built standalone server (build first) |
 | `npm run db:backup`, `npm run db:restore` | See [Backups](#backups) |
-| `npm run chatgpt:connect -- <server>` | See [Connect ChatGPT](docs/deployment.md#8-connect-chatgpt) |
 
 ### The phone app
 
@@ -41,34 +40,42 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `PLATO_DB_PATH` | production (absolute) | The SQLite file. The image sets `/data/plato.db`. Development defaults to `plato.db`. |
+| `PLATO_DB_PATH` | production (absolute) | The SQLite file. The Mac service sets `data/plato.db` in its folder. Development defaults to `plato.db`. |
 | `PLATO_PASSCODE` (≥ 20 characters), `PLATO_COOKIE_SECRET` | production | The passcode gate; the passcode is also accepted as a bearer token |
 | `PLATO_TIME_ZONE` | no (default `UTC`) | The learner's IANA time zone. A day starts at 04:00 local time. |
-| `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where v1.6 kept the courses it built. v2 builds none; backups and the upgrade from v1.6 read it. Keep it on the database's volume. |
-| `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | ChatGPT credential files, one per saved account, readable only by the server's user. Backups never include them. |
+| `PLATO_BUILT_DIR` | no (default `built/` beside `PLATO_DB_PATH`; absolute in production) | Where v1.6 kept the courses it built. v2 builds none; backups and the upgrade from v1.6 read it. Keep it on the same disk as the database. |
+| `PLATO_CREDENTIALS_DIR` | no (default `credentials/` beside `PLATO_DB_PATH`; absolute in production) | Where v2 kept the ChatGPT sign-in. v3 only deletes the sign-in files in it, and the folder if nothing else is there. Backups never include it. |
 | `PLATO_BACKUP_CHECK_MS` | tests only | With the service and `PLATO_TEST_HOOKS=1`, how often it looks for a day without a backup, in ms (default 600000). Refused without test hooks. |
-| `PLATO_SERVICE` | no (`1` or unset) | Set only by the always-on service on the maintainer's own computer. Needs `HOSTNAME=127.0.0.1`, and turns off the warnings about mounted volumes. |
+| `PLATO_SERVICE` | no (`1` or unset) | Set only by the always-on service on the maintainer's own computer. Needs `HOSTNAME=127.0.0.1`. |
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
-| `PLATO_TEACHER` | no | The name of the Claude Code agent that teaches (`~/.claude/agents/<name>.md`). Small letters, digits, `_` and `-`. Without it a message gets no answer. Used by v3, which is being built. |
+| `PLATO_TEACHER` | no | The name of the Claude Code agent that teaches (`~/.claude/agents/<name>.md`). Small letters, digits, `_` and `-`. Without it a message gets no answer. See **The teacher** under [Always-on service on a Mac](#always-on-service-on-a-mac). |
 | `PLATO_CLAUDE` | no (default `/opt/homebrew/bin/claude`) | The full path of the `claude` program. |
-| `PLATO_TUTOR_SILENCE_MS` | tests only | With `PLATO_TEST_HOOKS=1`, how long a tutor call may send nothing before it counts as failed, in ms (default 90000). Refused at start-up without test hooks or if it is not a whole number. |
-| `PLATO_TUTOR_INPUT_LIMIT` | tests only | With `PLATO_TEST_HOOKS=1`, a smaller input limit for a lesson step, in tokens; the model's own limit still holds. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
-| `PLATO_TUTOR_USAGE_CAP` | tests only | With `PLATO_TEST_HOOKS=1`, the most input tokens a lesson may send: the step that would pass it is not sent and the lesson stops. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
-| `PLATO_CHATGPT_FAKE_URL` | tests only | Points ChatGPT sign-in and Responses at the fake provider. Must be an `http://127.0.0.1` or `http://localhost` address; ignored, and refused at start-up, otherwise or without `PLATO_TEST_HOOKS=1`. |
+| `PLATO_TUTOR_SILENCE_MS` | tests only | v2's, unused in v3. With `PLATO_TEST_HOOKS=1`, how long a tutor call may send nothing before it counts as failed, in ms (default 90000). Refused at start-up without test hooks or if it is not a whole number. |
+| `PLATO_TUTOR_INPUT_LIMIT` | tests only | v2's, unused in v3. With `PLATO_TEST_HOOKS=1`, a smaller input limit for a lesson step, in tokens; the model's own limit still holds. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
+| `PLATO_TUTOR_USAGE_CAP` | tests only | v2's, unused in v3. With `PLATO_TEST_HOOKS=1`, the most input tokens a lesson may send: the step that would pass it is not sent and the lesson stops. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
+| `PLATO_CHATGPT_FAKE_URL` | tests only | v2's, unused in v3. Points ChatGPT sign-in and Responses at the fake provider. Must be an `http://127.0.0.1` or `http://localhost` address; ignored, and refused at start-up, otherwise or without `PLATO_TEST_HOOKS=1`. |
 
-The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests. In production it also warns if the database's directory is not a mounted volume, because the data would be lost when the container is replaced.
+The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests.
 
 Only one server can use a database. It holds a lock, `plato.lock` beside `plato.db`, until it exits; a second server on the same database says so and exits with status 1, having changed nothing. Leave the file in place: the lock ends with the process, even when it is killed. `db:backup` and `db:restore` do not need it.
 
-After a staged restore, the server upgrades what v1.6 left (see _Upgrading from v1.6 to v2_ below), applies the migrations and starts the tutor's worker. The worker looks once a minute: it marks calls left running by a dead process as failed, ends lessons that were left, writes the notes and prepares the next lessons.
+At start-up, after a staged restore, the server upgrades what v1.6 left (see _Upgrading from v1.6 to v2_ below), applies the migrations and removes what v3 does not keep (see _Upgrading from v2 to v3_ below). If one of these fails, it does not start. Then the daily backup and the worker start. The worker looks once a minute and does two things: it marks answers left running by a dead process as failed, and it hands over a staged upgrade.
 
 ## Always-on service on a Mac
 
-Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/Library/Application Support/Plato/` (`PLATO_MAC_HOME` for the scripts), apart from the plist: `data/` (the database, built courses, sources, credentials, backups), `env`, `releases/<commit>/`, `current`, `before-upgrade/`, `run.sh` and `plato.log`. The service listens on `127.0.0.1` only. The scripts also read `PLATO_MAC_LABEL` (default `local.plato.service`) and `PLATO_MAC_PORT` (default 3000); a test sets all three.
+Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/Library/Application Support/Plato/` (`PLATO_MAC_HOME` for the scripts), apart from the plist: `data/` (the database and the backups), `env`, `releases/<commit>/`, `current`, `before-upgrade/`, `run.sh` and `plato.log`. The service listens on `127.0.0.1` only. The scripts also read `PLATO_MAC_LABEL` (default `local.plato.service`) and `PLATO_MAC_PORT` (default 3000); a test sets all three. If Node is not at `/opt/homebrew/bin/node`, set `PLATO_NODE=<full path>` when you run `service.sh install`.
 
-- **Install**, from a clean checkout, after `npm ci` (a checkout that was only pulled has an old `node_modules`): `bash scripts/mac/service.sh install`. It builds Plato, copies it to `releases/<commit>/`, downloads the matching Chromium, writes the plist and starts the service. It writes `env` (mode 600) only if there is none. With none, it asks for the passcode before it builds or writes anything: in a terminal it asks twice and shows nothing as it is typed; without a terminal it takes a `PLATO_PASSCODE=` line (and optionally `PLATO_COOKIE_SECRET=`) from its standard input. It refuses a passcode under 20 characters, or none, and never makes one up. The cookie secret is made up, and the time zone comes from `PLATO_TIME_ZONE` or the Mac's own. Nothing secret is in the plist or the log.
+- **Install**, from a clean checkout, after `npm ci` (a checkout that was only pulled has an old `node_modules`): `bash scripts/mac/service.sh install`. It builds Plato, copies it to `releases/<commit>/`, writes the plist and starts the service. It writes `env` (mode 600) only if there is none. With none, it asks for the passcode before it builds or writes anything: in a terminal it asks twice and shows nothing as it is typed; without a terminal it takes a `PLATO_PASSCODE=` line (and optionally `PLATO_COOKIE_SECRET=`) from its standard input. It refuses a passcode under 20 characters, or none, and never makes one up. The cookie secret is made up, and the time zone comes from `PLATO_TIME_ZONE` or the Mac's own. Nothing secret is in the plist or the log.
+- **The teacher.** v3 needs one Claude Code agent as the teacher. Claude Code must be installed on the Mac and signed in. Three things must be there, or a message gets "Your teacher couldn't reply":
+
+  1. The agent's profile, `~/.claude/agents/<name>.md`, with a `model:` line in its header.
+  2. The rules it teaches by, `~/.claude/agent-memory/<name>/classroom/lesson-rules.md`.
+  3. The line `PLATO_TEACHER=<name>` in `env`, in the Plato folder. Then run `service.sh stop` and `service.sh start`, because `env` is read only at start-up.
+
+  The two files are read again for each message, so a change to them needs no restart. If the `claude` program is not at `/opt/homebrew/bin/claude`, add `PLATO_CLAUDE=<full path>` to `env` too.
+
 - **Stop, start, status**: `service.sh stop` returns when the old process has really exited; `service.sh start`; `service.sh status`. `service.sh uninstall` stops it and removes the plist, and keeps the folder.
-- **Upgrade**: in a clean checkout of the commit to release, after `npm ci`, `npm run mac:upgrade`. The new release starts at the worker's next look, once no call, no work after a lesson and no backup is running and no page has said in the last 40 seconds that the learner is there; that is within 2 minutes of the end of whatever held it. A checkout with uncommitted changes is refused. If copying fails, run it again.
+- **Upgrade**: in a clean checkout of the commit to release, after `npm ci`, `npm run mac:upgrade`. The new release starts at the worker's next look, once no answer and no backup is running and no page has said in the last 5 minutes that the learner is there; that is within 2 minutes of the end of whatever held it. A checkout with uncommitted changes is refused. If copying fails, run it again.
 - **Upgrading from v1.6 to v2.** Run the upgrade above from a checkout of the v2 release. The first start of v2 on v1.6 data does four things before Plato answers, and removes nothing unless a complete copy holds it: it copies the database and the folders `built/`, `course-sources/` and `builds/` into `data/backups/before-v2-<time>/` and checks the copy; it applies the migrations; it drops the tables of the courses in one transaction; and it removes the three folders. A start that is killed finishes what is left at the next start. If the copy fails (a full disk, say), Plato logs why and exits, having changed nothing: free the space and start it again, or go back as below. The learner's passcode, light or dark choice and ChatGPT connection are as before, and no page shows a course any more. The copy is kept 30 learning days.
 
   Whoever runs the upgrade checks afterwards that it worked, from the Plato folder, and tells the learner if it did not. The release that `current` names is the new one, Plato answers, the copy is whole, and ChatGPT is still connected (Settings shows **Connected**):
@@ -84,7 +91,11 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
   ```
   <!-- upgrade-check:end -->
 
-  The first line prints the release, the loop prints nothing, and the last prints `200`. With any other result, go back with one of the two ways below, and do not start the new release again before the cause is known. A server install (Docker) has no launcher: see [docs/deployment.md](docs/deployment.md#upgrades).
+  The first line prints the release, the loop prints nothing, and the last prints `200`. With any other result, go back with one of the two ways below, and do not start the new release again before the cause is known.
+
+- **Upgrading from v2 to v3.** Set up the teacher first (above): `env` can have the line before the upgrade. Then run the upgrade above. v2 is still running at that moment, so v2's rule says when v3 starts: once no answer, no work after a lesson and no backup is running, and no lesson page has said in the last 40 seconds that the learner is there. The 5 minutes above are for later upgrades. The old subjects do not come along. Before the new release starts, the launcher copies the data to `before-upgrade/`. The first start of v3 then removes the subjects made before v3, with their lessons and notes, the two texts in Settings, and the ChatGPT sign-in with the account's name and email. A start that is killed finishes at the next start. The next upgrade replaces `before-upgrade/`, and the daily backups made before v3 go after 30 learning days. After that, only a copy that you keep somewhere else still has the old subjects. If v3 does not start, go back as below. `before-upgrade/` does not hold the ChatGPT sign-in. If v3 had already deleted it, every subject is back in v2, but ChatGPT must be connected again. Going back after v3 has been used is not supported.
+
+- **Removing Plato in ChatGPT.** v3 does not use ChatGPT, but deleting the sign-in from the Mac does not end the permission at ChatGPT. To end it, open [ChatGPT's settings](https://chatgpt.com/settings) and remove Plato there. Do this only when v3 works: v2 needs the permission if you go back.
 
 - **Going back** after an upgrade, which stops the service, to the data and the release as they were before it. What was learned since stays in the renamed folder and is not merged. From the Plato folder:
 
@@ -130,7 +141,7 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
 
   Each step runs only if the one before it worked. With no `before-v2-` copy, a copy with no `release.txt` (made from a restored backup, which names no release) or a release folder that is gone, nothing is touched: go back by hand, or restore a backup. If a step fails, stop there and look at the folder before anything else. The copy was made from the database before v2's migrations, so only a release that reads the same data (v1.6) can open it.
 
-- **Backups.** The service backs itself up once a learning day (04:00 to 04:00 in `PLATO_TIME_ZONE`), at start-up and then every 10 minutes it looks for a day without one, into `data/backups/plato-<timestamp>/`, the same as `npm run db:backup`, and keeps 30 learning days; other names in `backups/` stay. The server keeps answering while a backup is made. A backup that fails is logged in `plato.log` and tried again the next day, or when the service restarts. A backup is complete only when its folder has no `.tmp` ending. To restore one on the Mac (ChatGPT then shows _Not connected_, as after any restore), from the Plato folder:
+- **Backups.** The service backs itself up once a learning day (04:00 to 04:00 in `PLATO_TIME_ZONE`), at start-up and then every 10 minutes it looks for a day without one, into `data/backups/plato-<timestamp>/`, the same as `npm run db:backup`, and keeps 30 learning days; other names in `backups/` stay. The server keeps answering while a backup is made. A backup that fails is logged in `plato.log` and tried again the next day, or when the service restarts. A backup is complete only when its folder has no `.tmp` ending. To restore one, from the Plato folder:
 
   ```sh
   bash <checkout>/scripts/mac/service.sh stop &&
@@ -142,83 +153,51 @@ Plato can run from a LaunchAgent on the learner's own Mac. Everything is in `~/L
 
 ## Deployment
 
-Plato runs as **one** Docker container with its data on a persistent volume. Follow [docs/deployment.md](docs/deployment.md) to deploy it on your own computer or on a server: requirements, the secrets, building and starting the container, checking that it started, HTTPS, connecting ChatGPT, and upgrades.
+Plato runs on a Mac, as the always-on service above; v3 does not run in Docker. [docs/deployment.md](docs/deployment.md) has what else to know before installing it.
 
 ## Backups
 
-Use either or both:
+The Mac service makes a backup every day (**Backups** under [Always-on service on a Mac](#always-on-service-on-a-mac)). To make one more, for example before an upgrade, from the Plato folder:
 
-1. **Host snapshots** of the disk or volume behind `plato-data`, if your host or file system takes them.
-2. **Backups** from `npm run db:backup`. Each is a folder with a consistent copy of the database, `plato.db`, the courses the app built, `built/`, and the kept sources of unfinished courses, `course-sources/`. It leaves out ChatGPT credentials and unfinished builds, so a restored server shows *Not connected*, and those requests as they were before the unfinished build, as after a cancel. It is safe while the server runs. Schedule it on the host, for example daily with cron:
+```sh
+PLATO_DB_PATH="$PWD/data/plato.db" node current/scripts/db-backup.ts
+```
 
-   ```bash
-   0 3 * * * docker exec plato npm run db:backup
-   ```
+It writes `data/backups/plato-<timestamp>/` and is safe while the service runs. The service deletes it after 30 learning days, like its own.
 
-   Each run writes `/data/backups/plato-<timestamp>/` on the volume. Delete old ones, for example after 30 days:
+These backups are on the same disk as Plato. Copy them to another disk too:
 
-   ```bash
-   30 3 * * * docker exec plato find /data/backups -mindepth 1 -maxdepth 1 -name 'plato-*' -mtime +30 -exec rm -rf {} +
-   ```
+```sh
+cp -R data/backups/plato-<timestamp> "<folder on another disk>"
+```
 
-   Copy backups off the server too:
+A backup is a folder with a consistent copy of the database, `plato.db`, and two folders from v1.6, `built/` and `course-sources/`. It has no sign-in files. Never copy `plato.db` by itself: recent writes may still be in `plato.db-wal`, and a copy of the main file alone leaves them out.
 
-   ```bash
-   docker cp plato:/data/backups/. ./plato-backups/
-   ```
-
-Never copy `plato.db` by itself: recent writes may still be in `plato.db-wal`, and a copy of the main file alone leaves them out.
-
-Locally, `npm run db:backup` writes `backups/plato-<timestamp>/` beside the database, or to the folder you pass after `--`.
+In a development checkout, `npm run db:backup` writes `backups/plato-<timestamp>/` beside the database, or to the folder you pass after `--`.
 
 ## Restore
 
-### From a backup
+The commands are under **Backups** in [Always-on service on a Mac](#always-on-service-on-a-mac). A backup on another disk works too: give its path in place of `data/backups/plato-<timestamp>`.
 
-`db:restore` checks the backup and stages it: the database as `<PLATO_DB_PATH>.restore`, the built courses as `<PLATO_BUILT_DIR>.restore` and the kept sources as `course-sources.restore` beside the database. It refuses a backup made by a newer version of Plato than the one that is running. The server swaps them in at its next start, before it builds anything. It folds the current database's WAL into the main file and moves it aside as `plato.db.pre-restore-<timestamp>`, the current courses as `built.pre-restore-<timestamp>` and the current kept sources as `course-sources.pre-restore-<timestamp>`, so you can undo the restore. Then it applies any newer migrations to the restored database. The live files are never replaced while the server has them open. A v1 backup, a lone `.db` file, restores the database and keeps the current built courses and sources.
+A backup made before v3 has no chats. The start that restores it removes its old subjects, as the upgrade to v3 did. The backup itself does not change.
+
+`db-restore.ts` checks the backup and stages it: the database as `<PLATO_DB_PATH>.restore`, the built courses as `<PLATO_BUILT_DIR>.restore` and the kept sources as `course-sources.restore` beside the database. It refuses a backup made by a newer version of Plato than the one that is running. The server swaps them in at its next start. It folds the current database's WAL into the main file and moves it aside as `plato.db.pre-restore-<timestamp>`, the current courses as `built.pre-restore-<timestamp>` and the current kept sources as `course-sources.pre-restore-<timestamp>`, so you can undo the restore. Then it applies any newer migrations to the restored database. The live files are never replaced while the server has them open. A v1 backup, a lone `.db` file, restores the database and keeps the current built courses and sources.
 
 Restart within an hour of staging. An older staged restore is not applied: the server renames it to `….restore-expired-<timestamp>` and logs a warning, so a forgotten restore can't roll the data back at some later restart. To cancel a staged restore, delete `plato.db.restore`, `built.restore` and `course-sources.restore`. A restore also works over a corrupt database: if the current file cannot be checkpointed, it is moved aside as it is, with its `-wal` and `-shm` files. If the staged restore turns out not to be one this version can read, the server renames it to `….restore-rejected-<timestamp>`, logs why, and starts with the current data.
 
-On the server, copy the backup onto the volume, stage it, and restart. This works on a fresh volume too, once the new container has started:
+After the start, `plato.log` has the line `Restored the database from …/data/plato.db.restore`.
 
-```bash
-docker cp ./plato-backups/plato-2026-11-25T10-00-00-000Z plato:/data/
-```
+To undo a restore, stage the database it moved aside, and start again. From the Plato folder:
 
-```bash
-docker exec plato npm run db:restore -- /data/plato-2026-11-25T10-00-00-000Z
-```
-
-```bash
-docker restart plato
-```
-
-`docker logs plato` shows `Restored the database from /data/plato.db.restore` at start-up, with the number of built courses. Then [connect ChatGPT](docs/deployment.md#8-connect-chatgpt) again. To undo, stage the `pre-restore` database the same way. If the restore also moved courses aside as `built.pre-restore-<timestamp>`, or sources as `course-sources.pre-restore-<timestamp>`, move them back to be staged with it. Then restart:
-
-```bash
-docker exec plato npm run db:restore -- /data/plato.db.pre-restore-<timestamp>
-```
-
-```bash
-docker exec plato mv /data/built.pre-restore-<timestamp> /data/built.restore
-```
-
-```bash
-docker exec plato mv /data/course-sources.pre-restore-<timestamp> /data/course-sources.restore
-```
-
-```bash
-docker restart plato
+```sh
+bash <checkout>/scripts/mac/service.sh stop &&
+  PLATO_DB_PATH="$PWD/data/plato.db" node current/scripts/db-restore.ts data/plato.db.pre-restore-<timestamp> &&
+  (for d in built course-sources; do
+    if [ -e "data/$d.pre-restore-<timestamp>" ]; then mv "data/$d.pre-restore-<timestamp>" "data/$d.restore" || exit 1; fi
+  done) &&
+  bash <checkout>/scripts/mac/service.sh start
 ```
 
 When you are sure, delete the `pre-restore` files and folders.
 
-Locally, run `npm run db:restore -- <backup>` with the server stopped or running, then restart it.
-
-### From a host snapshot
-
-Stop the container with `docker stop plato`, restore the snapshot with your host's tools, then `docker start plato`. Unlock the app and check that the data is there.
-
-### Restore drill
-
-`scripts/docker-drill.sh` runs the steps above in CI against the image: data survives a restart and a new container on the same volume, a scheduled-style backup, copied off and back, restores with `db:restore` and a restart, the server's end of `chatgpt:connect` connects the app, and a backup restored onto a fresh volume keeps the built courses without credentials or unfinished builds. Run it locally after `docker build -t plato:ci .`. Do a real drill on your server at least once, and again after any change to this procedure.
+In a development checkout, run `npm run db:restore -- <backup>` with the server stopped or running, then restart it.

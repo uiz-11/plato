@@ -11,7 +11,7 @@ import rehypeKatex from "rehype-katex"
 import remarkMath from "remark-math"
 import remarkParse from "remark-parse"
 import remarkRehype from "remark-rehype"
-import { unified } from "unified"
+import { unified, type Plugin } from "unified"
 import { visit } from "unist-util-visit"
 
 import { DisplayMath } from "@/components/plato/display-math"
@@ -81,21 +81,28 @@ function citations() {
   }
 }
 
-const processor = unified()
-  .use(remarkParse)
-  // A single $ is always a dollar sign: "$5 and $6" is money.
-  .use(remarkMath, { singleDollarTextMath: false })
-  .use(plainWords)
-  .use(citations)
-  .use(remarkRehype)
-  // A formula KaTeX cannot read stays as its source, in the text's colour.
-  .use(rehypeKatex, { throwOnError: false, errorColor: "inherit" })
-  // Each block carries its language, so Chinese marks and English ones are
-  // drawn in their own face (v2.1 D43).
-  .use(langBlocks)
+const reader = (marks: Plugin<[], MdastRoot>) =>
+  unified()
+    .use(remarkParse)
+    // A single $ is always a dollar sign: "$5 and $6" is money.
+    .use(remarkMath, { singleDollarTextMath: false })
+    .use(plainWords)
+    .use(marks)
+    .use(remarkRehype)
+    // A formula KaTeX cannot read stays as its source, in the text's colour.
+    .use(rehypeKatex, { throwOnError: false, errorColor: "inherit" })
+    // Each block carries its language, so Chinese marks and English ones are
+    // drawn in their own face (v2.1 D43).
+    .use(langBlocks)
+    .freeze()
+
+const lessonReader = reader(citations)
+/** A chat has no sources: square brackets stay as written. */
+const plainReader = reader(() => {})
 
 /** The tree of a piece's Markdown. */
-export function proseTree(markdown: string): HastRoot {
+export function proseTree(markdown: string, cites = true): HastRoot {
+  const processor = cites ? lessonReader : plainReader
   return processor.runSync(processor.parse(markdown)) as HastRoot
 }
 
@@ -118,15 +125,18 @@ export function Prose({
   children,
   className,
   pre,
+  cites,
 }: {
   children: string
   className?: string
   /** How the chat draws a block of code (v3 T005); lessons give none. */
   pre?: ComponentType<{ node: Element }>
+  /** False where there are no sources to number. */
+  cites?: boolean
 }): ReactNode {
   return (
     <div className={cn("plato-prose", className)}>
-      {toJsxRuntime(proseTree(children), {
+      {toJsxRuntime(proseTree(children, cites), {
         Fragment,
         jsx,
         jsxs,

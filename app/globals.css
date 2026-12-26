@@ -364,3 +364,29 @@
 html[data-plato-gone] body {
   visibility: hidden;
 }
+
+/* The bottom message, "a new subject fails" (v3 wireframes B): the phone layout
+   has it above the tabs, 16 from each side; the computer layout centres it in
+   the part right of the sidebar. The selectors outweigh the toaster's own. */
+@media (max-width: 767px) {
+  [data-sonner-toaster][data-sonner-theme][data-y-position="bottom"] {
+    left: 16px;
+    right: 16px;
+    bottom: calc(
+      var(--phone-tabs-h) + 1px + env(safe-area-inset-bottom) + 16px
+    );
+    width: auto;
+    transform: none;
+  }
+  [data-sonner-toaster][data-y-position="bottom"] [data-sonner-toast] {
+    left: 0;
+    right: 0;
+    width: 100%;
+  }
+}
+@media (min-width: 768px) {
+  [data-sonner-toaster][data-sonner-theme][data-y-position="bottom"] {
+    left: calc(50% + 8rem);
+    bottom: 24px;
+  }
+}

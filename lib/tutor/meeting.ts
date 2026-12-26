@@ -10,7 +10,7 @@ import { entry, lesson, point, subject } from "@/lib/db/schema"
 
 import { copyOfMemory } from "./context"
 import { wakeLesson } from "./events"
-import { lastEntryId } from "./lessons"
+import { lastEntryId } from "../teacher/lessons"
 import type { Piece } from "./pieces"
 
 type OutlinePiece = Extract<Piece, { type: "outline" }>

@@ -32,7 +32,7 @@ export default async function NotFound() {
             "min-h-11 focus-visible:ring-ring md:min-h-9"
           )}
         >
-          {w["notFound.backToToday"]}
+          {w["names.backToSubjects"]}
         </Link>
       </div>
     </>

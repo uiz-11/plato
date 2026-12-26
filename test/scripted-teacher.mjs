@@ -101,7 +101,13 @@ async function play() {
     })
   }
   const steps = [...answer.steps]
-  if (steps.some((s) => s.lost)) return lost()
+  const gone = steps.findIndex((s) => s.lost)
+  if (gone >= 0) {
+    // What it waited before it said so.
+    for (const s of steps.slice(0, gone))
+      if (s.wait) await new Promise((r) => setTimeout(r, s.wait))
+    return lost()
+  }
   if (answer.init !== false && !steps.some((s) => s.init)) init()
   let words = ""
   for (const step of steps) {

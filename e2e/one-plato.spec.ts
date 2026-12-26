@@ -85,8 +85,8 @@ async function start(dbPath: string, build = BUILD): Promise<Server> {
 const running = (s: Server) =>
   s.child.exitCode === null && s.child.signalCode === null
 
-/** Today, read past the passcode: Plato answers. */
-async function today(s: Server): Promise<void> {
+/** The first page, read past the passcode: Plato answers. */
+async function firstPage(s: Server): Promise<void> {
   const response = await fetch(`${s.url}/`, {
     headers: { authorization: `Bearer ${E2E_PASSCODE}` },
   })
@@ -121,6 +121,10 @@ function addSubject(dbPath: string, id: string, name: string): void {
   db.prepare(
     "INSERT INTO subject (id, name, left_out, created_at, last_worked_at) VALUES (?, ?, '', ?, ?)"
   ).run(id, name, at, at)
+  // With its chat: a start removes a subject that has none (v3 D115).
+  db.prepare(
+    "INSERT INTO lesson (id, subject_id, number, session_id, created_at) VALUES (?, ?, 1, ?, ?)"
+  ).run(`chat-${id}`, id, `session-${id}`, at)
   db.close()
 }
 
@@ -219,7 +223,7 @@ test("a second server on the same database exits and changes nothing", async () 
     join(dir, "course-sources.restore"),
   ])
     expect(existsSync(folder), folder).toBe(true)
-  await today(first)
+  await firstPage(first)
 
   // Alone, the same copy does restore and migrate.
   await kill(first)
@@ -229,7 +233,7 @@ test("a second server on the same database exits and changes nothing", async () 
   const after = contents(dbPath)
   expect(after).toHaveProperty("next_release")
   expect(after.subject).toEqual([expect.objectContaining({ id: "r-before" })])
-  await today(alone)
+  await firstPage(alone)
 })
 
 test("a server starts at once after the one before it is killed", async () => {
@@ -244,7 +248,7 @@ test("a server starts at once after the one before it is killed", async () => {
   const started = Date.now()
   const next = await start(dbPath)
   await untilUp(next, LIMIT)
-  await today(next)
+  await firstPage(next)
   expect(subjects(dbPath)).toEqual(["Kept through a kill"])
   expect(Date.now() - started).toBeLessThan(LIMIT)
 })
@@ -258,7 +262,7 @@ test("two servers run on two databases in one folder", async () => {
     addSubject(paths[i], "r-own", `Only in ${i}`)
   }
   for (const [i, server] of both.entries()) {
-    await today(server)
+    await firstPage(server)
     expect(subjects(paths[i])).toEqual([`Only in ${i}`])
     expect(running(server)).toBe(true)
   }

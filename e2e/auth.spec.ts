@@ -5,7 +5,7 @@ import { E2E_PASSCODE, locked } from "./auth"
 test.describe("locked", () => {
   test.use(locked)
 
-  test("locked → unlock → Today", async ({ page }) => {
+  test("locked → unlock → Subjects", async ({ page }) => {
     await page.goto("/")
     await expect(page).toHaveURL("/unlock")
 
@@ -19,7 +19,7 @@ test.describe("locked", () => {
     await page.getByRole("button", { name: "Unlock" }).click()
     await expect(page).toHaveURL("/")
     await expect(
-      page.getByRole("heading", { level: 1, name: "Today" })
+      page.getByRole("heading", { level: 1, name: "Subjects" })
     ).toBeVisible()
 
     const cookie = (await page.context().cookies()).find(
@@ -38,13 +38,11 @@ test.describe("locked", () => {
   })
 
   test("returns to the page that was asked for", async ({ page }) => {
-    await page.goto("/settings/connections?x=1")
-    await expect(page).toHaveURL(
-      "/unlock?next=%2Fsettings%2Fconnections%3Fx%3D1"
-    )
+    await page.goto("/settings?x=1")
+    await expect(page).toHaveURL("/unlock?next=%2Fsettings%3Fx%3D1")
     await page.getByLabel("Passcode").fill(E2E_PASSCODE)
     await page.getByRole("button", { name: "Unlock" }).click()
-    await expect(page).toHaveURL("/settings/connections?x=1")
+    await expect(page).toHaveURL("/settings?x=1")
   })
 
   test("a forged cookie does not unlock", async ({ page, context }) => {

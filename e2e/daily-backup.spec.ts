@@ -132,18 +132,23 @@ async function clock(request: Page["request"], at: number) {
   expect(res.ok()).toBe(true)
 }
 
-async function connect(page: Page) {
-  await fetch(`${FAKE}/__test`, {
-    method: "POST",
-    body: JSON.stringify({ reset: true }),
-  })
-  new Seed(join(data, "plato.db")).chatgpt({ offerSeen: true }).close()
-  await page.goto(`${BASE}/settings/connections`)
-  await page.getByRole("button", { name: /Continue with ChatGPT/ }).click()
-  await page
-    .getByRole("alertdialog", { name: "You’re using your ChatGPT plan" })
-    .getByRole("button", { name: "Got it" })
-    .click()
+/** A subject with its chat: a start removes one that has none (v3 D115). */
+function addChat(db: string, id: string, name: string) {
+  const seed = new Seed(db).subject(id, name)
+  seed.close()
+  const d = new Database(db)
+  d.prepare(
+    "INSERT INTO lesson (id, subject_id, number, session_id, created_at) VALUES (?, ?, 1, ?, ?)"
+  ).run(`chat-${id}`, id, `session-${id}`, Date.now())
+  d.close()
+}
+const names = (db: string) => {
+  const d = new Database(db, { readonly: true })
+  try {
+    return d.prepare("SELECT name FROM subject ORDER BY name").pluck().all()
+  } finally {
+    d.close()
+  }
 }
 
 test("a backup on each of 3 learning days, not 2 or 4; 31 days old goes, 30 stays (SC-003)", async ({
@@ -302,16 +307,13 @@ test("without PLATO_SERVICE no backup is made over the same 3 days", async ({
   expect(list()).toEqual([])
 })
 
-test("a backup restored on a test copy brings back that day's subjects, and ChatGPT shows Not connected", async ({
+test("a backup restored on a test copy brings back that day's subjects and their chats", async ({
   page,
   request,
 }) => {
   await start()
-  await connect(page)
-  const seed = new Seed(join(data, "plato.db"))
-  seed.subject("s-dunes", "Dunes").subject("s-tides", "Tides")
-  const before = seed.subjects()
-  seed.close()
+  addChat(join(data, "plato.db"), "s-dunes", "Dunes")
+  addChat(join(data, "plato.db"), "s-tides", "Tides")
   await clock(request, Date.now() + 5 * DAY) // a backup of a later day sees all of it
   await until(() => done().length >= 2, 60_000, "a later backup")
   const backup = join(backups(), done().at(-1)!)
@@ -335,31 +337,20 @@ test("a backup restored on a test copy brings back that day's subjects, and Chat
   )
   expect(r.status, r.stderr).toBe(0)
   expect(existsSync(join(copy, "data/plato.db.restore"))).toBe(true)
-  const restored = new Database(join(copy, "data/plato.db.restore"), {
-    readonly: true,
-  })
-  expect(
-    (
-      restored.prepare("SELECT count(*) AS n FROM subject").get() as {
-        n: number
-      }
-    ).n
-  ).toBe(before)
-  restored.close()
-  // The backup holds no credentials. Started on the copy, Plato applies it.
-  expect(existsSync(join(backup, "credentials"))).toBe(false)
+  expect(names(join(copy, "data/plato.db.restore"))).toEqual(["Dunes", "Tides"])
+  // Started on the copy, Plato applies it.
   data = join(copy, "data")
   mkdirSync(data, { recursive: true })
   await start()
   await until(() => out.includes("Restored the database"), 60_000, "restore")
-  const after = new Database(join(data, "plato.db"), { readonly: true })
-  expect(
-    (after.prepare("SELECT count(*) AS n FROM subject").get() as { n: number })
-      .n
-  ).toBe(before)
-  after.close()
-  await page.goto(`${BASE}/settings/connections`)
-  await expect(page.getByText("Not connected").first()).toBeVisible()
+  expect(names(join(data, "plato.db"))).toEqual(["Dunes", "Tides"])
+  await page.goto(`${BASE}/`)
+  for (const name of ["Dunes", "Tides"])
+    await expect(page.locator("main").getByText(name)).toBeVisible()
+  await page.goto(`${BASE}/chat/chat-s-tides`)
+  await expect(
+    page.getByRole("textbox", { name: "Your message" })
+  ).toBeVisible()
 })
 
 test("a page requested while a backup runs answers within twice its time without one, on a database of at least 15 MB (SC-003)", async ({
@@ -376,7 +367,7 @@ test("a page requested while a backup runs answers within twice its time without
   for (let i = 0; i < 120; i++) insert.run()
   db.close()
   await start()
-  const url = `${BASE}/settings/preferences`
+  const url = `${BASE}/settings`
   const timeOne = async () => {
     const t = performance.now()
     const res = await request.get(url)

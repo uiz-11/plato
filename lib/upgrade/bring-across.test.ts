@@ -58,6 +58,8 @@ function seedSubject(path: string, id = "s1") {
       INSERT INTO entry (lesson_id, who, kind, body, turn_id, created_at)
         VALUES ('${id}-l1', 'tutor', 'text', '{"text":"Hello"}', '${id}-t1', 4),
                ('${id}-l1', 'learner', 'text', 'Hi', NULL, 5);
+      INSERT INTO picture (entry_id, position, type, width, height, small, data)
+        SELECT max(id), 0, 'image/png', 4, 3, x'0102', x'030405' FROM entry;
       INSERT INTO lookup (turn_id, step, kind, outcome, started_at, ended_at)
         VALUES ('${id}-t1', 1, 'write', 'ok', 4, 5);
       INSERT INTO source (id, subject_id, url, title, text, fetched_at)
@@ -96,7 +98,7 @@ function dump(path: string, only?: (t: string) => boolean) {
   }
 }
 
-// sqlite_sequence moves with entry's and lookup's ids, and is checked on its own.
+// sqlite_sequence moves with the ids of entry, lookup and picture, and is checked on its own.
 const notV2 = (t: string) => !V2_TABLES.includes(t) && t !== "sqlite_sequence"
 
 beforeEach(() => {
@@ -137,11 +139,12 @@ describe("a full run", () => {
       expect(result.rows[t], t).toBe((source[t] as unknown[]).length)
     }
     expect(dump(to, notV2)).toEqual(before)
-    expect(after.sqlite_sequence).toHaveLength(2)
+    expect(after.sqlite_sequence).toHaveLength(3)
     expect(after.sqlite_sequence).toEqual(
       expect.arrayContaining([
         { name: "entry", seq: 2 },
         { name: "lookup", seq: 1 },
+        { name: "picture", seq: 1 },
       ])
     )
     expect(result.backup).toBe(bringBackupPath(realpathSync(to), NOW))
@@ -396,6 +399,8 @@ describe("each check before COMMIT fails on its own and rolls back (D165)", () =
     // The same number of rows on both sides, so only the key check sees it.
     failsWith("Check failed: foreign_key_check", {
       afterCopy: (db) => {
+        // A picture goes with its entry, and would be counted first.
+        db.exec("DELETE FROM src.picture; DELETE FROM main.picture")
         db.exec("DELETE FROM src.entry WHERE id = 2")
         db.exec("UPDATE main.entry SET lesson_id = 'gone' WHERE id = 2")
         db.exec("DELETE FROM main.entry WHERE id = 1")

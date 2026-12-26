@@ -4,11 +4,21 @@
 
 export const draftKey = (lessonId: string) => `plato.v2.draft.${lessonId}`
 
-/** What a page remembers about its last send: the id and the text it was used with. */
+/** What a page remembers about its last send: the id and what it was used with. */
 export interface SendId {
   id: string
   sent: string
+  /** The ids of its pictures (v3 D98); absent when it had none. */
+  pictures?: readonly string[]
 }
+
+/** Whether `last` was sent with exactly this text and these pictures. */
+export const isSent = (
+  last: SendId,
+  text: string,
+  pictures: readonly string[] = []
+): boolean =>
+  last.sent === text && (last.pictures ?? []).join() === pictures.join()
 
 /** `m-` and 16 random bytes in hex, for a page that is not a secure context. */
 export function fallbackId(
@@ -27,15 +37,21 @@ export function makeId(
 }
 
 /**
- * The id a send of `text` carries: the one used last time only while the text
- * is exactly the one sent with it, otherwise a new one.
+ * The id a send carries: the one used last time only while the text and the
+ * pictures are exactly those sent with it, otherwise a new one.
  */
 export function idFor(
   last: SendId | null,
   text: string,
-  make: () => string = makeId
+  make: () => string = makeId,
+  pictures: readonly string[] = []
 ): SendId {
-  return last && last.sent === text ? last : { id: make(), sent: text }
+  if (last && isSent(last, text, pictures)) return last
+  return {
+    id: make(),
+    sent: text,
+    ...(pictures.length ? { pictures } : {}),
+  }
 }
 
 /** The server's rule for an id (T001, D9). */

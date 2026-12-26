@@ -12,11 +12,26 @@ const PAGE = join(process.cwd(), "docs/v2.1/wireframes/details.html")
  * details page, named here one by one (a new release adds a line). Each table
  * has the columns English, 中文 and Kind, as B does.
  */
-const LATER_LISTS = [
+const LATER_LISTS: {
+  section: string
+  page: string
+  heading: string
+  /**
+   * The list has a second table, of names a screen reader says, with no Kind
+   * column: its rows that are not "As today" are buttons (v3 D60).
+   */
+  names?: boolean
+}[] = [
   {
     section: "v2.3 D",
     page: "docs/v2.3/wireframes/details.html",
     heading: "<h2>D. Words",
+  },
+  {
+    section: "v3 F",
+    page: "docs/v3/wireframes/details.html",
+    heading: "<h2>F. Words",
+    names: true,
   },
 ]
 
@@ -57,29 +72,43 @@ export function rowsOfB(): Row[] {
   return rows
 }
 
-/** The rows of one release's word list: the first table after its heading. */
+/** The cells of each row of a table, the header row left out. */
+function cellsOf(table: string): string[][] {
+  return [...table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)]
+    .map((tr) =>
+      [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((c) =>
+        strip(c[1])
+      )
+    )
+    .filter((cells) => cells[0] !== "English")
+}
+
+/** The rows of one release's word list: the tables after its heading. */
 function rowsOfList(l: (typeof LATER_LISTS)[number]): Row[] {
   const html = readFileSync(join(process.cwd(), l.page), "utf8")
   const at = html.indexOf(l.heading)
   if (at < 0) throw new Error(`${l.page}: no ${l.heading}`)
-  const part = html.slice(at + l.heading.length).split(/<h[23]/)[0]
-  const table = part.slice(part.indexOf("<table"), part.indexOf("</table>"))
-  const rows: Row[] = []
-  for (const tr of table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)) {
-    const cells = [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map(
-      (c) => strip(c[1])
-    )
-    if (cells[0] === "English") continue
-    rows.push({
-      section: l.section,
-      en: cells[0],
-      zh: cells[1],
-      kind: cells[2] ?? "",
-    })
-  }
+  // The names' table has a heading of its own, one level down.
+  const part = html
+    .slice(at + l.heading.length)
+    .split(l.names ? /<h2/ : /<h[23]/)[0]
+  const tables = part.match(/<table[\s\S]*?<\/table>/g) ?? []
+  const row = ([en, zh]: string[], kind: string) => ({
+    section: l.section,
+    en,
+    zh,
+    kind,
+  })
+  const rows = cellsOf(tables[0] ?? "").map((c) => row(c, c[2] ?? ""))
   if (rows.length === 0)
     throw new Error(`${l.page}: no rows under ${l.heading}`)
-  return rows
+  if (!l.names) return rows
+  const names = cellsOf(tables[1] ?? "")
+    .filter((c) => c[2] !== "As today")
+    .map((c) => row(c, "Button"))
+  if (names.length === 0)
+    throw new Error(`${l.page}: no names under ${l.heading}`)
+  return [...rows, ...names]
 }
 
 /** B, then every later release's word list. */

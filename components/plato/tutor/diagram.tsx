@@ -43,10 +43,13 @@ export function Diagram({
   boxes,
   arrows,
   description,
+  cites,
 }: {
   boxes: Box[]
   arrows: Arrow[]
   description: string
+  /** As in `Prose`. */
+  cites?: boolean
 }) {
   const w = useWords()
   // The lesson's page renders again on every key typed in its box; a layout
@@ -60,7 +63,7 @@ export function Diagram({
   if (layout.kind === "description")
     return (
       <div data-diagram="description" data-reason={layout.reason}>
-        <Prose>{description}</Prose>
+        <Prose cites={cites}>{description}</Prose>
       </div>
     )
   return (

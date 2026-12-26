@@ -48,7 +48,7 @@ export function ChatProse({
 }) {
   return (
     <Labels value={labels}>
-      <Prose className={className} pre={Pre}>
+      <Prose className={className} pre={Pre} cites={false}>
         {children}
       </Prose>
     </Labels>

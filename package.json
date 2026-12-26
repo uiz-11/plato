@@ -16,8 +16,7 @@
     "db:generate": "drizzle-kit generate",
     "db:backup": "node scripts/db-backup.ts",
     "mac:upgrade": "bash scripts/mac/upgrade.sh",
-    "db:restore": "node scripts/db-restore.ts",
-    "chatgpt:connect": "tsx --conditions=react-server scripts/chatgpt-connect.ts"
+    "db:restore": "node scripts/db-restore.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -59,7 +58,6 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
-    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "prettier": "^3.10.1",

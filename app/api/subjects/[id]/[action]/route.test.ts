@@ -11,7 +11,10 @@ import { createTestDb } from "@/test/db"
 let learner = true
 let deps: CallDeps
 vi.mock("@/lib/auth/learner", () => ({ isLearner: async () => learner }))
-vi.mock("@/lib/tutor/app", () => ({ tutorDeps: () => deps }))
+vi.mock(import("@/lib/db/client"), async (original) => ({
+  ...(await original()),
+  getDb: () => deps.db,
+}))
 
 import { POST } from "./route"
 
