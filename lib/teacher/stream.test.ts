@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { lesson } from "@/lib/db/schema"
+import { oneChat } from "@/test/chat-rows"
 import { createTestDb } from "@/test/db"
 
 import { wakeLesson } from "../tutor/events"
-import { seedV2 } from "../tutor/seed"
 import { lessonEventStream } from "./stream"
 
 // The stream's `deleted` event (v2.3 D41): sent, then the end, once the
@@ -16,15 +16,7 @@ let abort: AbortController
 beforeEach(() => {
   t = createTestDb()
   abort = new AbortController()
-  seedV2(t.db, {
-    subjects: [
-      {
-        id: "s1",
-        name: "One",
-        lessons: [{ id: "l1", number: 1, started: true }],
-      },
-    ],
-  })
+  oneChat(t.db, Date.parse("2026-12-01T09:00:00Z"))
 })
 afterEach(() => {
   abort.abort()

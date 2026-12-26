@@ -284,12 +284,6 @@ export function failOrphans(
   return rows.length
 }
 
-/** The lesson of this id; a chat's row is not one (v3 D43). */
-export function oldLesson(db: Db, id: string) {
-  const row = getLesson(db, id)
-  return row && row.sessionId === null ? row : null
-}
-
 /** An unended lesson of this id exists. */
 export function isUnended(db: Db, lessonId: string): boolean {
   return (

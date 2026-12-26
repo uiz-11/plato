@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { GET as tutorGet, POST as tutorPost } from "./tutor/route"
 import { POST as workerPost } from "./worker/route"
 import { POST as clockPost, GET as clockGet } from "./clock/route"
 import TestFit from "@/app/test/fit/page"
@@ -23,8 +22,6 @@ const body = (b: unknown) =>
   new Request("http://x/api/test", { method: "POST", body: JSON.stringify(b) })
 
 const calls: [string, () => unknown][] = [
-  ["tutor GET", () => tutorGet()],
-  ["tutor POST", () => tutorPost(body({ reset: true }))],
   ["worker POST", () => workerPost()],
   ["clock GET", () => clockGet()],
   ["clock POST ms", () => clockPost(body({ ms: 5 }))],
@@ -55,11 +52,11 @@ describe("hooks that are off", () => {
 describe("hooks that are on", () => {
   it("each one goes on to do its work", async () => {
     vi.stubEnv("PLATO_TEST_HOOKS", "1")
-    for (const [name, call] of calls.slice(0, 3))
+    for (const [name, call] of calls.slice(0, 1))
       await expect(Promise.resolve().then(call), name).rejects.toThrow(
         "A hook touched the database"
       )
-    for (const [name, call] of calls.slice(3, 6)) {
+    for (const [name, call] of calls.slice(1, 4)) {
       const res = (await call()) as Response
       expect(res.status, name).toBe(200)
     }

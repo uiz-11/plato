@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest"
 
-import { readInstructions } from "./instructions"
-
 import { checkPiece, PIECE_SCHEMAS, PieceScanner } from "./pieces"
 import { countText } from "./text-count"
 
@@ -337,14 +335,5 @@ describe("the outlines a real tutor sent in SC-010 (D151)", () => {
         none
       )
     ).toMatchObject({ ok: true })
-  })
-})
-
-describe("the first word of a turn that shows an outline (D151)", () => {
-  it("is asked of the tutor in the meeting and in the lesson", () => {
-    for (const kind of ["meeting", "lesson"] as const)
-      expect(readInstructions(kind)).toMatch(
-        /one `text` piece of a single sentence, at most 100 characters,[^.]*never make the outline the first piece of a turn/
-      )
   })
 })

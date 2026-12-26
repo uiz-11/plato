@@ -310,3 +310,7 @@ The page's half:
 ### The switch-over (second pull request)
 
 - **D125** Code of the old pages that no page reaches any more stays for T010 only where a test still uses it. `lib/unused-files.test.ts` lists each such file with one test that reaches it, and fails when a page, a route or the start reaches one, or when that test no longer does. The pages' components, and the files no test used, are deleted here. Why: the old code's tests build their data with it, and it goes with them.
+
+## T010 — The old code
+
+- **D130** The live code first stops calling into the old code, and then the old code goes with its tests. A call that only reached work nothing starts in v3 is removed: stopping the old calls and jobs of a deleted subject, closing lookups at a restart, and the citations in a lesson's state. What the chat still does moves next to it: the learner's presence, and naming the subject. Tables, columns and migrations stay as they are. A test of something that stays builds its rows itself, without the old seed.
