@@ -13,8 +13,12 @@ import {
   useRef,
   useTransition,
 } from "react"
-import { toast } from "sonner"
 
+import {
+  dismissBottomMessage,
+  onMessagePage,
+  showBottomMessage,
+} from "@/components/plato/bottom-message"
 import { useWords } from "@/components/plato/words"
 import { makeId } from "@/lib/tutor/draft"
 
@@ -40,18 +44,13 @@ export function NewSubjectProvider({
   // Kept until the chat opens, so a press after a lost answer makes no second
   // subject (D41).
   const id = useRef<string | null>(null)
-  // The message now shown, and how often the learner has gone elsewhere: an
-  // answer to a press from before that neither opens a chat nor says anything.
-  const message = useRef<string | number | null>(null)
+  // How often the learner has gone to a chat: an answer to a press from before
+  // that opens nothing.
   const left = useRef(0)
-  const dismiss = useCallback(() => {
-    if (message.current !== null) toast.dismiss(message.current)
-    message.current = null
-  }, [])
   useEffect(() => {
     const leave = () => {
       left.current++
-      dismiss()
+      dismissBottomMessage()
     }
     // A subject's row: its chat may take a while to come.
     const onClick = (e: MouseEvent) => {
@@ -64,11 +63,11 @@ export function NewSubjectProvider({
       // A chat is outside this shell, so the message never shows on one.
       leave()
     }
-  }, [dismiss])
+  }, [])
   const start = useCallback(async () => {
+    dismissBottomMessage()
     if (busy.current || opening) return
     busy.current = true
-    dismiss()
     const at = left.current
     id.current ??= makeId()
     try {
@@ -90,13 +89,11 @@ export function NewSubjectProvider({
       if (left.current === at) open(() => router.push(`/chat/${lessonId}`))
     } catch {
       // The next press tries the same subject again.
-      if (left.current === at)
-        message.current = toast(w["subjects.couldntAdd"], {
-          position: "bottom-center",
-        })
+      // By where the learner is now, however they got there (v3 D113).
+      if (onMessagePage()) showBottomMessage(w["subjects.couldntAdd"])
     } finally {
       busy.current = false
     }
-  }, [router, opening, dismiss, w])
+  }, [router, opening, w])
   return <Context value={start}>{children}</Context>
 }
