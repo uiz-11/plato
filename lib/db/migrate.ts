@@ -12,6 +12,7 @@ import {
   upgradeCourses,
   type StopPoint,
 } from "../upgrade/courses"
+import type { RemovalStop } from "../upgrade/to-v3"
 import { applyPendingRestore } from "./files"
 
 // Traced into the standalone output by next.config.ts. The standalone server
@@ -171,7 +172,12 @@ const STOP_POINTS: string[] = [
   "tables committed",
   "folder removed",
   "end",
-] satisfies StopPoint[]
+  "rows deleted",
+  "rows gone",
+  "tidied",
+  "sign-in file gone",
+  "removed",
+] satisfies (StopPoint | RemovalStop)[]
 
 /** Applies the migrations to the database file at `path`, with its own connection. */
 function migrateFile(path: string): void {
@@ -191,7 +197,7 @@ function migrateFile(path: string): void {
 export function killAt(
   env: Record<string, string | undefined> = process.env,
   kill: () => void = () => process.kill(process.pid, "SIGKILL")
-): ((point: StopPoint) => void) | undefined {
+): ((point: StopPoint | RemovalStop) => void) | undefined {
   if (env.PLATO_TEST_HOOKS !== "1" || !env.PLATO_UPGRADE_STOP) return undefined
   const [point, n] = env.PLATO_UPGRADE_STOP.split(":")
   let left = Number(n ?? 1)

@@ -21,6 +21,8 @@ type Mode = "text" | "tool" | "search" | "limit"
 let mode: Mode = "text"
 /** The pictures of the last request, as the model got them. */
 let got: number[] = []
+/** The line right before each of them. */
+let lines: (string | undefined)[] = []
 
 function model(): Server {
   return createServer(async (req, res) => {
@@ -49,7 +51,13 @@ function model(): Server {
       t.type?.startsWith("web_search")
     )
     const answered = JSON.stringify(ask.messages.at(-1)).includes("tool_result")
-    if (!searching && !answered)
+    if (!searching && !answered) {
+      const blocks = ask.messages.flatMap((m: { content: unknown }) =>
+        [m.content].flat()
+      ) as { type?: string; text?: string }[]
+      lines = blocks.flatMap((c, i) =>
+        c.type === "image" ? [blocks[i - 1]?.text] : []
+      )
       got = ask.messages
         .flatMap((m: { content: unknown }) => [m.content].flat())
         .filter((c: { type?: string }) => c.type === "image")
@@ -57,6 +65,7 @@ function model(): Server {
           (c: { source: { data: string } }) =>
             Buffer.from(c.source.data, "base64").length
         )
+    }
     res.writeHead(200, { "content-type": "text/event-stream" })
     const send = (type: string, data: object) =>
       res.write(
@@ -207,7 +216,7 @@ describe.skipIf(!PROGRAM)("the real program", { timeout: 60_000 }, () => {
     expect(made.key()?.found).toEqual(["https://example.com/cats"])
   })
 
-  it("takes four pictures of 1 MB in one message", async () => {
+  it("takes eight pictures of 1 MB in one message, each after its line (D91, D92)", async () => {
     const ppm = join(world.root, "noise.ppm")
     const jpg = join(world.root, "noise.jpg")
     writeFileSync(
@@ -232,11 +241,17 @@ describe.skipIf(!PROGRAM)("the real program", { timeout: 60_000 }, () => {
     const made = await answer("text", {
       content: () => [
         { type: "text", text: "go" },
-        ...Array.from({ length: 4 }, () => ({ type: "image", source })),
+        ...Array.from({ length: 8 }, (_, i) => [
+          { type: "text", text: `Picture ${i + 1}:` },
+          { type: "image", source },
+        ]).flat(),
       ],
     })
     expect(made.ends).toEqual([{ kind: "done", words: ["closing words"] }])
-    expect(got).toHaveLength(4)
+    expect(got).toHaveLength(8)
+    expect(lines).toEqual(
+      Array.from({ length: 8 }, (_, i) => `Picture ${i + 1}:`)
+    )
     console.info("Pictures as the model got them, in bytes:", got)
   })
 })

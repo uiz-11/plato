@@ -58,6 +58,7 @@ export const V2_TABLES = [
   "turn",
   "lookup",
   "entry",
+  "picture",
   "source",
   "tutor_memory",
 ]

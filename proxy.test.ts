@@ -15,7 +15,8 @@ describe("proxy matcher", () => {
     ["/unlocked", true],
     ["/apiary", true],
     ["/favicon.icox", true],
-    ["/auth/callbackx", true],
+    // ChatGPT came back here until v3 (v3 D123).
+    ["/auth/callback?state=s&code=c", true],
     ["/auth", true],
     ["/_next/staticfoo", true],
     ["/_next/imagefoo", true],
@@ -25,7 +26,6 @@ describe("proxy matcher", () => {
     ["/_next/static/chunks/main.js", false],
     ["/_next/image?url=x", false],
     ["/favicon.ico", false],
-    ["/auth/callback?state=s&code=c", false],
   ])("%s → runs: %s", (url, runs) => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(runs)
   })

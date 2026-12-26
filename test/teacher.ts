@@ -230,7 +230,8 @@ export async function teacherWorld(opts: { gateMs?: number } = {}) {
     async close() {
       server.closeAllConnections()
       await new Promise((r) => server.close(r))
-      rmSync(root, { recursive: true, force: true })
+      // A teacher the test left running may still write as its folder goes.
+      rmSync(root, { recursive: true, force: true, maxRetries: 10 })
     },
   }
 }

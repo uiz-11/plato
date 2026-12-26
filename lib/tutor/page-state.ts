@@ -37,17 +37,19 @@ export interface StateView {
   cites: Record<string, Cite>
 }
 
-export interface PageState {
+export interface PageState<S = StateView> {
   /** Ordered by id; an id held twice is held once. */
   entries: readonly EntryView[]
-  state: StateView
+  state: S
   /** No stream is open, after one was lost or the first try failed (D16). */
   lost: boolean
 }
 
-export type PageAction =
+export type PageAction<S = StateView> =
   | { type: "entry"; entry: EntryView }
-  | { type: "state"; state: StateView }
+  /** A part of the chat from above what is held (v3 D42). */
+  | { type: "earlier"; entries: readonly EntryView[] }
+  | { type: "state"; state: S }
   | { type: "open" }
   | { type: "lost" }
 
@@ -55,7 +57,10 @@ export function lastEntryId(entries: readonly EntryView[]): number {
   return entries.length ? entries[entries.length - 1].id : 0
 }
 
-export function pageReducer(s: PageState, a: PageAction): PageState {
+export function pageReducer<S = StateView>(
+  s: PageState<S>,
+  a: PageAction<S>
+): PageState<S> {
   switch (a.type) {
     case "entry": {
       if (a.entry.id <= lastEntryId(s.entries)) {
@@ -65,6 +70,11 @@ export function pageReducer(s: PageState, a: PageAction): PageState {
         return { ...s, entries }
       }
       return { ...s, entries: [...s.entries, a.entry] }
+    }
+    case "earlier": {
+      const top = s.entries[0]?.id ?? Infinity
+      const above = a.entries.filter((e) => e.id < top)
+      return above.length ? { ...s, entries: [...above, ...s.entries] } : s
     }
     case "state":
       return { ...s, state: a.state }

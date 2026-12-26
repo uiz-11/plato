@@ -1,6 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process"
 import { chmodSync, readFileSync, writeFileSync } from "node:fs"
-import { createServer } from "node:net"
 import { join } from "node:path"
 
 import { expect, test } from "@playwright/test"
@@ -8,8 +6,8 @@ import Database from "better-sqlite3"
 
 import { scriptedModel } from "../test/scripted-model"
 
-import { teacherWorld, TEACHER } from "../test/teacher"
-import { E2E_COOKIE_SECRET, E2E_PASSCODE, locked } from "./auth"
+import { locked } from "./auth"
+import { AUTH, chatServer, post } from "./v3-harness"
 
 // v3 T003, with the built server: the chat's addresses, a message answered by
 // the scripted teacher through Plato's own tool route, a restart while it
@@ -17,76 +15,7 @@ import { E2E_COOKIE_SECRET, E2E_PASSCODE, locked } from "./auth"
 
 test.use(locked)
 
-const BUILD = join(import.meta.dirname, "..", ".next/standalone")
-const AUTH = { authorization: `Bearer ${E2E_PASSCODE}` }
-
-let world: Awaited<ReturnType<typeof teacherWorld>>
-let children: ChildProcess[]
-
-test.beforeEach(async () => {
-  world = await teacherWorld()
-  children = []
-})
-test.afterEach(async () => {
-  for (const c of children) c.kill("SIGKILL")
-  await world.close()
-})
-
-const freePort = () =>
-  new Promise<number>((ok, fail) => {
-    const s = createServer()
-    s.once("error", fail)
-    s.listen(0, "127.0.0.1", () => {
-      const { port } = s.address() as { port: number }
-      s.close(() => ok(port))
-    })
-  })
-
-async function start(hooks = true, program = world.program) {
-  const port = await freePort()
-  const child = spawn(process.execPath, [join(BUILD, "server.js")], {
-    cwd: BUILD,
-    stdio: "ignore",
-    env: {
-      ...process.env,
-      NODE_ENV: "production",
-      HOME: world.home,
-      PORT: String(port),
-      HOSTNAME: "127.0.0.1",
-      PLATO_DB_PATH: join(world.dataDir, "plato.db"),
-      PLATO_BUILT_DIR: join(world.dataDir, "built"),
-      PLATO_CREDENTIALS_DIR: join(world.dataDir, "credentials"),
-      PLATO_PASSCODE: E2E_PASSCODE,
-      PLATO_COOKIE_SECRET: E2E_COOKIE_SECRET,
-      PLATO_TEST_HOOKS: hooks ? "1" : "",
-      PLATO_TIME_ZONE: "UTC",
-      PLATO_CLAUDE: program,
-      PLATO_TEACHER: TEACHER,
-    },
-  })
-  children.push(child)
-  const url = `http://127.0.0.1:${port}`
-  await expect
-    .poll(
-      () =>
-        fetch(`${url}/unlock`).then(
-          (r) => r.status,
-          () => 0
-        ),
-      { timeout: 60_000 }
-    )
-    .toBe(200)
-  return { child, url }
-}
-
-const post = async (url: string, body: object) => {
-  const r = await fetch(url, {
-    method: "POST",
-    headers: AUTH,
-    body: JSON.stringify(body),
-  })
-  return { status: r.status, body: await r.json() }
-}
+const server = chatServer()
 
 interface Message {
   who: string
@@ -133,12 +62,12 @@ async function events(
 
 test("a message is answered; a restart while writing says so", async () => {
   test.setTimeout(180_000)
-  const first = await start()
+  const first = await server.start()
   const made = await post(`${first.url}/api/chat`, { id: "page-subject-1" })
   expect(made.status).toBe(200)
   const lessonId = made.body.lessonId as string
 
-  world.script([
+  server.world.script([
     {
       steps: [
         { tool: "name_subject", args: { name: "Rust" } },
@@ -185,33 +114,13 @@ test("a message is answered; a restart while writing says so", async () => {
     .toBe("Half")
   first.child.kill("SIGKILL")
 
-  const second = await start()
+  const second = await server.start()
   const after = await events(second.url, lessonId, (name) => name === "state")
   expect(after.at(-1)![1]).toMatchObject({
     writing: false,
     failure: "could_not_finish",
   })
-  expect(world.starts()).toHaveLength(2)
-
-  // Without the hooks no address of the chat is there.
-  second.child.kill("SIGKILL")
-  const shut = await start(false)
-  for (const [method, path] of [
-    ["POST", "/api/chat"],
-    ["POST", `/api/chat/${lessonId}/say`],
-    ["GET", `/api/chat/${lessonId}/events`],
-    ["GET", `/api/chat/${lessonId}/messages`],
-  ])
-    expect(
-      (
-        await fetch(shut.url + path, {
-          method,
-          headers: AUTH,
-          body: method === "POST" ? "{}" : undefined,
-        })
-      ).status,
-      path
-    ).toBe(404)
+  expect(server.world.starts()).toHaveLength(2)
 })
 
 // SC-006 against Plato's own route and database (D57), on the Mac:
@@ -242,29 +151,29 @@ test("the real program reaches its own chat and no other", async () => {
     [P + "write_page", { type: "text", text: "hello" }],
   ]
   const model = await scriptedModel([...refused, ...allowed])
-  world.profile("model: claude-sonnet-5-6\neffort: medium")
+  server.world.profile("model: claude-sonnet-5-6\neffort: medium")
   writeFileSync(
-    join(world.classroom, "learner.md"),
+    join(server.world.classroom, "learner.md"),
     "She has a cat.\nShe writes Rust.\n"
   )
-  const wrapper = join(world.root, "real-claude")
+  const wrapper = join(server.world.root, "real-claude")
   writeFileSync(
     wrapper,
     `#!/bin/bash
 export ANTHROPIC_API_KEY=made-up ANTHROPIC_BASE_URL=${model.address}
-export CLAUDE_CONFIG_DIR="${join(world.root, "conf")}" CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+export CLAUDE_CONFIG_DIR="${join(server.world.root, "conf")}" CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 exec "${real}" "$@"
 `
   )
   chmodSync(wrapper, 0o755)
 
   try {
-    const { url } = await start(true, wrapper)
+    const { url } = await server.start({ program: wrapper })
     const chat = async (id: string) =>
       (await post(`${url}/api/chat`, { id })).body.lessonId as string
     const other = await chat("page-other-chat")
     const own = await chat("page-own-chat")
-    const db = new Database(join(world.dataDir, "plato.db"))
+    const db = new Database(join(server.world.dataDir, "plato.db"))
     db.prepare(
       "INSERT INTO entry (lesson_id, who, kind, body, created_at) VALUES (?, 'learner', 'text', ?, 1)"
     ).run(other, JSON.stringify({ text: secret }))
@@ -299,11 +208,14 @@ exec "${real}" "$@"
     expect(model.answers[refused.length].text).toContain("example.com")
     expect([others(), hers()]).toEqual(before)
     expect((await messages(url, own)).at(-1)?.text).toBe("hello")
-    expect(readFileSync(join(world.classroom, "learner.md"), "utf8")).toBe(
-      "She writes Rust.\n"
-    )
     expect(
-      readFileSync(join(world.classroom, "subjects/a/lessons/1.md"), "utf8")
+      readFileSync(join(server.world.classroom, "learner.md"), "utf8")
+    ).toBe("She writes Rust.\n")
+    expect(
+      readFileSync(
+        join(server.world.classroom, "subjects/a/lessons/1.md"),
+        "utf8"
+      )
     ).toBe("hers")
     db.close()
   } finally {

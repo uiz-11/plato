@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 
-// The app shell (v2 D130): a sidebar on desktop; on phone, bottom tabs for
-// Today and Settings and a "+" in the header (§9.4, WF-I1).
+// The app shell: a sidebar on desktop; on phone, bottom tabs for Subjects and
+// Settings and a "+" in the header (v3 wireframes B).
 test("shows the shell navigation for the viewport @phone", async ({
   page,
   isMobile,
@@ -10,7 +10,7 @@ test("shows the shell navigation for the viewport @phone", async ({
   await expect(page).toHaveURL("/")
   const nav = page.getByRole("navigation", { name: "Main" })
   await expect(nav).toHaveCount(1)
-  await expect(nav.getByRole("link", { name: "Today" })).toHaveAttribute(
+  await expect(nav.getByRole("link", { name: "Subjects" })).toHaveAttribute(
     "aria-current",
     "page"
   )
@@ -44,6 +44,6 @@ test("unknown URLs 404 inside the shell @phone", async ({ page }) => {
     page.getByRole("heading", { level: 1, name: "Page not found" })
   ).toBeVisible()
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible()
-  await page.getByRole("link", { name: "Back to Today" }).click()
+  await page.getByRole("link", { name: "Back to Subjects" }).click()
   await expect(page).toHaveURL("/")
 })
