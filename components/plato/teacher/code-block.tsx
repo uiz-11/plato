@@ -4,7 +4,7 @@
 // FR-004, wireframes C; T005). The words come from the caller.
 
 import { toJsxRuntime } from "hast-util-to-jsx-runtime"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Fragment, jsx, jsxs } from "react/jsx-runtime"
 
 import { codeLanguage } from "@/lib/teacher/code"
@@ -53,11 +53,7 @@ export function CodeBlock({
     if (el.firstElementChild) observer.observe(el.firstElementChild)
     return () => observer.disconnect()
   }, [])
-  // Before a long chat tells a far message to skip its layout (use-skip-far):
-  // all are laid out then, so the reads cost no layout of their own. Later the
-  // observer says nothing of a block never drawn, and WebKit would pass it by
-  // with Shift+Tab.
-  useLayoutEffect(measure, [code])
+  useEffect(measure, [code])
 
   async function copy() {
     try {
