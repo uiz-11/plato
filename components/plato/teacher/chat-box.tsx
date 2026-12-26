@@ -9,6 +9,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  type ClipboardEventHandler,
   type KeyboardEvent,
   type ReactNode,
 } from "react"
@@ -27,6 +28,13 @@ const hasCursor = () => window.matchMedia("(hover: hover)").matches
 
 export interface ChatBoxProps {
   draft: string
+  /** The + at the bottom left (T006). */
+  add?: ReactNode
+  /** The pictures above the text, or nothing when there are none (T006). */
+  pictures?: ReactNode
+  /** The pictures cannot be sent yet. */
+  waits: boolean
+  onPaste: ClipboardEventHandler
   /** The button: Stop from the moment of sending until the answer ends. */
   stops: boolean
   /** Neither button can be pressed: Plato can't be reached, or nothing to do yet. */
@@ -34,18 +42,19 @@ export interface ChatBoxProps {
   onChange: (text: string) => void
   onSend: () => void
   onStop: () => void
-  /** **+**, at the left of the box (T006). */
-  add?: ReactNode
 }
 
 export function ChatBox({
   draft,
+  add,
+  pictures,
+  waits,
+  onPaste,
   stops,
   off,
   onChange,
   onSend,
   onStop,
-  add,
 }: ChatBoxProps) {
   const w = useWords()
   const area = useRef<HTMLTextAreaElement>(null)
@@ -56,12 +65,19 @@ export function ChatBox({
     if (!el) return
     const box = el.parentElement!
     const phone = !hasCursor()
-    // A phone: while the keyboard is open, or the box holds text. A computer:
-    // once the text did not fit in one row, until the box is empty.
-    let two = phone
-      ? document.activeElement === el || el.value !== ""
-      : el.value !== "" &&
-        (box.hasAttribute("data-two") || el.value.includes("\n"))
+    const pictured = !!box.querySelector("[data-slot=chat-box-pictures]")
+    // Rows that a picture made are not held once it is gone.
+    const held =
+      box.hasAttribute("data-two") && !box.hasAttribute("data-pictured")
+    box.toggleAttribute("data-pictured", pictured)
+    // With a picture, two. Else a phone: while the keyboard is open, or the box
+    // holds text. A computer: once the text did not fit in one row, until the
+    // box is empty.
+    let two =
+      pictured ||
+      (phone
+        ? document.activeElement === el || el.value !== ""
+        : el.value !== "" && (held || el.value.includes("\n")))
     // The box keeps its height while the text is measured: a smaller one, for
     // a moment, gives the chat more room and WebKit moves it off its end.
     box.style.height = `${box.offsetHeight}px`
@@ -77,14 +93,15 @@ export function ChatBox({
       : `${ONE_PX}px`
     box.style.height = ""
   }, [])
-  useLayoutEffect(arrange, [arrange, draft])
+  const pictured = !!pictures
+  useLayoutEffect(arrange, [arrange, draft, pictured])
   // A narrower window breaks lines that fitted.
   useEffect(() => {
     window.addEventListener("resize", arrange)
     return () => window.removeEventListener("resize", arrange)
   }, [arrange])
 
-  const sendOff = off || !/\S/.test(draft)
+  const sendOff = off || waits || (!/\S/.test(draft) && !pictures)
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!enterSends(e, hasCursor())) return
@@ -97,6 +114,13 @@ export function ChatBox({
       data-slot="chat-box"
       className="group/box flex flex-wrap items-center rounded-3xl border bg-background focus-within:border-foreground/50 data-two:items-end"
     >
+      {pictures && (
+        // Cut to the box's corners here only: the buttons' focus rings reach
+        // past its edge.
+        <div className="order-first w-full min-w-0 overflow-hidden rounded-t-3xl">
+          {pictures}
+        </div>
+      )}
       {add}
       <textarea
         ref={area}
@@ -107,9 +131,10 @@ export function ChatBox({
         value={draft}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
+        onPaste={onPaste}
         onFocus={arrange}
         onBlur={arrange}
-        className="min-w-0 flex-1 resize-none bg-transparent pt-[11px] pr-1 pl-4 text-base leading-6 outline-none group-data-two/box:order-first group-data-two/box:basis-full group-data-two/box:pt-2.5 group-data-two/box:pr-4"
+        className="min-w-0 flex-1 resize-none bg-transparent pt-[11px] text-base leading-6 outline-none group-data-two/box:order-first group-data-two/box:basis-full group-data-two/box:px-4 group-data-two/box:pt-2.5"
       />
       <button
         type="button"

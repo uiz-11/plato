@@ -13,10 +13,10 @@ export interface SubjectItem extends SubjectRow {
 function lineOf(last: SubjectRow["last"], language: Language): string {
   const w = words(language)
   if (!last) return ""
-  if ("kind" in last) return w[`subjects.${last.kind}`]
-  if (last.by === "teacher") return last.text
+  const said = "kind" in last ? w[`subjects.${last.kind}`] : last.text
+  if (last.by === "teacher") return said
   // The word list has "You"; the colon is each language's own (D107).
-  return `${w["lesson.you"]}${language === "zh" ? "：" : ": "}${last.text}`
+  return `${w["lesson.you"]}${language === "zh" ? "：" : ": "}${said}`
 }
 
 export function SubjectList({
