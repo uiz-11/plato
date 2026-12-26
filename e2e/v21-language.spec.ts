@@ -17,7 +17,7 @@ import { E2E_COOKIE_SECRET, E2E_PASSCODE, locked } from "./auth"
 // decisions D7 to D13, D48). The select is open to everyone (T003).
 
 const ROOT = join(import.meta.dirname, "..")
-const PREFS = "/settings/preferences"
+const PREFS = "/settings"
 const HOOKS = "/api/test/language"
 
 function stored(path = process.env.PLATO_E2E_DB_PATH!) {
@@ -55,7 +55,6 @@ test.afterEach(async ({ request }) => {
 
 const select = (page: Page) => page.locator("#preferences-language")
 const html = (page: Page) => page.locator("html")
-const save = (page: Page) => page.getByRole("button", { name: /^(Save|保存)$/ })
 
 test.describe("the Language select", () => {
   test("shows English, and picking 中文 changes the page at once and stays @phone", async ({
@@ -70,10 +69,6 @@ test.describe("the Language select", () => {
 
     await select(page).selectOption("zh")
     await expect(page.getByRole("heading", { name: "设置" })).toBeVisible()
-    await expect(page.getByRole("link", { name: "偏好" })).toBeVisible()
-    await expect(page.getByRole("link", { name: "连接" })).toBeVisible()
-    await expect(page.getByLabel("老师对你的了解")).toBeVisible()
-    await expect(page.getByLabel("教学方式")).toBeVisible()
     await expect(page.getByLabel("语言")).toHaveValue("zh")
     await expect(html(page)).toHaveAttribute("lang", "zh-Hans")
     await expect(html(page)).toHaveAttribute("data-language", "zh")
@@ -124,28 +119,6 @@ test.describe("the Language select", () => {
     const app = join(ROOT, ".next/standalone/.next/server/app")
     for (const f of ["_not-found.html", "unlock.html", "index.html"])
       expect(existsSync(join(app, f)), f).toBe(false)
-  })
-
-  test("the boxes keep unsaved text, and Save keeps its state", async ({
-    page,
-  }) => {
-    await page.goto(PREFS)
-    await page.getByLabel("What your tutor knows about you").fill("not saved")
-    await expect(save(page)).toBeEnabled()
-    await select(page).selectOption("zh")
-    await expect(page.getByLabel("老师对你的了解")).toHaveValue("not saved")
-    await expect(save(page)).toBeEnabled()
-    await save(page).click()
-    await expect(page.getByRole("status")).toHaveText("已保存")
-    await expect(save(page)).toBeDisabled()
-    // A pick after a save leaves "Saved" and the off button as they are.
-    await select(page).selectOption("en")
-    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible()
-    await expect(page.getByRole("status")).toHaveText("Saved")
-    await expect(save(page)).toBeDisabled()
-    await expect(
-      page.getByLabel("What your tutor knows about you")
-    ).toHaveValue("not saved")
   })
 
   test("a failed save puts the select back and says so in the page's language", async ({
@@ -284,25 +257,18 @@ for (const value of [undefined, "0"]) {
       rmSync(folder, { recursive: true, force: true })
     })
 
-    test("Preferences shows the Language select, a pick saves, the hooks are not found", async ({
+    test("Settings shows the Language select, a pick saves, the hooks are not found", async ({
       page,
     }) => {
       const db = join(folder, "plato.db")
       await page.goto(`${BASE}${PREFS}`)
-      // A new database offers the ChatGPT plan first; send it away.
-      await page.getByRole("button", { name: "Not now" }).click()
       await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible(
         { timeout: 20_000 }
       )
       await expect(select(page)).toBeVisible()
       await expect(select(page)).toHaveValue("en")
-      // Text typed in both boxes and not saved survives the change (FR-001).
-      await page.getByLabel("What your tutor knows about you").fill("one")
-      await page.getByLabel("How your tutor teaches you").fill("two")
       await select(page).selectOption("zh")
       await expect(page.getByRole("heading", { name: "设置" })).toBeVisible()
-      await expect(page.getByLabel("老师对你的了解")).toHaveValue("one")
-      await expect(page.getByLabel("教学方式")).toHaveValue("two")
       expect(stored(db)).toBe("zh")
       await page.reload()
       await expect(select(page)).toHaveValue("zh")
