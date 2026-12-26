@@ -74,7 +74,7 @@ As a learner, I want the page to change when I press, so that I know that Plato 
   - The frame alone does not say that the page is loading. When the content takes longer, a loading state shows in its place. Content that comes quickly shows without it. The wireframes set the time.
   - When the content comes, the page does not jump. A chat is at its latest messages (v3 FR-002).
   - The learner can go back before the content is there.
-  - When Plato cannot be reached, the page says so, as in v3.
+  - When Plato cannot be reached, or does not answer within 5 s, the page says so. The content shows by itself when Plato answers again.
 
 #### Words
 
@@ -107,7 +107,9 @@ All with the scripted teacher, in Chromium and WebKit, on the computer and at 39
 - **SC-007** — Plato's answer is held for 3 s. A chat is opened, and the Subjects page is gone back to, 20 times each. The frame shows within 0.1 s of the press every time. The loading state shows later, and the content after the hold. With no hold, the loading state does not show.
   - The name in the chat's header does not change or move when the messages come. The chat is at its end.
   - Going back during the hold shows Subjects, and the chat does not open later.
-  - Plato is unreachable: the page says so.
+  - Plato does not answer for 8 s: the page says so after 5 s, and not before. Then Plato answers, and the content shows with nothing pressed.
+  - The request is refused at once: the page says that Plato cannot be reached, in the frame or on the whole page.
+  - The request is lost on the way while Plato works: the page says so after 5 s, and the content then shows with nothing pressed.
 - **SC-008** — A copy of v3 data is upgraded. Every message is as before, and a new question with options works. A backup restored into the new version holds the options and which ones were pressed.
 - **SC-009** — The new words pass the check of v2.1 SC-006.
 
