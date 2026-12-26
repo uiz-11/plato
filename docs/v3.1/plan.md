@@ -18,7 +18,7 @@ As in v3. Changes:
 
 - **Speech model** — Whisper large-v3-turbo (MIT, 1.6 GB), run by whisper.cpp's own framework for Apple systems (MIT, 67 MB to download), release `b5907`. The maintainer's recordings chose it (spec, Assumptions). Apple silicon only.
 - **Speech program** — One Swift file, built on the learner's Mac with Apple's Command Line Tools. No Python and nothing from Homebrew.
-- **Settings** — `PLATO_SPEECH`, the full path of another speech program, for tests. It gets a start-up check and a row in the README's Environment table.
+- **Settings** — `PLATO_SPEECH`, the full path of another speech program, for tests. Plato starts that one directly, without the sandbox, which Linux does not have. The Mac service (`PLATO_SERVICE=1`) does not start with it set. It gets a start-up check and a row in the README's Environment table.
 - **Storage** — No migration. The model is in `speech/` in the Plato folder, beside `data/`, so backups and `before-upgrade/` do not copy it.
 
 ## Constitution Check
@@ -51,9 +51,9 @@ Serves FR-002, FR-003, FR-005 and FR-006. `hear.swift` hears one recording. It l
 
 - **Whether anybody spoke** — Whisper writes words for silence and for a keyboard. So the program first asks macOS's own sound classifier (SoundAnalysis) whether there is speech. Below 0.3 the answer is "nothing heard" and the model is not asked. A sound shorter than the classifier's 3 s is made as long with silence.
 - **The language** — Found by the model for each recording.
-- **The words** — They go to the model as its prompt: a list, then one fixed Chinese sentence with punctuation. A list alone made the model leave out commas in 5 of 11 recordings, and FR-002 asks for punctuation. The prompt is kept for the whole recording, not only its first 30 s. The model takes 224 tokens and drops the first ones when there are more, so the program itself leaves out words from the end of the list until all fit.
-- **Simplified characters** — The model sometimes writes a traditional one. macOS's own conversion turns them into simplified ones.
-- **Sandbox** — Plato starts it through `/usr/bin/sandbox-exec` with a profile that refuses the network, and every write but to macOS's folder of prepared graphics code (`com.apple.metal` in the user's cache folder). Without that folder each start takes 6 to 9 s, with it about 0.5 s. No sound goes there: its size does not change with recordings. Apple calls the command deprecated. If a later macOS drops it, the program does not start and the learner sees "Voice input isn't available."; Plato never runs it without the sandbox.
+- **The words** — They go to the model as its prompt: a list, then the fixed line `好，我们继续。Okay, let's go on.` A list alone made the model leave out commas in 5 of 11 recordings, and FR-002 asks for punctuation. The line is in both languages, because a Chinese one alone, in a chat without words, turned 2 of 8 English sentences into Chinese (FR-005). A chat without words gives the line alone. The prompt is kept for the whole recording, not only its first 30 s. The model takes 224 tokens and drops the first ones when there are more, so the program itself leaves out words from the end of the list until all fit.
+- **Simplified characters** — The model sometimes writes a traditional one. macOS's own conversion turns them into simplified ones, but for 瞭 and 藉, which it also changes in words that are simplified already (瞭望, 慰藉).
+- **Sandbox** — Plato starts it through `/usr/bin/sandbox-exec` with a profile that refuses the network, and every write but to macOS's folder of prepared graphics code (`com.apple.metal` in the user's cache folder). Without that folder each start takes 6 to 9 s, with it about 0.5 s. No sound goes there: its size does not change with recordings. Apple calls the command deprecated. If a later macOS drops it, the program does not start and the learner sees "Voice input isn't available."; Plato never runs `hear` without the sandbox.
 - **When it is loaded** — From the first part until the text is made. It takes about 2 GB of memory for that time and nothing after. Two devices at once run two programs.
 
 ### Fetching it
@@ -71,7 +71,7 @@ Serves FR-001, FR-003, FR-006 and FR-007. The page gives each recording an id an
 
 - The first part starts the program with the words of that chat. Each part goes straight into the program, and Plato keeps no copy.
 - Each answer says that Plato goes on, or that the program failed, so the page knows within about a second. The answer to the last part holds the text, or that nothing was heard.
-- Plato ends the program, and with it the sound, when the text is made, when the page gives up, when the subject is deleted, when no part came for 10 s, when a part is missing or out of order, or when the sound is longer than 2 minutes and 5 s. The next part of an ended recording gets not-found.
+- Plato ends the program, and with it the sound, when the text is made, when the page gives up, when the subject is deleted, when no part came for 10 s before the last one, when 35 s have passed since the last one, when a part is missing or out of order, or when the sound is longer than 2 minutes and 5 s. The next part of an ended recording gets not-found.
 - Deleting a subject ends its recordings in the same step as it stops its answers, after the delete is saved. No new one can start for a chat that is gone.
 - A program left by a killed Plato sees its input close and ends. Its answer goes nowhere.
 - Nothing about a recording is logged but that it failed and the program's exit status: an error's text could quote the words.
@@ -80,8 +80,10 @@ Serves FR-001, FR-003, FR-006 and FR-007. The page gives each recording an id an
 
 Serves FR-004. Plato gives the program at most 50 words, picked when the recording starts:
 
-1. names from code, the latest first: in blocks of code, in code inside a sentence, and words of the learner's messages that look like a name (an underscore, `::`, a dot or a capital inside, or a digit), which is how a name in a pasted error is found;
-2. then other English words of the chat, the latest first.
+1. names from code, the latest first: in blocks of code, in code inside a sentence, and words of the learner's messages that look like a name (an underscore, `::`, a dot or a capital inside, or a digit), which is how a name in a pasted error is found. Of a block of code only identifiers count: no keyword of a language, none shorter than 3 letters, nothing from a comment or a string. The same word in a sentence, or in code inside one, does count (`await`, `go`, `ls`);
+2. then other English words of the chat, the latest first. Up to 3 English words in a row inside Chinese are one word, so `borrow checker` stays whole. A longer row is a sentence, and only what looks like a name is taken from it.
+
+Blocks of code fill at most 25 of the 50, unless the rest leaves places free. Otherwise a few examples would leave no room for a term that the teacher only talks about.
 
 A word counts once, with the latest spelling. The words come from the `entry` rows of this chat alone. 50 usual words took 138 tokens. Long names from code take about 9 each, so then fewer fit, and the latest are the ones that stay.
 
@@ -95,7 +97,7 @@ Serves FR-001, FR-002, FR-006, FR-007 and FR-009. The wireframes' details hold t
 - **One clock** — The page decides that 30 s have passed since listening stopped. The clock covers the last part, the text, and the wait for a word in an input method. When it runs out, the page drops the request, which ends the program, and shows the reason. A text that comes later is not used.
 - **Plato cannot be reached** when a part fails or has no answer after 5 s, as for **Send** in v3. The last part has the 30 s instead, since its answer is the text; a connection that breaks is still noticed at once, and one that goes silent within 25 s by the chat's stream.
 - **Into the box** — The text is added by the same function as typing, so it is kept, cleared and restored as v3 does.
-- **Interrupted** — While it listens or makes the text, the page keeps a mark for this chat in the tab's `sessionStorage`. A chat that opens or is shown again and finds a mark with no recording of its own removes it and shows "Voice input was interrupted." In the phone app, a page that is hidden ends its recording; on a computer it does not. The mark holds no words.
+- **Interrupted** — While it listens or makes the text, the page keeps a mark for this chat in the tab's `sessionStorage`. A chat that opens or is shown again and finds a mark with no recording of its own removes it and shows "Voice input was interrupted." A page that stayed open while Plato could not be reached does the same when the chat's stream is back, in place of "Can't reach Plato…". In the phone app, a page that is hidden ends its recording; on a computer it does not. The mark holds no words.
 - The two reasons a browser gives are told apart by the name of its error: `NotAllowedError` and `NotFoundError`. Any other error shows "Voice input isn't available."
 
 ### The phone app
@@ -125,7 +127,7 @@ No part of v3.1 is merged before v3's next update is out, the phone app's includ
 - **Without a model** — CI runs on Linux, so there a scripted speech program stands in. It writes down the words and a count of the sound it was given, and answers, fails or hangs as told.
 - **With the model (SC-001 to SC-005)** — On the Mac before a release, with the recordings below. They are made there with macOS's `say`; their scripts are in the repository, the sound is not.
 - **The maintainer's voice** — The prompt and the check for speech are not those of the first measurement, so she records again (spec, Assumptions). It is done once, after the model, the version and every setting are final, and nothing of them changes after. The lead runs it on her computer, with the words Plato picks itself from a chat that holds the scripts' terms. Only counts are written down. Recordings and texts are deleted right after. This is the only measure of how well the model hears a person.
-- **The sandbox** — A program started the same way tries to write a file and to open a connection, and both are refused; without the sandbox both work.
+- **The sandbox** — A program started by Plato's own code tries to write a file and to open a connection, and both are refused; without the sandbox both work.
 
 **The recordings of SC-002**, spoken by the voice Tingting. The first is the one of 15 s for SC-003. The terms are in code.
 
@@ -147,16 +149,17 @@ No part of v3.1 is merged before v3's next update is out, the phone app's includ
 | A 15 s recording in the sandbox, a new program each time        | 20 runs: middle 1.65 s, slowest 2.01 s. Ready 0.4 to 0.6 s after its start                                                                                                 |
 | A 120 s recording                                               | 6.3 s                                                                                                                                                                    |
 | The first start with no prepared graphics code                  | about 6.5 s                                                                                                                                                              |
-| 11 recordings: these 10 and one more, 50 words of the chat      | without words the terms were right in 3; with a list in 11, 5 of them without a comma; with a list and the sentence in 11, all with commas, 1.0 % of the characters wrong |
-| The sentence before the list, or the list inside other text     | terms right in 6 and 7 of 11, so the list comes first                                                                                                                    |
+| 11 recordings: these 10 and one more, 50 words of the chat      | without words the terms were right in 3; with a list in 11, 5 of them without a comma; with a list and the fixed line in 11, all with commas, 0.8 % of the characters wrong |
+| 8 English sentences with the fixed line, with words and without | all in English; 0 and 1 characters wrong                                                                                                                                 |
+| Text before the list, or the list inside other text              | terms right in 6 and 7 of 11, so the list comes first                                                                                                                    |
 | 76 s with 17 terms, a list of words                             | 7 missed when the words count for the first 30 s only, 3 when kept to the end                                                                                            |
 | Silence, a keyboard, four kinds of noise                        | the check says 0.00 to 0.04, and nothing was written. Without it the model wrote something for each, such as "Thank you."                                                |
-| 12 short words, such as 好, 对, OK and no, 0.4 to 3 s           | the check says 0.56 or more. The fixed sentence, or a part of it, never came back. A hum of 0.4 s in a chat without words became a made-up line                          |
+| 12 short words, such as 好, 对, OK and no, 0.4 to 3 s           | the check says 0.56 or more. A fixed Chinese sentence never came back, nor did the line now chosen, on 8 of these words. A hum of 0.4 s became a word nobody said, such as "you"                          |
 | The conversion to simplified, on 4.6 million characters of ours | nothing changed; English and code stay as they are. Of 14 words tried by hand it spoiled two rare ones, 瞭望 and 慰藉                                                       |
 
 **Not known yet**
 
-- Whether the made-up line for a very short hum goes away with silence around the sound (T001).
+- Whether the made-up word for a very short hum goes away with silence around the sound (T001).
 - The first recording after the computer starts, and after macOS is updated.
 - Whether the program can use the graphics chip when a LaunchAgent starts it (T001).
 - How Chromium's fake microphone is used in a test: a first try gave no sound (T003).
