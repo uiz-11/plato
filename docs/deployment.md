@@ -8,7 +8,7 @@ The steps are in the README:
 
 - [Always-on service on a Mac](../README.md#always-on-service-on-a-mac): install, the teacher, stop and start, upgrade and go back;
 - [Backups](../README.md#backups) and [Restore](../README.md#restore);
-- [Environment](../README.md#environment): every environment variable.
+- [Environment](../README.md#environment): the environment variables.
 
 ## What to know about the install
 
