@@ -10,7 +10,7 @@
 
 The teacher gives options with the tool that writes the question. Plato keeps them aside until the answer is complete and then saves them as an entry of their own, so a stopped or failed answer never has any. A press is a message that names that entry and the option. The database does not change.
 
-Changing pages keeps the loading of today. The page that is left draws the frame of the next one over itself, at the press, and Next.js swaps the real page in underneath when it is ready.
+Changing pages keeps the loading of today. At the press, a cover with the next page's frame is drawn over the page that is left. It goes when Next.js has put the real page there.
 
 ## Technical Context
 
@@ -30,7 +30,8 @@ lib/teacher/teacher-tools.ts        # changed: `write_page` takes options
 lib/teacher/actions.ts, chat.ts     # changed: saving at the end of a turn, a press, what the teacher is given
 lib/teacher/subjects.ts             # changed: the list's last line passes over options
 components/plato/teacher/           # changed: the options, the folded line, the space under the question
-components/plato/page-change/       # new: the frames, the loading line, the 5 s
+components/plato/page-change/       # new: the cover, its two frames, the loading line, the 5 s
+app/layout.tsx                      # changed: holds the cover
 ```
 
 ## Implementation Details
@@ -39,11 +40,11 @@ components/plato/page-change/       # new: the frames, the loading line, the 5 s
 
 Serves FR-001. `write_page` gets one field, `options`, for a question: 2 to 4 strings. `lib/chat/options.ts` trims them and refuses what FR-001 refuses, in words that say what to change. The width is `widthOf` of `lib/diagram/width.ts`, which also counts Japanese and Korean characters as 2, so it is stricter for them than FR-001 says. A question with options is the last piece of its answer: the tool refuses any piece after it, so nothing comes between a question and its options.
 
-What the teacher reads about when and how to give options is in the field's description. It starts from the draft that the teacher wrote, and only a try with a real teacher shows whether it works.
+What the teacher reads about when and how to give options is in the field's description. How well a real teacher follows it is not known before real lessons.
 
 ### Keeping them until the answer is complete
 
-Serves FR-002. The question is saved at once, without its options, as today. The options wait in memory with the turn. When the turn ends as `done`, the same transaction saves an entry of kind `options`: `{ "question": <entry id>, "options": [...] }`. A turn that is stopped or fails saves none, and after a restart of Plato the turn has failed anyway. So the page needs no rule of its own for "not yet" or "never", a reload and a second device get the same, and no entry is ever changed after it was sent.
+Serves FR-002. The question is saved at once, without its options, as today. What the teacher says outside the tool is saved only when it wrote no piece, so nothing comes after the question that way either. The options wait in memory with the turn. When the turn ends as `done`, the same transaction saves an entry of kind `options`: `{ "question": <entry id>, "options": [...] }`. A turn that is stopped or fails saves none, and after a restart of Plato the turn has failed anyway. So the page needs no rule of its own for "not yet" or "never", a reload and a second device get the same, and no entry is ever changed after it was sent.
 
 The entry carries the list itself, so it can be drawn without its question, for example when the two fall into different parts of a long chat. The list of subjects takes its last line from the entry before.
 
@@ -87,16 +88,29 @@ Serves FR-006.
 
 **Not `loading.tsx`.** Measured with fake data, a page with a `loading.tsx` shows its content after about 320 ms where it takes about 65 ms today, in Chromium and in WebKit. The likely cause is that React keeps a fallback for at least 300 ms.
 
-**A cover.** The links to a chat and back to Subjects use `Link`'s `onNavigate` and `useLinkStatus`, and draw the frame in a portal over the page until the new one is there. In a prototype the frame showed after 3 to 9 ms, and the content took as long as today. The frame of a chat takes the subject's name from the link and the unsent text from where the box keeps it, and takes no typing. A new subject gets its frame when Plato has made it. An iPhone was not measured.
+**A cover.** One component in the root layout, which stays through every change of page. It learns of a change in three ways: the press on a link to a chat or on the arrow back (`Link`'s `onNavigate`), the moment before a new subject's chat is opened, and `popstate` for the browser's back and forward. It draws the frame at once and removes it in the same paint in which the new page is there (`usePathname`). It counts only from Subjects or Settings to a chat, and from a chat to Subjects.
+
+Tried on Next.js 16.4.6 with fake data, in Chromium and WebKit at 390 px:
+
+| What                                                            | Result                                                                              |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| A press on a link (a cover in the link itself)                  | the frame after 3 to 9 ms, the content as soon as today                             |
+| Back to a page left in this tab, also after 40 s                | the page itself after 4 to 18 ms, from Next.js's own cache, with no request         |
+| Forward to a chat, or back after a reload, the answer held 3 s   | the frame after 1 to 16 ms, the content right after the hold                        |
+| The request lost                                                | the frame stays, so the cover needs its own way out (below)                         |
+
+An iPhone was not measured.
+
+- **What the frames are made of** — The parts of the real pages: the chat's header and box, and the shell with its title. They are taken out of the pages and used in both places, so the two cannot differ. While the frame shows, the page under it takes no keys, no focus and no screen reader.
+- **The name** comes from the link. For a chat reached by the browser's forward it is the name this tab showed last. After a reload it is not known, and its place stays empty until the messages come.
+- **Unsent text and pictures** come from where the box keeps them. The box takes no typing, and v3.1's microphone does nothing, until the messages are there.
 
 **Waiting.** From the press: nothing for 0.5 s, then the loading line, then after 5 s "Can't reach Plato".
 
 - Plato comes back and the request is answered: the page shows by itself.
 - The request was lost while Plato works: pushing the same address again did nothing in the prototype. After 5 s the cover asks Plato with `window.fetch`, and when Plato answers, it opens the address with `location.assign`. It must be `window.fetch`, because the phone app watches that to decide on its own "Can't reach" page.
 - The request is refused: Next.js loads the whole page, as today.
-- The learner goes back meanwhile: the cover goes, and the chat must not open later.
-
-**The device's own back** (the browser's button, a swipe) comes without a press on a link, as `popstate`. This was not tried. It is the first thing to try: whether the frame can be drawn then, and whether Next.js shows a page from its own cache first. If neither way holds SC-007, the choice comes back to the lead before more is built.
+- The learner presses the arrow meanwhile: the cover goes, and the chat must not open later. The arrow is also what the phone app's swipe presses (v3.1 T007). The browser's own back has no page of the chat to leave yet; it goes to the page before, as today.
 
 ### Upgrade and going back
 
@@ -104,10 +118,7 @@ No migration: a copy of v3 data needs nothing (SC-008). Going back is as for any
 
 ## To try first
 
-| What                                                            | Decides                                |
-| --------------------------------------------------------------- | -------------------------------------- |
-| The frame on `popstate`, in Chromium and WebKit                 | whether the cover is the way at all    |
-| The fold and the space in one paint, 1 px, long chat, at 320 px | how the space under the question works |
+The fold and the space in one paint: 1 px, a long chat, at 320 px. It decides how the space under the question works, and T003 starts with it.
 
 ## Verification
 
@@ -117,9 +128,4 @@ On the maintainer's computer, while it is not busy: the time to the new page and
 
 ## Order of work
 
-Two lines that do not touch each other's files, so they can run side by side:
-
-1. **Options**: the check and the tool; saving and the press; the page; what the teacher gets.
-2. **Changing pages**: the try on `popstate`; the frames; waiting and failures.
-
-The try under "To try first" that concerns options starts line 1.
+[Tasks](tasks.md). Options (T001 to T003) and changing pages (T004) can run side by side. The teacher is offered the new field only in T003, so `main` never has a teacher that gives options which nobody can see.
