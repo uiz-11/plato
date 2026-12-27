@@ -35,7 +35,12 @@ jobs:
         run: |
           xcrun simctl boot "iPhone 17"
           xcrun simctl bootstatus "iPhone 17" -b
-          xcrun simctl openurl "iPhone 17" http://127.0.0.1/
+          for n in 1 2 3 4 5; do
+            xcrun simctl openurl "iPhone 17" http://127.0.0.1/ && break
+            echo "openurl failed, try $n of 5"
+            [ "$n" -lt 5 ] || exit 1
+            sleep 15
+          done
           for i in $(seq 1 30); do uptime; sleep 6; done
 
       - name: UI tests
@@ -50,7 +55,12 @@ jobs:
           xcrun simctl shutdown "iPhone 17" || true
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
-          xcrun simctl openurl "$id" http://127.0.0.1/
+          for n in 1 2 3 4 5; do
+            xcrun simctl openurl "$id" http://127.0.0.1/ && break
+            echo "openurl failed, try $n of 5"
+            [ "$n" -lt 5 ] || exit 1
+            sleep 15
+          done
           for i in $(seq 1 30); do uptime; sleep 6; done
 
       - name: UI tests of the bottom edge on it
