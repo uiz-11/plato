@@ -96,6 +96,7 @@ install() {
   mkdir -p "$HOME_DIR/data" "$(dirname "$PLIST")"
   write_env || die "could not write env"
   cp "$(dirname "${BASH_SOURCE[0]}")/run.sh" "$HOME_DIR/run.sh" && chmod 755 "$HOME_DIR/run.sh"
+  fetch_speech
   # The first release has no runner to hand it over, so it goes to current (D21).
   if [ ! -L "$HOME_DIR/current" ]; then
     local commit

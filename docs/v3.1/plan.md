@@ -50,9 +50,9 @@ ios/                               # changed: the microphone's reason, its permi
 Serves FR-002, FR-003, FR-005 and FR-006. `hear.swift` hears one recording. It loads the model, then takes its input until that closes, writes one line with the text and ends. The first line of the input is the words, not an argument, since other programs can read arguments. The rest is the sound: 16 kHz, one channel, 16 bits, 32 KB a second.
 
 - **Whether anybody spoke** — Whisper writes words for silence and for a keyboard. So the program first asks macOS's own sound classifier (SoundAnalysis) whether there is speech. Below 0.3 the answer is "nothing heard" and the model is not asked. A sound shorter than the classifier's 3 s is made as long with silence.
-- **The language** — Found by the model for each recording.
+- **The language** — Chinese or English, whichever the model finds likelier in each recording (decisions D10).
 - **The words** — They go to the model as its prompt: a list, then the fixed line `好，我们继续。Okay, let's go on.` A list alone made the model leave out commas in 5 of 11 recordings, and FR-002 asks for punctuation. The line is in both languages, because a Chinese one alone, in a chat without words, turned 2 of 8 English sentences into Chinese (FR-005). A chat without words gives the line alone. The prompt is kept for the whole recording, not only its first 30 s. The model takes 224 tokens and drops the first ones when there are more, so the program itself leaves out words from the end of the list until all fit.
-- **Simplified characters** — The model sometimes writes a traditional one. macOS's own conversion turns them into simplified ones. It spoils a few words that are simplified already, such as 瞭望 and 慰藉; those words are on a short list and stay as they are.
+- **Simplified characters** — The model sometimes writes a traditional one. macOS's own conversion turns them into simplified ones. It spoils some words that are simplified already, such as 显著 and 瞭望, so characters of GB2312 stay as they are (decisions D9).
 - **Sandbox** — Plato starts it through `/usr/bin/sandbox-exec` with a profile that refuses the network, and every write but to macOS's folder of prepared graphics code (`com.apple.metal` in the user's cache folder). Without that folder each start takes 6 to 9 s, with it about 0.5 s. No sound goes there: its size does not change with recordings. Apple calls the command deprecated. If a later macOS drops it, the program does not start and the learner sees "Voice input isn't available."; Plato never runs `hear` without the sandbox.
 - **When it is loaded** — From the first part until the text is made. It takes about 2 GB of memory for that time and nothing after. Two devices at once run two programs.
 
@@ -83,7 +83,7 @@ Serves FR-004. Plato gives the program at most 50 words, picked when the recordi
 1. names from code, the latest first: in blocks of code, in code inside a sentence, and words of the learner's messages that look like a name (an underscore, `::`, a dot or a capital inside, or a digit), which is how a name in a pasted error is found. Of a block of code only identifiers count: no keyword of a language, none shorter than 3 letters, nothing from a comment or a string. The same word in a sentence, or in code inside one, does count (`await`, `go`, `ls`);
 2. then other English words of the chat, the latest first. Up to 3 English words in a row inside Chinese are one word, so `borrow checker` stays whole. A longer row is a sentence, and only what looks like a name is taken from it.
 
-Blocks of code fill at most 25 of the 50, unless the rest leaves places free. Otherwise a few examples would leave no room for a term that the teacher only talks about.
+Words that only blocks of code hold fill at most 10 places, also when places are left free (decisions D26). Otherwise names nobody says push out a term that the teacher only talks about.
 
 A word counts once, with the latest spelling. The words come from the `entry` rows of this chat alone. 50 usual words took 138 tokens. Long names from code take about 9 each, so then fewer fit, and the latest are the ones that stay.
 
@@ -159,10 +159,8 @@ No part of v3.1 is merged before v3's next update is out, the phone app's includ
 
 **Not known yet**
 
-- Whether the made-up word for a very short hum goes away with silence around the sound (T001).
 - The first recording after the computer starts, and after macOS is updated.
 - Whether the program can use the graphics chip when a LaunchAgent starts it (T001).
-- How Chromium's fake microphone is used in a test: a first try gave no sound (T003).
 - Whether the tab's `sessionStorage` is still there after iOS has closed the page's content (T004).
 - Whether the bar above the keyboard stays. It changes how the app looks, so it waits for a picture of both (T005).
 - Not tested before the release: a real phone's microphone, a real call, and free speech.

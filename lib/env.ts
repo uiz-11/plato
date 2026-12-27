@@ -33,6 +33,8 @@ export function startupProblems(env: Env = process.env): string[] {
   for (const problem of teacherProblems(env)) problems.push(problem)
   const service = serviceProblem(env)
   if (service) problems.push(service)
+  const speech = speechProblem(env)
+  if (speech) problems.push(speech)
   check(() => checkMs(env))
   return problems
 }
@@ -64,6 +66,20 @@ export function serviceProblem(env: Env = process.env): string | null {
   if (value !== "1") return `PLATO_SERVICE must be 1 or unset, got "${value}".`
   if (env.HOSTNAME !== "127.0.0.1")
     return `PLATO_SERVICE=1 needs HOSTNAME=127.0.0.1, so the service is not reachable on the network (got ${env.HOSTNAME ? `"${env.HOSTNAME}"` : "nothing"}).`
+  return null
+}
+
+/**
+ * `PLATO_SPEECH` stands in for the speech program in tests: a full path, started
+ * without the sandbox, so never by the service (v3.1 plan: Settings).
+ */
+export function speechProblem(env: Env = process.env): string | null {
+  const program = env.PLATO_SPEECH
+  if (!program) return null
+  if (!isAbsolute(program))
+    return `PLATO_SPEECH must be a full path, got "${program}".`
+  if (env.PLATO_SERVICE === "1")
+    return "PLATO_SPEECH must be unset with PLATO_SERVICE=1: it runs without the sandbox."
   return null
 }
 

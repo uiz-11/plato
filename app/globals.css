@@ -142,9 +142,16 @@
   --diagram-focus: #2f6fde;
   --diagram-focus-ground: rgb(47 111 222 / 25%);
   --diagram-quiet-ground: #ddd;
+  /* v3.1 wireframes A: the microphone while Plato listens, and while it waits. */
+  --voice: #e40014;
+  --voice-ground: #fde3e3;
+  --voice-off: #aaa;
 }
 
 .dark {
+  --voice: #ff8080;
+  --voice-ground: #4a1c1e;
+  --voice-off: #777;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -316,6 +323,44 @@
 /* A variable inside a string is not the string around it. */
 .plato-code .hljs-subst {
   color: var(--foreground);
+}
+
+/* A table of the teacher's (v3 FR-004): as wide as its words up to the column,
+   cells wrapping; what still does not fit scrolls sideways, the table alone. */
+.plato-table {
+  @apply my-3 max-w-full overflow-x-auto;
+  overscroll-behavior-x: contain;
+}
+.plato-table table {
+  border-collapse: collapse;
+  /* English words are not broken. */
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.plato-prose .plato-table :is(p, code) {
+  overflow-wrap: normal;
+}
+.plato-table :is(th, td) {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+.plato-table :is(th, td):last-child {
+  padding-right: 0;
+}
+.plato-table :is(th, td) > div {
+  min-width: 3.5rem;
+}
+/* A formula is not broken either. */
+.plato-table .katex {
+  white-space: nowrap;
+}
+.plato-table th {
+  @apply text-xs text-muted-foreground;
+  font-weight: 400;
+}
+.plato-table td {
+  border-top: 1px solid var(--border);
 }
 
 /* Plato's one focus style: full-strength ring, as thick as the stock

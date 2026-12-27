@@ -19,6 +19,10 @@ const NOT_LINES = [
     en: "Plato uses the camera to take pictures for your messages.",
   },
   {
+    section: "v3.1 F",
+    en: "Plato uses the microphone to turn your speech into text. The sound is handled only on your computer.",
+  },
+  {
     section: "B15",
     en: "Plato, ChatGPT, Tailscale, a subject’s own title, what the tutor writes, what the learner writes, ChatGPT’s own pages",
   },

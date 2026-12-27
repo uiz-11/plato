@@ -3,7 +3,12 @@
 // The box at the bottom of the chat (v3 wireframes A). It takes text at all
 // times; only Send waits.
 
-import { ArrowUpIcon, SquareIcon } from "lucide-react"
+import {
+  ArrowUpIcon,
+  LoaderCircleIcon,
+  MicIcon,
+  SquareIcon,
+} from "lucide-react"
 import {
   useCallback,
   useEffect,
@@ -15,6 +20,7 @@ import {
 } from "react"
 
 import { enterSends } from "@/components/plato/teacher/enter-sends"
+import type { VoiceView } from "@/components/plato/teacher/voice"
 import { useWords } from "@/components/plato/words"
 import { MAX_SAY } from "@/lib/teacher/limits"
 
@@ -23,6 +29,10 @@ const LINE_PX = 24
 const ONE_PX = 46
 const TOP_PX = 10
 const MAX_LINES = 5
+
+/** 0:08 */
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 
 const hasCursor = () => window.matchMedia("(hover: hover)").matches
 
@@ -35,6 +45,15 @@ export interface ChatBoxProps {
   /** The pictures cannot be sent yet. */
   waits: boolean
   onPaste: ClipboardEventHandler
+  /** The microphone (v3.1 FR-001). */
+  voice: Pick<VoiceView, "phase" | "seconds">
+  /** Plato can't be reached. */
+  voiceOff: boolean
+  onVoice: () => void
+  /** How often spoken text was added: each time the end of the text shows. */
+  spoken: number
+  /** An input method begins or ends a word. */
+  onWord: (unfinished: boolean) => void
   /** The button: Stop from the moment of sending until the answer ends. */
   stops: boolean
   /** Neither button can be pressed: Plato can't be reached, or nothing to do yet. */
@@ -50,6 +69,11 @@ export function ChatBox({
   pictures,
   waits,
   onPaste,
+  voice,
+  voiceOff,
+  onVoice,
+  spoken,
+  onWord,
   stops,
   off,
   onChange,
@@ -94,14 +118,23 @@ export function ChatBox({
     box.style.height = ""
   }, [])
   const pictured = !!pictures
-  useLayoutEffect(arrange, [arrange, draft, pictured])
+  const { phase } = voice
+  const hears = phase === "listening" || phase === "making"
+  useLayoutEffect(arrange, [arrange, draft, pictured, phase])
+  useLayoutEffect(() => {
+    const el = area.current
+    if (!el || !spoken) return
+    el.scrollTop = el.scrollHeight
+    if (document.activeElement === el)
+      el.setSelectionRange(el.value.length, el.value.length)
+  }, [spoken])
   // A narrower window breaks lines that fitted.
   useEffect(() => {
     window.addEventListener("resize", arrange)
     return () => window.removeEventListener("resize", arrange)
   }, [arrange])
 
-  const sendOff = off || waits || (!/\S/.test(draft) && !pictures)
+  const sendOff = off || waits || hears || (!/\S/.test(draft) && !pictures)
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!enterSends(e, hasCursor())) return
@@ -112,7 +145,8 @@ export function ChatBox({
   return (
     <div
       data-slot="chat-box"
-      className="group/box flex flex-wrap items-center rounded-3xl border bg-background focus-within:border-foreground/50 data-two:items-end"
+      data-hears={hears || undefined}
+      className="group/box relative flex flex-wrap items-center rounded-3xl border bg-background focus-within:border-foreground/50 data-two:items-end"
     >
       {pictures && (
         // Cut to the box's corners here only: the buttons' focus rings reach
@@ -132,10 +166,66 @@ export function ChatBox({
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
+        onCompositionStart={() => onWord(true)}
+        onCompositionEnd={() => onWord(false)}
         onFocus={arrange}
         onBlur={arrange}
-        className="min-w-0 flex-1 resize-none bg-transparent pt-[11px] text-base leading-6 outline-none group-data-two/box:order-first group-data-two/box:basis-full group-data-two/box:px-4 group-data-two/box:pt-2.5"
+        className="min-w-0 flex-1 resize-none bg-transparent pt-[11px] text-base leading-6 outline-none group-data-two/box:order-first group-data-two/box:basis-full group-data-two/box:px-4 group-data-two/box:pt-2.5 group-data-hears/box:not-group-data-two/box:placeholder:text-transparent"
       />
+      {hears && (
+        <p
+          aria-hidden
+          data-slot="chat-voice"
+          data-empty={draft === "" || undefined}
+          // In one row: in place of "Type a message", 6 right of the cursor,
+          // or 12 beside the text (D48). In two: right of the +, in the row
+          // 40 high.
+          className="pointer-events-none flex h-11 shrink-0 items-center gap-1.5 text-sm whitespace-nowrap tabular-nums not-group-data-two/box:not-data-empty:ml-3 group-data-two/box:-mt-1 not-group-data-two/box:data-empty:absolute not-group-data-two/box:data-empty:left-[50px]"
+        >
+          {phase === "listening" ? (
+            <>
+              <i className="size-2 rounded-full bg-(--voice)" />
+              {w["chat.listening"]} {clock(voice.seconds)}
+            </>
+          ) : (
+            w["chat.transcribing"]
+          )}
+        </p>
+      )}
+      {/* Read once, without the time. */}
+      <span role="status" className="sr-only">
+        {phase === "listening"
+          ? w["chat.listening"]
+          : phase === "making"
+            ? w["chat.transcribing"]
+            : ""}
+      </span>
+      <button
+        type="button"
+        data-slot="chat-microphone"
+        aria-label={
+          w[phase === "listening" ? "names.stopVoiceInput" : "names.voiceInput"]
+        }
+        // Not `disabled`: the keyboard keeps its place here (v3.1 D46).
+        aria-disabled={voiceOff || phase === "making" || undefined}
+        // The phone's keyboard stays as it is (wireframes B).
+        onPointerDown={(e) => e.preventDefault()}
+        onClick={() => {
+          if (!voiceOff && phase !== "making") onVoice()
+        }}
+        className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full focus-ring group-data-two/box:-mt-1 aria-disabled:text-(--voice-off)"
+      >
+        {phase === "making" ? (
+          <LoaderCircleIcon className="size-5 motion-safe:animate-spin" />
+        ) : (
+          <span
+            data-on={phase === "listening" || undefined}
+            className="flex size-8 items-center justify-center rounded-full data-on:bg-(--voice-ground) data-on:text-(--voice)"
+          >
+            <MicIcon className="size-5" />
+          </span>
+        )}
+      </button>
       <button
         type="button"
         aria-label={stops ? w["lesson.stop"] : w["lesson.send"]}
@@ -145,7 +235,7 @@ export function ChatBox({
         onPointerDown={(e) => e.preventDefault()}
         onClick={stops ? onStop : onSend}
         // In two rows it is at the bottom right, in a row 40 high.
-        className="group ml-auto flex size-11 shrink-0 items-center justify-center rounded-full focus-ring group-data-two/box:-mt-1"
+        className="group flex size-11 shrink-0 items-center justify-center rounded-full focus-ring group-data-two/box:-mt-1"
       >
         <span className="flex size-8 items-center justify-center rounded-full bg-foreground text-background group-disabled:bg-muted group-disabled:text-muted-foreground">
           {stops ? (

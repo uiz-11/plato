@@ -100,10 +100,10 @@ test("the keyboard reaches each control in the order it stands", async ({
   await box(page).fill("next")
   await page.locator("h1").click()
   // The header's menu comes first.
-  const names = await tab(page, 6)
+  const names = await tab(page, 7)
   expect(names.filter((n) => n !== "")).toContain("Latest messages")
   expect(names.join("|")).toMatch(
-    /Latest messages\|Add pictures\|Your message\|Send/
+    /Latest messages\|Add pictures\|Your message\|Voice input\|Send/
   )
   await page.getByRole("button", { name: "Latest messages" }).focus()
   await page.keyboard.press("Enter")

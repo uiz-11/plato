@@ -8,6 +8,7 @@ import { unified } from "unified"
 
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, subject } from "@/lib/db/schema"
+import { remarkTables } from "@/lib/words/remark-tables"
 
 /** The row is one line, cut by the page: no more of a long message is sent. */
 export const MAX_LINE = 200
@@ -29,10 +30,12 @@ export interface SubjectRow {
   last: LastLine | null
 }
 
-// The chat's own syntax (`prose.tsx`): a single $ is a dollar sign.
+// The chat's own syntax (`prose.tsx`): a single $ is a dollar sign, and a
+// table's marks are not words.
 const parser = unified()
   .use(remarkParse)
   .use(remarkMath, { singleDollarTextMath: false })
+  .use(remarkTables)
 
 /** The words of a node. A whole block of code or of formula has none. */
 function wordsIn(node: Nodes): string {
@@ -53,7 +56,14 @@ function wordsIn(node: Nodes): string {
     default: {
       if (!("children" in node)) return ""
       // The runs of a paragraph join as they are; blocks are set apart.
-      const apart = ["root", "blockquote", "list", "listItem"]
+      const apart = [
+        "root",
+        "blockquote",
+        "list",
+        "listItem",
+        "table",
+        "tableRow",
+      ]
       return (node.children as Nodes[])
         .map(wordsIn)
         .join(apart.includes(node.type) ? " " : "")
