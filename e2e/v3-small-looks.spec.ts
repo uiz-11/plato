@@ -31,6 +31,14 @@ test.describe("with messages that are there", () => {
   const TEXT = [
     // One character more each time, so some paragraph ends badly at any width.
     ...Array.from({ length: 30 }, (_, i) => `${SAID}${SAID.slice(i)}上？`),
+    // The last two are not in one node: one of them is bold.
+    ...[
+      "上，这叫做**满月**吗？",
+      "上，这叫做**满月**。",
+      "上，这叫满**月**",
+    ].flatMap((end) =>
+      Array.from({ length: 30 }, (_, i) => `${SAID}${SAID.slice(i)}${end}`)
+    ),
     "1. 日食只在新月那天才有，因为月亮要走到太阳和地球的中间\n2. 月食只在满月那天才有，**地球的影子这时候正好落在月亮上**",
     "| 名字 | 什么时候 |\n| --- | --- |\n| 月亮最亮的一天 | 在满月，从新月算起大约两周，整个晚上都能看得到它 |",
   ].join("\n\n")

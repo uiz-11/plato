@@ -2,7 +2,7 @@
 // keeps its last two Chinese characters on one line, by the rule titles
 // follow (`TAIL` in fit.tsx, D44). Text that ends in anything else is left alone.
 
-import type { Element, ElementContent, Root, Text } from "hast"
+import type { ElementContent, Root, Text } from "hast"
 import { visit } from "unist-util-visit"
 
 import { tailOf } from "./fit"
@@ -24,21 +24,78 @@ const INLINE = new Set(["strong", "em"])
 /** A longer run of marks may have to break, or it would widen the page. */
 const MAX_TAIL = 8
 
-/** The text a line ends with, and the element it is in. */
-function lastText(
-  parent: Element,
-  children: ElementContent[]
-): { parent: Element; text: Text } | null {
+/** The texts a line ends with, the last one first, up to code or a formula. */
+function lastTexts(children: ElementContent[], found: Text[] = []) {
   for (const child of [...children].reverse()) {
-    if (child.type === "text") {
-      if (child.value.trim() === "") continue
-      return { parent, text: child }
-    }
-    if (child.type === "element" && INLINE.has(child.tagName))
-      return lastText(child, child.children)
-    return null
+    if (child.type === "text") found.push(child)
+    else if (child.type === "element" && INLINE.has(child.tagName)) {
+      // Code inside bold words ends the run too.
+      if (!lastTexts(child.children, found).whole)
+        return { found, whole: false }
+    } else return { found, whole: false }
   }
-  return null
+  return { found, whole: true }
+}
+
+const lengthOf = (node: ElementContent): number =>
+  node.type === "text"
+    ? node.value.length
+    : node.type === "element"
+      ? node.children.reduce((n, c) => n + lengthOf(c), 0)
+      : 0
+
+/** `children` in two, the second with the last `size` characters. Bold words are bold in both. */
+function cut(
+  children: ElementContent[],
+  size: number
+): [ElementContent[], ElementContent[]] {
+  const head = [...children]
+  const end: ElementContent[] = []
+  while (size > 0) {
+    const last = head.pop()!
+    const length = lengthOf(last)
+    if (length <= size) {
+      end.unshift(last)
+      size -= length
+      continue
+    }
+    if (last.type === "text") {
+      head.push({ type: "text", value: last.value.slice(0, -size) })
+      end.unshift({ type: "text", value: last.value.slice(-size) })
+    } else if (last.type === "element") {
+      const [before, after] = cut(last.children, size)
+      head.push({ ...last, children: before })
+      end.unshift({ ...last, children: after })
+    }
+    size = 0
+  }
+  return [head, end]
+}
+
+/** The last `tail` characters before `space` in a no-wrap span, inside the bold words when all of them are there. */
+function keep(
+  children: ElementContent[],
+  tail: number,
+  space: number
+): ElementContent[] {
+  const last = children.at(-1)
+  if (last?.type === "element" && space === 0 && lengthOf(last) >= tail)
+    return [
+      ...children.slice(0, -1),
+      { ...last, children: keep(last.children, tail, 0) },
+    ]
+  const [rest, spaces] = cut(children, space)
+  const [head, kept] = cut(rest, tail)
+  return [
+    ...head,
+    {
+      type: "element",
+      tagName: "span",
+      properties: { className: ["whitespace-nowrap"] },
+      children: kept,
+    },
+    ...spaces,
+  ]
 }
 
 export function keepTails() {
@@ -51,31 +108,18 @@ export function keepTails() {
           c.type === "element" &&
           ["p", "ul", "ol", "pre", "blockquote", "table"].includes(c.tagName)
       )
-      const last = lastText(
-        el,
-        block < 0 ? el.children : el.children.slice(0, block)
-      )
-      if (!last) return
-      const { parent, text } = last
-      const words = text.value.trimEnd()
+      const own = block < 0 ? el.children : el.children.slice(0, block)
+      const text = lastTexts(own)
+        .found.reverse()
+        .map((t) => t.value)
+        .join("")
+      const words = text.trimEnd()
       const tail = tailOf(words)
       if (tail === "" || tail.length > MAX_TAIL) return
-      const space = text.value.slice(words.length)
-      const kept: ElementContent[] = [
-        { type: "text", value: words.slice(0, words.length - tail.length) },
-        {
-          type: "element",
-          tagName: "span",
-          properties: { className: ["whitespace-nowrap"] },
-          children: [{ type: "text", value: tail }],
-        },
-        { type: "text", value: space },
+      el.children = [
+        ...keep(own, tail.length, text.length - words.length),
+        ...(block < 0 ? [] : el.children.slice(block)),
       ]
-      parent.children.splice(
-        parent.children.indexOf(text),
-        1,
-        ...kept.filter((c) => c.type !== "text" || c.value !== "")
-      )
     })
   }
 }

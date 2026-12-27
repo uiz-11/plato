@@ -164,6 +164,30 @@ describe("the last characters of a line of Chinese", () => {
     )
   })
 
+  it("takes the character before from the words before, bold or not", () => {
+    const span = (s: string) => `<span class="whitespace-nowrap">${s}</span>`
+    for (const [said, end] of [
+      [
+        "这叫做**满月**吗？",
+        `这叫做<strong>满</strong>${span("<strong>月</strong>吗？")}`,
+      ],
+      ["它叫**满月**。", `它叫${span("<strong>满月</strong>。")}`],
+      ["它叫满**月**", `它叫${span("满<strong>月</strong>")}`],
+      [
+        "它叫***满月***吗",
+        `满</strong></em>${span("<em><strong>月</strong></em>吗")}`,
+      ],
+      ["- 它叫**满月**吗\n  - 对的", span("<strong>月</strong>吗")],
+    ])
+      expect(html(said), said).toContain(end)
+  })
+
+  it("does not reach over code or a formula", () => {
+    expect(html("看 `moon` 呢？")).toContain("<code>moon</code>")
+    expect(kept("看 `moon` 呢？")).toEqual(["呢？"])
+    expect(kept("看**一下 `moon`**呢？")).toEqual(["呢？"])
+  })
+
   it("leaves English, code, formulas and a long run of marks alone", () => {
     for (const s of [
       "The end of it.",
