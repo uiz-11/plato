@@ -29,7 +29,10 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - SC-003's lines on the keyboard, in the Simulator.
   - A press and a typed answer in a chat of 200 messages, at its end, with 4 options of 40 wide at 320 px, where folding takes away the most: the question moves by at most 1 px. Its place is read once for each frame, from before the press until 1 s after the answer's end, in a task that a `requestAnimationFrame` queues: it then runs after the page's `ResizeObserver`, on what is painted. The test first shows that frames were read all along, and that the content without the space got shorter by more than 100 px. Without the space the test fails.
   - SC-004's two quick presses on one option, and the press whose answer is lost and which is then repeated.
-  - If v3.1 is merged: options cannot be pressed while Plato listens or makes the text. If it is not, v3.1's last task gets this line.
+  - While Plato listens and while it makes the text, the options are grey, and a press on one sends nothing. When the teacher finishes in that time, they show at once, in grey. Once the text is in the box, once nothing was heard, and once voice input failed, they look as before, and a press sends.
+  - After talking, nothing has been sent and the text is in the box (A8). A press on an option then sends the option alone, once, and the spoken text stays in the box.
+  - A press takes away the lines above the box that **Send** takes away: one of voice input, and in another run one about pictures. Each is shown first.
+  - A line above the box comes and goes in a chat at its end: the last option is whole above the box and the line each time (E4). A chat that is not at its end does not move. With the window at its full height, and at the height an open keyboard leaves. The test first shows that the line made the room for the chat smaller. Once also in the Simulator, with the keyboard open: there the learner can scroll up to the question.
   - The teacher's tool names the field, with the limits of FR-001 in it. A test compares the numbers in its words with those the check uses.
 
 ## Phase 2 — Changing pages
@@ -40,6 +43,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The browser's forward to a chat, with the answer held for 3 s: the frame with the subject's name, then the loading state, then the content. Once also after a reload.
   - The loading state, and the page after 5 s without an answer, are as wireframes C says: the places, the grey **+** and "Type a message", unsent text in its own colour, and a box that does not move.
   - During the hold on the way to Subjects, on the phone and on the computer, one by one: Settings opens, and Subjects does not come over it later; **+** makes one subject and opens its chat; the light and dark button works. The chat that was left never shows in between.
+  - The microphone in the frame: with the answer held, a press on it does not ask for the microphone, and it looks as in v3.1. After 5 s it has the disabled grey of v3.1's wireframes, A. When the messages are there, the same press starts listening.
   - A new subject: the page stays as it is until Plato has made it, then the frame shows.
   - The frame and the page it stands for have the same pixels in the header, the box and the shell, at each width, in light and dark. One exception: with unsent text, **Send** is grey in the frame.
   - While the frame shows, Tab reaches nothing of the page under it.

@@ -62,7 +62,7 @@ So of two presses, or a press and a typed message, the first counts, with no new
 
 Serves FR-002, FR-003 and FR-005. All of it is worked out from the entries, by one function with unit tests:
 
-- Options are **open** when no learner message follows them. Then they are buttons, and they can be pressed when **Send** could send something: Plato is reached, nothing is being sent or written, no picture is being added, and, once v3.1 is there, Plato is not listening or making the text. Whichever of v3.1 and v3.2 merges second adds that line and its test.
+- Options are **open** when no learner message follows them. Then they are buttons, and they can be pressed when **Send** could send something: Plato is reached, nothing is being sent or written, no picture is being added, and Plato is not listening or making the text.
 - Otherwise they are **folded**. The pressed one is the `option` of the first learner message after them, if it names them.
 - While a press is on its way, the pressed one is marked and all are grey.
 
