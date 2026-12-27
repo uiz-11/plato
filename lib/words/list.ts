@@ -690,6 +690,30 @@ export const LIST = {
   // they were keep their keys above.
   "chat.teacher": line("Title", "Teacher", "老师"),
   "chat.typeAMessage": line("State", "Type a message", "输入消息"),
+  "chat.listening": line("State", "Listening", "正在聆听"),
+  "chat.transcribing": line("State", "Transcribing…", "正在识别…"),
+  "chat.microphoneBlockedPhone": line(
+    "Message",
+    "Microphone blocked. Allow it in Settings.",
+    "未获得麦克风权限，请在“设置”中开启"
+  ),
+  "chat.microphoneBlockedBrowser": line(
+    "Message",
+    "Microphone blocked. Allow it in your browser.",
+    "未获得麦克风权限，请在浏览器设置中开启"
+  ),
+  "chat.noMicrophone": line("Message", "No microphone found.", "未找到麦克风"),
+  "chat.nothingHeard": line("Message", "Nothing was heard.", "未识别到语音"),
+  "chat.voiceUnavailable": line(
+    "Message",
+    "Voice input isn’t available.",
+    "语音输入暂不可用"
+  ),
+  "chat.voiceInterrupted": line(
+    "Message",
+    "Voice input was interrupted.",
+    "语音输入已中断"
+  ),
   "chat.copy": line("Button", "Copy", "复制"),
   "chat.copied": line("State", "Copied", "已复制"),
   "chat.terminal": line("Title", "Terminal", "终端"),
@@ -785,6 +809,8 @@ export const LIST = {
   "names.addPictures": line("Button", "Add pictures", "添加图片"),
   "names.removePicture": line("Button", "Remove picture", "移除图片"),
   "names.openPicture": line("Button", "Open picture", "查看图片"),
+  "names.voiceInput": line("Button", "Voice input", "语音输入"),
+  "names.stopVoiceInput": line("Button", "Stop voice input", "停止语音输入"),
   "names.latestMessages": line("Button", "Latest messages", "回到最新消息"),
   "names.backToSubjects": line("Button", "Back to Subjects", "返回课程列表"),
 }

@@ -40,18 +40,19 @@ All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-stor
 - **D20** (T002) A part is `POST ?recording=<r>&part=<n>`, with `&last=1` on the last one. The body is the sound alone, as `application/octet-stream`: 16 kHz, one channel, signed 16-bit little-endian. `<r>` is made by the page for each recording (`crypto.randomUUID()`; 8 to 64 letters, digits and `-`). `<n>` counts from 0. The page sends the next part only after the answer to the one before. A part is at most 256 KiB (8 s), so a page that fell behind sends what it has in several. The last part may be empty. Why the address: the body stays raw sound, and no header of our own is needed.
 - **D21** (T002) The answers, the first that applies:
 
-  | Case | Status | Body |
-  | --- | --- | --- |
-  | The passcode is missing or old | 401 | `{"error":"Unlock Plato first"}` |
-  | The subject is gone, also while the text was made | 404 | `{"error":"No such chat"}` |
-  | A part that cannot be read: no `recording`, a bad `part`, over 256 KiB | 400 | `{"error":"Bad part"}` |
-  | The recording has ended, was given up, or this part is out of order (which ends it) | 404 | `{"error":"No such recording"}` |
-  | The speech program is missing, did not start or failed | 200 | `{"state":"failed"}` |
-  | Go on | 200 | `{"state":"listening"}` |
-  | The last part: nothing heard | 200 | `{"state":"nothing"}` |
-  | The last part: the text | 200 | `{"state":"text","text":"…"}`, never empty |
+  | Case                                                                                | Status | Body                                       |
+  | ----------------------------------------------------------------------------------- | ------ | ------------------------------------------ |
+  | The passcode is missing or old                                                      | 401    | `{"error":"Unlock Plato first"}`           |
+  | The subject is gone, also while the text was made                                   | 404    | `{"error":"No such chat"}`                 |
+  | A part that cannot be read: no `recording`, a bad `part`, over 256 KiB              | 400    | `{"error":"Bad part"}`                     |
+  | The recording has ended, was given up, or this part is out of order (which ends it) | 404    | `{"error":"No such recording"}`            |
+  | The speech program is missing, did not start or failed                              | 200    | `{"state":"failed"}`                       |
+  | Go on                                                                               | 200    | `{"state":"listening"}`                    |
+  | The last part: nothing heard                                                        | 200    | `{"state":"nothing"}`                      |
+  | The last part: the text                                                             | 200    | `{"state":"text","text":"…"}`, never empty |
 
   A program that fails between two parts is told to the next one. Why `failed` is not an error status: the page must tell it from "Plato cannot be reached", which is a request that fails, has no answer, or gets a status 500 or above.
+
 - **D22** (T002) `GET` answers 200 `{"ready":true}` or `{"ready":false}` (also 401 and 404 as above). Ready means that the model and the program that `scripts/speech/pins` name are both in `speech/`; with `PLATO_SPEECH`, that this file is there. It says nothing about whether they work: that shows as `failed` at the first part. It counts as the learner being there, as the plan says of the tap.
 - **D23** (T002) A page that gives up sends `DELETE ?recording=<r>`, with `keepalive` so that it also goes from a page that is closing. The answer is 200 `{"state":"ended"}`, also for a recording that is over or was never there, and a part of that recording that arrives later gets "No such recording". The page may abort its pending request too, but that alone is not relied on: between two parts there is no request to drop. A page that just goes away is covered by the plan's 10 s and 35 s.
 
@@ -63,3 +64,23 @@ All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-stor
   - `speechGot(chatId)` gives, for each recording of the chat in the order they started: `{ recording, words, bytes, sha256, pid, closed }`. `bytes` counts the sound, without the line of words, and grows while it arrives; `sha256` is of the sound and is set when the input closes (`closed`).
 
   A missing model cannot be made this way without touching the other tests: a page test answers the `GET` itself (`page.route`), and T002's unit tests cover the server's side.
+
+## T003 — The microphone in the chat
+
+- **D40** (T003) A test plays a recording by putting its own `getUserMedia` into the browser before the page loads (`e2e/microphone.ts`): it gives the page a sound stream of the test's own instead of the microphone's. It works the same in Chromium and in WebKit, and no test opens a real microphone. Plato's code has no hook for it, so there is none to be left on in the real app. The Simulator's way is T004's.
+- **D41** (T003) The page is in the phone app when it finds what D61 names. With an app from before this release, a tap shows "Voice input isn't available." and asks for nothing.
+- **D42** (T003) The sound is taken by an `AudioContext` of 16 kHz, made after the microphone is allowed, so the browser does the conversion. The browser's own treatment of a voice (echo, noise, loudness) stays as it is by default.
+- **D43** (T003) The page goes by the sound that came in and not by a clock: "Listening" and its time start with the first of it, a second is 16,000 samples, and listening stops at 120 s of it. A page in the background slows its clocks, but not its sound. If no sound comes within 5 s of **Allow**, the microphone does not work, and the page shows "Voice input isn't available."
+- **D44** (T003) What the page does with an answer that is none of the three states of D21:
+
+  | Answer                  | The page                                                                                     |
+  | ----------------------- | -------------------------------------------------------------------------------------------- |
+  | No such chat            | leaves the chat, as v3 does                                                                  |
+  | No such recording       | shows "Voice input was interrupted.": Plato was started anew, or the computer slept          |
+  | 401                     | goes to the passcode, as v3 does. Back in the chat, it says that voice input was interrupted |
+  | 500 or above, no answer | "Can't reach Plato…"                                                                         |
+  | Anything else           | shows "Voice input isn't available."                                                         |
+
+- **D45** (T003) A box holds at most 10,000 characters, as v3 says. Spoken text that goes past that is cut there, as pasted text is.
+- **D46** (T003) While the text is made or Plato can't be reached, the microphone is `aria-disabled` and not `disabled`: it does nothing, but somebody who uses the keyboard keeps their place on it.
+- **D47** (T003) On a phone's browser, going to another app ends a recording as it does in the phone app. A phone is a device without a pointer that can hover, as everywhere in the chat.
