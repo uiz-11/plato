@@ -62,7 +62,7 @@ As a learner, I want the teacher to know that a lesson or a review is over, so t
 - **FR-001** — Subjects MUST show **Reviews** above all subjects, also when there is no subject. It says one of three things: that there is something to review today, that the learner has reviewed today, or that nothing is due today. It says nothing about how many reviews are due or for how long.
   - From the beginning of a review until the next learning day, it says that the learner has reviewed today, also when another review is due.
   - A review is due when its next date is today or earlier, in the teacher's review file of any subject that the learner has. "Today" is the current learning day, which starts at 04:00, as in v1.6 FR-009.
-  - The file is a plain table. Its first line is the heading, `知识点 | 上次日期 | 结果 | 间隔 | 下次日期 | 出自哪节`. Each other line that is not empty is one row with the same six cells. The fifth cell holds the next date.
+  - The file is a plain table. Its first line is the heading, `知识点 | 上次日期 | 结果 | 间隔 | 下次日期 | 出自哪节`. Each other line that is not empty is one row with the same six cells. A line right under the heading that holds only `-`, `:`, `|` and spaces is part of the heading, not a row. The fifth cell holds the next date.
   - A date is written as `2027-01-08`. A row with `-` in its place is not due. A row with anything else there, or with nothing, is due. So is a file that is there and cannot be read. A first line that is not the heading counts as a row. A subject without a file has nothing due.
   - Plato reads these files and never writes them. It keeps no copy. From these files, the page is told only which of the three things to say, and whether **Start** shows.
   - A change in a file shows the next time Subjects or **Reviews** is opened.
@@ -129,7 +129,7 @@ As a learner, I want the teacher to know that a lesson or a review is over, so t
 With the scripted teacher and a clock that the test sets, in Chromium and WebKit, on the computer and at 390 and 320 px, unless a line says otherwise.
 
 - **SC-001** — **Reviews** is above the subjects, with none, one and 20 of them, and the subjects are in the same order as before.
-  - The files have the form of FR-001. The heading alone never makes a review due.
+  - The files have the form of FR-001. The heading alone never makes a review due, also with a line of dashes under it.
   - Each of these alone makes a review due: a next date of yesterday, one of today, a row that has a word as its date, a row without a date, a row in place of the heading, and a file that cannot be opened.
   - None of these does: a next date of tomorrow, `-`, a file with only its heading and empty lines, no file, and a row due today in the folder of a subject that was deleted.
   - At 03:59 a review dated today is not due. At 04:00 it is, when the page is opened next.
