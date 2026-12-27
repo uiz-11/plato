@@ -189,7 +189,11 @@ describe("the list of subjects (T008)", () => {
     ["diagram", "diagram" as const, "boxes"],
     ["code", "text" as const, "```rust\nfn main() {}\n```"],
     ["formula", "text" as const, "$$\nx = 1\n$$"],
-    ["table", "text" as const, "| Type | Fits |\n|---|---|\n| `half` | $$n$$ |"],
+    [
+      "table",
+      "text" as const,
+      "| Type | Fits |\n|---|---|\n| `half` | $$n$$ |",
+    ],
   ])("says %s when the answer has no words", (word, kind, text) => {
     chat("a")
     const before = turnOf("a")
