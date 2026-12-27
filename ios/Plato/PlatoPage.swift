@@ -13,6 +13,8 @@ protocol PlatoPageDelegate: AnyObject {
   func pageAsksForCheck(_ page: PlatoPage)
   /// iOS closed the page's web content, so nothing is on screen: the page waits for [resume] (D50).
   func pageLostItsContent(_ page: PlatoPage)
+  /// v3.1 D60: the page starts voice input, or is done with it.
+  func page(_ page: PlatoPage, voice: Bool)
   /// A link of Plato's that opens a new tab.
   func page(_ page: PlatoPage, opensNewTab url: URL)
 }
@@ -65,12 +67,17 @@ final class PlatoPage: UIView {
   init(home: URL) {
     self.home = home
     let configuration = WKWebViewConfiguration()
+    #if DEBUG
+      // v3.1 D65: a test never opens the Mac's microphone.
+      if Self.isTest { configuration.preferences.setValue(true, forKey: "mockCaptureDevicesEnabled") }
+    #endif
     let content = configuration.userContentController
     web = WKWebView(frame: .zero, configuration: configuration)
     super.init(frame: .zero)
     addScripts()
     content.add(WeakHandler(self), name: PageScript.handler)
     web.navigationDelegate = self
+    web.uiDelegate = self
     web.allowsLinkPreview = false
     #if DEBUG
       web.isInspectable = true
@@ -105,6 +112,7 @@ final class PlatoPage: UIView {
       content.addUserScript(WKUserScript(source: source, injectionTime: time, forMainFrameOnly: true))
     }
     add(PageScript.watchFetch, .atDocumentStart)
+    add(PageScript.platoApp, .atDocumentStart)
     add(PageScript.language, .atDocumentEnd)
     if let boxBottom { add(PageScript.boxBottom(boxBottom), .atDocumentStart) }
   }
@@ -361,9 +369,14 @@ extension PlatoPage: WKNavigationDelegate {
 extension PlatoPage: WKScriptMessageHandler {
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isSameOrigin(as: home) == true else { return }
-    // v2.1 D50: a string is about a fetch (D44); an object tells the page's language (D51); anything else is dropped.
+    // v2.1 D50: a string is about a fetch (D44); an object tells voice input (v3.1 D60) or the page's language (D51);
+    // anything else is dropped.
     if message.body is String {
       delegate?.pageAsksForCheck(self)
+      return
+    }
+    if let voice = (message.body as? [String: Any])?["voice"] as? Bool {
+      delegate?.page(self, voice: voice)
       return
     }
     let told = (message.body as? [String: Any])?["language"]
@@ -373,6 +386,32 @@ extension PlatoPage: WKScriptMessageHandler {
     }
     Words.keep(language)
     Trace.add("language", ["language": language.rawValue])
+  }
+}
+
+extension PlatoPage: WKUIDelegate {
+  #if DEBUG
+    fileprivate static var isTest: Bool { ProcessInfo.processInfo.environment["PLATO_TEST_ADDRESS"] != nil }
+  #endif
+
+  /// v3.1 D63: the app answers for the page, so WebKit does not ask the learner a second time.
+  func webView(
+    _ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
+    type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
+  ) {
+    var granted = MicrophoneRule.grants(
+      microphoneAlone: type == .microphone, mainFrame: frame.isMainFrame, scheme: origin.`protocol`, host: origin.host,
+      port: origin.port, home: home)
+    #if DEBUG
+      // D65: a test that did not get the mock devices would record with the Mac's.
+      if Self.isTest, webView.configuration.preferences.value(forKey: "mockCaptureDevicesEnabled") as? Bool != true {
+        granted = false
+      }
+      // A test's way to the line of a microphone that is not allowed.
+      if Self.isTest, ProcessInfo.processInfo.environment["PLATO_TEST_REFUSE_MICROPHONE"] != nil { granted = false }
+    #endif
+    Trace.add("media", ["main": String(frame.isMainFrame), "port": String(origin.port), "granted": String(granted)])
+    decisionHandler(granted ? .grant : .deny)
   }
 }
 
