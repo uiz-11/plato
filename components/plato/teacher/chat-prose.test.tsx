@@ -1,10 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
-
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
-import { Prose, proseTree } from "@/components/plato/tutor/prose"
+import { Prose, proseTree } from "@/components/plato/teacher/prose"
 
 import { ChatProse, source } from "./chat-prose"
 
@@ -55,22 +52,12 @@ describe("a block of code in the chat", () => {
   })
 })
 
-describe("lessons look as before (T005)", () => {
+describe("prose with no block of its own (T005)", () => {
   it("draws a plain block, with no bar and no colours", () => {
     expect(
       renderToStaticMarkup(<Prose>{fence("rust", "let x = 1")}</Prose>)
     ).toBe(
       '<div class="plato-prose"><pre><code class="language-rust">let x = 1\n</code></pre></div>'
     )
-  })
-
-  it("loads no colouring: nothing of a lesson imports the chat's code (D81)", () => {
-    const dir = join(process.cwd(), "components/plato/tutor")
-    const files = readdirSync(dir).filter((f) => !f.includes(".test."))
-    expect(files).toContain("prose.tsx")
-    for (const f of files)
-      expect(readFileSync(join(dir, f), "utf8"), f).not.toMatch(
-        /from "[^"]*(teacher\/|lowlight|highlight)/
-      )
   })
 })

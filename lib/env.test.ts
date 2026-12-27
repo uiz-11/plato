@@ -39,23 +39,6 @@ describe("startupProblems", () => {
     ).toEqual([])
   })
 
-  it("refuses the tutor's silence limit outside tests (v2 D8)", () => {
-    expect(
-      startupProblems({ ...production(), PLATO_TUTOR_SILENCE_MS: "300" })
-    ).toEqual([
-      "PLATO_TUTOR_SILENCE_MS is set without PLATO_TEST_HOOKS=1. It is for tests only; unset it.",
-    ])
-    const tests = { ...production(), PLATO_TEST_HOOKS: "1" }
-    expect(
-      startupProblems({ ...tests, PLATO_TUTOR_SILENCE_MS: "300" })
-    ).toEqual([])
-    expect(
-      startupProblems({ ...tests, PLATO_TUTOR_SILENCE_MS: "abc" })
-    ).toEqual([
-      'PLATO_TUTOR_SILENCE_MS must be a whole number of milliseconds, got "abc"',
-    ])
-  })
-
   it("passes development with nothing set", () => {
     expect(startupProblems({ NODE_ENV: "development" })).toEqual([])
   })

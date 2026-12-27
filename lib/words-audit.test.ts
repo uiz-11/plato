@@ -35,7 +35,7 @@ const EXCEPTIONS: { file: string; has?: string; why: string }[] = [
     why: "the upgrade names the v1.6 tables and folders it copies and removes",
   },
   {
-    file: "lib/tutor/web.ts",
+    file: "lib/chat/web.ts",
     why: "the User-Agent sent to websites; kept whole by the plan",
   },
 ]
@@ -73,7 +73,7 @@ describe("the words Plato shows", () => {
     const files = [...liveFiles(ROOT, new Map(), false).files.keys()]
     expect(files).toContain("app/(shell)/page.tsx")
     expect(files).toContain("lib/words/list.ts")
-    expect(files).toContain("lib/tutor/failure.ts")
+    expect(files).toContain("lib/chat/same-page.ts")
     // A removed route's component is nobody's.
     expect(files).not.toContain("components/plato/course-card.tsx")
     // With start-up, the files only `await import(...)` reaches are read too.
@@ -165,7 +165,7 @@ const WORDS_EXCEPTIONS: { file: string; text: string; why: string }[] = [
     why: "B15: the app's name",
   },
   ...[
-    "components/plato/tutor/use-presence.ts",
+    "components/plato/teacher/use-presence.ts",
     "components/plato/teacher/new-subject.tsx",
     "components/plato/clear-gone-drafts.tsx",
     "components/plato/teacher/use-chat-send.ts",
@@ -204,14 +204,14 @@ describe("the English of the app's own strings (D31)", () => {
     const all = shown()
     const files = new Set(all.map((s) => s.file))
     const at = (p: string) => all.filter((s) => s.place === p).length
-    // Measured at the switch-over: 54 files read, 7 with a string; a 4, b 2, c 1, e 5 (d has no literal
+    // Measured after the old code went: 61 files read, 8 with a string; a 4, b 2, c 1, e 6 (d has no literal
     // in the code: the toasts read the list; its case is the mutation below).
     expect(liveFiles(ROOT, undefined, false).files.size).toBeGreaterThanOrEqual(
-      Math.ceil(0.9 * 173)
+      Math.ceil(0.9 * 152)
     )
     expect(
       [...liveFiles(ROOT, undefined, false).files.keys()].filter(SCOPE).length
-    ).toBeGreaterThanOrEqual(Math.ceil(0.9 * 54))
+    ).toBeGreaterThanOrEqual(Math.ceil(0.9 * 61))
     expect(files.size).toBeGreaterThanOrEqual(6)
     expect(at("a")).toBeGreaterThanOrEqual(Math.ceil(0.9 * 4))
     expect(at("b")).toBeGreaterThanOrEqual(Math.ceil(0.9 * 2))

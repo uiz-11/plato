@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation"
 
-import { Prose } from "@/components/plato/tutor/prose"
+import { Prose } from "@/components/plato/teacher/prose"
 import { testHooksEnabled } from "@/lib/test-hooks"
 import { aboutZh, dayZh } from "@/lib/words/format"
 import { keepEnd, Nowrap } from "@/lib/words/fit"

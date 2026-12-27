@@ -31,7 +31,6 @@ import { Seed } from "./seed"
 const ROOT = join(import.meta.dirname, "..")
 const BASE_PORT = Number(process.env.E2E_PORT ?? 3100)
 const PORT = BASE_PORT + 5
-const FAKE = `http://127.0.0.1:${BASE_PORT + 2}`
 const BASE = `http://127.0.0.1:${PORT}`
 const DAY = 24 * 60 * 60 * 1000
 const stamp = (at: number) =>
@@ -79,7 +78,6 @@ async function start({ service = true, zone = "UTC" }: Opts = {}) {
       PLATO_TIME_ZONE: zone,
       PLATO_TEST_HOOKS: "1",
       PLATO_BACKUP_CHECK_MS: "500",
-      PLATO_CHATGPT_FAKE_URL: FAKE,
       PLATO_CREDENTIALS_DIR: join(data, "credentials"),
       // The worker looks every second, so a staged upgrade is applied soon.
       PLATO_WORKER_TICK_MS: "1000",

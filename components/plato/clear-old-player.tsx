@@ -2,7 +2,7 @@
 
 import { useEffect } from "react"
 
-import { clearOldPlayerKeys } from "@/lib/tutor/old-player-keys"
+import { clearOldPlayerKeys } from "@/lib/chat/old-player-keys"
 
 /**
  * The first v2 page opened on a device removes what the old player kept in

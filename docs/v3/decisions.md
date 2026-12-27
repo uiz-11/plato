@@ -312,7 +312,19 @@ The page's half:
 
 - **D125** Code of the old pages that no page reaches any more stays for T010 only where a test still uses it. `lib/unused-files.test.ts` lists each such file with one test that reaches it, and fails when a page, a route or the start reaches one, or when that test no longer does. The pages' components, and the files no test used, are deleted here. Why: the old code's tests build their data with it, and it goes with them.
 
+## T010 — The old code
+
+- **D130** The live code first stops calling into the old code, and then the old code goes with its tests. A call that only reached work nothing starts in v3 is removed: stopping the old calls and jobs of a deleted subject, closing lookups at a restart, and the citations in a lesson's state. What the chat still does moves next to it: the learner's presence, and naming the subject. Tables, columns and migrations stay as they are. A test of something that stays builds its rows itself, without the old seed.
+- **D131** What is still used moves out of the folders named `tutor`: `lib/tutor` to `lib/chat`, and `components/plato/tutor` into `components/plato/teacher`. The move is a commit of its own, with nothing but paths and the comments that name them. The two settings files that `lib/env.ts` imports stay until they go with the other old settings.
+- **D132** With the old code go its settings (`PLATO_TUTOR_SILENCE_MS`, `PLATO_TUTOR_INPUT_LIMIT`, `PLATO_TUTOR_USAGE_CAP`, `PLATO_CHATGPT_FAKE_URL`), the fake ChatGPT the tests started, and the Agents SDK. `PLATO_CREDENTIALS_DIR` stays: a start still removes v2's sign-in files from that folder (D116), and the function that finds it moves next to the removal.
+
 ## T011 — The Docker files
 
 - **D135** CI's checks on the image that had nothing to do with Docker are now one spec, `e2e/built-server.spec.ts`, which starts the built server itself with only what a real start needs, so none of the test hooks. It runs in CI's e2e job, and backs up and restores with the scripts the build ships. The addresses of the tests are read from `app/api/test` and `app/test`, so a new one is checked too. Why: CI's old list named one of them.
 - **D136** Two checks of the image are gone, not moved. `/dev/preview/...` answering 404: the route went with the courses, so nothing could turn the check red, and `v2-switch.spec.ts` still asks for it. `tutor/*.md` being in the image: no page, route or start of v3 reads them, and T010 removes them.
+
+## Tables in the teacher's answers (FR-004)
+
+- **D137** Only GFM's table is read, with `micromark-extension-gfm-table` and `mdast-util-gfm-table`, by the chat and by the line in the list of subjects alike (there the cells are set apart by spaces). The whole of `remark-gfm` would also change how `~~x~~`, addresses and footnotes show. A row with more cells than the header gets a column for each, with an empty header: the HTML step draws as many columns as the table's `align` has, so it is made as long as the longest row. Why: joining them into the last cell would show the table's own `|`.
+- **D138** A table sits in a frame of its own, which alone scrolls sideways when the columns do not fit, and which can be reached by keyboard only then. A cell's words sit in a block at least 56 px wide, since browsers do not keep a `min-width` on a cell. English words, inline code and formulas are not broken in a cell.
+- **D139** The description of `write_page` says that a table is fine where things are compared, that cells should be short, to leave a blank line after a table (a line right under it becomes a row), and to write `\|` for a `|` in a cell and `\vert` in a formula. Why: the screen is narrow, and a bare `|` starts a new cell.

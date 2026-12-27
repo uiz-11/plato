@@ -15,7 +15,6 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
 
-import { REGISTRATION_STATES, type RegistrationState } from "../chatgpt/state"
 import { LANGUAGES, type Language } from "../words/languages"
 // Relative, not `@/`: these are values, and drizzle-kit resolves only relative
 // imports. Type-only `@/` imports are erased before it runs.
@@ -56,6 +55,13 @@ export const settings = sqliteTable(
 // v1.1: the ChatGPT connection (spec FR-001–FR-005). Tokens never live here:
 // they are in protected files keyed by registration id, so a backup of this
 // database carries no credentials (plan: Deployment and restore).
+
+const REGISTRATION_STATES = [
+  "ready",
+  "needs_reconnecting",
+  "not_eligible",
+] as const
+type RegistrationState = (typeof REGISTRATION_STATES)[number]
 
 /** A saved account and workspace sign-in. The learner can keep several. */
 export const chatgptRegistration = sqliteTable(
