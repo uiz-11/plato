@@ -1,6 +1,6 @@
 # v3.1 release check
 
-**Result:** the computer and the phone app pass what was run. SC-002 gives 7 of 10, which meets its limit of 7. SC-003 has not been run yet: it is run after the upgrade.
+**Result:** the computer and the phone app pass what was run. SC-002 gives 7 of 10, which meets its limit of 7. SC-003 passes on a test copy on the maintainer's computer; its second run, right after the computer next starts, is not done.
 
 ## The computer
 
@@ -21,6 +21,15 @@
 
 **Checked again at `58a0cb9e`,** the commit to install: `e2e/v31-microphone.spec.ts` and `e2e/v3-voice-server.spec.ts`, 72 of 72 in Chromium and WebKit, with no retry. This includes the change since `4c47f430` on the computer: after talking by the mouse alone, Enter sends. The speech files are unchanged.
 
+## The upgrade, and SC-003 after it
+
+- **Upgrade:** 2026-12-27 12:48, from `8c6fb901` to `58a0cb9e`. The numbers of subjects, chats, entries, turns and pictures were the same before and after, and no backup was lost. From the record of the person who ran it.
+- **How SC-003 was run:** 2026-12-27, on the maintainer's computer, with a build of `58a0cb9e` as a test copy on port 3600 and made-up data, using the speech program and model of the installed Plato. Not measured on the installed Plato, and the computer was not restarted. The first recording of SC-002's set (14.9 s, a synthetic voice) was played in Chromium, and the time was taken from the second tap to the first frame with the text in the box. Run by a colleague, not by the author of this record.
+
+| Criterion | Result | What was seen                                                                                                                                                                                                                                                                           |
+| --------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SC-003    | Pass   | 20 of 20 within 3 s: median 1.16 s, longest 1.46 s, the first one, right after the test server started, 1.20 s. Every text had 75 characters; whether the words were right was not checked. Other end-to-end tests were running on the computer, so these are not times of an idle one. |
+
 ## The phone app
 
 - **Commit:** `58a0cb9e`. 2026-12-27.
@@ -39,5 +48,6 @@
 
 ## Not tested
 
+- SC-003 right after the computer next starts. T006 stays open until then.
 - A real microphone, a real phone's microphone, a real call, free speech, and the longest silence while a picture is sent over a mobile line.
 - In the phone app: whether the words are those that were said; silence and keyboard 20 times each (run on the computer); a reload by itself (lost content stands for it); leaving by the swipe (T007).
