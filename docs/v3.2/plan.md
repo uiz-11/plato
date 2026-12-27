@@ -79,7 +79,7 @@ Serves FR-004.
 - `look_back` gives an `options` entry as the teacher's, with the options and, when one was pressed, which. A typed answer marks none.
 - `learnerWords` leaves out messages with `option`: their words are the teacher's.
 
-A chat's session began with the old tool. Claude Code asks the tool server for its tools at every start, so a resumed session is expected to get the new field. This is tried with the real program against the scripted model before anything is built on it.
+A chat's session began with the old tool. Claude Code asks the tool server for its tools at every start, so a resumed session gets the new field and old chats need no new session. Tried with the real program (2.1.352) against the scripted model: a session started with a tool without the field, then resumed after the field was added, sends the new field to the model, with the earlier turn still in it.
 
 ### Changing pages
 
@@ -107,7 +107,6 @@ No migration: a copy of v3 data needs nothing (SC-008). Going back is as for any
 | What                                                            | Decides                                |
 | --------------------------------------------------------------- | -------------------------------------- |
 | The frame on `popstate`, in Chromium and WebKit                 | whether the cover is the way at all    |
-| A resumed session gets `options` in `write_page`                | whether old chats need a new session   |
 | The fold and the space in one paint, 1 px, long chat, at 320 px | how the space under the question works |
 
 ## Verification
@@ -123,4 +122,4 @@ Two lines that do not touch each other's files, so they can run side by side:
 1. **Options**: the check and the tool; saving and the press; the page; what the teacher gets.
 2. **Changing pages**: the try on `popstate`; the frames; waiting and failures.
 
-The two tries under "To try first" that concern options start line 1.
+The try under "To try first" that concerns options starts line 1.
