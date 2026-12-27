@@ -83,7 +83,7 @@ Serves FR-004. Plato gives the program at most 50 words, picked when the recordi
 1. names from code, the latest first: in blocks of code, in code inside a sentence, and words of the learner's messages that look like a name (an underscore, `::`, a dot or a capital inside, or a digit), which is how a name in a pasted error is found. Of a block of code only identifiers count: no keyword of a language, none shorter than 3 letters, nothing from a comment or a string. The same word in a sentence, or in code inside one, does count (`await`, `go`, `ls`);
 2. then other English words of the chat, the latest first. Up to 3 English words in a row inside Chinese are one word, so `borrow checker` stays whole. A longer row is a sentence, and only what looks like a name is taken from it.
 
-Blocks of code fill at most 25 of the 50, unless the rest leaves places free. Otherwise a few examples would leave no room for a term that the teacher only talks about.
+Words that only blocks of code hold fill at most 10 places, also when places are left free (decisions D26). Otherwise names nobody says push out a term that the teacher only talks about.
 
 A word counts once, with the latest spelling. The words come from the `entry` rows of this chat alone. 50 usual words took 138 tokens. Long names from code take about 9 each, so then fewer fit, and the latest are the ones that stay.
 

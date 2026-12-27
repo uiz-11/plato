@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { MAX_WORDS, pickWords, type Said } from "./words"
+import { MAX_BLOCK_WORDS, MAX_WORDS, pickWords, type Said } from "./words"
 
 const teacher = (text: string): Said => ({ who: "tutor", text })
 const learner = (text: string): Said => ({ who: "learner", text })
@@ -83,24 +83,29 @@ describe("the words of a chat (v3.1 FR-004)", () => {
     ).toEqual(["Istio"])
   })
 
-  it("leaves places for the sentences' words beside long blocks of code", () => {
+  it("keeps the sentences' words beside long blocks of code", () => {
     const chat = [
       teacher("重点是 ownership 和 borrow checker。"),
       teacher("可以 `await`，也可以写 go。"),
       ...Array.from({ length: 5 }, (_, i) => teacher(block(i * 100))),
     ]
     const words = pickWords(chat)
-    expect(words).toHaveLength(MAX_WORDS)
     for (const w of ["ownership", "borrow checker", "await", "go"])
       expect(words).toContain(w)
-    // The latest blocks' names fill what is left.
+    // Of the blocks, the latest names.
     expect(words).toContain("name_439")
     expect(words).not.toContain("name_0")
   })
 
-  it("lets blocks fill what the rest leaves free, and no more than 50 in all", () => {
-    expect(pickWords([teacher(block(0, 80))])).toHaveLength(MAX_WORDS)
-    expect(pickWords([teacher(block(0, 30))])).toHaveLength(30)
+  it("takes 10 words from blocks alone, also with places free, and 50 in all", () => {
+    expect(pickWords([teacher(block(0, 80))])).toHaveLength(MAX_BLOCK_WORDS)
+    expect(pickWords([teacher(block(0, 3))])).toHaveLength(3)
+    // A word that a sentence holds too is not the block's alone.
+    expect(
+      pickWords([teacher("讲 name_0。"), teacher(block(0, 30))])
+    ).toHaveLength(MAX_BLOCK_WORDS + 1)
+    const many = Array.from({ length: 60 }, (_, i) => `\`w${i}x\``).join(" ")
+    expect(pickWords([teacher(many)])).toHaveLength(MAX_WORDS)
   })
 
   it("takes no formula, no address and no diagram of signs", () => {

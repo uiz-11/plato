@@ -10,8 +10,8 @@ import { unified } from "unified"
 import { remarkTables } from "@/lib/words/remark-tables"
 
 export const MAX_WORDS = 50
-/** Of them from blocks of code alone, unless places are left free. */
-export const MAX_BLOCK_WORDS = 25
+/** Of them from blocks of code alone, also when places are left free (D26). */
+export const MAX_BLOCK_WORDS = 10
 /** A longer word is a hash or a key, not one anybody says. */
 const MAX_LENGTH = 40
 
@@ -148,7 +148,6 @@ export function pickWords(messages: Said[]): string[] {
     }
   }
   for (const key of plain) if (!names.has(key)) take(key)
-  for (const key of names.keys()) take(key)
   return [
     ...[...names.keys()].filter((k) => chosen.has(k)),
     ...[...chosen].filter((k) => !names.has(k)),
