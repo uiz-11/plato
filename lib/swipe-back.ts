@@ -37,7 +37,7 @@ export function listenForSwipeBack(): () => void {
       signal: stop.signal,
     })
   // Followed by the touch events: a pointer is cancelled when a scroll begins,
-  // and the finger is still down.
+  // and the finger is still down. Each new first finger is judged again.
   let held: number | null = null
   on("touchstart", (event) => {
     if (event.touches.length > 1) return
@@ -52,11 +52,6 @@ export function listenForSwipeBack(): () => void {
     if (held !== null && event.pointerType === "touch" && event.isPrimary)
       event.stopImmediatePropagation()
   })
-  for (const type of ["touchend", "touchcancel"] as const)
-    on(type, (event) => {
-      if (Array.from(event.changedTouches).some((t) => t.identifier === held))
-        held = null
-    })
   on("plato-swipe-back" as keyof WindowEventMap, () => freeArrow()?.click())
   return () => stop.abort()
 }

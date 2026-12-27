@@ -198,7 +198,10 @@ test.describe("a finger", () => {
     await open(page)
     await actions(page).click()
     await expect(menu(page)).toBeVisible()
+    await listen(page)
     await drag(page, 10, "touchEnd")
+    // The moves were held back, or nothing here says anything.
+    expect(await heard(page)).toEqual([])
     const prevented = await page.evaluate(() =>
       (window as unknown as { seen: Event[] }).seen.map(
         (event) => event.defaultPrevented

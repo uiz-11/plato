@@ -81,9 +81,9 @@ final class SwipeTests: PlatoTestCase {
     expect(page("chosen"))
 
     let before = page("swipes 1").frame.minY
-    at(4, app.frame.maxY * 0.7).press(forDuration: 0.05, thenDragTo: at(8, app.frame.maxY * 0.4))
+    at(4, app.frame.maxY * 0.7).press(forDuration: 0.05, thenDragTo: at(120, app.frame.maxY * 0.4))
     sleep(1)
-    XCTAssertLessThan(page("swipes 1").frame.minY, before - 50, "a drag down from the edge scrolls")
+    XCTAssertLessThan(page("swipes 1").frame.minY, before - 50, "a drag more up than right scrolls")
     count(is: 1, "a vertical drag")
   }
 
