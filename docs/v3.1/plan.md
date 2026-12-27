@@ -76,6 +76,18 @@ Serves FR-001, FR-003, FR-006 and FR-007. The page gives each recording an id an
 - A program left by a killed Plato sees its input close and ends. Its answer goes nowhere.
 - Nothing about a recording is logged but that it failed and the program's exit status: an error's text could quote the words.
 
+### Nobody is heard yet
+
+Serves the line that shows when nobody is heard in the first 5 s. How loud a sound is does not tell: a quiet voice and a noisy room can be equally loud, and a microphone that sends only noise would pass. So Plato asks what it asks at the end, whether anybody speaks.
+
+- A second small program, `scripts/speech/spoken.swift`, runs macOS's sound classifier on the sound while it comes in. It says so once, the first time speech is at 0.3 or more, the limit that `hear` has, and ends. It loads no model. `hear.swift` does not change, so the maintainer's measurement still holds.
+- Plato starts it with each recording, in the same sandbox, gives it the same parts, and ends it with the recording. The answer to each part says whether anybody was heard so far.
+- The page shows the line after 5 s of listening in which nobody was heard. The time on the page counts the sound that came in, and so does this. When no sound comes in at all, listening never starts, and after 5 s the page says that voice input isn't available, as T003 made it. The page removes the line at the first answer that says so. The recording goes on either way.
+- The line is only a help. When the program is missing, does not start or fails, the line never shows, and the recording and its text are as without it.
+- `fetch.sh` builds it next to `hear`.
+
+Tried with made sounds: two sentences and `对` (0.4 s), at full and at a twentieth of their loudness, were each heard in the first window. Silence, two kinds of hiss and a 60 Hz hum were not in 10 s. With a window of 1.5 s, speech that began at 7 s was heard by 7.5 s at the latest. 10 s of sound took about 0.1 s of work. A real microphone was not tried.
+
 ### The words
 
 Serves FR-004. Plato gives the program at most 50 words, picked when the recording starts:
