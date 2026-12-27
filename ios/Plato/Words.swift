@@ -15,8 +15,8 @@ enum Words {
   static let cantReach = Line(en: "Can’t reach Plato", zh: "无法连接 Plato")
   static let sentence = Line(
     en: "Plato runs on your computer. Check that it’s on and awake, and that this phone is on your private network.",
-    zh: "Plato 运行在你的电脑上。请确认电脑开着、没有休眠，手机也连上了 Tailscale。")
-  static let still = Line(en: "Still can’t reach Plato.", zh: "还是连不上，请稍后重试")
+    zh: "Plato 运行在你的电脑上。请确认电脑已开机且未休眠，手机已连接 Tailscale。")
+  static let still = Line(en: "Still can’t reach Plato.", zh: "仍无法连接，请稍后重试")
   static let tryAgain = Line(en: "Try again", zh: "重试")
   static let trying = Line(en: "Trying…", zh: "正在连接…")
   static let checking = Line(en: "Checking connection…", zh: "正在检测网络…")

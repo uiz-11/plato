@@ -244,7 +244,7 @@ const s8=document.getElementById('s8'), sofar=flat([].concat(...L1.slice(0,7).ma
 lesson(s8,sofar,sofar.length,say+st(gpt+'额度已用完','管理用量','重试'),'Istio · 第 1 课');
 lesson(s8,sofar,sofar.length,`<span class="type on">写一份公用的，大家都装上？${car}</span><span class="btn off">发送</span>`+`<div class="pu st">无法连接 Plato，输入的内容已保留</div>`,'Istio · 第 1 课');
 page(s8,home,`<div><h2>今天</h2></div><div>${head('Istio')}<h3 style="margin-top:6px">${P[1]}</h3><div class="sub">ChatGPT 额度已用完，笔记和下一课<span style="white-space:nowrap">还没准备好。</span><u>管理用量</u></div><span class="btn go">重试</span></div>`);
-page(s8,'',`<div style="padding-top:170px;text-align:center"><h3>无法连接 Plato</h3><div class="sub" style="margin:10px 8px 0">Plato 运行在你的电脑上。请确认电脑开着、没有休眠，手机也连上了 Tailscale。</div><span class="btn k" style="margin-top:22px">重试</span></div>`);
+page(s8,'',`<div style="padding-top:170px;text-align:center"><h3>无法连接 Plato</h3><div class="sub" style="margin:10px 8px 0">Plato 运行在你的电脑上。请确认电脑已开机且未休眠，手机已连接 Tailscale。</div><span class="btn k" style="margin-top:22px">重试</span></div>`);
 const KEEP=[1, 3, 5, 9, 12, 13, 18, 19, 20, 21, 24, 26, 29, 30, 31, 32, 33];let k=0;
 document.querySelectorAll('figure').forEach(f=>{if(!KEEP.includes(+f.id.slice(1))){f.remove();return}k++;const b=f.querySelector('figcaption b');b.textContent=b.textContent.replace(/^\d+/,k)});
 document.querySelectorAll('h2').forEach(h=>{const r=h.nextElementSibling;if(r&&!r.querySelector('figure'))h.remove()});

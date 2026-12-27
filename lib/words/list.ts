@@ -578,12 +578,12 @@ export const LIST = {
   "phone.platoRunsOnYourComputer": line(
     "Sentence",
     "Plato runs on your computer. Check that it’s on and awake, and that this phone is on your private network.",
-    "Plato 运行在你的电脑上。请确认电脑开着、没有休眠，手机也连上了 Tailscale。"
+    "Plato 运行在你的电脑上。请确认电脑已开机且未休眠，手机已连接 Tailscale。"
   ),
   "phone.stillCantReachPlato": line(
     "Message",
     "Still can’t reach Plato.",
-    "还是连不上，请稍后重试"
+    "仍无法连接，请稍后重试"
   ),
   "phone.trying": line("State", "Trying…", "正在连接…"),
   "phone.checkingConnection": line(
