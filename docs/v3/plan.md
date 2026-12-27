@@ -218,7 +218,7 @@ The CI steps also check things that have nothing to do with Docker: no start wit
 
 ## The release
 
-The maintainer's Plato has run v3 since 2026-12-26: commit `a6d93b6`, with the phone app 1.6 (4) of the same commit. SC-010 is still open.
+The maintainer's Plato has run v3 since 2026-12-26: first commit `a6d93b6`, with the phone app 1.6 (4) of the same commit, and since the evening of that day `8c6fb90` ([The next update](#the-next-update)). SC-010 is still open.
 
 **Checks before the upgrade**, on `a6d93b6` unless the row names another commit
 
@@ -258,7 +258,23 @@ The teacher never wrote the subject's outline, which its rules did not ask for c
 
 **Not tested**
 
-- A real phone: how it feels, taking a photo, a locked screen, and sending pictures over a mobile line. The longest silence of an upload on a real phone is measured before the next update.
+- A real phone: how it feels, taking a photo, a locked screen, and sending pictures over a mobile line. The longest silence of an upload on a real phone was to be measured before the next update and was not.
 - With the real teacher: forgetting something it was told, usage that runs out, an answer longer than 3 minutes, and a session long enough for Claude Code to shorten it.
+
+### The next update
+
+T013, `8c6fb90`, installed on 2026-12-26. It has the tables, the page that no longer moves with a chat pulled past its end, and the messages after a delete at the bottom. The old code and the Docker install are gone. The phone app is the same.
+
+| Check on `8c6fb90` | Result |
+| --- | --- |
+| CI | Passed, the browser tests included. On the Mac, 1,440 unit tests passed. |
+| SC-006, the real program 2.1.352 with a scripted model | Passed: 10 unit tests and 6 browser tests. |
+| SC-002 at phone speed, 8 runs | Longest stop 7 to 8 frames (12 pass), a key shown within 29 ms (100 pass), a chat open within 611 ms (2,000 pass). |
+| The phone app in the Simulator | 87 of its tests passed. The 4 that need a real Plato passed against this release. A picture sent alone, the keyboard and the last line, and 30 s in the background went as before. A table of two columns fits, and a wide one scrolls sideways to its last column without widening the page. |
+| The upgrade, rehearsed with made-up data from `a6d93b6` | Subjects, messages and pictures were the same. |
+
+**The upgrade** — A backup was made first, and what `before-upgrade/` held from before v3 was kept under another name. After it, every row of the subjects, messages and pictures was the same as before, in Plato and in `before-upgrade/`. The teacher's memory files were the same, no backup was gone, and Plato answered on the computer's address and the phone's.
+
+**Not tested** — A real phone: how it feels, taking a photo, a locked screen (30 s in the background stood for it), a poor line, and the longest silence of an upload. The maintainer's own chats in the new pages.
 
 The order of work is in [tasks.md](tasks.md).
