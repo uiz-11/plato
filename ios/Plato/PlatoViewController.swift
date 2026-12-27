@@ -135,6 +135,14 @@ final class PlatoViewController: UIViewController {
     }
   }
 
+  /// v3.1 D62: the screen stays on while the page listens or makes the text.
+  private var awake = false {
+    didSet {
+      UIApplication.shared.isIdleTimerDisabled = awake
+      if awake != oldValue { Trace.add("awake", ["on": String(UIApplication.shared.isIdleTimerDisabled)]) }
+    }
+  }
+
   private func block(_ on: Bool) {
     page.block(on)
   }
@@ -151,6 +159,7 @@ final class PlatoViewController: UIViewController {
   }
 
   private func showCantReach(still: Bool = false) {
+    awake = false
     stopEverything()
     phase = .lost
     page.forgetPause()
@@ -234,6 +243,7 @@ final class PlatoViewController: UIViewController {
 
   func enterBackground() {
     inBackground = true
+    awake = false
     block(true)
     page.pause()
     stopEverything()
@@ -306,6 +316,7 @@ extension PlatoViewController: PlatoPageDelegate {
 
   func pageDidShow(_ shown: PlatoPage) {
     Trace.addShown(shown.lastPage, by: shown.web)
+    awake = false  // a new page: the one that was listening is gone
     switch phase {
     case .returning: if check == nil { showPageWhenLoaded() }
     case .opening: showPage()
@@ -325,6 +336,7 @@ extension PlatoViewController: PlatoPageDelegate {
 
   /// D50: as switching back, since there is no page to see or touch until it is loaded again.
   func pageLostItsContent(_ lost: PlatoPage) {
+    awake = false
     switch phase {
     case .open, .returning:
       check?.cancel()
@@ -335,6 +347,8 @@ extension PlatoViewController: PlatoPageDelegate {
     case .opening, .lost: break
     }
   }
+
+  func page(_ source: PlatoPage, voice: Bool) { awake = voice }
 
   /// A link that opens a new tab opens in the page: v2 has no Sources sheet (v2.1 D59).
   func page(_ source: PlatoPage, opensNewTab url: URL) { source.open(url) }

@@ -21,12 +21,27 @@ final class LookTests: PlatoTestCase {
       case .light: light
       case nil: "\(light)@media (prefers-color-scheme:dark){\(dark)}"
       }
-    let css = "<style>\(style)</style>"
+    // A page in the phone's look has the ground of one not yet drawn, so a red mark tells when this one is on screen.
+    let mark = "body::after{content:'';position:fixed;right:20px;bottom:200px;width:40px;height:40px;background:#f00}"
+    let css = "<style>\(style)\(mark)</style>"
     plato.on("/", .page("Spring tides", "\(css)<a href='/next'>Next lesson</a>"))
     app.launchEnvironment["PLATO_TEST_LOOK"] = phone.rawValue
     app.launch()
     expect(link("Next lesson"), within: first)
+    waitForMark()
     waitFor(look ?? phone, at: [middle], "the lesson")
+  }
+
+  private func waitForMark(line: UInt = #line) {
+    // The web view ends at the safe area, 34 pt above the screen's bottom.
+    let mark = CGPoint(x: app.frame.maxX - 40, y: app.frame.maxY - 254)
+    var seen: [Int] = []
+    for _ in 0..<40 {
+      seen = (try? colours(at: [mark]))?.first ?? []
+      if seen.count == 3, seen[0] > 200, seen[1] < 80, seen[2] < 80 { return }
+      usleep(100_000)
+    }
+    XCTFail("the lesson is not drawn: \(seen)", line: line)
   }
 
   private var middle: CGPoint { CGPoint(x: 30, y: app.frame.midY) }
@@ -54,14 +69,26 @@ final class LookTests: PlatoTestCase {
   /// The looks the app wrote down since its launch, one for each change.
   private var looks: [String] { trace.filter { $0["event"] == "load.look" }.compactMap { $0["look"] } }
 
+  /// What the app had written down once the first page's look was in, where the phone has the other look. A first page
+  /// that draws more than 1 s after its load has the phone's look written first (D51); nothing else may come before
+  /// Plato's. From here on a test compares with this.
+  private func firstLooks(_ look: Look, line: UInt = #line) -> [String] {
+    for _ in 0..<40 where looks.last != look.rawValue { usleep(100_000) }
+    let first = looks
+    XCTAssertTrue(
+      [[look.rawValue], [look.other.rawValue, look.rawValue]].contains(first), "opening wrote \(first)", line: line)
+    return first
+  }
+
   private func expectPlatosLook(_ look: Look) throws {
     openLesson(plato: look, phone: look.other)
     waitFor(look, at: [middle, bottom], "the lesson")
+    let first = firstLooks(look)
 
     plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 4.5))
     switchAway()
     try expectPill(look, "the lesson, switching back")
-    XCTAssertEqual(looks, [look.rawValue])
+    XCTAssertEqual(looks, first)
 
     // "Can't reach Plato" is the app's own: it has the phone's.
     XCTAssertTrue(pill.waitForNonExistence(timeout: 10))
@@ -77,6 +104,7 @@ final class LookTests: PlatoTestCase {
   /// gives the phone's ground for a moment in between, too short for a picture: the app's own record tells.
   func testTheLookStaysWhenTheWebContentIsClosed() throws {
     openLesson(plato: .dark, phone: .light)
+    let first = firstLooks(.dark)
     plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 4.5))
     let before = plato.requests(to: "/").count
     try endWebContent()
@@ -84,7 +112,7 @@ final class LookTests: PlatoTestCase {
     XCTAssertTrue(pill.waitForNonExistence(timeout: 20))
     sleep(2)
     XCTAssertEqual(plato.requests(to: "/").count, before + 1, "the lesson was not loaded again: this proves nothing")
-    XCTAssertEqual(looks, ["dark"])
+    XCTAssertEqual(looks, first)
   }
 
   /// A page in the phone's look after one in the other: its ground is the phone's own, so it is taken for Plato's only
@@ -98,12 +126,12 @@ final class LookTests: PlatoTestCase {
     app.launch()
     expect(link("Next lesson"), within: first)
     waitFor(.dark, at: [middle], "the dark page")
-    XCTAssertEqual(looks, ["dark"])
+    let first = firstLooks(.dark)
     link("Next lesson").tap()
     expect(page("Reading a tide table"))
     waitFor(.light, at: [middle], "the light page")
     sleep(2)
-    XCTAssertEqual(looks, ["dark", "light"])
+    XCTAssertEqual(looks, first + ["light"])
     plato.on("/favicon.ico", FakePlato.Answer(type: "image/x-icon", body: "icon", after: 4.5))
     switchAway()
     try expectPill(.light, "the light page, switching back")
