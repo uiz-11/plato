@@ -31,6 +31,10 @@ const MARKED = [
   row("a\\|b", "x", "one cell more"),
 ].join("\n")
 
+/** A step that hangs is named in the log, long before the test's own limit. */
+const step = <T>(name: string, body: () => Promise<T>, timeout = 5_000) =>
+  test.step(name, body, { timeout })
+
 /** Sends one message, which the scripted teacher answers with the tables. */
 async function answered(page: Page) {
   server.world.script([
@@ -41,13 +45,18 @@ async function answered(page: Page) {
       })),
     },
   ])
-  const { url } = await server.start()
-  const id = await newChat(url, "table-subject")
-  await page.goto(`${url}/chat/${id}`)
-  await page.getByRole("textbox", { name: "Your message" }).fill("Compare them")
-  await page.getByRole("button", { name: "Send" }).click()
-  await expect(page.locator(".plato-table")).toHaveCount(3)
-  await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
+  const { url } = await step("start Plato", () => server.start(), 10_000)
+  const id = await step("make a chat", () => newChat(url, "table-subject"))
+  await step("open the chat", () => page.goto(`${url}/chat/${id}`))
+  await step("send a message", async () => {
+    const box = page.getByRole("textbox", { name: "Your message" })
+    await box.fill("Compare them")
+    await page.getByRole("button", { name: "Send" }).click()
+  })
+  await step("show the answer", async () => {
+    await expect(page.locator(".plato-table")).toHaveCount(3)
+    await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
+  })
   return { url }
 }
 
@@ -69,66 +78,77 @@ for (const width of [320, 392])
       await page.emulateMedia({ colorScheme })
       await answered(page)
 
-      expect(await past(page, "html")).toBe(0)
-      expect(await past(page, "[data-slot=chat-entries]")).toBe(0)
+      await step("measure the page", async () => {
+        expect(await past(page, "html")).toBe(0)
+        expect(await past(page, "[data-slot=chat-entries]")).toBe(0)
+      })
 
       // Two columns fit, the long sentence on several lines.
-      const two = await frame(page, 0).evaluate((el) => {
-        const cells = [...el.querySelectorAll("th, td")]
-        const edge = el.getBoundingClientRect()
-        return {
-          scrolls: el.scrollWidth > el.clientWidth,
-          focusable: el.getAttribute("tabindex"),
-          inside: cells.every((c) => {
-            const r = c.getBoundingClientRect()
-            return r.left >= edge.left - 1 && r.right <= edge.right + 1
-          }),
-          narrowest: Math.min(
-            ...[...el.querySelectorAll("th > div, td > div")].map(
-              (d) => d.getBoundingClientRect().width
-            )
-          ),
-          sentence: cells[3].getBoundingClientRect().height,
-        }
+      await step("measure two columns", async () => {
+        const two = await frame(page, 0).evaluate((el) => {
+          const cells = [...el.querySelectorAll("th, td")]
+          const edge = el.getBoundingClientRect()
+          return {
+            scrolls: el.scrollWidth > el.clientWidth,
+            focusable: el.getAttribute("tabindex"),
+            inside: cells.every((c) => {
+              const r = c.getBoundingClientRect()
+              return r.left >= edge.left - 1 && r.right <= edge.right + 1
+            }),
+            narrowest: Math.min(
+              ...[...el.querySelectorAll("th > div, td > div")].map(
+                (d) => d.getBoundingClientRect().width
+              )
+            ),
+            sentence: cells[3].getBoundingClientRect().height,
+          }
+        })
+        expect(two.scrolls).toBe(false)
+        expect(two.focusable).toBeNull()
+        expect(two.inside).toBe(true)
+        expect(two.narrowest).toBeGreaterThanOrEqual(56)
+        expect(two.sentence).toBeGreaterThan(60)
       })
-      expect(two.scrolls).toBe(false)
-      expect(two.focusable).toBeNull()
-      expect(two.inside).toBe(true)
-      expect(two.narrowest).toBeGreaterThanOrEqual(56)
-      expect(two.sentence).toBeGreaterThan(60)
 
       // Eight columns scroll to the last one, by themselves; no word is broken.
-      const wide = frame(page, 1)
-      await expect(wide).toHaveAttribute("tabindex", "0")
-      const last = wide.locator("td").last()
-      await expect(last).not.toBeInViewport()
-      expect(
-        await last
-          .locator("div")
-          .evaluate((d) => d.getBoundingClientRect().height)
-      ).toBeLessThan(30)
-      await wide.evaluate((el) => el.scrollTo(el.scrollWidth, 0))
-      await expect(last).toBeInViewport({ ratio: 0.99 })
-      expect(await past(page, "html")).toBe(0)
+      await step("scroll eight columns", async () => {
+        const wide = frame(page, 1)
+        await expect(wide).toHaveAttribute("tabindex", "0")
+        const last = wide.locator("td").last()
+        await expect(last).not.toBeInViewport()
+        expect(
+          await last
+            .locator("div")
+            .evaluate((d) => d.getBoundingClientRect().height)
+        ).toBeLessThan(30)
+        await wide.evaluate((el) => el.scrollTo(el.scrollWidth, 0))
+        await expect(last).toBeInViewport({ ratio: 0.99 })
+        expect(await past(page, "html")).toBe(0)
+      })
 
       // Code, a formula, \| and a cell more than the header.
-      const marked = frame(page, 2)
-      await expect(marked.locator("code")).toHaveText(
-        "let a: Vec<u8> = Vec::new();"
+      await step("read the marked cells", async () => {
+        const marked = frame(page, 2)
+        await expect(marked.locator("code")).toHaveText(
+          "let a: Vec<u8> = Vec::new();"
+        )
+        // A short formula is on one line, however narrow its column.
+        await expect(marked.locator(".katex")).toBeVisible()
+        expect(
+          await marked
+            .locator(".katex")
+            .evaluate((k) => k.closest("div")!.getBoundingClientRect().height)
+        ).toBeLessThan(35)
+        await expect(marked.locator("tr").last().locator("td")).toHaveText([
+          "a|b",
+          "x",
+          "one cell more",
+        ])
+      })
+
+      await step("check with axe", async () =>
+        expect(await axe(page)).toEqual([])
       )
-      // A short formula is on one line, however narrow its column.
-      await expect(marked.locator(".katex")).toBeVisible()
-      expect(
-        await marked
-          .locator(".katex")
-          .evaluate((k) => k.closest("div")!.getBoundingClientRect().height)
-      ).toBeLessThan(35)
-      await expect(marked.locator("tr").last().locator("td")).toHaveText([
-        "a|b",
-        "x",
-        "one cell more",
-      ])
-      expect(await axe(page)).toEqual([])
     })
 
 test("a table that came piece by piece is the one a reload shows", async ({
