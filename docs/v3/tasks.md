@@ -114,7 +114,7 @@ T010 and T011 can be written once T009 is merged. They merge after T012's upgrad
   - The upgrade of T009 still passes from a copy of v2.3 data.
   - Made-up v3 data, with chats, pictures, a failed answer and a renamed subject, is upgraded from T012's release: every row of them is the same.
   - The tests of T001 and T002 on the program's arguments, the tools' definitions and the check pass with no change but the paths of imports.
-- [ ] T013 The next update (plan: [Verification](plan.md#verification), The update after the release). Needs T010, T011 and T012, and a day the maintainer agrees to. It spends no usage and needs no new phone app. In this order:
+- [x] T013 The next update (plan: [Verification](plan.md#verification), The update after the release). Needs T010, T011 and T012, and a day the maintainer agrees to. It spends no usage and needs no new phone app. In this order:
   - On the merged `main`: SC-006, SC-002's checks at phone speed, and the phone app in the Simulator.
   - Plato is upgraded. The numbers of subjects, messages and pictures are the same before and after. No daily backup of the last 30 days is gone; `before-upgrade/` holds v3's data.
 
