@@ -171,7 +171,7 @@ const TOOLS: Record<string, Tool> = {
             "text is an explanation. question is the one question that ends your answer; it is shown in bold. diagram is boxes and arrows.",
         },
         text: text(
-          `For text and question: Markdown, at most ${MAX_TEXT} characters. Name the language of a code block. A formula is $$…$$; one $ is a dollar sign. A table is fine where things are compared; a phone is narrow, so use few columns and keep cells short. Inside a table cell, write a literal | as \\|, and in a formula in a cell use \\vert instead of |. Links show only their words; HTML shows as written.`
+          `For text and question: Markdown, at most ${MAX_TEXT} characters. Name the language of a code block. A formula is $$…$$; one $ is a dollar sign. A table is fine where things are compared; a phone is narrow, so use few columns and keep cells short. Leave a blank line after a table. Inside a table cell, write a literal | as \\|, and in a formula in a cell use \\vert instead of |. Links show only their words; HTML shows as written.`
         ),
         boxes: {
           ...DIAGRAM.boxes,
