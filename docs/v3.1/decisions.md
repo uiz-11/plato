@@ -40,25 +40,26 @@ All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-stor
 - **D20** (T002) A part is `POST ?recording=<r>&part=<n>`, with `&last=1` on the last one. The body is the sound alone, as `application/octet-stream`: 16 kHz, one channel, signed 16-bit little-endian. `<r>` is made by the page for each recording (`crypto.randomUUID()`; 8 to 64 letters, digits and `-`). `<n>` counts from 0. The page sends the next part only after the answer to the one before. A part is at most 256 KiB (8 s), so a page that fell behind sends what it has in several. The last part may be empty. Why the address: the body stays raw sound, and no header of our own is needed.
 - **D21** (T002) The answers, the first that applies:
 
-  | Case | Status | Body |
-  | --- | --- | --- |
-  | The passcode is missing or old | 401 | `{"error":"Unlock Plato first"}` |
-  | The subject is gone, also while the text was made | 404 | `{"error":"No such chat"}` |
-  | A part that cannot be read: no `recording`, a bad `part`, over 256 KiB | 400 | `{"error":"Bad part"}` |
-  | The recording has ended, was given up, or this part is out of order (which ends it) | 404 | `{"error":"No such recording"}` |
-  | The speech program is missing, did not start or failed | 200 | `{"state":"failed"}` |
-  | Go on | 200 | `{"state":"listening"}` |
-  | The last part: nothing heard | 200 | `{"state":"nothing"}` |
-  | The last part: the text | 200 | `{"state":"text","text":"…"}`, never empty |
+  | Case                                                                                | Status | Body                                       |
+  | ----------------------------------------------------------------------------------- | ------ | ------------------------------------------ |
+  | The passcode is missing or old                                                      | 401    | `{"error":"Unlock Plato first"}`           |
+  | The subject is gone, also while the text was made                                   | 404    | `{"error":"No such chat"}`                 |
+  | A part that cannot be read: no `recording`, a bad `part`, over 256 KiB              | 400    | `{"error":"Bad part"}`                     |
+  | The recording has ended, was given up, or this part is out of order (which ends it) | 404    | `{"error":"No such recording"}`            |
+  | The speech program is missing, did not start or failed                              | 200    | `{"state":"failed"}`                       |
+  | Go on                                                                               | 200    | `{"state":"listening"}`                    |
+  | The last part: nothing heard                                                        | 200    | `{"state":"nothing"}`                      |
+  | The last part: the text                                                             | 200    | `{"state":"text","text":"…"}`, never empty |
 
   A program that fails between two parts is told to the next one. Why `failed` is not an error status: the page must tell it from "Plato cannot be reached", which is a request that fails, has no answer, or gets a status 500 or above.
+
 - **D22** (T002) `GET` answers 200 `{"ready":true}` or `{"ready":false}` (also 401 and 404 as above). Ready means that the model and the program that `scripts/speech/pins` name are both in `speech/`; with `PLATO_SPEECH`, that this file is there. It says nothing about whether they work: that shows as `failed` at the first part. It counts as the learner being there, as the plan says of the tap.
 - **D23** (T002) A page that gives up sends `DELETE ?recording=<r>`, with `keepalive` so that it also goes from a page that is closing. The answer is 200 `{"state":"ended"}`, also for a recording that is over or was never there, and a part of that recording that arrives later gets "No such recording". The page may abort its pending request too, but that alone is not relied on: between two parts there is no request to drop. A page that just goes away is covered by the plan's 10 s and 35 s.
 
 ### The speech program in tests
 
 - **D24** (T002) With `PLATO_SPEECH`, Plato starts that file as `<file> <chat id> <recording id>`, with the input and output of D2 and D3. The real program's arguments are as in D1.
-- **D25** (T002) The e2e server's `PLATO_SPEECH` is a small script that the global setup writes into a folder of its own; it runs `e2e/fake-hear.mjs`, which reads and writes beside it, so that tests sharing one server do not meet. A test uses `e2e/speech.ts`:
+- **D25** (T002) A test's server is started with `speechEnv()` from `e2e/speech.ts`: `PLATO_SPEECH` is then a small script, written beside the run's database, that runs `e2e/fake-hear.mjs`, which reads and writes beside it. The same file has:
   - `speechDoes(chatId, what)` before the tap, `what` being one of `{ text: "…" }`, `{ text: "" }` (nothing heard), `{ fail: "start" }` (ends at once), `{ fail: "hearing" }` (ends with a failure after the last byte), `{ hang: true }` (never answers), or `{ text: "…", afterMs: 12000 }`. Without it the text is `heard`.
   - `speechGot(chatId)` gives, for each recording of the chat in the order they started: `{ recording, words, bytes, sha256, pid, closed }`. `bytes` counts the sound, without the line of words, and grows while it arrives; `sha256` is of the sound and is set when the input closes (`closed`).
 
