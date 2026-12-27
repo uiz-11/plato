@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { openDb, type Db } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
-import { entry, lesson, subject, turn } from "@/lib/db/schema"
+import { entry, lesson, settings, subject, turn } from "@/lib/db/schema"
 import { setDeleteHooks } from "@/lib/chat/delete-hooks"
 import { backup } from "@/lib/db/files"
 import { teacherWorld, TEACHER, type Script, type Start } from "@/test/teacher"
@@ -24,6 +24,9 @@ import {
 } from "./actions"
 import {
   entriesSince,
+  insertOptions,
+  insertPiece,
+  learnerWords,
   messageContent,
   messagesBefore,
   partBefore,
@@ -662,14 +665,6 @@ describe("a question's options (v3.2 T001)", () => {
     })
   })
 
-  it("is not yet a message of its own to look_back", async () => {
-    const id = await asked()
-    expect([...messagesBefore(db, id, deps.zone)].map((m) => m.text)).toEqual([
-      "$$\nx^2\n$$",
-      "one",
-    ])
-  })
-
   it("is not among the last answer's pieces", async () => {
     const id = await asked()
     // Only a turn that ended well has options, so this one is marked stopped
@@ -723,6 +718,273 @@ describe("a question's options (v3.2 T001)", () => {
     const copy = openDb(join(dest, "plato.db"))
     expect(partBefore(copy, id)).toEqual(partBefore(db, id))
     expect(partBefore(copy, id).at(-1)!.kind).toBe("options")
+    copy.$client.close()
+  })
+})
+
+describe("a press (v3.2 T002)", () => {
+  const NOT_SURE_TOLD =
+    "not sure (a button Plato adds: the learner does not know)"
+  const OPTIONS = ["a http://a.example.com/x", "b", "c"]
+
+  /** A chat whose first answer ended with a question and its options. */
+  async function asked() {
+    const id = chat()
+    await answer(id, "one", {
+      steps: [
+        {
+          tool: "write_page",
+          args: { type: "question", text: "Which?", options: OPTIONS },
+        },
+      ],
+    })
+    const [, question, options] = partBefore(db, id)
+    return { id, question: question.id, at: options.id }
+  }
+
+  /** The same without a call of the teacher, for the runs that need many. */
+  function seeded() {
+    const id = chat()
+    const turnId = crypto.randomUUID()
+    db.insert(turn)
+      .values({
+        id: turnId,
+        lessonId: id,
+        seq: 1,
+        afterEntryId: 0,
+        startedAt: deps.now(),
+        state: "done",
+      })
+      .run()
+    const question = insertPiece(
+      db,
+      id,
+      turnId,
+      { type: "question", text: "Which?" },
+      deps.now()
+    )
+    insertOptions(db, id, turnId, { question, options: OPTIONS }, deps.now())
+    const at = partBefore(db, id).at(-1)!.id
+    return { id, question, at }
+  }
+  const press = (
+    id: string,
+    entryId: number,
+    index: number | null,
+    clientId = pageId()
+  ) => say(deps, id, { id: clientId, option: { entry: entryId, index } })
+  const messages = (id: string) =>
+    partBefore(db, id)
+      .filter((e) => e.who === "learner")
+      .slice(1)
+      .map((e) => e as unknown as { text: string; option?: unknown })
+  const told = () => fields(world.starts().at(-1)!)
+  const looked = (id: string, before?: number) => [
+    ...messagesBefore(db, id, "UTC", before),
+  ]
+  const optionsText = (id: string) =>
+    looked(id).find((m) => m.text.startsWith("Options:"))!.text
+  const list = OPTIONS.map((o) => `- ${o}`).join("\n")
+
+  it.each([0, 1, 2, null])(
+    "sends option %s as the learner's message and tells the teacher",
+    async (index) => {
+      const { id, at } = await asked()
+      world.script([{ steps: [piece] }])
+      const got = press(id, at, index)
+      expect(got.status).toBe(200)
+      await idle()
+      const text = index === null ? "Not sure" : OPTIONS[index]
+      expect(messages(id)).toMatchObject([
+        { text, option: { entry: at, index }, id: got.body.id },
+      ])
+      expect(world.starts()).toHaveLength(2)
+      const pressed = index === null ? NOT_SURE_TOLD : text
+      expect(told().option).toEqual({
+        question: "Which?",
+        options: OPTIONS,
+        pressed,
+      })
+      expect(world.starts()[1].message.message.content[1].text).toBe(text)
+      expect(optionsText(id)).toBe(`Options:\n${list}\nPressed: ${pressed}`)
+    }
+  )
+
+  it("says Not sure in the saved language", async () => {
+    db.update(settings).set({ language: "zh" }).run()
+    const { id, at } = await asked()
+    press(id, at, null)
+    await idle()
+    expect(messages(id)[0].text).toBe("不确定")
+  })
+
+  it("is not told of a typed answer, and marks no option", async () => {
+    const { id } = await asked()
+    await answer(id, "b", { steps: [piece] })
+    expect(told()).not.toHaveProperty("option")
+    expect(optionsText(id)).toBe(`Options:\n${list}`)
+  })
+
+  it("is told again when the teacher failed to answer it", async () => {
+    const { id, at } = await asked()
+    world.script([{ steps: [{ exit: 1 }] }])
+    press(id, at, 1)
+    await idle()
+    await answer(id, "so?", { steps: [piece] })
+    expect(told().unanswered).toEqual([
+      expect.objectContaining({
+        text: "b",
+        option: { question: "Which?", options: OPTIONS, pressed: "b" },
+      }),
+    ])
+    expect(told()).not.toHaveProperty("option")
+  })
+
+  it("tells look_back the question and the options when a read is cut between them", async () => {
+    const { id, question, at } = await asked()
+    press(id, at, 1)
+    await idle()
+    const newer = looked(id).filter((m) => m.id >= at)
+    const older = looked(id, at)
+    expect(newer.at(-1)!.id).toBe(at)
+    expect(newer.at(-1)!.text).toContain("Pressed: b")
+    expect(older[0]).toMatchObject({ id: question, text: "Which?" })
+    // The press is found also when it is past `before`.
+    expect(looked(id, at + 1)[0].text).toContain("Pressed: b")
+  })
+
+  it("does not count as written by the learner", async () => {
+    const { id, at } = await asked()
+    press(id, at, 0)
+    await idle()
+    expect([...learnerWords(db, id)]).toEqual(["one"])
+    await answer(id, OPTIONS[0], { steps: [piece] })
+    expect([...learnerWords(db, id)]).toEqual(["one", OPTIONS[0]])
+  })
+
+  it("renews the subject's time and says the learner is there", async () => {
+    const { id, at } = await asked()
+    ahead = 3_600_000
+    const from = deps.now()
+    press(id, at, 1)
+    expect(
+      db.select().from(subject).get()!.lastWorkedAt
+    ).toBeGreaterThanOrEqual(from)
+    expect(lessonOf(id).lastHereAt).toBeGreaterThanOrEqual(from)
+    await idle()
+  })
+
+  it("is taken once when it is sent again with its id", async () => {
+    const { id, at } = await asked()
+    const first = press(id, at, 1, "press-again")
+    await idle()
+    const again = say(deps, id, { id: "press-again", option: "anything" })
+    expect(again.body).toMatchObject({ id: first.body.id, duplicate: true })
+    await idle()
+    expect(messages(id)).toHaveLength(1)
+    expect(world.starts()).toHaveLength(2)
+  })
+
+  it("is refused, and nothing is saved, when its options are not there", async () => {
+    const { id, question, at } = await asked()
+    const other = await asked()
+    const before = partBefore(db, id)
+    for (const [status, entryId, index] of [
+      [409, other.at, 0],
+      [409, question, 0],
+      [409, 9999, 0],
+      [400, at, 3],
+      [400, at, -1],
+      [400, at, 0.5],
+      [400, at + 0.5, 0],
+    ] as [number, number, number][]) {
+      const got = press(id, entryId, index)
+      expect(got.status, `${entryId} ${index}`).toBe(status)
+      if (status === 409) expect(got.body.state).toMatchObject({ callId: null })
+    }
+    for (const bad of [
+      { option: null },
+      { option: { entry: at } },
+      { option: { entry: at, index: 0 }, text: "" },
+      { option: { entry: at, index: 0 }, pictures: [Buffer.from("x")] },
+    ])
+      expect(say(deps, id, { id: pageId(), ...bad }).status).toBe(400)
+    expect(partBefore(db, id)).toEqual(before)
+    expect(turns()).toHaveLength(2)
+  })
+
+  it("is refused while the teacher writes, also with a wrong index", async () => {
+    const { id, at } = await asked()
+    world.script([{ steps: [{ hang: true }] }])
+    send(id, "typed")
+    await hanging(2)
+    for (const index of [0, 9]) {
+      const got = press(id, at, index)
+      expect(got.status).toBe(409)
+      expect(got.body.state).toMatchObject({ writing: true })
+      expect(got.body.error).toBe("The teacher is writing")
+    }
+    expect(messages(id)).toHaveLength(1)
+  })
+
+  it("is refused after a learner's message", async () => {
+    const { id, at } = await asked()
+    await answer(id, "typed", { steps: [piece] })
+    expect(press(id, at, 0).status).toBe(409)
+    expect(messages(id)).toHaveLength(1)
+  })
+
+  // SC-004 on the server: the calls arrive one after the other with no wait,
+  // as two requests do in one process.
+  type Say = (id: string, at: number) => ReturnType<typeof say>
+  it.each<[string, Say, Say]>([
+    [
+      "the same option twice",
+      (id, at) => press(id, at, 1),
+      (id, at) => press(id, at, 1),
+    ],
+    [
+      "two different options",
+      (id, at) => press(id, at, 0),
+      (id, at) => press(id, at, 1),
+    ],
+    [
+      "an option and a typed message",
+      (id, at) => press(id, at, 1),
+      (id) => send(id, "typed"),
+    ],
+  ])(
+    "takes the first of %s, each first 20 times",
+    async (_, a, b) => {
+      for (const pair of [
+        [a, b],
+        [b, a],
+      ])
+        for (let i = 0; i < 20; i++) {
+          const { id, at } = seeded()
+          const got = pair.map((f) => f(id, at).status)
+          expect(got).toEqual([200, 409])
+          expect(
+            partBefore(db, id).filter((e) => e.who === "learner")
+          ).toHaveLength(1)
+        }
+      await idle()
+      expect(turns()).toHaveLength(80)
+    },
+    60_000
+  )
+
+  it("is in a backup", async () => {
+    const { id, at } = await asked()
+    press(id, at, 1)
+    await idle()
+    const dest = join(world.root, "copy")
+    backup(join(world.dataDir, "plato.db"), join(world.root, "built"), dest)
+    const copy = openDb(join(dest, "plato.db"))
+    expect(partBefore(copy, id)).toEqual(partBefore(db, id))
+    expect(
+      partBefore(copy, id).findLast((e) => e.who === "learner")
+    ).toHaveProperty("option", { entry: at, index: 1 })
     copy.$client.close()
   })
 })

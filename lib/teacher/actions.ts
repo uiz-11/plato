@@ -5,12 +5,14 @@
 import { MAX_SAY } from "./limits"
 import { randomUUID } from "node:crypto"
 
-import { and, desc, eq, isNotNull, lt } from "drizzle-orm"
+import { and, desc, eq, gt, isNotNull, lt } from "drizzle-orm"
 
 import type { Db } from "@/lib/db/client"
-import { entry, lesson, subject, turn } from "@/lib/db/schema"
+import { entry, lesson, settings, subject, turn } from "@/lib/db/schema"
+import { NOT_SURE } from "@/lib/chat/options"
 import { wakeLesson } from "@/lib/chat/events"
 import { countText } from "@/lib/chat/text-count"
+import { toLanguage } from "@/lib/words/languages"
 
 import {
   insertOptions,
@@ -18,6 +20,8 @@ import {
   learnerWords,
   messageContent,
   messagesBefore,
+  optionsAt,
+  type Press,
 } from "./chat"
 import {
   abortTeachers,
@@ -323,9 +327,13 @@ const answered = (
   body: { ...extra, state: chatState(deps.db, lessonId) ?? undefined },
 })
 
-const refuse = (status: number, error: string): ChatAnswer => ({
+const refuse = (
+  status: number,
+  error: string,
+  state?: ChatState | null
+): ChatAnswer => ({
   status,
-  body: { error },
+  body: { error, ...(state ? { state } : {}) },
 })
 
 const isPageId = (id: unknown): id is string =>
@@ -375,6 +383,7 @@ export function say(
     text?: unknown
     pictures?: Buffer[]
     smalls?: Buffer[]
+    option?: unknown
   }
 ): ChatAnswer {
   const { db } = deps
@@ -386,6 +395,7 @@ export function say(
   // Looked up first: a message that arrived is not refused for its own answer.
   const hit = entryByClientId(db, lessonId, id)
   if (hit) return answered(deps, lessonId, { id: hit.id, duplicate: true })
+  if (input.option !== undefined) return press(deps, chat, id, input)
   if (typeof text !== "string" || countText(text) > MAX_SAY)
     return refuse(400, `Send { id, text } with at most ${MAX_SAY} characters`)
   const hasWords = /\S/.test(text)
@@ -395,6 +405,64 @@ export function say(
   if (typeof checked === "string") return refuse(400, checked)
   if (lastTurn(db, lessonId)?.state === "running")
     return refuse(409, "The teacher is writing")
+  return take(deps, chat, id, { text: hasWords ? text : "" }, checked)
+}
+
+/** A press of an option, after the id was looked up (v3.2 D20 to D22). */
+function press(
+  deps: ChatDeps,
+  chat: NonNullable<ReturnType<typeof chatOf>>,
+  id: string,
+  input: { text?: unknown; pictures?: Buffer[]; option?: unknown }
+): ChatAnswer {
+  const { db } = deps
+  const lessonId = chat.id
+  const given = (input.option ?? {}) as Partial<Press>
+  if (
+    !Number.isInteger(given.entry) ||
+    !(given.index === null || Number.isInteger(given.index)) ||
+    input.text !== undefined ||
+    input.pictures?.length
+  )
+    return refuse(400, "Send { id, option: { entry, index } } alone")
+  const { entry: named, index } = given as Press
+  const no = (error: string) => refuse(409, error, chatState(db, lessonId))
+  if (lastTurn(db, lessonId)?.state === "running")
+    return no("The teacher is writing")
+  const asked = optionsAt(db, lessonId, named)
+  const later = db
+    .select({ id: entry.id })
+    .from(entry)
+    .where(
+      and(
+        eq(entry.lessonId, lessonId),
+        eq(entry.who, "learner"),
+        gt(entry.id, named)
+      )
+    )
+    .get()
+  if (!asked || later) return no("These options are not open")
+  if (index !== null && (index < 0 || index >= asked.options.length))
+    return refuse(400, "There is no such option")
+  const saved = toLanguage(db.select().from(settings).get()?.language)
+  const text =
+    index === null ? NOT_SURE[saved === "en" ? 0 : 1] : asked.options[index]
+  return take(deps, chat, id, {
+    text,
+    option: { entry: named, index },
+  })
+}
+
+/** Saves a message the chat takes and starts the turn that answers it. */
+function take(
+  deps: ChatDeps,
+  chat: NonNullable<ReturnType<typeof chatOf>>,
+  id: string,
+  body: { text: string; option?: Press },
+  pictures: Exclude<ReturnType<typeof check>, string> = []
+): ChatAnswer {
+  const { db } = deps
+  const lessonId = chat.id
   signal(db, lessonId, deps.now())
   const at = deps.now()
   const saved = db.transaction((tx) => {
@@ -404,13 +472,13 @@ export function say(
         lessonId,
         who: "learner",
         kind: "text",
-        body: JSON.stringify({ text: hasWords ? text : "" }),
+        body: JSON.stringify(body),
         clientId: id,
         createdAt: at,
       })
       .returning({ id: entry.id })
       .get().id
-    insertPictures(tx as unknown as Db, entryId, checked)
+    insertPictures(tx as unknown as Db, entryId, pictures)
     tx.update(subject)
       .set({ lastWorkedAt: at })
       .where(eq(subject.id, chat.subjectId))
