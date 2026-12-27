@@ -76,7 +76,7 @@ When options show, a following chat scrolls with the rule that it has for text.
 
 Serves FR-004.
 
-- The fields of a call get `option`: the question, all options, and the one pressed, or `"not sure"`. The same is in each entry of `unanswered` that was a press.
+- The fields of a call get `option`: the question, all options, and the one pressed, or the words for **Not sure** (decisions D23). The same is in each entry of `unanswered` that was a press.
 - `look_back` gives an `options` entry as the teacher's, with the options and, when one was pressed, which. A typed answer marks none.
 - `learnerWords` leaves out messages with `option`: their words are the teacher's.
 

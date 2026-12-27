@@ -18,8 +18,49 @@ type Entry = typeof entry.$inferSelect
 export const whoOf = (who: Entry["who"]) =>
   who === "tutor" ? ("teacher" as const) : ("learner" as const)
 
+/** What a press names: an `options` entry and one of its list (v3.2 D20). */
+export interface Press {
+  entry: number
+  /** `null` is Not sure. */
+  index: number | null
+}
+
 const bodyOf = (row: Entry) =>
-  JSON.parse(row.body) as { text?: string; description?: string }
+  JSON.parse(row.body) as {
+    text?: string
+    description?: string
+    option?: Press
+  }
+
+/** How the teacher is told Not sure: FR-004 has it say what it means (D23). */
+export const NOT_SURE_TOLD =
+  "not sure (a button Plato adds: the learner does not know)"
+
+/** An `options` entry of this chat, or nothing. */
+export function optionsAt(db: Db, lessonId: string, id: number) {
+  const row = db
+    .select()
+    .from(entry)
+    .where(and(eq(entry.lessonId, lessonId), eq(entry.id, id)))
+    .get()
+  if (!row || entryKind(row) !== "options") return null
+  return JSON.parse(row.body) as { question: number; options: string[] }
+}
+
+/** What the teacher is told of a press (D23). */
+function toldOf(db: Db, lessonId: string, row: Entry) {
+  const press = bodyOf(row).option
+  if (!press) return {}
+  const { question, options } = optionsAt(db, lessonId, press.entry)!
+  const asked = db.select().from(entry).where(eq(entry.id, question)).get()!
+  return {
+    option: {
+      question: bodyOf(asked).text!,
+      options,
+      pressed: press.index === null ? NOT_SURE_TOLD : options[press.index],
+    },
+  }
+}
 
 /** `2026-12-24T18:03:05+08:00`: the time in `zone`, with its offset. */
 export function localTime(at: number, zone: string): string {
@@ -112,6 +153,7 @@ export function messageContent(
     sent_at: time(e.createdAt),
     text: bodyOf(e).text,
     ...withPictures(e),
+    ...toldOf(db, chat.id, e),
   }))
   // This message's, then the newest that got no answer (D92).
   const given = [message, ...waiting.toReversed()]
@@ -139,6 +181,7 @@ export function messageContent(
     previous_message_at: previous ? time(previous.createdAt) : null,
     new_session: opts.newSession,
     ...withPictures(message),
+    ...toldOf(db, chat.id, message),
     ...(unfinished ? { last_answer: { state: unfinished, pieces } } : {}),
     ...(unanswered.length ? { unanswered } : {}),
   }
@@ -261,6 +304,38 @@ export function insertOptions(
     .run()
 }
 
+/** `look_back`'s words for a question's options (D24). */
+function optionsTold(
+  db: Db,
+  lessonId: string,
+  id: number,
+  options: string[]
+): string {
+  // The first message after them answered them, wherever `look_back` started.
+  const next = db
+    .select()
+    .from(entry)
+    .where(
+      and(
+        eq(entry.lessonId, lessonId),
+        eq(entry.who, "learner"),
+        gt(entry.id, id)
+      )
+    )
+    .orderBy(asc(entry.id))
+    .get()
+  const press = next && bodyOf(next).option
+  return [
+    "Options:",
+    ...options.map((o) => `- ${o}`),
+    ...(press?.entry === id
+      ? [
+          `Pressed: ${press.index === null ? NOT_SURE_TOLD : options[press.index]}`,
+        ]
+      : []),
+  ].join("\n")
+}
+
 /** For `look_back`: the chat's messages before `before`, the newest first. */
 export function* messagesBefore(
   db: Db,
@@ -273,8 +348,17 @@ export function* messagesBefore(
     const part = partBefore(db, lessonId, from)
     if (!part.length) return
     for (const e of part.toReversed()) {
-      // T002 tells them with their question.
-      if (e.kind === "options") continue
+      if (e.kind === "options") {
+        const { options } = e as unknown as { options: string[] }
+        yield {
+          id: e.id,
+          at: localTime(e.at, zone),
+          who: e.who,
+          text: optionsTold(db, lessonId, e.id, options),
+          pictures: [],
+        }
+        continue
+      }
       const body = e as { text?: string; description?: string }
       yield {
         id: e.id,
@@ -291,6 +375,9 @@ export function* messagesBefore(
 
 /** What the learner wrote in this chat, for `read_page`. */
 export function* learnerWords(db: Db, lessonId: string): Generator<string> {
-  for (const e of entriesOf(db, lessonId))
-    if (e.who === "learner") yield bodyOf(e).text!
+  for (const e of entriesOf(db, lessonId)) {
+    // An option that was pressed is the teacher's words (D25).
+    const { text, option } = bodyOf(e)
+    if (e.who === "learner" && !option) yield text!
+  }
 }
