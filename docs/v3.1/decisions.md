@@ -83,3 +83,24 @@ All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-stor
   The criterion was first 9 of 10 on both sets. It was changed after set 2 was seen: with its 14 terms alone, set 2 also reaches only 5, so no rule for picking could pass it. What is asked instead: SC-002, which means the plan's 10 recordings, is met (9 of 10, 1.8 %), and on both sets the chosen rule gets as many terms as the terms alone and fewer characters wrong than before. 10 and 5 tie, and 10 was preferred beforehand.
 
   **Open:** set 2 is not passed. With another installed Chinese voice (Meijia, Taiwan) the chosen rule got 8 of 10 with 1.9 % wrong, and the terms alone 6. So the voice's English is part of it; how much is the model is not known. A person's voice is measured in T006. `kubectl` was not in the list, and no rule was added for it.
+
+## T003 — The microphone in the chat
+
+- **D40** (T003) A test plays a recording by putting its own `getUserMedia` into the browser before the page loads (`e2e/microphone.ts`): it gives the page a sound stream of the test's own instead of the microphone's. It works the same in Chromium and in WebKit, and no test opens a real microphone. Plato's code has no hook for it, so there is none to be left on in the real app. The Simulator's way is T004's.
+- **D41** (T003) The page is in the phone app when it finds what D61 names. With an app from before this release, a tap shows "Voice input isn't available." and asks for nothing.
+- **D42** (T003) The sound is taken by an `AudioContext` of 16 kHz, made after the microphone is allowed, so the browser does the conversion. The browser's own treatment of a voice (echo, noise, loudness) stays as it is by default.
+- **D43** (T003) The page goes by the sound that came in and not by a clock: "Listening" and its time start with the first of it, a second is 16,000 samples, and listening stops at 120 s of it. A page in the background slows its clocks, but not its sound. If no sound comes within 5 s of **Allow**, the microphone does not work, and the page shows "Voice input isn't available."
+- **D44** (T003) What the page does with an answer that is none of the three states of D21:
+
+  | Answer                  | The page                                                                                     |
+  | ----------------------- | -------------------------------------------------------------------------------------------- |
+  | No such chat            | leaves the chat, as v3 does                                                                  |
+  | No such recording       | shows "Voice input was interrupted.": Plato was started anew, or the computer slept          |
+  | 401                     | goes to the passcode, as v3 does. Back in the chat, it says that voice input was interrupted |
+  | 500 or above, no answer | "Can't reach Plato…"                                                                         |
+  | Anything else           | shows "Voice input isn't available."                                                         |
+
+- **D45** (T003) A box holds at most 10,000 characters, as v3 says. Spoken text that goes past that is cut there, as pasted text is.
+- **D46** (T003) While the text is made or Plato can't be reached, the microphone is `aria-disabled` and not `disabled`: it does nothing, but somebody who uses the keyboard keeps their place on it.
+- **D47** (T003) On a phone's browser, going to another app ends a recording as it does in the phone app. A phone is a device without a pointer that can hover, as everywhere in the chat.
+- **D48** (T003) In one row, an empty box starts the line 6 to the right of the cursor's place, and a box with text keeps at least 12 free between the text and the line, on a computer. Why: the cursor stood on the red dot, and a text that just fitted touched it.

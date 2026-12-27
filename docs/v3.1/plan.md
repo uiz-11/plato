@@ -167,7 +167,6 @@ No part of v3.1 is merged before v3's next update is out, the phone app's includ
 
 - The first recording after the computer starts, and after macOS is updated.
 - Whether the program can use the graphics chip when a LaunchAgent starts it (T001).
-- How Chromium's fake microphone is used in a test: a first try gave no sound (T003).
 - Whether the tab's `sessionStorage` is still there after iOS has closed the page's content (T004).
 - Not tested before the release: a real phone's microphone, a real call, and free speech.
 

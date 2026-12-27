@@ -33,6 +33,12 @@ const LATER_LISTS: {
     heading: "<h2>F. Words",
     names: true,
   },
+  {
+    section: "v3.1 F",
+    page: "docs/v3.1/wireframes/details.html",
+    heading: "<h2>F. Words",
+    names: true,
+  },
 ]
 
 export type Row = { section: string; kind: string; en: string; zh: string }
@@ -46,6 +52,8 @@ const strip = (s: string) =>
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    // v3.1 F: the time stands beside the word, not in the line.
+    .replace(/ \(then the time, 0:08\)$/, "")
     .trim()
 
 /** Every row of B1 to B15 on the page. */
