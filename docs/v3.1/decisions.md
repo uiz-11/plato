@@ -30,3 +30,36 @@ What is said of the model and of the sandbox was seen on this computer with a th
 - **D8** (T001) A text that could be the model's own is checked by hearing the sound a second time without the fixed line (the words alone, or no prompt). This is done when the whole text, without punctuation and case, is a run of words of the fixed line, or is `you` or `thank you`, which the model writes for noise. When the two texts differ, nothing was heard; when they agree, the first is the answer. It applies at any length. A text with no word in it, punctuation alone, is nothing heard. Why: a hum of `嗯` came back as `Okay, let's go on.`, `On.`, `Thank you.` or `you` under every prompt tried, and silence around it did not help, nor did the model's own confidence tell it from a real word; the second time it gave something else (`En`, `Un`, `end`, `and`), while `好`, `OK`, `Okay` and `继续`, really said, gave the same both times. The second run takes about 1 s more, for these texts only. Known gaps, seen with three computer voices: a hum that is heard as the same part of the line without any prompt too (one of 0.38 s came back as `On.` both times) passes, and a hum often becomes a word outside the rule, such as `Amen.`, `Bye.` or `Oh, look.`, with every prompt. No list of words is kept against these: the text only goes into the box and is not sent by itself. A hum was never written as one of the chat's words.
 - **D9** (T001) Conversion to simplified characters goes character by character. A character of GB2312 stays as it is, and any other goes to macOS's `Hant-Hans`. `於`, `後`, `徵`, `夥`, `摺` and `麽` are in GB2312 and are converted too. The words `瞭解` and `藉口` are replaced by `了解` and `借口`, and `瞭望` stays: `瞭` is not in GB2312. Why: the conversion of a whole text also spoils words that are simplified already, `显著`, `编著` and `乾隆` among them. Afterwards a half-width `, ? ! : ;` with a Chinese character right before or after it becomes a full-width one, and the spaces around it go; between two words that are not Chinese, as in `a, b` and `3:15`, it stays. Of GB2312's 6763 characters it changes 18, so no list of words to spare could be trusted. Known gap: `著` is in GB2312, so a traditional `看著` or `听著` stays. The prompt leans the model to simplified characters and such a word reads well enough; `著` does not count against "no traditional character". It is looked at again if SC-002's recordings show one.
 - **D10** (T001) The other settings are those of the plan's measurements: beam search, no timestamps, 4 threads, `temperature_inc` 0.2, the prompt carried through the recording, flash attention on, and a speech check that needs 0.3. The language is Chinese or English, whichever of the two the model finds likelier, not its guess among all: a lone `对`, in a chat with 50 words, came out as Dutch (`Doei.`), and now as `对.`; the errors in 12 Chinese and 3 English recordings stayed the same, and so did the time. Known gap: a very short, sharp `对` is still misheard.
+
+## T002 — Recordings and words on the server
+
+### What the page calls
+
+All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-store`, as the chat's other addresses.
+
+- **D20** (T002) A part is `POST ?recording=<r>&part=<n>`, with `&last=1` on the last one. The body is the sound alone, as `application/octet-stream`: 16 kHz, one channel, signed 16-bit little-endian. `<r>` is made by the page for each recording (`crypto.randomUUID()`; 8 to 64 letters, digits and `-`). `<n>` counts from 0. The page sends the next part only after the answer to the one before. A part is at most 256 KiB (8 s), so a page that fell behind sends what it has in several. The last part may be empty. Why the address: the body stays raw sound, and no header of our own is needed.
+- **D21** (T002) The answers, the first that applies:
+
+  | Case | Status | Body |
+  | --- | --- | --- |
+  | The passcode is missing or old | 401 | `{"error":"Unlock Plato first"}` |
+  | The subject is gone, also while the text was made | 404 | `{"error":"No such chat"}` |
+  | A part that cannot be read: no `recording`, a bad `part`, over 256 KiB | 400 | `{"error":"Bad part"}` |
+  | The recording has ended, was given up, or this part is out of order (which ends it) | 404 | `{"error":"No such recording"}` |
+  | The speech program is missing, did not start or failed | 200 | `{"state":"failed"}` |
+  | Go on | 200 | `{"state":"listening"}` |
+  | The last part: nothing heard | 200 | `{"state":"nothing"}` |
+  | The last part: the text | 200 | `{"state":"text","text":"…"}`, never empty |
+
+  A program that fails between two parts is told to the next one. Why `failed` is not an error status: the page must tell it from "Plato cannot be reached", which is a request that fails, has no answer, or gets a status 500 or above.
+- **D22** (T002) `GET` answers 200 `{"ready":true}` or `{"ready":false}` (also 401 and 404 as above). Ready means that the model and the program that `scripts/speech/pins` name are both in `speech/`; with `PLATO_SPEECH`, that this file is there. It says nothing about whether they work: that shows as `failed` at the first part. It counts as the learner being there, as the plan says of the tap.
+- **D23** (T002) A page that gives up sends `DELETE ?recording=<r>`, with `keepalive` so that it also goes from a page that is closing. The answer is 200 `{"state":"ended"}`, also for a recording that is over or was never there, and a part of that recording that arrives later gets "No such recording". The page may abort its pending request too, but that alone is not relied on: between two parts there is no request to drop. A page that just goes away is covered by the plan's 10 s and 35 s.
+
+### The speech program in tests
+
+- **D24** (T002) With `PLATO_SPEECH`, Plato starts that file as `<file> <chat id> <recording id>`, with the input and output of D2 and D3. The real program's arguments are as in D1.
+- **D25** (T002) The e2e server's `PLATO_SPEECH` is a small script that the global setup writes into a folder of its own; it runs `e2e/fake-hear.mjs`, which reads and writes beside it, so that tests sharing one server do not meet. A test uses `e2e/speech.ts`:
+  - `speechDoes(chatId, what)` before the tap, `what` being one of `{ text: "…" }`, `{ text: "" }` (nothing heard), `{ fail: "start" }` (ends at once), `{ fail: "hearing" }` (ends with a failure after the last byte), `{ hang: true }` (never answers), or `{ text: "…", afterMs: 12000 }`. Without it the text is `heard`.
+  - `speechGot(chatId)` gives, for each recording of the chat in the order they started: `{ recording, words, bytes, sha256, pid, closed }`. `bytes` counts the sound, without the line of words, and grows while it arrives; `sha256` is of the sound and is set when the input closes (`closed`).
+
+  A missing model cannot be made this way without touching the other tests: a page test answers the `GET` itself (`page.route`), and T002's unit tests cover the server's side.
