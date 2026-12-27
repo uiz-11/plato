@@ -108,6 +108,45 @@ describe("the words of a chat (v3.1 FR-004)", () => {
     expect(pickWords([teacher(many)])).toHaveLength(MAX_WORDS)
   })
 
+  it("keeps the names beside Rust's lifetimes and in its attributes", () => {
+    const code = [
+      "```rust",
+      "#[derive(Serialize)]",
+      "#[tokio::main]",
+      "impl<'a> Parser<'a> { part: &'a str }",
+      "let c = 'q'; // trailing_note",
+      "```",
+    ].join("\n")
+    const words = pickWords([teacher(code)])
+    for (const w of ["derive", "Serialize", "tokio", "main", "Parser", "part"])
+      expect(words).toContain(w)
+    expect(words).not.toContain("trailing_note")
+    // Elsewhere a single quote starts a string, and `#` a comment.
+    expect(
+      pickWords([teacher("```py\nload('hidden_word')  # shell_note\n```")])
+    ).toEqual(["load"])
+    expect(pickWords([teacher("```c\n#include <stdio.h>\n```")])).toContain(
+      "stdio"
+    )
+  })
+
+  it("takes the parts of what is too long to be one word", () => {
+    expect(
+      pickWords([teacher("`response_model = UserPublicWithItemsAndTeam`")])
+    ).toEqual(["UserPublicWithItemsAndTeam", "response_model"])
+    expect(
+      pickWords([
+        teacher("讲讲 HorizontalPodAutoscaler PodDisruptionBudget 吧。"),
+      ])
+    ).toEqual(["PodDisruptionBudget", "HorizontalPodAutoscaler"])
+  })
+
+  it("keeps what follows an address in Chinese", () => {
+    expect(
+      pickWords([teacher("看 https://docs.rs/tokio，里面的Pinned很重要")])
+    ).toEqual(["Pinned"])
+  })
+
   it("takes no formula, no address and no diagram of signs", () => {
     expect(
       pickWords([

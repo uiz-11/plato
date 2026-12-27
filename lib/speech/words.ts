@@ -41,9 +41,22 @@ const KEYWORDS = new Set(
 )
 
 // Read from the left, so that `//` in a string is no comment and a quote in a
-// comment starts no string.
-const COMMENTS_AND_STRINGS =
-  /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?:\/\/|(?<![^\s])(?:#|--(?=\s))).*/g
+// comment starts no string. In Rust a single quote also marks a lifetime, so
+// only one character makes a literal there. `#[…]` and `#include` are code.
+const commentsAndStrings = (single: string) =>
+  new RegExp(
+    [
+      String.raw`"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'`,
+      String.raw`"(?:\\.|[^"\\\n])*"`,
+      single,
+      String.raw`\`(?:\\.|[^\`\\])*\``,
+      String.raw`\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->`,
+      String.raw`(?:\/\/|(?<![^\s])(?:#(?![\[!]|(?:include|define|ifn?def|endif|pragma)\b)|--(?=\s))).*`,
+    ].join("|"),
+    "g"
+  )
+const ELSEWHERE = commentsAndStrings(String.raw`'(?:\\.|[^'\\\n])*'`)
+const IN_RUST = commentsAndStrings(String.raw`'(?:\\[^'\n]+|[^'\\\n])'`)
 
 const IDENTIFIER = /[A-Za-z_][A-Za-z0-9_]*/g
 // A word, with what joins its parts: `main.rs`, `Vec::new`, `it's`, `e-mail`.
@@ -60,8 +73,9 @@ const looksLikeName = (word: string) => /_|::|\.|.[A-Z]|[0-9]/.test(word)
 const identifiers = (code: string) =>
   (code.match(IDENTIFIER) ?? []).filter(usable)
 
-function ofBlock(code: string, out: Found[]) {
-  for (const word of identifiers(code.replace(COMMENTS_AND_STRINGS, " ")))
+function ofBlock(code: string, lang: string, out: Found[]) {
+  const skipped = /^(rust|rs)\b/i.test(lang) ? IN_RUST : ELSEWHERE
+  for (const word of identifiers(code.replace(skipped, " ")))
     if (word.length >= 3 && !KEYWORDS.has(word.toLowerCase()))
       out.push([word, "block"])
 }
@@ -69,19 +83,23 @@ function ofBlock(code: string, out: Found[]) {
 /** Code inside a sentence: whole when short, such as `git stash`. */
 function ofInline(code: string, out: Found[]) {
   const whole = code.trim()
-  if (/^[^,\n]+$/.test(whole) && whole.split(/\s+/).length <= 3) {
-    if (usable(whole)) out.push([whole, "name"])
-  } else for (const word of identifiers(whole)) out.push([word, "name"])
+  if (
+    /^[^,\n]+$/.test(whole) &&
+    whole.split(/\s+/).length <= 3 &&
+    usable(whole)
+  )
+    out.push([whole, "name"])
+  else for (const word of identifiers(whole)) out.push([word, "name"])
 }
 
 function ofPlain(text: string, who: Said["who"], out: Found[]) {
-  for (const [row] of text.replace(/https?:\/\/\S+/g, "；").matchAll(ROW)) {
+  for (const [row] of text.replace(/https?:\/\/[!-~]+/g, "；").matchAll(ROW)) {
     const words = row.split(/[ \t]+/)
     // Up to 3 in a row are one word; a longer row is a sentence. In the
     // learner's words a name stands for itself: a pasted error.
     const own = who === "learner" && words.some(looksLikeName)
-    if (words.length <= 3 && !own) {
-      if (usable(row)) out.push([row, "word"])
+    if (words.length <= 3 && !own && usable(row)) {
+      out.push([row, "word"])
       continue
     }
     for (const word of words)
@@ -95,7 +113,7 @@ function ofPlain(text: string, who: Said["who"], out: Found[]) {
 const parser = unified().use(remarkParse).use(remarkMath).use(remarkTables)
 
 function walk(node: Nodes, who: Said["who"], out: Found[]) {
-  if (node.type === "code") ofBlock(node.value, out)
+  if (node.type === "code") ofBlock(node.value, node.lang ?? "", out)
   else if (node.type === "inlineCode") ofInline(node.value, out)
   else if (node.type === "text") ofPlain(node.value, who, out)
   else if ("children" in node)
@@ -110,8 +128,11 @@ function found({ who, text }: Said): Found[] {
   }
   // The learner's words are not Markdown (`__init__` stays), but fences and
   // backquotes mark code there too.
-  text.split(/```[^\n]*\n?([\s\S]*?)```/).forEach((part, i) => {
-    if (i % 2) return ofBlock(part, out)
+  // Split at the fences: words, a fence's language, its code, words, …
+  const parts = text.split(/```([^\n]*)\n?([\s\S]*?)```/)
+  parts.forEach((part, i) => {
+    if (i % 3 === 1) return
+    if (i % 3 === 2) return ofBlock(part, parts[i - 1].trim(), out)
     part.split(/`([^`\n]+)`/).forEach((piece, j) => {
       if (j % 2) ofInline(piece, out)
       else ofPlain(piece, who, out)

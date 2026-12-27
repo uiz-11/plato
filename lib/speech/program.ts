@@ -73,8 +73,11 @@ export function startSpeech(chatId: string, recording: string) {
     ]
   }
   // Its error output can quote the words, so it goes nowhere.
-  return spawn(command, args, {
+  const child = spawn(command, args, {
     stdio: ["pipe", "pipe", "ignore"],
     env: { HOME: "/var/empty", PATH: "/usr/bin:/bin" } as never,
   })
+  // A system out of processes or files gives a child without pipes.
+  child.on("error", () => {})
+  return child.stdin && child.stdout ? child : null
 }
