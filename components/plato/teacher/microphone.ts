@@ -27,6 +27,7 @@ export async function openMicrophone(): Promise<Microphone> {
     for (const track of stream.getTracks()) track.stop()
     if (context && context.state !== "closed") void context.close()
   }
+  let ready = false
   try {
     context = new AudioContext({ sampleRate: RATE })
     const code = URL.createObjectURL(
@@ -42,6 +43,7 @@ export async function openMicrophone(): Promise<Microphone> {
     })
     const source = context.createMediaStreamSource(stream)
     await context.resume()
+    ready = true
     return {
       start(onSound, onTaken) {
         take.port.onmessage = (e: MessageEvent<Float32Array>) =>
@@ -54,8 +56,7 @@ export async function openMicrophone(): Promise<Microphone> {
       },
       close,
     }
-  } catch (error) {
-    close()
-    throw error
+  } finally {
+    if (!ready) close()
   }
 }

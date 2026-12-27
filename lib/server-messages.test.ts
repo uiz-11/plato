@@ -25,6 +25,11 @@ const EXCEPTIONS: { file: string; text: string; why: string }[] = [
     text: "state.error",
     why: "the form's own state: the action answers with a key of the list, never a server message",
   },
+  {
+    file: "components/plato/teacher/voice.ts",
+    text: "error",
+    why: "the browser's error for the microphone: only its name is read, to pick a line of the list",
+  },
 ]
 
 const known = (r: Read) =>
