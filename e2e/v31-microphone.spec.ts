@@ -76,6 +76,16 @@ const addPicture = async (page: Page) => {
   await expect(inBox(page)).toHaveCount(1)
 }
 
+/** Whether a speech program still runs. */
+function alive(pid: number) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** The phone's other app, or the computer's other window. */
 const hide = (page: Page, hidden: boolean) =>
   page.evaluate((hidden) => {
@@ -383,12 +393,12 @@ test.describe("leaving (SC-005)", () => {
 
     test(`by a reload, while ${when} @webkit`, async ({ page }) => {
       const { url, id } = await begin(page)
-      // Plato is told at once, so that its program does not go on.
-      const told = page.waitForRequest(
-        (r) => r.method() === "DELETE" && r.url().includes("/voice?")
-      )
+      const { pid } = speechGot(id)[0]
+      expect(alive(pid)).toBe(true)
       await page.reload()
-      await told
+      // Plato is told at once. By itself it would end the program after 10 s
+      // while listening; the text here takes 3 s.
+      await expect.poll(() => alive(pid), { timeout: 2_000 }).toBe(false)
       await once(page, `${url}/chat/${id}`)
     })
 
