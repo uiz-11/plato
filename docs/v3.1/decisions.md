@@ -103,3 +103,38 @@ All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-stor
 - **D45** (T003) A box holds at most 10,000 characters, as v3 says. Spoken text that goes past that is cut there, as pasted text is.
 - **D46** (T003) While the text is made or Plato can't be reached, the microphone is `aria-disabled` and not `disabled`: it does nothing, but somebody who uses the keyboard keeps their place on it.
 - **D47** (T003) On a phone's browser, going to another app ends a recording as it does in the phone app. A phone is a device without a pointer that can hover, as everywhere in the chat.
+
+## T005 — The box when the keyboard closes
+
+Cause, reproduced on v3 in the Simulator: the app's keyboard layout guide moves the web view's lower edge at once, so the page takes its full height while the keyboard is still going down, and the box is drawn behind it.
+
+### D70 The way
+
+The page animates the box; the app tells it when and for how long.
+
+- The app, on `keyboardWillHide`: dispatches `plato-keyboard-hide` on the page's window, `detail` = the notification's duration in ms (383 in the Simulator).
+- The app, on `keyboardDidHide`: dispatches `plato-keyboard-hidden`. On `keyboardWillShow`: dispatches `plato-keyboard-show`.
+- The page: after `plato-keyboard-hide`, each time the window gets taller at the same width, it moves the box from that many points higher to its place, over `detail` ms, with `cubic-bezier(0.38, 0.7, 0.125, 1)` (close to the keyboard's curve). The moves add up (`composite: "add"`): a drag that lets go gives a small step and then a large one.
+- The page stops listening, and stops any move under way, at `plato-keyboard-hidden`, at `plato-keyboard-show`, or `detail` + 200 ms after the hide.
+- The event reaches the page before the window grows: the app sends it when the keyboard is about to hide, before the keyboard's animation lays the web view out again (3 to 25 ms earlier in the recordings). A window that grew first moves nothing, which is what v3 does.
+- A `detail` that is 0, missing or not a number moves nothing.
+- A page without the listener behaves as with v3. An app of v3 sends no event, so the page moves nothing.
+- Reduce Motion needs no case of its own: the box only goes with the keyboard.
+
+### D71 The bar and the drag
+
+- The app's web view is a `WKWebView` subclass whose `inputAccessoryView` is nil.
+- `keyboardDismissMode = .interactive` on the web view's scroll view and, at each `keyboardDidShow`, on every `UIScrollView` under the web view: the chat scrolls in one of its own, which the outer setting does not reach.
+- Where that inner one is not found, a drag only scrolls and a tap still closes. WebKit's view tree is not an API.
+- During the drag the page follows the keyboard by itself; nothing is animated.
+
+### D72 How close the box stays
+
+In every frame the box's lower edge is at most 48 pt above the higher of the top of the keyboard and where the box comes to rest (one frame at the keyboard's fastest; a third of the keyboard is 110 pt). First recordings: 0 pt over the resting distance while a tap closes and when a half drag comes back.
+
+Exception, a drag that lets go and closes: in the Simulator the keyboard is gone within one frame, the box is not drawn for about 0.08 s and is in place about 0.18 s later. The same frames with the page's animation off, so it is WebKit's redraw; nothing is added for it. Whether an iPhone animates the keyboard there is not tested; if it does, D70 follows its duration.
+
+### D73 How it is checked
+
+- Recordings, frame by frame, of: a tap, a drag, a half drag, one line, five lines, a picture, the teacher writing, **Send**; with a home bar and without.
+- Page tests (`e2e/v31-keyboard.spec.ts`): `plato-keyboard-hide` with no `plato-keyboard-hidden`, then a taller window: the box never moves up, and ends at the bottom; a window that grew before the event moves nothing; so does a `detail` of 0, none or a string.
