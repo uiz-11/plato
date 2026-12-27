@@ -62,7 +62,8 @@ As a learner, I want the teacher to know that a lesson or a review is over, so t
 - **FR-001** — Subjects MUST show **Reviews** above all subjects, also when there is no subject. It says one of three things: that there is something to review today, that the learner has reviewed today, or that nothing is due today. It says nothing about how many reviews are due or for how long.
   - From the beginning of a review until the next learning day, it says that the learner has reviewed today, also when another review is due.
   - A review is due when its next date is today or earlier, in the teacher's review file of any subject that the learner has. "Today" is the current learning day, which starts at 04:00, as in v1.6 FR-009.
-  - A date is written as `2027-01-08`. A row with `-` in its place is not due. A row with anything else there, or with nothing, is due. So is a file that is there and cannot be read. The heading of the file and empty lines are not rows. A subject without a file has nothing due.
+  - The file is a plain table. Its first line is the heading, `知识点 | 上次日期 | 结果 | 间隔 | 下次日期 | 出自哪节`. Each other line that is not empty is one row with the same six cells. The fifth cell holds the next date.
+  - A date is written as `2027-01-08`. A row with `-` in its place is not due. A row with anything else there, or with nothing, is due. So is a file that is there and cannot be read. A first line that is not the heading counts as a row. A subject without a file has nothing due.
   - Plato reads these files and never writes them. It keeps no copy. From these files, the page is told only which of the three things to say, and whether **Start** shows.
   - A change in a file shows the next time Subjects or **Reviews** is opened.
   - This spends no usage.
@@ -73,12 +74,14 @@ As a learner, I want the teacher to know that a lesson or a review is over, so t
   - When a review is due but a message cannot be sent, for example because Plato cannot be reached (v3.2 FR-002), **Start** shows but cannot be pressed.
 - **FR-003** — **Start** MUST begin a review. It sends **Start** as the learner's message, in Plato's current language, and the teacher answers with the first question.
   - Only one review runs at a time. Another press, also on another device, starts nothing, and that device shows the review that runs.
+  - A press on a page that was opened earlier, when nothing is due any more, starts nothing. The page then says that nothing is due.
   - The review begins when the message is in the chat, not at the press. When it is not sent, the page says so as for **Send**, and the button can be pressed again.
 - **FR-004** — A review MUST have a time of 15 minutes. It runs from the beginning of the review, also while the learner is away or the teacher writes.
-  - Nothing is interrupted at 15 minutes. The learner can still send one message, and the teacher ends the review with its answer to that one.
+  - Nothing is interrupted at 15 minutes. From then on, 15:00 included, the learner can still send one message, and the teacher ends the review with its answer to that one.
   - The teacher can end a review earlier, when nothing is left to ask or the learner wants to stop. The review is over when that answer is complete. When the answer fails or is stopped before 15 minutes, the review goes on. The teacher cannot do this in the chat of a subject.
   - The review is over when the answer to the message after 15 minutes is complete, and 30 minutes after its beginning in any case. When the teacher is writing at 30 minutes, the review is over when that answer has ended.
   - When the learner stops the answer to the message after 15 minutes, the review is over. When that answer fails, **Try again** works until the 30 minutes are over.
+  - When a review is over, Plato takes no message in **Reviews** but **Start**, also from a page that was opened earlier. Such a message is not in the chat, and the teacher is not called.
   - When a review is over, the options of its last question cannot be pressed any more, and **Try again** does not show.
   - What is in the box stays there for the next review. When Plato listens or makes the text at that moment, it stops, and what was said is lost. No message says so.
   - The page shows no countdown. Leaving it, or a restart of Plato, changes nothing about the time.
@@ -126,7 +129,8 @@ As a learner, I want the teacher to know that a lesson or a review is over, so t
 With the scripted teacher and a clock that the test sets, in Chromium and WebKit, on the computer and at 390 and 320 px, unless a line says otherwise.
 
 - **SC-001** — **Reviews** is above the subjects, with none, one and 20 of them, and the subjects are in the same order as before.
-  - Each of these alone makes a review due: a next date of yesterday, one of today, a row that has a word as its date, a row without a date, and a file that cannot be opened.
+  - The files have the form of FR-001. The heading alone never makes a review due.
+  - Each of these alone makes a review due: a next date of yesterday, one of today, a row that has a word as its date, a row without a date, a row in place of the heading, and a file that cannot be opened.
   - None of these does: a next date of tomorrow, `-`, a file with only its heading and empty lines, no file, and a row due today in the folder of a subject that was deleted.
   - At 03:59 a review dated today is not due. At 04:00 it is, when the page is opened next.
   - With Plato running, a date in a file is changed from tomorrow to today and back: what **Reviews** says changes each time the page is opened next.
@@ -134,18 +138,22 @@ With the scripted teacher and a clock that the test sets, in Chromium and WebKit
   - The review files are the same bytes afterwards. No answer of Plato to the page holds a unique word planted in a row; the same search finds the word in the file.
 - **SC-002** — **Reviews** is opened 10 times with a review due, and 10 times with none due: no message is sent and the teacher is not called. **Start** shows each of the first 10 times and never in the others. There is no way to write, to rename or to delete the chat. A rename and a deletion that are sent to Plato directly are refused.
   - **Start** is pressed once: one message and one call. The message is “Start”, and “开始” with Plato in Chinese. Two quick presses give the same. So do presses on two devices, at the same time and one 5 minutes after the other: the second device shows no error, and shows the review.
+  - Two pages show **Start**. A review is begun and ended on one, and nothing is due any more. **Start** is pressed on the other: no message, no call, and the page says that nothing is due.
   - Plato becomes unreachable at the press, and the message is not sent: no review runs, and the button works when Plato is back.
   - The teacher is made to fail after **Start**: **Try again** gives an answer, and the message is in the chat once.
 - **SC-003** — The time, with the learner's messages at 1, 14 and 16 minutes after the beginning:
   - What the teacher is given says 14 minutes left, 1 minute left and that the time is up. Each time it holds the id and name of each subject, and not those of a deleted one. Of three subjects, two have a review due: it names those two as due, and holds no word of their rows. In the chat of a subject, none of this is given.
   - After the answer to the message at 16 minutes the learner cannot write. The page shows neither **Start** nor the words for nothing due until it is opened again. Then it shows **Start** when a review is still due, and the words for nothing due when none is.
+  - A message is sent from a page that was opened before the review was over, and one directly to Plato: neither is in the chat, and the teacher is not called.
+  - A message at 14:59 is not the last one, and one at 15:00 is.
+  - The teacher tries to end the review from the chat of a subject: the review goes on.
   - In another run the learner sends nothing after 14 minutes. At 29 minutes they can write, and at 31 they cannot. Text that was in the box is there in the next review.
   - The teacher ends the review with its second answer, at 5 minutes: the learner cannot write once that answer is complete. In another run the teacher says goodbye without ending it: the learner can write until the times above. In a third run the answer that ends the review is stopped: the learner can still write.
   - The answer to the message at 16 minutes is stopped: the learner cannot write. In another run it fails, and **Try again** gives an answer at 20 minutes. In one more run it fails and is left alone: at 31 minutes **Try again** is gone. The teacher ends the review in its answer to the message at 16 minutes, and the learner stops that answer: the review is over. A review ends with open options: they cannot be pressed. A review ends while Plato listens: it stops, and no text comes.
   - An answer begins at 29 minutes and takes 2 minutes. It is complete in the chat. The page is opened again at 30 minutes, while the teacher writes: **Start** does not show. The note comes after the answer, and says that the last message has a complete answer.
   - The page is closed at 3 minutes and opened at 10, and in another run Plato is restarted: the review goes on, without **Start**, and the minutes left are right.
   - A review begins at 03:55: at 04:05 it still runs.
-  - Two reviews on one day: the teacher's second session is new. A unique word planted in the first review is not in what it is given, also when the teacher looks for it, and a word in the teacher's memory can be read. The same holds when the word is in a last message that got no answer. As a control, the teacher finds a word of the review that runs.
+  - Two reviews on one day: the teacher's second session is new. A unique word planted in the first review and another in the chat of a subject are not in what it is given, also when the teacher looks for them, and a word in the teacher's memory can be read. The same holds when the word is in a last message that got no answer. As a control, the teacher finds a word of the review that runs.
 - **SC-004** — A chat with 3 messages of the learner is left alone. At 59 minutes there is no note, and at 61 there is one. It holds exactly the parts of FR-007, and a unique word planted in the chat is not in it. Plato is restarted: there is still one. The learner writes 3 more messages: an hour later there is a second note, which starts at the first of them.
   - A chat with 2 messages gets none. The learner writes 1 more on the same learning day: an hour later there is a note, which starts at the first of the 3. In another run the third message comes on the next learning day: there is no note. With 2 more messages on that day there is one, which starts at the first message of that day. In a third run there are 2 messages at 03:50 and 1 at 04:05: there is one note, which starts at 03:50.
   - The teacher deletes a note, and Plato is restarted: the note does not come back. Two subjects each get 3 messages, and one of them is deleted 30 minutes later: only the other one gets a note. A subject with a note is deleted: the note is still there, with the same bytes.
