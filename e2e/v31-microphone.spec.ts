@@ -337,6 +337,45 @@ test.describe("when talking cannot work (SC-005)", () => {
     await expect(reason(page)).toHaveCount(0)
   })
 
+  test("a picture that is added, pasted or removed takes the reason away", async ({
+    page,
+  }) => {
+    await open(page, { does: { text: "" } })
+    const nothingHeard = async () => {
+      await talk(page)
+      await microphone(page).click()
+      await expect(reason(page)).toHaveText("Nothing was heard.")
+    }
+    await nothingHeard()
+    await addPicture(page)
+    await expect(reason(page)).toHaveCount(0)
+
+    await nothingHeard()
+    await box(page).evaluate(
+      (el, bytes) => {
+        const data = new DataTransfer()
+        data.items.add(
+          new File([new Uint8Array(bytes)], "b.png", { type: "image/png" })
+        )
+        el.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: data,
+            bubbles: true,
+            cancelable: true,
+          })
+        )
+      },
+      [...png(30, 40)]
+    )
+    await expect(inBox(page)).toHaveCount(2)
+    await expect(reason(page)).toHaveCount(0)
+
+    await nothingHeard()
+    await page.getByRole("button", { name: "Remove picture" }).first().click()
+    await expect(inBox(page)).toHaveCount(1)
+    await expect(reason(page)).toHaveCount(0)
+  })
+
   test("a picture that is refused late takes the reason away", async ({
     page,
   }) => {
@@ -769,8 +808,8 @@ test.describe("the look (wireframes A, B, D, E)", () => {
         await expect(line(page)).toHaveText(LISTENING)
         const one = await check("listening, one row")
         expect(one.height).toBe(48)
-        // In place of "Type a message".
-        expect(one.dot!.left).toBeCloseTo(one.text!.left, 0)
+        // In place of "Type a message", clear of the cursor.
+        expect(one.dot!.left).toBeCloseTo(one.text!.left + 6, 0)
         expect(one.dot!.width).toBe(8)
         expect(
           await box(page).evaluate(
@@ -821,6 +860,42 @@ test.describe("the look (wireframes A, B, D, E)", () => {
     const p = await places(page)
     expect(p.height).toBe(76)
     expect(p.line!.middle).toBeCloseTo(p.add!.middle, 1)
+  })
+
+  test("on a computer the text stays 12 away from the line", async ({
+    page,
+  }) => {
+    await open(page, { does: { hang: true } })
+    /** From the text's end to the line, with the longest text that fits. */
+    const least = async () => {
+      let gap = Infinity
+      for (let n = 1; n < 120; n++) {
+        await box(page).fill("i".repeat(n))
+        const p = await places(page)
+        if (p.height > 48) return gap
+        const text = await box(page).evaluate((el: HTMLTextAreaElement) => {
+          const c = document.createElement("canvas").getContext("2d")!
+          c.font = getComputedStyle(el).font
+          return c.measureText(el.value).width
+        })
+        gap = p.line!.left - p.text!.left - text
+      }
+      throw new Error("the text never took two rows")
+    }
+    await microphone(page).click()
+    await expect(line(page)).toHaveText(LISTENING)
+    const listening = await least()
+    expect(listening).toBeGreaterThanOrEqual(12)
+    expect(listening).toBeLessThan(20)
+    await box(page).fill("")
+    await playTone(page, 440, 0.2)
+    await microphone(page).click()
+    await expect(line(page)).toHaveText("Transcribing…")
+    const p = await places(page)
+    expect(p.line!.left).toBeCloseTo(p.text!.left + 6, 0)
+    const making = await least()
+    expect(making).toBeGreaterThanOrEqual(12)
+    expect(making).toBeLessThan(20)
   })
 
   for (const [look, on, ground, off] of [
