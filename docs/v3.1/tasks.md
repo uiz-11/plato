@@ -8,7 +8,7 @@
 
 ## Format
 
-Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. One task is one pull request. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 D60–D69, T005 D70–D79, T006 D80–D89, T007 from D90.
+Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. One task is one pull request. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 D60–D69, T005 D70–D79, T006 D80–D89, T007 D90–D99, T008 from D100.
 
 ## Phase 1 — Hearing
 
@@ -68,10 +68,16 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The passcode is entered in the app, and then a chat is opened and left by the swipe: the page that asks for the passcode does not show. Two chats are opened one after the other and the first is deleted: a swipe on the second leads to Subjects and not to the deleted one. 5 swipes on Subjects after each change nothing.
   - The new app with the page of v3: a swipe goes back or does nothing, and never leads to another page.
   - The phone app's other tests pass as before.
+- [ ] T008 [US1] The line when nobody is heard (plan: [Nobody is heard yet](plan.md#nobody-is-heard-yet)). Needs T003. Settle in `decisions.md` before the code: the classifier's window and overlap, and the field in the answer to a part. Verify:
+  - With the real `spoken`, on the Mac: each of the plan's 10 recordings, also at a twentieth of its loudness, is heard within 3 s of its start. For silence, a keyboard, a hiss and a hum of 30 s, 5 times each, nobody is heard.
+  - With a scripted one, in Chromium and WebKit: nobody heard, and the line shows between 5 s and 6.5 s of listening while the time goes on; then somebody is heard, and it goes with the next answer. Somebody is heard at 2 s, and it never shows. After the line, a second tap still gives the text.
+  - The program missing, failing at the start and hanging, one by one: the line never shows, and the text comes as before.
+  - It has ended within 1 s of the recording's end, for each cause that T002 names. In the sandbox a write and a connection are refused.
+  - `scripts/speech/hear.swift`, `scripts/speech/pins` and `lib/speech/words.ts` are as at c7642307.
 
 ## Phase 3 — The release
 
-- [ ] T006 The release (plan: [Verification](plan.md#verification)). Needs T001–T005, but for its first step T001 and T002 alone, and days the maintainer agrees to. In this order:
+- [ ] T006 The release (plan: [Verification](plan.md#verification)). Needs T001–T005 and T008, but for its first step T001 and T002 alone, and days the maintainer agrees to. In this order:
   - The maintainer's voice, once, as soon as T001's checks have passed and T002 picks the words as it will. It does not wait for the merges. From here on the model, its version, every setting and the picking of words stay as they are: the commit is written down, and before the release `scripts/speech/hear.swift`, `scripts/speech/pins` and `lib/speech/words.ts` are compared with it and are the same. The terms are right in at least 8 of 10 recordings, and at most 5 % of the characters are wrong. The limit was 9; it was lowered after the result was known: 8 of 10, with 1.4 % of the characters wrong (7 of 488). The chat they are played in also holds 5 blocks of 40 lines of code. The recordings and texts are deleted right after. If it misses, the release waits, and nothing is recorded again without asking her.
   - SC-001, SC-002, SC-004 and SC-005 with the real model on the merged `main`, and SC-008. SC-005's line on the swipe only when T007 is in this release.
   - The new phone app is uploaded, and the maintainer installs it. Then Plato is upgraded.
@@ -87,5 +93,6 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | T003 | T002                                              |
 | T004 | v3 T013, to merge; T003 for its lines on the chat |
 | T005 | v3 T013, to merge                                 |
-| T006 | T001–T005, days the maintainer agrees to          |
+| T006 | T001–T005, T008, days the maintainer agrees to    |
 | T007 | T003, T005                                        |
+| T008 | T003                                              |
