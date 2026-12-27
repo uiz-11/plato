@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest"
+
+import { MAX_WORDS, pickWords, type Said } from "./words"
+
+const teacher = (text: string): Said => ({ who: "tutor", text })
+const learner = (text: string): Said => ({ who: "learner", text })
+
+const block = (from: number, lines = 40) =>
+  [
+    "```rust",
+    ...Array.from({ length: lines }, (_, i) => `let name_${from + i} = 1;`),
+    "```",
+  ].join("\n")
+
+describe("the words of a chat (v3.1 FR-004)", () => {
+  it("gives none for a chat without any", () => {
+    expect(pickWords([])).toEqual([])
+    expect(pickWords([teacher("你好。"), learner("好的")])).toEqual([])
+  })
+
+  it("puts names from code first, the latest first in each group", () => {
+    expect(
+      pickWords([
+        teacher("先看 `Vec` 和 ownership。"),
+        teacher("再看 `tokio` 和 borrow checker。"),
+      ])
+    ).toEqual(["tokio", "Vec", "borrow checker", "ownership"])
+  })
+
+  it("takes identifiers of a block, without keywords, short ones, comments and strings", () => {
+    const code = [
+      "```rust",
+      "// commented_out here",
+      "/* also_this */",
+      'let user_count = load("hidden_word"); // trailing_note',
+      "fn id(x: Vec<u8>) {}",
+      "```",
+      "```sh",
+      "kubectl get pods # shell_note",
+      "```",
+    ].join("\n")
+    expect(pickWords([teacher(code)]).sort()).toEqual(
+      ["Vec", "get", "kubectl", "load", "pods", "user_count"].sort()
+    )
+  })
+
+  it("keeps a word of the language that a sentence holds", () => {
+    expect(pickWords([teacher("用 `await`，还有 go 和 `ls`。")])).toEqual([
+      "ls",
+      "await",
+      "go",
+    ])
+  })
+
+  it("keeps up to 3 words in a row whole, and of a sentence only names", () => {
+    expect(pickWords([teacher("这是 borrow checker 的事。")])).toEqual([
+      "borrow checker",
+    ])
+    expect(
+      pickWords([teacher("The compiler will reject useState in this case.")])
+    ).toEqual(["useState"])
+  })
+
+  it("finds the names in a pasted error, and reads no Markdown in it", () => {
+    expect(
+      pickWords([
+        learner(
+          "thread main panicked at BorrowMutError in __init__ of app.core::run E0499"
+        ),
+      ])
+    ).toEqual(["E0499", "app.core::run", "__init__", "BorrowMutError"])
+  })
+
+  it("reads the learner's fences and backquotes as code", () => {
+    expect(
+      pickWords([learner("```\nlet my_value = 1;\n```\n那个 `git stash` 呢")])
+    ).toEqual(["git stash", "my_value"])
+  })
+
+  it("counts a word once, spelled as the latest time", () => {
+    expect(
+      pickWords([teacher("讲讲 istio。"), teacher("也就是 Istio。")])
+    ).toEqual(["Istio"])
+  })
+
+  it("leaves places for the sentences' words beside long blocks of code", () => {
+    const chat = [
+      teacher("重点是 ownership 和 borrow checker。"),
+      teacher("可以 `await`，也可以写 go。"),
+      ...Array.from({ length: 5 }, (_, i) => teacher(block(i * 100))),
+    ]
+    const words = pickWords(chat)
+    expect(words).toHaveLength(MAX_WORDS)
+    for (const w of ["ownership", "borrow checker", "await", "go"])
+      expect(words).toContain(w)
+    // The latest blocks' names fill what is left.
+    expect(words).toContain("name_439")
+    expect(words).not.toContain("name_0")
+  })
+
+  it("lets blocks fill what the rest leaves free, and no more than 50 in all", () => {
+    expect(pickWords([teacher(block(0, 80))])).toHaveLength(MAX_WORDS)
+    expect(pickWords([teacher(block(0, 30))])).toHaveLength(30)
+  })
+
+  it("takes no formula, no address and no diagram of signs", () => {
+    expect(
+      pickWords([
+        teacher("公式 $x_{max}$，见 https://doc.rust-lang.org/book 。"),
+      ])
+    ).toEqual([])
+  })
+})

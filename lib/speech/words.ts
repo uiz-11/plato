@@ -77,24 +77,18 @@ function ofInline(code: string, out: Found[]) {
 function ofPlain(text: string, who: Said["who"], out: Found[]) {
   for (const [row] of text.replace(/https?:\/\/\S+/g, "；").matchAll(ROW)) {
     const words = row.split(/[ \t]+/)
-    // Up to 3 in a row are one word; a longer row is a sentence.
-    let run: string[] = []
-    const close = () => {
-      if (run.length && run.length <= 3) {
-        const phrase = run.join(" ")
-        if (usable(phrase)) out.push([phrase, "word"])
-      } else
-        for (const word of run)
-          if (usable(word) && looksLikeName(word)) out.push([word, "word"])
-      run = []
+    // Up to 3 in a row are one word; a longer row is a sentence. In the
+    // learner's words a name stands for itself: a pasted error.
+    const own = who === "learner" && words.some(looksLikeName)
+    if (words.length <= 3 && !own) {
+      if (usable(row)) out.push([row, "word"])
+      continue
     }
     for (const word of words)
-      // In the learner's words a name stands for itself: a pasted error.
-      if (who === "learner" && usable(word) && looksLikeName(word)) {
-        close()
-        out.push([word, "name"])
-      } else run.push(word)
-    close()
+      if (!usable(word)) continue
+      else if (looksLikeName(word))
+        out.push([word, who === "learner" ? "name" : "word"])
+      else if (words.length <= 3) out.push([word, "word"])
   }
 }
 

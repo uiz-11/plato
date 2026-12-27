@@ -144,3 +144,30 @@ test("without the passcode every address refuses and no program starts", async (
   }
   expect(speechGot(chat)).toEqual([])
 })
+
+test("each chat's recording gets its own words, and a killed Plato leaves no program", async () => {
+  const { child, url } = await s.start({ env: speechEnv() })
+  const chats: string[] = []
+  for (const name of ["Vec", "nginx"]) {
+    const chat = await newChat(url, randomUUID())
+    const db = new Database(join(s.world.dataDir, "plato.db"))
+    db.prepare(
+      "INSERT INTO entry (lesson_id, who, kind, body, created_at) VALUES (?, 'learner', 'text', ?, ?)"
+    ).run(chat, JSON.stringify({ text: `讲讲 \`${name}\`` }), Date.now())
+    db.close()
+    chats.push(chat)
+    const r = await call(
+      `${url}/api/chat/${chat}/voice?recording=own-words-${name}&part=0`,
+      "POST",
+      sound(1)
+    )
+    expect(r.body).toEqual({ state: "listening" })
+  }
+  await expect
+    .poll(() => chats.map((c) => speechGot(c)[0]?.words))
+    .toEqual(["Vec", "nginx"])
+  const pids = chats.map((c) => speechGot(c)[0].pid)
+  expect(pids.map(alive)).toEqual([true, true])
+  child.kill("SIGKILL")
+  await expect.poll(() => pids.map(alive)).toEqual([false, false])
+})
