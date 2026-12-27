@@ -142,9 +142,16 @@
   --diagram-focus: #2f6fde;
   --diagram-focus-ground: rgb(47 111 222 / 25%);
   --diagram-quiet-ground: #ddd;
+  /* v3.1 wireframes A: the microphone while Plato listens, and while it waits. */
+  --voice: #e40014;
+  --voice-ground: #fde3e3;
+  --voice-off: #aaa;
 }
 
 .dark {
+  --voice: #ff8080;
+  --voice-ground: #4a1c1e;
+  --voice-off: #777;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);

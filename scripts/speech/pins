@@ -1,0 +1,6 @@
+MODEL_URL=https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin
+MODEL_SIZE=1624555275
+MODEL_SHA256=1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69
+FRAMEWORK_URL=https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-b5907-xcframework.zip
+FRAMEWORK_SIZE=67242929
+FRAMEWORK_SHA256=2482ad38f3c8f25a0521d284c9ad3e5838aaa812f57c936f32624b9b7b1bc36c

@@ -22,7 +22,10 @@ export async function closed(): Promise<Response | null> {
  * The bytes of a body of at most `most`; null for a longer one, which is read
  * to its end and not kept, so that the answer arrives (D90).
  */
-async function bytesOf(request: Request, most: number): Promise<Buffer | null> {
+export async function bytesOf(
+  request: Request,
+  most: number
+): Promise<Buffer | null> {
   const parts: Uint8Array[] = []
   let size = 0
   if (request.body)

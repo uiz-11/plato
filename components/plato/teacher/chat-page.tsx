@@ -40,10 +40,12 @@ import { AddPictures, BoxPictures, refusalLine } from "./box-pictures"
 import { ChatBox } from "./chat-box"
 import { ChatEntries, WHO } from "./chat-entries"
 import { failureLine, type ChatEntry, type ChatState } from "./chat-view"
+import { withSpoken } from "./spoken"
 import { pastedFiles, useBoxPictures } from "./use-box-pictures"
 import { BASE, gone, useChatSend } from "./use-chat-send"
 import { useEarlier } from "./use-earlier"
 import { useSkipFar } from "./use-skip-far"
+import { useVoice, voiceLine } from "./use-voice"
 
 const PRESENCE: PresenceOf = { base: BASE, isGone: gone, leaves: false }
 
@@ -159,6 +161,10 @@ export function ChatPage({
     },
     [changed, store]
   )
+  const insertDraft = useCallback(
+    (spoken: string) => setDraft(withSpoken(store.get(), spoken)),
+    [setDraft, store]
+  )
   const { callId, writing } = page.state
   const { sending, send, stop, retry } = useChatSend({
     chatId,
@@ -174,6 +180,22 @@ export function ChatPage({
   })
   /** Plato can't be reached. */
   const cut = page.lost
+  const voice = useVoice({
+    chatId,
+    cut,
+    insert: insertDraft,
+    onDeleted,
+    onLost,
+  })
+  // Of the lines above the box the latest shows (v3.1 wireframes D).
+  const { reason } = voice.view
+  const voiceChanged = voice.changed
+  useEffect(() => {
+    if (reason) changed()
+  }, [changed, reason])
+  useEffect(() => {
+    if (refusal) voiceChanged()
+  }, [refusal, voiceChanged])
 
   // Following the answer, never past the learner's last message; and a chat at
   // its end stays there when the area gets shorter, as for the keyboard.
@@ -399,7 +421,16 @@ export function ChatPage({
             {w["underBox.cantReachPlatoWhatYou"]}
           </p>
         )}
-        {refusal && (
+        {!cut && reason && (
+          <p
+            role="status"
+            data-slot="chat-voice-reason"
+            className="mb-2 pl-1 text-xs leading-[18px]"
+          >
+            {voiceLine(w, reason)}
+          </p>
+        )}
+        {!cut && refusal && (
           <p
             role="status"
             data-slot="chat-refused"
@@ -429,10 +460,23 @@ export function ChatPage({
             </button>
           )}
           <ChatBox
-            add={<AddPictures onAdd={add} />}
+            add={
+              <AddPictures
+                onAdd={(files) => {
+                  voiceChanged()
+                  add(files)
+                }}
+              />
+            }
             pictures={
               pictures.length > 0 && (
-                <BoxPictures pictures={pictures} onRemove={remove} />
+                <BoxPictures
+                  pictures={pictures}
+                  onRemove={(id) => {
+                    voiceChanged()
+                    remove(id)
+                  }}
+                />
               )
             }
             waits={waits}
@@ -440,14 +484,27 @@ export function ChatPage({
               const files = pastedFiles(e.clipboardData)
               if (!files.length) return
               e.preventDefault()
+              voiceChanged()
               add(files)
             }}
+            voice={voice.view}
+            voiceOff={cut}
+            onVoice={() => {
+              changed()
+              voice.press()
+            }}
+            spoken={voice.spoken}
+            onWord={voice.onWord}
             draft={draft}
             stops={writing || sending}
             off={cut || (sending && !writing)}
-            onChange={setDraft}
+            onChange={(text) => {
+              voiceChanged()
+              setDraft(text)
+            }}
             onSend={() => {
               changed()
+              voiceChanged()
               void send()
             }}
             onStop={stop}
