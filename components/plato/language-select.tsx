@@ -3,6 +3,7 @@
 // The Language setting, on today's Preferences tab and on the chat's Settings
 // (v3 D110).
 
+import { ChevronDownIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
@@ -76,21 +77,28 @@ export function LanguageSelect() {
       <label htmlFor={id} className="mb-2 text-base font-medium">
         {keepEnd(W["preferences.language"])}
       </label>
-      <select
-        id={id}
-        value={shown ?? language}
-        onChange={(e) => pick(e.target.value as Language)}
-        aria-invalid={failed || undefined}
-        aria-describedby={failed ? `${id}-failed` : undefined}
-        className="h-11 w-full rounded-lg border bg-background px-3 text-base focus-ring md:h-9 md:text-sm"
-      >
-        <option value="en" lang="en">
-          {W["preferences.english"]}
-        </option>
-        <option value="zh" lang="zh-Hans">
-          {W["preferences.chinese"]}
-        </option>
-      </select>
+      <div className="relative">
+        <select
+          id={id}
+          value={shown ?? language}
+          onChange={(e) => pick(e.target.value as Language)}
+          aria-invalid={failed || undefined}
+          aria-describedby={failed ? `${id}-failed` : undefined}
+          className="h-11 w-full appearance-none rounded-lg border bg-background pr-9 pl-3 text-base focus-ring md:h-9 md:text-sm"
+        >
+          <option value="en" lang="en">
+            {W["preferences.english"]}
+          </option>
+          <option value="zh" lang="zh-Hans">
+            {W["preferences.chinese"]}
+          </option>
+        </select>
+        {/* Drawn here: the browser's own arrow sits against the edge. */}
+        <ChevronDownIcon
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2"
+        />
+      </div>
       {failed && (
         <p
           id={`${id}-failed`}

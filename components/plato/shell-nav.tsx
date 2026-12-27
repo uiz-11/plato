@@ -128,8 +128,10 @@ export function AppSidebar() {
             type="button"
             onClick={start}
             className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "justify-start focus-visible:ring-ring"
+              buttonVariants({ variant: "outline" }),
+              // The icon and the words are in line with the links' above: 7 px
+              // and the border are their 8.
+              "justify-start gap-2 px-[7px] focus-visible:ring-ring"
             )}
           >
             <PlusIcon aria-hidden />

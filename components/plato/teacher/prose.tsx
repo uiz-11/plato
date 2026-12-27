@@ -18,6 +18,7 @@ import { DisplayMath } from "@/components/plato/display-math"
 import { TableScroll } from "@/components/plato/teacher/table-scroll"
 import { cn } from "@/lib/utils"
 import { langBlocks } from "@/lib/words/rehype-lang"
+import { keepTails } from "@/lib/words/rehype-tail"
 import { remarkTables } from "@/lib/words/remark-tables"
 
 const FLOW = new Set(["root", "blockquote", "listItem"])
@@ -77,6 +78,8 @@ const reader = unified()
   // Each block carries its language, so Chinese marks and English ones are
   // drawn in their own face (v2.1 D43).
   .use(langBlocks)
+  // No line of Chinese ends a paragraph with one character alone.
+  .use(keepTails)
   .freeze()
 
 /** The tree of a piece's Markdown. */

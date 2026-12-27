@@ -20,8 +20,8 @@ test.afterEach(() => setStored("en"))
 // The shell's page (B12, the page's title line and tab title), and the same
 // page over the whole window for an unknown chat.
 const PAGES = [
-  { path: "/nowhere", en: "Page not found", zh: "找不到页面" },
-  { path: "/chat/zzz", en: "Page not found", zh: "找不到页面" },
+  { path: "/nowhere", en: "Page not found", zh: "未找到页面" },
+  { path: "/chat/zzz", en: "Page not found", zh: "未找到页面" },
 ] as const
 
 for (const c of PAGES)

@@ -19,7 +19,7 @@ export type LastLine =
   /** Pictures sent without words. */
   | { by: "learner"; kind: "picture" }
   /** A message with no words: what its last piece is. */
-  | { by: "teacher"; kind: "diagram" | "formula" | "code" }
+  | { by: "teacher"; kind: "diagram" | "formula" | "code" | "table" }
 
 export interface SubjectRow {
   id: string
@@ -32,17 +32,21 @@ export interface SubjectRow {
 }
 
 // The chat's own syntax (`prose.tsx`): a single $ is a dollar sign, and a
-// table's marks are not words.
+// table is read as one.
 const parser = unified()
   .use(remarkParse)
   .use(remarkMath, { singleDollarTextMath: false })
   .use(remarkTables)
 
-/** The words of a node. A whole block of code or of formula has none. */
+/**
+ * The words of a node. A whole block of code or of formula has none, and nor
+ * has a table: its cells in one line do not read as a sentence.
+ */
 function wordsIn(node: Nodes): string {
   switch (node.type) {
     case "code":
     case "math":
+    case "table":
     case "definition":
     case "break":
       return " "
@@ -57,14 +61,7 @@ function wordsIn(node: Nodes): string {
     default: {
       if (!("children" in node)) return ""
       // The runs of a paragraph join as they are; blocks are set apart.
-      const apart = [
-        "root",
-        "blockquote",
-        "list",
-        "listItem",
-        "table",
-        "tableRow",
-      ]
+      const apart = ["root", "blockquote", "list", "listItem"]
       return (node.children as Nodes[])
         .map(wordsIn)
         .join(apart.includes(node.type) ? " " : "")
@@ -78,9 +75,10 @@ const oneLine = (words: string) => {
 }
 
 /** The kind of the last block that is not words, anywhere in the tree. */
-function lastBlock(node: Nodes): "code" | "formula" | null {
+function lastBlock(node: Nodes): "code" | "formula" | "table" | null {
   if (node.type === "code") return "code"
   if (node.type === "math") return "formula"
+  if (node.type === "table") return "table"
   if (!("children" in node)) return null
   for (const child of [...(node.children as Nodes[])].reverse()) {
     const kind = lastBlock(child)
