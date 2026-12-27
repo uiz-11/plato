@@ -163,6 +163,7 @@ describe.skipIf(!PROGRAM)("the real program's limits (SC-006)", () => {
     const tools = openTools(join(base, "turn"), {
       chat: {
         running: () => true,
+        hasOptions: () => false,
         savePiece: (p) => !!pieces.push(p),
         nameSubject: (n) => !!(name = n),
         messages: () => messages,

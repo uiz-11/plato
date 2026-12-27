@@ -1,3 +1,4 @@
+import { entryKind } from "@/lib/chat/options"
 import { getDb } from "@/lib/db/client"
 import { speechReady } from "@/lib/speech/program"
 import { giveUp, hearPart, MAX_PART } from "@/lib/speech/recordings"
@@ -21,7 +22,7 @@ const noRecording = () => reply({ error: "No such recording" }, 404)
 const wordsOf = (chat: string) =>
   pickWords(
     entriesOf(getDb(), chat)
-      .filter((e) => e.kind === "text" || e.kind === "question")
+      .filter((e) => ["text", "question"].includes(entryKind(e)))
       .map((e) => ({
         who: e.who,
         text: (JSON.parse(e.body) as { text?: string }).text ?? "",

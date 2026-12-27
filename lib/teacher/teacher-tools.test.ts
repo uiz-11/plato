@@ -41,11 +41,18 @@ let key: string
 const chat = {
   on: true,
   pieces: [] as Piece[],
+  options: null as string[] | null,
   name: null as string | null,
   all: [] as ChatMessage[],
   pictures: new Map<string, { type: string; data: Buffer }>(),
   running: () => chat.on,
-  savePiece: (p: Piece) => chat.on && !!chat.pieces.push(p),
+  savePiece(p: Piece, options?: string[]) {
+    if (!chat.on) return false
+    chat.pieces.push(p)
+    if (options) chat.options = options
+    return true
+  },
+  hasOptions: () => chat.options !== null,
   nameSubject: (n: string) => chat.on && !!(chat.name = n),
   messages: (before?: number) =>
     chat.all
@@ -117,7 +124,13 @@ beforeEach(async () => {
   base = mkdtempSync(join(tmpdir(), "plato-tools-"))
   mkdirSync(join(base, "classroom"))
   writeFileSync(join(base, "classroom/learner.md"), "She has a cat.\n")
-  Object.assign(chat, { on: true, pieces: [], name: null, all: [] })
+  Object.assign(chat, {
+    on: true,
+    pieces: [],
+    options: null,
+    name: null,
+    all: [],
+  })
   chat.pictures.clear()
   asked = []
   slow = null
@@ -384,6 +397,60 @@ describe("the protocol (D21)", () => {
     expect(r.refused).toBe(true)
     expect(r.text).not.toContain(base)
     expect(log).toHaveBeenCalledOnce()
+  })
+})
+
+describe("a question with options (v3.2 T001)", () => {
+  const question = (options: unknown) => ({
+    type: "question",
+    text: "Which?",
+    options,
+  })
+
+  it("is not named to the teacher yet", () => {
+    const [page] = toolList()
+    expect(page.inputSchema.properties).not.toHaveProperty("options")
+    expect(page.description).not.toContain("options")
+  })
+
+  it("is taken with its options, trimmed", async () => {
+    expect(await ask("write_page", question([" a ", "b"]))).toMatchObject({
+      refused: false,
+    })
+    expect(chat.pieces).toEqual([{ type: "question", text: "Which?" }])
+    expect(chat.options).toEqual(["a", "b"])
+  })
+
+  it("is refused whole for bad options, and then taken with good ones", async () => {
+    for (const [given, words] of [
+      [["a"], /not 1.*send the question again/],
+      ["a, b", /^options is a list/],
+      [["a", 2], /^Each of options is text/],
+    ] as const)
+      expect((await ask("write_page", question(given))).text).toMatch(words)
+    expect(chat.pieces).toEqual([])
+    expect((await ask("write_page", question(["a", "b"]))).refused).toBe(false)
+    expect(chat.pieces).toHaveLength(1)
+  })
+
+  it("is the only kind that has options", async () => {
+    const r = await ask("write_page", {
+      type: "text",
+      text: "a",
+      options: ["a", "b"],
+    })
+    expect(r.text).toBe("A text piece has no options. Its fields: type, text.")
+    expect(chat.pieces).toEqual([])
+  })
+
+  it("ends the answer: no piece is taken after it", async () => {
+    await ask("write_page", question(["a", "b"]))
+    for (const args of [{ type: "text", text: "more" }, question(["c", "d"])])
+      expect((await ask("write_page", args)).text).toMatch(
+        /question with options ends this answer/
+      )
+    expect(chat.pieces).toHaveLength(1)
+    expect((await ask("name_subject", { name: "Rust" })).refused).toBe(false)
   })
 })
 

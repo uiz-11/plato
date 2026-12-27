@@ -16,6 +16,7 @@ import {
   type Piece,
 } from "@/lib/chat/pieces"
 import { htmlToText } from "@/lib/chat/quotes"
+import { checkOptions } from "@/lib/chat/options"
 import { pageKey } from "@/lib/chat/same-page"
 import { fetchPublic, WebError } from "@/lib/chat/web"
 
@@ -56,7 +57,10 @@ export interface ChatMessage {
  */
 export interface ToolChat {
   running(): boolean
-  savePiece(piece: Piece): boolean
+  /** `options` are a question's, kept until its answer is complete. */
+  savePiece(piece: Piece, options?: string[]): boolean
+  /** Whether this answer has a question with options. */
+  hasOptions(): boolean
   nameSubject(name: string): boolean
   /** The messages before this one, or all; the newest first. */
   messages(before?: number): Iterable<ChatMessage>
@@ -118,6 +122,8 @@ interface Schema {
   properties?: Record<string, Schema>
   required?: readonly string[]
   items?: Schema
+  /** Taken, and not yet named to the teacher (v3.2 D4). */
+  unlisted?: true
   minItems?: number
   maxItems?: number
 }
@@ -137,9 +143,20 @@ const FROM: Schema = {
 const DIAGRAM = PIECE_SCHEMAS[3].properties as unknown as Record<string, Schema>
 const PIECE_FIELDS = {
   text: ["type", "text"],
-  question: ["type", "text"],
+  question: ["type", "text", "options"],
   diagram: ["type", "boxes", "arrows", "description"],
 } as const
+
+/** A schema as the teacher is shown it. */
+function listed(schema: Schema): Schema {
+  if (!schema.properties) return schema
+  return {
+    ...schema,
+    properties: Object.fromEntries(
+      Object.entries(schema.properties).filter(([, s]) => !s.unlisted)
+    ),
+  }
+}
 
 const EXAMPLE = {
   type: "diagram",
@@ -184,19 +201,36 @@ const TOOLS: Record<string, Tool> = {
         description: text(
           "Required for diagram: the diagram told in words, for a reader who cannot see it."
         ),
+        options: { type: "array", items: { type: "string" }, unlisted: true },
       },
       "type"
     ),
     run({ chat }, args) {
       const kind = args.type as keyof typeof PIECE_FIELDS
       const fields: readonly string[] = PIECE_FIELDS[kind]
+      if (chat.hasOptions())
+        no(
+          "Nothing was shown: your question with options ends this answer. Stop here."
+        )
       const other = Object.keys(args).find((k) => !fields.includes(k))
       if (other)
-        no(`A ${kind} piece has no ${other}. Its fields: ${fields.join(", ")}.`)
-      const checked = checkPiece(args, new Set())
+        no(
+          `A ${kind} piece has no ${other}. Its fields: ${fields.filter((f) => f !== "options").join(", ")}.`
+        )
+      const { options: given, ...piece } = args
+      const checked = checkPiece(piece, new Set())
       if (!checked.ok) return no(checked.reason + ".")
       if (checked.piece.type === "diagram") checkFits(checked.piece)
-      if (!chat.savePiece(checked.piece)) no(CLOSED)
+      let options: string[] | undefined
+      if (given !== undefined) {
+        const taken = checkOptions(given as string[])
+        if (!taken.ok)
+          return no(
+            `${taken.reason} Nothing was shown: send the question again.`
+          )
+        options = taken.options
+      }
+      if (!chat.savePiece(checked.piece, options)) no(CLOSED)
       return "Shown."
     },
   },
@@ -333,7 +367,7 @@ export const toolList = () =>
   Object.entries(TOOLS).map(([name, t]) => ({
     name,
     description: t.description,
-    inputSchema: t.input,
+    inputSchema: listed(t.input),
   }))
 
 // ---------------------------------------------------------------------------
@@ -358,10 +392,10 @@ function wrong(schema: Schema, value: unknown, name: string): string | null {
       if (bad) return bad
     }
   if (!schema.properties) return null
-  const known = Object.keys(schema.properties)
+  const known = Object.keys(listed(schema).properties!)
   const given = value as Record<string, unknown>
   for (const k of Object.keys(given))
-    if (!known.includes(k))
+    if (!Object.hasOwn(schema.properties, k))
       return `There is no field "${cut(k, 40)}". The fields are: ${known.join(", ") || "none"}.`
   for (const k of schema.required ?? [])
     if (given[k] === undefined) return `${k} is missing.`
