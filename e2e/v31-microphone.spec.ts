@@ -300,6 +300,22 @@ test.describe("when nobody is heard (T008)", () => {
       expect(at.x + at.width).toBeLessThanOrEqual(width)
     })
 
+  test("takes the place of a line about pictures that came before it", async ({
+    page,
+  }) => {
+    const { id } = await open(page)
+    await listen(page, id, { never: true })
+    await page.locator("[data-slot=chat-files]").setInputFiles({
+      name: "a.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("no picture"),
+    })
+    await expect(refused(page)).toBeVisible()
+    await expect(reason(page)).toHaveCount(0)
+    await expect(reason(page)).toHaveText(NOBODY, { timeout: 8000 })
+    await expect(refused(page)).toHaveCount(0)
+  })
+
   const quiet: [string, SpokenDoes][] = [
     ["somebody is heard at 1 s, with a long pause after", { after: 1 }],
     ["the listener fails at its start", { fail: "start" }],

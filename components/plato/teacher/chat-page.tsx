@@ -191,8 +191,8 @@ export function ChatPage({
   const { reason, silent } = voice.view
   const voiceChanged = voice.changed
   useEffect(() => {
-    if (reason) changed()
-  }, [changed, reason])
+    if (reason || silent) changed()
+  }, [changed, reason, silent])
   useEffect(() => {
     if (refusal) voiceChanged()
   }, [refusal, voiceChanged])
