@@ -19,8 +19,8 @@ export interface VoiceView {
   reason: VoiceReason | null
 }
 
+/** What it needs of the page. */
 export interface VoiceDeps {
-  chatId: string
   openMicrophone: () => Promise<Microphone>
   /** Whether an answer says that the chat is gone (it handles a 401 too). */
   gone: (res: Response) => Promise<boolean>
@@ -66,7 +66,14 @@ export class Voice {
   private run: Run | null = null
   private listeners = new Set<() => void>()
 
-  constructor(private deps: VoiceDeps) {}
+  private deps!: VoiceDeps
+
+  constructor(private chatId: string) {}
+
+  /** Before the learner can press anything, and when the page's own change. */
+  connect(deps: VoiceDeps) {
+    this.deps = deps
+  }
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
@@ -105,7 +112,7 @@ export class Voice {
   }
 
   private address(query = "") {
-    return `/api/chat/${encodeURIComponent(this.deps.chatId)}/voice${query}`
+    return `/api/chat/${encodeURIComponent(this.chatId)}/voice${query}`
   }
 
   private async begin() {
@@ -286,7 +293,7 @@ export class Voice {
 
   /** The tab's mark that a recording is under way: no words (plan: Interrupted). */
   private mark(on: boolean) {
-    const key = voiceMarkKey(this.deps.chatId)
+    const key = voiceMarkKey(this.chatId)
     try {
       if (on) sessionStorage.setItem(key, "1")
       else sessionStorage.removeItem(key)
@@ -296,7 +303,7 @@ export class Voice {
   }
   private marked(): boolean {
     try {
-      return sessionStorage.getItem(voiceMarkKey(this.deps.chatId)) !== null
+      return sessionStorage.getItem(voiceMarkKey(this.chatId)) !== null
     } catch {
       return false
     }

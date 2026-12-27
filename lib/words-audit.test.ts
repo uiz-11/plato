@@ -169,7 +169,13 @@ const WORDS_EXCEPTIONS: { file: string; text: string; why: string }[] = [
     "components/plato/teacher/new-subject.tsx",
     "components/plato/clear-gone-drafts.tsx",
     "components/plato/teacher/use-chat-send.ts",
+    "components/plato/teacher/voice.ts",
   ].map((file) => ({ file, text: "POST", why: "an HTTP method" })),
+  {
+    file: "components/plato/teacher/voice.ts",
+    text: "DELETE",
+    why: "an HTTP method",
+  },
   ...["Sidebar", "Displays the mobile sidebar.", "Toggle Sidebar"].map(
     (text) => ({
       file: "components/ui/sidebar.tsx",

@@ -71,33 +71,29 @@ export function useVoice({
     word.current = { done, end }
   }, [])
 
-  const latest = useRef({ insert, onDeleted, onLost })
+  const [voice] = useState(() => new Voice(chatId))
+  // What it asks of the page: the newest of it.
   useEffect(() => {
-    latest.current = { insert, onDeleted, onLost }
-  })
-  const [voice] = useState(
-    () =>
-      new Voice({
-        chatId,
-        openMicrophone,
-        gone,
-        whenTyped: async () => {
-          while (word.current) {
-            await word.current.done
-            // The box takes the finished word after its event.
-            await new Promise((ok) => setTimeout(ok))
-          }
-        },
-        insert: (text) => {
-          latest.current.insert(text)
-          setSpoken((n) => n + 1)
-        },
-        onDeleted: () => latest.current.onDeleted(),
-        onLost: () => latest.current.onLost(),
-        keepScreenOn: (on) => app()?.postMessage({ voice: on }),
-        oldApp: () => !!app() && !window.platoApp?.voice,
-      })
-  )
+    voice.connect({
+      openMicrophone,
+      gone,
+      whenTyped: async () => {
+        while (word.current) {
+          await word.current.done
+          // The box takes the finished word after its event.
+          await new Promise((ok) => setTimeout(ok))
+        }
+      },
+      insert: (text) => {
+        insert(text)
+        setSpoken((n) => n + 1)
+      },
+      onDeleted,
+      onLost,
+      keepScreenOn: (on) => app()?.postMessage({ voice: on }),
+      oldApp: () => !!app() && !window.platoApp?.voice,
+    })
+  }, [insert, onDeleted, onLost, voice])
   const view = useSyncExternalStore(voice.subscribe, voice.get, () => NOTHING)
 
   useEffect(() => {
