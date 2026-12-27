@@ -323,6 +323,7 @@ export function ChatPage({
       <header className="flex h-[54px] shrink-0 items-center gap-1 border-b px-2">
         <Link
           href="/"
+          data-slot="back-arrow"
           aria-label={w["names.backToSubjects"]}
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg focus-ring"
         >
