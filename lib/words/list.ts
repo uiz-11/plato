@@ -704,6 +704,11 @@ export const LIST = {
   ),
   "chat.noMicrophone": line("Message", "No microphone found.", "未找到麦克风"),
   "chat.nothingHeard": line("Message", "Nothing was heard.", "未识别到语音"),
+  "chat.noSoundYet": line(
+    "Message",
+    "No sound yet. Check your microphone.",
+    "没有收到声音，请检查麦克风"
+  ),
   "chat.voiceUnavailable": line(
     "Message",
     "Voice input isn’t available.",

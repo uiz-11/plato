@@ -188,7 +188,7 @@ export function ChatPage({
     onLost,
   })
   // Of the lines above the box the latest shows (v3.1 wireframes D).
-  const { reason } = voice.view
+  const { reason, silent } = voice.view
   const voiceChanged = voice.changed
   useEffect(() => {
     if (reason) changed()
@@ -421,13 +421,13 @@ export function ChatPage({
             {w["underBox.cantReachPlatoWhatYou"]}
           </p>
         )}
-        {!cut && reason && (
+        {!cut && (reason || silent) && (
           <p
             role="status"
             data-slot="chat-voice-reason"
             className="mb-2 pl-1 text-xs leading-[18px]"
           >
-            {voiceLine(w, reason)}
+            {reason ? voiceLine(w, reason) : w["chat.noSoundYet"]}
           </p>
         )}
         {!cut && refusal && (

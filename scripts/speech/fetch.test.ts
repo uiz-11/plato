@@ -31,6 +31,7 @@ const sha = (data: string) => createHash("sha256").update(data).digest("hex")
 const MODEL = "a model"
 const FRAMEWORK = "a framework archive"
 const SWIFT = "// hear"
+const SPOKEN = "// spoken"
 
 function stub(name: string, body: string) {
   writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`)
@@ -53,6 +54,7 @@ beforeEach(() => {
   for (const f of ["fetch.sh", "profile.sb"])
     cpSync(join("scripts/speech", f), join(repo, "scripts/speech", f))
   writeFileSync(join(repo, "scripts/speech/hear.swift"), SWIFT)
+  writeFileSync(join(repo, "scripts/speech/spoken.swift"), SPOKEN)
   writeFileSync(join(dir, "model"), MODEL)
   writeFileSync(join(dir, "framework"), FRAMEWORK)
   pins()
@@ -112,11 +114,13 @@ const fetch = () =>
 const model = () => join(home, `speech/model-${sha(MODEL).slice(0, 16)}.bin`)
 const program = (swift = SWIFT) =>
   join(home, `speech/hear-${sha(swift + sha(FRAMEWORK)).slice(0, 16)}`)
+const spotter = () => join(home, `speech/spoken-${sha(SPOKEN).slice(0, 16)}`)
 const whole = () => {
   expect(readFileSync(model(), "utf8")).toBe(MODEL)
   expect(readdirSync(program()).sort()).toEqual(["hear", "whisper.framework"])
+  expect(readdirSync(spotter())).toEqual(["spoken"])
   expect(readdirSync(join(home, "speech")).sort()).toEqual(
-    [program(), model()].map((p) => p.split("/").at(-1)).sort()
+    [program(), model(), spotter()].map((p) => p.split("/").at(-1)).sort()
   )
 }
 
@@ -232,6 +236,22 @@ exec "${spawnSync("which", ["curl"], { encoding: "utf8" }).stdout.trim()}" "$@"`
       expect(r.status, r.stderr).toBe(0)
       whole()
     }
+  )
+})
+
+it("is ready without the program that listens for a voice (D100)", () => {
+  stub(
+    "xcrun",
+    `[ "$1" = --find ] && exit 0
+case "$*" in *spoken.swift*) echo half >"\${@: -1}"; exit 1 ;; esac
+printf '#!/bin/bash\\n' >"\${@: -1}"; chmod 755 "\${@: -1}"`
+  )
+  const r = fetch()
+  expect(r.status, r.stderr).toBe(0)
+  expect(r.stderr).toContain("could not build the program that listens")
+  expect(r.stderr).toContain("voice input is ready")
+  expect(readdirSync(join(home, "speech")).sort()).toEqual(
+    [program(), model()].map((p) => p.split("/").at(-1)).sort()
   )
 })
 

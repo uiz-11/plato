@@ -41,7 +41,12 @@ export const voiceLine = (w: Words, reason: VoiceReason): string =>
     interrupted: w["chat.voiceInterrupted"],
   })[reason === "blocked" && inApp() ? "blockedInApp" : reason]
 
-const NOTHING: VoiceView = { phase: "off", seconds: 0, reason: null }
+const NOTHING: VoiceView = {
+  phase: "off",
+  seconds: 0,
+  reason: null,
+  silent: false,
+}
 
 export function useVoice({
   chatId,
