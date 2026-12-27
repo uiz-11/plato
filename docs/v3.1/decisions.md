@@ -17,7 +17,7 @@ Choices a task leaves open, settled before its code (see `docs/contributing.md`)
 
 ### How it is checked
 
-- **D65** (T004) The tests run in the Simulator against the fake Plato, and never open the Mac's microphone: a Debug build started by a test turns on WebKit's mock capture devices, and `check-release.sh` looks that this is not in Release. This is a private setting of WebKit and is to be tried first. If it does not work, nothing records on the maintainer's computer before she agrees.
+- **D65** (T004) The tests run in the Simulator against the fake Plato, and never open the Mac's microphone: a Debug build started by a test (with `PLATO_TEST_ADDRESS`) turns on WebKit's mock capture devices (`mockCaptureDevicesEnabled`, a private setting), and `check-release.sh` looks that this is not in Release. Each test that records first checks that the track is a mock device. Tried on the iPhone 17 Simulator, iOS 27.2, with the microphone revoked for the app: a page got "Mock audio device 1", 16 kHz, with a signal; WebKit asked the app's `requestMediaCapturePermissionFor`, and no alert of iOS showed. So with the mock iOS's own first question is not seen by a test.
 - **D66** (T004) Each line of T004's Verify:
 
 | Line | Check | When |
