@@ -57,7 +57,7 @@ final class KeyboardTests: PlatoTestCase {
     XCTAssertEqual(webFrame { $0.height == full.height }, full, "the page did not get the whole screen back")
   }
 
-  /// A chat that scrolls in a view of its own, over a box, and a line of what the page was told about the keyboard.
+  /// A chat that scrolls in a view of its own and is at its end, as a chat of Plato's is, over a box, and a line of what the page was told about the keyboard.
   private static let chat = FakePlato.Answer(
     headers: ["Cache-Control": "private, no-cache, no-store, max-age=0, must-revalidate"],
     body: """
@@ -69,6 +69,7 @@ final class KeyboardTests: PlatoTestCase {
       <body><div id=page onclick=""><p id=told>told</p><div id=chat></div>
       <textarea aria-label="Your message"></textarea></div><script>
       for (let i = 1; i <= 60; i++) chat.insertAdjacentHTML('beforeend', `<p>Line ${i}</p>`)
+      chat.scrollTop = chat.scrollHeight
       let height = innerHeight
       const note = (what) => { told.textContent += ' ' + what }
       addEventListener('plato-keyboard-hide', (e) => note('hide:' + Math.round(e.detail)))
@@ -102,7 +103,7 @@ final class KeyboardTests: PlatoTestCase {
     let before = told.count
 
     // The learner's way out that needs no drag: a tap on the page.
-    app.webViews.staticTexts["Line 1"].tap()
+    app.webViews.staticTexts["Line 60"].tap()
     XCTAssertTrue(app.keyboards.element.waitForNonExistence(timeout: 5))
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
 
