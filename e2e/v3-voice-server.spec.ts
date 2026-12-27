@@ -25,8 +25,8 @@ const call = async (url: string, method: string, body?: Buffer) => {
 
 const sound = (n: number, size = 32_000) => Buffer.alloc(size, n)
 
-async function started() {
-  const { url } = await s.start({ env: speechEnv() })
+async function started(log?: string[]) {
+  const { url } = await s.start({ env: speechEnv(), log })
   const chat = await newChat(url, randomUUID())
   const voice = `${url}/api/chat/${chat}/voice`
   const recording: string = randomUUID()
@@ -41,10 +41,19 @@ async function started() {
 
 test("parts reach the program once and in order, and the last answers with the text", async () => {
   const { chat, voice, part } = await started()
+  // The tap that asks counts as the learner being there (D22).
+  const db = new Database(join(s.world.dataDir, "plato.db"))
+  db.prepare("UPDATE lesson SET last_here_at = 0 WHERE id = ?").run(chat)
   expect(await call(voice, "GET")).toEqual({
     status: 200,
     body: { ready: true },
   })
+  expect(
+    db
+      .prepare("SELECT 1 FROM lesson WHERE id = ? AND last_here_at > 0")
+      .get(chat)
+  ).toBeTruthy()
+  db.close()
   speechDoes(chat, { text: "你好", afterMs: 12_000 })
   expect((await part(0, sound(1))).body).toEqual({ state: "listening" })
   expect((await part(1, sound(2, 256 * 1024))).body).toEqual({
@@ -112,6 +121,23 @@ const alive = (pid: number) => {
     return false
   }
 }
+
+test("neither the words nor the program's error output is in Plato's log", async () => {
+  const log: string[] = []
+  const { chat, part } = await started(log)
+  const db = new Database(join(s.world.dataDir, "plato.db"))
+  db.prepare(
+    "INSERT INTO entry (lesson_id, who, kind, body, created_at) VALUES (?, 'learner', 'text', ?, ?)"
+  ).run(chat, JSON.stringify({ text: "讲讲 `plantedword`" }), Date.now())
+  db.close()
+  speechDoes(chat, { fail: "hearing" })
+  expect((await part(0, sound(1), true)).body).toEqual({ state: "failed" })
+  expect(speechGot(chat)[0].words).toBe("plantedword")
+  await expect
+    .poll(() => log.join(""))
+    .toContain("the speech program failed (exit status 1)")
+  expect(log.join("")).not.toContain("plantedword")
+})
 
 test("a subject deleted while the text is made answers no text", async () => {
   const { url, chat, part } = await started()

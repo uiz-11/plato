@@ -4,7 +4,7 @@
 // what it got is written to `<folder>/<chat id>.<recording id>.got`.
 
 import { createHash } from "node:crypto"
-import { readFileSync, renameSync, writeFileSync } from "node:fs"
+import { readFileSync, renameSync, writeFileSync, writeSync } from "node:fs"
 import { join } from "node:path"
 
 const [folder, chat, recording] = process.argv.slice(2)
@@ -61,7 +61,11 @@ process.stdin.on("end", () => {
   got.sha256 = hash.digest("hex")
   note()
   // As hear: input without the first line's end is a failure.
-  if (!lineRead || what.fail === "hearing") process.exit(1)
+  if (!lineRead || what.fail === "hearing") {
+    // As a program's error output might: what it was given.
+    writeSync(2, `failed with the words: ${got.words}\n`)
+    process.exit(1)
+  }
   if (what.hang) return
   setTimeout(() => {
     // Whoever started it may be gone.

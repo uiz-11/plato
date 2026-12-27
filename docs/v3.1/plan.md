@@ -76,6 +76,18 @@ Serves FR-001, FR-003, FR-006 and FR-007. The page gives each recording an id an
 - A program left by a killed Plato sees its input close and ends. Its answer goes nowhere.
 - Nothing about a recording is logged but that it failed and the program's exit status: an error's text could quote the words.
 
+### Nobody is heard yet
+
+Serves the line that shows when nobody is heard in the first 5 s. How loud a sound is does not tell: a quiet voice and a noisy room can be equally loud, and a microphone that sends only noise would pass. So Plato asks what it asks at the end, whether anybody speaks.
+
+- A second small program, `scripts/speech/spoken.swift`, runs macOS's sound classifier on the sound while it comes in. It says so once, the first time speech is at 0.3 or more, the limit that `hear` has, and ends. It loads no model. `hear.swift` does not change, so the maintainer's measurement still holds.
+- Plato starts it with each recording, in the same sandbox, gives it the same parts, and ends it with the recording. The answer to each part says whether anybody was heard so far.
+- The page shows the line after 5 s of listening in which nobody was heard. The time on the page counts the sound that came in, and so does this. When no sound comes in at all, listening never starts, and after 5 s the page says that voice input isn't available, as T003 made it. The page removes the line at the first answer that says so. The recording goes on either way.
+- The line is only a help. When the program is missing, does not start or fails, the line never shows, and the recording and its text are as without it.
+- `fetch.sh` builds it next to `hear`.
+
+Tried with made sounds: two sentences and `对` (0.4 s), at full and at a twentieth of their loudness, were each heard in the first window. Silence, two kinds of hiss and a 60 Hz hum were not in 10 s. With a window of 1.5 s, speech that began at 7 s was heard by 7.5 s at the latest. 10 s of sound took about 0.1 s of work. A real microphone was not tried.
+
 ### The words
 
 Serves FR-004. Plato gives the program at most 50 words, picked when the recording starts:
@@ -110,9 +122,15 @@ Serves FR-001, FR-003 and FR-006. Three changes for talking, so a new build:
 
 The app before this one has no reason for the microphone, and iOS is expected to close such an app when a page asks for it. So the new app is installed before Plato is upgraded.
 
+### The swipe back
+
+Serves FR-010. iOS has a gesture of its own for this, in which the page follows the finger. It goes by the pages that were open before, not by the arrow, and neither its start nor its end can be set. So it is likely to miss parts of FR-010: a chat on which the app opened has no page before it. The other way is a gesture of the app's own that presses the page's arrow. It always keeps the rule, but the page changes only at the end of the swipe. Both are tried first (T007). The app's own gesture is taken when iOS's misses any line of SC-010.
+
 ### The box when the keyboard closes
 
 Mends v3 in the phone app. Seen on the maintainer's phone each time the keyboard closes: the box goes from two rows to one while the keyboard is still up; then it is at the bottom of the screen at once, behind the keyboard; and the bar iOS puts above the keyboard stays there for about 0.3 s more. So the box seems to jump twice. It should go down with the keyboard in one movement and never be behind it.
+
+The new app also leaves out the bar that iOS puts above the keyboard, with its arrows and check mark. A tap on the chat closes the keyboard, as it does now, and so does a drag that starts in the chat and goes down into the keyboard, as in other chat apps.
 
 The page's lower edge is tied to the keyboard in `PlatoViewController`, and the page looks at the focus for its rows and the space below the box. That these two cause it is read from the code, not yet reproduced. The way to mend it is settled in `decisions.md` once it is.
 
@@ -126,7 +144,7 @@ No part of v3.1 is merged before v3's next update is out, the phone app's includ
 
 - **Without a model** — CI runs on Linux, so there a scripted speech program stands in. It writes down the words and a count of the sound it was given, and answers, fails or hangs as told.
 - **With the model (SC-001 to SC-005)** — On the Mac before a release, with the recordings below. They are made there with macOS's `say`; their scripts are in the repository, the sound is not.
-- **The maintainer's voice** — The prompt and the check for speech are not those of the first measurement, so she records again (spec, Assumptions). It is done once, after the model, the version and every setting are final, and nothing of them changes after. The lead runs it on her computer, with the words Plato picks itself from a chat that holds the scripts' terms. Only counts are written down. Recordings and texts are deleted right after. This is the only measure of how well the model hears a person.
+- **The maintainer's voice** — The prompt and the check for speech are not those of the first measurement, so she records again (spec, Assumptions). It is done once, after the model, the version and every setting are final, and nothing of them changes after. The lead runs it on her computer, with the words Plato picks itself from a chat that holds the scripts' terms. Only counts are written down. Measured on 2026-12-26 at c7642307: the terms were right in 8 of 10, and 1.4 % of the characters were wrong (7 of 488). The terms missed were `move` and `Envoy`. Both were among the words given to the model, so picking the words was not the cause. Why the model misheard them is not known. A first round of four takes is not in the counts: in three of them nothing was heard, and she then started again from the first script. Why is not known: how loud the sound was had not been written down. The page went on showing that it listened. The sound most likely came through a phone's microphone, which macOS offers to the computer. Recordings and texts are deleted right after. This is the only measure of how well the model hears a person.
 - **The sandbox** — A program started by Plato's own code tries to write a file and to open a connection, and both are refused; without the sandbox both work.
 
 **The recordings of SC-002**, spoken by the voice Tingting. The first is the one of 15 s for SC-003. The terms are in code.
@@ -162,7 +180,6 @@ No part of v3.1 is merged before v3's next update is out, the phone app's includ
 - The first recording after the computer starts, and after macOS is updated.
 - Whether the program can use the graphics chip when a LaunchAgent starts it (T001).
 - Whether the tab's `sessionStorage` is still there after iOS has closed the page's content (T004).
-- Whether the bar above the keyboard stays. It changes how the app looks, so it waits for a picture of both (T005).
 - Not tested before the release: a real phone's microphone, a real call, and free speech.
 
 The order of work is in [tasks.md](tasks.md).
