@@ -66,7 +66,7 @@ As a learner, I want the page to change when I press, so that I know that Plato 
   - Once the learner's message is in the chat, pressed or typed, the options fold into one line that gives their number, **Not sure** included. When the message is not sent, they stay open.
   - The learner can open the line to read all the options, and close it. The one that was pressed is marked as chosen. Opening it sends nothing.
   - When a chat is opened, every answered question is folded.
-  - When the options fold, the question stays where it is on the screen. The teacher's answer fills the space below. When it needs more, the chat follows it as before.
+  - When the options fold, the question stays where it is on the screen. If the learner's message would then be out of view, the chat scrolls just enough to show it. The teacher's answer fills the space below. When it needs more, the chat follows it as before.
 - **FR-004** — When the learner pressed an option, Plato MUST give the teacher the question, all its options, and the one that was pressed. For **Not sure**, it says that the learner does not know. The chat shows only the option's text.
   - When the teacher looks back at earlier messages (v3 FR-009), a question comes with its options and the one that was pressed. So it can understand a typed answer such as "the second one" on a later day.
 - **FR-005** — Plato MUST NOT say or show whether an option is right. The teacher does that in its answer.
@@ -106,7 +106,7 @@ All with the scripted teacher, in Chromium and WebKit, on the computer and at 39
   - An answer is held after its question and before its end. No option shows. When the answer ends, all of them show and can be pressed.
 - **SC-003** — After a press, and after a typed answer, no option of that question can be pressed, also after a reload and on a second device. The options are folded into one line with the right number, for 2, 3 and 4 options. Opened, they are all there, and the pressed one is marked. After a typed answer none is marked. No option is marked as right or wrong.
   - Opening and closing the line sends nothing and calls no teacher.
-  - In a chat longer than the screen, at its end, the question does not move when an option is pressed, nor while a short answer comes. A long answer is followed to its end.
+  - In a chat longer than the screen, at its end, the question does not move when an option is pressed, nor while a short answer comes. A long answer is followed to its end. When the learner scrolled up before the press, their message is whole on the screen after it.
 - **SC-004** — One message and one call result from each of these: two quick presses on one option, the same option pressed on two devices, two different options pressed on two devices, and a press whose answer is lost and which is then repeated. Both devices then mark the same option.
 - **SC-005** — Plato is unreachable at a press: the page says so within the time of **Send**, no message shows as sent, the options stay open, and one can be pressed when Plato is back. The teacher is made to fail after a press: **Try again** gives an answer, and the option is in the chat once.
 - **SC-006** — Each option is reached and pressed with the keyboard. A screen reader reads the question, the options as buttons, and which one is chosen. It reads whether the line is open or folded. On the phone, each option and the line can be pressed over a height of at least 44 pt.
