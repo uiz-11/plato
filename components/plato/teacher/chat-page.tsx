@@ -44,6 +44,7 @@ import { withSpoken } from "./spoken"
 import { pastedFiles, useBoxPictures } from "./use-box-pictures"
 import { BASE, gone, useChatSend } from "./use-chat-send"
 import { useEarlier } from "./use-earlier"
+import { useKeyboardSlide } from "./use-keyboard-slide"
 import { useSkipFar } from "./use-skip-far"
 import { useVoice, voiceLine } from "./use-voice"
 
@@ -200,6 +201,8 @@ export function ChatPage({
   // Following the answer, never past the learner's last message; and a chat at
   // its end stays there when the area gets shorter, as for the keyboard.
   const area = useRef<HTMLDivElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  useKeyboardSlide(bar)
   const following = useRef(true)
   const placed = useRef(false)
   const lastTop = useRef(0)
@@ -411,6 +414,7 @@ export function ChatPage({
         </div>
       </div>
       <div
+        ref={bar}
         data-slot="chat-bar"
         // The phone app says how far the box stands from the bottom (the plan's
         // The bottom edge); 8 above an open keyboard.
