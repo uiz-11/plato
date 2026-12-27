@@ -15,8 +15,10 @@ import { unified } from "unified"
 import { visit } from "unist-util-visit"
 
 import { DisplayMath } from "@/components/plato/display-math"
+import { TableScroll } from "@/components/plato/teacher/table-scroll"
 import { cn } from "@/lib/utils"
 import { langBlocks } from "@/lib/words/rehype-lang"
+import { remarkTables } from "@/lib/words/remark-tables"
 
 const FLOW = new Set(["root", "blockquote", "listItem"])
 
@@ -47,11 +49,28 @@ function plainWords() {
   }
 }
 
+/**
+ * A row with more cells than the header would lose the rest of them on the way
+ * to HTML, which draws as many columns as `align` has: it gets one for each, and
+ * the header is empty there.
+ */
+function allCells() {
+  return (tree: MdastRoot) => {
+    visit(tree, "table", (table) => {
+      const align = (table.align ??= [])
+      const columns = Math.max(...table.children.map((r) => r.children.length))
+      while (align.length < columns) align.push(null)
+    })
+  }
+}
+
 const reader = unified()
   .use(remarkParse)
   // A single $ is always a dollar sign: "$5 and $6" is money.
   .use(remarkMath, { singleDollarTextMath: false })
+  .use(remarkTables)
   .use(plainWords)
+  .use(allCells)
   .use(remarkRehype)
   // A formula KaTeX cannot read stays as its source, in the text's colour.
   .use(rehypeKatex, { throwOnError: false, errorColor: "inherit" })
@@ -65,7 +84,29 @@ export function proseTree(markdown: string): HastRoot {
   return reader.runSync(reader.parse(markdown)) as HastRoot
 }
 
+/** A cell's words sit in a block, which keeps a narrow column readable. */
+function cell(Tag: "th" | "td") {
+  return function Cell({
+    node,
+    children,
+    ...rest
+  }: ComponentProps<"td"> & { node?: Element }) {
+    void node
+    return (
+      <Tag {...rest}>
+        <div>{children}</div>
+      </Tag>
+    )
+  }
+}
+
 const components = {
+  table: ({ node, ...rest }: ComponentProps<"table"> & { node?: Element }) => {
+    void node
+    return <TableScroll {...rest} />
+  },
+  th: cell("th"),
+  td: cell("td"),
   span: (props: ComponentProps<"span"> & { node?: Element }) => {
     const { node, ...rest } = props
     void node
