@@ -268,7 +268,7 @@ T013, `8c6fb90`, installed on 2026-12-26. It has the tables, the page that no lo
 | Check on `8c6fb90` | Result |
 | --- | --- |
 | CI | Passed, the browser tests included. On the Mac, 1,440 unit tests passed. |
-| SC-006, the real program 2.1.352 with a scripted model | Passed: 10 unit tests and 6 browser tests. |
+| SC-006, the real program 2.1.352 with a scripted model | Passed: 10 unit tests and 2 browser tests that start it. |
 | SC-002 at phone speed, 8 runs | Longest stop 7 to 8 frames (12 pass), a key shown within 29 ms (100 pass), a chat open within 611 ms (2,000 pass). |
 | The phone app in the Simulator | 87 of its tests passed. The 4 that need a real Plato passed against this release. A picture sent alone, the keyboard and the last line, and 30 s in the background went as before. A table of two columns fits, and a wide one scrolls sideways to its last column without widening the page. |
 | The upgrade, rehearsed with made-up data from `a6d93b6` | Subjects, messages and pictures were the same. |
