@@ -163,7 +163,7 @@ All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-stor
 - **D95** (T007) An arrow is free when there is one, no menu or dialog is open, and the point at its middle belongs to it. With more than one, the topmost counts.
 - **D96** (T007) On `plato-swipe-back` the page presses the arrow when one is free. Otherwise it does nothing.
 - **D97** (T007) The page of the Plato before this one does not listen, so there a swipe does nothing. The swipe works once Plato holds this page.
-- **D98** (T007) The menu closes by itself when a finger moves outside it, and would be gone before the swipe ends. So while the arrow is not free when a finger goes down within 16 pt of the left edge, the page keeps that finger's moves from everything on it. It keeps back nothing else: a tap at the edge does what it did, which closes the menu and a large picture.
+- **D98** (T007) The menu closes by itself when a finger moves outside it, and would be gone before the swipe ends. So while the arrow is not free when a finger goes down within 16 pt of the left edge, the page keeps that finger's moves from everything on it. It keeps back nothing else: a tap at the edge does what it did, which closes the menu and a large picture. The page does this only in the phone app, and only for touch. It stops the events and does not prevent what the browser does with them, so what covers the arrow still scrolls. The finger is let go when it lifts or iOS cancels it, and the next one is judged again.
 
 ### How it is checked
 
@@ -183,6 +183,8 @@ All in a Simulator of the task's own, against the fake Plato, or a real Plato wi
 | D91: a tap at the left edge                                                                 | on Subjects, and with the menu or a large picture open: it does what it did before                             |
 | D91: a long press and a vertical drag at the edge                                           | a long press at 10 pt selects as before; a vertical drag from the edge scrolls                                 |
 | D91: the 10 pt and 0.3 s                                                                    | a finger held 0.5 s and then dragged does not go back; a slow drag that starts at once does                    |
+| D98: what covers the arrow still scrolls                                                    | nothing on the page covers the arrow and scrolls today: a unit test shows that no event is prevented           |
+| D98: the finger is let go                                                                   | after a cancelled touch, a drag from beyond 16 pt closes the menu by itself as before                          |
 | SC-005: leaving while Plato listens                                                         | a swipe while listening says what the arrow says, once                                                         |
 | A finger that goes out and comes back                                                       | one of XCTest's private calls, in the test target alone; 10 runs, and recorded as not tested if they differ    |
 | Passcode, then a chat left by the swipe; a deleted chat before another; Subjects after each | a UI test with a real Plato                                                                                    |

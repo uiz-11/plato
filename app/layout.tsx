@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google"
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
+import { SwipeBack } from "@/components/plato/swipe-back"
 import { LanguageProvider } from "@/components/plato/words"
 import { htmlLang } from "@/lib/words/lang"
 import { getLanguage } from "@/lib/words/saved"
@@ -46,6 +47,7 @@ export default function RootLayout({
         <LanguageProvider language={language}>
           <ThemeProvider>
             {children}
+            <SwipeBack />
             {/* Top centre, clear of the phone tabs (WF-B2). */}
             <Toaster position="top-center" />
           </ThemeProvider>

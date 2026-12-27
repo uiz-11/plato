@@ -27,6 +27,7 @@ export default async function NotFound() {
         </div>
         <Link
           href="/"
+          data-slot="back-arrow"
           className={cn(
             buttonVariants(),
             "min-h-11 focus-visible:ring-ring md:min-h-9"
