@@ -1,6 +1,8 @@
-# v3.1 release check: the computer
+# v3.1 release check
 
-**Result:** SC-001, SC-004, SC-005, the two lines of SC-006 on nobody being heard, and SC-008 pass on the computer. SC-002 gives 7 of 10, which meets its limit of 7. SC-003 has not been run yet: it is run after the upgrade.
+**Result:** the computer and the phone app pass what was run. SC-002 gives 7 of 10, which meets its limit of 7. SC-003 has not been run yet: it is run after the upgrade.
+
+## The computer
 
 - **Commit:** `4c47f430`. `hear.swift`, `pins` and `words.ts` are as at `c7642307`.
 - **Computer:** Apple M6, macOS 27.2.1. 2026-12-26.
@@ -17,6 +19,19 @@
 
 **The phone app that is installed now**, with this page, in the Simulator (web build of `07f720f3`, the same code): the microphone shows; a tap says "Voice input isn't available."; the app stays open, the box keeps its text, and sending works.
 
+**Checked again at `58a0cb9e`,** the commit to install: `e2e/v31-microphone.spec.ts` and `e2e/v3-voice-server.spec.ts`, 72 of 72 in Chromium and WebKit, with no retry. This includes the change since `4c47f430` on the computer: after talking by the mouse alone, Enter sends. The speech files are unchanged.
+
+## The phone app
+
+- **Commit:** `58a0cb9e`. 2026-12-27.
+- **How:** the Debug app in a Simulator of its own (iPhone 17, iOS 27.2) against a test Plato of the same commit, with the scripted speech program. The Simulator's microphone is a mock one and cannot be given a known sound.
+- **Ran:** `MicrophoneTests` (9) and `MicrophoneChatTests` (5), and 3 cases added for this check and not committed. 17 of 17 passed.
+
+| Criterion | Result | What was seen |
+| --------- | ------ | ------------- |
+| SC-001 | Pass | The scripted text went into the box and nothing was sent. The space rule held in 7 cases. **Send** could not be pressed while listening or making the text, a tap on the microphone did nothing then, and words typed during both stayed, before the spoken text. Text and picture were there after the page's content was lost and loaded again. |
+| SC-005 | Pass | No model (answered by the test's server), a program that does not start or fails, a program that hangs (given up after 30.0 s), nothing heard, a refused microphone, Plato not reached: each with its reason. Another app, lost content and leaving the chat by the arrow, while listening and while making the text: interrupted, once. The text and picture in the box were as before. |
+
 ## Seen on the way
 
 - A microphone that gives only silence is not told apart from a quiet room: the page shows the line on nobody heard and goes on listening.
@@ -25,4 +40,4 @@
 ## Not tested
 
 - A real microphone, a real phone's microphone, a real call, free speech, and the longest silence while a picture is sent over a mobile line.
-- The phone app's lines of SC-001, SC-004, SC-005 and SC-006: the new app is checked with its own change.
+- In the phone app: whether the words are those that were said; silence and keyboard 20 times each (run on the computer); a reload by itself (lost content stands for it); leaving by the swipe (T007).
