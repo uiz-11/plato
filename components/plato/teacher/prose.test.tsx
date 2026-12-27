@@ -78,3 +78,56 @@ describe("the tutor's Markdown (D19, D20)", () => {
     }
   })
 })
+
+describe("the teacher's tables (v3 FR-004)", () => {
+  const table = (...lines: string[]) => html(lines.join("\n"))
+  /** The words of each cell, row by row. */
+  const rows = (h: string) =>
+    [...h.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, row]) =>
+      [...row.matchAll(/<t[hd][^>]*><div>([\s\S]*?)<\/div><\/t[hd]>/g)].map(
+        ([, words]) => words
+      )
+    )
+
+  it("shows rows and columns and none of the table's own marks", () => {
+    const h = table("| a | b |", "|---|:-:|", "| **c** | d |")
+    expect(rows(h)).toEqual([
+      ["a", "b"],
+      ["<strong>c</strong>", "d"],
+    ])
+    expect(h).toContain('<div class="plato-table focus-ring"><table><thead>')
+    expect(h).toContain("text-align:center")
+    expect(h).not.toContain("|")
+    expect(h).not.toContain("---")
+  })
+
+  it("shows code and a formula in a cell, and \\| as |", () => {
+    const h = table("| a | b |", "|-|-|", "| `x\\|y` | $$n^2$$ or a\\|b |")
+    const [, [code, rest]] = rows(h)
+    expect(code).toBe("<code>x|y</code>")
+    expect(rest).toContain('class="katex"')
+    expect(rest).toContain("or a|b")
+  })
+
+  it("shows every cell of a row longer than the header, under an empty one", () => {
+    const h = table("| a | b |", "|-|-|", "| 1 | 2 | 3 | 4 |", "| 5 |")
+    expect(rows(h)).toEqual([
+      ["a", "b", "", ""],
+      ["1", "2", "3", "4"],
+      ["5", "", "", ""],
+    ])
+  })
+
+  it("leaves a | in a sentence and a table in a block of code as typed", () => {
+    expect(table("a | b, and |c|")).toContain(">a | b, and |c|</p>")
+    const code = table("```", "| a |", "|---|", "```")
+    expect(code).toContain("<pre><code>| a |\n|---|\n</code></pre>")
+    expect(code).not.toContain("<table")
+  })
+
+  it("takes nothing else of GFM", () => {
+    expect(table("~~x~~ www.example.com [^1]")).toContain(
+      ">~~x~~ www.example.com [^1]</p>"
+    )
+  })
+})
