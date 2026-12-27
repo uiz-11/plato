@@ -157,6 +157,6 @@ The plan names the recordings. They are made for testing and are played through 
   - Every recording was read from a script. Free speech is recorded as not tested.
 - The model takes about 1 to 2.5 GB on the computer, and about as much memory while it is loaded. The plan says when it is loaded.
 - Plato runs only on a Mac since v3. The speech model also needs Apple silicon. On another Mac nothing is fetched, and the microphone says that voice input is not available, as when the model is missing (FR-006).
-- v3.1 needs a new build of the phone app, because an app must give iOS a reason for using the microphone. It is installed before Plato is upgraded, on days the maintainer agrees to.
+- v3.1 needs a new build of the phone app, because an app must give iOS a reason for using the microphone. Plato can be upgraded before it is installed. Until then the present phone app works as before, and its microphone says that voice input isn't available. Both are done on days the maintainer agrees to.
 - The iOS Simulator cannot take a call. A real call, and how well a real phone's microphone hears, are recorded as not tested.
 - Out of scope: the teacher reading aloud, a spoken conversation, listening without a tap, and keeping recordings.

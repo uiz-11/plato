@@ -5,5 +5,8 @@
 	<!-- v3 D104: iOS shows it when the camera is first asked for; in Chinese from InfoPlist.xcstrings. -->
 	<key>NSCameraUsageDescription</key>
 	<string>Plato uses the camera to take pictures for your messages.</string>
+	<!-- v3.1 D64 -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Plato uses the microphone to turn your speech into text. The sound is handled only on your computer.</string>
 </dict>
 </plist>

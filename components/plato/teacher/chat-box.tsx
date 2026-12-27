@@ -22,6 +22,7 @@ import {
 import { enterSends } from "@/components/plato/teacher/enter-sends"
 import type { VoiceView } from "@/components/plato/teacher/voice"
 import { useWords } from "@/components/plato/words"
+import { inApp, onPhone } from "./use-voice"
 import { MAX_SAY } from "@/lib/teacher/limits"
 
 const LINE_PX = 24
@@ -125,6 +126,10 @@ export function ChatBox({
     const el = area.current
     if (!el || !spoken) return
     el.scrollTop = el.scrollHeight
+    // A computer where nothing has the focus: the box takes it, so Enter
+    // sends. Not a phone, whose keyboard would open (v3.1 D49).
+    if (document.activeElement === document.body && !onPhone() && !inApp())
+      el.focus({ preventScroll: true })
     if (document.activeElement === el)
       el.setSelectionRange(el.value.length, el.value.length)
   }, [spoken])

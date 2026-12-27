@@ -51,22 +51,22 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The program gets sound from the app: 16 kHz, one channel, 16 bits, and its length within 0.2 s of the time listened. The Simulator cannot be given a known sound, so whether it is the right one is recorded as not tested.
   - SC-001 and SC-005 in the app, but its line on the swipe, which is T007's. Each way of leaving shows "Voice input was interrupted." once, also after iOS closed the page's content.
   - Against v3 every UI test passes and the screenshots at both widths equal the present app's.
-- [ ] T005 [P] The box when the keyboard closes (plan: [The box when the keyboard closes](plan.md#the-box-when-the-keyboard-closes)). Reproducing it and choosing the way can start now. Settle in `decisions.md` before the code: the way, and which part is the page's and which the app's. Verify, in the Simulator, frame by frame from a recording, by the time of each frame, with a home bar and without:
+- [ ] T005 [P] The box when the keyboard closes (plan: [The box when the keyboard closes](plan.md#the-box-when-the-keyboard-closes)). It goes into a later phone app and holds back no other task. Settle in `decisions.md` before the code: the way, and which part is the page's and which the app's. Verify, in the Simulator, frame by frame from a recording, by the time of each frame, with a home bar and without:
   - The recording of the app of v3 shows the box behind the keyboard; the same check on the new app does not. While the keyboard closes, the box is never covered and never moves up, and once it is gone the box does not move. One exception: when a drag lets go and closes the keyboard, the box may be missing or still on its way for a short time after the keyboard is gone. 10 such drags are made with a home bar and 10 without, and every one must be within that time. The time is settled in `decisions.md`: the slowest of a first 20 such drags, with some room, and at most 0.3 s. In the recording of v3 the keyboard includes its bar, from the upper edge of the bar's buttons.
   - The box goes down with the keyboard. In every frame its lower edge is near the higher of two places on the screen: the top of the keyboard, and where the box comes to rest. How many points above it may be is settled in `decisions.md` from a first recording, before the code; it is at most a third of the keyboard's height.
   - The same with text in the box, with five lines, with a picture, while the teacher writes, and when **Send** closes the keyboard.
   - The keyboard opening is as in v3: the last line stays above it, and a chat scrolled up does not jump.
-  - The new app is installed before Plato is upgraded: with the page of v3 it is no worse than the app of v3.
+  - With the page of the Plato before it, the new app is no worse than the app before it.
   - A keyboard of another maker is recorded as not tested if the Simulator cannot have one.
   - The bar above the keyboard does not show, in a chat and on the page that asks for the passcode. The same check finds it in the app of v3. The box is 8 above the open keyboard.
   - With text in the box, a tap on the teacher's words, on the learner's, on an empty place and on the title each closes the keyboard, and so does a tap in an empty chat. The text is still there.
   - A drag from the chat into the keyboard closes it, and the text is still there. During the drag the box goes with the keyboard and is never covered. When the finger lets go half-way, both come back up or both go down, never one alone. A drag up or down that stays inside the chat scrolls it and leaves the keyboard open.
   - `KeyboardTests` closes the keyboard by a tap on the page, not by the check mark. Its comment on the form toolbar goes too.
-- [ ] T007 The swipe back in the phone app (plan: [The swipe back](plan.md#the-swipe-back)). Needs T005, which changes the same files, and T003 for its line on listening. It holds back no other task: when it is late, it goes into the next phone app. Settle in `decisions.md` before the code: the system's own gesture or one of the app's, from a trial of both; and how the app knows that something covers the arrow. If the page will not follow the finger, a recording is shown before the code. Verify, in the Simulator:
+- [ ] T007 The swipe back in the phone app (plan: [The swipe back](plan.md#the-swipe-back)). Needs T004, which changes the same files, and T003 for its line on listening. It goes into a later phone app and holds back no other task. Settle in `decisions.md` before the code: the system's own gesture or one of the app's, from a trial of both; and how the app knows that something covers the arrow. If the page will not follow the finger, a recording is shown before the code. Verify, in the Simulator:
   - SC-010, and SC-005's line on leaving by the swipe.
   - A finger that goes out and comes back before it lets go leaves the page as it was. XCTest's public calls drag in one line only; one of its private calls, in the test target alone, can turn. The way is written in `decisions.md`. If it does not give the same result 10 times out of 10, this is recorded as not tested, as the spec says.
   - The passcode is entered in the app, and then a chat is opened and left by the swipe: the page that asks for the passcode does not show. Two chats are opened one after the other and the first is deleted: a swipe on the second leads to Subjects and not to the deleted one. 5 swipes on Subjects after each change nothing.
-  - The new app with the page of v3: a swipe goes back or does nothing, and never leads to another page.
+  - The new app with the page of the Plato before it: a swipe goes back or does nothing, and never leads to another page.
   - The phone app's other tests pass as before.
 - [x] T008 [US1] The line when nobody is heard (plan: [Nobody is heard yet](plan.md#nobody-is-heard-yet)). Needs T003. Settle in `decisions.md` before the code: the classifier's window and overlap, and the field in the answer to a part. Verify:
   - With the real `spoken`, on the Mac: each of the plan's 10 recordings, also at a twentieth of its loudness, is heard within 3 s of its start. For silence, a keyboard, a hiss and a hum of 30 s, 5 times each, nobody is heard.
@@ -80,10 +80,11 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 3 — The release
 
-- [ ] T006 The release (plan: [Verification](plan.md#verification)). Needs T001–T005 and T008, but for its first step T001 and T002 alone, and days the maintainer agrees to. In this order:
+- [ ] T006 The release (plan: [Verification](plan.md#verification)). The computer needs T001–T003 and T008. The phone app needs T004 too. The first step needs T001 and T002 alone. The maintainer agrees to each day. The computer does not wait for the phone app. In this order:
   - The maintainer's voice, once, as soon as T001's checks have passed and T002 picks the words as it will. It does not wait for the merges. From here on the model, its version, every setting and the picking of words stay as they are: the commit is written down, and before the release `scripts/speech/hear.swift`, `scripts/speech/pins` and `lib/speech/words.ts` are compared with it and are the same. The terms are right in at least 8 of 10 recordings, and at most 5 % of the characters are wrong. The limit was 9; it was lowered after the result was known: 8 of 10, with 1.4 % of the characters wrong (7 of 488). The chat they are played in also holds 5 blocks of 40 lines of code. The recordings and texts are deleted right after. If it misses, the release waits, and nothing is recorded again without asking her.
-  - SC-001, SC-002, SC-004, SC-005 and SC-006's two lines on nobody being heard, with the real programs on the merged `main`, and SC-008. SC-005's line on the swipe only when T007 is in this release.
-  - The new phone app is uploaded, and the maintainer installs it. Then Plato is upgraded.
+  - For the computer: SC-001, SC-002, SC-004, SC-005 and SC-006's two lines on nobody being heard, with the real programs on the merged `main`, and SC-008. The phone app of v3 is opened with the new page in the Simulator: a chat works as before, and the microphone says that voice input isn't available and does not ask for the microphone.
+  - Plato is upgraded.
+  - For the phone app: SC-001 and SC-005 in the Simulator, on the merged `main` with T004. SC-005's line on the swipe is T007's. The new phone app is uploaded, and the maintainer installs it.
   - SC-003 on the maintainer's computer with the plan's first recording, and once more right after the computer next starts.
   - Not tested, and recorded as such: a real call, a real phone's microphone, free speech, and the longest silence while a picture is sent over a mobile line (v3 D98), which nothing in Plato writes down.
 
@@ -96,6 +97,6 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | T003 | T002                                              |
 | T004 | v3 T013, to merge; T003 for its lines on the chat |
 | T005 | v3 T013, to merge                                 |
-| T006 | T001–T005, T008, days the maintainer agrees to    |
-| T007 | T003, T005                                        |
+| T006 | T001–T004, T008, days the maintainer agrees to    |
+| T007 | T003, T004                                        |
 | T008 | T003                                              |
