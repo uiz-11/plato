@@ -259,7 +259,7 @@ describe("the listener for a voice (T008)", () => {
     const next = await answers("voice-07", false)
     for (const [late, anybody] of [false, false, undefined].entries())
       expect(
-        await say("voice-07", next + late, { sound: second })
+        await say("voice-07", next + late, { sound: Buffer.alloc(40_000) })
       ).toStrictEqual({
         state: "listening",
         ...(anybody === false && { anybody }),
