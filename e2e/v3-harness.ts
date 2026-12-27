@@ -21,6 +21,8 @@ export interface StartOptions {
   /** In place of the scripted teacher. */
   program?: string
   env?: Record<string, string>
+  /** Takes what Plato writes. */
+  log?: string[]
 }
 
 const freePort = () =>
@@ -58,11 +60,11 @@ export function chatServer() {
     get world() {
       return world
     },
-    async start({ hooks = true, program, env }: StartOptions = {}) {
+    async start({ hooks = true, program, env, log }: StartOptions = {}) {
       const port = await freePort()
       const child = spawn(process.execPath, [join(BUILD, "server.js")], {
         cwd: BUILD,
-        stdio: "ignore",
+        stdio: log ? ["ignore", "pipe", "pipe"] : "ignore",
         env: {
           ...process.env,
           NODE_ENV: "production",
@@ -81,6 +83,8 @@ export function chatServer() {
           ...env,
         },
       })
+      for (const out of [child.stdout, child.stderr])
+        out?.on("data", (d) => log?.push(String(d)))
       children.push(child)
       const url = `http://127.0.0.1:${port}`
       await expect
