@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { png } from "../test/pictures"
 import { axe, tapTargets } from "./audit"
-import { locked } from "./auth"
+import { locked, STORAGE_STATE } from "./auth"
 import {
   answerMicrophone,
   fakeMicrophone,
@@ -325,10 +325,11 @@ test.describe("when talking cannot work (SC-005)", () => {
     await expect(reason(page)).toHaveCount(0)
 
     // A picture refused while it listens gives way to what comes after.
+    // No tap ends this one: a tap takes the line away too.
     await talk(page)
     await page.locator("[data-slot=chat-files]").setInputFiles(wrong)
     await expect(refused).toBeVisible()
-    await microphone(page).click()
+    await takeMicrophone(page)
     await expect(reason(page)).toHaveText("Nothing was heard.")
     await expect(refused).toHaveCount(0)
     await sendButton(page).click()
@@ -391,15 +392,20 @@ test.describe("leaving (SC-005)", () => {
       await once(page, `${url}/chat/${id}`)
     })
 
-    test(`by a reload, while ${when} @webkit`, async ({ page }) => {
-      const { url, id } = await begin(page)
-      const { pid } = speechGot(id)[0]
-      expect(alive(pid)).toBe(true)
-      await page.reload()
-      // Plato is told at once. By itself it would end the program after 10 s
-      // while listening; the text here takes 3 s.
-      await expect.poll(() => alive(pid), { timeout: 2_000 }).toBe(false)
-      await once(page, `${url}/chat/${id}`)
+    test.describe("signed in as the learner is", () => {
+      // Chromium leaves the tests' own header out of what a page sends while it
+      // goes away, and keeps the cookie.
+      test.use({ storageState: STORAGE_STATE })
+      test(`by a reload, while ${when} @webkit`, async ({ page }) => {
+        const { url, id } = await begin(page)
+        const { pid } = speechGot(id)[0]
+        expect(alive(pid)).toBe(true)
+        await page.reload()
+        // Plato is told at once. By itself it would end the program after 10 s
+        // while listening; the text here takes 3 s.
+        await expect.poll(() => alive(pid), { timeout: 2_000 }).toBe(false)
+        await once(page, `${url}/chat/${id}`)
+      })
     })
 
     test.describe("on a phone", () => {
