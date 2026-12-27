@@ -44,7 +44,7 @@ export function localTime(at: number, zone: string): string {
 }
 
 /** The chat's entries, oldest first. */
-const entriesOf = (db: Db, lessonId: string) =>
+export const entriesOf = (db: Db, lessonId: string) =>
   db
     .select()
     .from(entry)
