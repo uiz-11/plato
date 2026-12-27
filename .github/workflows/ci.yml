@@ -162,6 +162,16 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+      # A test that passes on its second try leaves the run green, and the
+      # report above is not kept: keep the trace of every try that failed.
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: traces-${{ matrix.shard }}
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The name a merge looks at. It always runs: a skipped job would count as
   # passed.
   ci:
