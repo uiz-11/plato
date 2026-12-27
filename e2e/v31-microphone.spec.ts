@@ -284,8 +284,24 @@ test.describe("when nobody is heard (T008)", () => {
     await gone(id)
   })
 
+  for (const width of [390, 320])
+    test(`is one line above the box at ${width} px @webkit`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 700 })
+      const { id } = await open(page)
+      await listen(page, id, { never: true })
+      await expect(reason(page)).toHaveText(NOBODY, { timeout: 8000 })
+      const at = (await reason(page).boundingBox())!
+      const under = (await shell(page).boundingBox())!
+      expect(at.height).toBe(18)
+      expect(at.y + at.height).toBeLessThanOrEqual(under.y)
+      expect(at.x).toBeGreaterThanOrEqual(0)
+      expect(at.x + at.width).toBeLessThanOrEqual(width)
+    })
+
   const quiet: [string, SpokenDoes][] = [
-    ["somebody is heard at 2 s", { after: 2 }],
+    ["somebody is heard at 1 s, with a long pause after", { after: 1 }],
     ["the listener fails at its start", { fail: "start" }],
     ["the listener hangs", { hang: true }],
   ]
@@ -293,7 +309,7 @@ test.describe("when nobody is heard (T008)", () => {
     test(`says nothing when ${when}`, async ({ page }) => {
       const { id } = await open(page, { does: { text: "One." } })
       await listen(page, id, does)
-      await expect(line(page)).toHaveText("Listening 0:08", { timeout: 12_000 })
+      await expect(line(page)).toHaveText("Listening 0:12", { timeout: 16_000 })
       await expect(reason(page)).toHaveCount(0)
       await microphone(page).click()
       await expect(box(page)).toHaveValue("One.")

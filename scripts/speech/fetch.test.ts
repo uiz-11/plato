@@ -239,6 +239,17 @@ exec "${spawnSync("which", ["curl"], { encoding: "utf8" }).stdout.trim()}" "$@"`
   )
 })
 
+it("adds the listener to a folder that has the rest, and downloads nothing", () => {
+  expect(fetch().status).toBe(0)
+  rmSync(spotter(), { recursive: true })
+  rmSync(join(dir, "model"))
+  rmSync(join(dir, "framework"))
+  const r = fetch()
+  expect(r.status, r.stderr).toBe(0)
+  expect(r.stderr).not.toContain("downloading")
+  whole()
+})
+
 it("is ready without the program that listens for a voice (D100)", () => {
   stub(
     "xcrun",

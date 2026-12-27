@@ -251,6 +251,18 @@ describe("the listener for a voice (T008)", () => {
     await answers("voice-02", true)
   })
 
+  it("says nothing of it when the program is missing", async () => {
+    vi.stubEnv("PLATO_SPOKEN", join(dir, "missing"))
+    for (let number = 0; number < 4; number++)
+      expect(await say("voice-06", number, { sound: second })).toEqual({
+        state: "listening",
+      })
+    expect(await say("voice-06", 4, { last: true })).toEqual({
+      state: "text",
+      text: "heard",
+    })
+  })
+
   it("says nothing of it when it hangs or fails", async () => {
     for (const [id, does] of [
       ["voice-03", { hang: true }],

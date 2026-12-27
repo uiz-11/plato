@@ -328,6 +328,28 @@ describe("nobody heard (T008)", () => {
     expect(seen).not.toContain(true)
   })
 
+  it.each([
+    ["a failure", [{ body: { state: "failed" } }]],
+    ["a Plato that cannot be reached", ["broken" as const]],
+  ])("goes at %s", async (_, after) => {
+    answers.POST = [nobody]
+    await listen()
+    await seconds(6)
+    expect(silent()).toBe(true)
+    answers.POST = after
+    await seconds(1)
+    expect(phase()).toBe("off")
+    expect(silent()).toBe(false)
+  })
+
+  it("goes when the learner leaves", async () => {
+    answers.POST = [nobody]
+    await listen()
+    await seconds(6)
+    voice.leave()
+    expect(silent()).toBe(false)
+  })
+
   it("goes at 2 minutes", async () => {
     answers.POST = [nobody]
     await listen()
