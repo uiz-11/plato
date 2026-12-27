@@ -2,8 +2,8 @@
 // microphone's sound goes to Plato while the learner talks, and the text it
 // answers goes into the box. It knows nothing of React.
 
-import { makeId } from "@/lib/tutor/draft"
-import { voiceMarkKey } from "@/lib/tutor/gone"
+import { makeId } from "@/lib/chat/draft"
+import { voiceMarkKey } from "@/lib/chat/gone"
 
 import { RATE, type Microphone } from "./microphone"
 
