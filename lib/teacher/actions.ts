@@ -13,6 +13,7 @@ import { wakeLesson } from "@/lib/chat/events"
 import { countText } from "@/lib/chat/text-count"
 
 import {
+  insertOptions,
   insertPiece,
   learnerWords,
   messageContent,
@@ -113,9 +114,16 @@ const g = globalThis as {
     last: Map<string, Promise<void>>
     /** Turns whose program is not started yet, with their chats. */
     waiting: Map<string, string>
+    /** Each running turn's options, until its answer is complete (v3.2 D5). */
+    asked: Map<string, { question: number; options: string[] }>
   }
 }
-const chats = () => (g.__platoChats ??= { last: new Map(), waiting: new Map() })
+const chats = () =>
+  (g.__platoChats ??= {
+    last: new Map(),
+    waiting: new Map(),
+    asked: new Map(),
+  })
 
 /** The turns this process is answering, or is about to. */
 export function runningChatTurns(): ReadonlySet<string> {
@@ -150,17 +158,21 @@ function closeTurn(
   turnId: string,
   end: End
 ): void {
+  const asked = chats().asked.get(turnId)
+  chats().asked.delete(turnId)
   // Its rows are going.
   if (end.kind === "deleted") return
   const at = deps.now()
   deps.db.transaction((tx) => {
     const db = tx as unknown as Db
     if (!isRunning(db, turnId)) return
-    if (end.kind === "done")
+    if (end.kind === "done") {
       for (const text of end.words) {
         insertPiece(db, lessonId, turnId, { type: "text", text }, at)
         timeFirstPiece(db, turnId, at)
       }
+      if (asked) insertOptions(db, lessonId, turnId, asked, at)
+    }
     db.update(turn)
       .set({
         state: end.kind,
@@ -190,11 +202,16 @@ function toolChat(deps: ChatDeps, lessonId: string, turnId: string): ToolChat {
   }
   return {
     running: () => isRunning(db, turnId),
-    savePiece: (piece) =>
-      whileRunning((tx) => {
-        insertPiece(tx, lessonId, turnId, piece, deps.now())
+    savePiece: (piece, options) => {
+      let id = 0
+      const saved = whileRunning((tx) => {
+        id = insertPiece(tx, lessonId, turnId, piece, deps.now())
         timeFirstPiece(tx, turnId, deps.now())
-      }),
+      })
+      if (saved && options) chats().asked.set(turnId, { question: id, options })
+      return saved
+    },
+    hasOptions: () => chats().asked.has(turnId),
     nameSubject: (name) =>
       whileRunning((tx) => setName(tx, chatOf(tx, lessonId)!.subjectId, name)),
     messages: (before) => messagesBefore(db, lessonId, deps.zone, before),

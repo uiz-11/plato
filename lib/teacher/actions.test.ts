@@ -9,6 +9,7 @@ import { openDb, type Db } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
 import { entry, lesson, subject, turn } from "@/lib/db/schema"
 import { setDeleteHooks } from "@/lib/chat/delete-hooks"
+import { backup } from "@/lib/db/files"
 import { teacherWorld, TEACHER, type Script, type Start } from "@/test/teacher"
 
 import {
@@ -21,8 +22,15 @@ import {
   stop,
   type ChatDeps,
 } from "./actions"
+import {
+  entriesSince,
+  messageContent,
+  messagesBefore,
+  partBefore,
+} from "./chat"
 import { deleteSubject } from "./delete-subject"
 import { failOrphans } from "./lessons"
+import { listSubjects } from "./subjects"
 import { applyStaged, HERE_MS } from "./staged"
 import { answerTools } from "./teacher-tools"
 import { tick } from "./worker"
@@ -592,5 +600,129 @@ describe("a restart, an upgrade and a delete (D48)", () => {
       ["learner", "kept"],
       ["tutor", "a piece"],
     ])
+  })
+})
+
+describe("a question's options (v3.2 T001)", () => {
+  // A formula has no words: the list's line has to come from the question.
+  const ask = (...options: string[]) => ({
+    tool: "write_page",
+    args: { type: "question", text: "$$\nx^2\n$$", options },
+  })
+  const kinds = (id: string) => partBefore(db, id).map((e) => e.kind)
+  const optionsOf = (id: string) =>
+    partBefore(db, id)
+      .filter((e) => e.kind === "options")
+      .map((e) => (e as unknown as { options: string[] }).options)
+
+  it("saves them as an entry of their own, after the question, when the answer ends", async () => {
+    const id = chat()
+    world.script([{ steps: [ask("a", "b"), { wait: 500 }] }])
+    send(id, "one")
+    await vi.waitFor(() => expect(kinds(id)).toEqual(["text", "question"]), {
+      timeout: 8000,
+    })
+    await idle()
+    const [, question, options] = partBefore(db, id)
+    expect(options).toMatchObject({
+      kind: "options",
+      who: "teacher",
+      question: question.id,
+      options: ["a", "b"],
+      turnId: question.turnId,
+    })
+    expect(entriesSince(db, id, question.id)).toEqual([options])
+    // No migration: the column says question (D6).
+    expect(db.select().from(entry).all().at(-1)!.kind).toBe("question")
+  })
+
+  /** A chat whose one answer ended with options. */
+  async function asked() {
+    const id = chat()
+    await answer(id, "one", { steps: [ask("a", "b")] })
+    return id
+  }
+
+  it("takes no piece after them", async () => {
+    const id = chat()
+    await answer(id, "one", {
+      steps: [
+        ask("a", "b"),
+        { tool: "write_page", args: { type: "text", text: "more" } },
+      ],
+    })
+    expect(kinds(id)).toEqual(["text", "question", "options"])
+  })
+
+  it("is passed over by the list of subjects", async () => {
+    await asked()
+    expect(listSubjects(db)[0].last).toEqual({
+      by: "teacher",
+      kind: "formula",
+    })
+  })
+
+  it("is not yet a message of its own to look_back", async () => {
+    const id = await asked()
+    expect([...messagesBefore(db, id, deps.zone)].map((m) => m.text)).toEqual([
+      "$$\nx^2\n$$",
+      "one",
+    ])
+  })
+
+  it("is not among the last answer's pieces", async () => {
+    const id = await asked()
+    // Only a turn that ended well has options, so this one is marked stopped
+    // by hand.
+    db.update(turn).set({ state: "stopped" }).run()
+    await answer(id, "two", { steps: [piece] })
+    expect(fields(world.starts()[1]).last_answer.pieces).toEqual([
+      { type: "question", text: "$$\nx^2\n$$" },
+    ])
+  })
+
+  it("has none when the answer is stopped", async () => {
+    const id = chat()
+    world.script([{ steps: [ask("a", "b"), { hang: true }] }])
+    send(id, "one")
+    await hanging()
+    stop(deps, id, turns()[0].id)
+    await idle()
+    expect(kinds(id)).toEqual(["text", "question"])
+  })
+
+  it("has none when Plato was killed before the end", async () => {
+    const id = chat()
+    world.script([{ steps: [ask("a", "b"), { wait: 500 }] }])
+    send(id, "one")
+    await vi.waitFor(() => expect(kinds(id)).toHaveLength(2), {
+      timeout: 8000,
+    })
+    // What the next start does with a turn left running.
+    failOrphans(db, new Set(), deps.now())
+    await idle()
+    expect(kinds(id)).toEqual(["text", "question"])
+  })
+
+  it("has only the new answer's after Try again", async () => {
+    const id = chat()
+    await answer(id, "one", { steps: [ask("a", "b"), { exit: 1 }] })
+    expect(chatState(db, id)!.failure).toBe("could_not_finish")
+    expect(optionsOf(id)).toEqual([])
+    world.script([{ steps: [ask("c", "d")] }])
+    retry(deps, id, turns()[0].id)
+    await idle()
+    expect(optionsOf(id)).toEqual([["c", "d"]])
+  })
+
+  it("is in a backup", async () => {
+    const id = chat()
+    await answer(id, "one", { steps: [ask("a", "b")] })
+    const dest = join(world.root, "copy")
+    backup(join(world.dataDir, "plato.db"), join(world.root, "built"), dest)
+    const copy = openDb(join(dest, "plato.db"))
+    expect(partBefore(copy, id)).toEqual(partBefore(db, id))
+    expect(partBefore(copy, id).at(-1)!.kind).toBe("options")
+    copy.$client.close()
   })
 })

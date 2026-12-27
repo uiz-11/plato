@@ -44,7 +44,7 @@ What the teacher reads about when and how to give options is in the field's desc
 
 ### Keeping them until the answer is complete
 
-Serves FR-002. The question is saved at once, without its options, as today. What the teacher says outside the tool is saved only when it wrote no piece, so nothing comes after the question that way either. The options wait in memory with the turn. When the turn ends as `done`, the same transaction saves an entry of kind `options`: `{ "question": <entry id>, "options": [...] }`. A turn that is stopped or fails saves none, and after a restart of Plato the turn has failed anyway. So the page needs no rule of its own for "not yet" or "never", a reload and a second device get the same, and no entry is ever changed after it was sent.
+Serves FR-002. The question is saved at once, without its options, as today. What the teacher says outside the tool is saved only when it wrote no piece, so nothing comes after the question that way either. The options wait in memory with the turn. When the turn ends as `done`, the same transaction saves an entry of kind `options`: `{ "question": <entry id>, "options": [...] }`. In the database its kind is `question`, since the table takes no other kind without being rebuilt; one function in `lib/chat/options.ts` knows it by its body, and every reader of the rows asks that function (decisions D6). A turn that is stopped or fails saves none, and after a restart of Plato the turn has failed anyway. So the page needs no rule of its own for "not yet" or "never", a reload and a second device get the same, and no entry is ever changed after it was sent.
 
 The entry carries the list itself, so it can be drawn without its question, for example when the two fall into different parts of a long chat. The list of subjects takes its last line from the entry before.
 
@@ -116,7 +116,7 @@ An iPhone was not measured.
 
 ### Upgrade and going back
 
-No migration: a copy of v3 data needs nothing (SC-008). Going back is as for any release, to `before-upgrade/`, which has no new kind of entry.
+No migration: a copy of v3 data needs nothing (SC-008). Going back is as for any release, to `before-upgrade/`, which has no options. An older Plato started on the newer data would read a row of options as a question without text, so it is not supported.
 
 ## To try first
 

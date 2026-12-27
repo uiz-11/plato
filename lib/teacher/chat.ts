@@ -6,6 +6,7 @@ import { and, asc, desc, eq, gt, lt } from "drizzle-orm"
 
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, subject, turn } from "@/lib/db/schema"
+import { entryKind } from "@/lib/chat/options"
 import type { Piece } from "@/lib/chat/pieces"
 
 import { PART } from "./limits"
@@ -127,6 +128,7 @@ export function messageContent(
   const ids = new Set(since.map((t) => t.id))
   const pieces = entries
     .filter((e) => e.turnId !== null && ids.has(e.turnId))
+    .filter((e) => entryKind(e) !== "options")
     .map((e) => ({ type: e.kind, ...bodyOf(e) }))
 
   const fields = {
@@ -179,7 +181,7 @@ function toEvent(row: Entry, pictures?: Shown[]) {
     ...(JSON.parse(row.body) as Record<string, unknown>),
     id: row.id,
     who: whoOf(row.who),
-    kind: row.kind,
+    kind: entryKind(row),
     at: row.createdAt,
     turnId: row.turnId,
     clientId: row.clientId,
@@ -222,15 +224,37 @@ export function insertPiece(
   turnId: string,
   piece: Piece,
   at: number
-): void {
+): number {
   const { type, point, ...rest } = piece
-  db.insert(entry)
+  return db
+    .insert(entry)
     .values({
       lessonId,
       who: "tutor",
       kind: type,
       body: JSON.stringify(rest),
       pointId: point ?? null,
+      turnId,
+      createdAt: at,
+    })
+    .returning({ id: entry.id })
+    .get().id
+}
+
+/** A question's options, after its answer ended well (v3.2 D5). */
+export function insertOptions(
+  db: Db,
+  lessonId: string,
+  turnId: string,
+  asked: { question: number; options: string[] },
+  at: number
+): void {
+  db.insert(entry)
+    .values({
+      lessonId,
+      who: "tutor",
+      kind: "question",
+      body: JSON.stringify(asked),
       turnId,
       createdAt: at,
     })
@@ -249,6 +273,8 @@ export function* messagesBefore(
     const part = partBefore(db, lessonId, from)
     if (!part.length) return
     for (const e of part.toReversed()) {
+      // T002 tells them with their question.
+      if (e.kind === "options") continue
       const body = e as { text?: string; description?: string }
       yield {
         id: e.id,

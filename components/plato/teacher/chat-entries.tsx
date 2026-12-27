@@ -144,8 +144,10 @@ export function ChatEntries({
   // Kept while the learner types: a long chat is not gone through for each key.
   const list = useMemo(() => {
     const day = language === "zh" ? dayZh : dayEn
-    return entries.map((e, i) => {
-      const before = entries[i - 1]
+    // T003 draws a question's options; until then they are not shown.
+    const shown = entries.filter((e) => e.kind !== "options")
+    return shown.map((e, i) => {
+      const before = shown[i - 1]
       const newDay = !before || dateOf(before, zone) !== dateOf(e, zone)
       return (
         <Entry

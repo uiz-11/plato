@@ -6,6 +6,7 @@ import remarkMath from "remark-math"
 import remarkParse from "remark-parse"
 import { unified } from "unified"
 
+import { entryKind } from "@/lib/chat/options"
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, subject } from "@/lib/db/schema"
 import { remarkTables } from "@/lib/words/remark-tables"
@@ -121,7 +122,10 @@ function lastLine(db: Db, newest: Entry): LastLine | null {
     )
     .orderBy(desc(entry.id))
     .all()
-  return answerLine(answer.filter((e) => e.who !== "learner"))
+  // The list's last line passes over options (v3.2 D7).
+  return answerLine(
+    answer.filter((e) => e.who !== "learner" && entryKind(e) !== "options")
+  )
 }
 
 /** Every subject with a chat, the one with the latest message first. */
