@@ -153,7 +153,7 @@ All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-stor
 ### The way
 
 - **D90** (T007) The app has a gesture of its own, and the page only changes when the finger lets go. Both ways were tried in the Simulator. iOS's gesture goes by the pages that were open before, not by the arrow: on a chat the app opened on, it does nothing. The page does not follow the finger; a recording of this was seen before the code.
-- **D91** (T007) The gesture is a `UIPanGestureRecognizer` on the web view. It takes a finger that went down at most 16 pt from the web view's left edge, judged by where it went down and not by where the gesture began. It fails at once when the finger starts off more up or down than to the right, and when the finger has not moved 10 pt in 0.3 s, so that a long press at the edge is as before. For such a touch, and no other, every gesture of the page waits for it to fail, or WebKit's long press takes a slow start for its own. It holds the touch back from the page until it fails (`delaysTouchesBegan`): the page hears nothing of a swipe, so what covers the arrow is not pressed, and hears a tap or a vertical drag as before.
+- **D91** (T007) The gesture is a `UIPanGestureRecognizer` on the web view. It takes a finger that went down at most 16 pt from the web view's left edge, judged by where it went down and not by where the gesture began. It fails at once when the finger starts off more up or down than to the right, and when the finger has not moved 10 pt in 0.3 s, so that a long press at the edge is as before. For such a touch, and no other, every gesture of the page waits for it to fail, or WebKit's long press takes a slow start for its own. The app cannot keep the touch from the page, which hears all of it, but a swipe ends in no click.
 - **D92** (T007) The finger lets go more than a quarter of the width to the right of where it went down: a swipe. Otherwise, and when iOS cancels the touch, nothing happens. Only where the finger lets go counts: one that went further and came back does nothing.
 
 ### Between the app and the page
@@ -163,6 +163,7 @@ All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-stor
 - **D95** (T007) An arrow is free when there is one, no menu or dialog is open, and the point at its middle belongs to it. With more than one, the topmost counts.
 - **D96** (T007) On `plato-swipe-back` the page presses the arrow when one is free. Otherwise it does nothing.
 - **D97** (T007) The page of the Plato before this one does not listen, so there a swipe does nothing. The swipe works once Plato holds this page.
+- **D98** (T007) The menu closes by itself when a finger moves outside it, and would be gone before the swipe ends. So while the arrow is not free when a finger goes down within 16 pt of the left edge, the page keeps that finger's moves from everything on it. It keeps back nothing else: a tap at the edge does what it did, which closes the menu and a large picture.
 
 ### How it is checked
 
@@ -189,4 +190,4 @@ All in a Simulator of the task's own, against the fake Plato, or a real Plato wi
 
 The page's side also has tests in Chromium and WebKit: each way of D95 by itself, with events in the app's place.
 
-That a held-back touch never reaches the page in this web view is not yet shown. It is tried before the rest is written; if it does reach the page, D91 and D95 are written again.
+Tried in the Simulator before the page's code: `delaysTouchesBegan` changes nothing in what this web view's page hears. With the gesture and a real Plato, the ⋯ menu closed at the first of 5 swipes. With D98's rule it stayed open through all 5, as a large picture and the question did, and a tap at the edge did what it does without the rule.
