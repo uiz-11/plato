@@ -81,7 +81,7 @@ As a learner, I want the teacher to know that a lesson or a review is over, so t
   - The teacher can end a review earlier, when nothing is left to ask or the learner wants to stop. The review is over when that answer is complete. When it is the answer to a message sent before 15 minutes, and it fails or is stopped, the review goes on. The teacher cannot do this in the chat of a subject.
   - The review is over when the answer to the message after 15 minutes is complete, and 30 minutes after its beginning in any case. When the teacher is writing at 30 minutes, the review is over when that answer has ended.
   - When the learner stops the answer to the message after 15 minutes, the review is over. When that answer fails, **Try again** works until the 30 minutes are over.
-  - When a review is over, Plato takes no message in **Reviews** but **Start**, also from a page that was opened earlier. Such a message is not in the chat, and the teacher is not called.
+  - When a review is over, Plato takes no message in **Reviews** but **Start**, also from a page that was opened earlier. Such a message is not in the chat, and the teacher is not called. That page then looks as after any review, and the text is kept for the next one.
   - When a review is over, the options of its last question cannot be pressed any more, and **Try again** does not show.
   - What is in the box stays there for the next review. When Plato listens or makes the text at that moment, it stops, and what was said is lost. No message says so.
   - The page shows no countdown. Leaving it, or a restart of Plato, changes nothing about the time.
@@ -144,7 +144,7 @@ With the scripted teacher and a clock that the test sets, in Chromium and WebKit
 - **SC-003** — The time, with the learner's messages at 1, 14 and 16 minutes after the beginning:
   - What the teacher is given says 14 minutes left, 1 minute left and that the time is up. Each time it holds the id and name of each subject, and not those of a deleted one. Of three subjects, two have a review due: it names those two as due, and holds no word of their rows. In the chat of a subject, none of this is given.
   - After the answer to the message at 16 minutes the learner cannot write. The page shows neither **Start** nor the words for nothing due until it is opened again. Then it shows **Start** when a review is still due, and the words for nothing due when none is.
-  - A message is sent from a page that was opened before the review was over, and one directly to Plato: neither is in the chat, and the teacher is not called.
+  - A message is sent from a page that was opened before the review was over, and one directly to Plato: neither is in the chat, and the teacher is not called. The text of the first is in the box of the next review.
   - A message at 14:59 is not the last one, and one at 15:00 is.
   - The teacher tries to end the review from the chat of a subject: the review goes on.
   - In another run the learner sends nothing after 14 minutes. At 29 minutes they can write, and at 31 they cannot. Text that was in the box is there in the next review.
