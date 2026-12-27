@@ -61,7 +61,7 @@ FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: answe
   it("leaves what is simplified already, English and code", () => {
     const same = [
       "瞭望塔上的慰藉很显著。",
-      "编著者说乾隆在俱乐部摔跤。",
+      "编著者说乾隆在俱乐部摔跤，扭转乾坤。",
       "Call `useState(a, b)`; why?",
       "看著",
     ]
@@ -72,6 +72,9 @@ FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: answe
     expect(texts(["瞭解一下藉口", "這個變數於是後來夥伴摺疊這麽"])).toEqual([
       "了解一下借口",
       "这个变数于是后来伙伴折叠这么",
+    ])
+    expect(texts(["把餅乾弄乾淨，乾脆一點"])).toEqual([
+      "把饼干弄干净，干脆一点",
     ])
   })
 
