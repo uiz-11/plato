@@ -45,11 +45,18 @@ export function hasOpenMark(lessonId: string): boolean {
   }
 }
 
-/** Removes what this device keeps of the lesson: its draft and pictures, its last send, the mark (D44). */
+/** The tab's mark that a recording is under way in the chat (v3.1 plan: Interrupted). */
+export const voiceMarkKey = (chatId: string) => `plato.v3.voice.${chatId}`
+
+/** Removes what this device keeps of the lesson: its draft and pictures, its last send, the marks (D44). */
 export function forgetLesson(lessonId: string): void {
   draftStore(lessonId).set("")
   pictureStore(lessonId).clear()
-  for (const key of [`${draftKey(lessonId)}.send`, openMarkKey(lessonId)])
+  for (const key of [
+    `${draftKey(lessonId)}.send`,
+    openMarkKey(lessonId),
+    voiceMarkKey(lessonId),
+  ])
     try {
       sessionStorage.removeItem(key)
     } catch {

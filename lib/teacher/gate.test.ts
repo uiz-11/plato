@@ -61,6 +61,7 @@ describe("the passcode (D45)", () => {
       "[id]/events/route.ts",
       "[id]/messages/route.ts",
       "[id]/pictures/[picture]/route.ts",
+      "[id]/voice/route.ts",
       "gone/route.ts",
       "route.ts",
     ])

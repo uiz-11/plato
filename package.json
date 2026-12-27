@@ -16,6 +16,7 @@
     "db:generate": "drizzle-kit generate",
     "db:backup": "node scripts/db-backup.ts",
     "mac:upgrade": "bash scripts/mac/upgrade.sh",
+    "mac:speech": "bash scripts/speech/fetch.sh",
     "db:restore": "node scripts/db-restore.ts"
   },
   "dependencies": {

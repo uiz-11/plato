@@ -4,7 +4,7 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { checkEnvOrExit, startupProblems } from "./env"
+import { checkEnvOrExit, speechProblem, startupProblems } from "./env"
 
 let dir: string
 beforeEach(() => {
@@ -133,5 +133,24 @@ describe("checkEnvOrExit", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
     checkEnvOrExit(production())
     expect(exit).not.toHaveBeenCalled()
+  })
+})
+
+describe("PLATO_SPEECH (v3.1)", () => {
+  it("is a full path, and never set for the service", () => {
+    expect(speechProblem({ NODE_ENV: "test" })).toBeNull()
+    expect(
+      speechProblem({ NODE_ENV: "test", PLATO_SPEECH: "/tmp/hear" })
+    ).toBeNull()
+    expect(speechProblem({ NODE_ENV: "test", PLATO_SPEECH: "hear" })).toMatch(
+      /full path/
+    )
+    expect(
+      startupProblems({
+        NODE_ENV: "test",
+        PLATO_SPEECH: "/tmp/hear",
+        PLATO_SERVICE: "1",
+      }).join("\n")
+    ).toMatch(/PLATO_SPEECH must be unset/)
   })
 })

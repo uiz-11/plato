@@ -1,0 +1,204 @@
+// @vitest-environment node
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { speechDoes, speechEnv, speechGot } from "@/e2e/speech"
+
+import {
+  endRecordingsOf,
+  giveUp,
+  hearPart,
+  IDLE_MS,
+  MAX_PART,
+  MAX_SOUND,
+  TEXT_MS,
+} from "./recordings"
+
+let dir: string
+let chat: string
+let n = 0
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "plato-recordings-"))
+  vi.stubEnv("PLATO_E2E_DB_PATH", join(dir, "plato.db"))
+  vi.stubEnv("PLATO_SPEECH", speechEnv().PLATO_SPEECH)
+  chat = `chat-${++n}`
+  // Only the limits' clock: the programs are real.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+})
+afterEach(() => {
+  endRecordingsOf(new Set([chat]))
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const say = (
+  id: string,
+  number: number,
+  more: { last?: boolean; sound?: Buffer; words?: string[] } = {}
+) =>
+  hearPart({
+    chat,
+    id,
+    number,
+    last: more.last ?? false,
+    sound: more.sound ?? Buffer.alloc(100, number),
+    words: () => more.words ?? [],
+  })
+
+const got = (id: string) => speechGot(chat).find((g) => g.recording === id)!
+const alive = (pid: number) => {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+/** Real time passes, the limits' clock does not. */
+const until = async (ok: () => boolean) => {
+  for (let i = 0; i < 1000 && !ok(); i++)
+    await new Promise((done) => setImmediate(done))
+  const end = performance.now() + 5_000
+  while (!ok() && performance.now() < end)
+    await new Promise((done) => setImmediate(done))
+  expect(ok()).toBe(true)
+}
+const up = async (id: string) => {
+  await until(() => speechGot(chat).some((g) => g.recording === id))
+  return got(id).pid
+}
+
+describe("a recording (v3.1 D20 to D23)", () => {
+  it("starts with its chat's words, and two at once keep apart", async () => {
+    speechDoes(chat, { text: "done" })
+    await say("one", 0, { words: ["Vec", "tokio"], sound: Buffer.alloc(10, 1) })
+    await say("two", 0, { words: ["nginx"], sound: Buffer.alloc(20, 2) })
+    await say("one", 1, { sound: Buffer.alloc(30, 1) })
+    expect(await say("two", 1, { last: true })).toEqual({
+      state: "text",
+      text: "done",
+    })
+    expect(await say("one", 2, { last: true })).toMatchObject({ state: "text" })
+    expect(got("one")).toMatchObject({ words: "Vec, tokio", bytes: 140 })
+    expect(got("two")).toMatchObject({ words: "nginx", bytes: 120 })
+  })
+
+  it("ends 10 s after a part that was not the last, and not before", async () => {
+    await say("idle", 0)
+    const pid = await up("idle")
+    await vi.advanceTimersByTimeAsync(IDLE_MS - 1)
+    expect(alive(pid)).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
+    await until(() => !alive(pid))
+    expect(await say("idle", 1)).toBeNull()
+  })
+
+  it("fails a program that says nothing 35 s after the last part", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    speechDoes(chat, { hang: true })
+    const answer = say("slow", 0, { last: true })
+    const pid = await up("slow")
+    await vi.advanceTimersByTimeAsync(TEXT_MS - 1)
+    expect(alive(pid)).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await answer).toEqual({ state: "failed" })
+    await until(() => !alive(pid))
+    error.mockRestore()
+  })
+
+  it("waits for a text that takes its time", async () => {
+    speechDoes(chat, { text: "late", afterMs: 200 })
+    const answer = say("late", 0, { last: true })
+    await up("late")
+    await vi.advanceTimersByTimeAsync(IDLE_MS)
+    expect(await answer).toEqual({ state: "text", text: "late" })
+  })
+
+  it.each([
+    ["is given up", (id: string) => giveUp(chat, id)],
+    ["has its subject deleted", () => endRecordingsOf(new Set([chat]))],
+    ["gets a part out of order", (id: string) => say(id, 5)],
+  ])("ends when it %s", async (_, cause) => {
+    // An ended id stays refused, so each case has its own.
+    const id = `ended-${chat}`
+    await say(id, 0)
+    const pid = await up(id)
+    expect(alive(pid)).toBe(true)
+    await cause(id)
+    await until(() => !alive(pid))
+    expect(await say(id, 1)).toBeNull()
+  })
+
+  it("answers nothing for one given up while its text is made", async () => {
+    speechDoes(chat, { hang: true })
+    const answer = say("gone", 0, { last: true })
+    await up("gone")
+    giveUp(chat, "gone")
+    expect(await answer).toBeNull()
+  })
+
+  it("takes no part of another chat's recording, and another chat cannot end it", async () => {
+    await say("mine", 0)
+    const pid = await up("mine")
+    giveUp("other", "mine")
+    expect(
+      await hearPart({
+        chat: "other",
+        id: "mine",
+        number: 1,
+        last: false,
+        sound: Buffer.alloc(1),
+        words: () => [],
+      })
+    ).toBeNull()
+    expect(alive(pid)).toBe(true)
+    expect(await say("mine", 1)).toEqual({ state: "listening" })
+  })
+
+  it("starts none for an id that was given up first, or for a later part", async () => {
+    giveUp(chat, "early")
+    expect(await say("early", 0)).toBeNull()
+    expect(await say("middle", 3)).toBeNull()
+    expect(speechGot(chat)).toEqual([])
+  })
+
+  it("ends one with more sound than 2 minutes and 5 s", async () => {
+    const parts = Math.floor(MAX_SOUND / MAX_PART)
+    for (let i = 0; i < parts; i++)
+      expect(await say("long", i, { sound: Buffer.alloc(MAX_PART) })).toEqual({
+        state: "listening",
+      })
+    const pid = got("long")?.pid ?? (await up("long"))
+    expect(
+      await say("long", parts, { sound: Buffer.alloc(MAX_PART) })
+    ).toBeNull()
+    await until(() => !alive(pid))
+  })
+
+  it("says in the next answer that the program is missing or failed", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    speechDoes(chat, { fail: "start" })
+    await say("dies", 0, { words: ["SECRET-WORD"] })
+    const pid = await up("dies")
+    await until(() => !alive(pid))
+    // Its end has been taken in.
+    await until(() => true)
+    await new Promise((done) => setImmediate(done))
+    expect(await say("dies", 1)).toEqual({ state: "failed" })
+
+    speechDoes(chat, { fail: "hearing" })
+    expect(await say("hears", 0, { last: true })).toEqual({ state: "failed" })
+
+    vi.stubEnv("PLATO_SPEECH", join(dir, "missing"))
+    expect(await say("none", 0)).toEqual({ state: "failed" })
+
+    // The log holds that it failed and the status, and no word.
+    expect(error.mock.calls.join("\n")).toContain("exit status 1")
+    expect(error.mock.calls.join("\n")).not.toContain("SECRET-WORD")
+    error.mockRestore()
+  })
+})

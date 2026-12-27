@@ -10,6 +10,7 @@ set -u
 named=$(node "$(dirname "${BASH_SOURCE[0]}")/keep-releases.ts" "$HOME_DIR/data/backups") ||
   die "could not read which releases the copies in $HOME_DIR/data/backups name"
 commit=$(make_release) || exit 1
+fetch_speech
 if [ "$(readlink "$HOME_DIR/current")" = "releases/$commit" ]; then
   # A release staged before is not wanted any more.
   if [ -L "$HOME_DIR/next" ]; then
