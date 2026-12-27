@@ -79,7 +79,7 @@ As a learner, I want to paste a screenshot into the chat, so that I can ask abou
   - The learner can type while the teacher writes. They can send in that chat once the teacher has finished or is stopped. Other chats do not wait.
   - Two devices can send different messages in one chat at the same moment. The first one is sent. The second one stays in the box on its device.
 - **FR-004** — Text, code, formulas and diagrams MUST show as in v2 FR-003. Code is coloured by its language. One press copies a whole block. The teacher MUST NOT be able to change or remove what the learner wrote.
-  - A table in the teacher's answer MUST show as rows and columns, also in messages sent before this rule. Text, code and formulas in its cells show as in the rest of the answer. On a narrow screen every cell can be read whole, and the page itself does not move sideways.
+  - A table in the teacher's answer MUST show as rows and columns, also in messages sent before this rule. Text, code and formulas in its cells show as in the rest of the answer. The table fits the width of the chat, and long text in a cell takes more lines. When the columns still do not fit, the table alone scrolls sideways, not the page. No cell is cut, and none is left out.
 - **FR-005** — The learner MUST be able to send several lines, such as code or an error, exactly as they are.
   - Unsent text and pictures stay on that device until they are sent (v2 Edge Cases).
   - Some browsers do not allow this, for example in a private window. There, unsent text and pictures stay only while the page is open.
@@ -185,7 +185,7 @@ Tests use a scripted teacher, unless a line says otherwise. It records everythin
   - While the teacher writes, text can be typed and not sent, and a message in another chat is answered. Once the teacher has finished, the same text can be sent.
   - A message of several lines arrives as it was typed. Unsent text and an unsent picture are still in the box after the page is closed and opened.
   - Code, formulas and diagrams show as in v2 SC-002, at 320 px too. A copied block equals what the teacher sent, character for character.
-  - A table of 2 columns, one of 5 columns with a long sentence in a cell, and one with code and a formula in its cells show as rows and columns, at 320 px too. No `|` or `---` of the table's own marks shows. Every cell can be read whole, and the page does not move sideways. A table that is still being written ends up the same as one that comes whole. A `|` in a sentence or in a code block shows as typed.
+  - A table of 2 columns with a long sentence in a cell, one of 8 columns, and one with code and a formula in its cells show as rows and columns, at 320 px too. No `|` or `---` of the table's own marks shows. The table of 2 columns needs no scrolling sideways. The one of 8 columns scrolls to its last column, and the page does not move sideways. A row with more cells than the header shows all of them. A table that is still being written ends up the same as one that comes whole. A `|` in a sentence or in a code block shows as typed.
   - In a Rust block, a keyword, a string and a comment have three colours. A block without a language has one.
 - **SC-004** — Each case below is made to happen. The page shows the reason that FR-008 gives, in the right place, and everything written is still there.
   - Usage has run out, once with a return time and once without.
