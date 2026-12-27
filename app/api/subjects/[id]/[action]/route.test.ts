@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { CallDeps } from "@/lib/tutor/call"
-import { setDeleteHooks } from "@/lib/tutor/delete-hooks"
-import { seedV2 } from "@/lib/tutor/seed"
+import type { Db } from "@/lib/db/client"
+import { setDeleteHooks } from "@/lib/chat/delete-hooks"
+import { oneChat } from "@/test/chat-rows"
 import { createTestDb } from "@/test/db"
 
 // The subject's delete action (v2.3 D12, D13): the action check, then the
 // passcode, then the answers of `deleteSubject`.
 
 let learner = true
-let deps: CallDeps
+let deps: { db: Db }
 vi.mock("@/lib/auth/learner", () => ({ isLearner: async () => learner }))
 vi.mock(import("@/lib/db/client"), async (original) => ({
   ...(await original()),
@@ -22,11 +22,9 @@ let t: ReturnType<typeof createTestDb>
 
 beforeEach(() => {
   t = createTestDb()
-  deps = { db: t.db, now: () => 0 } as unknown as CallDeps
+  deps = { db: t.db }
   learner = true
-  seedV2(t.db, {
-    subjects: [{ id: "s1", name: "One", lessons: [{ id: "l1", number: 1 }] }],
-  })
+  oneChat(t.db, 0)
 })
 afterEach(() => {
   vi.unstubAllEnvs()

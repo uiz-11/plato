@@ -46,6 +46,24 @@ const lastAndBar = (page: Page) =>
     }
   })
 
+// How far iOS pulls a page is not seen here: that was measured in the phone app.
+// Here: the rule reaches the chat's page, and no other.
+test("the page of a chat is not pulled past its ends", async ({ page }) => {
+  const { url } = await open(page)
+  await expect(entries(page)).toBeVisible()
+  const pulled = () =>
+    page.evaluate(() => {
+      const { overscrollBehaviorX, overscrollBehaviorY } = getComputedStyle(
+        document.documentElement
+      )
+      return [overscrollBehaviorX, overscrollBehaviorY]
+    })
+  expect(await pulled()).toEqual(["auto", "none"])
+  await page.goto(url)
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  expect(await pulled()).toEqual(["auto", "auto"])
+})
+
 test("each piece shows before the next; the title follows the name", async ({
   page,
 }) => {

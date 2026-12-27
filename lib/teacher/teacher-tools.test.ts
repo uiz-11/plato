@@ -15,8 +15,8 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GET, POST } from "@/app/api/teacher-tools/route"
-import { PIECE_SCHEMAS, type Piece } from "@/lib/tutor/pieces"
-import { fetchPublic } from "@/lib/tutor/web"
+import { PIECE_SCHEMAS, type Piece } from "@/lib/chat/pieces"
+import { fetchPublic } from "@/lib/chat/web"
 
 import {
   addressesIn,

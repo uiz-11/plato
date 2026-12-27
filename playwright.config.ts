@@ -18,8 +18,6 @@ process.env.PLATO_E2E_DB_PATH ??= join(
 
 const port = Number(process.env.E2E_PORT ?? 3100)
 const baseURL = `http://127.0.0.1:${port}`
-// The fake ChatGPT provider (e2e/fake-chatgpt.ts).
-const fakePort = port + 2
 
 // e2e runs against the standalone server, as in production (§10.1).
 // Build first: `npm run build`.
@@ -54,16 +52,7 @@ export default defineConfig({
       },
     },
   ],
-  webServer: [
-    {
-      command: "npx tsx e2e/fake-chatgpt.ts",
-      cwd: root,
-      url: `http://127.0.0.1:${fakePort}/__test`,
-      reuseExistingServer: false,
-      env: { FAKE_CHATGPT_PORT: String(fakePort) },
-    },
-    server(port, process.env.PLATO_E2E_DB_PATH),
-  ],
+  webServer: [server(port, process.env.PLATO_E2E_DB_PATH)],
 })
 
 function server(port: number, dbPath: string | undefined) {
@@ -85,7 +74,6 @@ function server(port: number, dbPath: string | undefined) {
       PLATO_COOKIE_SECRET: E2E_COOKIE_SECRET,
       PLATO_TEST_HOOKS: "1",
       PLATO_CREDENTIALS_DIR: `${dbPath}.credentials`,
-      PLATO_CHATGPT_FAKE_URL: `http://127.0.0.1:${fakePort}`,
       // e2e/seed.ts computes learning days in UTC; never inherit the shell's.
       PLATO_TIME_ZONE: "UTC",
     },

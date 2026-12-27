@@ -3,7 +3,7 @@ import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { countText } from "@/lib/tutor/text-count"
+import { countText } from "@/lib/chat/text-count"
 
 import { GLYPH_PX } from "./glyphs"
 import { characters, pxOf, widthOf } from "./width"

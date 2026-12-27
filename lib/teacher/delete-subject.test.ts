@@ -1,6 +1,5 @@
 import {
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -8,7 +7,6 @@ import {
   writeFileSync,
 } from "node:fs"
 import { spawnSync } from "node:child_process"
-import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { format } from "node:util"
 
@@ -16,12 +14,6 @@ import Database from "better-sqlite3"
 import { eq, inArray } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ChatGPTConnection } from "@/lib/chatgpt/connection"
-import { CredentialStore } from "@/lib/chatgpt/credentials"
-import { FakeChatGPT, type TutorScript } from "@/lib/chatgpt/fake"
-import { clearJwksCache } from "@/lib/chatgpt/id-token"
-import { clearDiscoveryCache } from "@/lib/chatgpt/oauth"
-import { callbackUri } from "@/lib/chatgpt/provider"
 import { cleanAtStart, cleanUp, cleanUpPending } from "@/lib/db/clean"
 import type { Db } from "@/lib/db/client"
 import { DailyBackup } from "@/lib/db/daily-backup"
@@ -37,33 +29,22 @@ import {
   tutorMemory,
 } from "@/lib/db/schema"
 import { COURSE_TABLES } from "@/lib/upgrade/courses"
-import { tick } from "@/test/old-look"
 import { createTestDb } from "@/test/db"
 
-import { say } from "../tutor/actions"
-import { afterIdle, afterRunning, kickAfter } from "../tutor/after"
-import { idle, type CallDeps } from "../tutor/call"
-import { deleteHooks, setDeleteHooks, stopAt } from "../tutor/delete-hooks"
+import { deleteHooks, setDeleteHooks, stopAt } from "../chat/delete-hooks"
 import { deleteSubject } from "./delete-subject"
-import { onLessonChange } from "../tutor/events"
-import { applyAfter, checkAfter } from "../tutor/note"
-import { seedV2, type Seed } from "../tutor/seed"
-import { subjectIds } from "../tutor/today"
+import { listSubjects } from "./subjects"
+import { onLessonChange } from "../chat/events"
 
 // Deleting a subject on the server (v2.3 T001; plan: What goes, Leaving
 // nothing in the file, Stopping the subject's work, Deleting; decisions D1 to
-// D19). The scripted provider, pages of the test's own and a clock of its own.
+// D19). What it does to a chat at work is in `actions.test.ts`.
 
 let t: ReturnType<typeof createTestDb>
 let db: Db
-let dir: string
-let fake: FakeChatGPT
-let chatgpt: ChatGPTConnection
-let deps: CallDeps
+let deps: { db: Db }
 let clock = 0
-let fetched: string[] = []
 let logs: string[] = []
-const MIN = 60_000
 
 // Planted values (D15): each holds a `"` and a Chinese character, so the JSON
 // form differs from the written one; the six digits are found nowhere else.
@@ -99,11 +80,6 @@ const deletedInFiles = deletedValues.filter((v) => v !== A.name)
 const OLD = `An old line"旧行 905317`
 const keptValues = Object.values(C)
 
-const PAGES: Record<string, string> = {
-  [A.url]: `${A.page}. More words about the mesh's door.`,
-  "https://docs.test/two": "Another page about rules and headers.",
-}
-
 /** Captures every console method and both streams while a test runs (D18). */
 function captureLogs(): string[] {
   const out: string[] = []
@@ -124,78 +100,24 @@ function captureLogs(): string[] {
   return out
 }
 
-beforeEach(async () => {
+beforeEach(() => {
   t = createTestDb()
   db = t.db
-  dir = mkdtempSync(join(tmpdir(), "plato-delete-"))
-  fake = new FakeChatGPT("https://chatgpt.fake.test")
-  clearJwksCache()
-  clearDiscoveryCache()
-  chatgpt = new ChatGPTConnection({
-    db,
-    store: new CredentialStore(join(dir, "credentials")),
-    endpoints: fake.endpoints,
-    fetch: fake.fetch,
-    revoke: { sleep: async () => {} },
-  })
-  const { url } = chatgpt.beginAuthorization({ redirectUri: callbackUri(1455) })
-  const r = await chatgpt.completeAuthorization(
-    new URL(await fake.authorize(url)).searchParams
-  )
-  if (r.outcome !== "connected") throw new Error(r.outcome)
+  deps = { db }
   clock = Date.parse("2026-12-22T12:00:00Z")
-  fetched = []
-  deps = {
-    db,
-    connection: chatgpt,
-    now: () => clock,
-    afterTickMs: 20,
-    fetchPage: async (url: string, opts?: { signal?: AbortSignal }) => {
-      opts?.signal?.throwIfAborted()
-      fetched.push(url)
-      const text = PAGES[url]
-      if (text === undefined) throw new Error("no such page")
-      return {
-        url,
-        status: 200,
-        contentType: "text/plain",
-        text,
-        truncated: false,
-      }
-    },
-  }
   logs = captureLogs()
 })
 
-afterEach(async () => {
-  await idle()
-  await afterIdle()
+afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
   setDeleteHooks({ reset: true })
   if (db.$client.open) t.close()
   else rmSync(dirname(t.path), { recursive: true, force: true })
-  rmSync(dir, { recursive: true, force: true })
 })
 
 const dataDir = () => dirname(t.path)
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
-const tutor = (s: TutorScript) => ({ tutor: s })
-const text = (s: string) => ({ type: "text", text: s })
-const question = (s: string) => ({ type: "question", text: s })
-const json = (o: object) => ({ text: JSON.stringify(o) })
-const search = (...urls: string[]) =>
-  json({ pages: urls.map((url) => ({ url, title: "A page" })) })
-
-async function until(ok: () => boolean, ms = 3000): Promise<void> {
-  const end = Date.now() + ms
-  while (!ok()) {
-    if (Date.now() > end) throw new Error("timed out")
-    await sleep(10)
-  }
-}
-
-/** Both forms of a value as bytes: as written, and as JSON writes it in a string. */
 const forms = (v: string) => [v, JSON.stringify(v).slice(1, -1)]
 
 function filesUnder(root: string): string[] {
@@ -247,55 +169,7 @@ function inRows(values: string[], skip: string[] = []): string[] {
 const inLogs = (values: string[]) =>
   values.filter((v) => forms(v).some((f) => logs.some((l) => l.includes(f))))
 
-function threeSubjects(): Seed {
-  return {
-    memory: {
-      // Both texts name the deleted subject on purpose (spec SC-001).
-      learner: `Learning ${A.name} for work.`,
-      notes: `Slow down on ${A.name}.`,
-    },
-    subjects: [
-      {
-        id: "s1",
-        name: null,
-        lastWorkedAt: -1000,
-        points: [
-          { id: "p1", text: "The sidecar", taughtDay: "2026-12-20" },
-          { id: "p2", text: "Routing rules" },
-          { id: "p3", text: A.point },
-        ],
-        lessons: [
-          { id: "a1", number: 1, ended: true, note: A.note },
-          // Its next lesson: started, and prepared by Plato in the seed below.
-          { id: "a2", number: 2, started: true, prepared: false },
-        ],
-      },
-      {
-        id: "s2",
-        name: null,
-        lastWorkedAt: -2000,
-        lessons: [{ id: "m2", number: 1, agreed: false, started: true }],
-      },
-      {
-        id: "s3",
-        name: C.name,
-        lastWorkedAt: -3000,
-        points: [{ id: "q1", text: C.point }],
-        lessons: [
-          {
-            id: "c1",
-            number: 1,
-            ended: true,
-            note: C.note,
-            material: C.material,
-          },
-          // Its next lesson already prepared, so no job of its own runs.
-          { id: "c2", number: 2, started: false },
-        ],
-      },
-    ],
-  }
-}
+const subjectIds = () => listSubjects(db).map((s) => s.id)
 
 /** The rows that must not change: the memory and the other two subjects (spec SC-001). */
 function keptRows(): string {
@@ -329,69 +203,110 @@ function keptRows(): string {
   })
 }
 
+/** The spec's three subjects, as rows; the first is the one deleted. */
+function seed(): void {
+  const made = { createdAt: clock }
+  for (const [kind, text] of [
+    // Both texts name the deleted subject on purpose (spec SC-001).
+    ["learner", `Learning ${A.name} for work.`],
+    ["notes", `Slow down on ${A.name}.`],
+  ] as const)
+    db.insert(tutorMemory)
+      .values({ kind, text, updatedAt: clock })
+      .onConflictDoUpdate({ target: tutorMemory.kind, set: { text } })
+      .run()
+  for (const [i, s] of [
+    { id: "s1", name: null },
+    { id: "s2", name: null },
+    { id: "s3", name: C.name },
+  ].entries())
+    db.insert(subject)
+      .values({ ...s, ...made, lastWorkedAt: clock - 1000 * (i + 1) })
+      .run()
+  for (const [id, subjectId, position, text] of [
+    ["p1", "s1", 1, "The sidecar"],
+    ["p2", "s1", 2, "Routing rules"],
+    ["p3", "s1", 3, A.point],
+    ["q1", "s3", 1, C.point],
+  ] as const)
+    db.insert(point).values({ id, subjectId, position, text }).run()
+  db.insert(source)
+    .values({
+      id: "src-c1",
+      subjectId: "s3",
+      url: "https://example.test/c1",
+      title: "Source of c1",
+      text: C.material,
+      passages: "[]",
+      fetchedAt: clock,
+    })
+    .run()
+  for (const l of [
+    { id: "a1", subjectId: "s1", number: 1, endedAt: clock, note: A.note },
+    { id: "a2", subjectId: "s1", number: 2, startedAt: clock },
+    { id: "m2", subjectId: "s2", number: 1, startedAt: clock },
+    { id: "c1", subjectId: "s3", number: 1, endedAt: clock, note: C.note },
+    { id: "c2", subjectId: "s3", number: 2 },
+  ])
+    db.insert(lesson)
+      .values({ ...l, ...made })
+      .run()
+}
+
 /**
- * The spec's three subjects, the first one seeded through Plato's own paths so
- * older copies exist as on a real database (plan SC-001): named twice, a note
- * written twice, a turn's piece saved and then its turn updated, a page fetched and kept by preparing.
+ * `seed`, with the older copies of the first subject that a real database
+ * holds (plan SC-001): named twice, a note written twice, a point shortened,
+ * a page kept, a turn saved and then updated, and a search.
  */
-async function seedThroughPlato(): Promise<void> {
-  seedV2(db, threeSubjects(), clock)
-  const { setName } = await import("../tutor/meeting")
+function seedWithCopies(): void {
+  seed()
   // Named, then renamed, by a release before this one: `secure_delete` was
   // off, so the first name sits in freed space only VACUUM removes (D16).
   db.$client.pragma("secure_delete = OFF")
-  setName(db, "s1", A.firstName)
-  setName(db, "s1", A.name)
+  const rename = (name: string) =>
+    db.update(subject).set({ name }).where(eq(subject.id, "s1")).run()
+  rename(A.firstName)
+  rename(A.name)
   // Its overflow pages go to the free list unzeroed; only VACUUM drops them.
-  db.update(point)
-    .set({ text: `${A.oldPoint} ${"x".repeat(12_000)}` })
-    .where(eq(point.id, "p2"))
-    .run()
-  db.update(point)
-    .set({ text: "Routing rules" })
-    .where(eq(point.id, "p2"))
-    .run()
-  // The note, written twice by what saves it. It saves a lesson's note once,
-  // so the mark is taken off before each.
-  for (const explanation of [A.firstNote, A.note]) {
-    db.update(lesson)
-      .set({ noteSavedAt: null })
-      .where(eq(lesson.id, "a1"))
-      .run()
-    const checked = checkAfter(db, "a1", { explanation })
-    expect(applyAfter(db, "a1", checked, "2026-12-22", clock)).toBe(true)
-  }
+  const reword = (text: string) =>
+    db.update(point).set({ text }).where(eq(point.id, "p2")).run()
+  reword(`${A.oldPoint} ${"x".repeat(12_000)}`)
+  reword("Routing rules")
+  for (const note of [A.firstNote, A.note])
+    db.update(lesson).set({ note }).where(eq(lesson.id, "a1")).run()
   db.$client.pragma("secure_delete = ON")
-  fake.respondWith(
-    search(A.url),
-    json({
-      facts: [
-        {
-          point: "p3",
-          text: "A gateway is a door.",
-          page: "Page 1",
-          quote: A.quote,
-        },
-      ],
-      cautions: [],
+  db.insert(source)
+    .values({
+      id: "src-a2",
+      subjectId: "s1",
+      url: A.url,
+      title: "A page",
+      text: `${A.page}. More words about the mesh's door.`,
+      passages: JSON.stringify([A.quote]),
+      fetchedAt: clock,
     })
-  )
-  kickAfter(deps)
-  await afterIdle()
-  const a2 = db.select().from(lesson).where(eq(lesson.id, "a2")).get()!
-  expect(a2.prepareFailure).toBeNull()
-  expect(a2.preparedAt).not.toBeNull()
-  expect(a2.material).not.toBeNull()
-  fake.respondWith(tutor({ pieces: [text(A.piece), question("Clear?")] }))
-  const said = say({ ...deps, prepare: false }, "a2", {
-    id: "u-planted-1",
-    text: A.answer,
-  })
-  expect(said.status).toBe(200)
-  await idle()
+    .run()
+  db.insert(turn)
+    .values({ id: "t-a2", lessonId: "a2", seq: 1, startedAt: clock })
+    .run()
+  for (const [who, text] of [
+    ["learner", A.answer],
+    ["tutor", A.piece],
+  ] as const)
+    db.insert(entry)
+      .values({
+        lessonId: "a2",
+        who,
+        kind: "text",
+        body: JSON.stringify({ text }),
+        turnId: "t-a2",
+        createdAt: clock,
+      })
+      .run()
+  db.update(turn).set({ state: "done" }).where(eq(turn.id, "t-a2")).run()
   db.insert(lookup)
     .values({
-      turnId: db.select().from(turn).where(eq(turn.lessonId, "a2")).get()!.id,
+      turnId: "t-a2",
       step: 1,
       kind: "search",
       query: A.query,
@@ -402,7 +317,7 @@ async function seedThroughPlato(): Promise<void> {
 
 describe("SC-001: what is left", () => {
   it("leaves no planted value of the subject in any row or file, and the rest byte for byte", async () => {
-    await seedThroughPlato()
+    seedWithCopies()
     // Every planted value is there before, in a row (the search works).
     // The first name, the first note and the old point are in no row by now,
     // only in what the files still hold.
@@ -420,7 +335,7 @@ describe("SC-001: what is left", () => {
     mkdirSync(dirname(backup), { recursive: true })
     backupDb(t.path, backup)
     const before = keptRows()
-    const order = subjectIds(db).filter((id) => id !== "s1")
+    const order = subjectIds().filter((id) => id !== "s1")
 
     const answer = deleteSubject(deps, "s1")
     expect(answer.status).toBe(200)
@@ -436,12 +351,12 @@ describe("SC-001: what is left", () => {
     // A backup made just before still holds the subject (spec Edge Cases).
     expect(inFiles([A.name], [backup]).length).toBeGreaterThan(0)
     expect(keptRows()).toBe(before)
-    expect(subjectIds(db)).toEqual(order)
+    expect(subjectIds()).toEqual(order)
     expect(inLogs([...deletedValues, ...keptValues])).toEqual([])
   })
 
   it("a second request for the same id answers 404, and an unknown id 404 (D12)", async () => {
-    seedV2(db, threeSubjects(), clock)
+    seed()
     const first = deleteSubject(deps, "s1")
     expect(first.status).toBe(200)
     await first.cleaned
@@ -457,7 +372,7 @@ describe("SC-001: what is left", () => {
 
   it("the transaction failing leaves the subject whole and answers 500; trying again deletes it (D12, D13)", async () => {
     vi.stubEnv("PLATO_TEST_HOOKS", "1")
-    seedV2(db, threeSubjects(), clock)
+    seed()
     setDeleteHooks({ failOnce: true })
     const before = JSON.stringify(db.select().from(lesson).all())
     const failed = deleteSubject(deps, "s1")
@@ -474,7 +389,7 @@ describe("SC-001: what is left", () => {
   })
 
   it("a failure that quotes the subject logs only the fixed line (D12)", async () => {
-    seedV2(db, threeSubjects(), clock)
+    seed()
     // A real error from SQLite, its message holding a planted value.
     db.$client.exec(
       `CREATE TRIGGER planted BEFORE DELETE ON subject BEGIN SELECT RAISE(ABORT, '${A.name}'); END`
@@ -488,7 +403,7 @@ describe("SC-001: what is left", () => {
 
   it("the hook is not read with test hooks off (D13)", async () => {
     vi.stubEnv("PLATO_TEST_HOOKS", "0")
-    seedV2(db, threeSubjects(), clock)
+    seed()
     setDeleteHooks({ failOnce: true })
     const answer = deleteSubject(deps, "s1")
     expect(answer.status).toBe(200)
@@ -496,7 +411,7 @@ describe("SC-001: what is left", () => {
   })
 
   it("wakes each of the subject's lessons, so their pages and Today hear of it (plan step 3)", async () => {
-    seedV2(db, threeSubjects(), clock)
+    seed()
     const woken: string[] = []
     const off = ["a1", "a2", "c1"].map((id) =>
       onLessonChange(id, () => woken.push(id))
@@ -589,7 +504,7 @@ describe("D17: every table either cascades from subject or is on a list", () => 
 describe("D16: secure_delete matters when VACUUM has not run", () => {
   // A small row written once, last, never moved by a page split (plan SC-001).
   function plantLast(): void {
-    seedV2(db, threeSubjects(), clock)
+    seed()
     db.insert(point)
       .values({ id: "planted", subjectId: "s1", text: A.point, position: 99 })
       .run()
@@ -617,7 +532,7 @@ describe("D16: secure_delete matters when VACUUM has not run", () => {
 
 describe("D9: the clean-up after a delete", () => {
   it("a reader holding the log makes the checkpoint busy; past 5 s it gives up, the log keeps the value, and the next start removes it", async () => {
-    seedV2(db, threeSubjects(), clock)
+    seed()
     db.$client.pragma("wal_checkpoint(TRUNCATE)")
     const reader = new Database(t.path)
     reader.prepare("BEGIN").run()
@@ -647,7 +562,7 @@ describe("D9: the clean-up after a delete", () => {
   }, 15_000)
 
   it("released within 5 s, a later try finishes and the value is gone", async () => {
-    seedV2(db, threeSubjects(), clock)
+    seed()
     db.$client.pragma("wal_checkpoint(TRUNCATE)")
     const reader = new Database(t.path)
     reader.prepare("BEGIN").run()
@@ -670,7 +585,7 @@ describe("D9: VACUUM busy while another connection writes", () => {
   async function heldWriter(
     releaseAfterMs: number
   ): Promise<{ cleaned: boolean; ms: number }> {
-    seedV2(db, threeSubjects(), clock)
+    seed()
     db.insert(point)
       .values({ id: "planted", subjectId: "s1", text: OLD, position: 99 })
       .run()
@@ -767,7 +682,7 @@ describe("D11: the clean-up and the daily backup never run together", () => {
 describe("D10: the start", () => {
   it("removes an old value from a freed cell of a page still in use, though freelist_count is 0", () => {
     db.$client.pragma("secure_delete = OFF")
-    seedV2(db, threeSubjects(), clock)
+    seed()
     db.update(point).set({ text: OLD }).where(eq(point.id, "p1")).run()
     db.update(point).set({ text: "x" }).where(eq(point.id, "p1")).run()
     db.$client.pragma("wal_checkpoint(TRUNCATE)")
@@ -789,7 +704,7 @@ describe("D10: the start", () => {
   })
 
   it("checkpoints even when VACUUM fails, and logs one fixed line", () => {
-    seedV2(db, threeSubjects(), clock)
+    seed()
     db.$client.pragma("wal_checkpoint(TRUNCATE)")
     db.insert(point)
       .values({ id: "planted", subjectId: "s1", text: OLD, position: 99 })
@@ -825,7 +740,7 @@ describe("D10: the start", () => {
 describe("SC-003: stopped partway", () => {
   for (const point of ["after-commit", "after-vacuum"] as const)
     it(`killed with SIGKILL ${point}, the next start leaves nothing (D14)`, async () => {
-      await seedThroughPlato()
+      seedWithCopies()
       db.$client.close()
       const r = spawnSync(
         "node",
@@ -860,7 +775,7 @@ describe("SC-003: stopped partway", () => {
     }, 30_000)
 
   it("after the commit and before VACUUM, the next start leaves nothing", async () => {
-    await seedThroughPlato()
+    seedWithCopies()
     // A clean-up that never starts is a Plato stopped after the commit.
     deleteSubject(deps, "s1", {
       backupRunning: () => true,
@@ -872,7 +787,7 @@ describe("SC-003: stopped partway", () => {
   })
 
   it("after VACUUM and before the checkpoint, the next start leaves nothing", async () => {
-    await seedThroughPlato()
+    seedWithCopies()
     const answer = deleteSubject(deps, "s1", {
       stop: () => {
         throw new Error("stopped after VACUUM")
@@ -900,329 +815,13 @@ describe("SC-003: stopped partway", () => {
   })
 })
 
-describe("SC-002: the subject's work stops", () => {
-  const WORKER_MS = 60_000
-  interface Seen {
-    subject: "s1" | "s3" | "?"
-    signal?: AbortSignal
-    outcome?: "answered" | "aborted" | "failed"
-  }
-  let seen: Seen[]
-  let release: () => void
-
-  /** The subjects of SC-002, with no memory, so a call names one subject only. */
-  function seedWork(o: {
-    noteDue: "s1" | "s3" | null
-    s1Prepared: boolean
-  }): void {
-    seedV2(
-      db,
-      {
-        subjects: [
-          {
-            id: "s1",
-            name: A.name,
-            lastWorkedAt: -1000,
-            points: [{ id: "p3", text: A.point }],
-            lessons: [
-              {
-                id: "a1",
-                number: 1,
-                ended: true,
-                note: o.noteDue === "s1" ? undefined : A.note,
-              },
-              { id: "a2", number: 2, started: true, prepared: o.s1Prepared },
-            ],
-          },
-          {
-            id: "s3",
-            name: C.name,
-            lastWorkedAt: -3000,
-            points: [{ id: "q1", text: C.point }],
-            lessons: [
-              {
-                id: "c1",
-                number: 1,
-                ended: true,
-                note: o.noteDue === "s3" ? undefined : C.note,
-              },
-              { id: "c2", number: 2, started: false, prepared: false },
-            ],
-          },
-        ],
-      },
-      clock
-    )
-  }
-
-  /** Records every call with its subject; the first is held until `release`. */
-  function holdFirst(): void {
-    seen = []
-    let gate: Promise<void> | null = new Promise<void>((r) => (release = r))
-    const respond = chatgpt.respond.bind(chatgpt)
-    deps = {
-      ...deps,
-      connection: {
-        activeRegistrationId: () => chatgpt.activeRegistrationId(),
-        clearUsageLimit: (r: string) => chatgpt.clearUsageLimit(r),
-        respond: async (
-          reg: string,
-          req: unknown,
-          opts?: { signal?: AbortSignal }
-        ) => {
-          const body = JSON.stringify(req)
-          const s: Seen = {
-            subject: body.includes(DIGITS)
-              ? "s1"
-              : body.includes("731245")
-                ? "s3"
-                : "?",
-            signal: opts?.signal,
-          }
-          seen.push(s)
-          const g = gate
-          gate = null
-          if (g) await g
-          try {
-            const r = await respond(reg, req as never, opts as never)
-            s.outcome = "answered"
-            return r
-          } catch (error) {
-            s.outcome =
-              (error as { kind?: string }).kind === "aborted"
-                ? "aborted"
-                : "failed"
-            throw error
-          }
-        },
-      } as unknown as CallDeps["connection"],
-    }
-  }
-
-  /** Every lesson of s1 is listened to from here on. */
-  function listen(): string[] {
-    const woken: string[] = []
-    for (const id of ["a1", "a2"]) onLessonChange(id, () => woken.push(id))
-    return woken
-  }
-
-  /** Five minutes on the test's clock, in the worker's steps, with its tick. */
-  async function fiveMinutes(): Promise<void> {
-    for (let at = 0; at <= 5 * MIN; at += WORKER_MS) {
-      clock += WORKER_MS
-      tick(deps)
-      await sleep(30)
-      await afterIdle()
-      await idle()
-    }
-  }
-
-  // An answer that names neither subject, so whoever takes it is still known.
-  const late = () => fake.respondWith(search("https://docs.test/two"))
-
-  async function deleteHeld(): Promise<string[]> {
-    expect(seen[0].subject).toBe("s1")
-    expect(seen[0].signal?.aborted).toBe(false)
-    const answer = deleteSubject(deps, "s1")
-    expect(answer.status).toBe(200)
-    expect(seen[0].signal?.aborted).toBe(true)
-    const woken = listen()
-    late()
-    release()
-    await until(() => seen[0].outcome !== undefined)
-    await answer.cleaned
-    return woken
-  }
-
-  async function noMoreForS1(woken: string[]): Promise<void> {
-    const before = seen.length
-    await fiveMinutes()
-    // The other subject's call was made on this clock, after the delete.
-    expect(seen.slice(1).some((s) => s.subject === "s3")).toBe(true)
-    expect(seen.filter((s) => s.subject === "s1")).toHaveLength(1)
-    expect(seen.length).toBeGreaterThanOrEqual(before)
-    expect(seen[0].outcome).toBe("aborted")
-    expect(woken).toEqual([])
-    expect(
-      logs.filter((l) => /After the lesson|failed|lesson call/i.test(l))
-    ).toEqual([])
-    expect(inLogs([...deletedValues, ...keptValues])).toEqual([])
-  }
-
-  it("preparing held: its call sees the abort, writes nothing, and no call for the subject follows", async () => {
-    seedWork({ noteDue: null, s1Prepared: false })
-    holdFirst()
-    kickAfter(deps)
-    await until(() => seen.length === 1)
-    expect(afterRunning("a2")).toBe(true)
-    await noMoreForS1(await deleteHeld())
-  })
-
-  it("the note held: the same", async () => {
-    seedWork({ noteDue: "s1", s1Prepared: true })
-    holdFirst()
-    kickAfter(deps)
-    await until(() => seen.length === 1)
-    expect(afterRunning("a1")).toBe(true)
-    await noMoreForS1(await deleteHeld())
-  })
-
-  it("a lesson turn held: the same, and no piece or failure is saved", async () => {
-    seedWork({ noteDue: null, s1Prepared: true })
-    holdFirst()
-    fake.respondWith(tutor({ pieces: [text(A.piece), question("Clear?")] }))
-    const said = say({ ...deps, prepare: false }, "a2", {
-      id: "u-held-001",
-      text: A.answer,
-    })
-    expect(said.status).toBe(200)
-    await until(() => seen.length === 1)
-    // The scripted turn is still queued: the held call has not taken it.
-    expect(seen[0].subject).toBe("s1")
-    expect(seen[0].signal?.aborted).toBe(false)
-    const answer = deleteSubject(deps, "s1")
-    expect(seen[0].signal?.aborted).toBe(true)
-    const woken = listen()
-    release()
-    await until(() => seen[0].outcome !== undefined)
-    await idle()
-    await answer.cleaned
-    await noMoreForS1(woken)
-  })
-
-  it("a lesson that was due and not started is not started after the delete", async () => {
-    // s3's note runs first and is held; s1's preparing waits behind it.
-    seedWork({ noteDue: "s3", s1Prepared: false })
-    holdFirst()
-    kickAfter(deps)
-    await until(() => seen.length === 1)
-    expect(seen[0].subject).toBe("s3")
-    expect(afterRunning("c1")).toBe(true)
-    expect(afterRunning("a2")).toBe(false)
-    const answer = deleteSubject(deps, "s1")
-    await answer.cleaned
-    const woken = listen()
-    release()
-    await afterIdle()
-    await fiveMinutes()
-    expect(seen.some((s) => s.subject === "s1")).toBe(false)
-    expect(seen.filter((s) => s.subject === "s3").length).toBeGreaterThan(0)
-    expect(woken).toEqual([])
-  })
-
-  it("a delete that fails leaves the held turn and preparation running, and both save (D7)", async () => {
-    vi.stubEnv("PLATO_TEST_HOOKS", "1")
-    seedWork({ noteDue: null, s1Prepared: false })
-    const releases: (() => void)[] = []
-    const signals: (AbortSignal | undefined)[] = []
-    const respond = chatgpt.respond.bind(chatgpt)
-    deps = {
-      ...deps,
-      connection: {
-        activeRegistrationId: () => chatgpt.activeRegistrationId(),
-        clearUsageLimit: (r: string) => chatgpt.clearUsageLimit(r),
-        respond: async (
-          reg: string,
-          req: unknown,
-          opts?: { signal?: AbortSignal }
-        ) => {
-          // The first two calls are held: the preparation's, then the turn's.
-          if (releases.length < 2) {
-            signals.push(opts?.signal)
-            await new Promise<void>((r) => releases.push(r))
-          }
-          return respond(reg, req as never, opts as never)
-        },
-      } as unknown as CallDeps["connection"],
-    }
-    kickAfter(deps)
-    await until(() => releases.length === 1)
-    expect(afterRunning("a2")).toBe(true)
-    expect(say(deps, "a2", { id: "u-held-002", text: A.answer }).status).toBe(
-      200
-    )
-    await until(() => releases.length === 2)
-
-    setDeleteHooks({ failOnce: true })
-    expect(deleteSubject(deps, "s1").status).toBe(500)
-    expect(signals.map((x) => x?.aborted)).toEqual([false, false])
-
-    // The turn first, then the preparation, each with its own answer.
-    fake.respondWith(tutor({ pieces: [text(A.piece), question("Clear?")] }))
-    releases[1]()
-    await idle()
-    fake.respondWith(
-      search(A.url),
-      json({
-        facts: [
-          {
-            point: "p3",
-            text: "A gateway is a door.",
-            page: "Page 1",
-            quote: A.quote,
-          },
-        ],
-        cautions: [],
-      })
-    )
-    releases[0]()
-    await afterIdle()
-
-    const a2 = db.select().from(lesson).where(eq(lesson.id, "a2")).get()!
-    expect(a2.failure).toBeNull()
-    expect(a2.prepareFailure).toBeNull()
-    expect(a2.preparedAt).not.toBeNull()
-    expect(a2.material).not.toBeNull()
-    const turns = db.select().from(turn).where(eq(turn.lessonId, "a2")).all()
-    expect(turns.map((x) => x.state)).toEqual(["done"])
-    expect(inRows([A.piece]).length).toBeGreaterThan(0)
-  })
-
-  it("a page fetch held: it is aborted and the next page is not fetched", async () => {
-    seedWork({ noteDue: null, s1Prepared: false })
-    holdFirst()
-    release()
-    let fetchHeld: AbortSignal | undefined
-    const tried: string[] = []
-    const plain = deps.fetchPage!
-    deps = {
-      ...deps,
-      fetchPage: (url, opts) => {
-        tried.push(url)
-        return url === A.url
-          ? new Promise((_, reject) => {
-              fetchHeld = opts?.signal
-              opts?.signal?.addEventListener("abort", () =>
-                reject(new Error("fetch aborted"))
-              )
-            })
-          : plain(url, opts)
-      },
-    }
-    fake.respondWith(search(A.url, "https://docs.test/two"))
-    kickAfter(deps)
-    await until(() => fetchHeld !== undefined)
-    const answer = deleteSubject(deps, "s1")
-    expect(fetchHeld?.aborted).toBe(true)
-    await afterIdle()
-    await answer.cleaned
-    // Not even tried: the loop stops at the aborted page (D4).
-    expect(tried).toEqual([A.url])
-    expect(seen.filter((s) => s.subject === "s1")).toHaveLength(1)
-  })
-})
-
 describe("D18: the log check", () => {
-  it("is red on a planted value that Plato's own path logs (positive control)", async () => {
-    const plain = deps.fetchPage!
-    deps = {
-      ...deps,
-      fetchPage: async (url, opts) => {
-        console.error(`fetching ${A.page}`)
-        return plain(url, opts)
-      },
-    }
-    await seedThroughPlato()
+  it("is red on a planted value that the delete's own path logs (positive control)", async () => {
+    seed()
+    const answer = deleteSubject(deps, "s1", {
+      stop: () => console.error(A.page),
+    })
+    await answer.cleaned
     expect(inLogs(deletedValues)).toContain(A.page)
   })
 })

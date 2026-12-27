@@ -1,6 +1,6 @@
 // The chat's page as values: what each state shows (v3 wireframes A and B).
 
-import type { PageState } from "@/lib/tutor/page-state"
+import type { PageState } from "@/lib/chat/page-state"
 import type { ChatState } from "@/lib/teacher/actions"
 import type { Words } from "@/lib/words"
 import type { When } from "@/lib/words/format"

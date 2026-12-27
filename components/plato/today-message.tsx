@@ -5,7 +5,7 @@
 import { useEffect } from "react"
 
 import { showBottomMessage } from "@/components/plato/bottom-message"
-import { takeTodayMessage } from "@/lib/tutor/today-message"
+import { takeTodayMessage } from "@/lib/chat/today-message"
 
 export function TodayMessage() {
   useEffect(() => {

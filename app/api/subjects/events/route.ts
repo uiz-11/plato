@@ -1,6 +1,6 @@
 import { isLearner } from "@/lib/auth/learner"
 import { testHooksEnabled } from "@/lib/test-hooks"
-import { subjectsEventStream } from "@/lib/tutor/subjects-stream"
+import { subjectsEventStream } from "@/lib/chat/subjects-stream"
 
 // Today's and the subject's page's stream (v2 decision D86). `proxy.ts` leaves
 // /api/* to the handlers, so this one checks the learner's passcode itself.

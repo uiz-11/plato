@@ -3,15 +3,12 @@ import "server-only"
 import { isAbsolute } from "node:path"
 
 import { readAuthConfig } from "./auth/config"
-import { credentialsDir } from "./chatgpt/credentials"
-import { providerProblem } from "./chatgpt/provider"
 import { TEACHER_NAME } from "./teacher/profile"
-import { inputLimitProblem, usageCapProblem } from "./tutor/limit-hooks"
-import { silenceProblem } from "./tutor/silence"
 import { timeZone } from "./clock"
 import { builtContentRoot } from "./db/files"
 import { dbPath } from "./db/client"
 import { checkMs } from "./db/daily-backup"
+import { credentialsDir } from "./upgrade/sign-in-dir"
 
 type Env = Record<string, string | undefined>
 
@@ -33,13 +30,6 @@ export function startupProblems(env: Env = process.env): string[] {
   check(() => dbPath(env))
   check(() => builtContentRoot(env))
   check(() => credentialsDir(env))
-  // The fake ChatGPT provider is for tests only (tasks T003).
-  const provider = providerProblem(env)
-  if (provider) problems.push(provider)
-  const silence = silenceProblem(env)
-  if (silence) problems.push(silence)
-  for (const hook of [inputLimitProblem(env), usageCapProblem(env)])
-    if (hook) problems.push(hook)
   for (const problem of teacherProblems(env)) problems.push(problem)
   const service = serviceProblem(env)
   if (service) problems.push(service)

@@ -20,7 +20,7 @@ import {
   showBottomMessage,
 } from "@/components/plato/bottom-message"
 import { useWords } from "@/components/plato/words"
-import { makeId } from "@/lib/tutor/draft"
+import { makeId } from "@/lib/chat/draft"
 
 /** No answer by then is a failure, as for Send (D73). */
 const ANSWER_MS = 5_000
