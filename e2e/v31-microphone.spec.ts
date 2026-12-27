@@ -491,7 +491,9 @@ test.describe("Plato cannot be reached", () => {
 test.describe("how it ends (SC-006)", () => {
   test("by itself after 2 minutes", async ({ page }) => {
     test.setTimeout(180_000)
-    const { id } = await open(page)
+    const { id } = await open(page, {
+      does: { text: "heard", afterMs: 1000 },
+    })
     await microphone(page).click()
     await expect(line(page)).toHaveText(LISTENING)
     const from = Date.now()
@@ -563,7 +565,7 @@ test.describe("while the teacher writes (SC-007)", () => {
       await box(page).fill("go")
       await sendButton(page).click()
       await expect(stopButton(page)).toBeVisible()
-      await talk(page, 0.5)
+      await talk(page)
       if (how === "Stop") await stopButton(page).click()
       await expect(sendButton(page)).toBeVisible({ timeout: 15_000 })
       await expect(line(page)).toHaveText(LISTENING)
