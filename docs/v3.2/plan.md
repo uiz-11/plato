@@ -37,7 +37,7 @@ components/plato/page-change/       # new: the frames, the loading line, the 5 s
 
 ### Giving options
 
-Serves FR-001. `write_page` gets one field, `options`, for a question: 2 to 4 strings. `lib/chat/options.ts` trims them and refuses what FR-001 refuses, in words that say what to change. The width is `widthOf` of `lib/diagram/width.ts`, which also counts Japanese and Korean characters as 2. A question with options is the last piece of its answer: the tool refuses any piece after it, so nothing comes between a question and its options.
+Serves FR-001. `write_page` gets one field, `options`, for a question: 2 to 4 strings. `lib/chat/options.ts` trims them and refuses what FR-001 refuses, in words that say what to change. The width is `widthOf` of `lib/diagram/width.ts`, which also counts Japanese and Korean characters as 2, so it is stricter for them than FR-001 says. A question with options is the last piece of its answer: the tool refuses any piece after it, so nothing comes between a question and its options.
 
 What the teacher reads about when and how to give options is in the field's description. It starts from the draft that the teacher wrote, and only a try with a real teacher shows whether it works.
 
