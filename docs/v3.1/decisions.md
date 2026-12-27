@@ -115,8 +115,8 @@ The page animates the box; the app tells it when and for how long.
 
 - The app, on `keyboardWillHide`: dispatches `plato-keyboard-hide` on the page's window, `detail` = the notification's duration in ms (383 in the Simulator).
 - The app, on `keyboardDidHide`: dispatches `plato-keyboard-hidden`. On `keyboardWillShow`: dispatches `plato-keyboard-show`.
-- The page: after `plato-keyboard-hide`, each time the window gets taller at the same width, it moves the box from that many points higher to its place, over `detail` ms, with `cubic-bezier(0.38, 0.7, 0.125, 1)` (close to the keyboard's curve). The moves add up (`composite: "add"`): a drag that lets go gives a small step and then a large one.
-- The page stops listening, and stops any move under way, at `plato-keyboard-hidden`, at `plato-keyboard-show`, or `detail` + 200 ms after the hide.
+- The page: at `plato-keyboard-hide` it holds the chat page at the window's height, so that a grown window is not drawn with the box already at the bottom. Each time the window then gets taller at the same width, it sets that height to the window's and moves the box from that many points higher to its place, over `detail` ms, along the keyboard's curve as recorded, written as a `linear()` easing in shares of `detail` (the keyboard arrives at 43.5 % of it). The moves add up (`composite: "add"`): a drag that lets go gives a small step and then a large one.
+- The page stops listening, and stops any move under way, at `plato-keyboard-hidden`, at `plato-keyboard-show`, or `detail` + 200 ms after the hide; it lets the height go then too.
 - The event reaches the page before the window grows: the app sends it when the keyboard is about to hide, before the keyboard's animation lays the web view out again (3 to 25 ms earlier in the recordings). A window that grew first moves nothing, which is what v3 does.
 - A `detail` that is 0, missing or not a number moves nothing.
 - A page without the listener behaves as with v3. An app of v3 sends no event, so the page moves nothing.
@@ -131,9 +131,12 @@ The page animates the box; the app tells it when and for how long.
 
 ### D72 How close the box stays
 
-In every frame the box's lower edge is at most 48 pt above the higher of the top of the keyboard and where the box comes to rest (one frame at the keyboard's fastest; a third of the keyboard is 110 pt). First recordings: 0 pt over the resting distance while a tap closes and when a half drag comes back.
+The limit: in every frame the box's lower edge is at most a third of the keyboard above the higher of the keyboard's top and where the box comes to rest (105 pt with a home bar, 82 pt without), and the keyboard never covers the box. **Not met yet.** Simulator recordings, measured by the place of the box's "+" button, one recording of each case:
 
-Exception, a drag that lets go and closes. The keyboard does not slide away: UIKit starts its own move (0.14 s after a flick, 0.22 s after a stop half-way), takes it as done about 25 ms later and resigns the first responder, so the keyboard is gone within one frame. The box is in place about 0.12 s after a flick and 0.18 s after a stop, and is not drawn for part of that; after a drag to the bottom of the screen, within 0.05 s. The limit for the drags of the Verify lines is 0.25 s. It comes from drags with a home bar; those without one are still to be recorded.
+- A tap that closes: at most 89 pt above with a home bar, 65 pt without, except **Send** (217 pt with a home bar, 81 pt without) and a picture in the box (147 pt, 61 pt). In some closes the box is covered for one or two frames at the start.
+- A half drag that comes back: the keyboard covers the lower row of the box, about 20 pt, for up to 13 frames.
+
+A drag that lets go and closes is not the keyboard's slide. UIKit starts its own move (0.14 s after a flick, 0.22 s after a stop half-way), takes it as done about 25 ms later and resigns the first responder, so the keyboard is gone within one frame and the box follows it late.
 
 Why the move ends early is not known. Messages in the same Simulator slides the keyboard all the way. Tried, and the keyboard still went in one frame: the page's lower edge not tied to the keyboard; no script sent to the page when the keyboard starts to hide; the web view's main scroll view left without `keyboardDismissMode`; the page's animation off, on a test page; a page with no script at all, so no code of the page scrolls or moves anything during the drag, where the keyboard went from the same height in one frame. With the form bar shown the drag did not move the keyboard at all, so that could not be compared. Safari's pages do not close the keyboard by a drag. Nothing is added for this. Whether an iPhone does the same is not tested.
 
