@@ -65,6 +65,8 @@ const RUN_BY_PATH: { file: string; by: string }[] = [
   },
   // v3 T001's tests start it in place of `claude` (D16).
   { file: "test/scripted-teacher.mjs", by: "test/teacher.ts" },
+  // Started by path in place of the speech program (v3.1 D25).
+  { file: "e2e/fake-hear.mjs", by: "e2e/speech.ts" },
 ]
 
 /** Files outside `test/` and `e2e/` that only tests use, each with one of them. */
@@ -424,7 +426,7 @@ describe("unused files (D152)", () => {
     )
     expect(counts).toMatchInlineSnapshot(`
       {
-        "by path": 10,
+        "by path": 11,
         "config": 11,
         "mac": 3,
         "next": 31,

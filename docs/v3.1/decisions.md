@@ -59,7 +59,7 @@ All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-stor
 ### The speech program in tests
 
 - **D24** (T002) With `PLATO_SPEECH`, Plato starts that file as `<file> <chat id> <recording id>`, with the input and output of D2 and D3. The real program's arguments are as in D1.
-- **D25** (T002) The e2e server's `PLATO_SPEECH` is a small script that the global setup writes into a folder of its own; it runs `e2e/fake-hear.mjs`, which reads and writes beside it, so that tests sharing one server do not meet. A test uses `e2e/speech.ts`:
+- **D25** (T002) A test's server is started with `speechEnv()` from `e2e/speech.ts`: `PLATO_SPEECH` is then a small script, written beside the run's database, that runs `e2e/fake-hear.mjs`, which reads and writes beside it. The same file has:
   - `speechDoes(chatId, what)` before the tap, `what` being one of `{ text: "…" }`, `{ text: "" }` (nothing heard), `{ fail: "start" }` (ends at once), `{ fail: "hearing" }` (ends with a failure after the last byte), `{ hang: true }` (never answers), or `{ text: "…", afterMs: 12000 }`. Without it the text is `heard`.
   - `speechGot(chatId)` gives, for each recording of the chat in the order they started: `{ recording, words, bytes, sha256, pid, closed }`. `bytes` counts the sound, without the line of words, and grows while it arrives; `sha256` is of the sound and is set when the input closes (`closed`).
 
