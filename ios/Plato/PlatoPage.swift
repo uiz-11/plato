@@ -66,12 +66,14 @@ final class PlatoPage: UIView {
     self.home = home
     let configuration = WKWebViewConfiguration()
     let content = configuration.userContentController
-    web = WKWebView(frame: .zero, configuration: configuration)
+    web = PlatoWebView(frame: .zero, configuration: configuration)
     super.init(frame: .zero)
     addScripts()
     content.add(WeakHandler(self), name: PageScript.handler)
     web.navigationDelegate = self
     web.allowsLinkPreview = false
+    web.scrollView.keyboardDismissMode = .interactive
+    observeKeyboard()
     #if DEBUG
       web.isInspectable = true
     #endif
@@ -134,6 +136,39 @@ final class PlatoPage: UIView {
   func endPill() {
     pill.isHidden = true
     web.alpha = 1
+  }
+
+  // MARK: The keyboard
+
+  /// v3.1 D70: the web view takes its full height as soon as the keyboard starts down, so the page is told, and moves
+  /// its box down with the keyboard.
+  private func observeKeyboard() {
+    let observed: [(Selector, NSNotification.Name)] = [
+      (#selector(keyboardWillHide), UIResponder.keyboardWillHideNotification),
+      (#selector(keyboardDidHide), UIResponder.keyboardDidHideNotification),
+      (#selector(keyboardWillShow), UIResponder.keyboardWillShowNotification),
+      (#selector(keyboardDidShow), UIResponder.keyboardDidShowNotification),
+    ]
+    for (selector, name) in observed {
+      NotificationCenter.default.addObserver(self, selector: selector, name: name, object: nil)
+    }
+  }
+
+  @objc private func keyboardWillHide(_ note: Notification) {
+    let seconds = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
+    web.evaluateJavaScript(PageScript.keyboardHides(milliseconds: seconds * 1000))
+  }
+
+  @objc private func keyboardDidHide() { web.evaluateJavaScript(PageScript.keyboardHidden) }
+
+  @objc private func keyboardWillShow() { web.evaluateJavaScript(PageScript.keyboardShows) }
+
+  /// D71: a chat scrolls in a view of its own, which WebKit makes as the page needs one, so each keyboard looks again.
+  @objc private func keyboardDidShow() { dragClosesKeyboard(in: web) }
+
+  private func dragClosesKeyboard(in view: UIView) {
+    (view as? UIScrollView)?.keyboardDismissMode = .interactive
+    view.subviews.forEach(dragClosesKeyboard)
   }
 
   // MARK: Loads
@@ -374,6 +409,11 @@ extension PlatoPage: WKScriptMessageHandler {
     Words.keep(language)
     Trace.add("language", ["language": language.rawValue])
   }
+}
+
+/// D71: without the bar iOS puts above the keyboard for a page's fields.
+private final class PlatoWebView: WKWebView {
+  override var inputAccessoryView: UIView? { nil }
 }
 
 /// The user content controller holds its handlers strongly; this keeps the page out of that loop.

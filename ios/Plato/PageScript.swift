@@ -2,6 +2,13 @@
 enum PageScript {
   static let handler = "plato"
 
+  /// v3.1 D70: what the page is told about the keyboard.
+  static func keyboardHides(milliseconds: Double) -> String {
+    "dispatchEvent(new CustomEvent('plato-keyboard-hide', { detail: \(milliseconds) }))"
+  }
+  static let keyboardHidden = "dispatchEvent(new Event('plato-keyboard-hidden'))"
+  static let keyboardShows = "dispatchEvent(new Event('plato-keyboard-show'))"
+
   /// v1.6 D44: the web view does not report a page's `fetch`, so this tells the app when one to Plato fails, gets
   /// a 502, 503 or 504, or has had no response for 3 s, and again every 3 s while it still has none.
   static let watchFetch = """
