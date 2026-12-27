@@ -8,7 +8,7 @@
 
 ## Format
 
-Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. One task is one pull request. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 D60–D69, T005 D70–D79, T006 from D80.
+Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. One task is one pull request. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 D60–D69, T005 D70–D79, T006 D80–D89, T007 from D90.
 
 ## Phase 1 — Hearing
 
@@ -49,7 +49,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Plato's page gets the microphone without a second question, and a page of another address does not get it.
   - SC-006's lines on the screen, also after a reload, after the page's content is lost and after "Can't reach Plato".
   - The program gets sound from the app: 16 kHz, one channel, 16 bits, and its length within 0.2 s of the time listened. The Simulator cannot be given a known sound, so whether it is the right one is recorded as not tested.
-  - SC-001 and SC-005 in the app. Each way of leaving shows "Voice input was interrupted." once, also after iOS closed the page's content.
+  - SC-001 and SC-005 in the app, but its line on the swipe, which is T007's. Each way of leaving shows "Voice input was interrupted." once, also after iOS closed the page's content.
   - Against v3 every UI test passes and the screenshots at both widths equal the present app's.
 - [ ] T005 [P] The box when the keyboard closes (plan: [The box when the keyboard closes](plan.md#the-box-when-the-keyboard-closes)). Reproducing it and choosing the way can start now; whether the bar above the keyboard stays is settled first, with a picture of both. Settle in `decisions.md` before the code: the way, and which part is the page's and which the app's. Verify, in the Simulator, frame by frame from a recording, by the time of each frame, with a home bar and without:
   - The recording of the app of v3 shows the box behind the keyboard; the same check on the new app does not. While the keyboard closes, the box is never covered and never moves up, and once it is gone the box does not move. Here the keyboard includes its bar, if the bar stays, from the upper edge of the bar's buttons.
@@ -58,15 +58,21 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The keyboard opening is as in v3: the last line stays above it, and a chat scrolled up does not jump.
   - The new app is installed before Plato is upgraded: with the page of v3 it is no worse than the app of v3.
   - A keyboard of another maker is recorded as not tested if the Simulator cannot have one.
+- [ ] T007 The swipe back in the phone app (plan: [The swipe back](plan.md#the-swipe-back)). Needs T005, which changes the same files, and T003 for its line on listening. It holds back no other task: when it is late, it goes into the next phone app. Settle in `decisions.md` before the code: the system's own gesture or one of the app's, from a trial of both; and how the app knows that something covers the arrow. If the page will not follow the finger, a recording is shown before the code. Verify, in the Simulator:
+  - SC-010, and SC-005's line on leaving by the swipe.
+  - A finger that goes out and comes back before it lets go leaves the page as it was. XCTest's public calls drag in one line only; one of its private calls, in the test target alone, can turn. The way is written in `decisions.md`. If it does not give the same result 10 times out of 10, this is recorded as not tested, as the spec says.
+  - The passcode is entered in the app, and then a chat is opened and left by the swipe: the page that asks for the passcode does not show. Two chats are opened one after the other and the first is deleted: a swipe on the second leads to Subjects and not to the deleted one. 5 swipes on Subjects after each change nothing.
+  - The new app with the page of v3: a swipe goes back or does nothing, and never leads to another page.
+  - The phone app's other tests pass as before.
 
 ## Phase 3 — The release
 
-- [ ] T006 The release (plan: [Verification](plan.md#verification)). Needs T001–T005, and days the maintainer agrees to. In this order:
-  - SC-001, SC-002, SC-004 and SC-005 with the real model on the merged `main`, and SC-008. From here on the model, its version and every setting stay as they are.
-  - The maintainer's voice, once: the terms are right in at least 9 of 10 recordings, and at most 5 % of the characters are wrong. The chat they are played in also holds 5 blocks of 40 lines of code. The recordings and texts are deleted right after. If it misses, the release waits, and nothing is recorded again without asking her.
+- [ ] T006 The release (plan: [Verification](plan.md#verification)). Needs T001–T005, but for its first step T001 and T002 alone, and days the maintainer agrees to. In this order:
+  - The maintainer's voice, once, as soon as T001's checks have passed and T002 picks the words as it will. It does not wait for the merges. From here on the model, its version, every setting and the picking of words stay as they are: the commit is written down, and before the release `scripts/speech/hear.swift`, `scripts/speech/pins` and `lib/speech/words.ts` are compared with it and are the same. The terms are right in at least 9 of 10 recordings, and at most 5 % of the characters are wrong. The chat they are played in also holds 5 blocks of 40 lines of code. The recordings and texts are deleted right after. If it misses, the release waits, and nothing is recorded again without asking her.
+  - SC-001, SC-002, SC-004 and SC-005 with the real model on the merged `main`, and SC-008. SC-005's line on the swipe only when T007 is in this release.
   - The new phone app is uploaded, and the maintainer installs it. Then Plato is upgraded.
   - SC-003 on the maintainer's computer with the plan's first recording, and once more right after the computer next starts.
-  - Not tested, and recorded as such: a real call, a real phone's microphone, and free speech.
+  - Not tested, and recorded as such: a real call, a real phone's microphone, free speech, and the longest silence while a picture is sent over a mobile line (v3 D98), which nothing in Plato writes down.
 
 ## Dependencies
 
@@ -78,3 +84,4 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | T004 | v3 T013, to merge; T003 for its lines on the chat |
 | T005 | the bar settled; v3 T013, to merge                |
 | T006 | T001–T005, days the maintainer agrees to          |
+| T007 | T003, T005                                        |
