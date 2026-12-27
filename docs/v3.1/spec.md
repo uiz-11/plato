@@ -8,7 +8,7 @@
 
 **Baseline:** [Plato v3 specification](../v3/spec.md)
 
-**Input** — The learner can talk to the teacher instead of typing, on the computer and in the phone app. One tap on the microphone starts listening. A second tap stops it. A speech model on the learner's computer turns the speech into text. The text goes into the box, where the learner can fix it and send it. The model gets words already used in the chat, so it is likely to spell a term such as `ownership` right. No sound leaves the learner's devices, and talking spends no usage. This release replaces [v2.2](../v2.2/spec.md), which was never built.
+**Input** — The learner can talk to the teacher instead of typing, on the computer and in the phone app. One tap on the microphone starts listening. A second tap stops it. A speech model on the learner's computer turns the speech into text. The text goes into the box, where the learner can fix it and send it. The model gets words already used in the chat, so it is likely to spell a term such as `ownership` right. No sound leaves the learner's devices, and talking spends no usage. In the phone app, a swipe from the left edge also goes back. This release replaces [v2.2](../v2.2/spec.md), which was never built.
 
 ## User Scenarios & Testing
 
@@ -83,11 +83,18 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
 - **FR-007** — The learner MUST be able to talk while the teacher writes. The text goes into the box, and sending waits as in v3 FR-003. **Stop** stops the teacher. Listening goes on after that, and also after the teacher finishes.
 - **FR-008** — Upgrading to v3.1 MUST fetch the speech model and the program that runs it once, and say how large they are. If that fails, Plato still starts and everything but talking works. The guide says how to fetch them again.
 - **FR-009** — Plato's new words MUST exist in English and Chinese and follow v2.1 FR-005. The wireframes hold the list.
+- **FR-010** — In the phone app, a swipe from the left edge to the right MUST do the same as the page's arrow back.
+  - On a page without an arrow back, such as Subjects, the swipe does nothing. The same holds while something covers the arrow, such as a large picture, the ⋯ menu, or the question before a subject is deleted. What covers it stays open.
+  - It works however the learner came to the page, also when the app opened on it.
+  - Swiping sideways on a wide table or a wide block of code still scrolls it, unless the finger starts at the edge.
+  - A swipe that ends early changes nothing.
+  - It does not hold back the rest of v3.1. If it is not ready with it, it comes with the next phone app.
 
 ### Changes to the Baseline
 
 - v3 Assumptions, out of scope: voice moves into this release.
 - v3 FR-003: the learner can also talk while the teacher writes (FR-007).
+- The phone app: a swipe goes back (FR-010).
 
 ### Key Entities
 
@@ -119,6 +126,7 @@ The plan names the recordings. They are made for testing and are played through 
   - The model is made to hang there: the reason shows between 30 and 31 s after listening stopped, and **Send** works again.
   - The silent recording and the keyboard recording are each played 20 times in a chat full of terms. Each time Plato says that nothing was heard, and after that the box is still unchanged.
   - Each of these is done twice, once while Plato listens and once while it makes the text: leaving the chat, reloading, and, on the phone, going to another app.
+  - In the phone app, leaving the chat by the swipe of FR-010 does the same as leaving it by the arrow.
   - On the computer, another window is opened while Plato listens: the text holds what was said before and after.
 - **SC-006** — Listening stops by itself between 1:59 and 2:01, and the text shows. In the phone app, the setting that keeps the screen on is on from the first tap until the text shows, and off after that. It is also off after each reason of FR-006.
   - The test hook takes the microphone away while Plato listens, as a call does. Listening stops, and what was said so far shows in the box.
@@ -126,6 +134,13 @@ The plan names the recordings. They are made for testing and are played through 
 - **SC-007** — While the scripted teacher writes, a recording is played and its text shows in the box. It can be sent once the teacher has finished. Listening goes on after **Stop**, after the teacher finishes and after the teacher fails.
 - **SC-008** — A copy of v3 data is upgraded, and the download of the speech model is made to fail. Plato starts, every chat is there, a message is answered, and the microphone gives its reason. After the guide's step, talking works.
 - **SC-009** — The new words pass the check of v2.1 SC-006.
+- **SC-010** — In the phone app in the Simulator, each page with an arrow back is left 5 times by the swipe. It ends on the same page as with the arrow, every time. A chat is opened from Subjects, and in another run the app opens on it.
+  - On Subjects, right after coming back from a chat, 5 swipes change nothing.
+  - 5 swipes change nothing in each of these: a picture shown large, the ⋯ menu open, the question before deleting, and while a subject is being deleted. What was open stays open.
+  - A swipe that starts within 10 pt of the left edge goes back. One that starts 40 pt from it does not.
+  - A wide table and a wide block of code are first scrolled to their right end. A swipe to the right from their middle then scrolls them back, and the page stays. The same swipe when they are already at their left end does not go back either.
+  - A short drag from the edge, held still and let go before a quarter of the width, leaves the page as it was. A finger that goes out and comes back is recorded as not tested, since the Simulator's tests can only drag in one line.
+  - The swipe is made with text in the box, with the keyboard open, and with Plato not answering. The text is still in the box when the chat is opened again, once Plato answers.
 
 ## Assumptions
 
