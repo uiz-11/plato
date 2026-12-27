@@ -84,10 +84,10 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
 - **FR-008** — Upgrading to v3.1 MUST fetch the speech model and the program that runs it once, and say how large they are. If that fails, Plato still starts and everything but talking works. The guide says how to fetch them again.
 - **FR-009** — Plato's new words MUST exist in English and Chinese and follow v2.1 FR-005. The wireframes hold the list.
 - **FR-010** — In the phone app, a swipe from the left edge to the right MUST do the same as the page's arrow back.
-  - On a page without an arrow back, such as Subjects, the swipe does nothing.
+  - On a page without an arrow back, such as Subjects, the swipe does nothing. The same holds while something covers the arrow, such as a large picture, the ⋯ menu, or the question before a subject is deleted. What covers it stays open.
   - It works however the learner came to the page, also when the app opened on it.
   - Swiping sideways on a wide table or a wide block of code still scrolls it, unless the finger starts at the edge.
-  - A swipe that is taken back before its end changes nothing.
+  - A swipe that ends early changes nothing.
   - It does not hold back the rest of v3.1. If it is not ready with it, it comes with the next phone app.
 
 ### Changes to the Baseline
@@ -136,8 +136,11 @@ The plan names the recordings. They are made for testing and are played through 
 - **SC-009** — The new words pass the check of v2.1 SC-006.
 - **SC-010** — In the phone app in the Simulator, each page with an arrow back is left 5 times by the swipe. It ends on the same page as with the arrow, every time. A chat is opened from Subjects, and in another run the app opens on it.
   - On Subjects, right after coming back from a chat, 5 swipes change nothing.
-  - A swipe that starts in the middle of a wide table scrolls the table, and the page stays. A swipe taken back before its end leaves the page as it was.
-  - The swipe is made with text in the box, with the keyboard open, and with Plato not answering. The text is still in the box when the chat is opened again.
+  - 5 swipes change nothing in each of these: a picture shown large, the ⋯ menu open, the question before deleting, and while a subject is being deleted. What was open stays open.
+  - A swipe that starts within 10 pt of the left edge goes back. One that starts 40 pt from it does not.
+  - A wide table and a wide block of code are first scrolled to their right end. A swipe to the right from their middle then scrolls them back, and the page stays. The same swipe when they are already at their left end does not go back either.
+  - A short drag from the edge, held still and let go before a quarter of the width, leaves the page as it was. A finger that goes out and comes back is recorded as not tested, since the Simulator's tests can only drag in one line.
+  - The swipe is made with text in the box, with the keyboard open, and with Plato not answering. The text is still in the box when the chat is opened again, once Plato answers.
 
 ## Assumptions
 
