@@ -28,8 +28,8 @@ declare global {
 }
 
 const app = () => window.webkit?.messageHandlers?.plato
-const inApp = () => !!(window.platoApp || app())
-const onPhone = () => !window.matchMedia("(hover: hover)").matches
+export const inApp = () => !!(window.platoApp || app())
+export const onPhone = () => !window.matchMedia("(hover: hover)").matches
 
 export const voiceLine = (w: Words, reason: VoiceReason): string =>
   ({
