@@ -82,7 +82,7 @@ Serves the line that shows when nobody is heard in the first 5 s. How loud a sou
 
 - A second small program, `scripts/speech/spoken.swift`, runs macOS's sound classifier on the sound while it comes in. It says so once, the first time speech is at 0.3 or more, the limit that `hear` has, and ends. It loads no model. `hear.swift` does not change, so the maintainer's measurement still holds.
 - Plato starts it with each recording, in the same sandbox, gives it the same parts, and ends it with the recording. The answer to each part says whether anybody was heard so far.
-- The page shows the line when 5 s of sound have been taken and nobody was heard, and removes it at the first answer that says so. The recording goes on either way.
+- The page shows the line after 5 s of listening in which nobody was heard. The time on the page counts the sound that came in, and so does this. When no sound comes in at all, listening never starts, and after 5 s the page says that voice input isn't available, as T003 made it. The page removes the line at the first answer that says so. The recording goes on either way.
 - The line is only a help. When the program is missing, does not start or fails, the line never shows, and the recording and its text are as without it.
 - `fetch.sh` builds it next to `hear`.
 
