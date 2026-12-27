@@ -147,3 +147,50 @@ All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-stor
 | Every test of v3 passes, and the screenshots equal the present app's                                         | `ios/test.sh`, and screenshots of both apps at both widths compared pixel for pixel                                                                                                                                                           | at the end |
 
 - Whether the tab's `sessionStorage` outlives a page whose content iOS closed (the plan's "Not known yet") is tried with a fake page before T003 builds on it, and written here.
+
+## T007 — The swipe back
+
+### The way
+
+- **D90** (T007) The app has a gesture of its own, and the page only changes when the finger lets go. Both ways were tried in the Simulator. iOS's gesture goes by the pages that were open before, not by the arrow: on a chat the app opened on, it does nothing. The page does not follow the finger; a recording of this was seen before the code.
+- **D91** (T007) The gesture is a `UIPanGestureRecognizer` on the web view. It takes a finger that went down at most 16 pt from the web view's left edge, judged by where it went down and not by where the gesture began. It fails at once when the finger starts off more up or down than to the right, and when the finger has not moved 10 pt in 0.3 s, so that a long press at the edge is as before. For such a touch, and no other, every gesture of the page waits for it to fail, or WebKit's long press takes a slow start for its own. The app cannot keep the touch from the page, which hears all of it, but a swipe ends in no click.
+- **D92** (T007) The finger lets go more than a quarter of the width to the right of where it went down: a swipe. Otherwise, and when iOS cancels the touch, nothing happens. Only where the finger lets go counts: one that went further and came back does nothing.
+
+### Between the app and the page
+
+- **D93** (T007) On a swipe the app dispatches `plato-swipe-back` on the page's window, with no detail. It decides nothing else. What the arrow is and what covers it are the page's, so that a later page can change them without a new phone app.
+- **D94** (T007) The arrows back carry `data-slot="back-arrow"`: the chat's, and the one on the page that is not found. The wordmark on Subjects and Settings leads to `/` too and is not an arrow.
+- **D95** (T007) An arrow is free when there is one, no menu or dialog is open, and the point at its middle belongs to it. With more than one, the topmost counts.
+- **D96** (T007) On `plato-swipe-back` the page presses the arrow when one is free. Otherwise it does nothing.
+- **D97** (T007) The page of the Plato before this one does not listen, so there a swipe does nothing. The swipe works once Plato holds this page.
+- **D98** (T007) The menu closes by itself when a finger moves outside it, and would be gone before the swipe ends. So while the arrow is not free when a finger goes down within 16 pt of the left edge, the page keeps that finger's moves from everything on it. It keeps back nothing else: a tap at the edge does what it did, which closes the menu and a large picture. The page does this only in the phone app, and only for touch. It stops the events and does not prevent what the browser does with them, so what covers the arrow still scrolls. The finger is let go when it lifts or iOS cancels it, and the next one is judged again.
+
+### How it is checked
+
+All in a Simulator of the task's own, against the fake Plato, or a real Plato with a temporary `HOME` and data folder on a port of its own. Nothing touches the maintainer's computer's services or data.
+
+| Line of T007's Verify                                                                       | Check                                                                                                          |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| SC-010: each page with an arrow, 5 times, from Subjects and opened on it                    | a UI test on a chat, a new subject and the page that is not found, comparing where the swipe and the arrow end |
+| SC-010: Subjects after coming back, and Settings                                            | 5 swipes each, the address unchanged                                                                           |
+| SC-010: a picture shown large, the ⋯ menu, the question before deleting, a delete under way | 5 swipes each, what was open is still open                                                                     |
+| SC-010: from 10 pt and from 40 pt                                                           | a drag from each                                                                                               |
+| D91: the edge of 16 pt                                                                      | a swipe from 14 pt goes back, one from 20 pt does not                                                          |
+| SC-010: a wide table and a wide code block, at their right and left ends                    | the block's scroll place and the page                                                                          |
+| SC-010: a short drag held and let go                                                        | one drag to under a quarter                                                                                    |
+| D92: the quarter                                                                            | a drag of 0.3 of the width goes back, one of 0.2 does not                                                      |
+| SC-010: text in the box, the keyboard open, Plato not answering                             | one swipe in each; the chat opened again holds the text                                                        |
+| D91: a tap at the left edge                                                                 | on Subjects, and with the menu or a large picture open: it does what it did before                             |
+| D91: a long press and a vertical drag at the edge                                           | a long press at 10 pt selects as before; a vertical drag from the edge scrolls                                 |
+| D91: the 10 pt and 0.3 s                                                                    | a finger held 0.5 s and then dragged does not go back; a slow drag that starts at once does                    |
+| D98: what covers the arrow still scrolls                                                    | nothing on the page covers the arrow and scrolls today: a unit test shows that no event is prevented           |
+| D98: the finger is let go                                                                   | after a cancelled touch, a drag from beyond 16 pt closes the menu by itself as before                          |
+| SC-005: leaving while Plato listens                                                         | a swipe while listening says what the arrow says, once                                                         |
+| A finger that goes out and comes back                                                       | one of XCTest's private calls, in the test target alone; 10 runs, and recorded as not tested if they differ    |
+| Passcode, then a chat left by the swipe; a deleted chat before another; Subjects after each | a UI test with a real Plato                                                                                    |
+| The new app with the page before                                                            | a swipe on that page: the address unchanged                                                                    |
+| The other tests of the app                                                                  | CI                                                                                                             |
+
+The page's side also has tests in Chromium and WebKit: each way of D95 by itself, with events in the app's place.
+
+Tried in the Simulator before the page's code: `delaysTouchesBegan` changes nothing in what this web view's page hears. With the gesture and a real Plato, the ⋯ menu closed at the first of 5 swipes. With D98's rule it stayed open through all 5, as a large picture and the question did, and a tap at the edge did what it does without the rule.

@@ -262,6 +262,16 @@ final class MicrophoneChatTests: PlatoTestCase {
           self.app.webViews.links.matching(NSPredicate(format: "label CONTAINS 'New subject'")).firstMatch.tap()
         }
       ),
+      (
+        "the swipe",
+        {
+          // T007: from the left edge, and it says what the arrow says.
+          let edge = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 2, dy: 0))
+          edge.press(forDuration: 0.05, thenDragTo: self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+          self.expect(self.text("Subjects"), within: self.first)
+          self.app.webViews.links.matching(NSPredicate(format: "label CONTAINS 'New subject'")).firstMatch.tap()
+        }
+      ),
     ]
     for making in [false, true] {
       // While the text is made, the program takes long enough for the learner to be gone first.
