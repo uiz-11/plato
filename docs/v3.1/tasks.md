@@ -60,19 +60,19 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - A keyboard of another maker is recorded as not tested if the Simulator cannot have one.
 - [ ] T007 The swipe back in the phone app (plan: [The swipe back](plan.md#the-swipe-back)). Needs T005, which changes the same files, and T003 for its line on listening. It holds back no other task: when it is late, it goes into the next phone app. Settle in `decisions.md` before the code: the system's own gesture or one of the app's, from a trial of both; and how the app knows that something covers the arrow. If the page will not follow the finger, a recording is shown before the code. Verify, in the Simulator:
   - SC-010, and SC-005's line on leaving by the swipe.
-  - A finger that goes out and comes back before it lets go leaves the page as it was. The spec records this as not tested; a drag with a turn turned out to be possible in the tests.
-  - No swipe shows the page that asks for the passcode, or a chat that was deleted.
+  - A finger that goes out and comes back before it lets go leaves the page as it was. XCTest's public calls drag in one line only; one of its private calls, in the test target alone, can turn. The way is written in `decisions.md`. If it does not give the same result 10 times out of 10, this is recorded as not tested, as the spec says.
+  - The passcode is entered in the app, and then a chat is opened and left by the swipe: the page that asks for the passcode does not show. Two chats are opened one after the other and the first is deleted: a swipe on the second leads to Subjects and not to the deleted one. 5 swipes on Subjects after each change nothing.
   - The new app with the page of v3: a swipe goes back or does nothing, and never leads to another page.
   - The phone app's other tests pass as before.
 
 ## Phase 3 — The release
 
 - [ ] T006 The release (plan: [Verification](plan.md#verification)). Needs T001–T005, but for its first step T001 and T002 alone, and days the maintainer agrees to. In this order:
-  - The maintainer's voice, once, as soon as T001's checks have passed and T002 picks the words as it will. It does not wait for the merges. From here on the model, its version, every setting and the picking of words stay as they are. The terms are right in at least 9 of 10 recordings, and at most 5 % of the characters are wrong. The chat they are played in also holds 5 blocks of 40 lines of code. The recordings and texts are deleted right after. If it misses, the release waits, and nothing is recorded again without asking her.
+  - The maintainer's voice, once, as soon as T001's checks have passed and T002 picks the words as it will. It does not wait for the merges. From here on the model, its version, every setting and the picking of words stay as they are: the commit is written down, and before the release `scripts/speech/hear.swift`, `scripts/speech/pins` and `lib/speech/words.ts` are compared with it and are the same. The terms are right in at least 9 of 10 recordings, and at most 5 % of the characters are wrong. The chat they are played in also holds 5 blocks of 40 lines of code. The recordings and texts are deleted right after. If it misses, the release waits, and nothing is recorded again without asking her.
   - SC-001, SC-002, SC-004 and SC-005 with the real model on the merged `main`, and SC-008.
-  - The new phone app is uploaded, and the maintainer installs it. Then Plato is upgraded. On her phone, the longest silence while a picture is sent is measured (v3 plan, The next update).
+  - The new phone app is uploaded, and the maintainer installs it. Then Plato is upgraded.
   - SC-003 on the maintainer's computer with the plan's first recording, and once more right after the computer next starts.
-  - Not tested, and recorded as such: a real call, a real phone's microphone, and free speech.
+  - Not tested, and recorded as such: a real call, a real phone's microphone, free speech, and the longest silence while a picture is sent over a mobile line (v3 D98), which nothing in Plato writes down.
 
 ## Dependencies
 
