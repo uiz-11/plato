@@ -1,4 +1,4 @@
-import type { Arrow, Box, Look } from "@/lib/tutor/pieces"
+import type { Arrow, Box, Look } from "@/lib/chat/pieces"
 
 import { BOX_WORDS, SMALL_WORDS, pxOf, widthOf } from "./width"
 

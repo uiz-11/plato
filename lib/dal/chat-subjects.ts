@@ -8,7 +8,7 @@ import { now, timeZone } from "@/lib/clock"
 import { getDb } from "@/lib/db/client"
 import { localTime } from "@/lib/teacher/chat"
 import { listSubjects } from "@/lib/teacher/subjects"
-import { whenOf } from "@/lib/tutor/when"
+import { whenOf } from "@/lib/chat/when"
 import { dayEn, dayZh } from "@/lib/words/format"
 import { getLanguage } from "@/lib/words/saved"
 

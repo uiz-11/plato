@@ -6,7 +6,7 @@ import { and, asc, desc, eq, gt, lt } from "drizzle-orm"
 
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, subject, turn } from "@/lib/db/schema"
-import type { Piece } from "@/lib/tutor/pieces"
+import type { Piece } from "@/lib/chat/pieces"
 
 import { PART } from "./limits"
 import { MAX_GIVEN, pictureOf, picturesOf, type Shown } from "./pictures"

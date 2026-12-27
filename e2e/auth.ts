@@ -6,6 +6,3 @@ export const STORAGE_STATE = join(import.meta.dirname, ".auth/learner.json")
 
 /** `test.use(locked)` starts a spec with no cookie. */
 export const locked = { storageState: { cookies: [], origins: [] } }
-
-/** The fake ChatGPT provider's control endpoint (e2e/fake-chatgpt.ts). */
-export const fakeChatGPTURL = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 3100) + 2}/__test`

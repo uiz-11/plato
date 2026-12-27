@@ -2,7 +2,7 @@ import type { Element, Nodes, Root } from "hast"
 import { describe, expect, it } from "vitest"
 
 import { langBlocks } from "./rehype-lang"
-import { proseTree } from "@/components/plato/tutor/prose"
+import { proseTree } from "@/components/plato/teacher/prose"
 
 // v2.1 T003, D43: every block of the tutor's Markdown carries its language.
 function blocks(md: string) {

@@ -12,9 +12,9 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Db } from "@/lib/db/client"
+import { oneChat } from "@/test/chat-rows"
 import { createTestDb } from "@/test/db"
 
-import { seedV2, type Seed } from "../tutor/seed"
 import { applyStaged, HERE_MS, type StagedDeps } from "./staged"
 import { tick } from "./worker"
 
@@ -60,21 +60,16 @@ const linked = (name: string) => {
   }
 }
 
-/** One started lesson, last signalled `agoMs` before AT, with the jobs given. */
-function lesson(
-  l: { afterRunning?: boolean; prepareRunning?: boolean },
-  here = AT
+/** One chat, last signalled at `here`, with the old jobs' marks given. */
+function chatSignalledAt(
+  here = AT,
+  marks: { after?: boolean; prepare?: boolean } = {}
 ) {
-  const seed: Seed = {
-    subjects: [
-      {
-        id: "s1",
-        points: [{ id: "p1", text: "A point" }],
-        lessons: [{ id: "l1", number: 1, started: true, ...l }],
-      },
-    ],
-  } as Seed
-  seedV2(db, seed, here)
+  oneChat(db, here, {
+    lastHereAt: here,
+    afterRunningAt: marks.after ? here : null,
+    prepareRunningAt: marks.prepare ? here : null,
+  })
 }
 
 describe("applyStaged", () => {
@@ -102,11 +97,11 @@ describe("applyStaged", () => {
     ["a backup is running", () => (backup = true)],
     [
       "a page said 4:50 ago that the learner is there",
-      () => lesson({}, AT - 290_000),
+      () => chatSignalledAt(AT - 290_000),
     ],
     [
       "a page said 5 minutes ago that the learner is there, to the ms",
-      () => lesson({}, AT - HERE_MS + 1),
+      () => chatSignalledAt(AT - HERE_MS + 1),
     ],
   ])("holds it while %s, and leaves next where it is", (_name, setUp) => {
     stage()
@@ -121,19 +116,15 @@ describe("applyStaged", () => {
     ["5 minutes ago, to the ms", {}, HERE_MS],
     ["5:10 ago", {}, 310_000],
     // Nothing takes these marks back, so they would hold it for good.
-    [
-      "an hour ago, with its note marked running",
-      { afterRunning: true },
-      3600_000,
-    ],
+    ["an hour ago, with its note marked running", { after: true }, 3600_000],
     [
       "an hour ago, with its preparing marked running",
-      { prepareRunning: true },
+      { prepare: true },
       3600_000,
     ],
   ])("applies it when the last signal was %s", (_name, marks, ago) => {
     stage()
-    lesson(marks, AT - ago)
+    chatSignalledAt(AT - ago, marks)
     expect(applyStaged(deps())).toBe("exit")
     expect(existsSync(join(folder, "ready"))).toBe(true)
   })

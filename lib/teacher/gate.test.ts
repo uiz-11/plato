@@ -4,7 +4,6 @@ import { join, relative, resolve } from "node:path"
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { getLessonPage } from "@/lib/dal/lesson-page"
 import { getDb } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
 import { entry, lesson, picture, subject, turn } from "@/lib/db/schema"
@@ -125,12 +124,5 @@ describe("a picture's address (D87)", () => {
     unlocked = false
     expect((await get()).status).toBe(401)
     unlocked = true
-  })
-})
-
-describe("a lesson's page (D43)", () => {
-  it("does not find a chat", async () => {
-    const { lessonId } = await (await call("route.ts", "POST", "")).json()
-    expect(getLessonPage(lessonId)).toBeNull()
   })
 })

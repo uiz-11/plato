@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs"
+import { readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join } from "node:path"
@@ -8,17 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { openDb, type Db } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
 import { entry, lesson, subject, turn } from "@/lib/db/schema"
-import { decideAll } from "@/lib/tutor/ending"
-import type { CallDeps } from "@/lib/tutor/call"
-import { subjectBlock } from "@/lib/tutor/today"
-import {
-  here as lessonHere,
-  leave as lessonLeave,
-  retry as lessonRetry,
-  say as lessonSay,
-  start as lessonStart,
-  stop as lessonStop,
-} from "@/lib/tutor/actions"
+import { setDeleteHooks } from "@/lib/chat/delete-hooks"
 import { teacherWorld, TEACHER, type Script, type Start } from "@/test/teacher"
 
 import {
@@ -32,7 +22,8 @@ import {
   type ChatDeps,
 } from "./actions"
 import { deleteSubject } from "./delete-subject"
-import { failOrphans, oldLesson } from "./lessons"
+import { failOrphans } from "./lessons"
+import { applyStaged, HERE_MS } from "./staged"
 import { answerTools } from "./teacher-tools"
 import { tick } from "./worker"
 
@@ -284,7 +275,7 @@ describe("failures and Try again", () => {
     await answer(id, "one", { steps: [{ exit: 1 }] })
     expect(chatState(db, id)!.failure).toBe("could_not_reply")
     ahead = 300_000
-    tick({ db, now: deps.now } as CallDeps)
+    tick({ db, now: deps.now })
     await idle()
     expect(world.starts()).toHaveLength(1)
     expect(turns()).toHaveLength(1)
@@ -482,7 +473,7 @@ describe("stop, and one program at a time (D47)", () => {
 })
 
 describe("a restart, an upgrade and a delete (D48)", () => {
-  const old = () => ({ db, now: deps.now }) as CallDeps
+  const old = () => ({ db, now: deps.now })
 
   it("gives a turn left running its reason, and a lesson's as before", async () => {
     const [a, b] = [chat(), chat()]
@@ -505,6 +496,26 @@ describe("a restart, an upgrade and a delete (D48)", () => {
     expect(chatState(db, b)!.failure).toBe("could_not_finish")
     expect([lessonOf(a).failure, lessonOf(b).failure]).toEqual([null, null])
     expect(world.starts()).toHaveLength(0)
+  })
+
+  it("holds a staged upgrade for 5 minutes after the page says the learner is there", () => {
+    const id = chat()
+    symlinkSync(world.home, join(world.root, "next"))
+    const exit = vi.fn()
+    const apply = () =>
+      applyStaged({
+        db,
+        now: deps.now,
+        folder: world.root,
+        running: () => 0,
+        backupRunning: () => false,
+        exit,
+      })
+    expect(here(deps, id).status).toBe(200)
+    expect(apply()).toBe("hold")
+    ahead = HERE_MS
+    expect(apply()).toBe("exit")
+    expect(exit).toHaveBeenCalledWith(0)
   })
 
   it("leaves a turn being written, and one waiting, to a look", async () => {
@@ -539,6 +550,20 @@ describe("a restart, an upgrade and a delete (D48)", () => {
     expect(exit).toHaveBeenCalledWith(0)
   })
 
+  it("leaves the teacher of a subject whose delete failed writing (v2.3 D7)", async () => {
+    const id = chat("page-id-kept")
+    world.script([{ steps: [{ hang: true }] }])
+    send(id, "one")
+    await hanging()
+    vi.stubEnv("PLATO_TEST_HOOKS", "1")
+    setDeleteHooks({ failOnce: true })
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    expect(deleteSubject(old(), "page-id-kept").status).toBe(500)
+    vi.unstubAllEnvs()
+    expect(() => process.kill(world.starts()[0].pid, 0)).not.toThrow()
+    expect(turns()[0].state).toBe("running")
+  })
+
   it("stops the teacher of a deleted subject, and keeps nothing of it", async () => {
     const kept = chat()
     await answer(kept, "kept", { steps: [piece] })
@@ -567,40 +592,5 @@ describe("a restart, an upgrade and a delete (D48)", () => {
       ["learner", "kept"],
       ["tutor", "a piece"],
     ])
-  })
-})
-
-describe("lesson code leaves a chat alone (D43)", () => {
-  it("does not end, reset, prepare or show it", async () => {
-    const id = chat()
-    await answer(id, "one", { steps: [piece] })
-    const empty = chat()
-    here(deps, empty)
-    const rows = () => [
-      db.select().from(lesson).all(),
-      db.select().from(entry).all(),
-      db.select().from(turn).all(),
-    ]
-    ahead = 3_600_000
-    const before = rows()
-    const callDeps = { db, now: deps.now } as CallDeps
-    decideAll(callDeps)
-    tick(callDeps)
-    expect(rows()).toEqual(before)
-    for (const row of db.select().from(subject).all())
-      expect(subjectBlock(db, row.id, deps.now())).toBeNull()
-    expect(oldLesson(db, id)).toBeNull()
-    const [{ id: callId }] = turns()
-    expect(
-      [
-        lessonSay(callDeps, id, { id: "page-id-old", text: "x" }),
-        lessonStop(callDeps, id, callId),
-        lessonRetry(callDeps, id, callId),
-        lessonStart(callDeps, id),
-        lessonHere(callDeps, id),
-        lessonLeave(callDeps, id),
-      ].map((a) => a.status)
-    ).toEqual([404, 404, 404, 404, 404, 404])
-    expect(rows()).toEqual(before)
   })
 })

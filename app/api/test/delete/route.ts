@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation"
 
-import { deleteHooks, setDeleteHooks } from "@/lib/tutor/delete-hooks"
+import { deleteHooks, setDeleteHooks } from "@/lib/chat/delete-hooks"
 import { testHooksEnabled } from "@/lib/test-hooks"
 
 // Test hooks only (§10.1; v2.3 D13): `{ failOnce: true }` makes the next

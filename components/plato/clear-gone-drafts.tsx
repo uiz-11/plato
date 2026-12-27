@@ -2,8 +2,8 @@
 
 import { useEffect } from "react"
 
-import { clearGoneDrafts, forgetLesson, unsentIds } from "@/lib/tutor/gone"
-import { chatsWithPictures } from "@/lib/tutor/picture-store"
+import { clearGoneDrafts, forgetLesson, unsentIds } from "@/lib/chat/gone"
+import { chatsWithPictures } from "@/lib/chat/picture-store"
 
 /** Whether this document has cleared once; a full load starts it again. */
 let cleared = false
