@@ -182,6 +182,7 @@ All in a Simulator of the task's own, against the fake Plato, or a real Plato wi
 | SC-010: text in the box, the keyboard open, Plato not answering                             | one swipe in each; the chat opened again holds the text                                                        |
 | D91: a tap at the left edge                                                                 | on Subjects, and with the menu or a large picture open: it does what it did before                             |
 | D91: a long press and a vertical drag at the edge                                           | a long press at 10 pt selects as before; a vertical drag from the edge scrolls                                 |
+| D91: the 10 pt and 0.3 s                                                                    | a finger held 0.5 s and then dragged does not go back; a slow drag that starts at once does                    |
 | SC-005: leaving while Plato listens                                                         | a swipe while listening says what the arrow says, once                                                         |
 | A finger that goes out and comes back                                                       | one of XCTest's private calls, in the test target alone; 10 runs, and recorded as not tested if they differ    |
 | Passcode, then a chat left by the swipe; a deleted chat before another; Subjects after each | a UI test with a real Plato                                                                                    |
