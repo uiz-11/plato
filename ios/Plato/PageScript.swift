@@ -50,6 +50,10 @@ enum PageScript {
     })()
     """
 
+  /// v3.1 D61: tells the page that it is in an app that can record. A global: React removes what it does not know from
+  /// `<html>`.
+  static let platoApp = "window.platoApp = { voice: true }"
+
   /// v3 D100, D103: tells the page how far its message box is from its bottom, in points. In a style sheet of its own,
   /// after the page's: React removes what it does not know from `<html>` when it draws the whole page anew.
   static func boxBottom(_ points: Int) -> String {

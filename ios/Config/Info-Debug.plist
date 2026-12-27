@@ -5,6 +5,9 @@
 	<!-- v3 D104: iOS shows it when the camera is first asked for; in Chinese from InfoPlist.xcstrings. -->
 	<key>NSCameraUsageDescription</key>
 	<string>Plato uses the camera to take pictures for your messages.</string>
+	<!-- v3.1 D64 -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Plato uses the microphone to turn your speech into text. The sound is handled only on your computer.</string>
 	<!-- D41: the fake Plato answers over plain HTTP on 127.0.0.1; a Release build has no such exception. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
