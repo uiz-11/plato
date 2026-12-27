@@ -426,7 +426,7 @@ describe("unused files (D152)", () => {
     )
     expect(counts).toMatchInlineSnapshot(`
       {
-        "by path": 10,
+        "by path": 11,
         "config": 11,
         "mac": 3,
         "next": 31,
