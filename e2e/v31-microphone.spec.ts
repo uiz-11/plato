@@ -183,6 +183,109 @@ test.describe("the text in the box (SC-001)", () => {
     expect(peak).toBeLessThan(0.55 * 32767)
   })
 
+  const focused = (page: Page) =>
+    page.evaluate(
+      () =>
+        document.activeElement!.getAttribute("data-slot") ??
+        document.activeElement!.tagName
+    )
+
+  test("by the mouse alone, the box takes the cursor and Enter sends @webkit", async ({
+    page,
+  }) => {
+    await open(page, { does: { text: "Half of it is lit." } })
+    expect(await focused(page)).toBe("BODY")
+    await talk(page)
+    await microphone(page).click()
+    await expect(box(page)).toHaveValue("Half of it is lit.")
+    await expect(box(page)).toBeFocused()
+    expect(
+      await box(page).evaluate((el: HTMLTextAreaElement) => el.selectionStart)
+    ).toBe("Half of it is lit.".length)
+    await page.keyboard.press("Enter")
+    await expect(learner(page)).toHaveText(/Half of it is lit\./)
+    await expect(box(page)).toHaveValue("")
+  })
+
+  test("by the keyboard, the focus stays on the microphone @webkit", async ({
+    page,
+  }) => {
+    await open(page)
+    await microphone(page).focus()
+    await page.keyboard.press("Space")
+    await expect(line(page)).toHaveText(LISTENING)
+    await playTone(page, 440, 1.2)
+    await page.keyboard.press("Space")
+    await expect(box(page)).toHaveValue("heard")
+    await expect(microphone(page)).toBeFocused()
+  })
+
+  test("in the phone app, also with a pointer, the box does not take it", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.platoApp = { voice: true }
+    })
+    await open(page)
+    await talk(page)
+    await microphone(page).click()
+    await expect(box(page)).toHaveValue("heard")
+    await expect(box(page)).not.toBeFocused()
+  })
+
+  test("takes the focus from nothing else", async ({ page }) => {
+    await open(page, { does: { text: "heard", afterMs: 1500 } })
+    await talk(page)
+    await microphone(page).click()
+    await expect(line(page)).toHaveText("Transcribing…")
+    await page.getByRole("button", { name: "Subject actions" }).click()
+    await expect(page.getByRole("menu")).toBeVisible()
+    await expect(box(page)).toHaveValue("heard")
+    await expect(page.getByRole("menu")).toBeVisible()
+    await expect(box(page)).not.toBeFocused()
+  })
+
+  test("does not move a chat that is scrolled up", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 400 })
+    await open(page, { does: { text: "heard", afterMs: 1500 } })
+    await box(page).fill("line\n".repeat(30) + "end")
+    await page.keyboard.press("Enter")
+    await box(page).focus()
+    await page.keyboard.press("Enter")
+    await expect(learner(page)).toHaveCount(1)
+    const area = page.locator("[data-slot=chat-entries]")
+    await expect(sendButton(page)).toBeVisible()
+    // Sending left the cursor in the box.
+    await box(page).blur()
+    await talk(page)
+    await microphone(page).click()
+    await expect(line(page)).toHaveText("Transcribing…")
+    await area.hover()
+    await page.mouse.wheel(0, -2000)
+    await expect.poll(() => area.evaluate((el) => el.scrollTop)).toBe(0)
+    await expect(box(page)).toHaveValue("heard")
+    await expect(box(page)).toBeFocused()
+    await page.waitForTimeout(300)
+    expect(await area.evaluate((el) => el.scrollTop)).toBe(0)
+  })
+
+  test.describe("on a phone", () => {
+    test.use({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    })
+    test("the box does not take the cursor", async ({ page }) => {
+      await open(page)
+      await microphone(page).tap()
+      await expect(line(page)).toHaveText(LISTENING)
+      await playTone(page, 440, 1.2)
+      await microphone(page).tap()
+      await expect(box(page)).toHaveValue("heard")
+      await expect(box(page)).not.toBeFocused()
+    })
+  })
+
   test("waits for a word of an input method", async ({ page }) => {
     await open(page, { does: { text: "第二句" } })
     await box(page).fill("第一句")
