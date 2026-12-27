@@ -154,6 +154,28 @@ describe("a recording", () => {
     ])
   })
 
+  it("marks as the last only the request that ends the sound", async () => {
+    await listen()
+    let go: (res: Response) => void = () => {}
+    vi.mocked(fetch).mockImplementationOnce(
+      () => new Promise((ok) => (go = ok))
+    )
+    hear(RATE)
+    hear(RATE * 10)
+    voice.press()
+    answers.POST = [
+      { body: { state: "listening" } },
+      { body: { state: "text", text: "all" } },
+    ]
+    go(Response.json({ state: "listening" }))
+    await settle()
+    expect(posts().map((c) => c.query.replace(/^[^&]*&/, ""))).toEqual([
+      "part=1",
+      "part=2&last=1",
+    ])
+    expect(deps.insert.mock.calls).toEqual([["all"]])
+  })
+
   it("counts seconds of sound, and stops at 2 minutes of it", async () => {
     await listen()
     hear(RATE - 101)

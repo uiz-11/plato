@@ -314,11 +314,39 @@ test.describe("when talking cannot work (SC-005)", () => {
     await expect(refused).toBeVisible()
     await expect(reason(page)).toHaveCount(0)
 
+    // A picture refused while it listens gives way to what comes after.
     await talk(page)
+    await page.locator("[data-slot=chat-files]").setInputFiles(wrong)
+    await expect(refused).toBeVisible()
     await microphone(page).click()
     await expect(reason(page)).toHaveText("Nothing was heard.")
+    await expect(refused).toHaveCount(0)
     await sendButton(page).click()
     await expect(learner(page)).toHaveCount(1)
+    await expect(reason(page)).toHaveCount(0)
+  })
+
+  test("a picture that is refused late takes the reason away", async ({
+    page,
+  }) => {
+    await open(page, { does: { text: "" } })
+    // Reading the picture ends when the test says so.
+    await page.evaluate(() => {
+      HTMLImageElement.prototype.decode = () =>
+        new Promise((_, no) =>
+          addEventListener("read", () => no(new Error()), { once: true })
+        )
+    })
+    await talk(page)
+    await page.locator("[data-slot=chat-files]").setInputFiles({
+      name: "a.png",
+      mimeType: "image/png",
+      buffer: png(40, 30),
+    })
+    await microphone(page).click()
+    await expect(reason(page)).toHaveText("Nothing was heard.")
+    await page.evaluate(() => dispatchEvent(new Event("read")))
+    await expect(page.locator("[data-slot=chat-refused]")).toBeVisible()
     await expect(reason(page)).toHaveCount(0)
   })
 })
@@ -355,7 +383,12 @@ test.describe("leaving (SC-005)", () => {
 
     test(`by a reload, while ${when} @webkit`, async ({ page }) => {
       const { url, id } = await begin(page)
+      // Plato is told at once, so that its program does not go on.
+      const told = page.waitForRequest(
+        (r) => r.method() === "DELETE" && r.url().includes("/voice?")
+      )
       await page.reload()
+      await told
       await once(page, `${url}/chat/${id}`)
     })
 
@@ -455,6 +488,13 @@ test.describe("Plato cannot be reached", () => {
     await expect(line(page)).toHaveCount(0)
     await expect(reason(page)).toHaveCount(0)
     await expect(microphone(page)).toHaveAttribute("aria-disabled", "true")
+    let asked = 0
+    page.on("request", (r) => {
+      if (r.url().endsWith("/voice")) asked++
+    })
+    await microphone(page).click({ force: true })
+    await page.waitForTimeout(300)
+    expect(asked).toBe(0)
     net.mode = "pass"
     await expect(lost(page)).toHaveCount(0, { timeout: 30_000 })
     await expect(reason(page)).toHaveText(INTERRUPTED)
