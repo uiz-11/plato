@@ -30,5 +30,6 @@ process.stdin.on("data", (chunk) => {
   const seconds = bytes / 32_000
   if (!what.never && seconds >= what.after)
     process.stdout.write("yes\n", () => process.exit(0))
-  else process.stdout.write(`no ${seconds.toFixed(2)}\n`)
+  else if (seconds <= (what.stallsAfter ?? Infinity))
+    process.stdout.write(`no ${seconds.toFixed(2)}\n`)
 })

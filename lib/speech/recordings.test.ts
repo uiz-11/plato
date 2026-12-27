@@ -235,7 +235,8 @@ describe("the listener for a voice (T008)", () => {
     const end = Date.now() + 5_000
     for (let number = 1; ; number++) {
       const answer = await say(id, number, { sound: Buffer.alloc(100) })
-      if (answer?.state === "listening" && answer.anybody === anybody) return
+      if (answer?.state === "listening" && answer.anybody === anybody)
+        return number + 1
       expect(Date.now()).toBeLessThan(end)
       for (const at = Date.now(); Date.now() < at + 20;) await wait()
     }
@@ -249,6 +250,20 @@ describe("the listener for a voice (T008)", () => {
     spokenDoes(chat, { after: 0 })
     await say("voice-02", 0, { sound: second })
     await answers("voice-02", true)
+  })
+
+  it("says nothing of it once the listener is over 2 s behind", async () => {
+    speechDoes(chat, { text: "one" })
+    spokenDoes(chat, { never: true, stallsAfter: 1.5 })
+    await say("voice-07", 0, { sound: second })
+    const next = await answers("voice-07", false)
+    for (const [late, anybody] of [false, false, undefined].entries())
+      expect(
+        await say("voice-07", next + late, { sound: second })
+      ).toStrictEqual({
+        state: "listening",
+        ...(anybody === false && { anybody }),
+      })
   })
 
   it("says nothing of it when the program is missing", async () => {

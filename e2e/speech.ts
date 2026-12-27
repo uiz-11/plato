@@ -58,7 +58,11 @@ export function speechEnv(): { PLATO_SPEECH: string; PLATO_SPOKEN: string } {
 
 /** What the scripted listener does; without this it hears a voice at once. */
 export type SpokenDoes =
-  { after: number } | { never: true } | { fail: "start" } | { hang: true }
+  | { after: number }
+  /** Hears nobody; with `stallsAfter`, says nothing past that many seconds. */
+  | { never: true; stallsAfter?: number }
+  | { fail: "start" }
+  | { hang: true }
 
 export function spokenDoes(chatId: string, what: SpokenDoes): void {
   mkdirSync(folder(), { recursive: true })
