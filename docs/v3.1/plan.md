@@ -10,7 +10,7 @@
 
 The page records the microphone and sends the sound to Plato in small parts while the learner talks. At the first part, Plato starts a small program that holds the speech model. The program gets the parts, and when the last one is in, it answers with the text and ends. So the model is in memory only while somebody talks, and the end of the program is the end of the sound. The program runs in a macOS sandbox without the network. The page puts the text into the box. The database does not change.
 
-The release also mends one thing of v3 that needs a new phone app: the box jumps when the keyboard closes.
+A later phone app also mends one thing of v3: the box jumps when the keyboard closes.
 
 ## Technical Context
 
@@ -120,7 +120,7 @@ Serves FR-001, FR-003 and FR-006. Three changes for talking, so a new build:
 - WebKit asks a second time for each page that wants the microphone. The app answers for Plato's own pages (`requestMediaCapturePermissionFor`) and refuses all others.
 - The page tells the app when it starts to listen and when that is over, through the message handler it has. The app keeps the screen on in between (`isIdleTimerDisabled`), and ends that itself when a page is loaded, when its content is lost, when "Can't reach Plato" shows, and in the background.
 
-The app before this one has no reason for the microphone, and iOS is expected to close such an app when a page asks for it. So the new app is installed before Plato is upgraded.
+The app before this one has no reason for the microphone, and iOS is expected to close such an app when a page asks for it. So the page never asks for it in that app: it says that voice input isn't available (decisions D61). Plato can therefore be upgraded before the new app is installed. This is checked with that app in the Simulator before the upgrade; if it fails, the new app is installed first.
 
 ### The swipe back
 
@@ -143,7 +143,7 @@ No part of v3.1 is merged before v3's next update is out, the phone app's includ
 ## Verification
 
 - **Without a model** — CI runs on Linux, so there a scripted speech program stands in. It writes down the words and a count of the sound it was given, and answers, fails or hangs as told.
-- **With the model (SC-001 to SC-005)** — On the Mac before a release, with the recordings below. They are made there with macOS's `say`; their scripts are in the repository, the sound is not.
+- **With the model (SC-001 to SC-005)** — On the Mac before a release, with the recordings below. They are made there with macOS's `say`; their scripts are in the repository, the sound is not. Measured on 2026-12-26 at 1e9e74e8 for SC-002: played in the page, the terms were right in 7 of 10 in both runs, and 2.5 % of the characters were wrong. Given to the program as files, they were right in 10 of 10. With 8 lengths of silence from 20 ms to 3 s put before the same files, they were right in 7 to 9. Without the chat's words, they were right in 3.
 - **The maintainer's voice** — The prompt and the check for speech are not those of the first measurement, so she records again (spec, Assumptions). It is done once, after the model, the version and every setting are final, and nothing of them changes after. The lead runs it on her computer, with the words Plato picks itself from a chat that holds the scripts' terms. Only counts are written down. Measured on 2026-12-26 at c7642307: the terms were right in 8 of 10, and 1.4 % of the characters were wrong (7 of 488). The terms missed were `move` and `Envoy`. Both were among the words given to the model, so picking the words was not the cause. Why the model misheard them is not known. A first round of four takes is not in the counts: in three of them nothing was heard, and she then started again from the first script. Why is not known: how loud the sound was had not been written down. The page went on showing that it listened. The sound most likely came through a phone's microphone, which macOS offers to the computer. Recordings and texts are deleted right after. This is the only measure of how well the model hears a person.
 - **The sandbox** — A program started by Plato's own code tries to write a file and to open a connection, and both are refused; without the sandbox both work.
 
