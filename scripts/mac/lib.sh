@@ -14,6 +14,13 @@ relink() {
   mv -fh "$2.tmp" "$2" 2>/dev/null || mv -fT "$2.tmp" "$2"
 }
 
+# Gets what voice input needs, before a release is put in place (v3.1). Without
+# it Plato runs all the same, so a failure only says what to run.
+fetch_speech() {
+  bash "$SOURCE/scripts/speech/fetch.sh" >&2 ||
+    echo "plato: voice input is not set up; run 'npm run mac:speech'" >&2
+}
+
 # Builds (unless PLATO_MAC_SKIP_BUILD=1, for tests with a ready .next), copies
 # the release of the checkout's commit into releases/<commit> and prints the
 # commit. A complete release that is already there is used as it is (D11).
@@ -38,6 +45,7 @@ make_release() {
       mkdir -p "$tmp/lib/db" "$tmp/scripts" &&
       cp "$SOURCE/lib/db/files.ts" "$tmp/lib/db/files.ts" &&
       cp "$SOURCE/scripts/db-backup.ts" "$SOURCE/scripts/db-restore.ts" "$tmp/scripts/" &&
+      cp -R "$SOURCE/scripts/speech" "$tmp/scripts/speech" &&
       mv "$tmp" "$HOME_DIR/releases/$commit"
   } >&2 || { rm -rf "$tmp"; die "copying the release failed; run it again"; }
   echo "$commit"

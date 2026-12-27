@@ -62,6 +62,15 @@ echo "$(pwd -P) $HOSTNAME $PORT $PLATO_SERVICE $PLATO_DB_PATH $PLATO_PASSCODE" >
     "scripts/db-restore.ts",
   ])
     writeFileSync(join(repo, f), "// " + f)
+  // What voice input needs, stood in for; scripts/speech has its own tests.
+  mkdirSync(join(repo, "scripts/speech"))
+  writeFileSync(
+    join(repo, "scripts/speech/fetch.sh"),
+    `#!/bin/bash
+echo "fetched; next: $([ -L "$PLATO_MAC_HOME/next" ] && echo staged || echo none)" >> "${dir}/speech.log"
+[ -z "$SPEECH_FAILS" ]
+`
+  )
   writeFileSync(join(repo, ".gitignore"), ".next\n")
   git("init", "-q")
   git("add", "-A")
@@ -236,6 +245,27 @@ describe("make_release and upgrade.sh", () => {
     expect(r.status).toBe(0)
     const rel = join(home, "releases", commit())
     expect(readdirSync(rel).sort()).toEqual(["lib", "scripts", "server.js"])
+    expect(readlinkSync(join(home, "next"))).toBe(`releases/${commit()}`)
+  })
+
+  it("gets what voice input needs before the release is staged (v3.1)", () => {
+    installed()
+    const r = sh("upgrade.sh")
+    expect(r.status).toBe(0)
+    expect(readFileSync(join(dir, "speech.log"), "utf8")).toBe(
+      "fetched; next: none\n"
+    )
+    expect(r.stderr).not.toContain("mac:speech")
+    // The release names its own speech program from these (D4).
+    const rel = join(home, "releases", commit())
+    expect(existsSync(join(rel, "scripts/speech/fetch.sh"))).toBe(true)
+  })
+
+  it("stages the release though that fails, and says what to run (v3.1)", () => {
+    installed()
+    const r = sh("upgrade.sh", { SPEECH_FAILS: "1" })
+    expect(r.status).toBe(0)
+    expect(r.stderr).toContain("run 'npm run mac:speech'")
     expect(readlinkSync(join(home, "next"))).toBe(`releases/${commit()}`)
   })
 
@@ -587,11 +617,32 @@ describe("service.sh without launchd", () => {
     expect(script).toContain(`MIN_PASSCODE_LENGTH=${MIN_PASSCODE_LENGTH}\n`)
   })
 
+  it("install gets what voice input needs, and goes on when it cannot (v3.1)", () => {
+    writeFileSync(
+      join(bin, "launchctl"),
+      `#!/bin/bash\necho "$1" >> "${dir}/launchctl.log"\n[ "$1" != print ]\n`
+    )
+    chmodSync(join(bin, "launchctl"), 0o755)
+    const r = service(
+      ["install"],
+      { SPEECH_FAILS: "1", PLATO_TIME_ZONE: "UTC" },
+      `PLATO_PASSCODE=${GOOD}\n`
+    )
+    expect(r.status, r.stderr).toBe(0)
+    expect(existsSync(join(dir, "speech.log"))).toBe(true)
+    expect(r.stderr).toContain("run 'npm run mac:speech'")
+    expect(readlinkSync(join(home, "current"))).toMatch(/^releases\//)
+    expect(readFileSync(join(dir, "launchctl.log"), "utf8")).toContain(
+      "bootstrap"
+    )
+  })
+
   it("install refuses before it builds, downloads or writes anything (D31)", () => {
     const r = service(["install"], {}, "PLATO_PASSCODE=short\n")
     expect(r.status).toBe(1)
     expect(existsSync(home)).toBe(false)
     expect(existsSync(join(dir, "service.log"))).toBe(false)
+    expect(existsSync(join(dir, "speech.log"))).toBe(false)
   })
 
   it("keeps an apostrophe in the passcode, as the launcher reads env as shell (D31)", () => {
