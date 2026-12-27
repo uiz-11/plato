@@ -12,6 +12,8 @@ import type { Db } from "@/lib/db/client"
 import { failIfAsked, stopAt } from "../chat/delete-hooks"
 import { wakeLesson } from "../chat/events"
 
+import { endRecordingsOf } from "../speech/recordings"
+
 import { abortChats } from "./actions"
 
 export interface DeleteAnswer {
@@ -72,6 +74,7 @@ export function deleteSubject(
   // Its work is stopped only once the delete has committed, so a delete that
   // failed leaves it running. Nothing here awaits, so nothing starts between.
   abortChats(lessonIds)
+  endRecordingsOf(lessonIds)
   stopAt("after-commit")
 
   // 3. Its open pages learn of it; Today's stream drops the block.

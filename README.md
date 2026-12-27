@@ -50,6 +50,7 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
 | `PLATO_TEACHER` | no | The name of the Claude Code agent that teaches (`~/.claude/agents/<name>.md`). Small letters, digits, `_` and `-`. Without it a message gets no answer. See **The teacher** under [Always-on service on a Mac](#always-on-service-on-a-mac). |
 | `PLATO_CLAUDE` | no (default `/opt/homebrew/bin/claude`) | The full path of the `claude` program. |
+| `PLATO_SPEECH` | no | For tests: the full path of another speech program, started without the sandbox. The service does not start with it set. |
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests.
 
