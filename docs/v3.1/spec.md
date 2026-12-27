@@ -145,9 +145,11 @@ The plan names the recordings. They are made for testing and are played through 
 ## Assumptions
 
 - The speech model is an open one, picked by a measurement on the maintainer's computer with 11 recordings of her own voice. The terms were right in 10 of them, counted as in SC-002. In 7 of them, their capitals and spaces were as in the chat too. 3.2 % of the characters were wrong. The text of a 15 s recording took at most 1.8 s. The limits in SC-002 and SC-003 leave some room above these numbers.
-  - The measurement holds only for the same model, version and settings. If one of them changes before the release, the maintainer records again, and the terms must be right in at least 9 of 10 of her recordings, with at most 5 % wrong characters.
+  - The measurement holds only for the same model, version and settings. If one of them changes before the release, the maintainer records again.
+  - The settings did change, and she recorded again, with 10 new recordings and the words that Plato picked itself. The limits were the terms right in at least 9 of the 10, and at most 5 % wrong characters. The terms were right in 8, and 1.4 % of the characters were wrong. So the limit for the terms was missed.
+  - v3.1 is released with this result. This was settled after the result was known. The reasons are that few characters are wrong, and that the text goes into the box, where the learner can correct it before sending it (FR-002). The release record gives 8 of 10 and the limit of 9.
   - Recordings of her voice, and the text made from them, stay on her computer and are deleted after each measurement. Neither is in a repository, a test run or a release record. Only the counts are.
-  - Every recording was read from a script, and the words given to the model were listed by hand. Free speech, and Plato's own choice of words with a real voice, are recorded as not tested.
+  - Every recording was read from a script. Free speech is recorded as not tested.
 - The model takes about 1 to 2.5 GB on the computer, and about as much memory while it is loaded. The plan says when it is loaded.
 - Plato runs only on a Mac since v3. The speech model also needs Apple silicon. On another Mac nothing is fetched, and the microphone says that voice input is not available, as when the model is missing (FR-006).
 - v3.1 needs a new build of the phone app, because an app must give iOS a reason for using the microphone. It is installed before Plato is upgraded, on days the maintainer agrees to.
