@@ -14,7 +14,15 @@ import {
   type Allows,
 } from "./microphone"
 import { notShown } from "./not-shown"
-import { speechDoes, speechEnv, speechGot, type SpeechDoes } from "./speech"
+import {
+  speechDoes,
+  speechEnv,
+  speechGot,
+  spokenDoes,
+  spokenPids,
+  type SpeechDoes,
+  type SpokenDoes,
+} from "./speech"
 import { AUTH, chatServer, newChat, post } from "./v3-harness"
 import { proxy } from "./v3-proxy"
 
@@ -208,6 +216,70 @@ test.describe("the text in the box (SC-001)", () => {
       )
     ).toBeLessThanOrEqual(1)
   })
+})
+
+test.describe("when nobody is heard (T008)", () => {
+  const NOBODY = "No sound yet. Check your microphone."
+
+  /** Taps, and gives when listening began. */
+  async function listen(page: Page, chat: string, does: SpokenDoes) {
+    spokenDoes(chat, does)
+    await microphone(page).click()
+    await expect(line(page)).toHaveText(LISTENING)
+    return Date.now()
+  }
+  const since = (t: number) => Date.now() - t
+  const gone = async (chat: string) =>
+    expect
+      .poll(() => spokenPids(chat).some(alive), { timeout: 1000 })
+      .toBe(false)
+
+  test("says so after 5 s, goes on listening, and the line goes when somebody is heard @webkit", async ({
+    page,
+  }) => {
+    const { id } = await open(page, { does: { text: "One." } })
+    const from = await listen(page, id, { after: 9 })
+    await expect(reason(page)).toHaveText(NOBODY, { timeout: 8000 })
+    expect(since(from)).toBeGreaterThan(4500)
+    expect(since(from)).toBeLessThan(6500)
+    await expect(line(page)).toHaveText("Listening 0:07")
+    await expect(reason(page)).toHaveCount(0, { timeout: 6000 })
+    expect(since(from)).toBeGreaterThan(8500)
+    await expect(line(page)).toHaveText(LISTENING)
+    await microphone(page).click()
+    await expect(box(page)).toHaveValue("One.")
+    await gone(id)
+  })
+
+  test("goes when listening stops, and the text still comes", async ({
+    page,
+  }) => {
+    const { id } = await open(page, { does: { text: "One.", afterMs: 1000 } })
+    await listen(page, id, { never: true })
+    await expect(reason(page)).toHaveText(NOBODY, { timeout: 8000 })
+    await microphone(page).click()
+    await expect(line(page)).toHaveText("Transcribing…")
+    await expect(reason(page)).toHaveCount(0)
+    await expect(box(page)).toHaveValue("One.")
+    await gone(id)
+  })
+
+  const quiet: [string, SpokenDoes][] = [
+    ["somebody is heard at 2 s", { after: 2 }],
+    ["the listener fails at its start", { fail: "start" }],
+    ["the listener hangs", { hang: true }],
+  ]
+  for (const [when, does] of quiet)
+    test(`says nothing when ${when}`, async ({ page }) => {
+      const { id } = await open(page, { does: { text: "One." } })
+      await listen(page, id, does)
+      await expect(line(page)).toHaveText("Listening 0:08", { timeout: 12_000 })
+      await expect(reason(page)).toHaveCount(0)
+      await microphone(page).click()
+      await expect(box(page)).toHaveValue("One.")
+      expect(spokenPids(id)).toHaveLength(1)
+      await gone(id)
+    })
 })
 
 test.describe("when talking cannot work (SC-005)", () => {
