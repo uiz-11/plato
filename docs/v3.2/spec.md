@@ -56,17 +56,20 @@ As a learner, I want the page to change when I press, so that I know that Plato 
 
 - **FR-001** — The teacher MUST be able to give 2 to 4 options with the question that ends its answer.
   - Plato adds **Not sure** after them. It does not count as one of the 4. It is sent in the language that Plato has at that moment, and stays so in the chat.
-  - An option is plain text without line breaks, at most 40 wide: 40 letters, or 20 Chinese characters. On a narrow screen a long option may take two lines. It is never cut.
+  - An option is plain text without line breaks, at most 40 wide: 40 letters, or 20 Chinese characters. A long option takes as many lines as it needs. It is never cut, also when it is one long word.
   - Plato refuses options that are empty, too wide, the same as another one, or the same as **Not sure** in English or Chinese. The teacher can then write the question again.
 - **FR-002** — Pressing an option MUST send it at once as the learner's message, with the option's whole text. What is in the box stays there.
-  - Options show when the teacher's answer is complete, not while it is being written.
-  - An option can be pressed when a message can be sent (v3 FR-003).
+  - Options show when the teacher's answer is complete, not while it is being written. An answer that was stopped or that failed shows none, also when the teacher had already given them. After **Try again**, only the options of the new answer count.
+  - When the options show, a chat that is following the answer scrolls to show them. It never scrolls past the point where the learner's message is at the top of the screen. A chat that is not following does not move.
+  - An option can be pressed when a message can be sent (v3 FR-003). At every other time the options look like they cannot be pressed. Examples are a message that is being sent, a picture that is being added, and, when v3.1 is there, Plato listening or making the text (v3.1 FR-001).
   - The learner can always type an answer instead.
 - **FR-003** — Options MUST be open only while no message follows their question. After that they cannot be pressed.
   - Once the learner's message is in the chat, pressed or typed, the options fold into one line that gives their number, **Not sure** included. When the message is not sent, they stay open.
   - The learner can open the line to read all the options, and close it. The one that was pressed is marked as chosen. Opening it sends nothing.
   - When a chat is opened, every answered question is folded.
-  - When the options fold, the question stays where it is on the screen. If the learner's message would then be out of view, the chat scrolls just enough to show it. The teacher's answer fills the space below. When it needs more, the chat follows it as before.
+  - After a press, **Not sure** stays in the language in which it was sent.
+  - One device presses an option and another sends a typed message at the same moment. The first one counts. A typed message that came second stays in its box. An option that came second is not marked.
+  - When the options fold, the question stays where it is on the screen. If the learner's message would then be out of view, the chat scrolls just enough to show it. This also holds for a typed answer, when the phone's keyboard closes. The teacher's answer fills the space below. When it needs more, the chat follows it as before. When the keyboard opens or the phone is turned, the empty space gets smaller first, and the learner's message stays in view.
 - **FR-004** — When the learner pressed an option, Plato MUST give the teacher the question, all its options, and the one that was pressed. For **Not sure**, it says that the learner does not know. The chat shows only the option's text.
   - When the teacher looks back at earlier messages (v3 FR-009), a question comes with its options and the one that was pressed. So it can understand a typed answer such as "the second one" on a later day.
 - **FR-005** — Plato MUST NOT say or show whether an option is right. The teacher does that in its answer.
@@ -74,11 +77,13 @@ As a learner, I want the page to change when I press, so that I know that Plato 
 #### Changing pages
 
 - **FR-006** — When the learner opens a chat or goes back to Subjects, the frame of the new page MUST show within 0.1 s, even when its content is not there yet.
+  - Making a subject stays as in v3 until the subject is made. The 0.1 s then counts from that moment.
   - The frame of a chat holds the subject's name and the box. The learner can type in the box once the messages are there.
   - The frame alone does not say that the page is loading. When the content takes longer, a loading state shows in its place. Content that comes quickly shows without it. The wireframes set the time.
   - When the content comes, the page does not jump. A chat is at its latest messages (v3 FR-002).
   - The learner can go back before the content is there.
   - When Plato cannot be reached, or does not answer within 5 s, the page says so. The content shows by itself when Plato answers again.
+  - The phone app keeps its own page for a computer that does not answer (v1.6 FR-006). That page then covers this one, and the learner presses **Try again**.
 
 #### Words
 
@@ -104,10 +109,14 @@ All with the scripted teacher, in Chromium and WebKit, on the computer and at 39
   - The teacher's record holds the question, all options and the pressed one. For **Not sure** it holds that the learner does not know. For a typed answer it holds none of this.
   - In a new session the teacher looks back. It gets the question with all its options, also when the answer was typed, and the pressed one when there is one.
   - An answer is held after its question and before its end. No option shows. When the answer ends, all of them show and can be pressed.
+  - The teacher gives options, and the answer is then stopped, and in another run made to fail. No option shows, also after a reload. **Try again** gives an answer with other options: only those show, and one can be pressed.
+  - A typed message is held while it is being sent, and in another run a picture is held while it is being added. The options look like they cannot be pressed, and a press does nothing. When it is over, and no message follows the question, they can be pressed.
+  - **Not sure** is sent in Chinese, and Plato is then set to English. The opened options show it as in the message.
 - **SC-003** — After a press, and after a typed answer, no option of that question can be pressed, also after a reload and on a second device. The options are folded into one line with the right number, for 2, 3 and 4 options. Opened, they are all there, and the pressed one is marked. After a typed answer none is marked. No option is marked as right or wrong.
   - Opening and closing the line sends nothing and calls no teacher.
-  - In a chat longer than the screen, at its end, the question does not move when an option is pressed, nor while a short answer comes. A long answer is followed to its end. When the learner scrolled up before the press, their message is whole on the screen after it.
-- **SC-004** — One message and one call result from each of these: two quick presses on one option, the same option pressed on two devices, two different options pressed on two devices, and a press whose answer is lost and which is then repeated. Both devices then mark the same option.
+  - In a chat longer than the screen, at its end, the question does not move when an option is pressed, nor while a short answer comes. A long answer is followed until the learner's message is at the top of the screen, as before. When the learner scrolled up before the press, their message is whole on the screen after it. On the phone, the keyboard is opened right after a press: the learner's message is still whole above the box.
+  - A long answer ends with options. In a chat that follows it, the learner's message is at the top of the screen at most, and the answer can be read from its start. In a chat that was scrolled up, nothing moves.
+- **SC-004** — One message and one call result from each of these: two quick presses on one option, the same option pressed on two devices, two different options pressed on two devices, an option pressed on one device while a typed message is sent on the other (each one first in turn), and a press whose answer is lost and which is then repeated. Both devices then mark the same option, or none when the typed message was first. A typed message that was second is still in its box.
 - **SC-005** — Plato is unreachable at a press: the page says so within the time of **Send**, no message shows as sent, the options stay open, and one can be pressed when Plato is back. The teacher is made to fail after a press: **Try again** gives an answer, and the option is in the chat once.
 - **SC-006** — Each option is reached and pressed with the keyboard. A screen reader reads the question, the options as buttons, and which one is chosen. It reads whether the line is open or folded. On the phone, each option and the line can be pressed over a height of at least 44 pt.
 - **SC-007** — Plato's answer is held for 3 s. A chat is opened, and the Subjects page is gone back to, 20 times each. The frame shows within 0.1 s of the press every time. The loading state shows later, and the content after the hold. With no hold, the loading state does not show.
@@ -116,6 +125,7 @@ All with the scripted teacher, in Chromium and WebKit, on the computer and at 39
   - Plato does not answer for 8 s: the page says so after 5 s, and not before. Then Plato answers, and the content shows with nothing pressed.
   - The request is refused at once: the page says that Plato cannot be reached, in the frame or on the whole page.
   - The request is lost on the way while Plato works: the page says so after 5 s, and the content then shows with nothing pressed.
+  - The phone app in the Simulator, with nothing answering: the app's own page comes. Plato answers again, and **Try again** opens the page the learner was going to, or the one before it.
 - **SC-008** — A copy of v3 data is upgraded. Every message is as before, and a new question with options works. A backup restored into the new version holds the options and which ones were pressed.
 - **SC-009** — The new words pass the check of v2.1 SC-006.
 
