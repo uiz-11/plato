@@ -20,21 +20,22 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - A backup made with options and presses is restored with all of them. A copy of v3 data opens with every message as before.
 - [ ] T002 [US1] A press, and what the teacher gets (plan: [A press](plan.md#a-press), [What the teacher gets](plan.md#what-the-teacher-gets)). Needs T001. Settle in `decisions.md` before the code, so that T003 can start on them: the fields of a press and of each answer. Verify:
   - The lines of SC-002 on the teacher's record and on looking back, for each option, **Not sure** and a typed answer.
-  - SC-004 on the server: each pair at the same moment, each one first in turn, 20 times, gives one message and one call of the teacher.
+  - SC-004 on the server: each pair at the same moment, each one first in turn, 20 times, gives one message and one call of the teacher. The same press sent again with its id gives no second message.
   - An option of another chat, an `index` that is not there, and a press after a learner's message are each refused, and nothing is saved.
   - A press that the teacher failed to answer is in `unanswered` with its question and options.
   - An address in an option that was pressed is not opened by `read_page`. The same address typed by the learner is.
 - [ ] T003 [US1] Options on the page, and the field for the teacher (plan: [What the page shows](plan.md#what-the-page-shows), [The question stays where it is](plan.md#the-question-stays-where-it-is)). Needs T002. It starts with the try the plan names. Settle in `decisions.md` before the code: how the space is made, and the final words of the field. Verify, in Chromium and WebKit, on the computer and at 390 and 320 px:
   - SC-001's options are shown as wireframes A and E say. SC-002's lines on the page, SC-003, SC-004 on two devices, SC-005, SC-006, and SC-009 for the new words but those of T004.
   - SC-003's lines on the keyboard, in the Simulator.
-  - A press and a typed answer in a chat of 200 messages, at its end: the question moves by at most 1 px in every frame.
+  - A press and a typed answer in a chat of 200 messages, at its end, with 4 options of 40 wide at 320 px, where folding takes away the most: the question moves by at most 1 px. Its place is read in every `requestAnimationFrame` from before the press until 1 s after the answer's end. The test first shows that the content without the space got shorter by more than 100 px. Without the space the test fails.
+  - SC-004's two quick presses on one option, and the press whose answer is lost and which is then repeated.
   - If v3.1 is merged: options cannot be pressed while Plato listens or makes the text. If it is not, v3.1's last task gets this line.
   - The teacher's tool names the field, with the limits of FR-001 in it. A test compares the numbers in its words with those the check uses.
 
 ## Phase 2 — Changing pages
 
 - [ ] T004 [P] [US2] The cover (plan: [Changing pages](plan.md#changing-pages)). Settle in `decisions.md` before the code: which parts the pages and the frames share, and how a change that is under way is dropped. Verify, in Chromium and WebKit, on the computer and at 390 and 320 px:
-  - Every line of SC-007 but the one on the phone app. Its times are taken 20 times on a computer that runs nothing else, and are written in the pull request. CI checks the order of what shows, not the times.
+  - Every line of SC-007 but the one on the phone app. Its times are taken 20 times on a computer that runs nothing else, and are written in the pull request. CI has wide limits instead, with the answer held for 3 s: the frame shows within 1 s of the press, and the loading state after the frame and before the content. That no loading state shows without a hold is checked only on that computer, since a slow CI could rightly show it.
   - The browser's back needs an answer from Plato only when this tab does not have the page yet. So SC-007's 10 runs with it start from a chat that was reloaded. In 10 more runs without a reload, the subjects themselves show within 0.1 s, also with the answer held.
   - The browser's forward to a chat, with the answer held for 3 s: the frame, then the loading state, then the content.
   - A new subject: the page stays as it is until Plato has made it, then the frame shows.
@@ -50,7 +51,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - On the maintainer's computer, while it is not busy: the time to the new page and to its content, with the version it runs and with this one.
   - A backup, and then the upgrade.
   - Recorded as not tested: a real iPhone, and how well a real teacher uses options.
-  - After the first real lessons, QA counts from the chat: how many questions had options, and in how many the right one was the longest. Only the counts are written down.
+  - After the first real lessons, the teacher counts in the chats it taught, if the maintainer agrees to it: how many questions had options, and in how many the right one was the longest. Nobody else reads them, and only the counts are written down.
 
 ## Dependencies
 
