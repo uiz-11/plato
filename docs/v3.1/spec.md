@@ -56,6 +56,7 @@ As a learner, I want to know at once when Plato cannot hear me, so that I can ty
 - **FR-001** — A chat MUST have a microphone in its box, on the computer and in the phone app.
   - One tap starts listening, and a second tap stops it. While Plato listens, it shows for how long.
   - Listening stops by itself after 2 minutes. The text of those 2 minutes goes into the box.
+  - When no sound comes in the first 5 s of listening, Plato says so and asks the learner to check the microphone. It goes on listening. The line goes as soon as a sound comes, or when listening stops. A pause after a sound does not bring it. A learner who thinks for 5 s before the first word sees it too, and this is accepted.
   - After listening, Plato makes the text. Until the text is in the box, the learner cannot send and the microphone does not start again. They can type the whole time.
   - In the phone app, the screen stays on until the text is in the box. Otherwise the phone could lock itself while the learner talks, and what was said would be lost.
 - **FR-002** — What the learner said MUST go into the box as text. Plato never sends it by itself.
@@ -129,6 +130,8 @@ The plan names the recordings. They are made for testing and are played through 
   - In the phone app, leaving the chat by the swipe of FR-010 does the same as leaving it by the arrow.
   - On the computer, another window is opened while Plato listens: the text holds what was said before and after.
 - **SC-006** — Listening stops by itself between 1:59 and 2:01, and the text shows. In the phone app, the setting that keeps the screen on is on from the first tap until the text shows, and off after that. It is also off after each reason of FR-006.
+  - A silent recording is played: the line of FR-001 about the missing sound shows between 5 and 6 s after listening started, once, and Plato still listens. In one run speech follows at 8 s. The line is gone within 0.5 s of it, and the text of the speech goes into the box. In another run listening is stopped: the line is gone, and Plato says that nothing was heard.
+  - Speech that starts at 1 s and at 4 s, also quiet speech, does not bring the line. Nor does a pause of 10 s after it. The plan sets how loud a sound must be.
   - The test hook takes the microphone away while Plato listens, as a call does. Listening stops, and what was said so far shows in the box.
   - The subject is deleted on another device while Plato listens. Listening stops within 20 s, and no text is made.
 - **SC-007** — While the scripted teacher writes, a recording is played and its text shows in the box. It can be sent once the teacher has finished. Listening goes on after **Stop**, after the teacher finishes and after the teacher fails.
