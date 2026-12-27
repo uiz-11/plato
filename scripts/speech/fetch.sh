@@ -22,7 +22,8 @@ checksum() { shasum -a 256 | cut -d' ' -f1; }
 
 # get <address> <checksum> <file>
 get() {
-  curl -fL --retry 3 --progress-bar -o "$3" "$1" || die "could not download $1"
+  # A download that stops coming fails, so that an upgrade can go on.
+  curl -fL --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time 60 --progress-bar -o "$3" "$1" || die "could not download $1"
   [ "$(checksum <"$3")" = "$2" ] || { rm -f "$3"; die "$1 has the wrong checksum"; }
 }
 
