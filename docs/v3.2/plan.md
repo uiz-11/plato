@@ -92,12 +92,12 @@ Serves FR-006.
 
 Tried on Next.js 16.4.6 with fake data, in Chromium and WebKit at 390 px:
 
-| What                                                            | Result                                                                              |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| A press on a link (a cover in the link itself)                  | the frame after 3 to 9 ms, the content as soon as today                             |
-| Back to a page left in this tab, also after 40 s                | the page itself after 4 to 18 ms, from Next.js's own cache, with no request         |
-| Forward to a chat, or back after a reload, the answer held 3 s   | the frame after 1 to 16 ms, the content right after the hold                        |
-| The request lost                                                | the frame stays, so the cover needs its own way out (below)                         |
+| What                                                           | Result                                                                      |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| A press on a link (a cover in the link itself)                 | the frame after 3 to 9 ms, the content as soon as today                     |
+| Back to a page left in this tab, also after 40 s               | the page itself after 4 to 18 ms, from Next.js's own cache, with no request |
+| Forward to a chat, or back after a reload, the answer held 3 s | the frame after 1 to 16 ms, the content right after the hold                |
+| The request lost                                               | the frame stays, so the cover needs its own way out (below)                 |
 
 An iPhone was not measured.
 
