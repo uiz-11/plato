@@ -62,13 +62,13 @@ const CASES = [
     name: "an unknown address",
     path: "/no-such-page-v21",
     en: "Page not found · Plato",
-    zh: "找不到页面 · Plato",
+    zh: "未找到页面 · Plato",
   },
   {
     name: "an unknown chat",
     path: "/chat/no-such-chat-v21",
     en: "Page not found · Plato",
-    zh: "找不到页面 · Plato",
+    zh: "未找到页面 · Plato",
   },
 ] as const
 

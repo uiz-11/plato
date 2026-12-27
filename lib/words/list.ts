@@ -610,11 +610,11 @@ export const LIST = {
     "That passcode isn’t right.",
     "密码错误"
   ),
-  "notFound.pageNotFound": line("Title", "Page not found", "找不到页面"),
+  "notFound.pageNotFound": line("Title", "Page not found", "未找到页面"),
   "notFound.theresNothingAtThisAddress": line(
     "Sentence",
     "There’s nothing at this address.",
-    "这个地址没有内容，可能是链接错了。"
+    "该地址没有内容，请检查链接。"
   ),
   "notFound.backToToday": line("Button", "Back to Today", "返回首页"),
   "notFound.sessionNotFound": line(
@@ -633,7 +633,7 @@ export const LIST = {
   "tabTitle.pageNotFoundPlato": line(
     "Title",
     "Page not found · Plato",
-    "找不到页面 · Plato"
+    "未找到页面 · Plato"
   ),
   "tabTitle.subject": fn(
     "Title",
@@ -811,6 +811,7 @@ export const LIST = {
   "subjects.diagram": line("State", "Diagram", "图示"),
   "subjects.formula": line("State", "Formula", "公式"),
   "subjects.code": line("State", "Code", "代码"),
+  "subjects.table": line("State", "Table", "表格"),
   "names.addPictures": line("Button", "Add pictures", "添加图片"),
   "names.removePicture": line("Button", "Remove picture", "移除图片"),
   "names.openPicture": line("Button", "Open picture", "查看图片"),

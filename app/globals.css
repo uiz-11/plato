@@ -237,6 +237,9 @@
    its own 12 px with 19.5 px lines and 12 px inside on every side. */
 .plato-prose :not(pre) > code {
   @apply rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.85em];
+  /* On two lines, each part has its own round corners and room at the ends. */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .plato-prose pre {
   @apply my-4 rounded-md bg-muted p-3 font-mono text-xs leading-relaxed;

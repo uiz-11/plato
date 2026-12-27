@@ -131,3 +131,47 @@ describe("the teacher's tables (v3 FR-004)", () => {
     )
   })
 })
+
+describe("the last characters of a line of Chinese", () => {
+  const kept = (s: string) =>
+    [
+      ...html(s).matchAll(/<span class="whitespace-nowrap">([^<]*)<\/span>/g),
+    ].map(([, words]) => words)
+
+  it("keeps the last two of a paragraph, an item, a heading and a cell", () => {
+    expect(kept("第一段说完了。\n\n你说说看：在哪上？")).toEqual([
+      "完了。",
+      "哪上？",
+    ])
+    expect(kept("## 先看这里")).toEqual(["这里"])
+    expect(kept("1. 直接复制\n2. 外面的\n   - 里面的")).toEqual([
+      "复制",
+      "面的",
+      "面的",
+    ])
+    expect(kept("- 第一条\n\n- 第二条")).toEqual(["一条", "二条"])
+    expect(kept("| 名字 | 什么时候 |\n|-|-|\n| 日食 | 在新月 |")).toEqual([
+      "名字",
+      "时候",
+      "日食",
+      "新月",
+    ])
+  })
+
+  it("goes into bold words, and changes no word", () => {
+    expect(html("记住：**不能再用了**")).toContain(
+      '<strong>不能再<span class="whitespace-nowrap">用了</span></strong>'
+    )
+  })
+
+  it("leaves English, code, formulas and a long run of marks alone", () => {
+    for (const s of [
+      "The end of it.",
+      "看 `变量名`",
+      "```\n一段代码\n```",
+      "看 $$x$$",
+      `真的${"！".repeat(200)}`,
+    ])
+      expect(kept(s), s).toEqual([])
+  })
+})

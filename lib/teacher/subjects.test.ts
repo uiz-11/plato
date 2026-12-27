@@ -159,17 +159,17 @@ describe("the list of subjects (T008)", () => {
     })
   })
 
-  it("reads a table as its words, with no | (FR-004)", () => {
+  it("leaves a table out and shows the words around it (FR-004)", () => {
     chat("a")
     answer(
       "a",
       turnOf("a"),
       1,
-      "| Type | Fits |\n|---|---|\n| **String** | text you change |\n| a\\|b | 2 | extra |"
+      "Side by side:\n\n| Type | Fits |\n|---|---|\n| **String** | text you change |\n\nWhich one?"
     )
     expect(only()).toEqual({
       by: "teacher",
-      text: "Type Fits String text you change a|b 2 extra",
+      text: "Side by side: Which one?",
     })
   })
 
@@ -189,6 +189,7 @@ describe("the list of subjects (T008)", () => {
     ["diagram", "diagram" as const, "boxes"],
     ["code", "text" as const, "```rust\nfn main() {}\n```"],
     ["formula", "text" as const, "$$\nx = 1\n$$"],
+    ["table", "text" as const, "| Type | Fits |\n|---|---|\n| `half` | $$n$$ |"],
   ])("says %s when the answer has no words", (word, kind, text) => {
     chat("a")
     const before = turnOf("a")

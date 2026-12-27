@@ -340,8 +340,15 @@ export function ChatPage({
           about={
             <>
               {w["subjects.itsChatAndPictures"]}
-              {language === "en" && " "}
-              {w["subjects.memoryNotAffected"]}
+              {/* In Chinese the second sentence stays whole: it goes to a line
+                  of its own when it does not fit after the first. */}
+              {language === "en" ? (
+                <> {w["subjects.memoryNotAffected"]}</>
+              ) : (
+                <span className="inline-block">
+                  {w["subjects.memoryNotAffected"]}
+                </span>
+              )}
             </>
           }
           page={`/chat/${chatId}`}

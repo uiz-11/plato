@@ -171,7 +171,7 @@ test("the language and the words come from the server, with no script run", asyn
   for (const path of ["/chat/no-such-chat", "/nowhere"]) {
     const none = await page.context().request.get(`${w.url}${path}`)
     expect(none.status(), path).toBe(404)
-    expect(await none.text(), path).toContain("找不到")
+    expect(await none.text(), path).toContain("未找到页面")
   }
   w.language("en")
   const back = await page.context().request.get(`${w.url}/`)
@@ -186,7 +186,7 @@ test("the tab title of each page, and the names a screen reader says", async ({
   for (const [path, title] of [
     ["/", "Plato"],
     ["/settings", "设置 · Plato"],
-    ["/nowhere", "找不到页面 · Plato"],
+    ["/nowhere", "未找到页面 · Plato"],
   ]) {
     await page.goto(`${w.url}${path}`)
     await expect(page, path).toHaveTitle(title)
