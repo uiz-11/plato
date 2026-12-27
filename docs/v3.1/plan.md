@@ -118,8 +118,6 @@ Serves FR-010. iOS has a gesture of its own for this, in which the page follows 
 
 Mends v3 in the phone app. Seen on the maintainer's phone each time the keyboard closes: the box goes from two rows to one while the keyboard is still up; then it is at the bottom of the screen at once, behind the keyboard; and the bar iOS puts above the keyboard stays there for about 0.3 s more. So the box seems to jump twice. It should go down with the keyboard in one movement and never be behind it.
 
-The new app also leaves out the bar that iOS puts above the keyboard, with its arrows and check mark. A tap on the chat closes the keyboard, as it does now, and so does a drag that starts in the chat and goes down into the keyboard, as in other chat apps.
-
 The page's lower edge is tied to the keyboard in `PlatoViewController`, and the page looks at the focus for its rows and the space below the box. That these two cause it is read from the code, not yet reproduced. The way to mend it is settled in `decisions.md` once it is.
 
 ### Upgrade and going back
@@ -168,6 +166,7 @@ No part of v3.1 is merged before v3's next update is out, the phone app's includ
 - The first recording after the computer starts, and after macOS is updated.
 - Whether the program can use the graphics chip when a LaunchAgent starts it (T001).
 - Whether the tab's `sessionStorage` is still there after iOS has closed the page's content (T004).
+- Whether the bar above the keyboard stays. It changes how the app looks, so it waits for a picture of both (T005).
 - Not tested before the release: a real phone's microphone, a real call, and free speech.
 
 The order of work is in [tasks.md](tasks.md).
