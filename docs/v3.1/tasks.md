@@ -51,13 +51,17 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The program gets sound from the app: 16 kHz, one channel, 16 bits, and its length within 0.2 s of the time listened. The Simulator cannot be given a known sound, so whether it is the right one is recorded as not tested.
   - SC-001 and SC-005 in the app, but its line on the swipe, which is T007's. Each way of leaving shows "Voice input was interrupted." once, also after iOS closed the page's content.
   - Against v3 every UI test passes and the screenshots at both widths equal the present app's.
-- [ ] T005 [P] The box when the keyboard closes (plan: [The box when the keyboard closes](plan.md#the-box-when-the-keyboard-closes)). Reproducing it and choosing the way can start now; whether the bar above the keyboard stays is settled first, with a picture of both. Settle in `decisions.md` before the code: the way, and which part is the page's and which the app's. Verify, in the Simulator, frame by frame from a recording, by the time of each frame, with a home bar and without:
-  - The recording of the app of v3 shows the box behind the keyboard; the same check on the new app does not. While the keyboard closes, the box is never covered and never moves up, and once it is gone the box does not move. Here the keyboard includes its bar, if the bar stays, from the upper edge of the bar's buttons.
+- [ ] T005 [P] The box when the keyboard closes (plan: [The box when the keyboard closes](plan.md#the-box-when-the-keyboard-closes)). Reproducing it and choosing the way can start now. Settle in `decisions.md` before the code: the way, and which part is the page's and which the app's. Verify, in the Simulator, frame by frame from a recording, by the time of each frame, with a home bar and without:
+  - The recording of the app of v3 shows the box behind the keyboard; the same check on the new app does not. While the keyboard closes, the box is never covered and never moves up, and once it is gone the box does not move. One exception: when a drag lets go and closes the keyboard, the box may be missing or still on its way for up to 0.2 s after the keyboard is gone. In the recording of v3 the keyboard includes its bar, from the upper edge of the bar's buttons.
   - The box goes down with the keyboard. In every frame its lower edge is near the higher of two places on the screen: the top of the keyboard, and where the box comes to rest. How many points above it may be is settled in `decisions.md` from a first recording, before the code; it is at most a third of the keyboard's height.
   - The same with text in the box, with five lines, with a picture, while the teacher writes, and when **Send** closes the keyboard.
   - The keyboard opening is as in v3: the last line stays above it, and a chat scrolled up does not jump.
   - The new app is installed before Plato is upgraded: with the page of v3 it is no worse than the app of v3.
   - A keyboard of another maker is recorded as not tested if the Simulator cannot have one.
+  - The bar above the keyboard does not show, in a chat and on the page that asks for the passcode. The same check finds it in the app of v3. The box is 8 above the open keyboard.
+  - With text in the box, a tap on the teacher's words, on the learner's, on an empty place and on the title each closes the keyboard, and so does a tap in an empty chat. The text is still there.
+  - A drag from the chat into the keyboard closes it, and the text is still there. During the drag the box goes with the keyboard and is never covered. When the finger lets go half-way, both come back up or both go down, never one alone. A drag up or down that stays inside the chat scrolls it and leaves the keyboard open.
+  - `KeyboardTests` closes the keyboard by a tap on the page, not by the check mark. Its comment on the form toolbar goes too.
 - [ ] T007 The swipe back in the phone app (plan: [The swipe back](plan.md#the-swipe-back)). Needs T005, which changes the same files, and T003 for its line on listening. It holds back no other task: when it is late, it goes into the next phone app. Settle in `decisions.md` before the code: the system's own gesture or one of the app's, from a trial of both; and how the app knows that something covers the arrow. If the page will not follow the finger, a recording is shown before the code. Verify, in the Simulator:
   - SC-010, and SC-005's line on leaving by the swipe.
   - A finger that goes out and comes back before it lets go leaves the page as it was. XCTest's public calls drag in one line only; one of its private calls, in the test target alone, can turn. The way is written in `decisions.md`. If it does not give the same result 10 times out of 10, this is recorded as not tested, as the spec says.
@@ -82,6 +86,6 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | T002 | T001's decisions; T001, to merge                  |
 | T003 | T002                                              |
 | T004 | v3 T013, to merge; T003 for its lines on the chat |
-| T005 | the bar settled; v3 T013, to merge                |
+| T005 | v3 T013, to merge                                 |
 | T006 | T001–T005, days the maintainer agrees to          |
 | T007 | T003, T005                                        |
