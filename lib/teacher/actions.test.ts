@@ -643,6 +643,17 @@ describe("a question's options (v3.2 T001)", () => {
     return id
   }
 
+  it("takes no piece after them", async () => {
+    const id = chat()
+    await answer(id, "one", {
+      steps: [
+        ask("a", "b"),
+        { tool: "write_page", args: { type: "text", text: "more" } },
+      ],
+    })
+    expect(kinds(id)).toEqual(["text", "question", "options"])
+  })
+
   it("is passed over by the list of subjects", async () => {
     await asked()
     expect(listSubjects(db)[0].last).toEqual({

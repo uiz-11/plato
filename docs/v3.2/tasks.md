@@ -17,13 +17,14 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Options on a piece that is not a question are refused, and so is any piece after a question with options.
   - An answer that ends well has one `options` entry, after its question (in the database a `question` row, decisions D6). One that is stopped, that fails, or whose Plato is killed before its end has none. After **Try again** only the new answer has one.
   - The list of subjects shows the question as its last line.
-  - A backup made with options and presses is restored with all of them. A copy of v3 data opens with every message as before.
+  - A backup made with options is restored with all of them. A copy of v3 data opens with every message as before.
 - [ ] T002 [US1] A press, and what the teacher gets (plan: [A press](plan.md#a-press), [What the teacher gets](plan.md#what-the-teacher-gets)). Needs T001. Settle in `decisions.md` before the code, so that T003 can start on them: the fields of a press and of each answer. Verify:
   - The lines of SC-002 on the teacher's record and on looking back, for each option, **Not sure** and a typed answer.
   - SC-004 on the server: each pair at the same moment, each one first in turn, 20 times, gives one message and one call of the teacher. The same press sent again with its id gives no second message.
   - An option of another chat, an `index` that is not there, and a press after a learner's message are each refused, and nothing is saved.
   - A press that the teacher failed to answer is in `unanswered` with its question and options.
   - An address in an option that was pressed is not opened by `read_page`. The same address typed by the learner is.
+  - A backup made with presses is restored with all of them.
 - [ ] T003 [US1] Options on the page, and the field for the teacher (plan: [What the page shows](plan.md#what-the-page-shows), [The question stays where it is](plan.md#the-question-stays-where-it-is)). Needs T002. It starts with the try the plan names. Settle in `decisions.md` before the code: how the space is made, and the final words of the field. Verify, in Chromium and WebKit, on the computer and at 390 and 320 px:
   - SC-001's options are shown as wireframes A and E say. The folded line, the pressed option, the touch area and the focus after a press are as B says. SC-002's lines on the page, SC-003, SC-004 on two devices, SC-005, SC-006, and SC-009 for the new words but those of T004.
   - SC-003's lines on the keyboard, in the Simulator.
