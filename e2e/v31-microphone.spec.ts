@@ -337,6 +337,45 @@ test.describe("when talking cannot work (SC-005)", () => {
     await expect(reason(page)).toHaveCount(0)
   })
 
+  test("a picture that is added, pasted or removed takes the reason away", async ({
+    page,
+  }) => {
+    await open(page, { does: { text: "" } })
+    const nothingHeard = async () => {
+      await talk(page)
+      await microphone(page).click()
+      await expect(reason(page)).toHaveText("Nothing was heard.")
+    }
+    await nothingHeard()
+    await addPicture(page)
+    await expect(reason(page)).toHaveCount(0)
+
+    await nothingHeard()
+    await box(page).evaluate(
+      (el, bytes) => {
+        const data = new DataTransfer()
+        data.items.add(
+          new File([new Uint8Array(bytes)], "b.png", { type: "image/png" })
+        )
+        el.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: data,
+            bubbles: true,
+            cancelable: true,
+          })
+        )
+      },
+      [...png(30, 40)]
+    )
+    await expect(inBox(page)).toHaveCount(2)
+    await expect(reason(page)).toHaveCount(0)
+
+    await nothingHeard()
+    await page.getByRole("button", { name: "Remove picture" }).first().click()
+    await expect(inBox(page)).toHaveCount(1)
+    await expect(reason(page)).toHaveCount(0)
+  })
+
   test("a picture that is refused late takes the reason away", async ({
     page,
   }) => {
