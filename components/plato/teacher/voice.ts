@@ -17,6 +17,8 @@ export interface VoiceView {
   seconds: number
   /** The line above the box. */
   reason: VoiceReason | null
+  /** Listening, and nobody has been heard in 5 s of sound or more. */
+  silent: boolean
 }
 
 /** What it needs of the page. */
@@ -42,6 +44,8 @@ const MAX_PART = (256 * 1024) / 2
 export const MAX_SECONDS = 120
 const ANSWER_MS = 5_000
 const FIRST_SOUND_MS = 5_000
+/** Of sound with nobody heard, before the learner is told. */
+const SILENT = 5 * RATE
 export const TEXT_MS = 30_000
 
 interface Run {
@@ -51,6 +55,8 @@ interface Run {
   sound: Int16Array[]
   waiting: number
   heard: number
+  /** Samples that have been sent. */
+  sent: number
   /** The number of the next part. */
   part: number
   sending: boolean
@@ -59,7 +65,12 @@ interface Run {
   timer?: ReturnType<typeof setTimeout>
 }
 
-const OFF: VoiceView = { phase: "off", seconds: 0, reason: null }
+const OFF: VoiceView = {
+  phase: "off",
+  seconds: 0,
+  reason: null,
+  silent: false,
+}
 
 export class Voice {
   private view = OFF
@@ -122,6 +133,7 @@ export class Voice {
       sound: [],
       waiting: 0,
       heard: 0,
+      sent: 0,
       part: 0,
       sending: false,
       stopped: false,
@@ -187,7 +199,7 @@ export class Voice {
     if (this.run !== run || run.stopped) return
     run.stopped = true
     run.microphone?.close()
-    this.show({ phase: "making" })
+    this.show({ phase: "making", silent: false })
     // One clock for the last part, the text and an unfinished word.
     run.timer = setTimeout(() => this.end(run, "unavailable"), TEXT_MS)
     void this.send(run)
@@ -199,7 +211,13 @@ export class Voice {
     run.sending = true
     while (this.run === run && (run.stopped || run.waiting >= PART)) {
       const last = run.stopped && run.waiting <= MAX_PART
-      const body = await this.ask<{ state?: string; text?: string }>(
+      const sound = this.take(run)
+      run.sent += sound.length
+      const body = await this.ask<{
+        state?: string
+        text?: string
+        anybody?: boolean
+      }>(
         run,
         this.address(
           `?recording=${run.id}&part=${run.part++}${last ? "&last=1" : ""}`
@@ -207,7 +225,7 @@ export class Voice {
         {
           method: "POST",
           headers: { "content-type": "application/octet-stream" },
-          body: this.take(run),
+          body: sound,
         },
         last ? null : ANSWER_MS
       )
@@ -221,6 +239,9 @@ export class Voice {
       }
       if (body.state !== "listening" || last)
         return this.end(run, "unavailable")
+      const silent =
+        !run.stopped && body.anybody === false && run.sent >= SILENT
+      if (silent !== this.view.silent) this.show({ silent })
     }
     run.sending = false
   }
@@ -288,7 +309,7 @@ export class Voice {
         keepalive: true,
       }).catch(() => {})
     this.deps.keepScreenOn(false)
-    this.show({ phase: "off", seconds: 0, reason })
+    this.show({ ...OFF, reason })
   }
 
   /** The tab's mark that a recording is under way: no words (plan: Interrupted). */

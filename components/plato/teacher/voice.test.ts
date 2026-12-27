@@ -281,6 +281,86 @@ describe("a press that starts nothing", () => {
   })
 })
 
+describe("nobody heard (T008)", () => {
+  const silent = () => voice.get().silent
+  const nobody = { body: { state: "listening", anybody: false } }
+  const seconds = async (n: number) => {
+    for (let i = 0; i < n; i++) {
+      hear(RATE)
+      await settle()
+    }
+  }
+
+  it("is said from 5 s of sound that was sent, until somebody is heard", async () => {
+    answers.POST = [nobody]
+    await listen()
+    await seconds(4)
+    expect(silent()).toBe(false)
+    await seconds(1)
+    expect(silent()).toBe(true)
+    answers.POST = [{ body: { state: "listening", anybody: true } }]
+    await seconds(1)
+    expect(silent()).toBe(false)
+  })
+
+  it("goes when an answer no longer knows", async () => {
+    answers.POST = [nobody]
+    await listen()
+    await seconds(5)
+    expect(silent()).toBe(true)
+    answers.POST = [listening]
+    await seconds(1)
+    expect(silent()).toBe(false)
+  })
+
+  it("is not brought by an answer that comes after listening stopped", async () => {
+    answers.POST = [nobody]
+    await listen()
+    await seconds(4)
+    hear(RATE)
+    voice.press()
+    expect(phase()).toBe("making")
+    answers.POST = [{ body: { state: "text", text: "One." } }]
+    const seen: boolean[] = []
+    voice.subscribe(() => seen.push(silent()))
+    await settle()
+    expect(phase()).toBe("off")
+    expect(seen).not.toContain(true)
+  })
+
+  it.each([
+    ["a failure", [{ body: { state: "failed" } }]],
+    ["a Plato that cannot be reached", ["broken" as const]],
+  ])("goes at %s", async (_, after) => {
+    answers.POST = [nobody]
+    await listen()
+    await seconds(6)
+    expect(silent()).toBe(true)
+    answers.POST = after
+    await seconds(1)
+    expect(phase()).toBe("off")
+    expect(silent()).toBe(false)
+  })
+
+  it("goes when the learner leaves", async () => {
+    answers.POST = [nobody]
+    await listen()
+    await seconds(6)
+    voice.leave()
+    expect(silent()).toBe(false)
+  })
+
+  it("goes at 2 minutes", async () => {
+    answers.POST = [nobody]
+    await listen()
+    await seconds(6)
+    expect(silent()).toBe(true)
+    hear(RATE * 120)
+    expect(phase()).toBe("making")
+    expect(silent()).toBe(false)
+  })
+})
+
 describe("what ends it", () => {
   it.each([
     ["nothing was heard", { body: { state: "nothing" } }, "nothing"],

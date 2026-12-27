@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import {
   chmodSync,
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -17,7 +18,7 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { speechReady, startSpeech } from "./program"
+import { speechReady, startSpeech, startSpotter } from "./program"
 
 let home: string
 beforeEach(() => {
@@ -93,6 +94,20 @@ echo "model=$1"
       expect(inside).toContain(`model=${join(home, "speech")}`)
       expect(inside).toContain("no-write")
       expect(inside).toContain("no-connection")
+
+      // The one that listens for a voice, in the same sandbox (D100).
+      const spoken = createHash("sha256").update(source("spoken.swift"))
+      const folder = join(
+        home,
+        "speech",
+        `spoken-${spoken.digest("hex").slice(0, 16)}`
+      )
+      mkdirSync(folder, { recursive: true })
+      copyFileSync(probe, join(folder, "spoken"))
+      chmodSync(join(folder, "spoken"), 0o755)
+      const ears = await run(startSpotter("chat", "recording")!)
+      expect(ears).toContain("no-write")
+      expect(ears).toContain("no-connection")
     } finally {
       rmSync(written, { force: true })
       server.close()

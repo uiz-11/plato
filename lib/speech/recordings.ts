@@ -6,7 +6,7 @@ import "server-only"
 
 import type { ChildProcess } from "node:child_process"
 
-import { startSpeech } from "./program"
+import { startSpeech, startSpotter } from "./program"
 
 /** 2 minutes and 5 s of 16 kHz, one channel, 16 bits. */
 export const MAX_SOUND = 125 * 32_000
@@ -18,8 +18,13 @@ export const TEXT_MS = 35_000
 /** How long an ended recording's id is refused. */
 const GONE_MS = 5 * 60_000
 
+/** How far behind the sound the listener for a voice may be, in bytes. */
+const BEHIND = 2 * 32_000
+
 export type Heard =
-  | { state: "listening" | "nothing" | "failed" }
+  /** `anybody`: whether a voice was heard so far; absent when unknown (D101). */
+  | { state: "listening"; anybody?: boolean }
+  | { state: "nothing" | "failed" }
   | { state: "text"; text: string }
 /** `null`: no such recording, or one that has ended or was given up. */
 export type Answer = Heard | null
@@ -27,6 +32,11 @@ export type Answer = Heard | null
 interface Recording {
   chat: string
   child: ChildProcess
+  /** Listens for a voice, until it has heard one or the recording is over. */
+  spotter: ChildProcess | null
+  anybody: boolean
+  /** Of sound, in bytes: how far it listened and heard nobody. */
+  checked: number
   /** The number of the next part. */
   next: number
   sound: number
@@ -53,6 +63,7 @@ const recordings = () =>
 function forget(id: string): void {
   const { open, gone } = recordings()
   clearTimeout(open.get(id)?.timer)
+  open.get(id)?.spotter?.kill("SIGKILL")
   open.delete(id)
   clearTimeout(gone.get(id))
   gone.set(id, setTimeout(() => gone.delete(id), GONE_MS).unref())
@@ -86,6 +97,37 @@ const failed = (code: number | null): Heard => {
   return { state: "failed" }
 }
 
+function listenForVoice(recording: Recording, id: string): void {
+  const spotter = startSpotter(recording.chat, id)
+  if (!spotter) return
+  recording.spotter = spotter
+  let out = ""
+  spotter.stdin!.on("error", () => {})
+  spotter.stdout!.setEncoding("utf8").on("data", (d: string) => {
+    const lines = (out + d).split("\n")
+    out = lines.pop()!
+    for (const line of lines)
+      if (line === "yes") recording.anybody = true
+      else if (line.startsWith("no "))
+        recording.checked = Number(line.slice(3)) * 32_000
+  })
+  // Ended without having heard one: nothing is known any more.
+  const over = () => {
+    recording.spotter = null
+    recording.checked = 0
+  }
+  spotter.on("error", over)
+  spotter.on("close", over)
+}
+
+/** Nobody is heard only while the listener keeps up with the sound. */
+function anybody({ anybody, checked, sound }: Recording, part: number) {
+  if (anybody) return { anybody }
+  return checked > 0 && sound - part - checked <= BEHIND
+    ? { anybody }
+    : undefined
+}
+
 function start(chat: string, id: string, words: string[]): Recording | null {
   const child = startSpeech(chat, id)
   if (!child) return null
@@ -100,6 +142,9 @@ function start(chat: string, id: string, words: string[]): Recording | null {
   const recording: Recording = {
     chat,
     child,
+    spotter: null,
+    anybody: false,
+    checked: 0,
     next: 0,
     sound: 0,
     last: false,
@@ -114,6 +159,7 @@ function start(chat: string, id: string, words: string[]): Recording | null {
   })
   child.stdin!.write(`${words.join(", ")}\n`)
   recordings().open.set(id, recording)
+  listenForVoice(recording, id)
   return recording
 }
 
@@ -174,11 +220,13 @@ export async function hearPart(part: {
   }
   clearTimeout(recording.timer)
   recording.child.stdin!.write(sound)
+  if (!recording.anybody) recording.spotter?.stdin!.write(sound)
   if (!last) {
     recording.timer = setTimeout(() => end(id), IDLE_MS)
-    return { state: "listening" }
+    return { state: "listening", ...anybody(recording, sound.length) }
   }
   recording.last = true
+  recording.spotter?.kill("SIGKILL")
   recording.child.stdin!.end()
   // A program that hangs is ended, and counts as failed.
   recording.timer = setTimeout(() => recording.child.kill("SIGKILL"), TEXT_MS)

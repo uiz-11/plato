@@ -14,7 +14,15 @@ import {
   type Allows,
 } from "./microphone"
 import { notShown } from "./not-shown"
-import { speechDoes, speechEnv, speechGot, type SpeechDoes } from "./speech"
+import {
+  speechDoes,
+  speechEnv,
+  speechGot,
+  spokenDoes,
+  spokenPids,
+  type SpeechDoes,
+  type SpokenDoes,
+} from "./speech"
 import { AUTH, chatServer, newChat, post } from "./v3-harness"
 import { proxy } from "./v3-proxy"
 
@@ -208,6 +216,122 @@ test.describe("the text in the box (SC-001)", () => {
       )
     ).toBeLessThanOrEqual(1)
   })
+})
+
+test.describe("when nobody is heard (T008)", () => {
+  const said = (page: Page) =>
+    page.locator("[data-slot=chat-box] [role=status].sr-only")
+  const refused = (page: Page) => page.locator("[data-slot=chat-refused]")
+  const NOBODY = "Nothing heard yet. Check your microphone."
+
+  /** Taps, and gives when listening began. */
+  async function listen(page: Page, chat: string, does: SpokenDoes) {
+    spokenDoes(chat, does)
+    await microphone(page).click()
+    await expect(line(page)).toHaveText(LISTENING)
+    return Date.now()
+  }
+  const since = (t: number) => Date.now() - t
+  const gone = async (chat: string) =>
+    expect
+      .poll(() => spokenPids(chat).some(alive), { timeout: 1000 })
+      .toBe(false)
+
+  test("says so after 5 s, goes on listening, and the line goes when somebody is heard @webkit", async ({
+    page,
+  }) => {
+    const { id } = await open(page, { does: { text: "One." } })
+    const from = await listen(page, id, { after: 9 })
+    await expect(reason(page)).toHaveText(NOBODY, { timeout: 8000 })
+    expect(since(from)).toBeGreaterThan(4500)
+    expect(since(from)).toBeLessThan(6500)
+    await expect(line(page)).toHaveText("Listening 0:07")
+    // Typing and adding a picture leave it; a line about pictures takes its
+    // place until the next change to the box.
+    await box(page).fill("Two")
+    await addPicture(page)
+    await expect(reason(page)).toHaveText(NOBODY)
+    await expect(said(page)).toHaveText("")
+    await page.locator("[data-slot=chat-files]").setInputFiles({
+      name: "a.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("no picture"),
+    })
+    await expect(refused(page)).toBeVisible()
+    await expect(reason(page)).toHaveCount(0)
+    await box(page).fill("")
+    await expect(refused(page)).toHaveCount(0)
+    await expect(reason(page)).toHaveText(NOBODY)
+    await expect(reason(page)).toHaveCount(0, { timeout: 6000 })
+    expect(since(from)).toBeGreaterThan(8500)
+    await expect(line(page)).toHaveText(LISTENING)
+    await expect(said(page)).toHaveText("Listening")
+    await microphone(page).click()
+    await expect(box(page)).toHaveValue("One.")
+    await gone(id)
+  })
+
+  test("goes when listening stops, and the text still comes", async ({
+    page,
+  }) => {
+    const { id } = await open(page, { does: { text: "One.", afterMs: 1000 } })
+    await listen(page, id, { never: true })
+    await expect(reason(page)).toHaveText(NOBODY, { timeout: 8000 })
+    await microphone(page).click()
+    await expect(line(page)).toHaveText("Transcribing…")
+    await expect(reason(page)).toHaveCount(0)
+    await expect(box(page)).toHaveValue("One.")
+    await gone(id)
+  })
+
+  for (const width of [390, 320])
+    test(`is one line above the box at ${width} px @webkit`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 700 })
+      const { id } = await open(page)
+      await listen(page, id, { never: true })
+      await expect(reason(page)).toHaveText(NOBODY, { timeout: 8000 })
+      const at = (await reason(page).boundingBox())!
+      const under = (await shell(page).boundingBox())!
+      expect(at.height).toBe(18)
+      expect(at.y + at.height).toBeLessThanOrEqual(under.y)
+      expect(at.x).toBeGreaterThanOrEqual(0)
+      expect(at.x + at.width).toBeLessThanOrEqual(width)
+    })
+
+  test("takes the place of a line about pictures that came before it", async ({
+    page,
+  }) => {
+    const { id } = await open(page)
+    await listen(page, id, { never: true })
+    await page.locator("[data-slot=chat-files]").setInputFiles({
+      name: "a.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("no picture"),
+    })
+    await expect(refused(page)).toBeVisible()
+    await expect(reason(page)).toHaveCount(0)
+    await expect(reason(page)).toHaveText(NOBODY, { timeout: 8000 })
+    await expect(refused(page)).toHaveCount(0)
+  })
+
+  const quiet: [string, SpokenDoes][] = [
+    ["somebody is heard at 1 s, with a long pause after", { after: 1 }],
+    ["the listener fails at its start", { fail: "start" }],
+    ["the listener hangs", { hang: true }],
+  ]
+  for (const [when, does] of quiet)
+    test(`says nothing when ${when}`, async ({ page }) => {
+      const { id } = await open(page, { does: { text: "One." } })
+      await listen(page, id, does)
+      await expect(line(page)).toHaveText("Listening 0:12", { timeout: 16_000 })
+      await expect(reason(page)).toHaveCount(0)
+      await microphone(page).click()
+      await expect(box(page)).toHaveValue("One.")
+      expect(spokenPids(id)).toHaveLength(1)
+      await gone(id)
+    })
 })
 
 test.describe("when talking cannot work (SC-005)", () => {
@@ -437,6 +561,8 @@ test.describe("leaving (SC-005)", () => {
       test.use({ storageState: STORAGE_STATE })
       test(`by a reload, while ${when} @webkit`, async ({ page }) => {
         const { url, id } = await begin(page)
+        // The program writes its note a moment after the first part.
+        await expect.poll(() => speechGot(id).length).toBe(1)
         const { pid } = speechGot(id)[0]
         expect(alive(pid)).toBe(true)
         await page.reload()
