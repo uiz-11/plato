@@ -13,9 +13,7 @@ final class DeletedElsewhereTests: PlatoTestCase {
   private let message = "This subject was deleted on another device or tab."
 
   private let a = UUID().uuidString.lowercased()
-  private let a1 = UUID().uuidString.lowercased()
   private let c = UUID().uuidString.lowercased()
-  private let c1 = UUID().uuidString.lowercased()
 
   override func setUpWithError() throws {
     let address = ProcessInfo.processInfo.environment["PLATO_TEST_REAL_PLATO"]
@@ -39,14 +37,32 @@ final class DeletedElsewhereTests: PlatoTestCase {
         </script>
         """)
     }
-    let seed = """
-      {"reset":true,"seed":{"subjects":[
-        {"id":"\(a)","name":"Istio","points":[{"id":"p1","text":"Proxies"}],"lessons":[{"id":"\(a1)","number":1,"started":true}]},
-        {"id":"\(c)","name":"Sourdough","points":[{"id":"q1","text":"Starters"}],"lessons":[{"id":"\(c1)","number":1,"started":true}]}
-      ]}}
-      """
-    XCTAssertEqual(try post("/api/test/tutor", seed), 200, "not a Plato with test hooks")
+    for (subject, chat) in [(a, "a"), (c, "c")] {
+      chats[chat] = try newChat(subject)
+    }
     unlock()
+  }
+
+  private var chats: [String: String] = [:]
+
+  /// A new subject's chat, made as the page makes one (v3).
+  private func newChat(_ subject: String) throws -> String {
+    var request = URLRequest(url: URL(string: "/api/chat", relativeTo: real)!.absoluteURL)
+    request.httpMethod = "POST"
+    request.setValue("Bearer \(passcode)", forHTTPHeaderField: "authorization")
+    request.setValue("application/json", forHTTPHeaderField: "content-type")
+    request.httpBody = Data("{\"id\":\"\(subject)\"}".utf8)
+    let done = DispatchSemaphore(value: 0)
+    var id = ""
+    URLSession.shared.dataTask(with: request) { data, _, _ in
+      if let data, let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+        id = body["lessonId"] as? String ?? ""
+      }
+      done.signal()
+    }.resume()
+    XCTAssertEqual(done.wait(timeout: .now() + 15), .success)
+    XCTAssertFalse(id.isEmpty, "no chat was made")
+    return id
   }
 
   /// A request straight to the real Plato, with the passcode, as the e2e specs make.
@@ -90,7 +106,7 @@ final class DeletedElsewhereTests: PlatoTestCase {
       // The answer reaches Plato before the app is ended.
       sleep(2)
     }
-    expect(app.webViews.staticTexts["Today"], within: first)
+    expect(app.webViews.staticTexts["Subjects"].firstMatch, within: first)
   }
 
   private func type(_ text: String) {
@@ -112,12 +128,12 @@ final class DeletedElsewhereTests: PlatoTestCase {
   /// Recorded, not asserted (the plan's known limit): the web content ends after the delete, the app loads the page
   /// again, and it shows either Today with the message (the tab's sessionStorage kept) or v2.1's not-found page.
   func testWebContentEndedAfterTheDelete() throws {
-    launch(at: "/lesson/\(a1)")
+    launch(at: "/chat/\(chats["a"]!)")
     type("text not sent")
     XCTAssertEqual(try post("/api/subjects/\(a)/delete"), 200)
     try endWebContent()
     let today = app.webViews.staticTexts[message]
-    let notFound = app.webViews.staticTexts["Session not found"]
+    let notFound = app.webViews.staticTexts["Page not found"]
     let deadline = Date().addingTimeInterval(30)
     while Date() < deadline, !today.exists, !notFound.exists { usleep(200_000) }
     keep("web content ended")
@@ -127,16 +143,16 @@ final class DeletedElsewhereTests: PlatoTestCase {
   /// The app ended by the phone with text typed in two subjects' lessons; one subject deleted; the app launched. It
   /// opens Today, and within 5 s the deleted subject's draft is gone and the other's is there.
   func testColdStartDropsTheDeletedSubjectsDraft() throws {
-    launch(at: "/lesson/\(a1)")
+    launch(at: "/chat/\(chats["a"]!)")
     type("the deleted subject's text")
-    launch(at: "/lesson/\(c1)")
+    launch(at: "/chat/\(chats["c"]!)")
     type("another subject's text")
     app.terminate()
     XCTAssertEqual(try post("/api/subjects/\(a)/delete"), 200)
 
     app.launchEnvironment["PLATO_TEST_ADDRESS"] = plato.url
     app.launch()
-    expect(app.webViews.staticTexts["Today"], within: first)
+    expect(app.webViews.staticTexts["Subjects"].firstMatch, within: first)
     let shown = Date()
     keep("cold start: Today")
     app.webViews.links["Settings"].firstMatch.tap()
@@ -144,8 +160,8 @@ final class DeletedElsewhereTests: PlatoTestCase {
     let took = Date().timeIntervalSince(shown)
     keep("cold start: drafts")
     print("COLD START: drafts read \(String(format: "%.1f", took)) s after Today showed")
-    XCTAssertTrue(app.webViews.staticTexts["KEY plato.v2.draft.\(c1)"].exists, "the other subject's draft is kept")
-    XCTAssertFalse(app.webViews.staticTexts["KEY plato.v2.draft.\(a1)"].exists, "the deleted subject's draft is gone")
+    XCTAssertTrue(app.webViews.staticTexts["KEY plato.v2.draft.\(chats["c"]!)"].exists, "the other subject's draft is kept")
+    XCTAssertFalse(app.webViews.staticTexts["KEY plato.v2.draft.\(chats["a"]!)"].exists, "the deleted subject's draft is gone")
     XCTAssertLessThanOrEqual(took, 5)
   }
 }

@@ -109,7 +109,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 T010 and T011 can be written once T009 is merged. They merge after T012's upgrade, and before any code of v3.1.
 
 - [x] T011 The Docker files (plan: [Removing the Docker install](plan.md#removing-the-docker-install)). Needs T009, and T012's upgrade to merge. Verify: each check the plan names runs in CI against the built server, and fails when what it checks is broken.
-- [ ] T010 The old code (plan: [Removing the old code](plan.md#removing-the-old-code)). Needs T011, whose Docker steps use some of it, and T012's upgrade to merge. Verify:
+- [x] T010 The old code (plan: [Removing the old code](plan.md#removing-the-old-code)). Needs T011, whose Docker steps use some of it, and T012's upgrade to merge. Verify:
   - Nothing imports what is gone; no folder is called `tutor`.
   - The upgrade of T009 still passes from a copy of v2.3 data.
   - Made-up v3 data, with chats, pictures, a failed answer and a renamed subject, is upgraded from T012's release: every row of them is the same.

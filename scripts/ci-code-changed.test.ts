@@ -24,7 +24,7 @@ function decide(paths: string[]): string {
 
 describe("which changes run CI's checks", () => {
   it("runs them for a change to code", () => {
-    expect(decide(["lib/tutor/gone.ts"])).toBe("code=true")
+    expect(decide(["lib/chat/gone.ts"])).toBe("code=true")
     expect(decide(["docs/v2.3/plan.md", "app/page.tsx"])).toBe("code=true")
   })
 

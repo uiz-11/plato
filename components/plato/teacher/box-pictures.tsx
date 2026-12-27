@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { useWords } from "@/components/plato/words"
 import type { Words } from "@/lib/words"
-import type { BoxPicture } from "@/lib/tutor/picture-store"
+import type { BoxPicture } from "@/lib/chat/picture-store"
 
 import type { Refusal } from "./make-picture"
 

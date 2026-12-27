@@ -33,9 +33,9 @@ import {
   holdRefreshes,
   releaseRefreshes,
   requestDelete,
-} from "@/lib/tutor/deleting"
-import { forgetLesson } from "@/lib/tutor/gone"
-import { leaveTodayMessage } from "@/lib/tutor/today-message"
+} from "@/lib/chat/deleting"
+import { forgetLesson } from "@/lib/chat/gone"
+import { leaveTodayMessage } from "@/lib/chat/today-message"
 import { cn } from "@/lib/utils"
 import { keepEnd } from "@/lib/words/fit"
 
