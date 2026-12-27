@@ -58,6 +58,21 @@ if [ ! -d "$program" ]; then
   mv "$work" "$program" || die "could not write $program"
 fi
 
+# Says while a recording comes in whether anybody speaks (D100). It only helps,
+# so voice input is ready without it.
+spoken="$dir/spoken-$(checksum <"$here/spoken.swift" | cut -c1-16)"
+if [ ! -d "$spoken" ]; then
+  work="$spoken.tmp"
+  rm -rf "$work"
+  mkdir -p "$work" || die "could not make $work"
+  if xcrun swiftc -O "$here/spoken.swift" -o "$work/spoken"; then
+    mv "$work" "$spoken" || die "could not write $spoken"
+  else
+    rm -rf "$work"
+    echo "plato: voice input: could not build the program that listens for a voice; it works without" >&2
+  fi
+fi
+
 # One second of silence, as Plato will start it: it proves that the program
 # works, and prepares the graphics code for the first recording.
 cache=$(cd "$(getconf DARWIN_USER_CACHE_DIR)" && pwd -P) || die "no cache folder"

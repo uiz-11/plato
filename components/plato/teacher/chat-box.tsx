@@ -46,7 +46,7 @@ export interface ChatBoxProps {
   waits: boolean
   onPaste: ClipboardEventHandler
   /** The microphone (v3.1 FR-001). */
-  voice: Pick<VoiceView, "phase" | "seconds">
+  voice: Pick<VoiceView, "phase" | "seconds" | "silent">
   /** Plato can't be reached. */
   voiceOff: boolean
   onVoice: () => void
@@ -192,9 +192,10 @@ export function ChatBox({
           )}
         </p>
       )}
-      {/* Read once, without the time. */}
+      {/* Read once, without the time; and once more when somebody is heard
+          after the line that nobody was. */}
       <span role="status" className="sr-only">
-        {phase === "listening"
+        {phase === "listening" && !voice.silent
           ? w["chat.listening"]
           : phase === "making"
             ? w["chat.transcribing"]
