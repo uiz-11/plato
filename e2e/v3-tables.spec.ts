@@ -116,7 +116,13 @@ for (const width of [320, 392])
       await expect(marked.locator("code")).toHaveText(
         "let a: Vec<u8> = Vec::new();"
       )
+      // A short formula is on one line, however narrow its column.
       await expect(marked.locator(".katex")).toBeVisible()
+      expect(
+        await marked
+          .locator(".katex")
+          .evaluate((k) => k.closest("div")!.getBoundingClientRect().height)
+      ).toBeLessThan(35)
       await expect(marked.locator("tr").last().locator("td")).toHaveText([
         "a|b",
         "x",

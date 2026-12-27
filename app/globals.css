@@ -344,6 +344,10 @@
 .plato-table :is(th, td) > div {
   min-width: 3.5rem;
 }
+/* A formula is not broken either. */
+.plato-table .katex {
+  white-space: nowrap;
+}
 .plato-table th {
   @apply text-xs text-muted-foreground;
   font-weight: 400;
