@@ -78,7 +78,7 @@ As a learner, I want the teacher to know that a lesson or a review is over, so t
   - The review begins when the message is in the chat, not at the press. When it is not sent, the page says so as for **Send**, and the button can be pressed again.
 - **FR-004** — A review MUST have a time of 15 minutes. It runs from the beginning of the review, also while the learner is away or the teacher writes.
   - Nothing is interrupted at 15 minutes. From then on, 15:00 included, the learner can still send one message, and the teacher ends the review with its answer to that one.
-  - The teacher can end a review earlier, when nothing is left to ask or the learner wants to stop. The review is over when that answer is complete. When the answer fails or is stopped before 15 minutes, the review goes on. The teacher cannot do this in the chat of a subject.
+  - The teacher can end a review earlier, when nothing is left to ask or the learner wants to stop. The review is over when that answer is complete. When it is the answer to a message sent before 15 minutes, and it fails or is stopped, the review goes on. The teacher cannot do this in the chat of a subject.
   - The review is over when the answer to the message after 15 minutes is complete, and 30 minutes after its beginning in any case. When the teacher is writing at 30 minutes, the review is over when that answer has ended.
   - When the learner stops the answer to the message after 15 minutes, the review is over. When that answer fails, **Try again** works until the 30 minutes are over.
   - When a review is over, Plato takes no message in **Reviews** but **Start**, also from a page that was opened earlier. Such a message is not in the chat, and the teacher is not called.
