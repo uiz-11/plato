@@ -8,7 +8,7 @@
 
 ## Format
 
-Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. One task is one pull request. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 D60–D69, T005 D70–D79, T006 from D80.
+Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel after its prerequisites. One task is one pull request. Choices a task leaves open are settled in `decisions.md` before its code. Decision numbers: T001 D1–D19, T002 D20–D39, T003 D40–D59, T004 D60–D69, T005 D70–D79, T006 D80–D89, T007 from D90.
 
 ## Phase 1 — Hearing
 
@@ -58,13 +58,19 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - The keyboard opening is as in v3: the last line stays above it, and a chat scrolled up does not jump.
   - The new app is installed before Plato is upgraded: with the page of v3 it is no worse than the app of v3.
   - A keyboard of another maker is recorded as not tested if the Simulator cannot have one.
+- [ ] T007 The swipe back in the phone app (plan: [The swipe back](plan.md#the-swipe-back)). Needs T005, which changes the same files, and T003 for its line on listening. It holds back no other task: when it is late, it goes into the next phone app. Settle in `decisions.md` before the code: the system's own gesture or one of the app's, from a trial of both; and how the app knows that something covers the arrow. If the page will not follow the finger, a recording is shown before the code. Verify, in the Simulator:
+  - SC-010, and SC-005's line on leaving by the swipe.
+  - A finger that goes out and comes back before it lets go leaves the page as it was. The spec records this as not tested; a drag with a turn turned out to be possible in the tests.
+  - No swipe shows the page that asks for the passcode, or a chat that was deleted.
+  - The new app with the page of v3: a swipe goes back or does nothing, and never leads to another page.
+  - The phone app's other tests pass as before.
 
 ## Phase 3 — The release
 
-- [ ] T006 The release (plan: [Verification](plan.md#verification)). Needs T001–T005, and days the maintainer agrees to. In this order:
-  - SC-001, SC-002, SC-004 and SC-005 with the real model on the merged `main`, and SC-008. From here on the model, its version and every setting stay as they are.
-  - The maintainer's voice, once: the terms are right in at least 9 of 10 recordings, and at most 5 % of the characters are wrong. The chat they are played in also holds 5 blocks of 40 lines of code. The recordings and texts are deleted right after. If it misses, the release waits, and nothing is recorded again without asking her.
-  - The new phone app is uploaded, and the maintainer installs it. Then Plato is upgraded.
+- [ ] T006 The release (plan: [Verification](plan.md#verification)). Needs T001–T005, but for its first step T001 and T002 alone, and days the maintainer agrees to. In this order:
+  - The maintainer's voice, once, as soon as T001's checks have passed and T002 picks the words as it will. It does not wait for the merges. From here on the model, its version, every setting and the picking of words stay as they are. The terms are right in at least 9 of 10 recordings, and at most 5 % of the characters are wrong. The chat they are played in also holds 5 blocks of 40 lines of code. The recordings and texts are deleted right after. If it misses, the release waits, and nothing is recorded again without asking her.
+  - SC-001, SC-002, SC-004 and SC-005 with the real model on the merged `main`, and SC-008.
+  - The new phone app is uploaded, and the maintainer installs it. Then Plato is upgraded. On her phone, the longest silence while a picture is sent is measured (v3 plan, The next update).
   - SC-003 on the maintainer's computer with the plan's first recording, and once more right after the computer next starts.
   - Not tested, and recorded as such: a real call, a real phone's microphone, and free speech.
 
@@ -78,3 +84,4 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 | T004 | v3 T013, to merge; T003 for its lines on the chat |
 | T005 | the bar settled; v3 T013, to merge                |
 | T006 | T001–T005, days the maintainer agrees to          |
+| T007 | T003, T005                                        |

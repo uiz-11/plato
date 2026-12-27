@@ -110,6 +110,10 @@ Serves FR-001, FR-003 and FR-006. Three changes for talking, so a new build:
 
 The app before this one has no reason for the microphone, and iOS is expected to close such an app when a page asks for it. So the new app is installed before Plato is upgraded.
 
+### The swipe back
+
+Serves FR-010. iOS has a gesture of its own for this, in which the page follows the finger. It goes by the pages that were open before, not by the arrow, and neither its start nor its end can be set. So it is likely to miss parts of FR-010: a chat on which the app opened has no page before it. The other way is a gesture of the app's own that presses the page's arrow. It always keeps the rule, but the page changes only at the end of the swipe. Both are tried first (T007). The app's own gesture is taken when iOS's misses any line of SC-010.
+
 ### The box when the keyboard closes
 
 Mends v3 in the phone app. Seen on the maintainer's phone each time the keyboard closes: the box goes from two rows to one while the keyboard is still up; then it is at the bottom of the screen at once, behind the keyboard; and the bar iOS puts above the keyboard stays there for about 0.3 s more. So the box seems to jump twice. It should go down with the keyboard in one movement and never be behind it.
