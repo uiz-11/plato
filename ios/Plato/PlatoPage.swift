@@ -79,6 +79,7 @@ final class PlatoPage: UIView {
     web.navigationDelegate = self
     web.uiDelegate = self
     web.allowsLinkPreview = false
+    web.addGestureRecognizer(EdgeSwipe { [weak self] in self?.web.evaluateJavaScript(PageScript.swipeBack) })
     #if DEBUG
       web.isInspectable = true
     #endif
