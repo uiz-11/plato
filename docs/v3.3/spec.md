@@ -8,7 +8,7 @@
 
 **Baseline:** [Plato v3 specification](../v3/spec.md), with [v3.1](../v3.1/spec.md) and [v3.2](../v3.2/spec.md)
 
-**Input** — **Reviews** is a chat of its own, above the subjects. The learner opens it and presses **Start**, and the teacher asks questions from all subjects for at most 15 minutes. The teacher chooses the questions. The chats of the subjects have no reviews any more. When a lesson is over, Plato leaves the teacher a note. With it the teacher can sum up the lesson and prepare the next one. This release needs no new phone app.
+**Input** — **Reviews** is a chat of its own, above the subjects. The learner opens it and presses **Start**, and the teacher asks questions from all subjects for at most 15 minutes. The teacher chooses the questions. The chats of the subjects have no reviews any more. When a lesson or a review is over, Plato leaves the teacher a note, so that the teacher sums it up for the learner and prepares the next lesson. This release needs no new phone app.
 
 ## User Scenarios & Testing
 
@@ -27,18 +27,19 @@ As a learner, I want one place for reviews, so that I do not have to find the su
 3. **Given** a review that runs for 15 minutes, **when** the learner answers the question that is open, **then** the teacher responds to it and asks no other.
 4. **Given** nothing due today, **when** the learner opens **Reviews**, **then** the page says so, there is no **Start**, and the teacher is not called.
 
-### User Story 2 - The teacher knows when a lesson is over (Priority: P2)
+### User Story 2 - The teacher knows when a lesson or a review is over (Priority: P2)
 
-As a learner, I want the teacher to know that a lesson is over, so that the next one is prepared without my asking.
+As a learner, I want the teacher to know that a lesson or a review is over, so that I get a summary without asking for it.
 
 **Why this priority** — The teacher finds out today only when somebody asks.
 
-**Independent test** — Have a short lesson and stop writing. An hour later the teacher's note names the subject and the times.
+**Independent test** — Have a short lesson and stop writing. An hour later the teacher's note names the subject and the times. Finish a review: its note is there at once.
 
 **Acceptance Scenarios**
 
 1. **Given** a lesson with at least 3 messages from the learner, **when** an hour passes without a message in that chat, **then** Plato leaves the teacher one note.
 2. **Given** a lesson that got its note, **when** the learner writes in that chat again, **then** a new lesson starts.
+3. **Given** a review in which the learner answered, **when** it is over, **then** Plato leaves the teacher one note that says that it was a review.
 
 ### Edge Cases
 
@@ -87,16 +88,17 @@ As a learner, I want the teacher to know that a lesson is over, so that the next
   - the id and name of each subject that the learner has, and which of them have a review due. It does not say what is due.
 - **FR-006** — Each review MUST begin with a new session of the teacher. The teacher can read and change its memory of every subject. It is not given the messages of earlier reviews or of the subjects' chats, and cannot look them up. This includes a message of the last review that has no complete answer.
 
-#### The end of a lesson
+#### The end of a lesson or a review
 
 - **FR-007** — When 60 minutes pass in a chat with no new message from the learner and no answer from the teacher, Plato MUST leave the teacher one note about that lesson.
   - The 60 minutes run from the learner's last message or from the end of the teacher's answer, whichever is later. An answer that was stopped or failed has ended too. **Try again** starts a new answer.
-  - A lesson is all messages since the chat's last note. A lesson with fewer than 3 messages from the learner gets no note. An option counts as a message from the learner. **Reviews** gets no note.
+  - A lesson is all messages since the chat's last note. A lesson with fewer than 3 messages from the learner gets no note. An option counts as a message from the learner.
   - A lesson that is not due a note goes on when the learner writes again on the same learning day, or before the 60 minutes are over. Otherwise a new lesson starts, and the earlier messages are left out for good.
   - The note holds the subject's id and name, when the first and last messages were sent, and whether the learner's last message still has no complete answer. It holds no text or picture from the chat.
+  - A review gets a note when it is over (FR-004), without the 60 minutes. A review in which the learner sent nothing after **Start** gets none. The note says that it was a review, in place of the subject. The other parts are the same, and so are the rules below.
   - Each note is a file of its own in the teacher's folder. Plato writes it and never changes or deletes it. The teacher deletes it after reading it, in its own session and not in a chat of Plato.
-  - When the note cannot be written, Plato tries again until it can. The lesson ended when the 60 minutes were over. Messages sent after that belong to a new lesson, and the late note is the same as one written in time.
-  - A lesson gets its note once, also when Plato restarts and when the teacher has deleted the note.
+  - When the note cannot be written, Plato tries again until it can. A lesson ended when the 60 minutes were over. Messages sent after that belong to a new lesson, and the late note is the same as one written in time.
+  - A lesson or a review gets its note once, also when Plato restarts and when the teacher has deleted the note.
   - Messages from before the upgrade to this release, or from before a backup was restored, get no note and do not count.
   - When a subject is deleted, a note that is not written yet is not written. One that is there stays, and the teacher deals with it.
   - Writing it spends no usage.
@@ -115,7 +117,7 @@ As a learner, I want the teacher to know that a lesson is over, so that the next
 
 - **Review due** — A row of the teacher's review file whose next date has come or cannot be read. A file that cannot be read counts as one too.
 - **Review** — From **Start** until the teacher has ended it or its time is over (FR-004). Its questions come from all subjects.
-- **Lesson note** — What Plato leaves the teacher when a lesson is over (FR-007).
+- **Lesson note** — What Plato leaves the teacher when a lesson or a review is over (FR-007).
 
 ## Success Criteria
 
@@ -149,7 +151,7 @@ With the scripted teacher and a clock that the test sets, in Chromium and WebKit
   - The teacher deletes a note, and Plato is restarted: the note does not come back. Two subjects each get 3 messages, and one of them is deleted 30 minutes later: only the other one gets a note. A subject with a note is deleted: the note is still there, with the same bytes.
   - The teacher is still writing an answer 60 minutes after the learner's last message: the note comes 60 minutes after the answer ends. The same holds for an answer that was stopped and one that failed, and each of these notes says that there is no complete answer. **Try again** is pressed after 50 minutes: the note comes 60 minutes after the new answer ends.
   - The teacher's folder cannot be written when the note is due, and can be 10 minutes later: the note is there within 2 minutes of that, once, also when Plato is restarted meanwhile. The learner writes 3 more messages before it can be written: they are not in that note, and get one of their own an hour later.
-  - A review with 3 messages of the learner gets no note.
+  - A review gets one note, within 1 minute of its end: when the teacher ends it, after the answer to the message at 16 minutes, and at 30 minutes. One answer of the learner is enough, and so is one option. With only **Start** there is no note. The note says that it was a review and names no subject, and no lesson note comes an hour later. Plato is restarted at 20 minutes and is back at 40: the note is there once.
   - The computer's clock jumps ahead 3 hours, as after sleep: the note comes within 2 minutes, once.
   - The teacher is not called in any of this.
 - **SC-005** — The button is reached and pressed with the keyboard, and a screen reader reads what **Reviews** says with its name. On the phone the button can be pressed over a height of at least 44 pt.
@@ -160,6 +162,7 @@ With the scripted teacher and a clock that the test sets, in Chromium and WebKit
 
 - How the teacher reviews is a rule of the teacher, kept in its own memory. It chooses the questions, asks one at a time and names the subject of each. A point is reviewed 3 times, after 1, 7 and 30 days, and more often when it was forgotten. The same day as this release, the teacher stops asking reviews in the chats of the subjects. Plato does not check any of this.
 - A review takes about 6 to 8 questions. This is an estimate of the teacher and was not tried.
+- Plato only writes the note. The teacher's own session waits for it and sums up then, outside Plato. When that session is closed, the note waits until it is open again. A note holds nothing that was said, so the summary comes from what the teacher wrote down during the lesson or the review.
 - In a review the teacher cannot look at the subjects' chats. So a row in the review file has to say enough for a question.
 - The learner has to open Plato to see that a review is due. A message to the phone was left out: it needs a new phone app or an outside service.
 - Out of scope: a page for the outline and progress, a time for reminders, reminders outside Plato, a choice of the subject or the length of a review, and counting how many reviews are due.
