@@ -1,7 +1,10 @@
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 
-import { describe, expect, it } from "vitest"
+import { rmSync } from "node:fs"
+import { dirname } from "node:path"
+
+import { afterAll, describe, expect, it } from "vitest"
 
 import { speechDoes, speechEnv, speechGot } from "../e2e/speech"
 
@@ -20,6 +23,11 @@ function run(chat: string, recording: string, input: Buffer[]) {
     child.on("close", (code) => done({ code, out }))
   )
 }
+
+// The helper made its folder for this file alone.
+afterAll(() =>
+  rmSync(dirname(speechEnv().PLATO_SPEECH), { recursive: true, force: true })
+)
 
 const WORDS = Buffer.from("Vec, ownership\n")
 
