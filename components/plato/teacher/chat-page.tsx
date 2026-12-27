@@ -421,7 +421,8 @@ export function ChatPage({
             {w["underBox.cantReachPlatoWhatYou"]}
           </p>
         )}
-        {!cut && (reason || silent) && (
+        {/* A line about pictures takes the place of the one on nobody heard. */}
+        {!cut && (reason || (silent && !refusal)) && (
           <p
             role="status"
             data-slot="chat-voice-reason"

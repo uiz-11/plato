@@ -5,7 +5,13 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { speechDoes, speechEnv, speechGot } from "@/e2e/speech"
+import {
+  speechDoes,
+  speechEnv,
+  speechGot,
+  spokenDoes,
+  spokenPids,
+} from "@/e2e/speech"
 
 import {
   endRecordingsOf,
@@ -25,6 +31,8 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "plato-recordings-"))
   vi.stubEnv("PLATO_E2E_DB_PATH", join(dir, "plato.db"))
   vi.stubEnv("PLATO_SPEECH", speechEnv().PLATO_SPEECH)
+  // Only the tests of the listener for a voice start one.
+  vi.stubEnv("PLATO_SPOKEN", "")
   chat = `chat-${++n}`
   // Only the limits' clock: the programs are real.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
@@ -200,5 +208,76 @@ describe("a recording (v3.1 D20 to D23)", () => {
     expect(error.mock.calls.join("\n")).toContain("exit status 1")
     expect(error.mock.calls.join("\n")).not.toContain("SECRET-WORD")
     error.mockRestore()
+  })
+})
+
+describe("the listener for a voice (T008)", () => {
+  beforeEach(() => vi.stubEnv("PLATO_SPOKEN", speechEnv().PLATO_SPOKEN))
+  const second = Buffer.alloc(32_000)
+  const running = () =>
+    spokenPids(chat).some((pid) => {
+      try {
+        return process.kill(pid, 0)
+      } catch {
+        return false
+      }
+    })
+  const wait = () => new Promise((ok) => setImmediate(ok))
+  const until = async (what: () => boolean) => {
+    const end = Date.now() + 5_000
+    while (!what()) {
+      expect(Date.now()).toBeLessThan(end)
+      await wait()
+    }
+  }
+  /** Parts until the answer is `anybody`, at most 5 s of the test's time. */
+  async function answers(id: string, anybody: boolean | undefined) {
+    const end = Date.now() + 5_000
+    for (let number = 1; ; number++) {
+      const answer = await say(id, number, { sound: Buffer.alloc(100) })
+      if (answer?.state === "listening" && answer.anybody === anybody) return
+      expect(Date.now()).toBeLessThan(end)
+      for (const at = Date.now(); Date.now() < at + 20;) await wait()
+    }
+  }
+
+  it("says that nobody, then that somebody was heard", async () => {
+    speechDoes(chat, { text: "one" })
+    spokenDoes(chat, { after: 2 })
+    await say("voice-01", 0, { sound: second })
+    await answers("voice-01", false)
+    spokenDoes(chat, { after: 0 })
+    await say("voice-02", 0, { sound: second })
+    await answers("voice-02", true)
+  })
+
+  it("says nothing of it when it hangs or fails", async () => {
+    for (const [id, does] of [
+      ["voice-03", { hang: true }],
+      ["voice-04", { fail: "start" }],
+    ] as const) {
+      spokenDoes(chat, does)
+      for (let number = 0; number < 4; number++)
+        expect(await say(id, number, { sound: second })).toEqual({
+          state: "listening",
+        })
+    }
+  })
+
+  const ends: [string, (id: string) => unknown][] = [
+    ["the last part", (id) => say(id, 1, { last: true })],
+    ["the page giving up", (id) => giveUp(chat, id)],
+    ["a part out of order", (id) => say(id, 7)],
+    ["no part for 10 s", () => vi.advanceTimersByTimeAsync(IDLE_MS)],
+    ["the chat being deleted", () => endRecordingsOf(new Set([chat]))],
+  ]
+  it.each(ends)("is ended by %s", async (_, end) => {
+    // An ended recording's id is refused for a while: each takes its own.
+    const id = `voice-${chat}`
+    spokenDoes(chat, { never: true })
+    await say(id, 0, { sound: second })
+    await until(running)
+    await end(id)
+    await until(() => !running())
   })
 })

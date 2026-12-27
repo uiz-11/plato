@@ -219,7 +219,10 @@ test.describe("the text in the box (SC-001)", () => {
 })
 
 test.describe("when nobody is heard (T008)", () => {
-  const NOBODY = "No sound yet. Check your microphone."
+  const said = (page: Page) =>
+    page.locator("[data-slot=chat-box] [role=status].sr-only")
+  const refused = (page: Page) => page.locator("[data-slot=chat-refused]")
+  const NOBODY = "Nothing heard yet. Check your microphone."
 
   /** Taps, and gives when listening began. */
   async function listen(page: Page, chat: string, does: SpokenDoes) {
@@ -243,9 +246,26 @@ test.describe("when nobody is heard (T008)", () => {
     expect(since(from)).toBeGreaterThan(4500)
     expect(since(from)).toBeLessThan(6500)
     await expect(line(page)).toHaveText("Listening 0:07")
+    // Typing and adding a picture leave it; a line about pictures takes its
+    // place until the next change to the box.
+    await box(page).fill("Two")
+    await addPicture(page)
+    await expect(reason(page)).toHaveText(NOBODY)
+    await expect(said(page)).toHaveText("")
+    await page.locator("[data-slot=chat-files]").setInputFiles({
+      name: "a.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("no picture"),
+    })
+    await expect(refused(page)).toBeVisible()
+    await expect(reason(page)).toHaveCount(0)
+    await box(page).fill("")
+    await expect(refused(page)).toHaveCount(0)
+    await expect(reason(page)).toHaveText(NOBODY)
     await expect(reason(page)).toHaveCount(0, { timeout: 6000 })
     expect(since(from)).toBeGreaterThan(8500)
     await expect(line(page)).toHaveText(LISTENING)
+    await expect(said(page)).toHaveText("Listening")
     await microphone(page).click()
     await expect(box(page)).toHaveValue("One.")
     await gone(id)
@@ -509,6 +529,8 @@ test.describe("leaving (SC-005)", () => {
       test.use({ storageState: STORAGE_STATE })
       test(`by a reload, while ${when} @webkit`, async ({ page }) => {
         const { url, id } = await begin(page)
+        // The program writes its note a moment after the first part.
+        await expect.poll(() => speechGot(id).length).toBe(1)
         const { pid } = speechGot(id)[0]
         expect(alive(pid)).toBe(true)
         await page.reload()

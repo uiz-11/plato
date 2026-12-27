@@ -706,8 +706,8 @@ export const LIST = {
   "chat.nothingHeard": line("Message", "Nothing was heard.", "未识别到语音"),
   "chat.noSoundYet": line(
     "Message",
-    "No sound yet. Check your microphone.",
-    "没有收到声音，请检查麦克风"
+    "Nothing heard yet. Check your microphone.",
+    "未检测到语音，请检查麦克风"
   ),
   "chat.voiceUnavailable": line(
     "Message",
