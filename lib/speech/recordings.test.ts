@@ -264,6 +264,18 @@ describe("the listener for a voice (T008)", () => {
     }
   })
 
+  it("is ended by the last part, not only when the text is made", async () => {
+    const id = `voice-${chat}`
+    speechDoes(chat, { hang: true })
+    spokenDoes(chat, { never: true })
+    await say(id, 0, { sound: second })
+    await until(running)
+    const text = say(id, 1, { last: true })
+    await until(() => !running())
+    giveUp(chat, id)
+    expect(await text).toBeNull()
+  })
+
   const ends: [string, (id: string) => unknown][] = [
     ["the last part", (id) => say(id, 1, { last: true })],
     ["the page giving up", (id) => giveUp(chat, id)],
