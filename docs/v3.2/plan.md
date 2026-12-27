@@ -102,8 +102,10 @@ Tried on Next.js 16.4.6 with fake data, in Chromium and WebKit at 390 px:
 An iPhone was not measured.
 
 - **What the frames are made of** — The parts of the real pages: the chat's header and box, and the shell with its title. They are taken out of the pages and used in both places, so the two cannot differ. While the frame shows, the page under it takes no keys, no focus and no screen reader.
-- **The name** comes from the link. For a chat reached by the browser's forward it is the name this tab showed last. After a reload it is not known, and its place stays empty until the messages come.
+- **The name** comes from the link. For a chat reached by the browser's forward it is the name this tab showed last, also after a reload: the page keeps it in `sessionStorage`, beside the tab's mark of an open chat, and it goes with the chat (`forgetLesson` in `lib/chat/gone.ts`).
 - **Unsent text and pictures** come from where the box keeps them. The box takes no typing, and v3.1's microphone does nothing, until the messages are there.
+
+- **What works in the frame of Subjects** — Everything around the list, as on the page: Settings, **+**, the light and dark button. A press that goes to another page takes the place of the change that was under way, so Subjects does not open later. The frame stays until the page last asked for is there, so the chat that was left never shows again in between.
 
 **Waiting.** From the press: nothing for 0.5 s, then the loading line, then after 5 s "Can't reach Plato".
 
