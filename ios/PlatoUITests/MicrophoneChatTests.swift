@@ -21,6 +21,7 @@ final class MicrophoneChatTests: PlatoTestCase {
     print("REAL PLATO \(real.host ?? "?"):\(real.port ?? 0)")
     plato.forgetRules()
     plato.forward = real
+    answerEvents()
     chat = try newChat()
     app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     unlock()
@@ -28,6 +29,16 @@ final class MicrophoneChatTests: PlatoTestCase {
     app.launchEnvironment["PLATO_TEST_ADDRESS"] = plato.url + "chat/\(chat)"
     app.launch()
     expect(box, within: first)
+  }
+
+  /// The page takes Plato as back when its stream of events opens, and as away after 25 s without a sign on it. The
+  /// forwarding cannot pass on a stream that never ends, so the fake is the stream: one sign at once, then one every
+  /// 5 s. [besides] answers other requests, and events too when it wants them.
+  private func answerEvents(besides: ((FakePlato.Request) -> FakePlato.Answer?)? = nil) {
+    let ping = "event: ping\ndata: {}\n\n"
+    let stream = FakePlato.Answer(
+      type: "text/event-stream", body: String(repeating: ping, count: 500), part: ping.utf8.count, again: 5)
+    plato.first { besides?($0) ?? ($0.path.contains("/events") ? stream : nil) }
   }
 
   private var box: XCUIElement { app.webViews.textViews.firstMatch }
@@ -119,11 +130,15 @@ final class MicrophoneChatTests: PlatoTestCase {
     let got = try speechGot()
     XCTAssertEqual(got.count, 1)
     let bytes = try XCTUnwrap(got.first?["bytes"] as? Int)
-    let allowed = try time(of: "media")
+    // A part is sent the moment it is full, so listening began its length before the fake got the first one. The app's
+    // answer for the microphone is earlier by the time the device takes to start.
+    let first = try XCTUnwrap(plato.requests.first { $0.path.contains("part=0") }, "no first part")
+    let firstBytes = try XCTUnwrap(first.headers["content-length"].flatMap(Double.init))
+    let began = first.at.timeIntervalSince1970 - firstBytes / 32000
     let last = try XCTUnwrap(plato.requests.last { $0.path.contains("last=1") }, "no last part").at.timeIntervalSince1970
     let heard = Double(bytes) / 32000
-    print("SOUND \(String(format: "%.3f", heard)) s, listened \(String(format: "%.3f", last - allowed)) s")
-    XCTAssertEqual(heard, last - allowed, accuracy: 0.2)
+    print("SOUND \(String(format: "%.3f", heard)) s, listened \(String(format: "%.3f", last - began)) s")
+    XCTAssertEqual(heard, last - began, accuracy: 0.2)
   }
 
   /// Types one letter wherever the tap put the cursor, and returns the box's text with it.
@@ -137,8 +152,30 @@ final class MicrophoneChatTests: PlatoTestCase {
     return after
   }
 
+  private var picture: XCUIElement { app.webViews.buttons["Remove picture"].firstMatch }
+
+  /// The first photo of the Simulator's library, into the box.
+  private func addPicture() {
+    app.webViews.buttons["Add pictures"].firstMatch.tap()
+    let library = app.buttons["Photo Library"].firstMatch
+    if library.waitForExistence(timeout: 5) { library.tap() }
+    let photo = app.images.matching(NSPredicate(format: "label CONTAINS 'Photo'")).firstMatch
+    expect(photo, within: 20)
+    sleep(1)
+    photo.tap()
+    sleep(1)
+    let add = app.buttons["Add"].firstMatch
+    if add.exists {
+      add.tap()
+    } else {
+      app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width - 39, dy: 100)).tap()
+    }
+    expect(picture, within: 20)
+  }
+
   /// SC-005 and SC-006: after each reason the screen may sleep, the text in the box is as before and takes a letter.
   func testEachReasonLeavesTheBoxAndLetsTheScreenSleep() throws {
+    addPicture()
     box.tap()
     box.typeText("kept")
     var expected = "kept"
@@ -160,6 +197,7 @@ final class MicrophoneChatTests: PlatoTestCase {
       states += ["true", "false"]
       expectScreen(states, reason)
       expectBox(expected)
+      XCTAssertTrue(picture.exists, "\(reason): the picture left the box")
       expected = typeLetter(after: expected)
     }
 
@@ -173,24 +211,41 @@ final class MicrophoneChatTests: PlatoTestCase {
     expected = typeLetter(after: expected)
     plato.forgetRules()
 
-    // Plato can't be reached: no answer to anything of the voice, and then answers again.
-    plato.first { [chat] in $0.path.hasPrefix("/api/chat/\(chat)/voice") ? FakePlato.Answer(never: true) : nil }
-    voice.tap()
+    // Plato can't be reached while the app listens: no answer to a part of the sound. A recording is lost only once it
+    // has sound, so Plato goes away after listening has begun.
+    answerEvents { [chat] in
+      $0.path.contains("/events") || $0.method == "POST" && $0.path.hasPrefix("/api/chat/\(chat)/voice")
+        ? FakePlato.Answer(never: true) : nil
+    }
+    listen()
     let away = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Can’t reach Plato'")).firstMatch
     XCTAssertTrue(away.waitForExistence(timeout: 30), "no line that Plato can't be reached")
     states += ["true", "false"]
     expectScreen(states, "Plato can't be reached")
     expectBox(expected)
-    // The page takes Plato as back when its stream of events opens. The fake otherwise holds that stream unanswered, so
-    // it answers it here; the page's next one comes at most 28 s later.
-    plato.first {
-      $0.path.contains("/events")
-        ? FakePlato.Answer(type: "text/event-stream", body: "event: ping\ndata: {}\n\n") : nil
-    }
+    answerEvents()
     XCTAssertTrue(text("Voice input was interrupted.").waitForExistence(timeout: 45), "nothing said once Plato was back")
-    plato.first(nil)
     expectBox(expected)
+    XCTAssertTrue(picture.exists, "the picture left the box")
     _ = typeLetter(after: expected)
+  }
+
+  /// SC-005 and SC-006: the app refuses the microphone. Started with `PLATO_TEST_REFUSE_MICROPHONE`, a test's app
+  /// refuses it (D65).
+  func testARefusedMicrophoneSaysWhereToAllowIt() throws {
+    app.terminate()
+    app.launchEnvironment["PLATO_TEST_REFUSE_MICROPHONE"] = "1"
+    app.launch()
+    expect(box, within: first)
+    box.tap()
+    box.typeText("kept")
+    voice.tap()
+    expect(text("Microphone blocked. Allow it in Settings."), within: 20)
+    XCTAssertEqual(trace.last { $0["event"] == "media" }?["granted"], "false", "the app was not asked, or granted it")
+    expectScreen(["true", "false"], "off after the refusal")
+    expectBox("kept")
+    _ = typeLetter(after: "kept")
+    XCTAssertEqual(try speechGot().count, 0, "the program got sound")
   }
 
   /// SC-005 and T004: each way of leaving while the app listens says once, back in the chat, that it was interrupted.
@@ -208,17 +263,48 @@ final class MicrophoneChatTests: PlatoTestCase {
         }
       ),
     ]
-    for (name, leave) in ways {
-      listen()
-      try leave()
-      expect(box, within: first)
-      XCTAssertTrue(interrupted.waitForExistence(timeout: 20), "\(name): no reason")
-      XCTAssertEqual(app.webViews.staticTexts.matching(identifier: "Voice input was interrupted.").count, 1, name)
-      XCTAssertEqual(screen.last, "false", "\(name): the screen stays on")
-      // The next change to the box takes the line away, and it does not come back.
-      box.tap()
-      box.typeText("x")
-      XCTAssertTrue(interrupted.waitForNonExistence(timeout: 10), "\(name): the line stayed")
+    for making in [false, true] {
+      // While the text is made, the program takes long enough for the learner to be gone first.
+      try speechDoes(making ? "{\"text\":\"Late.\",\"afterMs\":25000}" : "{\"text\":\"Late.\"}")
+      for (way, leave) in ways {
+        let name = way + (making ? ", while the text is made" : ", while listening")
+        listen()
+        if making {
+          sleep(2)
+          stop.tap()
+          expect(app.webViews.staticTexts["Transcribing…"].firstMatch, within: 10)
+        }
+        try leave()
+        expect(box, within: first)
+        XCTAssertTrue(interrupted.waitForExistence(timeout: 20), "\(name): no reason")
+        XCTAssertEqual(app.webViews.staticTexts.matching(identifier: "Voice input was interrupted.").count, 1, name)
+        XCTAssertEqual(screen.last, "false", "\(name): the screen stays on")
+        XCTAssertNotEqual(box.value as? String, "Late.", "\(name): the text came all the same")
+        // The next change to the box takes the line away, and it does not come back.
+        box.tap()
+        box.typeText("x")
+        XCTAssertTrue(interrupted.waitForNonExistence(timeout: 10), "\(name): the line stayed")
+      }
     }
+  }
+
+  /// SC-005: a speech program that neither answers nor ends. The reason comes 30 s after listening stopped, **Send** is
+  /// back and the screen may sleep. The time runs from the last part's arrival at the fake to the app's own note.
+  func testAStuckSpeechProgramIsGivenUp() throws {
+    box.tap()
+    box.typeText("kept")
+    try speechDoes("{\"hang\":true}")
+    listen()
+    XCTAssertFalse(send.isEnabled, "Send while listening")
+    sleep(3)
+    stop.tap()
+    XCTAssertTrue(text("Voice input isn’t available.").waitForExistence(timeout: 45), "no reason")
+    expectScreen(["true", "false"], "off once given up")
+    let off = try XCTUnwrap(trace.last { $0["event"] == "awake" }?["at"].flatMap(Double.init))
+    let last = try XCTUnwrap(plato.requests.last { $0.path.contains("last=1") }, "no last part").at.timeIntervalSince1970
+    print("GIVEN UP after \(String(format: "%.3f", off - last)) s")
+    XCTAssertEqual(off - last, 30.3, accuracy: 0.7)
+    XCTAssertTrue(send.isEnabled, "Send stayed off")
+    expectBox("kept")
   }
 }

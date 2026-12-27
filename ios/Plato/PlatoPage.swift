@@ -407,6 +407,8 @@ extension PlatoPage: WKUIDelegate {
       if Self.isTest, webView.configuration.preferences.value(forKey: "mockCaptureDevicesEnabled") as? Bool != true {
         granted = false
       }
+      // A test's way to the line of a microphone that is not allowed.
+      if Self.isTest, ProcessInfo.processInfo.environment["PLATO_TEST_REFUSE_MICROPHONE"] != nil { granted = false }
     #endif
     Trace.add("media", ["main": String(frame.isMainFrame), "port": String(origin.port), "granted": String(granted)])
     decisionHandler(granted ? .grant : .deny)

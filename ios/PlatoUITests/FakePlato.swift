@@ -16,6 +16,9 @@ final class FakePlato: @unchecked Sendable {
     var part: Int?
     var cut = false
     var cutAfter: TimeInterval = 0.5
+    /// With [part] and a held connection: the same bytes of the body are sent again after each such time, as the signs
+    /// of life of an event stream. The body must be long enough for them all.
+    var again: TimeInterval?
 
     /// A page of Plato's, with the header Next sends for them, or a page loaded again could come from a cache. With
     /// [language] it carries `lang` and `data-language` as Plato's root layout does (v2.1 D55); [langOnly] gives it a
@@ -210,6 +213,9 @@ final class FakePlato: @unchecked Sendable {
         return connection.send(
           content: Data(head.utf8) + body.prefix(part),
           completion: .contentProcessed { [weak self] _ in
+            if !answer.cut, let every = answer.again {
+              self?.repeatPart(body.prefix(part), every, connection, id)
+            }
             guard answer.cut else { return }
             self?.queue.asyncAfter(deadline: .now() + answer.cutAfter) {
               connection.forceCancel()
@@ -222,6 +228,17 @@ final class FakePlato: @unchecked Sendable {
         completion: .contentProcessed { [weak self] _ in
           connection.cancel()
           self?.connections[id] = nil
+        })
+    }
+  }
+
+  private func repeatPart(_ part: Data, _ every: TimeInterval, _ connection: NWConnection, _ id: Int) {
+    queue.asyncAfter(deadline: .now() + every) { [weak self] in
+      guard let self, connections[id] != nil else { return }
+      connection.send(
+        content: part,
+        completion: .contentProcessed { [weak self] error in
+          if error == nil { self?.repeatPart(part, every, connection, id) }
         })
     }
   }
