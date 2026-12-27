@@ -27,10 +27,10 @@
 - **How:** the Debug app in a Simulator of its own (iPhone 17, iOS 27.2) against a test Plato of the same commit, with the scripted speech program. The Simulator's microphone is a mock one and cannot be given a known sound.
 - **Ran:** `MicrophoneTests` (9) and `MicrophoneChatTests` (5), and 3 cases added for this check and not committed. 17 of 17 passed.
 
-| Criterion | Result | What was seen |
-| --------- | ------ | ------------- |
-| SC-001 | Pass | The scripted text went into the box and nothing was sent. The space rule held in 7 cases. **Send** could not be pressed while listening or making the text, a tap on the microphone did nothing then, and words typed during both stayed, before the spoken text. Text and picture were there after the page's content was lost and loaded again. |
-| SC-005 | Pass | No model (answered by the test's server), a program that does not start or fails, a program that hangs (given up after 30.0 s), nothing heard, a refused microphone, Plato not reached: each with its reason. Another app, lost content and leaving the chat by the arrow, while listening and while making the text: interrupted, once. The text and picture in the box were as before. |
+| Criterion | Result | What was seen                                                                                                                                                                                                                                                                                                                                                                            |
+| --------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SC-001    | Pass   | The scripted text went into the box and nothing was sent. The space rule held in 7 cases. **Send** could not be pressed while listening or making the text, a tap on the microphone did nothing then, and words typed during both stayed, before the spoken text. Text and picture were there after the page's content was lost and loaded again.                                        |
+| SC-005    | Pass   | No model (answered by the test's server), a program that does not start or fails, a program that hangs (given up after 30.0 s), nothing heard, a refused microphone, Plato not reached: each with its reason. Another app, lost content and leaving the chat by the arrow, while listening and while making the text: interrupted, once. The text and picture in the box were as before. |
 
 ## Seen on the way
 
