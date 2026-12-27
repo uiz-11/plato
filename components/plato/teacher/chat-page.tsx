@@ -17,23 +17,23 @@ import {
 } from "react"
 
 import { SubjectMenu } from "@/components/plato/subject-menu"
-import { useLessonStream } from "@/components/plato/tutor/use-lesson-stream"
+import { useLessonStream } from "@/components/plato/teacher/use-lesson-stream"
 import {
   usePresence,
   type PresenceOf,
-} from "@/components/plato/tutor/use-presence"
+} from "@/components/plato/teacher/use-presence"
 import { useLanguage, useWords } from "@/components/plato/words"
 import { PART } from "@/lib/teacher/limits"
-import { skipRefresh } from "@/lib/tutor/deleting"
-import { draftStore } from "@/lib/tutor/draft-store"
-import { followTarget, keepOnShrink, stopsFollowing } from "@/lib/tutor/follow"
-import { forgetLesson, markOpen } from "@/lib/tutor/gone"
+import { skipRefresh } from "@/lib/chat/deleting"
+import { draftStore } from "@/lib/chat/draft-store"
+import { followTarget, keepOnShrink, stopsFollowing } from "@/lib/chat/follow"
+import { forgetLesson, markOpen } from "@/lib/chat/gone"
 import {
   lastEntryId,
   pageReducer,
   type PageAction,
-} from "@/lib/tutor/page-state"
-import { leaveTodayMessage } from "@/lib/tutor/today-message"
+} from "@/lib/chat/page-state"
+import { leaveTodayMessage } from "@/lib/chat/today-message"
 import { langOf } from "@/lib/words/lang"
 
 import { AddPictures, BoxPictures, refusalLine } from "./box-pictures"

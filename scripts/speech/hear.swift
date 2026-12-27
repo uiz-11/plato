@@ -96,16 +96,25 @@ let gb2312 = String.Encoding(
 let traditionalInGB2312: Set<Character> = ["於", "後", "徵", "夥", "摺", "麽"]
 
 func simplified(_ text: String) -> String {
-  // `瞭` is not in GB2312, yet `瞭望` is simplified already: it is set aside.
-  let aside = "\u{E000}"
-  let replaced = text.replacingOccurrences(of: "瞭望", with: aside)
+  // Simplified already, yet with a character that is changed: these are set aside.
+  let kept = ["瞭望", "乾隆", "乾坤"]
+  var replaced = text
+  for (i, word) in kept.enumerated() {
+    replaced = replaced.replacingOccurrences(of: word, with: String(UnicodeScalar(0xE000 + i)!))
+  }
+  // `乾` is in GB2312 for those names; anywhere else it is a traditional `干`.
+  replaced = replaced.replacingOccurrences(of: "乾", with: "干")
     .replacingOccurrences(of: "瞭解", with: "了解")
     .replacingOccurrences(of: "藉口", with: "借口")
-  return replaced.map { character -> String in
+  var result = replaced.map { character -> String in
     let one = String(character)
     if one.data(using: gb2312) != nil && !traditionalInGB2312.contains(character) { return one }
     return one.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? one
-  }.joined().replacingOccurrences(of: aside, with: "瞭望")
+  }.joined()
+  for (i, word) in kept.enumerated() {
+    result = result.replacingOccurrences(of: String(UnicodeScalar(0xE000 + i)!), with: word)
+  }
+  return result
 }
 
 /// A half-width mark beside a Chinese character becomes a full-width one, and

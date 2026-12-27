@@ -24,7 +24,6 @@ import {
   COURSE_TABLES,
   V16_LAST_TAG,
 } from "../lib/upgrade/courses"
-import { serveFake } from "../lib/chatgpt/fake"
 import { teacherWorld, TEACHER } from "../test/teacher"
 import { E2E_COOKIE_SECRET, E2E_PASSCODE } from "./auth"
 
@@ -45,8 +44,6 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 let home = ""
 let launcher: Launcher | null = null
-let closeFake: (() => Promise<void>) | null = null
-let fakeUrl = ""
 
 /** What launchd does with the launcher: start it again whenever it ends. */
 class Launcher {
@@ -117,7 +114,6 @@ function folder(withData: "v1.6" | "none", extra: string[] = []) {
       "PLATO_TEST_HOOKS='1'",
       "PLATO_WORKER_TICK_MS='1000'",
       "PLATO_NO_PREPARE='1'",
-      `PLATO_CHATGPT_FAKE_URL='${fakeUrl}'`,
       `PLATO_CREDENTIALS_DIR='${join(home, "data/credentials")}'`,
       ...extra,
       "",
@@ -201,15 +197,10 @@ const copies = () => {
     : []
 }
 
-test.beforeEach(async () => {
-  const fake = await serveFake()
-  closeFake = fake.close
-  fakeUrl = fake.url
-})
+test.beforeEach(async () => {})
 test.afterEach(async () => {
   await launcher?.stop()
   launcher = null
-  await closeFake?.()
   if (home) rmSync(home, { recursive: true, force: true })
   home = ""
 })

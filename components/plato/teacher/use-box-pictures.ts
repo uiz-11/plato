@@ -12,7 +12,7 @@ import {
 } from "react"
 
 import { MAX_PICTURES } from "@/lib/teacher/limits"
-import { pictureStore, type InBox } from "@/lib/tutor/picture-store"
+import { pictureStore, type InBox } from "@/lib/chat/picture-store"
 
 import {
   isPicture,

@@ -14,7 +14,7 @@ import {
 } from "react"
 
 import { PART } from "@/lib/teacher/limits"
-import type { EntryView, PageAction } from "@/lib/tutor/page-state"
+import type { EntryView, PageAction } from "@/lib/chat/page-state"
 
 import type { ChatState } from "./chat-view"
 import { BASE } from "./use-chat-send"

@@ -159,6 +159,20 @@ describe("the list of subjects (T008)", () => {
     })
   })
 
+  it("reads a table as its words, with no | (FR-004)", () => {
+    chat("a")
+    answer(
+      "a",
+      turnOf("a"),
+      1,
+      "| Type | Fits |\n|---|---|\n| **String** | text you change |\n| a\\|b | 2 | extra |"
+    )
+    expect(only()).toEqual({
+      by: "teacher",
+      text: "Type Fits String text you change a|b 2 extra",
+    })
+  })
+
   it("shows the last piece of the answer that has words", () => {
     chat("a")
     const first = turnOf("a")

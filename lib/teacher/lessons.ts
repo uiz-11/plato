@@ -14,11 +14,8 @@ import {
   type LessonFailure,
 } from "@/lib/db/schema"
 
-import { citesOf } from "../tutor/material"
-import { closeLookups } from "../tutor/lookups"
-import { wakeLesson } from "../tutor/events"
-import type { Cite } from "../tutor/page-state"
-import type { Piece } from "../tutor/pieces"
+import { wakeLesson } from "../chat/events"
+import type { Piece } from "../chat/pieces"
 
 export interface LessonState {
   writing: boolean
@@ -33,7 +30,6 @@ export interface LessonState {
   number: number
   started: boolean
   /** For each fact id of the material, the source number and what its panel shows (D125). */
-  cites: Record<string, Cite>
 }
 
 export interface EntryEvent {
@@ -88,7 +84,6 @@ export function readState(db: Db, lessonId: string): LessonState | null {
     failure: row.failure,
     ended: row.endedAt !== null,
     closed: row.closedAt !== null,
-    cites: citesOf(db, lessonId),
   }
 }
 
@@ -278,7 +273,6 @@ export function failOrphans(
         })
         .where(and(eq(turn.id, r.id), eq(turn.state, "running")))
         .run()
-      closeLookups(tx as unknown as Db, r.id, "restart", at)
       if (r.sessionId === null)
         tx.update(lesson)
           .set({ failure: "could_not_finish" })
@@ -288,12 +282,6 @@ export function failOrphans(
     wakeLesson(r.lessonId)
   }
   return rows.length
-}
-
-/** The lesson of this id; a chat's row is not one (v3 D43). */
-export function oldLesson(db: Db, id: string) {
-  const row = getLesson(db, id)
-  return row && row.sessionId === null ? row : null
 }
 
 /** An unended lesson of this id exists. */

@@ -50,10 +50,7 @@ To take a task to a pull request, see [Contributing](docs/contributing.md).
 | `PLATO_TEST_HOOKS` | tests only | Never set it on a deployed instance |
 | `PLATO_TEACHER` | no | The name of the Claude Code agent that teaches (`~/.claude/agents/<name>.md`). Small letters, digits, `_` and `-`. Without it a message gets no answer. See **The teacher** under [Always-on service on a Mac](#always-on-service-on-a-mac). |
 | `PLATO_CLAUDE` | no (default `/opt/homebrew/bin/claude`) | The full path of the `claude` program. |
-| `PLATO_TUTOR_SILENCE_MS` | tests only | v2's, unused in v3. With `PLATO_TEST_HOOKS=1`, how long a tutor call may send nothing before it counts as failed, in ms (default 90000). Refused at start-up without test hooks or if it is not a whole number. |
-| `PLATO_TUTOR_INPUT_LIMIT` | tests only | v2's, unused in v3. With `PLATO_TEST_HOOKS=1`, a smaller input limit for a lesson step, in tokens; the model's own limit still holds. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
-| `PLATO_TUTOR_USAGE_CAP` | tests only | v2's, unused in v3. With `PLATO_TEST_HOOKS=1`, the most input tokens a lesson may send: the step that would pass it is not sent and the lesson stops. Refused at start-up as `PLATO_TUTOR_SILENCE_MS` is. |
-| `PLATO_CHATGPT_FAKE_URL` | tests only | v2's, unused in v3. Points ChatGPT sign-in and Responses at the fake provider. Must be an `http://127.0.0.1` or `http://localhost` address; ignored, and refused at start-up, otherwise or without `PLATO_TEST_HOOKS=1`. |
+| `PLATO_SPEECH` | no | For tests: the full path of another speech program, started without the sandbox. The service does not start with it set. |
 
 The server checks the environment at start-up. If something is wrong, it lists every problem and exits with status 1 instead of serving requests.
 

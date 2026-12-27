@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 
-import { skipRefresh } from "@/lib/tutor/deleting"
+import { skipRefresh } from "@/lib/chat/deleting"
 
 /**
  * Refreshes the page's server part at each line of `/api/subjects/events`,

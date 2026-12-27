@@ -325,6 +325,44 @@
   color: var(--foreground);
 }
 
+/* A table of the teacher's (v3 FR-004): as wide as its words up to the column,
+   cells wrapping; what still does not fit scrolls sideways, the table alone. */
+.plato-table {
+  @apply my-3 max-w-full overflow-x-auto;
+  overscroll-behavior-x: contain;
+}
+.plato-table table {
+  border-collapse: collapse;
+  /* English words are not broken. */
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.plato-prose .plato-table :is(p, code) {
+  overflow-wrap: normal;
+}
+.plato-table :is(th, td) {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+.plato-table :is(th, td):last-child {
+  padding-right: 0;
+}
+.plato-table :is(th, td) > div {
+  min-width: 3.5rem;
+}
+/* A formula is not broken either. */
+.plato-table .katex {
+  white-space: nowrap;
+}
+.plato-table th {
+  @apply text-xs text-muted-foreground;
+  font-weight: 400;
+}
+.plato-table td {
+  border-top: 1px solid var(--border);
+}
+
 /* Plato's one focus style: full-strength ring, as thick as the stock
    components' (base-nova ring-3). */
 @utility focus-ring {
@@ -364,6 +402,13 @@
     :not([data-slot="action-bar"], [data-slot="action-bar"] *) {
     scroll-margin-bottom: var(--player-bar-h, 0px);
   }
+}
+
+/* Only the entries of a chat move. iOS otherwise pulls the whole page along,
+   its title and box too, when the chat is at its end or the touch starts
+   outside it. Sideways stays, for the swipe back. */
+html:has([data-slot="chat-entries"]) {
+  overscroll-behavior-y: none;
 }
 
 /* A tab whose lesson was deleted elsewhere: the not-found page is hidden on

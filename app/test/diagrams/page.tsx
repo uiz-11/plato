@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { connection } from "next/server"
 
-import { Diagram } from "@/components/plato/tutor/diagram"
+import { Diagram } from "@/components/plato/teacher/diagram"
 import {
   LOOKS,
   NAMED,

@@ -3,15 +3,12 @@ import "server-only"
 import { isAbsolute } from "node:path"
 
 import { readAuthConfig } from "./auth/config"
-import { credentialsDir } from "./chatgpt/credentials"
-import { providerProblem } from "./chatgpt/provider"
 import { TEACHER_NAME } from "./teacher/profile"
-import { inputLimitProblem, usageCapProblem } from "./tutor/limit-hooks"
-import { silenceProblem } from "./tutor/silence"
 import { timeZone } from "./clock"
 import { builtContentRoot } from "./db/files"
 import { dbPath } from "./db/client"
 import { checkMs } from "./db/daily-backup"
+import { credentialsDir } from "./upgrade/sign-in-dir"
 
 type Env = Record<string, string | undefined>
 
@@ -33,16 +30,11 @@ export function startupProblems(env: Env = process.env): string[] {
   check(() => dbPath(env))
   check(() => builtContentRoot(env))
   check(() => credentialsDir(env))
-  // The fake ChatGPT provider is for tests only (tasks T003).
-  const provider = providerProblem(env)
-  if (provider) problems.push(provider)
-  const silence = silenceProblem(env)
-  if (silence) problems.push(silence)
-  for (const hook of [inputLimitProblem(env), usageCapProblem(env)])
-    if (hook) problems.push(hook)
   for (const problem of teacherProblems(env)) problems.push(problem)
   const service = serviceProblem(env)
   if (service) problems.push(service)
+  const speech = speechProblem(env)
+  if (speech) problems.push(speech)
   check(() => checkMs(env))
   return problems
 }
@@ -74,6 +66,20 @@ export function serviceProblem(env: Env = process.env): string | null {
   if (value !== "1") return `PLATO_SERVICE must be 1 or unset, got "${value}".`
   if (env.HOSTNAME !== "127.0.0.1")
     return `PLATO_SERVICE=1 needs HOSTNAME=127.0.0.1, so the service is not reachable on the network (got ${env.HOSTNAME ? `"${env.HOSTNAME}"` : "nothing"}).`
+  return null
+}
+
+/**
+ * `PLATO_SPEECH` stands in for the speech program in tests: a full path, started
+ * without the sandbox, so never by the service (v3.1 plan: Settings).
+ */
+export function speechProblem(env: Env = process.env): string | null {
+  const program = env.PLATO_SPEECH
+  if (!program) return null
+  if (!isAbsolute(program))
+    return `PLATO_SPEECH must be a full path, got "${program}".`
+  if (env.PLATO_SERVICE === "1")
+    return "PLATO_SPEECH must be unset with PLATO_SERVICE=1: it runs without the sandbox."
   return null
 }
 

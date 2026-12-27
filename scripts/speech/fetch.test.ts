@@ -120,6 +120,19 @@ const whole = () => {
   )
 }
 
+// The real curl waits for ever on a stalled download unless it is told not to.
+it("gives up a download that stops coming", () => {
+  const curl = spawnSync("which", ["curl"], { encoding: "utf8" }).stdout.trim()
+  stub("curl", `echo "$*" >>"${dir}/curled"\nexec "${curl}" "$@"`)
+  fetch()
+  const asked = readFileSync(join(dir, "curled"), "utf8").trim().split("\n")
+  expect(asked).toHaveLength(2)
+  for (const one of asked)
+    expect(one).toMatch(
+      /--connect-timeout 30 --speed-limit 1000 --speed-time 60 /
+    )
+})
+
 it("fetches the model and builds the program, each named by what it is made from", () => {
   const r = fetch()
   expect(r.status, r.stderr).toBe(0)

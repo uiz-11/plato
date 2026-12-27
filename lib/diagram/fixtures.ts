@@ -1,4 +1,4 @@
-import type { Arrow, Box, Look } from "@/lib/tutor/pieces"
+import type { Arrow, Box, Look } from "@/lib/chat/pieces"
 
 // v2 T003: the diagrams the tests draw (tasks, T003 Verify; D31). The page
 // /test/diagrams shows the same ones as the unit tests use.
@@ -205,8 +205,7 @@ export function shape(
 
 /**
  * D160: the widths sure to fit, as [box words, small box words]: every chain
- * and star below is drawn with them. `tutor/lesson.md` and `meeting.md` give
- * the tutor these numbers.
+ * and star below is drawn with them.
  */
 export const SURE_FIT = [
   [16, 0],

@@ -10,8 +10,8 @@
 import { useLayoutEffect } from "react"
 
 import { useWords } from "@/components/plato/words"
-import { forgetLesson, hasOpenMark } from "@/lib/tutor/gone"
-import { leaveTodayMessage } from "@/lib/tutor/today-message"
+import { forgetLesson, hasOpenMark } from "@/lib/chat/gone"
+import { leaveTodayMessage } from "@/lib/chat/today-message"
 
 /** Hides the page (app/globals.css) on its way to Subjects. */
 const GONE_ATTRIBUTE = "data-plato-gone"

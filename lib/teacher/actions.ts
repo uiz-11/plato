@@ -9,10 +9,8 @@ import { and, desc, eq, isNotNull, lt } from "drizzle-orm"
 
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, subject, turn } from "@/lib/db/schema"
-import { wakeLesson } from "@/lib/tutor/events"
-import { signal } from "@/lib/tutor/limits"
-import { setName } from "@/lib/tutor/meeting"
-import { countText } from "@/lib/tutor/text-count"
+import { wakeLesson } from "@/lib/chat/events"
+import { countText } from "@/lib/chat/text-count"
 
 import {
   insertPiece,
@@ -30,10 +28,14 @@ import {
 } from "./claude"
 import { entryByClientId } from "./lessons"
 import { check, insertPictures, pictureOf } from "./pictures"
+import { signal } from "./presence"
 import { classroom } from "./profile"
 import { openTools, type ToolChat } from "./teacher-tools"
 
 export { MAX_SAY }
+
+/** The most characters of a subject's name; a longer one is cut (D70). */
+const MAX_NAME = 80
 
 export interface ChatDeps {
   db: Db
@@ -440,4 +442,13 @@ export function here(deps: ChatDeps, lessonId: string): ChatAnswer {
   if (!chatOf(deps.db, lessonId)) return refuse(404, "No such chat")
   signal(deps.db, lessonId, deps.now())
   return answered(deps, lessonId)
+}
+
+/** Names the subject; a name that is blank is ignored (D70). */
+function setName(db: Db, subjectId: string, name: string): void {
+  const clean = [...name.trim().replace(/\s+/g, " ")]
+    .slice(0, MAX_NAME)
+    .join("")
+  if (!clean) return
+  db.update(subject).set({ name: clean }).where(eq(subject.id, subjectId)).run()
 }
