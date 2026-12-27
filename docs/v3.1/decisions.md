@@ -103,3 +103,4 @@ All on `/api/chat/[id]/voice`. Every answer is JSON with `Cache-Control: no-stor
 - **D45** (T003) A box holds at most 10,000 characters, as v3 says. Spoken text that goes past that is cut there, as pasted text is.
 - **D46** (T003) While the text is made or Plato can't be reached, the microphone is `aria-disabled` and not `disabled`: it does nothing, but somebody who uses the keyboard keeps their place on it.
 - **D47** (T003) On a phone's browser, going to another app ends a recording as it does in the phone app. A phone is a device without a pointer that can hover, as everywhere in the chat.
+- **D48** (T003) In one row, an empty box starts the line 6 to the right of the cursor's place, and a box with text keeps at least 12 free between the text and the line, on a computer. Why: the cursor stood on the red dot, and a text that just fitted touched it.

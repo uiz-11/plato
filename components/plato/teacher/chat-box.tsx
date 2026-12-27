@@ -177,9 +177,10 @@ export function ChatBox({
           aria-hidden
           data-slot="chat-voice"
           data-empty={draft === "" || undefined}
-          // In one row: in place of "Type a message", or beside the text. In
-          // two: right of the +, in the row 40 high.
-          className="pointer-events-none flex h-11 shrink-0 items-center gap-1.5 text-sm whitespace-nowrap tabular-nums group-data-two/box:-mt-1 not-group-data-two/box:data-empty:absolute not-group-data-two/box:data-empty:left-11"
+          // In one row: in place of "Type a message", 6 right of the cursor,
+          // or 12 beside the text (D48). In two: right of the +, in the row
+          // 40 high.
+          className="pointer-events-none flex h-11 shrink-0 items-center gap-1.5 text-sm whitespace-nowrap tabular-nums not-group-data-two/box:not-data-empty:ml-3 group-data-two/box:-mt-1 not-group-data-two/box:data-empty:absolute not-group-data-two/box:data-empty:left-[50px]"
         >
           {phase === "listening" ? (
             <>
