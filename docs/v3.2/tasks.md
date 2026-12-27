@@ -12,10 +12,10 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 1 — Options
 
-- [ ] T001 [P] [US1] Checking and saving options (plan: [Giving options](plan.md#giving-options), [Keeping them until the answer is complete](plan.md#keeping-them-until-the-answer-is-complete)). The tool can take the field, but does not name it to the teacher yet. Verify:
+- [x] T001 [P] [US1] Checking and saving options (plan: [Giving options](plan.md#giving-options), [Keeping them until the answer is complete](plan.md#keeping-them-until-the-answer-is-complete)). The tool can take the field, but does not name it to the teacher yet. Verify:
   - Everything SC-001 names is taken or refused as it says. A refused piece saves nothing, and the same question with good options is then taken.
   - Options on a piece that is not a question are refused, and so is any piece after a question with options.
-  - An answer that ends well has one `options` entry, after its question. One that is stopped, that fails, or whose Plato is killed before its end has none. After **Try again** only the new answer has one.
+  - An answer that ends well has one `options` entry, after its question (in the database a `question` row, decisions D6). One that is stopped, that fails, or whose Plato is killed before its end has none. After **Try again** only the new answer has one.
   - The list of subjects shows the question as its last line.
   - A backup made with options and presses is restored with all of them. A copy of v3 data opens with every message as before.
 - [ ] T002 [US1] A press, and what the teacher gets (plan: [A press](plan.md#a-press), [What the teacher gets](plan.md#what-the-teacher-gets)). Needs T001. Settle in `decisions.md` before the code, so that T003 can start on them: the fields of a press and of each answer. Verify:
