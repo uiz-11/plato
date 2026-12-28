@@ -56,7 +56,7 @@ Serves FR-001. One function takes the learning day and gives, for each subject, 
 - **No file** is nothing due. Today's read fails in one way for both, apart from its words, so it gets an answer of its own for a missing file. Without `PLATO_TEACHER`, or without the classroom folder, nothing is due either. A link, a folder of that name and a file without permission cannot be read.
 - **A row** — A line is cut at `|` after a `|` at its beginning and its end is taken away. Spaces around a cell, a byte order mark and the line ends of Windows do not count. A line right under the heading that holds only `|`, `-`, `:` and spaces is passed over; anywhere else it is a row.
 - **The fifth cell** — A real date on the calendar, as `2027-01-08`, is due when it is not after the learning day. `-` is not due. Anything else is, and so is a row with fewer cells. More than six cells: the fifth still counts.
-- **What the page gets** is one word: something to review, reviewed today, or nothing. Reviewed today comes first. It holds when a review began on this learning day, whatever is due.
+- **What the page gets** is one word: something to review, reviewed today, or nothing. Reviewed today comes first. It holds when a review began on this learning day, whatever is due. Whether **Start** shows is told apart from this word, since another review can be due on the same day.
 
 Read when Subjects or Reviews is opened, at **Start**, and for each message of a review. Never kept, and never sent to the page.
 
@@ -66,7 +66,7 @@ Serves FR-003, FR-004 and FR-006. A row of `review` holds the entry it begins wi
 
 | State     | When                                                                                               | Takes                                                |
 | --------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| open      | less than 30 minutes, and no last message yet                                                      | a message, an option, **Stop**, **Try again**        |
+| open      | not ended, less than 30 minutes, no last message                                                      | a message, an option, **Stop**, **Try again**        |
 | last      | the last message is in the chat, and its answer is being written, or failed before the 30 minutes  | **Stop**, **Try again**                              |
 | finishing | 30 minutes are over, and an answer is being written                                                | **Stop**                                             |
 | over      | anything else                                                                                      | **Start**                                            |
@@ -94,7 +94,7 @@ Serves FR-001 to FR-004 and FR-008.
 
 - **Subjects** gets the box above its title. The frame of v3.2's cover has the box too, with its name alone.
 - **Reviews** is the page of a chat, with three differences: no ⋯, no box unless a review runs, and in its place **Start** or the sentence for nothing due. Which of these two is decided by the server when the page is opened. Coming back to the page asks again, with the action `opened`. The page drops it when a review begins, and it does not come back at the end of the review. So neither shows on a page that stays open.
-- **When a review is over**, the stream says so. The page takes the box away and keeps its place, empty and as high as it was, with any line above the box, until the page is opened again. So the messages do not move; with the phone's keyboard open they go down with it and no further. It closes options and **Try again**, and stops the microphone as when a chat is left. The unsent text and pictures stay where the box keeps them today, under the chat's id, so the next review has them.
+- **When a review is over**, the stream says so. The page takes the box away and keeps its place, empty and as high as it was, with any line above the box, until the page is opened again. So the messages do not move; with the phone's keyboard open they go down with it and no further. The element around the box stays, since the page's part of the keyboard looks for it (v3.1 D120). Its height is measured first, and then the page takes the focus from the box: an empty box has two rows while it has the focus and one without. It closes options and **Try again**, and stops the microphone as when a chat is left. The unsent text and pictures stay where the box keeps them today, under the chat's id, so the next review has them.
 - **A page that did not hear of the end** sends a message and gets 409 with the state. It then looks as above, and the text stays.
 - **The cover** of v3.2 has a frame for Reviews: the header without ⋯, and no box.
 
@@ -105,7 +105,7 @@ Serves FR-007. `lesson` gets a column that says up to which entry a chat is deal
 - **Quiet** is the time since the learner's last message or the end of the last turn, whichever is later. While a turn runs there is none.
 - **After 60 minutes with 3 messages or more** from the learner, one transaction saves the note and moves the column to the last entry.
 - **With fewer**, nothing is saved. When the learner writes again after the 60 minutes and on another learning day than their last message, the column moves first, and the old messages are left out.
-- **A review** saves its note in the transaction that ends it, if the learner sent something after **Start**.
+- **A review** saves its note in the transaction that ends it, if the learner sent something after **Start**. The worker is woken then, so the file does not wait for its next look.
 
 **The note** is a row of `lesson_note` with everything the file will hold, so a late file is the same as one in time: whether it was a lesson or a review, the subject's id and name, the time of the learner's first message, the time of the last message of either side, and whether the learner's last message has no complete answer. It goes with its subject, so nothing is written for a subject that was deleted first.
 
