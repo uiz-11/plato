@@ -118,6 +118,15 @@ export function ChatBox({
       : `${ONE_PX}px`
     box.style.height = ""
   }, [])
+  // Text typed before the page took over is in the box only: no handler heard
+  // of it. The box wins over the saved draft; an empty box does not clear it.
+  // A layout effect, so that it is read before the saved draft is drawn.
+  useLayoutEffect(() => {
+    const typed = area.current!.value
+    if (typed && typed !== draft) onChange(typed)
+    // Only as the box appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const pictured = !!pictures
   const { phase } = voice
   const hears = phase === "listening" || phase === "making"
