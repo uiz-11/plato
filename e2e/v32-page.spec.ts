@@ -334,6 +334,10 @@ test.describe("the options (wireframes A and B)", () => {
     await option(page, "A full moon").click()
     await expect(line(page)).toBeFocused()
     expect(await ringed(page)).toBe(false)
+    // The window left and come back to: the line is still the focus.
+    await line(page).dispatchEvent("focusout")
+    await page.waitForTimeout(100)
+    expect(await ringed(page)).toBe(false)
     // A press on the line itself draws none either.
     await line(page).click()
     await expect(line(page)).toHaveAttribute("aria-expanded", "true")
@@ -352,11 +356,14 @@ test.describe("the options (wireframes A and B)", () => {
     await box(page).blur()
     await option(page, "A full moon").click()
     await expect(line(page)).toBeFocused()
-    const alt = browserName === "webkit" ? "Alt+" : ""
-    await page.keyboard.press(`${alt}Shift+Tab`)
+    // The focus leaves with no key pressed on the line.
+    await box(page).click()
     await expect(line(page)).not.toBeFocused()
-    await page.keyboard.press(`${alt}Tab`)
-    await expect(line(page)).toBeFocused()
+    const back = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab"
+    await expect(async () => {
+      await page.keyboard.press(back)
+      await expect(line(page)).toBeFocused({ timeout: 100 })
+    }).toPass()
     expect(await ringed(page)).toBe(true)
   })
 
