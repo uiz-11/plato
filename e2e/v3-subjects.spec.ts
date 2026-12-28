@@ -201,7 +201,7 @@ test("a second press while the chat is still opening makes no second subject", a
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`${plato.url}/`)
-  // The chat's page is slow to come: Subjects stays on the screen.
+  // The chat's page is slow to come: its frame stands over Subjects.
   await page.route(/\/chat\/[\w-]{8,}/, async (route) => {
     await new Promise((done) => setTimeout(done, 2000))
     await route.continue()
@@ -216,10 +216,12 @@ test("a second press while the chat is still opening makes no second subject", a
   await answered
   await page.waitForTimeout(300)
   expect(page.url()).toBe(`${plato.url}/`)
-  await press.click()
+  // Nothing under a frame takes a finger (v3.2 D62); what presses anyway makes
+  // nothing.
+  await press.dispatchEvent("click")
   // A turned phone: the sidebar's button takes the header's place.
   await page.setViewportSize({ width: 1280, height: 800 })
-  await press.click()
+  await press.dispatchEvent("click")
   await page.waitForURL(/\/chat\/[\w-]{8,}/)
   expect(asked).toBe(1)
 })
@@ -272,6 +274,8 @@ for (const width of [1280, 390, 320]) {
     seed(plato.db, "es", "Spanish", NOW)
     await page.goto(`${plato.url}/`)
     await page.locator('main a[href="/chat/chat-rust"]').click()
+    // The page's own ⋯, not its frame's.
+    await expect(page.locator("[data-slot=cover]")).toHaveCount(0)
 
     const button = page.getByRole("button", { name: "Subject actions" })
     const box = (await button.boundingBox())!

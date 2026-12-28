@@ -43,7 +43,10 @@ export function ChatHeader({ name, menu }: { name: string; menu: ReactNode }) {
   )
 }
 
-/** The ⋯ of a frame: it looks as the menu's button and does nothing yet. */
+/**
+ * The ⋯ of a frame: it looks as the menu's button and is off, so that nothing
+ * takes a press for one the menu will answer.
+ */
 export function MenuLook() {
   const w = useWords()
   return (
@@ -51,7 +54,8 @@ export function MenuLook() {
       variant="ghost"
       size="icon"
       aria-label={w["names.subjectActions"]}
-      className="size-11"
+      disabled
+      className="size-11 disabled:opacity-100"
     >
       <EllipsisIcon aria-hidden />
     </Button>

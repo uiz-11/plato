@@ -102,6 +102,10 @@ for (const width of [1280, 390, 320])
       await expect(heading(page)).toBeVisible()
       await expect(arrow(page)).toBeVisible()
       await expect(box(page)).toHaveAttribute("readonly", "")
+      // Off, so that a press made under a frame waits for the page's own.
+      await expect(
+        cover(page).getByRole("button", { name: "Subject actions" })
+      ).toBeDisabled()
       await expect(waiting(page)).toHaveText("Loading…")
       setTimeout(release, 2000)
       await expect(cover(page)).toHaveCount(0)
