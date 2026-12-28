@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { checkOptions } from "./options"
+import { checkOptions, foldsOf } from "./options"
 
 // SC-001's lists.
 const chinese = (n: number) => "汉".repeat(n)
@@ -49,5 +49,39 @@ describe("options (v3.2 SC-001)", () => {
       ok: false,
       reason: expect.stringContaining(words),
     })
+  })
+})
+
+describe("how answered options are folded (v3.2 FR-003)", () => {
+  const options = { id: 2, who: "teacher" as const, kind: "options" }
+  const learner = (id: number, option?: object) => ({
+    id,
+    who: "learner" as const,
+    kind: "text",
+    text: `m${id}`,
+    ...(option ? { option } : {}),
+  })
+
+  it("is open while no learner's message follows", () => {
+    expect(foldsOf([learner(1), options]).get(2)).toBeNull()
+  })
+
+  it("marks what the first message after them pressed, and only that one", () => {
+    expect(
+      foldsOf([
+        options,
+        learner(3, { entry: 2, index: 1 }),
+        learner(4, { entry: 2, index: 0 }),
+      ]).get(2)
+    ).toEqual({ pressed: 1, said: "m3" })
+    expect(
+      foldsOf([options, learner(3, { entry: 2, index: null })]).get(2)
+    ).toEqual({ pressed: null, said: "m3" })
+  })
+
+  it("marks none after a typed answer", () => {
+    expect(
+      foldsOf([options, learner(3), learner(4, { entry: 2, index: 0 })]).get(2)
+    ).toEqual({})
   })
 })

@@ -29,6 +29,9 @@ const shown = (entries: ChatEntry[], zone = "UTC") =>
         zone={zone}
         now={Date.parse("2026-03-09T12:00:00Z")}
         cut={false}
+        canPress
+        pressing={null}
+        onPress={() => {}}
       />
     ).matchAll(/data-slot="chat-day"[^>]*>([^<]*)<|<small[^>]*>([^<]*)</g),
   ].map((m) => (m[1] ?? m[2]).replace(/\s/g, " "))

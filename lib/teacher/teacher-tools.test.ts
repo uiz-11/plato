@@ -28,6 +28,7 @@ import {
   type ChatMessage,
   type OpenTools,
 } from "./teacher-tools"
+import { checkOptions } from "@/lib/chat/options"
 
 let base: string
 let site: Server
@@ -180,7 +181,10 @@ describe("the definitions (D26, D28)", () => {
     const theirs = [0, 1, 3].flatMap((i) =>
       Object.keys(PIECE_SCHEMAS[i].properties)
     )
-    expect(new Set(mine)).toEqual(new Set(theirs.filter((f) => f !== "point")))
+    // And the options of a question, which are the chat's own (v3.2 FR-001).
+    expect(new Set(mine)).toEqual(
+      new Set([...theirs.filter((f) => f !== "point"), "options"])
+    )
     expect(page.properties!.type.enum).toEqual(["text", "question", "diagram"])
   })
 
@@ -407,10 +411,15 @@ describe("a question with options (v3.2 T001)", () => {
     options,
   })
 
-  it("is not named to the teacher yet", () => {
+  it("names the field, with the limits the check uses (v3.2 D43)", () => {
     const [page] = toolList()
-    expect(page.inputSchema.properties).not.toHaveProperty("options")
-    expect(page.description).not.toContain("options")
+    const { description } = page.inputSchema.properties!.options
+    const [fewest, most, wide] = description!.match(/\d+/g)!.map(Number)
+    const given = (n: number, w = 1) =>
+      checkOptions(Array.from({ length: n }, (_, i) => `${i}`.padEnd(w, "x")))
+    expect([given(fewest).ok, given(most).ok]).toEqual([true, true])
+    expect([given(fewest - 1).ok, given(most + 1).ok]).toEqual([false, false])
+    expect([given(2, wide).ok, given(2, wide + 1).ok]).toEqual([true, false])
   })
 
   it("is taken with its options, trimmed", async () => {

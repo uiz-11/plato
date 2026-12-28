@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { keepOnShrink } from "./follow"
+import { keepOnShrink, showing, spaceFor } from "./follow"
 
 // D169: the lesson's area gets shorter, as when the phone's keyboard comes up.
 describe("where the area scrolls when it gets shorter (D169)", () => {
@@ -43,5 +43,20 @@ describe("where the area scrolls when it gets shorter (D169)", () => {
     expect(
       keepOnShrink({ ...base, before: 340, after: 700, scrollTop: 600 })
     ).toBe(600)
+  })
+})
+
+describe("the space under the question (v3.2 D41)", () => {
+  it("is what keeps the position, never less than none", () => {
+    expect(spaceFor(500, 600, 900)).toBe(200)
+    expect(spaceFor(500, 250, 900)).toBe(0)
+  })
+
+  it("moves the position just enough to show the message whole", () => {
+    // Below the window, above it, in it, and taller than it.
+    expect(showing(100, 250, 340, 390)).toBe(140)
+    expect(showing(500, 250, 340, 390)).toBe(340)
+    expect(showing(200, 250, 340, 390)).toBe(200)
+    expect(showing(0, 250, 300, 700)).toBe(300)
   })
 })
