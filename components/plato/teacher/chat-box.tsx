@@ -63,6 +63,8 @@ export interface ChatBoxProps {
   onSend: () => void
   /** The finger is down on Send: the box has not lost the focus yet. */
   onSendDown?: () => void
+  /** It has left again; the click, if there is one, comes at once. */
+  onSendUp?: () => void
   onStop: () => void
 }
 
@@ -82,6 +84,7 @@ export function ChatBox({
   onChange,
   onSend,
   onSendDown,
+  onSendUp,
   onStop,
 }: ChatBoxProps) {
   const w = useWords()
@@ -254,6 +257,8 @@ export function ChatBox({
           e.preventDefault()
           if (!stops) onSendDown?.()
         }}
+        onPointerUp={onSendUp}
+        onPointerCancel={onSendUp}
         onClick={stops ? onStop : onSend}
         // In two rows it is at the bottom right, in a row 40 high.
         className="group flex size-11 shrink-0 items-center justify-center rounded-full focus-ring group-data-two/box:-mt-1"

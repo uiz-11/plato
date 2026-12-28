@@ -55,6 +55,9 @@ import { useEarlier } from "./use-earlier"
 import { useSkipFar } from "./use-skip-far"
 import { useVoice, voiceLine } from "./use-voice"
 
+/** From the finger's lifting to its click, at most. */
+const CLICK_WITHIN_MS = 300
+
 const PRESENCE: PresenceOf = { base: BASE, isGone: gone, leaves: false }
 
 /** The three dots: the teacher is working and nothing new shows. */
@@ -434,6 +437,26 @@ export function ChatPage({
         folded: false,
       }
   }
+  // What was held before the finger came down on Send, until the click.
+  const beforeSend = useRef<{ was: Hold | null } | null>(null)
+  const sendDown = () => {
+    const was = held.current
+    holdPlace()
+    if (held.current !== was) beforeSend.current = { was }
+  }
+  // The finger slid off: no click comes, and nothing may stay noted, or a
+  // closing keyboard would leave a blank under the chat.
+  const sendUp = () => {
+    setTimeout(() => {
+      const noted = beforeSend.current
+      if (!noted) return
+      beforeSend.current = null
+      held.current = noted.was
+      const el = area.current
+      if (noted.was && el) keep(el)
+      else if (space.current) space.current.style.height = ""
+    }, CLICK_WITHIN_MS)
+  }
   // It was not taken: nothing folds.
   useEffect(() => {
     if (sending || writing || openOptions === null) return
@@ -777,8 +800,10 @@ export function ChatPage({
               voiceChanged()
               setDraft(text)
             }}
-            onSendDown={holdPlace}
+            onSendDown={sendDown}
+            onSendUp={sendUp}
             onSend={() => {
+              beforeSend.current = null
               holdPlace()
               changed()
               voiceChanged()

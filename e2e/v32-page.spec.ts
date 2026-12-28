@@ -801,6 +801,30 @@ test.describe("the question stays where it is", () => {
     expect(moved(all)).toBeLessThanOrEqual(1)
   })
 
+  // The finger came down on Send and left without pressing it: nothing was
+  // noted, so a keyboard that closes leaves no blank under the chat.
+  for (const lifted of ["pointerup", "pointercancel"] as const)
+    test(`a finger that leaves Send by ${lifted} holds no place @webkit`, async ({
+      page,
+    }) => {
+      await begin(page, { options: WIDE, earlier: 10 })
+      await page.setViewportSize({ width: 320, height: 400 })
+      await box(page).fill("The second")
+      await page.waitForTimeout(500)
+      const area = page.locator("[data-slot=chat-entries]")
+      await area.evaluate((el) => (el.scrollTop = el.scrollHeight))
+      await page.waitForTimeout(300)
+      await sendButton(page).dispatchEvent("pointerdown")
+      await sendButton(page).dispatchEvent(lifted)
+      await page.waitForTimeout(600)
+      await page.setViewportSize({ width: 320, height: 640 })
+      await page.waitForTimeout(500)
+      await expect(page.locator("[data-slot=chat-space]")).toHaveJSProperty(
+        "offsetHeight",
+        0
+      )
+    })
+
   test("a typed answer of five lines @webkit", async ({ page }) => {
     await begin(page, {
       options: WIDE,
