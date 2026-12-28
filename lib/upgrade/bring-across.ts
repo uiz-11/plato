@@ -152,9 +152,13 @@ export function bringAcross(options: BringOptions): BringResult {
     for (const table of V2_TABLES)
       if (tableSql(db, "main", table) !== tableSql(db, "src", table))
         throw new Refused(`The two databases define ${table} differently`)
+    // Every database has the subject and the chat of Reviews from its
+    // migration on (v3.3 D1): they are nobody's data.
+    const own = (table: string) =>
+      table === "subject" || table === "lesson" ? " WHERE id <> 'reviews'" : ""
     for (const table of V2_TABLES) {
       if (table === MEMORY) continue
-      if (count(db, `main.${table}`) > 0)
+      if (count(db, `main.${table}${own(table)}`) > 0)
         throw new Refused(`The learner's ${table} already has rows`)
     }
     for (const schema of ["main", "src"]) {
@@ -179,7 +183,7 @@ export function bringAcross(options: BringOptions): BringResult {
       throw new Refused(
         `The learner's memory is not empty: ${memory.map((m) => m.kind).join(", ")}`
       )
-    if (count(db, "src.subject") === 0)
+    if (count(db, `src.subject${own("subject")}`) === 0)
       throw new Refused("The test copy has no subject")
 
     // A backup that cannot be written stops here, before any write (D164).
@@ -194,6 +198,8 @@ export function bringAcross(options: BringOptions): BringResult {
     db.exec("BEGIN IMMEDIATE")
     try {
       db.pragma("defer_foreign_keys = ON")
+      // The source's Reviews takes the place of the learner's empty one.
+      db.exec("DELETE FROM main.subject WHERE id = 'reviews'")
       for (const table of order) {
         if (table === MEMORY)
           db.exec(

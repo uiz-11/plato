@@ -3,6 +3,7 @@ import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join } from "node:path"
 
+import { ne } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { openDb, type Db } from "@/lib/db/client"
@@ -153,7 +154,10 @@ describe("a new subject (D41)", () => {
     const a = newChat(deps, { id: "page-id-new" })
     const b = newChat(deps, { id: "page-id-new" })
     expect(b.body.lessonId).toBe(a.body.lessonId)
-    expect(db.select().from(subject).all()).toHaveLength(1)
+    // One, beside Reviews.
+    expect(
+      db.select().from(subject).where(ne(subject.id, "reviews")).all()
+    ).toHaveLength(1)
     expect(lessonOf(a.body.lessonId!)).toMatchObject({
       number: 1,
       endedAt: null,
@@ -868,7 +872,8 @@ describe("a press (v3.2 T002)", () => {
     const from = deps.now()
     press(id, at, 1)
     expect(
-      db.select().from(subject).get()!.lastWorkedAt
+      db.select().from(subject).where(ne(subject.id, "reviews")).get()!
+        .lastWorkedAt
     ).toBeGreaterThanOrEqual(from)
     expect(lessonOf(id).lastHereAt).toBeGreaterThanOrEqual(from)
     await idle()

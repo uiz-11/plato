@@ -62,6 +62,10 @@ function seedSubject(path: string, id = "s1") {
         SELECT max(id), 0, 'image/png', 4, 3, x'0102', x'030405' FROM entry;
       INSERT INTO lookup (turn_id, step, kind, outcome, started_at, ended_at)
         VALUES ('${id}-t1', 1, 'write', 'ok', 4, 5);
+      INSERT INTO review (id, lesson_id, first_entry_id, began_at, ended_at)
+        VALUES ('${id}-r1', '${id}-l1', 1, 4, 5);
+      INSERT INTO lesson_note (id, subject_id, review, first_at, last_at, unanswered)
+        VALUES ('${id}-n1', '${id}', 0, 4, 5, 0);
       INSERT INTO source (id, subject_id, url, title, text, fetched_at)
         VALUES ('${id}-f1', '${id}', 'https://example.org/tides', 'Tides', 'Made-up text', 2);
       UPDATE tutor_memory SET text = 'Likes pictures', tutor_lines = '["Likes pictures"]', updated_at = 8 WHERE kind = 'learner';
@@ -201,7 +205,8 @@ describe("a full run", () => {
       "INSERT INTO build_stage (build_id, stage, status, attempts, updated_at) VALUES ('gone', 'key_questions', 'passed', 1, 1)"
     )
     db.close()
-    expect(run().rows.subject).toBe(1)
+    // The test copy's subject and its Reviews.
+    expect(run().rows.subject).toBe(2)
   })
 })
 
@@ -463,7 +468,7 @@ describe("a failure or a kill midway leaves the learner's as it was (D165)", () 
       expect(db.pragma("integrity_check", { simple: true })).toBe("ok")
       db.close()
       // The kill dropped the locks: the next run goes through.
-      expect(run().rows.subject).toBe(1)
+      expect(run().rows.subject).toBe(2)
     })
   }
 })

@@ -26,3 +26,4 @@ One migration makes all that v3.3 stores, so its columns are settled here, for T
 ### Until the pages
 
 - **D9** (T001) The chat of Reviews is there from the migration on, so until T003 its page and every address and action of it answer not-found (one place, `chatOf`) without `PLATO_TEST_HOOKS=1`, as the plan says of T002's actions.
+- **D10** (T001) The script that copies a test copy's subjects into the learner's database (v2) takes neither database's Reviews for data, and the test copy's takes the place of the learner's empty one.

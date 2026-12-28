@@ -18,10 +18,10 @@ import { openDb, type Db } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
 import { lesson, review, subject } from "@/lib/db/schema"
 import { learningDay } from "@/lib/engine/day"
+import { reviewsDue, reviewsWord } from "@/lib/teacher/reviews-due"
 
 import { chatOf } from "./actions"
 import { deleteSubject } from "./delete-subject"
-import { reviewsDue, reviewsWord } from "./reviews-due"
 import { listSubjects } from "./subjects"
 
 const HEAD = "知识点 | 上次日期 | 结果 | 间隔 | 下次日期 | 出自哪节"
