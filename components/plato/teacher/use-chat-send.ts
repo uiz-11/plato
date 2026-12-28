@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from "react"
 
-import { draftKey, idFor, isSent, type SendId } from "@/lib/chat/draft"
+import { draftKey, idFor, isSent, makeId, type SendId } from "@/lib/chat/draft"
 import type { DraftStore } from "@/lib/chat/draft-store"
 import { isGone } from "@/lib/chat/gone"
 import type { PageAction } from "@/lib/chat/page-state"
@@ -14,6 +14,7 @@ import type { PictureStore } from "@/lib/chat/picture-store"
 
 import type { ChatEntry, ChatState } from "./chat-view"
 import { sendPictures } from "./send-pictures"
+import type { Pressing } from "./options"
 
 export const BASE = "/api/chat"
 /** What the server answers for a chat that is not there (lib/teacher/actions). */
@@ -91,6 +92,8 @@ export function useChatSend({
   onLost: () => void
 }) {
   const [sending, setSending] = useState(false)
+  /** The ids of what this page sent or pressed. */
+  const sentIds = useRef(new Set<string>())
   /** The last send not known to have arrived; the tab keeps it over a reload. */
   const waiting = useRef<SendId | null>(null)
 
@@ -149,6 +152,7 @@ export function useChatSend({
       pictures.map((p) => p.id)
     )
     waiting.current = sid
+    sentIds.current.add(sid.id)
     try {
       sessionStorage.setItem(sendIdKey(chatId), JSON.stringify(sid))
     } catch {
@@ -185,8 +189,42 @@ export function useChatSend({
     },
     [answered, callId, chatId, heard, onLost]
   )
+  /** The press on its way, or taken: its option is marked until it folds. */
+  const [pressing, setPressing] = useState<Pressing | null>(null)
+  /** A press with no answer keeps its id, so it is not taken twice. */
+  const pressed = useRef<{ key: string; id: string } | null>(null)
+  const press = useCallback(
+    async (entry: number, index: number | null) => {
+      const key = `${entry}:${index}`
+      if (pressed.current?.key !== key) pressed.current = { key, id: makeId() }
+      const { id } = pressed.current
+      sentIds.current.add(id)
+      setPressing({ entry, index })
+      setSending(true)
+      const before = heard()
+      try {
+        const res = await post(chatId, "say", {
+          id,
+          option: { entry, index },
+        })
+        if (!res.ok) setPressing(null)
+        // Another message was first: the page takes the state (v3.2 D21).
+        if (res.status === 409) {
+          const { state } = (await res.json()) as { state?: ChatState }
+          if (state && heard() === before) dispatch({ type: "state", state })
+        } else await answered(res, before)
+      } catch {
+        setPressing(null)
+        onLost()
+      } finally {
+        setSending(false)
+      }
+    },
+    [answered, chatId, dispatch, heard, onLost]
+  )
+
   const stop = useCallback(() => act("stop"), [act])
   const retry = useCallback(() => act("retry"), [act])
 
-  return { sending, send, stop, retry }
+  return { sending, send, press, pressing, sentIds, stop, retry }
 }

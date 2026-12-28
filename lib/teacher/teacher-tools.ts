@@ -16,7 +16,12 @@ import {
   type Piece,
 } from "@/lib/chat/pieces"
 import { htmlToText } from "@/lib/chat/quotes"
-import { checkOptions } from "@/lib/chat/options"
+import {
+  checkOptions,
+  MAX_OPTIONS,
+  MIN_OPTIONS,
+  OPTION_WIDTH,
+} from "@/lib/chat/options"
 import { pageKey } from "@/lib/chat/same-page"
 import { fetchPublic, WebError } from "@/lib/chat/web"
 
@@ -122,8 +127,6 @@ interface Schema {
   properties?: Record<string, Schema>
   required?: readonly string[]
   items?: Schema
-  /** Taken, and not yet named to the teacher (v3.2 D4). */
-  unlisted?: true
   minItems?: number
   maxItems?: number
 }
@@ -146,17 +149,6 @@ const PIECE_FIELDS = {
   question: ["type", "text", "options"],
   diagram: ["type", "boxes", "arrows", "description"],
 } as const
-
-/** A schema as the teacher is shown it. */
-function listed(schema: Schema): Schema {
-  if (!schema.properties) return schema
-  return {
-    ...schema,
-    properties: Object.fromEntries(
-      Object.entries(schema.properties).filter(([, s]) => !s.unlisted)
-    ),
-  }
-}
 
 const EXAMPLE = {
   type: "diagram",
@@ -201,7 +193,11 @@ const TOOLS: Record<string, Tool> = {
         description: text(
           "Required for diagram: the diagram told in words, for a reader who cannot see it."
         ),
-        options: { type: "array", items: { type: "string" }, unlisted: true },
+        options: {
+          type: "array",
+          items: { type: "string" },
+          description: `For a question only: ${MIN_OPTIONS} to ${MAX_OPTIONS} short answers that the learner can pick with one press. Plato adds "Not sure" after them itself, so do not write it. Each is one line of plain text, at most ${OPTION_WIDTH} wide (a Chinese character, a full-width mark or an emoji counts as 2, any other character 1). It is shown as written, so no Markdown and no formulas. Most questions need no options. Give them only when you know the right answer before you ask, or when the learner truly has a choice of what to do next. Leave them out when you want the learner's own words, something recalled from memory, a calculation or code, or when several answers could be defended. Exactly one is right, unless the learner is choosing what to do next. Make each wrong one a mistake a learner could really make, so that picking it tells you what to explain; never add a filler, two options are enough. Ask about a new case, so the answer is not already in what you just wrote. Keep them about the same length, and do not always put the right one in the same place. Do not mark which is right, and do not repeat the options in the question's text. A question with options ends your answer.`,
+        },
       },
       "type"
     ),
@@ -367,7 +363,7 @@ export const toolList = () =>
   Object.entries(TOOLS).map(([name, t]) => ({
     name,
     description: t.description,
-    inputSchema: listed(t.input),
+    inputSchema: t.input,
   }))
 
 // ---------------------------------------------------------------------------
@@ -392,7 +388,7 @@ function wrong(schema: Schema, value: unknown, name: string): string | null {
       if (bad) return bad
     }
   if (!schema.properties) return null
-  const known = Object.keys(listed(schema).properties!)
+  const known = Object.keys(schema.properties)
   const given = value as Record<string, unknown>
   for (const k of Object.keys(given))
     if (!Object.hasOwn(schema.properties, k))

@@ -689,6 +689,14 @@ export const LIST = {
   // v3: the chat and Subjects, the wireframes' F (D60). Lines that stay as
   // they were keep their keys above.
   "chat.teacher": line("Title", "Teacher", "老师"),
+  "chat.notSure": line("Button", "Not sure", "不确定"),
+  "chat.optionsCount": fn(
+    "Button",
+    (n: number) => `${n} options`,
+    (n) => `${n} 个选项`,
+    [[5]]
+  ),
+  "chat.chosen": line("State", "Chosen", "已选"),
   "chat.typeAMessage": line("State", "Type a message", "输入消息"),
   "chat.listening": line("State", "Listening", "正在聆听"),
   "chat.transcribing": line("State", "Transcribing…", "正在识别…"),

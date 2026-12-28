@@ -133,7 +133,13 @@ export function followKeyboard(): () => void {
     const seen = tops()
     const layout = (h: number, follow = atEnd) => {
       shell!.style.height = h ? `calc(100svh - ${h}px)` : ""
-      if (follow) list.scrollTop = list.scrollHeight
+      // The chat page places itself while it holds a blank space under the
+      // chat (v3.2): the list's end is in that space.
+      if (follow && !list.querySelector("[data-slot=chat-space]"))
+        list.scrollTop = list.scrollHeight
+      list.dispatchEvent(
+        new CustomEvent("plato:laid-out", { detail: { follow } })
+      )
     }
     clear()
     clearTimeout(waiting)
