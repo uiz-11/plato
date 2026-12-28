@@ -40,9 +40,11 @@ function isDue(file: string, day: string): boolean {
     if (rows.length && /^[|\-: \t]+$/.test(rows[0].trim())) rows = rows.slice(1)
   }
   return rows.some((row) => {
-    const next = cellsOf(row)[4]
-    if (next === "-") return false
-    return !isDate(next ?? "") || next <= day
+    const cells = cellsOf(row)
+    // A row that lacks a cell is not one to forget.
+    if (cells.length < HEADING.length) return true
+    const next = cells[4]
+    return next !== "-" && (!isDate(next) || next <= day)
   })
 }
 

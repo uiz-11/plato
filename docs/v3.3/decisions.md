@@ -21,7 +21,7 @@ One migration makes all that v3.3 stores, so its columns are settled here, for T
 
 - **D6** (T001) `reviewsDue(db, classroom, day)` gives the ids of the subjects that have a review due. `reviewsWord(db, classroom, day, zone)` gives `done` when a review's `began_at` is on that learning day, else `due` or `none`. `classroom` is null without `PLATO_TEACHER`; a folder that is not there counts the same.
 - **D7** (T001) `memory-files.ts` gets `readIfThere`, which is null for a file that is not there and throws for all else that cannot be read, a link and a folder of that name included.
-- **D8** (T001) Lines end at `\n` or `\r\n`. A line of only spaces is an empty line. The first line that is not empty is the heading when its six cells are the six of FR-001, spaces aside; if it is not, it is a row. A date is four digits, two and two, and a day of the calendar.
+- **D8** (T001) Lines end at `\n` or `\r\n`. A line of only spaces is an empty line. The first line that is not empty is the heading when its six cells are the six of FR-001, spaces aside; if it is not, it is a row. A date is four digits, two and two, and a day of the calendar. A row of fewer than six cells is due, whatever its fifth says.
 
 ### Until the pages
 

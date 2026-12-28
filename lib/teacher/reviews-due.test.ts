@@ -100,7 +100,8 @@ describe("the subjects and Reviews", () => {
     ["one due row among others", file(HEAD, row("-"), "", row(DAY), row("-"))],
     ["a last line without an end", `${HEAD}\n${row(DAY)}`],
     ["dashes further down", file(HEAD, row("-"), "|---|---|")],
-    ["five cells", file(HEAD, "x | a | b | 7 | 2027-01-07")],
+    ["five cells, a later date", file(HEAD, "x | a | b | 7 | 2027-02-01")],
+    ["five cells, a dash", file(HEAD, "x | a | b | 7 | -")],
     ["four cells", file(HEAD, "x | a | b | 7")],
   ])("is due: %s", (_, text) => {
     expect(says(text)).toBe("due")
