@@ -41,6 +41,7 @@ import {
   type PageAction,
 } from "@/lib/chat/page-state"
 import { leaveTodayMessage } from "@/lib/chat/today-message"
+import { followKeyboard, whenStill } from "@/lib/phone-keyboard"
 import { langOf } from "@/lib/words/lang"
 
 import { AddPictures, BoxPictures, refusalLine } from "./box-pictures"
@@ -240,6 +241,7 @@ export function ChatPage({
   // Following the answer, never past the learner's last message; and a chat at
   // its end stays there when the area gets shorter, as for the keyboard.
   const area = useRef<HTMLDivElement>(null)
+  useEffect(() => followKeyboard(), [])
   const following = useRef(true)
   const placed = useRef(false)
   const lastTop = useRef(0)
@@ -274,8 +276,9 @@ export function ChatPage({
   const wasAtEnd = useRef(true)
   // More than 24 of the chat is below the screen (wireframes B).
   const [below, setBelow] = useState(false)
+  // Not while the phone's keyboard is moving (v3.1 D120).
   const see = useCallback((el: HTMLElement) => {
-    setBelow(natural(el) - el.clientHeight - el.scrollTop > 24)
+    whenStill(() => setBelow(natural(el) - el.clientHeight - el.scrollTop > 24))
   }, [])
   const moveTo = useCallback(
     (el: HTMLElement, top: number) => {
@@ -495,6 +498,20 @@ export function ChatPage({
     if (el.firstElementChild) observer.observe(el.firstElementChild)
     return () => observer.disconnect()
   }, [keep, moveTo, see])
+  // The phone app's keyboard lays the chat out at another height and looks
+  // where things are at once, so this places it before the observer would
+  // (v3.1 D120). It may be asked several times in one move.
+  useEffect(() => {
+    const el = area.current
+    if (!el) return
+    const laidOut = (event: Event) => {
+      if (held.current) keep(el)
+      else if ((event as CustomEvent<{ follow: boolean }>).detail.follow)
+        moveTo(el, el.scrollHeight)
+    }
+    el.addEventListener("plato:laid-out", laidOut)
+    return () => el.removeEventListener("plato:laid-out", laidOut)
+  }, [keep, moveTo])
   const onScroll = () => {
     const el = area.current
     if (!el) return

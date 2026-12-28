@@ -24,7 +24,7 @@ final class BottomEdgeTests: PlatoTestCase {
           "[" + getComputedStyle(document.documentElement).getPropertyValue("--app-box-bottom").trim() + "]"
         const atStart = read()
       </script>
-      <p id=start></p><p id=now></p><p id=shorter></p>\(body)<textarea aria-label="Your message"></textarea>
+      <p id=start></p><p id=now></p><p id=shorter tabindex=0></p>\(body)<textarea aria-label="Your message"></textarea>
       <script>
         start.textContent = "start " + atStart
         const full = innerHeight
@@ -66,7 +66,7 @@ final class BottomEdgeTests: PlatoTestCase {
     expect(app.keyboards.element)
     expect(page("keyboard up"))
     expectTold(value, "with the keyboard")
-    app.buttons["Done"].firstMatch.tap()
+    page("keyboard up").tap()  // outside the box, on something that takes the focus
     XCTAssertTrue(app.keyboards.element.waitForNonExistence(timeout: 5))
     expect(page("keyboard down"))
     expectTold(value, "after the keyboard")
@@ -107,12 +107,11 @@ final class BottomEdgeTests: PlatoTestCase {
 
   /// v3 D104: on a phone set to Chinese iOS's own words in the app are Chinese, as `zh-Hans` is one of its languages.
   func testAPhoneSetToChinese() {
-    plato.on("/", edgePage("Today"))
+    plato.on("/", .page("Today", "<input type=file accept='image/*' aria-label=Picture>"))
     app.launchArguments += ["-AppleLanguages", "(zh-Hans)"]
     app.launch()
-    expect(box, within: first)
-    box.tap()
-    expect(app.keyboards.element)
-    expect(app.buttons["完成"].firstMatch)
+    expect(page("Today"), within: first)
+    app.webViews.buttons["Picture"].firstMatch.tap()
+    expect(app.buttons["照片图库"].firstMatch)
   }
 }

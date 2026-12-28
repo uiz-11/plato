@@ -15,6 +15,8 @@ protocol PlatoPageDelegate: AnyObject {
   func pageLostItsContent(_ page: PlatoPage)
   /// v3.1 D60: the page starts voice input, or is done with it.
   func page(_ page: PlatoPage, voice: Bool)
+  /// v3.1 D120: the page on show moves with the keyboard itself, or it is another one that does not.
+  func page(_ page: PlatoPage, movesWithKeyboard: Bool)
   /// A link of Plato's that opens a new tab.
   func page(_ page: PlatoPage, opensNewTab url: URL)
 }
@@ -72,13 +74,15 @@ final class PlatoPage: UIView {
       if Self.isTest { configuration.preferences.setValue(true, forKey: "mockCaptureDevicesEnabled") }
     #endif
     let content = configuration.userContentController
-    web = WKWebView(frame: .zero, configuration: configuration)
+    web = PlatoWebView(frame: .zero, configuration: configuration)
     super.init(frame: .zero)
     addScripts()
     content.add(WeakHandler(self), name: PageScript.handler)
     web.navigationDelegate = self
     web.uiDelegate = self
     web.allowsLinkPreview = false
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(keyboardWillChange), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
     web.addGestureRecognizer(EdgeSwipe { [weak self] in self?.web.evaluateJavaScript(PageScript.swipeBack) })
     #if DEBUG
       web.isInspectable = true
@@ -95,6 +99,7 @@ final class PlatoPage: UIView {
       web.leadingAnchor.constraint(equalTo: leadingAnchor), web.trailingAnchor.constraint(equalTo: trailingAnchor),
       pillTop, pill.centerXAnchor.constraint(equalTo: centerXAnchor),
     ])
+    followTheKeyboard()
   }
 
   required init?(coder: NSCoder) { fatalError("not from a storyboard") }
@@ -116,6 +121,114 @@ final class PlatoPage: UIView {
     add(PageScript.platoApp, .atDocumentStart)
     add(PageScript.language, .atDocumentEnd)
     if let boxBottom { add(PageScript.boxBottom(boxBottom), .atDocumentStart) }
+  }
+
+  // MARK: The keyboard
+
+  /// v3.1 D120: the page on show moves with the keyboard itself, so the web view keeps its height. A page says so; each
+  /// new one has not yet.
+  private(set) var movesWithKeyboard = false {
+    didSet {
+      guard movesWithKeyboard != oldValue else { return }
+      if movesWithKeyboard {
+        ownTheKeyboard()
+      } else {
+        scrollLock = nil
+        link?.invalidate()
+        link = nil
+      }
+      delegate?.page(self, movesWithKeyboard: movesWithKeyboard)
+    }
+  }
+
+  private var scrollLock: NSKeyValueObservation?
+  private var follower: UIView?
+  private var link: CADisplayLink?
+  private var target: CGFloat = 0
+  private var start: CGFloat = 0
+  private var since = CACurrentMediaTime()
+
+  /// WebKit does nothing of its own for the keyboard from the first page that asks for this: it cannot be given back.
+  /// A page that does not ask, after one that did, is still laid out above the keyboard by the web view's height.
+  private func ownTheKeyboard() {
+    let center = NotificationCenter.default
+    for name in [
+      UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillHideNotification,
+      UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification,
+    ] { center.removeObserver(web, name: name, object: nil) }
+    scrollLock = web.scrollView.observe(\.contentOffset) { scroll, _ in
+      MainActor.assumeIsolated { if scroll.contentOffset.y != 0 { scroll.contentOffset.y = 0 } }
+    }
+  }
+
+  /// A view on the top of the keyboard: where it is on the screen is where the keyboard is, as it moves too.
+  private func followTheKeyboard() {
+    let view = UIView()
+    view.isUserInteractionEnabled = false
+    view.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(view)
+    // All the way down when there is no keyboard, under the safe area too.
+    keyboardLayoutGuide.usesBottomSafeArea = false
+    NSLayoutConstraint.activate([
+      view.bottomAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor), view.heightAnchor.constraint(equalToConstant: 1),
+      view.widthAnchor.constraint(equalToConstant: 1), view.leadingAnchor.constraint(equalTo: leadingAnchor),
+    ])
+    layoutIfNeeded()
+    follower = view
+  }
+
+  @objc private func keyboardWillChange(_ note: Notification) {
+    guard movesWithKeyboard, let window, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+    else { return }
+    let inWindow = window.convert(end, from: window.screen.coordinateSpace)
+    let next = max(0, web.convert(web.bounds, to: window).maxY - inWindow.minY)
+    guard link == nil || next != target else { return }
+    target = next
+    start = keyboardNow()
+    since = CACurrentMediaTime()
+    link?.invalidate()
+    link = CADisplayLink(target: self, selector: #selector(keyboardFrame))
+    link?.add(to: .main, forMode: .common)
+    // Going down does not wait: a box that starts late has to run, and runs under the keyboard.
+    if target < start { keyboardFrame() }
+  }
+
+  /// Where the keyboard's top is now: how far over the web view's bottom, negative while it is under it.
+  private func keyboardNow() -> CGFloat {
+    guard let window, let follower else { return 0 }
+    let shown = follower.layer.presentation()?.frame.maxY ?? follower.frame.maxY
+    return web.convert(web.bounds, to: window).maxY - convert(CGPoint(x: 0, y: shown), to: window).y
+  }
+
+  /// Going up, the page is told when the keyboard is seen to move, not when it is said to: the keyboard is at times
+  /// drawn late. Its move starts as far along as the keyboard is, and is not corrected after.
+  @objc private func keyboardFrame() {
+    let now = keyboardNow()
+    let down = target < start
+    // Not seen to move in the time its own animation takes: there is none to follow, so straight to the end.
+    let still = abs(now - start) <= 1
+    guard down || !still || CACurrentMediaTime() - since > 0.3 else { return }
+    link?.invalidate()
+    link = nil
+    let elapsed = down ? 0 : still ? Self.span : Self.time(at: (now - start) / (target - start))
+    let below = max(0, (window?.bounds.maxY ?? 0) - web.convert(web.bounds, to: window).maxY)
+    web.evaluateJavaScript(
+      PageScript.keyboardMoves(
+        covered: Double(target), below: Double(below), milliseconds: Double(Self.span),
+        at: Date().timeIntervalSince1970 * 1000 - Double(elapsed)))
+  }
+
+  /// The keyboard's curve, one sample each 1/60 s, and its time in milliseconds.
+  private static let curve: [CGFloat] = [
+    0, 0.076, 0.236, 0.362, 0.508, 0.627, 0.724, 0.803, 0.868, 0.915, 0.950, 0.975, 0.988, 0.995, 1,
+  ]
+  private static let span: CGFloat = 233
+
+  /// How long the keyboard takes to come [part] of its way.
+  private static func time(at part: CGFloat) -> CGFloat {
+    let p = min(0.99, max(0, part))
+    let i = max(0, (curve.firstIndex { $0 >= p } ?? 1) - 1)
+    return (CGFloat(i) + (p - curve[i]) / (curve[i + 1] - curve[i])) / CGFloat(curve.count - 1) * span
   }
 
   /// Whether the page takes anything from the learner: touches, typing, VoiceOver (D45).
@@ -332,6 +445,7 @@ extension PlatoPage: WKNavigationDelegate {
   }
 
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    movesWithKeyboard = false
     endLoad()
     delegate?.pageDidShow(self)
   }
@@ -370,7 +484,7 @@ extension PlatoPage: WKNavigationDelegate {
 extension PlatoPage: WKScriptMessageHandler {
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isSameOrigin(as: home) == true else { return }
-    // v2.1 D50: a string is about a fetch (D44); an object tells voice input (v3.1 D60) or the page's language (D51);
+    // v2.1 D50: a string is about a fetch (D44); an object tells voice input (v3.1 D60), the keyboard (D120) or the page's language (D51);
     // anything else is dropped.
     if message.body is String {
       delegate?.pageAsksForCheck(self)
@@ -378,6 +492,10 @@ extension PlatoPage: WKScriptMessageHandler {
     }
     if let voice = (message.body as? [String: Any])?["voice"] as? Bool {
       delegate?.page(self, voice: voice)
+      return
+    }
+    if let keyboard = (message.body as? [String: Any])?["keyboard"] as? Bool {
+      movesWithKeyboard = keyboard
       return
     }
     let told = (message.body as? [String: Any])?["language"]
@@ -423,6 +541,12 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     target?.userContentController(controller, didReceive: message)
   }
+}
+
+/// Without the bar iOS puts above the keyboard for a page's fields.
+/// No bar with arrows and a check mark on the keyboard (v3.1 D120).
+private final class PlatoWebView: WKWebView {
+  override var inputAccessoryView: UIView? { nil }
 }
 
 extension URLRequest {
