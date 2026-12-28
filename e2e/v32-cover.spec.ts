@@ -375,6 +375,13 @@ test("after 5 s: Plato can't be reached, and the page shows once it can", async 
   await expect(cover(page)).toHaveCount(0)
   await expect(messages(page)).toContainText("Why is it round?")
   // With the messages there, the same press asks for the microphone.
+  // The page may have come as a whole one (D64), and then takes presses only
+  // once it has taken over.
+  await page.waitForFunction(() =>
+    Object.keys(
+      document.querySelector("[data-slot=chat-microphone]") ?? {}
+    ).some((key) => key.startsWith("__reactProps"))
+  )
   await microphone.click()
   await expect(page.locator("[data-slot=chat-voice]")).toHaveText(
     /^Listening \d:\d\d$/
@@ -424,6 +431,35 @@ test("a request that was lost is made again as a whole page", async ({
   await row(page).click()
   await expect(messages(page)).toContainText("Why is it round?", {
     timeout: 12_000,
+  })
+  await expect(cover(page)).toHaveCount(0)
+})
+
+test("a proxy's 502, 503 and 504 are no answer of Plato's", async ({
+  page,
+}) => {
+  const { id } = await begin(page)
+  const gone = [502, 503, 504]
+  let asked = 0
+  await page.route(
+    (url) => url.pathname === `/chat/${id}`,
+    (route) => {
+      const request = route.request()
+      // Next's own request never ends.
+      if (request.headers().rsc) return
+      if (request.resourceType() === "document") return route.continue()
+      const status = gone[asked++]
+      return status
+        ? route.fulfill({ status, body: "Bad gateway" })
+        : route.continue()
+    }
+  )
+  await row(page).click()
+  await expect.poll(() => asked, { timeout: 15_000 }).toBe(gone.length)
+  await expect(late(page)).toHaveText("Can’t reach Plato")
+  await expect(cover(page)).toHaveCount(1)
+  await expect(messages(page)).toContainText("Why is it round?", {
+    timeout: 10_000,
   })
   await expect(cover(page)).toHaveCount(0)
 })

@@ -122,18 +122,22 @@ export function CoverProvider({ children }: { children: ReactNode }) {
     // A request that was lost is not made again by another push: once Plato
     // answers, the browser opens the address. `window.fetch`, which the phone
     // app watches.
+    const askAgain = () => {
+      if (!over) again = setTimeout(ask, AGAIN_MS)
+    }
     const ask = () => {
       window
         .fetch(awaiting, {
           cache: "no-store",
           signal: AbortSignal.timeout(ASK_MS),
         })
-        .then(() => {
-          if (!over) window.location.assign(awaiting)
+        .then((answer) => {
+          // What a proxy says while Plato is stopped or restarting: opening
+          // that would leave the learner on its error page.
+          if (answer.status >= 502 && answer.status <= 504) askAgain()
+          else if (!over) window.location.assign(awaiting)
         })
-        .catch(() => {
-          if (!over) again = setTimeout(ask, AGAIN_MS)
-        })
+        .catch(askAgain)
     }
     const late = setTimeout(() => {
       setWaited({ turn: waitFor, phase: "late" })
