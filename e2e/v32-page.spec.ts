@@ -683,6 +683,42 @@ test.describe("the question stays where it is", () => {
       ).toHaveCount(0)
     })
 
+  for (const scrolled of [false, true])
+    test(`earlier messages that arrive over the space${scrolled ? ", after a scroll up" : ""} @webkit`, async ({
+      page,
+    }) => {
+      await begin(page, { options: WIDE, earlier: 99 })
+      let release = () => {}
+      const held = new Promise<void>((done) => (release = done))
+      await page.route(/\/messages\?before=/, async (route) => {
+        await held
+        await route.continue()
+      })
+      const area = page.locator("[data-slot=chat-entries]")
+      const entries = area.locator("[data-entry]")
+      // To the top, which asks for the earlier ones, and back to the end.
+      const asked = page.waitForRequest(/\/messages\?before=/)
+      await area.evaluate((el) => (el.scrollTop = 0))
+      await asked
+      await area.evaluate((el) => (el.scrollTop = el.scrollHeight))
+      await page.waitForTimeout(300)
+      await option(page, WIDE[1]).tap()
+      await expect(page.getByText("Right.")).toBeVisible()
+      await expect(sendButton(page)).toBeVisible()
+      if (scrolled) await area.evaluate((el) => (el.scrollTop -= 60))
+      await page.waitForTimeout(300)
+      const space = await page
+        .locator("[data-slot=chat-space]")
+        .evaluate((el) => el.getBoundingClientRect().height)
+      expect(space).toBeGreaterThan(100)
+      const count = await entries.count()
+      await record(page)
+      release()
+      await expect.poll(() => entries.count()).toBeGreaterThan(count)
+      const all = await ran(page)
+      expect(moved(all)).toBeLessThanOrEqual(1)
+    })
+
   test("a typed answer of five lines @webkit", async ({ page }) => {
     await begin(page, {
       options: WIDE,
