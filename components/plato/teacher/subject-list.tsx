@@ -1,9 +1,9 @@
 // The rows of the Subjects page (v3 T008; wireframes B).
 
-import Link from "next/link"
-
 import type { SubjectRow } from "@/lib/teacher/subjects"
 import { words, type Language } from "@/lib/words"
+
+import { ChatLink } from "./chat-link"
 
 export interface SubjectItem extends SubjectRow {
   /** Today's rows show the time, older ones the day. */
@@ -44,8 +44,9 @@ export function SubjectList({
     <ul className="flex flex-col divide-y">
       {items.map((s) => (
         <li key={s.id}>
-          <Link
-            href={`/chat/${s.chatId}`}
+          <ChatLink
+            chatId={s.chatId}
+            name={s.name}
             className="flex min-h-11 flex-col rounded-md py-3 focus-ring"
           >
             <span className="flex items-baseline gap-3">
@@ -60,7 +61,7 @@ export function SubjectList({
             <span className="h-5 truncate text-sm leading-5 text-muted-foreground">
               {lineOf(s.last, language)}
             </span>
-          </Link>
+          </ChatLink>
         </li>
       ))}
     </ul>

@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useContext } from "react"
 import {
   HouseIcon,
   PlusIcon,
@@ -23,6 +24,7 @@ import {
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 
+import { FramePath, useCover } from "./cover/cover-context"
 import { useNewSubject } from "./teacher/new-subject"
 import { useWords } from "./words"
 import { ThemeButton } from "./theme-button"
@@ -61,14 +63,16 @@ export function isActive(pathname: string, href: string): boolean {
 
 function useCurrent(href: string) {
   const pathname = usePathname()
-  return isActive(pathname, href)
+  return isActive(useContext(FramePath) ?? pathname, href)
 }
 
 /** The "Plato" wordmark, linking to the first page. 44px tall (WF-I). */
 function Wordmark({ href }: { href: string }) {
+  const cover = useCover()
   return (
     <Link
       href={href}
+      onNavigate={() => cover.instead(href)}
       data-slot="wordmark"
       className="inline-flex min-h-11 w-fit items-center rounded-md px-2 text-base font-semibold focus-ring"
     >
@@ -80,6 +84,7 @@ function Wordmark({ href }: { href: string }) {
 function SidebarLink({ item }: { item: NavItem }) {
   const w = useWords()
   const current = useCurrent(item.href)
+  const cover = useCover()
   const Icon = item.icon
   return (
     <SidebarMenuItem>
@@ -88,7 +93,11 @@ function SidebarLink({ item }: { item: NavItem }) {
         // An indicator bar and weight as well as the shade (WF-J).
         className="relative data-active:font-semibold data-active:before:absolute data-active:before:inset-y-1.5 data-active:before:left-0 data-active:before:w-0.5 data-active:before:rounded-full data-active:before:bg-sidebar-accent-foreground"
         render={
-          <Link href={item.href} aria-current={current ? "page" : undefined} />
+          <Link
+            href={item.href}
+            onNavigate={() => cover.instead(item.href)}
+            aria-current={current ? "page" : undefined}
+          />
         }
       >
         <Icon aria-hidden />
@@ -186,10 +195,12 @@ export function PhoneHeader() {
 function TabLink({ item }: { item: NavItem }) {
   const w = useWords()
   const current = useCurrent(item.href)
+  const cover = useCover()
   const Icon = item.icon
   return (
     <Link
       href={item.href}
+      onNavigate={() => cover.instead(item.href)}
       aria-current={current ? "page" : undefined}
       className={cn(
         // Inset, so the ring isn't clipped by the fixed bar.

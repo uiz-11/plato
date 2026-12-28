@@ -1,11 +1,6 @@
 import { ClearGoneDrafts } from "@/components/plato/clear-gone-drafts"
 import { ClearOldPlayer } from "@/components/plato/clear-old-player"
-import {
-  AppSidebar,
-  PhoneHeader,
-  PhoneTabs,
-} from "@/components/plato/shell-nav"
-import { NewSubjectProvider } from "@/components/plato/teacher/new-subject"
+import { ShellFrame } from "@/components/plato/shell-frame"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { requireLearner } from "@/lib/auth/learner"
 import { getDb } from "@/lib/db/client"
@@ -22,29 +17,16 @@ export default async function ShellLayout({
   const w = words(getLanguage())
   return (
     <SidebarProvider keyboardShortcut={false}>
-      <NewSubjectProvider>
-        <a
-          href="#main"
-          className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm focus-ring focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-        >
-          {w["names.skipToContent"]}
-        </a>
-        <AppSidebar />
-        <div className="flex min-w-0 flex-1 flex-col bg-background">
-          <PhoneHeader />
-          <main
-            id="main"
-            tabIndex={-1}
-            className="flex flex-1 flex-col pb-[calc(var(--phone-tabs-h)+1px+env(safe-area-inset-bottom))] outline-none md:pb-0"
-          >
-            {children}
-          </main>
-          <PhoneTabs />
-        </div>
-        <ClearOldPlayer />
-        {/* requireLearner has checked the passcode (v2.3 D48). */}
-        <ClearGoneDrafts ids={lessonIds(getDb())} />
-      </NewSubjectProvider>
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm focus-ring focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        {w["names.skipToContent"]}
+      </a>
+      <ShellFrame id="main">{children}</ShellFrame>
+      <ClearOldPlayer />
+      {/* requireLearner has checked the passcode (v2.3 D48). */}
+      <ClearGoneDrafts ids={lessonIds(getDb())} />
     </SidebarProvider>
   )
 }

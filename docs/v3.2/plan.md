@@ -105,7 +105,7 @@ An iPhone was not measured.
 - **The name** comes from the link. For a chat reached by the browser's forward it is the name this tab showed last, also after a reload: the page keeps it in `sessionStorage`, beside the tab's mark of an open chat, and it goes with the chat (`forgetLesson` in `lib/chat/gone.ts`).
 - **Unsent text and pictures** come from where the box keeps them. The box takes no typing, and v3.1's microphone does nothing, until the messages are there.
 
-- **What works in the frame of Subjects** — Everything around the list, as on the page: Settings, **+**, the light and dark button. A press that goes to another page takes the place of the change that was under way, so Subjects does not open later. The frame stays until the page last asked for is there, so the chat that was left never shows again in between.
+- **What works in the frame of Subjects** — Everything around the list, as on the page: Settings, **+**, the light and dark button. A press that goes to another page takes the place of the change that was under way, so Subjects does not open later. Settings, pressed while the answer for Subjects is on its way, opens when that answer comes (both pages are in the shell, and Next.js waits for it). After 5 s without one the cover asks for it as a whole page, which WebKit may answer with Subjects (decisions D65). The frame stays until the page last asked for is there, so the chat that was left never shows again in between.
 
 **Waiting.** From the press: nothing for 0.5 s, then the loading line, then after 5 s "Can't reach Plato".
 

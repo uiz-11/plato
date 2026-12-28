@@ -45,6 +45,26 @@ export function hasOpenMark(lessonId: string): boolean {
   }
 }
 
+/** The name the chat showed last in this tab, for its frame (v3.2 D63). */
+export const nameKey = (chatId: string) => `plato.v3.name.${chatId}`
+
+export function saveName(chatId: string, name: string | null): void {
+  try {
+    if (name === null) sessionStorage.removeItem(nameKey(chatId))
+    else sessionStorage.setItem(nameKey(chatId), name)
+  } catch {
+    // The frame then says New subject.
+  }
+}
+
+export function savedName(chatId: string): string | null {
+  try {
+    return sessionStorage.getItem(nameKey(chatId))
+  } catch {
+    return null
+  }
+}
+
 /** The tab's mark that a recording is under way in the chat (v3.1 plan: Interrupted). */
 export const voiceMarkKey = (chatId: string) => `plato.v3.voice.${chatId}`
 
@@ -56,6 +76,7 @@ export function forgetLesson(lessonId: string): void {
     `${draftKey(lessonId)}.send`,
     openMarkKey(lessonId),
     voiceMarkKey(lessonId),
+    nameKey(lessonId),
   ])
     try {
       sessionStorage.removeItem(key)

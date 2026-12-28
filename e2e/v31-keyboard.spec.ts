@@ -160,6 +160,8 @@ test("the chat says that it moves with the keyboard, and no other page does @web
   await open(page)
   expect((await told(page)).at(-1)).toBe(true)
   await page.locator("[data-slot=back-arrow]").click()
+  // The frame of Subjects comes first, with the chat still under it (v3.2).
+  await expect(page.locator("[data-slot=cover]")).toHaveCount(0)
   await expect(page.locator("[data-slot=wordmark]:visible")).toBeVisible()
   expect((await told(page)).at(-1)).toBe(false)
   expect(await page.evaluate(() => window.platoKeyboard)).toBeUndefined()
