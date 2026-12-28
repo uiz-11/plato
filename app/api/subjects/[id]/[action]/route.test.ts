@@ -47,7 +47,10 @@ const post = async (id: string, action: string) => {
 }
 const count = () =>
   (
-    t.db.$client.prepare("SELECT count(*) AS n FROM subject").get() as {
+    t.db.$client
+      // Less Reviews, which the migrations make.
+      .prepare("SELECT count(*) AS n FROM subject WHERE id <> 'reviews'")
+      .get() as {
       n: number
     }
   ).n

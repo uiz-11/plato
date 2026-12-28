@@ -133,7 +133,7 @@ function subjects(dbPath: string): string[] {
   const db = new Database(dbPath, { readonly: true, fileMustExist: true })
   try {
     return db
-      .prepare("SELECT name FROM subject ORDER BY name")
+      .prepare("SELECT name FROM subject WHERE id <> 'reviews' ORDER BY name")
       .pluck()
       .all() as string[]
   } finally {
@@ -205,7 +205,8 @@ test("a second server on the same database exits and changes nothing", async () 
   const staged = `${dbPath}.restore`
   const stagedBytes = readFileSync(staged)
   const before = contents(dbPath)
-  expect(before.subject).toHaveLength(2)
+  // The two added here, and Reviews.
+  expect(before.subject).toHaveLength(3)
 
   const started = Date.now()
   const second = await start(dbPath, build)
@@ -232,7 +233,10 @@ test("a second server on the same database exits and changes nothing", async () 
   expect(existsSync(staged)).toBe(false)
   const after = contents(dbPath)
   expect(after).toHaveProperty("next_release")
-  expect(after.subject).toEqual([expect.objectContaining({ id: "r-before" })])
+  expect(after.subject).toEqual([
+    expect.objectContaining({ id: "reviews" }),
+    expect.objectContaining({ id: "r-before" }),
+  ])
   await firstPage(alone)
 })
 

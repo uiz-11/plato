@@ -149,7 +149,9 @@ test("a subject deleted while the text is made answers no text", async () => {
   const db = new Database(join(s.world.dataDir, "plato.db"), {
     readonly: true,
   })
-  const { id: subject } = db.prepare("SELECT id FROM subject").get() as {
+  const { id: subject } = db
+    .prepare("SELECT id FROM subject WHERE id <> 'reviews'")
+    .get() as {
     id: string
   }
   db.close()
