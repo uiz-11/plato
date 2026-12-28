@@ -121,6 +121,10 @@ describe("the subjects and Reviews", () => {
   const ways: [string, (next: string) => string][] = [
     ["dashes under the heading", (n) => file(HEAD, "|---|---|", row(n))],
     ["dashes with colons", (n) => file(HEAD, " :--- | ---: ", row(n))],
+    [
+      "Windows line ends and dashes",
+      (n) => `${HEAD}\r\n|---|---|\r\n${row(n)}\r\n`,
+    ],
     ["Windows line ends", (n) => `${HEAD}\r\n${row(n)}\r\n`],
     ["a byte order mark", (n) => `\uFEFF${file(HEAD, row(n))}`],
     ["spaces round a date", (n) => file(HEAD, row(`  ${n}  `))],

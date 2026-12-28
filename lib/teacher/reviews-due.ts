@@ -37,7 +37,7 @@ function isDue(file: string, day: string): boolean {
   if (lines.length && cellsOf(lines[0]).join("|") === HEADING.join("|")) {
     rows = lines.slice(1)
     // Only right under the heading; further down it is a row.
-    if (rows.length && /^[|\-: \t]+$/.test(rows[0])) rows = rows.slice(1)
+    if (rows.length && /^[|\-: \t]+$/.test(rows[0].trim())) rows = rows.slice(1)
   }
   return rows.some((row) => {
     const next = cellsOf(row)[4]
