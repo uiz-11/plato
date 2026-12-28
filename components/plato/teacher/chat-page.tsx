@@ -4,7 +4,6 @@
 // the box, and the stream that keeps them current.
 
 import { ArrowDownIcon, ChevronLeftIcon } from "lucide-react"
-import Link from "next/link"
 import {
   useCallback,
   useEffect,
@@ -34,17 +33,17 @@ import {
   stopsFollowing,
 } from "@/lib/chat/follow"
 import { foldsOf } from "@/lib/chat/options"
-import { forgetLesson, markOpen } from "@/lib/chat/gone"
+import { forgetLesson, markOpen, saveName } from "@/lib/chat/gone"
 import {
   lastEntryId,
   pageReducer,
   type PageAction,
 } from "@/lib/chat/page-state"
 import { leaveTodayMessage } from "@/lib/chat/today-message"
-import { langOf } from "@/lib/words/lang"
 
 import { AddPictures, BoxPictures, refusalLine } from "./box-pictures"
 import { ChatBox } from "./chat-box"
+import { CHAT_BAR, ChatHeader } from "./chat-header"
 import { ChatEntries, WHO } from "./chat-entries"
 import { failureLine, type ChatEntry, type ChatState } from "./chat-view"
 import { FoldSpace } from "./fold-space"
@@ -160,6 +159,11 @@ export function ChatPage({
   }, [chatId, w])
 
   useEffect(() => markOpen(chatId), [chatId])
+  // For the frame the browser's forward shows (v3.2 plan: Changing pages).
+  useEffect(
+    () => saveName(chatId, page.state.subjectName),
+    [chatId, page.state.subjectName]
+  )
   // How many states the stream has brought: an action's reply that one of them
   // overtook is older, and is dropped.
   const states = useRef(0)
@@ -555,43 +559,32 @@ export function ChatPage({
 
   return (
     <div className="flex h-svh flex-col overflow-hidden">
-      <header className="flex h-[54px] shrink-0 items-center gap-1 border-b px-2">
-        <Link
-          href="/"
-          data-slot="back-arrow"
-          aria-label={w["names.backToSubjects"]}
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg focus-ring"
-        >
-          <ChevronLeftIcon className="size-5" />
-        </Link>
-        <h1
-          lang={langOf(name)}
-          className="min-w-0 flex-1 truncate text-base font-semibold"
-        >
-          {name}
-        </h1>
-        <SubjectMenu
-          id={subjectId}
-          name={name}
-          about={
-            <>
-              {w["subjects.itsChatAndPictures"]}
-              {/* In Chinese the second sentence stays whole: it goes to a line
+      <ChatHeader
+        name={name}
+        menu={
+          <SubjectMenu
+            id={subjectId}
+            name={name}
+            about={
+              <>
+                {w["subjects.itsChatAndPictures"]}
+                {/* In Chinese the second sentence stays whole: it goes to a line
                   of its own when it does not fit after the first. */}
-              {language === "en" ? (
-                <> {w["subjects.memoryNotAffected"]}</>
-              ) : (
-                <span className="inline-block">
-                  {w["subjects.memoryNotAffected"]}
-                </span>
-              )}
-            </>
-          }
-          page={`/chat/${chatId}`}
-          list="/"
-          className="size-11"
-        />
-      </header>
+                {language === "en" ? (
+                  <> {w["subjects.memoryNotAffected"]}</>
+                ) : (
+                  <span className="inline-block">
+                    {w["subjects.memoryNotAffected"]}
+                  </span>
+                )}
+              </>
+            }
+            page={`/chat/${chatId}`}
+            list="/"
+            className="size-11"
+          />
+        }
+      />
       <div
         ref={area}
         onScroll={onScroll}
@@ -659,12 +652,7 @@ export function ChatPage({
         </div>
         <div ref={space} data-slot="chat-space" />
       </div>
-      <div
-        data-slot="chat-bar"
-        // The phone app says how far the box stands from the bottom (the plan's
-        // The bottom edge); 8 above an open keyboard.
-        className="mx-auto w-full max-w-2xl shrink-0 px-4 pb-[var(--app-box-bottom,16px)] max-md:has-[textarea:focus]:pb-2 md:px-5 md:pb-5"
-      >
+      <div data-slot="chat-bar" className={CHAT_BAR}>
         {cut && (
           <p className="mb-2 pl-1 text-xs leading-[18px]">
             {w["underBox.cantReachPlatoWhatYou"]}

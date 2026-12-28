@@ -19,7 +19,14 @@ export const refusalLine = (w: Words, why: Refusal): string =>
     many: w["chat.upToFourPictures"],
   })[why]
 
-export function AddPictures({ onAdd }: { onAdd: (files: File[]) => void }) {
+export function AddPictures({
+  onAdd,
+  still,
+}: {
+  onAdd: (files: File[]) => void
+  /** In a frame: a press does nothing yet. */
+  still?: boolean
+}) {
   const w = useWords()
   const input = useRef<HTMLInputElement>(null)
   return (
@@ -28,9 +35,11 @@ export function AddPictures({ onAdd }: { onAdd: (files: File[]) => void }) {
         type="button"
         aria-label={w["names.addPictures"]}
         data-slot="chat-add"
-        onClick={() => input.current?.click()}
+        onClick={() => {
+          if (!still) input.current?.click()
+        }}
         // In two rows it is level with Send, in a row 40 high.
-        className="flex size-11 shrink-0 items-center justify-center rounded-full focus-ring group-data-two/box:-mt-1"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full focus-ring group-data-shut/box:opacity-50 group-data-two/box:-mt-1"
       >
         <PlusIcon className="size-5" />
       </button>
