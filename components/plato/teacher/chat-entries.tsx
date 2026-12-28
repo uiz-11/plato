@@ -8,6 +8,7 @@ import { memo, useMemo, type ReactNode } from "react"
 
 import { Diagram } from "@/components/plato/teacher/diagram"
 import { useLanguage, useWords } from "@/components/plato/words"
+import { foldsOf } from "@/lib/chat/options"
 import type { Arrow, Box } from "@/lib/chat/pieces"
 import { dayEn, dayZh } from "@/lib/words/format"
 import { keepEnd } from "@/lib/words/fit"
@@ -16,6 +17,7 @@ import { langOf } from "@/lib/words/lang"
 import { ChatProse } from "./chat-prose"
 import { SentPictures, type SentPicture } from "./sent-pictures"
 import { clockIn, dateIn, dayOf, type ChatEntry } from "./chat-view"
+import { Options, type Pressing } from "./options"
 
 const str = (v: unknown) => (typeof v === "string" ? v : "")
 
@@ -100,7 +102,7 @@ const Entry = memo(function Entry({
           )}
         </div>
       ) : (
-        <div data-entry={e.kind} data-id={e.id}>
+        <div data-entry={e.kind} data-id={e.id} id={`chat-entry-${e.id}`}>
           {first && (
             <small className={WHO}>
               {w["chat.teacher"]} {clockIn(e.at, zone)}
@@ -129,6 +131,9 @@ export function ChatEntries({
   zone,
   now,
   cut,
+  canPress,
+  pressing,
+  onPress,
   children,
 }: {
   chatId: string
@@ -137,6 +142,10 @@ export function ChatEntries({
   now: number
   /** Plato can't be reached. */
   cut: boolean
+  /** A message can be sent now: an option can be pressed. */
+  canPress: boolean
+  pressing: Pressing | null
+  onPress: (entry: number, index: number | null) => void
   /** What stands under the last message: the dots or the error line. */
   children?: ReactNode
 }) {
@@ -144,10 +153,22 @@ export function ChatEntries({
   // Kept while the learner types: a long chat is not gone through for each key.
   const list = useMemo(() => {
     const day = language === "zh" ? dayZh : dayEn
-    // T003 draws a question's options; until then they are not shown.
-    const shown = entries.filter((e) => e.kind !== "options")
-    return shown.map((e, i) => {
-      const before = shown[i - 1]
+    const folds = foldsOf(entries)
+    return entries.map((e, i) => {
+      if (e.kind === "options")
+        return (
+          <Options
+            key={e.id}
+            id={e.id}
+            question={e.question as number}
+            options={e.options as string[]}
+            fold={folds.get(e.id)!}
+            canPress={canPress}
+            pressing={pressing}
+            onPress={onPress}
+          />
+        )
+      const before = entries[i - 1]
       const newDay = !before || dateOf(before, zone) !== dateOf(e, zone)
       return (
         <Entry
@@ -161,7 +182,7 @@ export function ChatEntries({
         />
       )
     })
-  }, [entries, language, now, zone, chatId, cut])
+  }, [entries, language, now, zone, chatId, cut, canPress, pressing, onPress])
   return (
     <>
       {list}
