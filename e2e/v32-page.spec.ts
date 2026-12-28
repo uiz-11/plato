@@ -793,10 +793,13 @@ test.describe("the question stays where it is", () => {
     const low = await area.evaluate((el) => el.clientHeight)
     await record(page)
     await sendButton(page).dispatchEvent("pointerdown")
-    await box(page).evaluate((el) => el.blur())
-    await page.waitForTimeout(100)
+    // The blur and the click before a frame: nothing has put the chat back, so
+    // only the place noted as the finger came down holds it.
+    await sendButton(page).evaluate((send) => {
+      ;(document.activeElement as HTMLElement).blur()
+      ;(send as HTMLElement).click()
+    })
     expect(await area.evaluate((el) => el.clientHeight)).toBeGreaterThan(low)
-    await sendButton(page).dispatchEvent("click")
     const all = await ran(page)
     expect(moved(all)).toBeLessThanOrEqual(1)
   })
