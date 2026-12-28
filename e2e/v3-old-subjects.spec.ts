@@ -51,7 +51,10 @@ const name = (id: string, to: string) =>
   )
 const subjects = () =>
   sql((db) =>
-    db.prepare("select id from subject order by id").pluck().all()
+    db
+      .prepare("select id from subject where id <> 'reviews' order by id")
+      .pluck()
+      .all()
   ) as string[]
 
 /** One subject's chat, on the server; `called` gives it a name. */

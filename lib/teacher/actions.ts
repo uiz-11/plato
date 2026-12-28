@@ -11,6 +11,7 @@ import type { Db } from "@/lib/db/client"
 import { entry, lesson, settings, subject, turn } from "@/lib/db/schema"
 import { NOT_SURE } from "@/lib/chat/options"
 import { wakeLesson } from "@/lib/chat/events"
+import { reviewsShut } from "@/lib/chat/reviews"
 import { countText } from "@/lib/chat/text-count"
 import { toLanguage } from "@/lib/words/languages"
 
@@ -74,6 +75,8 @@ export interface ChatAnswer {
 
 /** The row of a chat; a lesson has no session and is not one. */
 export function chatOf(db: Db, lessonId: string) {
+  // Not found yet by any address or action (v3.3 D9).
+  if (reviewsShut(lessonId)) return null
   return (
     db
       .select()

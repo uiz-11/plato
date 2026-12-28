@@ -142,7 +142,8 @@ describe("the README's steps for going back to v1.6 from the upgrade's copy", ()
     const kept = new Database(join(home, after[0], "plato.db"), {
       readonly: true,
     })
-    expect(kept.prepare("SELECT count(*) FROM subject").pluck().get()).toBe(1)
+    // The one written after the upgrade, and Reviews.
+    expect(kept.prepare("SELECT count(*) FROM subject").pluck().get()).toBe(2)
     kept.close()
   })
   it("touches nothing when the copy names no release (a copy from a restored backup)", () => {

@@ -45,8 +45,17 @@ final class PlatoViewController: UIViewController {
     let safe = view.safeAreaLayoutGuide
     // The page ends where the keyboard begins, so it is laid out in the space above it and its box sits on the
     // keyboard; with no keyboard the guide's top is the safe area's bottom (D169). Pinned to the safe area, the web
-    // view kept its height and WebKit pushed the page up, leaving the top of the screen empty.
-    place(page, in: [safe.topAnchor, view.keyboardLayoutGuide.topAnchor, safe.leadingAnchor, safe.trailingAnchor])
+    // view kept its height and WebKit pushed the page up, leaving the top of the screen empty. A page that moves with
+    // the keyboard itself is pinned to the safe area (v3.1 D120).
+    page.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(page)
+    pageAboveKeyboard = page.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
+    pageFullHeight = page.bottomAnchor.constraint(equalTo: safe.bottomAnchor)
+    NSLayoutConstraint.activate([
+      page.topAnchor.constraint(equalTo: safe.topAnchor), pageAboveKeyboard!,
+      page.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+      page.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+    ])
     for full in [cantReach, launch] {
       place(full, in: [view.topAnchor, view.bottomAnchor, view.leadingAnchor, view.trailingAnchor])
     }
@@ -70,6 +79,9 @@ final class PlatoViewController: UIViewController {
     super.viewSafeAreaInsetsDidChange()
     page.boxBottom = view.safeAreaInsets.bottom > 0 ? 0 : 16
   }
+
+  private var pageAboveKeyboard: NSLayoutConstraint?
+  private var pageFullHeight: NSLayoutConstraint?
 
   private func place(_ child: UIView, in anchors: [AnyObject]) {
     child.translatesAutoresizingMaskIntoConstraints = false
@@ -308,6 +320,12 @@ final class PlatoViewController: UIViewController {
 }
 
 extension PlatoViewController: PlatoPageDelegate {
+  func page(_ page: PlatoPage, movesWithKeyboard: Bool) {
+    // The one that is off goes first: the two at once do not fit.
+    (movesWithKeyboard ? pageAboveKeyboard : pageFullHeight)?.isActive = false
+    (movesWithKeyboard ? pageFullHeight : pageAboveKeyboard)?.isActive = true
+  }
+
   func pageDidAnswer(_ page: PlatoPage) {
     guard phase == .opening else { return }
     check?.cancel()  // Plato is there, whatever the check would say later

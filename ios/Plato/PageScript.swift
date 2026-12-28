@@ -54,6 +54,12 @@ enum PageScript {
   /// `<html>`.
   static let platoApp = "window.platoApp = { voice: true }"
 
+  /// v3.1 D120: the keyboard is about to cover [covered] points of the web view, and crosses [below] more under it; its
+  /// animation takes [milliseconds] and it began to move [at] this time. The page moves itself.
+  static func keyboardMoves(covered: Double, below: Double, milliseconds: Double, at: Double) -> String {
+    "window.platoKeyboard?.(\(covered), \(below), \(milliseconds), \(at))"
+  }
+
   /// v3.1 D93: the app says only that there was a swipe. What is back, and whether it is free, are the page's.
   static let swipeBack = "window.dispatchEvent(new Event('plato-swipe-back'))"
 

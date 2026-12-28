@@ -155,7 +155,10 @@ describe("the worker's look (v3 D121)", () => {
   it("applies a staged upgrade at every look, with no subject in the database (v2 D133)", () => {
     stage()
     expect(
-      db.$client.prepare("SELECT count(*) FROM lesson").pluck().get()
+      db.$client
+        .prepare("SELECT count(*) FROM lesson WHERE id <> 'reviews'")
+        .pluck()
+        .get()
     ).toBe(0)
     tick({ db, now: () => AT }, look())
     expect(exit).toHaveBeenCalledWith(0)

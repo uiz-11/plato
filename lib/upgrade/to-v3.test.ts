@@ -82,6 +82,10 @@ function seedOld(path = dbPath) {
       VALUES ('os1', 'o1', 'https://example.com/${OLD}', '${OLD}', '${OLD}', 5);
     INSERT INTO lookup (turn_id, step, kind, query, started_at)
       VALUES ('ot1', 1, 'search', '${OLD}', 5);
+    INSERT INTO review (id, lesson_id, first_entry_id, began_at, ended_at)
+      VALUES ('or1', 'ol1', 1, 5, 6);
+    INSERT INTO lesson_note (id, subject_id, review, subject_name, first_at, last_at, unanswered)
+      VALUES ('on1', 'o1', 0, '${OLD}', 5, 6, 0);
     INSERT INTO tutor_memory (kind, text, tutor_lines, updated_at)
       VALUES ('learner', '${OLD}', '["${OLD}"]', 1), ('notes', '${OLD}', '[]', 1)
       ON CONFLICT (kind) DO UPDATE SET text = excluded.text, tutor_lines = excluded.tutor_lines;
@@ -161,6 +165,7 @@ const remove = (stop?: (p: RemovalStop) => void) =>
 const signInLeft = () =>
   existsSync(credentials) ? readdirSync(credentials) : []
 
+// The three chats seeded here and Reviews, which the migrations make.
 describe("the removal", () => {
   beforeEach(() => {
     seedOld()
@@ -184,7 +189,7 @@ describe("the removal", () => {
 
     expect(filesWith(OLD)).toEqual([])
     expect(existsSync(credentials)).toBe(false)
-    expect(rows("subject")).toHaveLength(3)
+    expect(rows("subject")).toHaveLength(4)
     for (const t of ["subject", "lesson", "entry"])
       expect(rows(t), t).toEqual(ofChats(t))
     expect((rows("turn") as { id: string }[]).map((r) => r.id)).toEqual([
@@ -195,7 +200,14 @@ describe("the removal", () => {
     const [, ofChat] = before.picture as { id: number; data: Buffer }[]
     expect(ofChat.data.toString()).toBe("a chat picture")
     expect(rows("picture")).toEqual([ofChat])
-    for (const t of ["point", "source", "lookup", "tutor_memory"])
+    for (const t of [
+      "point",
+      "source",
+      "lookup",
+      "tutor_memory",
+      "review",
+      "lesson_note",
+    ])
       expect(rows(t), t).toEqual([])
     expect(rows("chatgpt_registration")).toEqual([])
     expect(rows("settings")).toEqual(before.settings)
@@ -206,7 +218,7 @@ describe("the removal", () => {
     const after = everything()
     expect(remove()).toEqual({ subjects: 0, signInFiles: 0 })
     expect(everything()).toEqual(after)
-    expect(rows("subject")).toHaveLength(3)
+    expect(rows("subject")).toHaveLength(4)
   })
 
   it("keeps what is not Plato's in the sign-in folder, and the folder", () => {
@@ -266,7 +278,7 @@ describe("the removal", () => {
       )
       expect(r.signal, r.stderr).toBe("SIGKILL")
       if (point === "rows deleted") expect(everything()).toEqual(before)
-      else expect(rows("subject")).toHaveLength(3)
+      else expect(rows("subject")).toHaveLength(4)
       // The way back to v2.3 stays whole until the rows are gone and tidied.
       if (["rows deleted", "rows gone", "tidied"].includes(point))
         expect(signInLeft()).toHaveLength(3)
@@ -275,7 +287,7 @@ describe("the removal", () => {
       remove()
       expect(filesWith(OLD)).toEqual([])
       expect(signInLeft()).toEqual([])
-      expect(rows("subject")).toHaveLength(3)
+      expect(rows("subject")).toHaveLength(4)
       expect(rows("entry")).toHaveLength(3)
     }, 30_000)
 
@@ -316,7 +328,7 @@ describe("the removal", () => {
       mkdirSync(stuck) // a folder is not removed as a file
       expect(start).toThrow("exited")
       expect(exit).toHaveBeenCalledWith(1)
-      expect(rows("subject")).toHaveLength(3)
+      expect(rows("subject")).toHaveLength(4)
       rmSync(stuck, { recursive: true })
       exit.mockClear()
       start()
@@ -375,7 +387,7 @@ describe("a backup from before v3, restored into v3", () => {
     migrateOrExit()
     expect(filesWith(OLD)).toContain("plato.db") // it was restored
     expect(remove().subjects).toBe(2)
-    expect(rows("subject")).toEqual([])
+    expect(rows("subject")).toMatchObject([{ id: "reviews" }])
     expect(filesWith(OLD)).toEqual([])
     expect(readFileSync(old).includes(OLD)).toBe(true)
   })
@@ -404,7 +416,7 @@ describe("a backup from before v3, restored into v3", () => {
     // v2's upgrade has taken the courses; the account is still there.
     expect(filesWith(OLD)).toContain("plato.db")
     remove()
-    expect(rows("subject")).toEqual([])
+    expect(rows("subject")).toMatchObject([{ id: "reviews" }])
     expect(rows("chatgpt_registration")).toEqual([])
     expect(filesWith(OLD)).toEqual([])
   })

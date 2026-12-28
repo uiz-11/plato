@@ -154,7 +154,12 @@ function onDb<T>(f: (db: Database.Database) => T): T {
   }
 }
 const ids = () =>
-  onDb((db) => db.prepare("SELECT id FROM subject ORDER BY id").pluck().all())
+  onDb((db) =>
+    db
+      .prepare("SELECT id FROM subject WHERE id <> 'reviews' ORDER BY id")
+      .pluck()
+      .all()
+  )
 
 /** v2.3's database: its migrations and no later one. */
 function emptyV23() {

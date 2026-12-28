@@ -1,12 +1,13 @@
 // What the Subjects page lists (v3 T008; wireframes B; D106, D107).
 
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm"
+import { and, asc, desc, eq, isNotNull, ne } from "drizzle-orm"
 import type { Nodes, Root } from "mdast"
 import remarkMath from "remark-math"
 import remarkParse from "remark-parse"
 import { unified } from "unified"
 
 import { entryKind } from "@/lib/chat/options"
+import { REVIEWS } from "@/lib/chat/reviews"
 import type { Db } from "@/lib/db/client"
 import { entry, lesson, subject } from "@/lib/db/schema"
 import { remarkTables } from "@/lib/words/remark-tables"
@@ -126,7 +127,7 @@ function lastLine(db: Db, newest: Entry): LastLine | null {
   )
 }
 
-/** Every subject with a chat, the one with the latest message first. */
+/** Every subject with a chat but Reviews, the one with the latest message first. */
 export function listSubjects(db: Db): SubjectRow[] {
   const chats = db
     .select({
@@ -137,7 +138,7 @@ export function listSubjects(db: Db): SubjectRow[] {
     })
     .from(subject)
     .innerJoin(lesson, eq(lesson.subjectId, subject.id))
-    .where(isNotNull(lesson.sessionId))
+    .where(and(isNotNull(lesson.sessionId), ne(subject.id, REVIEWS)))
     .orderBy(asc(subject.createdAt), asc(subject.id))
     .all()
   return chats
