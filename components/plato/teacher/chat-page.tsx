@@ -104,8 +104,14 @@ function followStop(el: HTMLElement) {
     : el.scrollHeight
 }
 
+/** Where the page is, never past an end: an iPhone's bounce goes past one. */
+const reached = (el: HTMLElement) =>
+  Math.max(0, Math.min(el.scrollTop, el.scrollHeight - el.clientHeight))
+
 /** What holds the question in place once its options have folded (D41). */
 interface Hold {
+  /** The first entry on the page at the last look. */
+  first: Element | null
   /** The position held: from the fold, or where the learner scrolled since. */
   top: number
   /** The area's height as last seen. */
@@ -289,6 +295,17 @@ export function ChatPage({
   const lastSaid = (el: HTMLElement) =>
     [...el.querySelectorAll<HTMLElement>('[data-entry="learner"]')].pop()
   /** Holds the place (D41). */
+  /** Adds to the place held what `useEarlier` moves for messages added above. */
+  const movedDown = useCallback(
+    (el: HTMLElement, top: number) => {
+      const from = el.scrollTop
+      el.scrollTop = top
+      lastTop.current = el.scrollTop
+      if (held.current) held.current.top += el.scrollTop - from
+      see(el)
+    },
+    [see]
+  )
   const keep = useCallback(
     (el: HTMLElement) => {
       const hold = held.current
@@ -304,10 +321,17 @@ export function ChatPage({
         (el.scrollTop > lastTop.current ||
           el.scrollHeight - height - el.scrollTop > 1)
       ) {
-        hold.top = el.scrollTop
+        hold.top = reached(el)
         hold.atEnd = false
       }
       hold.window = height
+      // Earlier messages are on the page and `useEarlier` has not moved yet: the
+      // space stays as it is, or the page could not go down as far as they are
+      // high.
+      const first = el.querySelector("[data-id]")
+      const above = hold.first && hold.first !== first
+      hold.first = first
+      if (above) return
       const content = natural(el)
       // A chat followed at its end goes down for the space used up, no further
       // than following does. The place held goes only as far as the window
@@ -348,6 +372,7 @@ export function ChatPage({
         // could close; else it is where the page was just before.
         const noted = held.current
         const hold = {
+          first: null,
           top: noted?.top ?? top,
           window: el.clientHeight,
           atEnd: !!noted || atEnd,
@@ -383,6 +408,7 @@ export function ChatPage({
     if (!el || openOptions === null) return
     if (natural(el) - el.clientHeight - el.scrollTop <= 1)
       held.current = {
+        first: null,
         top: el.scrollTop,
         window: el.clientHeight,
         atEnd: true,
@@ -403,7 +429,7 @@ export function ChatPage({
     entries: page.entries,
     areaRef: area,
     dispatch,
-    moveTo,
+    moveTo: movedDown,
   })
   useLayoutEffect(() => {
     const el = area.current
@@ -494,7 +520,7 @@ export function ChatPage({
     hold.atEnd = atEnd
     // At the end, only a scroll down is the learner's: a browser pulls up.
     if (!atEnd || down) {
-      hold.top = el.scrollTop
+      hold.top = reached(el)
       keep(el)
     }
   }
