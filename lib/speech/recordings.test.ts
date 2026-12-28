@@ -67,10 +67,10 @@ const alive = (pid: number) => {
   }
 }
 /** Real time passes, the limits' clock does not. */
-const until = async (ok: () => boolean) => {
+const until = async (ok: () => boolean, ms = 5_000) => {
   for (let i = 0; i < 1000 && !ok(); i++)
     await new Promise((done) => setImmediate(done))
-  const end = performance.now() + 5_000
+  const end = performance.now() + ms
   while (!ok() && performance.now() < end)
     await new Promise((done) => setImmediate(done))
   expect(ok()).toBe(true)
@@ -223,8 +223,8 @@ describe("the listener for a voice (T008)", () => {
       }
     })
   const wait = () => new Promise((ok) => setImmediate(ok))
-  const until = async (what: () => boolean) => {
-    const end = Date.now() + 5_000
+  const until = async (what: () => boolean, ms = 5_000) => {
+    const end = Date.now() + ms
     while (!what()) {
       expect(Date.now()).toBeLessThan(end)
       await wait()
@@ -310,13 +310,15 @@ describe("the listener for a voice (T008)", () => {
     ["no part for 10 s", () => vi.advanceTimersByTimeAsync(IDLE_MS)],
     ["the chat being deleted", () => endRecordingsOf(new Set([chat]))],
   ]
-  it.each(ends)("is ended by %s", async (_, end) => {
+  // A process starts and ends here, which a busy CI runner can take more than
+  // 5 s over (#399).
+  it.each(ends)("is ended by %s", { timeout: 40_000 }, async (_, end) => {
     // An ended recording's id is refused for a while: each takes its own.
     const id = `voice-${chat}`
     spokenDoes(chat, { never: true })
     await say(id, 0, { sound: second })
-    await until(running)
+    await until(running, 15_000)
     await end(id)
-    await until(() => !running())
+    await until(() => !running(), 15_000)
   })
 })

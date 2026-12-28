@@ -67,6 +67,61 @@ test("a window made narrower breaks the line, and the box follows", async ({
   await expect.poll(() => height(page)).toBeGreaterThanOrEqual(76)
 })
 
+/**
+ * A chat opened with the page's scripts held, so that the box can be typed in
+ * before the page has taken over.
+ */
+async function openNotTakenOver(page: Page, saved?: string) {
+  server.world.script([{ steps: [{ words: "Fine." }] }])
+  const { url } = await server.start()
+  const id = await newChat(url, "page-subject-1")
+  const key = `plato.v2.draft.${id}`
+  if (saved) {
+    await page.goto(url)
+    await page.waitForLoadState("networkidle")
+    await page.evaluate((a) => localStorage.setItem(a[0], a[1]), [key, saved])
+  }
+  let release!: () => void
+  const gate = new Promise<void>((done) => (release = done))
+  await page.route("**/_next/**/*.js*", async (route) => {
+    await gate
+    await route.continue().catch(() => {})
+  })
+  await page.goto(`${url}/chat/${id}`, { waitUntil: "commit" })
+  await expect(box(page)).toBeVisible()
+  const kept = () => page.evaluate((k) => localStorage.getItem(k), key)
+  return { release, kept }
+}
+
+const send = (page: Page) => page.getByRole("button", { name: "Send" })
+
+for (const saved of [undefined, "an older draft"])
+  test(`text typed before the page has taken over can be sent${saved ? ", in place of the saved draft" : ""} @webkit`, async ({
+    page,
+  }) => {
+    const { release, kept } = await openNotTakenOver(page, saved)
+    await box(page).fill("typed early")
+    release()
+    await expect(send(page)).toBeEnabled()
+    await expect(box(page)).toHaveValue("typed early")
+    expect(await kept()).toBe("typed early")
+    await send(page).click()
+    await expect(page.locator("[data-entry=learner]")).toContainText(
+      "typed early"
+    )
+  })
+
+test("an empty box does not clear the saved draft as the page takes over @webkit", async ({
+  page,
+}) => {
+  const { release, kept } = await openNotTakenOver(page, "an older draft")
+  await expect(box(page)).toHaveValue("")
+  release()
+  await expect(box(page)).toHaveValue("an older draft")
+  await expect(send(page)).toBeEnabled()
+  expect(await kept()).toBe("an older draft")
+})
+
 test.describe("on a phone", () => {
   test.use({
     viewport: { width: 320, height: 700 },
