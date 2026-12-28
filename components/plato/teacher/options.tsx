@@ -46,6 +46,9 @@ export function Options({
   const w = useWords()
   const [open, setOpen] = useState(false)
   const line = useRef<HTMLButtonElement>(null)
+  // The last option was pressed with a finger or a mouse, not a key: the line
+  // is given the focus with no ring until a key or the focus moves.
+  const [pointed, setPointed] = useState(false)
   const folded = fold !== null
   const mine = pressing?.entry === id
   // The button that was pressed is gone: the focus goes to the line, unless
@@ -83,8 +86,11 @@ export function Options({
               aria-disabled={!canPress || undefined}
               // The phone's keyboard stays as it is.
               onPointerDown={(e) => e.preventDefault()}
-              onClick={() => {
-                if (canPress) onPress(id, index)
+              onClick={(e) => {
+                if (!canPress) return
+                // A key's click counts no press of a button.
+                setPointed(e.detail > 0)
+                onPress(id, index)
               }}
               className={cn(
                 SHAPE,
@@ -113,8 +119,14 @@ export function Options({
         aria-expanded={open}
         onPointerDown={(e) => e.preventDefault()}
         onClick={() => setOpen(!open)}
+        data-pointed={pointed || undefined}
+        onKeyDown={() => setPointed(false)}
+        // Not when only the window is left: the line is still the focus.
+        onBlur={(e) => {
+          if (document.activeElement !== e.currentTarget) setPointed(false)
+        }}
         // 44 to touch, and it takes no room of its own.
-        className="relative flex min-w-11 items-center gap-1 rounded-sm text-xs leading-5 text-muted-foreground focus-ring after:absolute after:inset-x-0 after:-inset-y-3"
+        className="relative flex min-w-11 items-center gap-1 rounded-sm text-xs leading-5 text-muted-foreground focus-ring after:absolute after:inset-x-0 after:-inset-y-3 data-pointed:focus-visible:ring-0"
       >
         {w["chat.optionsCount"](all.length)}
         <Arrow aria-hidden className="size-3.5" />

@@ -25,6 +25,11 @@ const option = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true })
 const open = (page: Page) => page.locator("[data-slot=chat-options] button")
 const line = (page: Page) => page.getByRole("button", { name: /options$/ })
+/** Whether the line of the folded options is drawn with the focus ring. */
+const ringed = (page: Page) =>
+  line(page).evaluate((el) =>
+    /0px 0px 0px 3px/.test(getComputedStyle(el).boxShadow)
+  )
 const learner = (page: Page) => page.locator("[data-entry=learner]")
 const question = (page: Page) =>
   page.locator("[data-entry=question]").filter({ hasText: "Which of these?" })
@@ -310,12 +315,63 @@ test.describe("the options (wireframes A and B)", () => {
     await expect(option(page, "A half moon")).toBeFocused()
     await page.keyboard.press("Enter")
     await expect(line(page)).toBeFocused()
+    expect(await ringed(page)).toBe(true)
     await page.keyboard.press("Enter")
     await expect(line(page)).toHaveAttribute("aria-expanded", "true")
     await expect(page.getByRole("listitem").nth(1)).toHaveText(
       "A half moon Chosen"
     )
     expect(await axe(page)).toEqual([])
+  })
+
+  // The focus goes to the line by script, which a browser draws as the
+  // keyboard's focus unless told otherwise.
+  test("a mouse's press: the line has the focus and no ring @webkit", async ({
+    page,
+  }) => {
+    await begin(page)
+    await box(page).blur()
+    await option(page, "A full moon").click()
+    await expect(line(page)).toBeFocused()
+    expect(await ringed(page)).toBe(false)
+    // A press on the line itself draws none either.
+    await line(page).click()
+    await expect(line(page)).toHaveAttribute("aria-expanded", "true")
+    expect(await ringed(page)).toBe(false)
+    // A key pressed on it: the ring is back.
+    await page.keyboard.press("Enter")
+    await expect(line(page)).toHaveAttribute("aria-expanded", "false")
+    await expect.poll(() => ringed(page)).toBe(true)
+  })
+
+  test("after a mouse's press, the keyboard coming back finds the ring @webkit", async ({
+    page,
+    browserName,
+  }) => {
+    await begin(page)
+    await box(page).blur()
+    await option(page, "A full moon").click()
+    await expect(line(page)).toBeFocused()
+    const alt = browserName === "webkit" ? "Alt+" : ""
+    await page.keyboard.press(`${alt}Shift+Tab`)
+    await expect(line(page)).not.toBeFocused()
+    await page.keyboard.press(`${alt}Tab`)
+    await expect(line(page)).toBeFocused()
+    expect(await ringed(page)).toBe(true)
+  })
+
+  test.describe("on a phone", () => {
+    test.use(phone)
+
+    test("a finger's press: the line has the focus and no ring @webkit", async ({
+      page,
+    }) => {
+      await begin(page)
+      await box(page).blur()
+      await option(page, "A full moon").tap()
+      await expect(line(page)).toBeFocused()
+      expect(await ringed(page)).toBe(false)
+    })
   })
 
   test("a press with the cursor in the box leaves it there", async ({
