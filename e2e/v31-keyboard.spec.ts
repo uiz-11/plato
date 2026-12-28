@@ -269,3 +269,76 @@ test("a browser is told nothing @webkit", async ({ page }) => {
   await expect(page.getByRole("menu")).toBeVisible()
   expect(await page.evaluate(() => window.platoKeyboard)).toBeUndefined()
 })
+
+// v3.2 D41: the blank space under the chat holds the question of a pressed
+// option. It was made for the open keyboard; closing it needs more at once,
+// before the move is measured.
+test("the question held over a blank space stays while the keyboard closes and opens @webkit", async ({
+  page,
+}) => {
+  server.world.script([
+    {
+      steps: [
+        {
+          tool: "write_page",
+          args: {
+            type: "question",
+            text: "Which of these?",
+            options: ["A crescent", "A half moon"],
+          },
+        },
+      ],
+    },
+    {
+      steps: [{ tool: "write_page", args: { type: "text", text: "Right." } }],
+    },
+  ])
+  await open(page)
+  const box = page.getByRole("textbox", { name: "Your message" })
+  const send = page.getByRole("button", { name: "Send" })
+  await box.fill("Ask me")
+  await send.click()
+  const option = page.getByRole("button", { name: "A crescent", exact: true })
+  await expect(option).toBeVisible()
+  await expect(send).toBeVisible()
+  await move(page, KEYBOARD)
+  await option.click()
+  await expect(page.getByText("Right.")).toBeVisible()
+  await expect(send).toBeVisible()
+
+  const space = () =>
+    page.evaluate(
+      () =>
+        document.querySelector<HTMLElement>("[data-slot=chat-space]")!
+          .offsetHeight
+    )
+  const question = () =>
+    page
+      .locator("[data-entry=question]")
+      .filter({ hasText: "Which of these?" })
+      .evaluate((el) => el.getBoundingClientRect().top)
+  expect(await space()).toBeGreaterThan(0)
+  const held = await question()
+  for (const covered of [0, KEYBOARD]) {
+    const along = await page.evaluate(async (covered) => {
+      const top = () =>
+        document.querySelector("[data-entry=question]")!.getBoundingClientRect()
+          .top
+      window.platoKeyboard!(covered, 0, 233, Date.now())
+      const running = document.getAnimations()
+      const seen = [0, 40, 120, 232].map((t) => {
+        for (const a of running) {
+          a.pause()
+          a.currentTime = t
+        }
+        return top()
+      })
+      for (const a of running) a.play()
+      await Promise.all(running.map((a) => a.finished))
+      await new Promise((done) => requestAnimationFrame(done))
+      return [...seen, top()]
+    }, covered)
+    for (const at of along) expect(Math.abs(at - held)).toBeLessThanOrEqual(1)
+  }
+  expect(await question()).toBeCloseTo(held, 0)
+})

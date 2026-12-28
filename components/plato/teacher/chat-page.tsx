@@ -498,6 +498,20 @@ export function ChatPage({
     if (el.firstElementChild) observer.observe(el.firstElementChild)
     return () => observer.disconnect()
   }, [keep, moveTo, see])
+  // The phone app's keyboard lays the chat out at another height and looks
+  // where things are at once, so this places it before the observer would
+  // (v3.1 D120). It may be asked several times in one move.
+  useEffect(() => {
+    const el = area.current
+    if (!el) return
+    const laidOut = (event: Event) => {
+      if (held.current) keep(el)
+      else if ((event as CustomEvent<{ follow: boolean }>).detail.follow)
+        moveTo(el, el.scrollHeight)
+    }
+    el.addEventListener("plato:laid-out", laidOut)
+    return () => el.removeEventListener("plato:laid-out", laidOut)
+  }, [keep, moveTo])
   const onScroll = () => {
     const el = area.current
     if (!el) return
