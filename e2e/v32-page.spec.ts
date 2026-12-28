@@ -689,6 +689,51 @@ test.describe("the question stays where it is", () => {
       ).toHaveCount(0)
     })
 
+  // The dots stay under the answer for a moment; when they go, what is above
+  // must not drop into their place (#393).
+  test("the end of an answer moves nothing in a chat at its end @webkit", async ({
+    page,
+  }) => {
+    server.world.script([
+      {
+        steps: [
+          { tool: "write_page", args: { type: "text", text: "Short." } },
+          { wait: 1500 },
+        ],
+      },
+    ])
+    const { url } = await server.start()
+    const id = await newChat(url, "options-subject")
+    history(id, 10)
+    await page.goto(`${url}/chat/${id}`)
+    await box(page).fill("Hi there")
+    await sendButton(page).tap()
+    await expect(page.getByText("Short.")).toBeVisible()
+    await expect(page.locator("[data-slot=chat-dots]")).toBeVisible()
+    const at = () =>
+      learner(page)
+        .last()
+        .evaluate((el) => el.getBoundingClientRect().top)
+    const before = await at()
+    const seen = page.evaluate(async () => {
+      const tops: number[] = []
+      const mine = [...document.querySelectorAll("[data-entry=learner]")].at(
+        -1
+      )!
+      for (const start = Date.now(); Date.now() - start < 3000;) {
+        await new Promise((done) => requestAnimationFrame(done))
+        tops.push(mine.getBoundingClientRect().top)
+      }
+      return tops
+    })
+    await expect(page.locator("[data-slot=chat-dots]")).toHaveCount(0)
+    for (const top of await seen)
+      expect(Math.abs(top - before)).toBeLessThanOrEqual(1)
+    await expect(
+      page.getByRole("button", { name: "Latest messages" })
+    ).toHaveCount(0)
+  })
+
   for (const scrolled of [false, true])
     test(`earlier messages that arrive over the space${scrolled ? ", after a scroll up" : ""} @webkit`, async ({
       page,
@@ -724,6 +769,37 @@ test.describe("the question stays where it is", () => {
       const all = await ran(page)
       expect(moved(all)).toBeLessThanOrEqual(1)
     })
+
+  // An iPhone takes the focus from the box between the finger coming down on
+  // Send and the click. In the app, which sets the foot under the box, the box
+  // then stands 8 lower and the chat above it is 8 higher.
+  test("a typed answer sent as an iPhone sends it @webkit", async ({
+    page,
+  }) => {
+    await begin(page, {
+      options: WIDE,
+      earlier: 10,
+      then: [says("Right.", { wait: 600 })],
+    })
+    await page.addStyleTag({ content: ":root{--app-box-bottom:0px}" })
+    await box(page).focus()
+    await box(page).fill("The second")
+    await page.waitForTimeout(500)
+    await page
+      .locator("[data-slot=chat-entries]")
+      .evaluate((el) => (el.scrollTop = el.scrollHeight))
+    await page.waitForTimeout(300)
+    const area = page.locator("[data-slot=chat-entries]")
+    const low = await area.evaluate((el) => el.clientHeight)
+    await record(page)
+    await sendButton(page).dispatchEvent("pointerdown")
+    await box(page).evaluate((el) => el.blur())
+    await page.waitForTimeout(100)
+    expect(await area.evaluate((el) => el.clientHeight)).toBeGreaterThan(low)
+    await sendButton(page).dispatchEvent("click")
+    const all = await ran(page)
+    expect(moved(all)).toBeLessThanOrEqual(1)
+  })
 
   test("a typed answer of five lines @webkit", async ({ page }) => {
     await begin(page, {

@@ -61,6 +61,8 @@ export interface ChatBoxProps {
   off: boolean
   onChange: (text: string) => void
   onSend: () => void
+  /** The finger is down on Send: the box has not lost the focus yet. */
+  onSendDown?: () => void
   onStop: () => void
 }
 
@@ -79,6 +81,7 @@ export function ChatBox({
   off,
   onChange,
   onSend,
+  onSendDown,
   onStop,
 }: ChatBoxProps) {
   const w = useWords()
@@ -247,7 +250,10 @@ export function ChatBox({
         disabled={stops ? off : sendOff}
         // A press must not close the phone's keyboard: it stays open when
         // the message could not be sent (wireframes B).
-        onPointerDown={(e) => e.preventDefault()}
+        onPointerDown={(e) => {
+          e.preventDefault()
+          if (!stops) onSendDown?.()
+        }}
         onClick={stops ? onStop : onSend}
         // In two rows it is at the bottom right, in a row 40 high.
         className="group flex size-11 shrink-0 items-center justify-center rounded-full focus-ring group-data-two/box:-mt-1"

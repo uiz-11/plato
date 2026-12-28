@@ -10,8 +10,16 @@ export class FoldSpace extends Component<{
   area: RefObject<HTMLDivElement | null>
   /** The newest options while they are open. */
   open: number | null
+  /** The three dots show. */
+  dots: boolean
   /** After each change of the page, before it is painted. */
-  onChange: (top: number, atEnd: boolean, folded: boolean) => void
+  onChange: (
+    top: number,
+    atEnd: boolean,
+    folded: boolean,
+    /** The dots have just gone. */
+    ended: boolean
+  ) => void
   children: ReactNode
 }> {
   getSnapshotBeforeUpdate() {
@@ -24,13 +32,18 @@ export class FoldSpace extends Component<{
     return { top: el.scrollTop, atEnd: below <= 24 }
   }
   componentDidUpdate(
-    prev: { open: number | null },
+    prev: { open: number | null; dots: boolean },
     _: unknown,
     was: { top: number; atEnd: boolean } | null
   ) {
     if (was === null) return
-    const { open, onChange } = this.props
-    onChange(was.top, was.atEnd, prev.open !== null && open !== prev.open)
+    const { open, dots, onChange } = this.props
+    onChange(
+      was.top,
+      was.atEnd,
+      prev.open !== null && open !== prev.open,
+      prev.dots && !dots
+    )
   }
   render() {
     return this.props.children

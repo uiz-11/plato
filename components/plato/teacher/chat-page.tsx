@@ -362,7 +362,7 @@ export function ChatPage({
     [see]
   )
   const changedPage = useCallback(
-    (top: number, atEnd: boolean, folded: boolean) => {
+    (top: number, atEnd: boolean, folded: boolean, ended: boolean) => {
       const el = area.current
       if (!el) return
       wasAtEnd.current = atEnd
@@ -394,6 +394,22 @@ export function ChatPage({
               ? Math.min(hold.top, seen)
               : seen
         }
+      } else if (
+        ended &&
+        !held.current &&
+        natural(el) - el.clientHeight < top - 0.5
+      ) {
+        // The dots went from the end of the chat and the page would drop by
+        // their row: it stays, over the same blank space (#393).
+        measure(el)
+        held.current = {
+          first: null,
+          top,
+          window: el.clientHeight,
+          atEnd: true,
+          folded: true,
+        }
+        over.current = true
       }
       keep(el)
     },
@@ -405,10 +421,13 @@ export function ChatPage({
   /** A send or press is about to fold the options of a chat at its end. */
   const holdPlace = () => {
     const el = area.current
+    // Noted already, as the finger came down on Send: an iPhone takes the
+    // focus from the box before the click, and the chat is pulled by 8.
     if (!el || openOptions === null) return
+    if (held.current && !held.current.folded) return
     if (natural(el) - el.clientHeight - el.scrollTop <= 1)
       held.current = {
-        first: null,
+        first: el.querySelector("[data-id]"),
         top: el.scrollTop,
         window: el.clientHeight,
         atEnd: true,
@@ -453,7 +472,8 @@ export function ChatPage({
       scrollTop: el.scrollTop,
     })
     // Never back up: the learner may have read on past the target.
-    if (target > el.scrollTop) moveTo(el, target)
+    // A fraction of a pixel is not worth a move.
+    if (target > el.scrollTop + 1) moveTo(el, target)
     else see(el)
   }, [shown, lastMine, writing, moveTo, see, own])
   const writingRef = useRef(writing)
@@ -627,7 +647,12 @@ export function ChatPage({
               {w["today.whatDoYouWantTo"]}
             </p>
           )}
-          <FoldSpace area={area} open={openOptions} onChange={changedPage}>
+          <FoldSpace
+            area={area}
+            open={openOptions}
+            dots={writing && !cut}
+            onChange={changedPage}
+          >
             <ChatEntries
               chatId={chatId}
               entries={shown}
@@ -752,6 +777,7 @@ export function ChatPage({
               voiceChanged()
               setDraft(text)
             }}
+            onSendDown={holdPlace}
             onSend={() => {
               holdPlace()
               changed()

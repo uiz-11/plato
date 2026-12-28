@@ -452,6 +452,17 @@ describe("a question with options (v3.2 T001)", () => {
     expect(chat.pieces).toEqual([])
   })
 
+  it("is named among a question's fields", async () => {
+    const r = await ask("write_page", {
+      type: "question",
+      text: "Which?",
+      description: "a box",
+    })
+    expect(r.text).toBe(
+      "A question piece has no description. Its fields: type, text, options."
+    )
+  })
+
   it("ends the answer: no piece is taken after it", async () => {
     await ask("write_page", question(["a", "b"]))
     for (const args of [{ type: "text", text: "more" }, question(["c", "d"])])
