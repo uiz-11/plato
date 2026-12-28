@@ -38,7 +38,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 2 — Changing pages
 
-- [ ] T004 [P] [US2] The cover (plan: [Changing pages](plan.md#changing-pages)). Settle in `decisions.md` before the code: which parts the pages and the frames share, how a change that is under way is dropped, and what counts as "the frame shows" when it is timed. Verify, in Chromium and WebKit, on the computer and at 390 and 320 px:
+- [x] T004 [P] [US2] The cover (plan: [Changing pages](plan.md#changing-pages)). Settle in `decisions.md` before the code: which parts the pages and the frames share, how a change that is under way is dropped, and what counts as "the frame shows" when it is timed. Verify, in Chromium and WebKit, on the computer and at 390 and 320 px:
   - Every line of SC-007 but the one on the phone app. Its times are taken 5 times on a computer that runs nothing else, and are written in the pull request. CI has wide limits instead, with the answer held for 3 s: the frame shows within 1 s of the press, and the loading state after the frame and before the content. That no loading state shows without a hold is checked only on that computer, since a slow CI could rightly show it.
   - The browser's back needs an answer from Plato only when this tab does not have the page yet. So SC-007's 5 runs with it start from a chat that was reloaded. In 5 more runs without a reload, the subjects themselves show within 0.1 s, also with the answer held.
   - The browser's forward to a chat, with the answer held for 3 s: the frame with the subject's name, then the loading state, then the content. Once also after a reload.
