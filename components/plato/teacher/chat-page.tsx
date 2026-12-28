@@ -278,9 +278,7 @@ export function ChatPage({
   const [below, setBelow] = useState(false)
   // Not while the phone's keyboard is moving (v3.1 D120).
   const see = useCallback((el: HTMLElement) => {
-    whenStill(() =>
-      setBelow(natural(el) - el.clientHeight - el.scrollTop > 24)
-    )
+    whenStill(() => setBelow(natural(el) - el.clientHeight - el.scrollTop > 24))
   }, [])
   const moveTo = useCallback(
     (el: HTMLElement, top: number) => {
