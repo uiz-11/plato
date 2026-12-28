@@ -11,13 +11,14 @@ import { lesson, subject } from "@/lib/db/schema"
 import type { Db } from "@/lib/db/client"
 import { failIfAsked, stopAt } from "../chat/delete-hooks"
 import { wakeLesson } from "../chat/events"
+import { REVIEWS } from "../chat/reviews"
 
 import { endRecordingsOf } from "../speech/recordings"
 
 import { abortChats } from "./actions"
 
 export interface DeleteAnswer {
-  status: 200 | 404 | 500
+  status: 200 | 404 | 409 | 500
   /** `lessonIds`: its lessons, so the page forgets them in its tab (D27). */
   body: { deleted?: true; lessonIds?: string[]; error?: string }
   /** Whether `VACUUM` and the checkpoint finished; the route does not wait (D9). */
@@ -34,6 +35,12 @@ export function deleteSubject(
   clean: Partial<CleanDeps> = {}
 ): DeleteAnswer {
   const { db } = deps
+  if (subjectId === REVIEWS)
+    return {
+      status: 409,
+      body: { error: "Reviews cannot be deleted" },
+      cleaned: Promise.resolve(true),
+    }
   const found = db
     .select({ id: subject.id })
     .from(subject)

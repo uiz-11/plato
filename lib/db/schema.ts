@@ -235,6 +235,8 @@ export const lesson = sqliteTable(
     createdAt: ms("created_at").notNull(),
     // v3: the teacher's session. A row that has one is a chat, not a lesson.
     sessionId: text("session_id"),
+    // v3.3: the chat's last entry that is dealt with, for its note (D4).
+    notedEntryId: integer("noted_entry_id").notNull().default(0),
   },
   (t) => [
     uniqueIndex("lesson_number").on(t.subjectId, t.number),
@@ -248,6 +250,47 @@ export const lesson = sqliteTable(
     ),
   ]
 )
+
+// v3.3: a review in the chat Reviews, from **Start** until it is over (D2).
+export const review = sqliteTable(
+  "review",
+  {
+    id: text("id").primaryKey(), // UUID
+    lessonId: text("lesson_id")
+      .notNull()
+      .references(() => lesson.id, { onDelete: "cascade" }),
+    // Where it begins in the chat.
+    firstEntryId: integer("first_entry_id").notNull(),
+    beganAt: ms("began_at").notNull(),
+    // Its last message; null until there is one.
+    lastEntryId: integer("last_entry_id"),
+    // Null while it runs.
+    endedAt: ms("ended_at"),
+  },
+  (t) => [
+    // One review runs at a time.
+    uniqueIndex("review_one_running")
+      .on(t.lessonId)
+      .where(sql`${t.endedAt} IS NULL`),
+  ]
+)
+
+// v3.3: a note for the teacher, saved here first and then written as a file.
+export const lessonNote = sqliteTable("lesson_note", {
+  id: text("id").primaryKey(), // UUID
+  subjectId: text("subject_id")
+    .notNull()
+    .references(() => subject.id, { onDelete: "cascade" }),
+  review: bool("review").notNull(),
+  // Null for a review, and for a subject without a name.
+  subjectName: text("subject_name"),
+  firstAt: ms("first_at").notNull(),
+  lastAt: ms("last_at").notNull(),
+  // The learner's last message has no complete answer.
+  unanswered: bool("unanswered").notNull(),
+  // Null until the file is there.
+  writtenAt: ms("written_at"),
+})
 
 /** One call to the model. Its id is what Stop and Try again name. */
 export const turn = sqliteTable(

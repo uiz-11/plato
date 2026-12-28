@@ -666,6 +666,7 @@ export function applyPendingRestore(
     removeEmptySideFiles(staged)
     if (existsSync(`${staged}-wal`))
       throw new Error(`${staged}-wal is not empty; stage the backup again`)
+    dealWithChats(staged, now)
   } catch (error) {
     if (!live) throw error // keep it to look at; see above
     const movedTo = `${dbPath}.restore-rejected-${stamp}`
@@ -739,6 +740,37 @@ export function applyPendingRestore(
     builtPrevious,
     sourcesPrevious,
   }
+}
+
+/**
+ * What a backup of v3.3 had going is not taken up again (v3.3 plan: Upgrade):
+ * every chat is dealt with up to its last entry, notes that were not written
+ * are dropped, and a review that ran is over. Done in the staged copy, before
+ * it takes the database's place. An older backup is left to the migration.
+ */
+function dealWithChats(staged: string, now: Date): void {
+  const { atime, mtime } = statSync(staged)
+  const db = new Database(staged, { fileMustExist: true })
+  try {
+    const has = db
+      .prepare("SELECT 1 FROM sqlite_master WHERE name = 'lesson_note'")
+      .get()
+    if (!has) return
+    db.transaction(() => {
+      db.exec(
+        `UPDATE lesson SET noted_entry_id = coalesce(
+           (SELECT max(id) FROM entry WHERE entry.lesson_id = lesson.id), 0)`
+      )
+      db.exec("DELETE FROM lesson_note WHERE written_at IS NULL")
+      db.prepare("UPDATE review SET ended_at = ? WHERE ended_at IS NULL").run(
+        now.getTime()
+      )
+    })()
+  } finally {
+    db.close()
+  }
+  // The age of a staged restore counts from when it was staged.
+  utimesSync(staged, atime, mtime)
 }
 
 /**
