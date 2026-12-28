@@ -53,7 +53,7 @@ Both are actions of `POST /api/chat/reviews/<action>`, and of no other chat.
 
 ### The state
 
-- **D23** (T002) The state of Reviews has one more field, `review: { id, phase }`. `id` is the latest review's, null when there never was one; `phase` is `open`, `last`, `finishing` or `over`, as the plan's table, and `over` before the first. The other chats have no `review`. The page learns from `id` that a review began even when it did not see it run.
+- **D23** (T002) The state of Reviews has one more field, `review: { id, phase }`. `id` is the latest review's, null when there never was one; `phase` is `open`, `last`, `finishing` or `over`, as the plan's table, and `over` before the first. At 30 minutes the timer wakes the page also when the teacher is writing, as `open` or `last` turns into `finishing` without the review ending. The other chats have no `review`. The page learns from `id` that a review began even when it did not see it run.
 - **D24** (T002) A message or an option in another phase than `open` answers 409 with the state: `The teacher is writing` while an answer is being written, else `The review is over`, else (the last message's answer failed) `The review takes no more messages`. A taken id is still a duplicate, looked up first. **Try again** in `finishing` or `over` answers 409 with the state. **Stop** with nothing to stop answers the state, as today.
 
 ### The teacher
@@ -63,5 +63,5 @@ Both are actions of `POST /api/chat/reviews/<action>`, and of no other chat.
   - Description: `Ends this review. The review is over when the answer in which you call this is complete. Call it in the answer that closes the review: when \`review\` has \`time_is_up\`, when nothing is left to ask, or when the learner wants to stop. In that answer, respond to what they said and say goodbye, and ask nothing: they could not reply. Do not call it because they ask about something else or answer "Not sure". Before \`time_is_up\`, an answer that fails or is stopped ends nothing.`
   - Result: `The review ends when this answer is complete. Ask no question.`
   - `time_is_up`: `15 minutes are over. This answer ends the review: ask no new question.`
-- **D27** (T002) A turn belongs to a review when it comes after the review's first entry. `look_back`, `see_picture` and the words `read_page` takes addresses from start at that entry.
+- **D27** (T002) A turn belongs to a review when it answers the review's first entry, **Start** itself, or comes after it, so **Try again** of a failed **Start** is not a first turn: it takes up the session as after a chat's failed first message. `look_back`, `see_picture` and the words `read_page` takes addresses from start at that entry.
 - **D28** (T002) The function that ends a review's row writes no note yet. T004 adds the note inside its transaction.

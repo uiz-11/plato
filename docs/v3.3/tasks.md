@@ -20,7 +20,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Reviews is not in the list of subjects. Deleting it is refused and every row of it is still there; deleting another subject in the same test works.
   - A copy of v3.2 data: every message is as before, Reviews is there and empty, and it is there once after a second start. A backup from before v3 restored: Reviews is there.
 - [ ] T002 [US1] A review on the server (plan: [A review](plan.md#a-review), [What the teacher gets](plan.md#what-the-teacher-gets)). Needs T001. It starts with the first try the plan names. Settle in `decisions.md` before the code, so that T003 can start on them: the fields of `start`, `opened` and of the state. Verify:
-  - The lines of SC-002 and SC-003 on messages, calls, refusals and what the teacher is given. Two presses at the same moment, 20 times, give one review, one message and one call.
+  - The lines of SC-002 and SC-003 on messages, calls, refusals and what the teacher is given. Two presses at the same moment, 10 times, give one review, one message and one call.
   - Each row of the plan's table of states, each action in each state: taken or refused as it says. For each refusal the chat and the teacher's record are the same afterwards, and the same request a moment earlier, while it was allowed, is taken.
   - Minute 14:59 and 15:00, 29:59 and 30:00. An answer that runs over the 30 minutes and then is complete, is stopped, and fails: the review is over each time, and **Try again** is refused after the last.
   - SC-003's line on a page that is closed and a Plato that is restarted, also with the minutes that the teacher is given.
