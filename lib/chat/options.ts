@@ -61,3 +61,44 @@ export function entryKind(row: {
     ? "options"
     : row.kind
 }
+
+/** An entry as the page holds it, for what this works out. */
+interface Shown {
+  id: number
+  who: "teacher" | "learner"
+  kind: string
+  [field: string]: unknown
+}
+
+/** How a question's options that were answered are shown. */
+export interface Fold {
+  /** The option pressed, `null` for Not sure; none after a typed answer. */
+  pressed?: number | null
+  /** The message's words, when it was a press. */
+  said?: string
+}
+
+/**
+ * For each `options` entry, how it is folded, or `null` while it is open:
+ * open until a learner's message follows (v3.2 FR-003). The one pressed is
+ * named by the first such message.
+ */
+export function foldsOf(entries: readonly Shown[]): Map<number, Fold | null> {
+  const folds = new Map<number, Fold | null>()
+  let next: Shown | null = null
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i]
+    if (e.who === "learner") next = e
+    if (e.kind !== "options") continue
+    const press = next?.option as
+      { entry: number; index: number | null } | undefined
+    folds.set(
+      e.id,
+      next &&
+        (press?.entry === e.id
+          ? { pressed: press.index, said: String(next.text) }
+          : {})
+    )
+  }
+  return folds
+}

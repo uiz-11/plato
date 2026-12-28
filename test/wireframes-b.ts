@@ -39,6 +39,11 @@ const LATER_LISTS: {
     heading: "<h2>F. Words",
     names: true,
   },
+  {
+    section: "v3.2 F",
+    page: "docs/v3.2/wireframes/details.html",
+    heading: "<h2>F. Words",
+  },
 ]
 
 export type Row = { section: string; kind: string; en: string; zh: string }

@@ -60,3 +60,24 @@ export function keepOnShrink(s: Shrink): number {
     : s.scrollTop + Math.max(0, s.before - s.after)
   return Math.min(end, Math.max(0, target))
 }
+
+/**
+ * The empty space under the last message that holds the scroll position `top`
+ * once the options have folded (v3.2 D41). `content` is without the space.
+ */
+export function spaceFor(top: number, window: number, content: number): number {
+  return Math.max(0, top + window - content)
+}
+
+/**
+ * `top`, moved just enough that the message from `from` to `to` shows whole,
+ * upwards too (v3.2 D42). Of one taller than the window, its start shows.
+ */
+export function showing(
+  top: number,
+  window: number,
+  from: number,
+  to: number
+): number {
+  return Math.min(from, Math.max(top, to - window))
+}

@@ -68,7 +68,7 @@ Serves FR-002, FR-003 and FR-005. All of it is worked out from the entries, by o
 
 ### The question stays where it is
 
-Serves FR-003. Folding makes the chat shorter. The page adds empty space under the last message, `max(0, scroll position + window height - height without the space)`, worked out when the options fold, and lets the answer use it up. It never grows again. When the window gets shorter, the space goes first. `followTarget`, `stopsFollowing` and `keepOnShrink` (`lib/chat/follow.ts`) must see the heights without the space, or they take it for text. SC-003's 1 px in every frame is measured before the layout is settled: a fold and the space have to be in one paint.
+Serves FR-003. Folding makes the chat shorter. The page adds empty space under the last message, `max(0, P + window height - height without the space)`, where P is the scroll position at the fold, or where the learner or following has taken the page since. It is worked out again at each change of the page and of the window, and the answer uses it up; once the answer has ended and the text fills P plus the window with the keyboard closed, it stays away (decisions D40 to D42). When the window gets shorter, the space goes first. `followTarget` and `stopsFollowing` (`lib/chat/follow.ts`) must see the heights without the space, or they take it for text. SC-003's 1 px in every frame is measured before the layout is settled: a fold and the space have to be in one paint.
 
 When options show, a following chat scrolls with the rule that it has for text.
 
