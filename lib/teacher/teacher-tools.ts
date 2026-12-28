@@ -210,9 +210,7 @@ const TOOLS: Record<string, Tool> = {
         )
       const other = Object.keys(args).find((k) => !fields.includes(k))
       if (other)
-        no(
-          `A ${kind} piece has no ${other}. Its fields: ${fields.filter((f) => f !== "options").join(", ")}.`
-        )
+        no(`A ${kind} piece has no ${other}. Its fields: ${fields.join(", ")}.`)
       const { options: given, ...piece } = args
       const checked = checkPiece(piece, new Set())
       if (!checked.ok) return no(checked.reason + ".")
