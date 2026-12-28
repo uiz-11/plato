@@ -74,7 +74,8 @@ Serves FR-003, FR-004 and FR-006. A row of `review` holds the entry it begins wi
 - **Start** is an action of its own. In one transaction, in this order: an id that was taken answers as a duplicate; a review that runs answers with its state, without a message; nothing due answers so; otherwise the message, the review, a new session id and the turn are saved. So two presses, on one device or two, begin one review.
 - **The time** is counted from the message's time. A message taken at 15:00 or later is the last. The minutes left are rounded up. A clock that was set back counts as 0 minutes gone.
 - **The teacher ends it** with a tool, `end_review`, which only a review has. As with options, the wish waits in memory with the turn. The transaction that saves the end of a complete answer ends the review; a stopped or failed answer ends nothing by it.
-- **At 30 minutes** a timer ends the review and wakes the page. It is set when a review begins and when Plato starts. The worker looks as well, so a timer that was lost costs at most a minute on the screen. A message is refused at 30 minutes in any case, since the state comes from the time.
+- **Ending the row** — A review can be over by the table before its row says so. One function ends every row like that, with its note, in one transaction, and wakes the page. It is called at the end of each turn, however it ended, by the timer at 30 minutes, by the worker, when Plato starts, and by **Start** before it begins the next review.
+- **At 30 minutes** a timer calls that function. The timer is set when a review begins and when Plato starts. The worker looks as well, so a timer that was lost costs at most a minute on the screen. A message is refused at 30 minutes in any case, since the state comes from the time.
 - **A new session** — A turn begins its session when no earlier turn belongs to the review, instead of when it is the chat's first. The fields, `look_back`, `see_picture` and the words that `read_page` takes addresses from all begin at the review's first entry. The page still shows everything.
 
 ### What the teacher gets
@@ -116,7 +117,7 @@ One gap stays: when Plato is killed after the file has its name and before the r
 ### Upgrade, backups and going back
 
 - **The upgrade** — The migration sets the column of every chat to its last entry, so nothing from before counts.
-- **A restored backup** — The start that applies a staged restore (`applyPendingRestore`) does the same once for the restored database: every chat is dealt with up to its last entry, notes that were not written are dropped, and a review that ran is over without a note. The backup's file does not change. It happens before the worker starts. A backup from before v3.3 goes through the migration instead.
+- **A restored backup** — The start that applies a staged restore (`applyPendingRestore`) does the same: every chat is dealt with up to its last entry, notes that were not written are dropped, and a review that ran is over without a note. It does so in the staged file, before that file takes the place of the database, so a start that is cut off never leaves a restored database without it. The backup's own file does not change, since the staged one is a copy. A backup from before v3.3 goes through the migration instead.
 - **Going back** is as for any release, to `before-upgrade/`.
 
 ## To try first

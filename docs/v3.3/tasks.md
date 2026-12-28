@@ -44,9 +44,10 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
   - Every line of SC-004, SC-006's lines on notes, and SC-003's note after an answer that runs over the 30 minutes. The files are read from the disk and compared whole.
   - A message, and **Try again**, that come 61 minutes after the last one and before the worker looked: the note has the times of the old lesson, and the message is in the next.
   - A backup is made during a review and restored 10 minutes after the review began: only **Start** is taken, and no note comes.
+  - A start that applies a restore is killed before the marking, after it, and right after the swap, and started again: each time only the lessons after the restore get notes.
   - Plato is killed at each step between the end of the lesson and the row that says the file was written, and started again: one note each time, whole. No file with the other ending is taken for a note.
   - A file that already has the note's name keeps its bytes.
-  - A review ends right after a look of the worker: its note is a file within 5 s.
+  - A review ends right after a look of the worker: its note is a file within 5 s. This holds when the teacher ends it, when the answer to the last message is complete without `end_review`, and when that answer is stopped.
   - 200 chats of 500 messages with nothing to do: a look of the worker takes less than 100 ms on the Mac.
   - The tools of a chat cannot list, read or change a note: an absolute path, `..` and a link are refused.
   - The owner's real teacher folder is not touched by any test: a run without a folder made for it writes nothing.
