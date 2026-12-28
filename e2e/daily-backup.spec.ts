@@ -143,7 +143,10 @@ function addChat(db: string, id: string, name: string) {
 const names = (db: string) => {
   const d = new Database(db, { readonly: true })
   try {
-    return d.prepare("SELECT name FROM subject ORDER BY name").pluck().all()
+    return d
+      .prepare("SELECT name FROM subject WHERE id <> 'reviews' ORDER BY name")
+      .pluck()
+      .all()
   } finally {
     d.close()
   }

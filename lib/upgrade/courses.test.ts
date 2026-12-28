@@ -921,7 +921,8 @@ describe("backups and restores around the upgrade (T010)", () => {
     expect(
       applyPendingRestore(join(data, "plato.db"), { migrationsFolder })?.status
     ).toBe("restored")
-    expect(count("subject")).toBe(0)
+    // Reviews alone, which v3.3 makes.
+    expect(count("subject")).toBe(1)
     for (const t of COURSE_TABLES) expect(tables()).not.toContain(t)
   })
   it("a v1.6 backup restores into v2 and is copied before its courses go; that copy names no release", () => {

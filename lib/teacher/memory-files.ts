@@ -127,6 +127,15 @@ export function readMemory(root: string, name: string): string {
   return readAt(path)
 }
 
+/**
+ * The file's text, or null when it is not there. All else that keeps it from
+ * being read throws: a link, a folder of its name, no permission (v3.3 D7).
+ */
+export function readIfThere(root: string, name: string): string | null {
+  const { path, at } = locate(root, name)
+  return at ? readAt(path) : null
+}
+
 /** Makes a new file, with the folders on its way. It never replaces one. */
 export function writeMemory(root: string, name: string, text: string): void {
   const { path, at } = locate(root, name)

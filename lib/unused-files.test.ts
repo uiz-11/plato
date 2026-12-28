@@ -68,6 +68,11 @@ const TEST_SUPPORT: { file: string; by: string }[] = [
     file: "lib/diagram/fixtures.ts",
     by: "components/plato/teacher/diagram.test.tsx",
   },
+  // Until v3.3 T002 asks it what is due.
+  {
+    file: "lib/teacher/reviews-due.ts",
+    by: "lib/teacher/reviews-due.test.ts",
+  },
 ]
 
 /** Files no code names, kept for what they are, each with why. */

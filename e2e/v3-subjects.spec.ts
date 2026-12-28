@@ -258,7 +258,10 @@ const openMenu = async (page: Page) => {
 
 const count = () => {
   const db = new Database(plato.db, { readonly: true })
-  const n = db.prepare("select count(*) from subject").pluck().get()
+  const n = db
+    .prepare("select count(*) from subject where id <> 'reviews'")
+    .pluck()
+    .get()
   db.close()
   return n
 }

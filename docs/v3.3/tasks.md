@@ -12,7 +12,7 @@ Use `[ID] [P?] [Story] Description`. `[P]` marks work that can run in parallel a
 
 ## Phase 1 — Reviews
 
-- [ ] T001 [P] [US1] The chat Reviews and what is due (plan: [The chat](plan.md#the-chat), [What is due](plan.md#what-is-due), [Upgrade](plan.md#upgrade-backups-and-going-back)). The migration, the server side only; nothing shows on a page yet. Verify:
+- [x] T001 [P] [US1] The chat Reviews and what is due (plan: [The chat](plan.md#the-chat), [What is due](plan.md#what-is-due), [Upgrade](plan.md#upgrade-backups-and-going-back)). The migration, the server side only; nothing shows on a page yet. Verify:
   - Every kind of row and file in SC-001's lists, one at a time, through the function that Subjects will ask. Each file is on disk in a classroom folder. The same with a byte order mark, the line ends of Windows, spaces around cells, a `|` at both ends, and a line of dashes under the heading: with a next date of tomorrow none of them is due, and with one of today each is.
   - A row of 5 cells, a date that is not on the calendar (2027-02-30), a link in place of the file, and a folder of its name are due.
   - 03:59 and 04:00 of SC-001. A review that began at 03:55 counts for the day before.

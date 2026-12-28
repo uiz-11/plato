@@ -42,7 +42,7 @@ function beforeV3(): string {
 }
 
 const rows = (db: Db, table: string) =>
-  db.$client.prepare(`SELECT * FROM ${table}`).all() as object[]
+  db.$client.prepare(`SELECT * FROM ${table}`).all() as { id: unknown }[]
 
 describe("the chat's columns (D40)", () => {
   it("adds them empty and changes no row", () => {
@@ -61,9 +61,14 @@ describe("the chat's columns (D40)", () => {
     const tables = ["subject", "lesson", "turn", "entry"]
     const before = tables.map((t) => rows(db, t))
     migrate(db)
-    const [subject, lesson, turn, entry] = tables.map((t) => rows(db, t))
+    // Less the subject and the chat of Reviews, which v3.3 makes.
+    const [subject, lesson, turn, entry] = tables.map((t) =>
+      rows(db, t).filter((r) => r.id !== "reviews")
+    )
     expect(subject).toEqual(before[0])
-    expect(lesson).toEqual([{ ...before[1][0], session_id: null }])
+    expect(lesson).toEqual([
+      { ...before[1][0], session_id: null, noted_entry_id: 1 },
+    ])
     expect(turn).toEqual([{ ...before[2][0], resets_at: null }])
     expect(entry).toEqual(before[3])
     db.$client.close()
