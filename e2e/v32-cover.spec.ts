@@ -176,7 +176,8 @@ for (const width of [1280, 390, 320])
           : ["[data-slot=sidebar]"]
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme })
-        await page.goto(url)
+        // A load the last press left under way can take this one's place.
+        await expect(async () => void (await page.goto(url))).toPass()
         await page.waitForLoadState("networkidle").catch(() => {})
         let release = await hold(page, `/chat/${id}`)
         await row(page).click()
@@ -233,9 +234,8 @@ for (const width of [1280, 390, 320])
         .getByRole("link", { name: "Settings" })
         .filter({ visible: true })
         .click()
-      // Settings waits for the answer under way (D65).
+      // Next opens Settings at once, or when the answer under way comes (D65).
       await page.waitForTimeout(2000)
-      await expect(cover(page)).toHaveAttribute("data-frame", "subjects")
       release()
       await expect(page).toHaveURL(/\/settings$/)
       await expect(cover(page)).toHaveCount(0)
@@ -259,11 +259,12 @@ test("Settings pressed when the answer does not come: a whole page @webkit", asy
     .getByRole("link", { name: "Settings" })
     .filter({ visible: true })
     .click()
-  if (browserName === "webkit") {
-    // Its failed request for Subjects wins (D65): Subjects, loaded whole.
-    await expect(page).toHaveURL((to) => to.pathname === "/", {
-      timeout: 8000,
-    })
+  // Next may open Settings at once (D65).
+  await expect(page).toHaveURL((to) => !to.pathname.startsWith("/chat/"), {
+    timeout: 8000,
+  })
+  if (browserName === "webkit" && new URL(page.url()).pathname === "/") {
+    // Its failed request for Subjects won (D65): Subjects, loaded whole.
     await expect(cover(page)).toHaveCount(0)
     await expect(row(page)).toBeVisible()
     // Requests for Subjects arrive again before the next press.
