@@ -223,8 +223,8 @@ describe("the listener for a voice (T008)", () => {
       }
     })
   const wait = () => new Promise((ok) => setImmediate(ok))
-  const until = async (what: () => boolean) => {
-    const end = Date.now() + 5_000
+  const until = async (what: () => boolean, ms = 5_000) => {
+    const end = Date.now() + ms
     while (!what()) {
       expect(Date.now()).toBeLessThan(end)
       await wait()
