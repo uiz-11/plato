@@ -37,6 +37,9 @@ async function open(page: Page, { app = true } = {}) {
   const id = await newChat(url, "voice-subject-1")
   await page.goto(`${url}/chat/${id}`)
   await expect(page.locator("[data-slot=chat-bar] textarea")).toBeVisible()
+  // The box is drawn by the server: in the app the tests call the page's script,
+  // which a slow computer has not run yet.
+  if (app) await page.waitForFunction(() => "platoKeyboard" in window)
   // A chat longer than the page, at its end.
   await page.evaluate(() => {
     const list = document.querySelector("[data-slot=chat-entries]")!
