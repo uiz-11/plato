@@ -30,11 +30,9 @@ function isDate(text: string): boolean {
 }
 
 /** Whether a review file's text has a row that is due on `day`. */
-export function isDue(file: string, day: string): boolean {
-  const lines = file
-    .replace(/^\uFEFF/, "")
-    .split(/\r?\n/)
-    .filter((l) => l.trim() !== "")
+function isDue(file: string, day: string): boolean {
+  // `trim` also takes the byte order mark and the `\r` of a Windows line.
+  const lines = file.split("\n").filter((l) => l.trim() !== "")
   let rows = lines
   if (lines.length && cellsOf(lines[0]).join("|") === HEADING.join("|")) {
     rows = lines.slice(1)
@@ -44,7 +42,7 @@ export function isDue(file: string, day: string): boolean {
   return rows.some((row) => {
     const next = cellsOf(row)[4]
     if (next === "-") return false
-    return next === undefined || !isDate(next) || next <= day
+    return !isDate(next ?? "") || next <= day
   })
 }
 

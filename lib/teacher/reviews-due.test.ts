@@ -111,6 +111,7 @@ describe("the subjects and Reviews", () => {
     ["a dash", file(HEAD, row("-"))],
     ["the heading alone", file(HEAD)],
     ["the heading and empty lines", file(HEAD, "", "   ")],
+    ["a line of spaces below a row", file(HEAD, tomorrow, "   ")],
     ["an empty file", ""],
     ["seven cells", file(HEAD, `${tomorrow} | more`)],
   ])("is not due: %s", (_, text) => {
@@ -142,6 +143,8 @@ describe("the subjects and Reviews", () => {
 
   it("names the subjects with a row that is due, and leaves the files", () => {
     for (const id of ["due", "later", "none", "gone"]) add(id)
+    // A file of that name for Reviews itself counts for nothing.
+    put("reviews", file(HEAD, row(DAY)))
     put("due", file(HEAD, row(DAY)))
     put("later", file(HEAD, row("2027-01-09")))
     put("gone", file(HEAD, row(DAY)))

@@ -317,7 +317,8 @@ describe("refusals write nothing (D163)", () => {
   it("a test copy with no subject (the two paths swapped onto an empty one)", () => {
     const db = new Database(from)
     db.pragma("foreign_keys = ON")
-    db.exec("DELETE FROM subject")
+    // Reviews is nobody's subject.
+    db.exec("DELETE FROM subject WHERE id <> 'reviews'")
     db.close()
     refused(/test copy has no subject/)
   })
