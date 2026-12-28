@@ -71,7 +71,13 @@ async function begin(
   const line = through ? await proxyTo(started.url) : null
   const url = line ? line.url : started.url
   await page.goto(`${url}/chat/${id}`)
-  await box(page).fill("Ask me")
+  // Text typed before the page has taken over is not known to it, as happens
+  // in WebKit on a slow computer: typed again until Send sees it.
+  await expect(async () => {
+    await box(page).fill("")
+    await box(page).fill("Ask me")
+    await expect(sendButton(page)).toBeEnabled({ timeout: 500 })
+  }).toPass()
   await sendButton(page).click()
   await expect(open(page)).toHaveCount(options.length + 1)
   await expect(sendButton(page)).toBeVisible()
