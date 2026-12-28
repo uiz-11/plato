@@ -43,6 +43,10 @@ export interface ChatBoxProps {
   add?: ReactNode
   /** The pictures above the text, or nothing when there are none (T006). */
   pictures?: ReactNode
+  /** In a frame: it takes no typing yet. */
+  still?: boolean
+  /** In a frame after 5 s: + and "Type a message" are grey (wireframes C). */
+  shut?: boolean
   /** The pictures cannot be sent yet. */
   waits: boolean
   onPaste: ClipboardEventHandler
@@ -72,6 +76,8 @@ export function ChatBox({
   draft,
   add,
   pictures,
+  still,
+  shut,
   waits,
   onPaste,
   voice,
@@ -166,6 +172,7 @@ export function ChatBox({
     <div
       data-slot="chat-box"
       data-hears={hears || undefined}
+      data-shut={shut || undefined}
       className="group/box relative flex flex-wrap items-center rounded-3xl border bg-background focus-within:border-foreground/50 data-two:items-end"
     >
       {pictures && (
@@ -183,6 +190,7 @@ export function ChatBox({
         rows={1}
         maxLength={MAX_SAY}
         value={draft}
+        readOnly={still}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
@@ -190,7 +198,7 @@ export function ChatBox({
         onCompositionEnd={() => onWord(false)}
         onFocus={arrange}
         onBlur={arrange}
-        className="min-w-0 flex-1 resize-none bg-transparent pt-[11px] text-base leading-6 outline-none group-data-two/box:order-first group-data-two/box:basis-full group-data-two/box:px-4 group-data-two/box:pt-2.5 group-data-hears/box:not-group-data-two/box:placeholder:text-transparent"
+        className="min-w-0 flex-1 resize-none bg-transparent pt-[11px] text-base leading-6 outline-none group-data-two/box:order-first group-data-two/box:basis-full group-data-two/box:px-4 group-data-two/box:pt-2.5 group-data-hears/box:not-group-data-two/box:placeholder:text-transparent group-data-shut/box:placeholder:opacity-50"
       />
       {hears && (
         <p

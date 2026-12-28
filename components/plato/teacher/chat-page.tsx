@@ -4,7 +4,6 @@
 // the box, and the stream that keeps them current.
 
 import { ArrowDownIcon, ChevronLeftIcon } from "lucide-react"
-import Link from "next/link"
 import {
   useCallback,
   useEffect,
@@ -34,17 +33,18 @@ import {
   stopsFollowing,
 } from "@/lib/chat/follow"
 import { foldsOf } from "@/lib/chat/options"
-import { forgetLesson, markOpen } from "@/lib/chat/gone"
+import { forgetLesson, markOpen, saveName } from "@/lib/chat/gone"
 import {
   lastEntryId,
   pageReducer,
   type PageAction,
 } from "@/lib/chat/page-state"
 import { leaveTodayMessage } from "@/lib/chat/today-message"
-import { langOf } from "@/lib/words/lang"
+import { followKeyboard, whenStill } from "@/lib/phone-keyboard"
 
 import { AddPictures, BoxPictures, refusalLine } from "./box-pictures"
 import { ChatBox } from "./chat-box"
+import { CHAT_BAR, ChatHeader } from "./chat-header"
 import { ChatEntries, WHO } from "./chat-entries"
 import { failureLine, type ChatEntry, type ChatState } from "./chat-view"
 import { FoldSpace } from "./fold-space"
@@ -163,6 +163,11 @@ export function ChatPage({
   }, [chatId, w])
 
   useEffect(() => markOpen(chatId), [chatId])
+  // For the frame the browser's forward shows (v3.2 plan: Changing pages).
+  useEffect(
+    () => saveName(chatId, page.state.subjectName),
+    [chatId, page.state.subjectName]
+  )
   // How many states the stream has brought: an action's reply that one of them
   // overtook is older, and is dropped.
   const states = useRef(0)
@@ -243,6 +248,7 @@ export function ChatPage({
   // Following the answer, never past the learner's last message; and a chat at
   // its end stays there when the area gets shorter, as for the keyboard.
   const area = useRef<HTMLDivElement>(null)
+  useEffect(() => followKeyboard(), [])
   const following = useRef(true)
   const placed = useRef(false)
   const lastTop = useRef(0)
@@ -277,8 +283,9 @@ export function ChatPage({
   const wasAtEnd = useRef(true)
   // More than 24 of the chat is below the screen (wireframes B).
   const [below, setBelow] = useState(false)
+  // Not while the phone's keyboard is moving (v3.1 D120).
   const see = useCallback((el: HTMLElement) => {
-    setBelow(natural(el) - el.clientHeight - el.scrollTop > 24)
+    whenStill(() => setBelow(natural(el) - el.clientHeight - el.scrollTop > 24))
   }, [])
   const moveTo = useCallback(
     (el: HTMLElement, top: number) => {
@@ -538,6 +545,20 @@ export function ChatPage({
     if (el.firstElementChild) observer.observe(el.firstElementChild)
     return () => observer.disconnect()
   }, [keep, moveTo, see])
+  // The phone app's keyboard lays the chat out at another height and looks
+  // where things are at once, so this places it before the observer would
+  // (v3.1 D120). It may be asked several times in one move.
+  useEffect(() => {
+    const el = area.current
+    if (!el) return
+    const laidOut = (event: Event) => {
+      if (held.current) keep(el)
+      else if ((event as CustomEvent<{ follow: boolean }>).detail.follow)
+        moveTo(el, el.scrollHeight)
+    }
+    el.addEventListener("plato:laid-out", laidOut)
+    return () => el.removeEventListener("plato:laid-out", laidOut)
+  }, [keep, moveTo])
   const onScroll = () => {
     const el = area.current
     if (!el) return
@@ -598,43 +619,32 @@ export function ChatPage({
 
   return (
     <div className="flex h-svh flex-col overflow-hidden">
-      <header className="flex h-[54px] shrink-0 items-center gap-1 border-b px-2">
-        <Link
-          href="/"
-          data-slot="back-arrow"
-          aria-label={w["names.backToSubjects"]}
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg focus-ring"
-        >
-          <ChevronLeftIcon className="size-5" />
-        </Link>
-        <h1
-          lang={langOf(name)}
-          className="min-w-0 flex-1 truncate text-base font-semibold"
-        >
-          {name}
-        </h1>
-        <SubjectMenu
-          id={subjectId}
-          name={name}
-          about={
-            <>
-              {w["subjects.itsChatAndPictures"]}
-              {/* In Chinese the second sentence stays whole: it goes to a line
+      <ChatHeader
+        name={name}
+        menu={
+          <SubjectMenu
+            id={subjectId}
+            name={name}
+            about={
+              <>
+                {w["subjects.itsChatAndPictures"]}
+                {/* In Chinese the second sentence stays whole: it goes to a line
                   of its own when it does not fit after the first. */}
-              {language === "en" ? (
-                <> {w["subjects.memoryNotAffected"]}</>
-              ) : (
-                <span className="inline-block">
-                  {w["subjects.memoryNotAffected"]}
-                </span>
-              )}
-            </>
-          }
-          page={`/chat/${chatId}`}
-          list="/"
-          className="size-11"
-        />
-      </header>
+                {language === "en" ? (
+                  <> {w["subjects.memoryNotAffected"]}</>
+                ) : (
+                  <span className="inline-block">
+                    {w["subjects.memoryNotAffected"]}
+                  </span>
+                )}
+              </>
+            }
+            page={`/chat/${chatId}`}
+            list="/"
+            className="size-11"
+          />
+        }
+      />
       <div
         ref={area}
         onScroll={onScroll}
@@ -707,12 +717,7 @@ export function ChatPage({
         </div>
         <div ref={space} data-slot="chat-space" />
       </div>
-      <div
-        data-slot="chat-bar"
-        // The phone app says how far the box stands from the bottom (the plan's
-        // The bottom edge); 8 above an open keyboard.
-        className="mx-auto w-full max-w-2xl shrink-0 px-4 pb-[var(--app-box-bottom,16px)] max-md:has-[textarea:focus]:pb-2 md:px-5 md:pb-5"
-      >
+      <div data-slot="chat-bar" className={CHAT_BAR}>
         {cut && (
           <p className="mb-2 pl-1 text-xs leading-[18px]">
             {w["underBox.cantReachPlatoWhatYou"]}
