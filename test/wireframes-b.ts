@@ -3,9 +3,10 @@ import { join } from "node:path"
 
 // v2.1 B of the wireframes' details page, read the same way by every test that
 // checks words against it (T001's list test, T004's phone words test). Later
-// releases' word lists are read by `rowsOfWordLists`, for the list test.
+// releases' word lists are read by `rowsOfWordLists`, for the list test. The
+// pages are kept in test/fixtures/wireframes as they were when each was built.
 
-const PAGE = join(process.cwd(), "docs/v2.1/wireframes/details.html")
+const PAGE = join(process.cwd(), "test/fixtures/wireframes/v2.1.html")
 
 /**
  * The word lists of later releases, each a table under its own heading on its
@@ -24,24 +25,24 @@ const LATER_LISTS: {
 }[] = [
   {
     section: "v2.3 D",
-    page: "docs/v2.3/wireframes/details.html",
+    page: "test/fixtures/wireframes/v2.3.html",
     heading: "<h2>D. Words",
   },
   {
     section: "v3 F",
-    page: "docs/v3/wireframes/details.html",
+    page: "test/fixtures/wireframes/v3.html",
     heading: "<h2>F. Words",
     names: true,
   },
   {
     section: "v3.1 F",
-    page: "docs/v3.1/wireframes/details.html",
+    page: "test/fixtures/wireframes/v3.1.html",
     heading: "<h2>F. Words",
     names: true,
   },
   {
     section: "v3.2 F",
-    page: "docs/v3.2/wireframes/details.html",
+    page: "test/fixtures/wireframes/v3.2.html",
     heading: "<h2>F. Words",
   },
 ]

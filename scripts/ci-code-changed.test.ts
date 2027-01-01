@@ -4,8 +4,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 
-// CI skips its checks when a change is only docs/ or .claude/, but not when it
-// touches a wireframe: the word list's tests read those pages.
+// CI skips its checks when a change is only docs/ or .claude/. The
+// wireframes that the word list's tests read are under test/, so they count as code.
 
 const dir = mkdtempSync(join(tmpdir(), "ci-code-changed-"))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -29,9 +29,9 @@ describe("which changes run CI's checks", () => {
   })
 
   it("runs them for a change to wireframes alone", () => {
-    expect(decide(["docs/v2.3/wireframes/details.html"])).toBe("code=true")
+    expect(decide(["test/fixtures/wireframes/v2.3.html"])).toBe("code=true")
     expect(
-      decide(["docs/v2.1/wireframes/index.html", "docs/v2.1/plan.md"])
+      decide(["test/fixtures/wireframes/v2.1.html", "docs/deployment.md"])
     ).toBe("code=true")
   })
 

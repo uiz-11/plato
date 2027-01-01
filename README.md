@@ -1,6 +1,6 @@
 # Plato
 
-A personal teacher for one learner. The learner says what they want to learn, and each subject is one chat with the teacher. The teacher is a Claude Code agent on the same Mac, and it uses the learner's Claude sign-in. The chats are kept in one SQLite file. What the teacher remembers is outside Plato, in the agent's own folder. The v3 documentation covers the [specification](docs/v3/spec.md), [wireframes](docs/v3/wireframes/index.html), [plan](docs/v3/plan.md), [decisions](docs/v3/decisions.md) and [tasks](docs/v3/tasks.md); earlier versions are under `docs/`. To run it, see [Deployment](docs/deployment.md).
+A personal teacher for one learner. The learner says what they want to learn, and each subject is one chat with the teacher. The teacher is a Claude Code agent on the same Mac, and it uses the learner's Claude sign-in. The chats are kept in one SQLite file. What the teacher remembers is outside Plato, in the agent's own folder. To run it, see [Deployment](docs/deployment.md).
 
 ## Development
 

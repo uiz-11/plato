@@ -6,7 +6,7 @@ How Plato takes a task to a pull request.
 
 - Tasks live on the team's intranet and have IDs such as `AG-16`. The task's acceptance criteria are the ones to meet, and the pictures attached to it show how a screen looks.
 - Technical decisions, progress and questions go in the task's comments.
-- IDs in older code comments, such as `T009`, `D154` or `FR-012`, belong to the version folders in `docs/`.
+- IDs in older code comments, such as `T009`, `D154` or `FR-012`, belong to the version folders that `docs/` had up to commit `cd55fdf0`; list them with `git show cd55fdf0:docs/`.
 - Before writing any Next.js code, read the relevant guide in `node_modules/next/dist/docs/` (see `AGENTS.md`).
 
 ## Code

@@ -32,9 +32,15 @@ const RUN_BY_PATH: { file: string; by: string }[] = [
     by: "test/fixtures/v1.6/README.md",
   },
   // Run by hand to write the glyph table (v2 T003, D26).
-  { file: "scripts/diagram-glyphs.ts", by: "docs/v2/decisions.md" },
+  {
+    file: "scripts/diagram-glyphs.ts",
+    by: "lib/diagram/glyphs-webkit.json",
+  },
   // Run by hand once on the upgrade day (v2 T013, D162).
-  { file: "scripts/bring-across.ts", by: "docs/v2/decisions.md" },
+  {
+    file: "scripts/bring-across.ts",
+    by: "lib/upgrade/bring-across.test.ts",
+  },
   // Run by `mac:upgrade` with node, to learn which releases to keep (v2 D168).
   { file: "scripts/mac/keep-releases.ts", by: "scripts/mac/upgrade.sh" },
   // T013's tests start it as a child process that kills itself (D166).
