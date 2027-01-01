@@ -4,6 +4,7 @@
 # Results: ios/build/Plato.xcresult, with the screenshots as attachments.
 set -eu
 cd "$(dirname "$0")"
+../scripts/wait-for-agora.sh
 # A made-up address when there is none: the tests open the fake Plato, never this one.
 [ -f plato-host.txt ] || echo plato.invalid > plato-host.txt
 rm -rf build/Plato.xcresult

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -7,6 +8,11 @@ import { defineConfig, devices } from "@playwright/test"
 import { E2E_COOKIE_SECRET, E2E_PASSCODE, STORAGE_STATE } from "./e2e/auth"
 
 const root = import.meta.dirname
+// Before the servers start, and once: a worker finds the variable set.
+if (!process.env.AGORA_CI_WAITED) {
+  execFileSync(join(root, "scripts/wait-for-agora.sh"), { stdio: "inherit" })
+  process.env.AGORA_CI_WAITED = "1"
+}
 // Workers re-evaluate this file, so fix the DB path once per run and hand it
 // down through the environment.
 // Each database has a folder of its own: the upgrade looks beside the database
