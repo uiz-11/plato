@@ -10,6 +10,7 @@
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "next typegen && tsc --noEmit",
+    "pretest": "scripts/wait-for-agora.sh",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
