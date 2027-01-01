@@ -83,7 +83,7 @@ describe("the camera's reason", () => {
   it("is the wireframes' line, both ways", () => {
     const row = `<td>${en.stringUnit.value}</td><td>${zh.stringUnit.value}</td>`
     expect(row).toMatch(/camera.*拍摄/)
-    expect(read("docs/v3/wireframes/details.html")).toContain(row)
+    expect(read("test/fixtures/wireframes/v3.html")).toContain(row)
   })
 
   it("is the same in the Debug and the Release app", () => {
