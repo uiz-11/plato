@@ -22,16 +22,38 @@ const large = (page: Page) => page.locator("[data-slot=chat-picture-large]")
 const swipe = (page: Page) =>
   page.evaluate(() => window.dispatchEvent(new Event("plato-swipe-back")))
 
+/** Waits until this document has the app's listener. */
+const listening = (page: Page) =>
+  expect(page.locator("html")).toHaveAttribute("data-swipe-heard")
+
 async function open(page: Page, { app = true } = {}) {
   if (app)
     await page.addInitScript(() => {
       window.platoApp = { voice: true }
+      // The listener is added after hydration: a swipe sent before is lost.
+      const add = window.addEventListener.bind(window)
+      window.addEventListener = (...args: Parameters<typeof add>) => {
+        add(...args)
+        if ((args[0] as string) === "plato-swipe-back")
+          document.documentElement.dataset.swipeHeard = ""
+      }
     })
   const { url } = await server.start()
   const id = await newChat(url, "voice-subject-1")
   await page.goto(`${url}/chat/${id}`)
   await expect(actions(page)).toBeVisible()
+  if (app) await listening(page)
   return { url, chat: `${url}/chat/${id}` }
+}
+
+/** A swipe that goes back to Subjects. */
+async function goesBack(page: Page, url: string) {
+  // What was closed may still be in the page for a moment, and holds the arrow.
+  await expect(
+    page.locator("[role=menu],[role=dialog],[role=alertdialog]")
+  ).toHaveCount(0)
+  await swipe(page)
+  await expect(page).toHaveURL(`${url}/`)
 }
 
 /** A swipe, and the chat still shows a second later. */
@@ -57,36 +79,48 @@ test("a swipe leaves the page that is not found @webkit", async ({ page }) => {
   const { url } = await open(page)
   await page.goto(`${url}/nothing-here`)
   await expect(arrow(page)).toBeVisible()
+  await listening(page)
   await swipe(page)
   await expect(page).toHaveURL(`${url}/`)
 })
 
 test("a browser does not listen @webkit", async ({ page }) => {
   const { chat } = await open(page, { app: false })
+  // A menu that opens shows that the page is hydrated.
+  await actions(page).click()
+  await expect(menu(page)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menu(page)).toBeHidden()
   await stays(page, chat)
 })
 
 test("the menu keeps the arrow, and stays open @webkit", async ({ page }) => {
-  const { chat } = await open(page)
+  const { url, chat } = await open(page)
   await actions(page).click()
   await expect(menu(page)).toBeVisible()
   await stays(page, chat)
   await expect(menu(page)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menu(page)).toBeHidden()
+  await goesBack(page, url)
 })
 
 test("the question before deleting keeps the arrow @webkit", async ({
   page,
 }) => {
-  const { chat } = await open(page)
+  const { url, chat } = await open(page)
   await actions(page).click()
   await page.getByRole("menuitem").click()
   await expect(question(page)).toBeVisible()
   await stays(page, chat)
   await expect(question(page)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(question(page)).toBeHidden()
+  await goesBack(page, url)
 })
 
 test("a picture shown large keeps the arrow @webkit", async ({ page }) => {
-  const { chat } = await open(page)
+  const { url, chat } = await open(page)
   await page.locator("[data-slot=chat-files]").setInputFiles({
     name: "a.png",
     mimeType: "image/png",
@@ -97,6 +131,9 @@ test("a picture shown large keeps the arrow @webkit", async ({ page }) => {
   await expect(large(page)).toBeVisible()
   await stays(page, chat)
   await expect(large(page)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(large(page)).toBeHidden()
+  await goesBack(page, url)
 })
 
 for (const [what, role] of [
@@ -104,9 +141,10 @@ for (const [what, role] of [
   ["something that is no dialog", ""],
 ] as const)
   test(`${what} keeps the arrow`, async ({ page }) => {
-    const { chat } = await open(page)
+    const { url, chat } = await open(page)
     await page.evaluate((role) => {
       const cover = document.createElement("div")
+      cover.id = "cover"
       if (role) cover.setAttribute("role", role)
       // A dialog counts wherever it is; anything else only over the arrow.
       cover.style.cssText = role
@@ -115,6 +153,8 @@ for (const [what, role] of [
       document.body.append(cover)
     }, role)
     await stays(page, chat)
+    await page.evaluate(() => document.getElementById("cover")!.remove())
+    await goesBack(page, url)
   })
 
 test.describe("a finger", () => {
